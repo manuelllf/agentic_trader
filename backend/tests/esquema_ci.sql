@@ -1,5 +1,5 @@
--- migraciones-liga: 072
--- 064, 066, 067 y 070 son datos de contenido del criptico: el esquema de CI no los necesita.
+-- migraciones-liga: 073
+-- 064, 066, 067, 070 y 073 son datos de contenido del criptico: el esquema de CI no los necesita.
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
