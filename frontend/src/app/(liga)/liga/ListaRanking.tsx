@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { normalizeLocale, type Locale } from "@/i18n/locale";
-import { porcentaje, signo } from "@vennett/formatos";
+import { porcentaje, signo } from "@vennett/liga-dominio";
 import { Escudo, type EscudoValor } from "../_ui/Escudo";
 import type { ClaveCasa } from "../_ui/casa";
 import "./ranking.css";

@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",
-    "@vennett/formatos": "*",
+    "@vennett/liga-dominio": "*",
     "@vennett/textos": "*",
     "@vennett/tokens": "*",
     "@vercel/analytics": "^2.0.1",

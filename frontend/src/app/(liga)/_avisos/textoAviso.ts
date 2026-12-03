@@ -1,5 +1,5 @@
 import type { Aviso } from "@/lib/liga/api";
-import { porcentaje } from "@vennett/formatos";
+import { porcentaje } from "@vennett/liga-dominio";
 import type { Locale } from "@/i18n/locale";
 
 export type Destino = { ir: "cartera" | "clasificacion" | "resumen"; href: string | null };

@@ -5,7 +5,7 @@ import { useState, type Ref } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { PreviewSeleccion } from "@/lib/liga/api";
-import { miles } from "@vennett/formatos";
+import { miles } from "@vennett/liga-dominio";
 import { Escudo, escudoAleatorio, luminancia, PALETA, type EscudoValor } from "../_ui/Escudo";
 import { Hoja } from "../_ui/Hoja";
 import { SegmentoLiga } from "../liga/SegmentoLiga";

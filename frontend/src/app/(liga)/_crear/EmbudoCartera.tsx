@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { miles } from "@vennett/formatos";
+import { miles } from "@vennett/liga-dominio";
 
 /** De la foto disponible a la cartera: cuántas empresas quedan en cada paso y qué peso recibe cada una. */
 export function EmbudoCartera({ evaluadas, cumplen, seleccionadas, maximo, reparto, porSector }: {

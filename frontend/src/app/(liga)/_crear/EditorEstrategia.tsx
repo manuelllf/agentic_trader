@@ -19,7 +19,7 @@ import {
 } from "@/lib/liga/api";
 import { invalidar, obtener } from "@/lib/liga/cache";
 import { useSesionRequerida } from "../_sesion/SesionContext";
-import { miles } from "@vennett/formatos";
+import { miles } from "@vennett/liga-dominio";
 import { pesosCoherentes } from "@/lib/liga/receta";
 import { tomarIdeaPortada } from "@/lib/liga/ideaPortada";
 import { SegmentoLiga } from "../liga/SegmentoLiga";

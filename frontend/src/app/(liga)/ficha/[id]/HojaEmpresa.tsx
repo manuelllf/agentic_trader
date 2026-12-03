@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { localeTag, normalizeLocale } from "@/i18n/locale";
 import { getNotasEmpresa, type Ficha } from "@/lib/liga/api";
 import { useCache } from "@/lib/liga/cache";
-import { porcentaje, signo } from "@vennett/formatos";
+import { porcentaje, signo } from "@vennett/liga-dominio";
 import { Hoja } from "../../_ui/Hoja";
 import { claseDe } from "../../liga/ListaRanking";
 

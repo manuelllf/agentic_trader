@@ -23,7 +23,7 @@ const nextConfig: NextConfig = {
   // Genera un servidor autocontenido para una imagen Docker mínima.
   output: "standalone",
   // Paquetes del monorepo escritos en TypeScript (sin compilar): Next los transpila igual que el código de la web.
-  transpilePackages: ["@vennett/formatos"],
+  transpilePackages: ["@vennett/liga-dominio"],
   // Con paquetes fuera de frontend/, el rastreo de dependencias sube a la raíz del repositorio.
   outputFileTracingRoot: path.join(process.cwd(), ".."),
   // En la revisión local, el móvil usa el mismo origen y la API queda en loopback.

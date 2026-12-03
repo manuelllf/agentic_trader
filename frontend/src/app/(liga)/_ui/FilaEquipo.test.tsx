@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { porcentaje } from "@vennett/formatos";
+import { porcentaje } from "@vennett/liga-dominio";
 import { FilaEquipo } from "./FilaEquipo";
 import { escudoCasa } from "./Escudo";
 

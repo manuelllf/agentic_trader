@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { convertirFrase, enviarIntencion, type Catalogo, type ConvertirResultado,
   type InterpretacionIdea, type Mercado, type ReglaElegida, type EstiloCatalogo } from "@/lib/liga/api";
-import { miles } from "@vennett/formatos";
+import { miles } from "@vennett/liga-dominio";
 import { normalizeLocale } from "@/i18n/locale";
 import { Hoja } from "../_ui/Hoja";
 import { AvisoCrear, CabGrupo, Chevron } from "./piezas";

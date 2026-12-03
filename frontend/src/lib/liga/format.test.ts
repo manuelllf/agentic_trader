@@ -9,7 +9,7 @@ import {
   nombreMes,
   porcentaje,
   signo,
-} from "@vennett/formatos";
+} from "@vennett/liga-dominio";
 
 describe("signo", () => {
   it("normaliza los Decimal serializados por la API antes de leer el signo", () => {

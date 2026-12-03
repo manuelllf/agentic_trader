@@ -1,5 +1,5 @@
 {
-  "name": "@vennett/contrato",
+  "name": "@vennett/liga-contrato",
   "version": "0.1.0",
   "private": true,
   "description": "Tipos de la API de la liga, generados desde openapi-liga.json (lo exporta el backend).",

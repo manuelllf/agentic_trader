@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { convertirFrase, type Catalogo, type Mercado, type ParametroRegla, type PreviewSeleccion,
   type ReglaElegida, type ConvertirResultado, type InterpretacionIdea } from "@/lib/liga/api";
-import { miles } from "@vennett/formatos";
+import { miles } from "@vennett/liga-dominio";
 import { normalizeLocale } from "@/i18n/locale";
 import { Hoja } from "../_ui/Hoja";
 import { SegmentoLiga } from "../liga/SegmentoLiga";

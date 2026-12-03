@@ -1,4 +1,4 @@
-"""Exporta el contrato de la liga (rutas /liga/*) a packages/contrato/openapi-liga.json.
+"""Exporta el contrato de la liga (rutas /liga/*) a packages/liga-contrato/openapi-liga.json.
 
 La web y la app generan sus tipos desde ese fichero. CI comprueba que sale igual que el commiteado.
 """

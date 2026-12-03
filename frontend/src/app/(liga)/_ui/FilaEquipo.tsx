@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
-import { claseSigno, fraseVsIndice, porcentaje } from "@vennett/formatos";
+import { claseSigno, fraseVsIndice, porcentaje } from "@vennett/liga-dominio";
 import { Escudo, type ClaveCasa, type EscudoValor } from "./Escudo";
 
 // `.tr` de la maqueta: fila de la clasificación (DESIGN.md §6). Con `acumulado` es una fila de

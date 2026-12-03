@@ -9,7 +9,7 @@ import { PLANES_VISIBLES } from "@/lib/liga/planes";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "@/components/Enlace";
 import { useEffect, useRef, useState } from "react";
-import { miles } from "@vennett/formatos";
+import { miles } from "@vennett/liga-dominio";
 import { montarPelicula } from "./pelicula/motor";
 import { PER_MAX, PER_MIN, PESOS, UMBRALES, UNIVERSO } from "./pelicula/universo";
 

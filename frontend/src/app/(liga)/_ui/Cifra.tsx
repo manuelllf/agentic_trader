@@ -1,4 +1,4 @@
-import { claseSigno, porcentaje } from "@vennett/formatos";
+import { claseSigno, porcentaje } from "@vennett/liga-dominio";
 
 // Cifra con signo (DESIGN.md §1.8: «siempre signo, unidad y referencia»). El color nunca va
 // solo: el signo +/− y el «0,0» explícito lo acompañan siempre (§11: «nada se comunica solo

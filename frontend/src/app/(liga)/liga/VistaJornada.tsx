@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { escudoCasa } from "../_ui/Escudo";
 import type { JornadaDetalle } from "@/lib/liga/api";
-import { fecha, porcentaje } from "@vennett/formatos";
+import { fecha, porcentaje } from "@vennett/liga-dominio";
 import { ListaRanking, type EntradaRanking } from "./ListaRanking";
 
 // «Esta semana» (maqueta v12): las estrategias con cifra, numeradas de mejor a peor, con su gráfica de

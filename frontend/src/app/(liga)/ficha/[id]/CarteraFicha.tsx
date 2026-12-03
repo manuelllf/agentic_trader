@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { localeTag, normalizeLocale } from "@/i18n/locale";
 import type { Ficha } from "@/lib/liga/api";
-import { porcentaje, signo } from "@vennett/formatos";
+import { porcentaje, signo } from "@vennett/liga-dominio";
 import { Hoja } from "../../_ui/Hoja";
 import { claseDe } from "../../liga/ListaRanking";
 import { HojaEmpresa } from "./HojaEmpresa";

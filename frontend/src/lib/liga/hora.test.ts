@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { horaLiga, ZONA_LIGA } from "@vennett/formatos";
+import { horaLiga, ZONA_LIGA } from "@vennett/liga-dominio";
 
 describe("horaLiga", () => {
   it("usa la zona de Nueva York, no la del proceso", () => {

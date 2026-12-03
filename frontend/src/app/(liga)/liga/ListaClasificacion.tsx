@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { normalizeLocale } from "@/i18n/locale";
 import { precargarFicha } from "@/lib/liga/ficha";
 import type { Clasificacion, FilaClasificacion } from "@/lib/liga/api";
-import { porcentaje } from "@vennett/formatos";
+import { porcentaje } from "@vennett/liga-dominio";
 import { escudoCasa } from "../_ui/Escudo";
 import { ListaRanking, type EntradaRanking, type FilaRanking } from "./ListaRanking";
 

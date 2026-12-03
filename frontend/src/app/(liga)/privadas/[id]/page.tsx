@@ -13,7 +13,7 @@ import { expulsarDeLiga, rotarCodigoLiga, salirLiga, verLiga, type LigaDetalle, 
 import { invalidar, useCache } from "@/lib/liga/cache";
 import { precargarFicha } from "@/lib/liga/ficha";
 import { guardarVolver } from "@/lib/liga/volver";
-import { fecha, porcentaje } from "@vennett/formatos";
+import { fecha, porcentaje } from "@vennett/liga-dominio";
 import { useSesionRequerida } from "../../_sesion/SesionContext";
 import { HojaInvitar, HojaMetodo, HojaMiembros } from "../Hojas";
 import { irConTransicion } from "../transicion";

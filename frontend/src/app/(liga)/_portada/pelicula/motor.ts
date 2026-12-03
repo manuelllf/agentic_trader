@@ -2,7 +2,7 @@
 // no guarda estado entre fotogramas, así que el scroll la mueve adelante y atrás como la reproducción.
 
 import type { Locale } from "@/i18n/locale";
-import { fraseVsIndice, miles, porcentaje, signo } from "@vennett/formatos";
+import { fraseVsIndice, miles, porcentaje, signo } from "@vennett/liga-dominio";
 import { DIAS, SESIONES_JORNADA, crearSeries, valorEn, type Estrategia, type Series } from "./series";
 import {
   PER_MAX, PER_MIN, UMBRALES, clamp, crearUniverso, cumple, evaluar, type Empresa, type Evaluacion,

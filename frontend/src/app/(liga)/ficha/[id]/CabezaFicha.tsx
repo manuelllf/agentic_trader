@@ -10,7 +10,7 @@ import { Escudo, escudoCasa } from "../../_ui";
 import { useTituloEnCabecera } from "../../_ui/useTituloEnCabecera";
 import { claseDe } from "../../liga/ListaRanking";
 import type { Ficha } from "@/lib/liga/api";
-import { porcentaje, signo } from "@vennett/formatos";
+import { porcentaje, signo } from "@vennett/liga-dominio";
 
 const ESPACIO_DURO = " ";
 
