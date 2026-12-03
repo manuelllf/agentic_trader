@@ -38,6 +38,13 @@
     "vitest": "^5.0.2"
   },
   "optionalDependencies": {
-    "@parcel/watcher-linux-x64-glibc": "2.6.0"
+    "@img/sharp-libvips-linux-x64": "1.2.4",
+    "@img/sharp-linux-x64": "0.34.5",
+    "@parcel/watcher-linux-x64-glibc": "2.6.0",
+    "@rolldown/binding-linux-x64-gnu": "1.2.11",
+    "@swc/core-linux-x64-gnu": "1.16.13",
+    "@tailwindcss/oxide-linux-x64-gnu": "4.3.2",
+    "@unrs/resolver-binding-linux-x64-gnu": "1.12.2",
+    "lightningcss-linux-x64-gnu": "1.32.0"
   }
 }
