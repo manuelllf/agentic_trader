@@ -48,7 +48,7 @@ export default function PwaInstall({ textos }: { textos: { titulo: string; texto
     <aside className="pwa-install" aria-label={textos.titulo}>
       {/* Icono de 32 px: sin next/image, que no está en el bundle de todas las rutas y rompía la página. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/favicon.svg?v=vennett-8" alt="" width={32} height={32} />
+      <img src="/favicon.svg?v=vennett-12" alt="" width={32} height={32} />
       <div>
         <p><strong>{textos.texto}</strong></p>
       </div>

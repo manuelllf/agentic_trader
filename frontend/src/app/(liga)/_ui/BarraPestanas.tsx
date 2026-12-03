@@ -197,7 +197,7 @@ export function BarraPestanas() {
       <span className="barra-pastilla" aria-hidden="true" />
       <div className="barra-marca solo-escritorio">
         {/* Icono local con versión en la URL: se sirve tal cual, sin el optimizador de imágenes. */}
-        {contraida ? <Image src="/icon-192.png?v=vennett-10" alt="" width={32} height={32} unoptimized />
+        {contraida ? <Image src="/icon-192.png?v=vennett-12" alt="" width={32} height={32} unoptimized />
           : <Marca className="barra-wordmark" />}
         <button type="button" className="barra-alternar" onClick={alternar}
           aria-label={t(contraida ? "common_barra_expandir" : "common_barra_contraer")}

@@ -10,7 +10,7 @@ const T2 = '<path d="M115 30H129V144Q129 159 144 159H166V173H144Q115 173 115 144
 const DEFS = '<defs>'
   + '<linearGradient id="vn-fondo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0F6F6"/><stop offset="1" stop-color="#E2EEED"/></linearGradient>'
   + '<linearGradient id="vn-tinta" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#30353B"/><stop offset="1" stop-color="#15171B"/></linearGradient>'
-  + '<linearGradient id="vn-petroleo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#13877F"/><stop offset="1" stop-color="#09534E"/></linearGradient>'
+  + '<linearGradient id="vn-petroleo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E7D75"/><stop offset="1" stop-color="#065550"/></linearGradient>'
   + '<filter id="vn-sombra" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="5"/><feOffset dy="4"/>'
   + '<feComponentTransfer><feFuncA type="linear" slope=".14"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
   + '<clipPath id="vn-tesela"><rect width="200" height="200" rx="44"/></clipPath>'
@@ -27,10 +27,17 @@ const silueta = (color) => `<g fill="${color}">${T1}${T2}</g>`;
 // Icono de app: fondo a sangre completa y solo las dos velas. Sin rayas ni línea de nivel.
 const VELAS = `<g fill="url(#vn-tinta)">${T1}</g><g fill="url(#vn-petroleo)">${T2}</g>`;
 const FONDO_APP = '<rect width="200" height="200" fill="url(#vn-fondo)"/>';
-const cuadrado = svg(DEFS + FONDO_APP + centrar(0.8, VELAS)); // iOS pone sus propias esquinas; las velas quedan en el 80 % central
+const cuadrado = svg(DEFS + FONDO_APP + centrar(0.9, VELAS)); // iOS pone sus propias esquinas; las velas quedan en el 90 % central
 const tesela = svg(`${DEFS}<g clip-path="url(#vn-tesela)">${FONDO}${FIGURA}</g>`);
 // Disco petróleo con esquinas transparentes: el lanzador de Android lo muestra redondo, no como baldosa.
-const redondo = svg(`${DEFS}<circle cx="100" cy="100" r="100" fill="url(#vn-fondo)"/>${centrar(0.8, VELAS)}`);
+const redondo = svg(`${DEFS}<circle cx="100" cy="100" r="100" fill="url(#vn-fondo)"/>${centrar(0.9, VELAS)}`);
+// Versión para tema oscuro dentro de la app: fondo petróleo casi negro, velas claras. La tienda sigue usando la clara.
+const DEFS_OSCURO = '<defs>'
+  + '<linearGradient id="vn-osc-fondo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1D2023"/><stop offset="1" stop-color="#101214"/></linearGradient>'
+  + '<linearGradient id="vn-osc-tinta" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2F4F3"/><stop offset="1" stop-color="#C9CFCD"/></linearGradient>'
+  + '<linearGradient id="vn-osc-petroleo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3DB3A8"/><stop offset="1" stop-color="#1E8F86"/></linearGradient>'
+  + '</defs>';
+const oscuro = svg(`${DEFS_OSCURO}<rect width="200" height="200" rx="44" fill="url(#vn-osc-fondo)"/>${centrar(0.9, `<g fill="url(#vn-osc-tinta)">${T1}</g><g fill="url(#vn-osc-petroleo)">${T2}</g>`)}`);
 // Las notificaciones piden neutro: el icono grande en tinta sobre blanco y la insignia solo como silueta (Android usa su alfa).
 const aviso = svg(`<rect width="200" height="200" fill="#FFFFFF"/>${centrar(0.78, silueta("#111315"))}`);
 const insignia = svg(centrar(1.15, silueta("#FFFFFF")));
@@ -52,12 +59,13 @@ const arranque = (ancho, alto) => {
   const y = (alto - lado) / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}">${DEFS}`
     + `<rect width="${ancho}" height="${alto}" fill="#FFFFFF"/>`
-    + `<g transform="translate(${x} ${y}) scale(${lado / 200})"><circle cx="100" cy="100" r="100" fill="url(#vn-fondo)"/>${centrar(0.8, VELAS)}</g></svg>\n`;
+    + `<g transform="translate(${x} ${y}) scale(${lado / 200})"><circle cx="100" cy="100" r="100" fill="url(#vn-fondo)"/>${centrar(0.9, VELAS)}</g></svg>\n`;
 };
 
 async function generar() {
   const publico = path.join(path.dirname(fileURLToPath(import.meta.url)), "../public");
   await fs.writeFile(path.join(publico, "logo.svg"), cuadrado);
+  await fs.writeFile(path.join(publico, "logo-oscuro.svg"), oscuro);
   await fs.writeFile(path.join(publico, "favicon.svg"), tesela);
   await fs.writeFile(path.join(publico, "../src/lib/pantallasArranque.ts"),
     `// Pantallas de arranque de iPhone: las genera scripts/generar-iconos.mjs.\nexport const PANTALLAS_ARRANQUE = ${JSON.stringify(PANTALLAS_ARRANQUE)};\n`);

@@ -15,25 +15,25 @@ const application = {
   "theme_color": "#FFFFFF",
   "icons": [
     {
-      "src": "/icon-192.png?v=vennett-11",
+      "src": "/icon-192.png?v=vennett-12",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png?v=vennett-11",
+      "src": "/icon-512.png?v=vennett-12",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-1024.png?v=vennett-11",
+      "src": "/icon-1024.png?v=vennett-12",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-maskable-512.png?v=vennett-11",
+      "src": "/icon-maskable-512.png?v=vennett-12",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -52,25 +52,25 @@ const rooms = {
   "theme_color": "#0A0A0A",
   "icons": [
     {
-      "src": "/icon-192.png?v=vennett-11",
+      "src": "/icon-192.png?v=vennett-12",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png?v=vennett-11",
+      "src": "/icon-512.png?v=vennett-12",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-1024.png?v=vennett-11",
+      "src": "/icon-1024.png?v=vennett-12",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-maskable-512.png?v=vennett-11",
+      "src": "/icon-maskable-512.png?v=vennett-12",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

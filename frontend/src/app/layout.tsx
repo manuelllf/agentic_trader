@@ -36,11 +36,11 @@ const baseMetadata: Metadata = {
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Vennett" },
   icons: {
     icon: [
-      { url: "/favicon.svg?v=vennett-8", type: "image/svg+xml" },
-      { url: "/favicon.ico?v=vennett-8", sizes: "32x32", type: "image/x-icon" },
-      { url: "/icon-192.png?v=vennett-10", sizes: "192x192", type: "image/png" },
+      { url: "/favicon.svg?v=vennett-12", type: "image/svg+xml" },
+      { url: "/favicon.ico?v=vennett-12", sizes: "32x32", type: "image/x-icon" },
+      { url: "/icon-192.png?v=vennett-12", sizes: "192x192", type: "image/png" },
     ],
-    apple: "/apple-touch-icon.png?v=vennett-9",
+    apple: "/apple-touch-icon.png?v=vennett-12",
   },
 };
 
