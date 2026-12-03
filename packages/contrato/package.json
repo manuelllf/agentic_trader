@@ -1,0 +1,16 @@
+{
+  "name": "@vennett/contrato",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tipos de la API de la liga, generados desde openapi-liga.json (lo exporta el backend).",
+  "exports": {
+    "./liga": "./liga.ts",
+    "./openapi-liga.json": "./openapi-liga.json"
+  },
+  "scripts": {
+    "construir": "openapi-typescript openapi-liga.json -o liga.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0"
+  }
+}

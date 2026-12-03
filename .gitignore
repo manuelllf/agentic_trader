@@ -122,4 +122,5 @@ temp/
 ehthumbs.db
 Thumbs.db
 Desktop.ini
-backend/scripts/
+backend/scripts/*
+!backend/scripts/exportar_contrato_liga.py

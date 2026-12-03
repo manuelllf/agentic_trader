@@ -57,6 +57,11 @@ jobs:
           export PGPASSWORD=ci
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f tests/prelude_ci.sql
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f tests/esquema_ci.sql
+      # El contrato de la liga (packages/contrato) se commitea: si cambia una ruta sin regenerarlo, falla aquí.
+      - name: contrato de la liga al día
+        run: |
+          uv run python scripts/exportar_contrato_liga.py
+          git diff --exit-code -- ../packages/contrato/openapi-liga.json
       - name: pytest, un fichero por vez y con tiempo máximo (nunca la batería entera junta)
         run: |
           # Con `bash -e` (el de por defecto) el primer fichero fallido cortaba el bucle: así se ejecutan todos.
@@ -117,6 +122,11 @@ jobs:
         run: |
           node construir.mjs
           git diff --exit-code -- css
+      - name: tipos del contrato de la liga al día
+        working-directory: packages/contrato
+        run: |
+          npm run construir
+          git diff --exit-code -- liga.ts
       - run: npm test
       # Vars públicas ficticias: CI no tiene backend ni Supabase reales, pero `next build` necesita
       # que existan para no fallar en el prerender de las páginas que las leen.
