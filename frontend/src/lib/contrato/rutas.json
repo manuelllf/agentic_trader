@@ -127,6 +127,7 @@
   "GET /liga/yo/exportar",
   "GET /liga/yo/premio",
   "GET /liga/yo/primeros-pasos",
+  "GET /liga/yo/widget",
   "GET /momentum/alertas",
   "GET /momentum/candidatos",
   "GET /momentum/candidatos/buscar",

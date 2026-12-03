@@ -27,6 +27,9 @@ class _Resultado:
     def one_or_none(self):  # noqa: ANN201
         return self._filas[0] if self._filas else None
 
+    def scalar(self):  # noqa: ANN201
+        return None
+
 
 class _Db:
     """Responde a las lecturas de `avisar` y apunta los borrados y los commits."""
@@ -49,6 +52,11 @@ class _Db:
             return _Resultado([])
         if "from liga.suscripciones_push" in texto:
             return _Resultado(self.subs)
+        # Sin preferencias guardadas y sin dispositivos de app: el caso por defecto.
+        if "liga.preferencias_avisos" in texto:
+            return _Resultado([])
+        if "from liga.dispositivos" in texto:
+            return _Resultado([])
         raise AssertionError(f"consulta inesperada: {texto}")
 
     def commit(self) -> None:

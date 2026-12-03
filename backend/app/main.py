@@ -21,6 +21,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
+
+from app.liga.etag import EtagLiga
 from fastapi.responses import JSONResponse
 
 from app import recursos
@@ -204,6 +206,8 @@ async def _log_peticiones_lentas(request: Request, call_next):  # noqa: ANN001, 
 
 
 app.add_middleware(CuerpoAcotado, maximo=1024 * 1024, prefijo="/liga")
+# ETag antes que la compresión: la etiqueta se calcula sobre el cuerpo sin comprimir.
+app.add_middleware(EtagLiga)
 # Menos datos por la red móvil: las respuestas grandes salen comprimidas (no hay streams que
 # comprimir en lote; los pequeños no merecen el coste).
 app.add_middleware(GZipMiddleware, minimum_size=1024)

@@ -7267,6 +7267,144 @@
         "title": "VueltaOut",
         "type": "object"
       },
+      "WidgetEstrategia": {
+        "properties": {
+          "escudo": {
+            "$ref": "#/components/schemas/EscudoOut"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "puesto": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Puesto"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "vs_sp": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vs Sp"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "escudo",
+          "vs_sp",
+          "puesto",
+          "total"
+        ],
+        "title": "WidgetEstrategia",
+        "type": "object"
+      },
+      "WidgetOut": {
+        "properties": {
+          "dato_del": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dato Del"
+          },
+          "estrategias": {
+            "items": {
+              "$ref": "#/components/schemas/WidgetEstrategia"
+            },
+            "title": "Estrategias",
+            "type": "array"
+          },
+          "sp_semana": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sp Semana"
+          },
+          "ventana": {
+            "$ref": "#/components/schemas/WidgetVentana"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dato_del",
+          "ventana",
+          "sp_semana",
+          "estrategias"
+        ],
+        "title": "WidgetOut",
+        "type": "object"
+      },
+      "WidgetVentana": {
+        "properties": {
+          "abierta": {
+            "title": "Abierta",
+            "type": "boolean"
+          },
+          "cierra_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cierra En"
+          }
+        },
+        "required": [
+          "abierta",
+          "cierra_en"
+        ],
+        "title": "WidgetVentana",
+        "type": "object"
+      },
       "Yo": {
         "properties": {
           "aal2": {
@@ -15709,6 +15847,50 @@
         "summary": "Aceptar Terminos",
         "tags": [
           "liga"
+        ]
+      }
+    },
+    "/liga/yo/widget": {
+      "get": {
+        "operationId": "widget_liga_yo_widget_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Widget",
+        "tags": [
+          "liga",
+          "liga-app"
         ]
       }
     },

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import correo, correo_plantilla, push
 from app.i18n import Locale, translate
+from app.liga import expo_push
 from app.liga.procesos.comun import Fabrica, fabrica_sistema, sesion
 
 logger = logging.getLogger(__name__)
@@ -169,9 +170,45 @@ def avisar(db: Session, usuario_id: str, tipo: str, url: str = "/mias",
             elif resultado == "baja":
                 db.execute(text("delete from liga.suscripciones_push where id = :i"), {"i": s.id})
         db.commit()
+    enviados += _enviar_a_la_app(db, usuario_id, tipo, titulo, cuerpo, url)
     if destino and tipo in _CON_CORREO:
         _por_correo(destino, idioma, titulo, cuerpo, url)
     return enviados
+
+
+# Tipo de aviso → preferencia de la app. Los tipos que no están aquí no salen por la app.
+PREFERENCIA_APP = {
+    "cartera_lista": "cartera_lista",
+    "cambios_cierran": "cambios_cierran",
+    "resumen_cierre": "resumen_cierre",
+    "quitadas_vaciadas": "incidencias",
+    "sin_pregunta": "incidencias",
+}
+
+
+def _enviar_a_la_app(db: Session, usuario_id: str, tipo: str, titulo: str, cuerpo: str,
+                     url: str) -> int:
+    """Manda el aviso por Expo a los dispositivos de la cuenta si su preferencia lo permite.
+    Quita los tokens que Expo da por baja. Devuelve cuántos aceptó Expo."""
+    preferencia = PREFERENCIA_APP.get(tipo)
+    if preferencia is None:
+        return 0
+    # La columna sale de PREFERENCIA_APP (constantes), nunca de lo que escribe el usuario.
+    activa = db.execute(text(f"select {preferencia} from liga.preferencias_avisos "
+                             "where usuario_id = cast(:u as uuid)"), {"u": usuario_id}).scalar()
+    if activa is False:
+        return 0
+    tokens = [f.token for f in db.execute(text(
+        "select token from liga.dispositivos where usuario_id = cast(:u as uuid)"),
+        {"u": usuario_id}).all()]
+    if not tokens:
+        return 0
+    mensajes = [expo_push.mensaje(t, titulo, cuerpo, url, tipo, preferencia) for t in tokens]
+    aceptados, bajas = expo_push.enviar(mensajes)
+    if bajas:
+        db.execute(text("delete from liga.dispositivos where token = any(:t)"), {"t": bajas})
+        db.commit()
+    return aceptados
 
 
 # --- Los avisos de la jornada ---------------------------------------------------------------------

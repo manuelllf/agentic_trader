@@ -2389,6 +2389,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/yo/widget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Widget */
+        get: operations["widget_liga_yo_widget_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/yo/zona-horaria": {
         parameters: {
             query?: never;
@@ -4834,6 +4851,43 @@ export interface components {
             vuelven_2: number;
             /** Vuelven 3 */
             vuelven_3: number;
+        };
+        /** WidgetEstrategia */
+        WidgetEstrategia: {
+            escudo: components["schemas"]["EscudoOut"];
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Puesto */
+            puesto: number | null;
+            /** Total */
+            total: string | null;
+            /** Vs Sp */
+            vs_sp: string | null;
+        };
+        /** WidgetOut */
+        WidgetOut: {
+            /** Dato Del */
+            dato_del: string | null;
+            /** Estrategias */
+            estrategias: components["schemas"]["WidgetEstrategia"][];
+            /** Sp Semana */
+            sp_semana: string | null;
+            ventana: components["schemas"]["WidgetVentana"];
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
+        };
+        /** WidgetVentana */
+        WidgetVentana: {
+            /** Abierta */
+            abierta: boolean;
+            /** Cierra En */
+            cierra_en: string | null;
         };
         /** Yo */
         Yo: {
@@ -9961,6 +10015,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Yo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    widget_liga_yo_widget_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetOut"];
                 };
             };
             /** @description Validation Error */

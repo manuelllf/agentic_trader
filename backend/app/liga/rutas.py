@@ -36,6 +36,7 @@ from app.liga import (
     rutas_publicas,
     seguimiento,
     visitas,
+    widget,
 )
 from app.liga.auth import Identidad, identidad_opcional, require_usuario
 from app.liga.db import db_usuario
@@ -49,6 +50,7 @@ router.include_router(rutas_estrategias.router)
 router.include_router(rutas_avisos.router)
 router.include_router(app_config.router)
 router.include_router(dispositivos.router)
+router.include_router(widget.router)
 router.include_router(preview_seleccion.router)
 router.include_router(rutas_ligas.router)
 router.include_router(rutas_novedades.router)

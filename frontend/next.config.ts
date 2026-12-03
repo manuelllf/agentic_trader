@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
     const api = process.env.LOCAL_REVIEW_API;
     const auth = process.env.LOCAL_REVIEW_AUTH;
     return [
+      // Enlaces universales: las rutas responden 404 hasta tener los identificadores (ver lib/enlaces).
+      { source: "/.well-known/apple-app-site-association", destination: "/enlaces-apple" },
+      { source: "/.well-known/assetlinks.json", destination: "/enlaces-android" },
       ...(api ? [{ source: "/api/review/:path*", destination: `${api}/:path*` }] : []),
       ...(auth ? [{ source: "/auth/v1/:path*", destination: `${auth}/auth/v1/:path*` }] : []),
     ];
