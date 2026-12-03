@@ -88,14 +88,19 @@ export function FichaContenido({ id }: { id: string }) {
     });
   }, []);
   // Abrir la ficha ya es revisarla: el aviso «N cambios en cartera» de Mías deja de salir al volver.
-  useEffect(() => {
-    if (!seguimiento) return;
-    const clave = `${seguimiento.ultima_inscripcion_id}:${seguimiento.ultimo_resultado_inscripcion_id}`;
-    if (revisada.current === clave) return;
-    revisada.current = clave;
+  // Las novedades se fijan una vez por revisión, durante el render (no en el efecto que marca la revisión).
+  const claveRevision = seguimiento ? `${seguimiento.ultima_inscripcion_id}:${seguimiento.ultimo_resultado_inscripcion_id}` : null;
+  const [revisionVista, setRevisionVista] = useState<string | null>(null);
+  if (seguimiento && claveRevision !== revisionVista) {
+    setRevisionVista(claveRevision);
     if (!seguimiento.primera_revision) setNuevas(seguimiento.cambio_desde_revision?.entradas ?? []);
+  }
+  useEffect(() => {
+    if (!seguimiento || !claveRevision) return;
+    if (revisada.current === claveRevision) return;
+    revisada.current = claveRevision;
     marcarRevision(seguimiento);
-  }, [seguimiento, marcarRevision]);
+  }, [seguimiento, claveRevision, marcarRevision]);
 
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);

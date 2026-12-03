@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { leerVolver } from "@/lib/liga/volver";
+import { useMontado } from "@/lib/montado";
 
 type Props = {
   nombre: string; idEstrategia: string; esDueno: boolean; puedeCopiar: boolean; ocupado: boolean;
@@ -35,8 +36,10 @@ export function CabeceraFicha({ nombre, idEstrategia, esDueno, puedeCopiar, ocup
   const [abierto, setAbierto] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
 
-  // sessionStorage solo existe en el navegador: se lee tras hidratar para no desajustar el marcado.
-  useEffect(() => { setVolver(leerVolver(idEstrategia)); }, [idEstrategia]);
+  // sessionStorage solo existe en el navegador: la vuelta se lee ya montado, una vez por ficha (durante el render).
+  const montado = useMontado();
+  const [leidaDe, setLeidaDe] = useState<string | null>(null);
+  if (montado && leidaDe !== idEstrategia) { setLeidaDe(idEstrategia); setVolver(leerVolver(idEstrategia)); }
 
   useEffect(() => {
     if (!abierto) return;

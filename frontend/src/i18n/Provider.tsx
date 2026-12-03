@@ -42,6 +42,7 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
   const router = useRouter();
   const [locale, setLocale] = useState(initialLocale);
   const [messages, setMessages] = useState(initialMessages);
+  const [localeServidor, setLocaleServidor] = useState(initialLocale);
   const [loading, setLoading] = useState(false);
   const [pending, transition] = useTransition();
   const [failure, setFailure] = useState(false);
@@ -51,19 +52,26 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
   const revision = useRef(0);
   const catalogs = useRef(new Map<Locale, AbstractIntlMessages>([[initialLocale, initialMessages]]));
 
+  // Pasar de `/liga` a `/en/liga` no remonta el proveedor: si el servidor cambia de idioma, se sigue su idioma.
+  // Se ajusta durante el render (patrón de React), así que no hay un frame con el idioma anterior.
+  if (localeServidor !== initialLocale) {
+    setLocaleServidor(initialLocale);
+    setLocale(initialLocale);
+  }
+  // Mientras el idioma visible es el del servidor, mandan sus mensajes; si no, el catálogo elegido.
+  const mensajes = locale === initialLocale ? initialMessages : messages;
+
   useEffect(() => {
     catalogs.current.set(initialLocale, initialMessages);
-    if (initialLocale === locale) setMessages(initialMessages);
-  }, [initialLocale, initialMessages, locale]);
-
-  // Pasar de `/liga` a `/en/liga` no remonta el proveedor: si el servidor cambia de idioma, se sigue su idioma.
-  useEffect(() => {
-    if (initialLocale === defaultLocale.current) return;
-    defaultLocale.current = initialLocale;
-    visibleLocale.current = initialLocale;
-    setLocale(initialLocale);
-    setMessages(initialMessages);
   }, [initialLocale, initialMessages]);
+
+  useEffect(() => {
+    defaultLocale.current = initialLocale;
+  }, [initialLocale]);
+
+  useEffect(() => {
+    visibleLocale.current = locale;
+  }, [locale]);
 
   // Solo la elección del usuario se guarda en cookies; el idioma del dispositivo es un punto de partida.
   const applyLocale = useCallback(async (next: Locale, { visitor, persist }: { visitor: boolean; persist: boolean }) => {
@@ -169,7 +177,7 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
   }, [locale]);
 
   return <Context.Provider value={{ locale, changing: loading || pending, failure, selectLocale, setAccount }}>
-    <NextIntlClientProvider locale={locale} messages={messages} timeZone="America/New_York">
+    <NextIntlClientProvider locale={locale} messages={mensajes} timeZone="America/New_York">
       {children}
     </NextIntlClientProvider>
   </Context.Provider>;

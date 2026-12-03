@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import type { Aviso, ListaAvisos } from "@/lib/liga/api";
 import { porcentaje } from "@vennett/formatos";
 import type { Locale } from "@/i18n/locale";
@@ -24,7 +24,7 @@ export function HojaAvisos({ lista, fallo, onCerrar }: { lista: ListaAvisos | un
   const hoja = useRef<HTMLElement>(null);
   // Guardo la última versión de onCerrar para no rehacer el foco en cada pintado.
   const cerrarRef = useRef(onCerrar);
-  cerrarRef.current = onCerrar;
+  useLayoutEffect(() => { cerrarRef.current = onCerrar; });
 
   const filas = (lista?.avisos ?? []).map((a) => ({ a, txt: textoAviso(a, t, locale) }))
     .filter((f): f is typeof f & { txt: NonNullable<typeof f.txt> } => f.txt !== null);
@@ -115,7 +115,7 @@ export function HojaAvisos({ lista, fallo, onCerrar }: { lista: ListaAvisos | un
     {filas.length > VISIBLES && <button type="button" className="avisos-mas" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
       {abierto ? t("avisos_ver_menos") : t("avisos_ver_mas", { n: filas.length - VISIBLES })}
     </button>}
-    <Link href="/cuenta/avisos" className="avisos-como" onClick={(e) => {
+    <Link href="/cuenta/avisos" className="avisos-como" onClick={(e: MouseEvent<HTMLAnchorElement>) => {
       cerrarRef.current();
       // En el móvil, la cuenta es una hoja: se cierra esta y se abre aquella, nunca una encima de otra.
       if (hojaCuenta && cuentaEnHoja()) { e.preventDefault(); hojaCuenta.abrir("avisos"); }

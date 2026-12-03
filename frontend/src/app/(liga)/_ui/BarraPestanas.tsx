@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import { Campana } from "../_avisos/Campana";
 import { CREDITOS_VISIBLES } from "@/lib/liga/funciones";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "@/components/Enlace";
-import { useEffect, useLayoutEffect, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
+import { useMontado } from "@/lib/montado";
 import { normalizeLocale } from "@/i18n/locale";
 import { quitarIdioma, rutaEnIdioma } from "@/i18n/rutas";
 import { usePathname, useRouter } from "next/navigation";
@@ -62,6 +64,24 @@ function activaEn(clave: string, ruta: string | null | undefined, origenFicha: s
     : clave === "cuenta" ? !!ruta?.startsWith("/cuenta")
     : clave === "liga" ? ruta === "/liga"
     : false;
+}
+
+// Barra contraída o abierta: se recuerda en localStorage y se avisa a quien la pinta en esta pestaña.
+const CLAVE_BARRA = "liga-barra";
+const oyentesBarra = new Set<() => void>();
+
+function barraContraida(): boolean {
+  try { return localStorage.getItem(CLAVE_BARRA) === "contraida"; } catch { return false; }
+}
+
+function suscribirBarra(avisar: () => void): () => void {
+  oyentesBarra.add(avisar);
+  return () => { oyentesBarra.delete(avisar); };
+}
+
+function anotarBarra(contraida: boolean): void {
+  try { localStorage.setItem(CLAVE_BARRA, contraida ? "contraida" : "abierta"); } catch {}
+  oyentesBarra.forEach((avisar) => avisar());
 }
 
 /** La pestaña de origen de la ficha, según la vuelta que guardó quien la abrió. */
@@ -128,27 +148,23 @@ export function BarraPestanas() {
   const router = useRouter();
   const { estado, yo, cerrarSesion } = useSesion();
   const panel = yo?.aal2 ? "/admin" : "/cuenta/verificacion?next=/admin";
-  const [contraida, setContraida] = useState(false);
-  // sessionStorage solo existe en el navegador: se lee tras hidratar.
-  const [origenFicha, setOrigenFicha] = useState("liga");
-  useEffect(() => { if (ruta?.startsWith("/ficha")) setOrigenFicha(origenDeFicha(ruta)); }, [ruta]);
+  // sessionStorage y localStorage solo existen en el navegador: hasta montar, la barra es la de por defecto.
+  const montado = useMontado();
+  const origenFicha = useMemo(() => (montado && ruta?.startsWith("/ficha") ? origenDeFicha(ruta) : "liga"), [montado, ruta]);
   const indice = indiceDePestana(PESTANAS.find((p) => activaEn(p.clave, ruta, origenFicha))?.clave ?? null);
+  const contraida = useSyncExternalStore(suscribirBarra, barraContraida, () => false);
 
   useEffect(() => {
-    let guardada = false;
-    try { guardada = localStorage.getItem("liga-barra") === "contraida"; } catch {}
-    setContraida(guardada);
-    if (guardada) document.documentElement.dataset.barra = "contraida";
+    if (barraContraida()) document.documentElement.dataset.barra = "contraida";
     else delete document.documentElement.dataset.barra;
     return () => { delete document.documentElement.dataset.barra; };
   }, []);
 
   const alternar = () => {
     const siguiente = !contraida;
-    setContraida(siguiente);
+    anotarBarra(siguiente);
     if (siguiente) document.documentElement.dataset.barra = "contraida";
     else delete document.documentElement.dataset.barra;
-    try { localStorage.setItem("liga-barra", siguiente ? "contraida" : "abierta"); } catch {}
   };
 
   // Precarga tanto el código (`router.prefetch`, de más al `<Link>` que ya lo hace solo al
@@ -180,7 +196,8 @@ export function BarraPestanas() {
       style={indice === null ? undefined : ({ "--indice": indice } as CSSProperties)}>
       <span className="barra-pastilla" aria-hidden="true" />
       <div className="barra-marca solo-escritorio">
-        {contraida ? <img src="/icon-192.png?v=vennett-10" alt="" width={32} height={32} />
+        {/* Icono local con versión en la URL: se sirve tal cual, sin el optimizador de imágenes. */}
+        {contraida ? <Image src="/icon-192.png?v=vennett-10" alt="" width={32} height={32} unoptimized />
           : <Marca className="barra-wordmark" />}
         <button type="button" className="barra-alternar" onClick={alternar}
           aria-label={t(contraida ? "common_barra_expandir" : "common_barra_contraer")}
@@ -196,7 +213,7 @@ export function BarraPestanas() {
         return (
           <Link key={p.clave} href={p.href} prefetch aria-current={activa ? "page" : undefined}
             className={p.clave === "cuenta" ? "solo-escritorio" : undefined}
-            onClick={(event) => {
+            onClick={(event: MouseEvent<HTMLAnchorElement>) => {
               const plano = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
               if (plano && event.currentTarget.querySelector('[aria-busy="true"]')) {
                 event.preventDefault();

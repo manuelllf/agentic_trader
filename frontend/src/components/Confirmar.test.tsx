@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement } from "react";
+import { act, createElement, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -22,7 +22,7 @@ if (!HTMLDialogElement.prototype.close) {
 let root: Root | undefined;
 let host: HTMLDivElement | undefined;
 let api: ReturnType<typeof useConfirmar>;
-function Prueba() { api = useConfirmar(); return api.dialogo; }
+function Prueba() { const valor = useConfirmar(); useEffect(() => { api = valor; }); return valor.dialogo; }
 function montar() {
   host = document.createElement("div"); document.body.append(host);
   root = createRoot(host);

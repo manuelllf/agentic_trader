@@ -18,10 +18,12 @@ export function EnlaceCuenta({ recuperar = false }: { recuperar?: boolean }) {
   const [confirmacion, setConfirmacion] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
+  // Sin cliente de Supabase el enlace no se puede comprobar: se marca durante el render, no en el efecto.
+  if (sb === null && estado !== "error") setEstado("error");
   useEffect(() => {
     if (sb === undefined || iniciado.current) return;
     iniciado.current = true;
-    if (!sb) { setEstado("error"); return; }
+    if (!sb) return;
     completarEnlace(sb, recuperar ? "recovery" : "signup")
       .then(ok => setEstado(ok ? "listo" : "error"))
       .catch(() => setEstado("error"));

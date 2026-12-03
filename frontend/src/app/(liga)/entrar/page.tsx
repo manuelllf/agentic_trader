@@ -5,7 +5,8 @@
 
 import { useTranslations } from "next-intl";
 import TurnstileWidget from "@/components/TurnstileWidget";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useBusquedaUrl } from "@/lib/navegador";
 import { GOOGLE_ACTIVO, APPLE_ACTIVO } from "@/lib/liga/proveedores";
 import { Boton, CampoClave } from "../_ui";
 import { BotonGoogle, Separador } from "../_ui/AccesoProveedor";
@@ -32,12 +33,8 @@ export default function Entrar() {
   const [correoSinConfirmar, setCorreoSinConfirmar] = useState(false);
   const [reenviado, setReenviado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [destino, setDestino] = useState("/liga");
+  const destino = destinoSeguro(new URLSearchParams(useBusquedaUrl()).get("next"));
   const sb = useSupabase();
-
-  useEffect(() => {
-    setDestino(destinoSeguro(new URLSearchParams(window.location.search).get("next")));
-  }, []);
 
   const entrarProveedor = async (provider: "google" | "apple") => {
     if (!sb || ocupado) return;

@@ -3,12 +3,14 @@
 import { useTranslations } from "next-intl";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import Link from "@/components/Enlace";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Boton, CampoClave } from "../_ui";
 import { BotonGoogle, Separador } from "../_ui/AccesoProveedor";
 import { GOOGLE_ACTIVO, APPLE_ACTIVO } from "@/lib/liga/proveedores";
 import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { claveValida, requisitosClave, solicitarCorreo, useAccesoCorreo } from "@/lib/liga/registro";
+import { irAPagina } from "@/lib/navegar";
+import { useBusquedaUrl } from "@/lib/navegador";
 import { MarcoAcceso } from "../_ui/MarcoAcceso";
 
 export default function Registrar() {
@@ -27,10 +29,7 @@ export default function Registrar() {
   const [turnstile, setTurnstile] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
   const captchaPendiente = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()) && !turnstile;
-  const [destino, setDestino] = useState("/liga");
-  useEffect(() => {
-    setDestino(destinoSeguro(new URLSearchParams(window.location.search).get("next")));
-  }, []);
+  const destino = destinoSeguro(new URLSearchParams(useBusquedaUrl()).get("next"));
   const entrarProveedor = async (provider: "google" | "apple") => {
     if (!sb || ocupado) return;
     setOcupado(true); setError("");
@@ -68,7 +67,7 @@ export default function Registrar() {
       setClave("");
       setOcupado(false);
       if (falloAcceso) setEnviado(true);
-      else window.location.assign("/liga");
+      else irAPagina("/liga");
     }
   }
 

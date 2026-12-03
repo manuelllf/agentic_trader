@@ -3,7 +3,7 @@
 // Tu cartera real de IBKR, en solo lectura. La sirve el backend de Vennett, como en la sala Alpha:
 // el servicio del agente no la ve ni la toca.
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { getPersonal, syncPersonal } from "@/lib/api";
 import type { PersonalSummary } from "@/lib/types";
 import { dolares, dolaresConSigno } from "../_marco/formato";
@@ -20,16 +20,15 @@ export function CarteraIbkr() {
   const [sincronizando, setSincronizando] = useState(false);
   const [falloSync, setFalloSync] = useState(false);
 
-  const cargar = useCallback(async () => {
-    setEstado("cargando");
-    try {
-      setDatos(await getPersonal());
-      setEstado("ok");
-    } catch {
-      setEstado("error");
-    }
-  }, []);
-  useEffect(() => { void cargar(); }, [cargar]);
+  // El estado inicial ya es «cargando»; cada reintento sube el contador y vuelve a pedir los datos.
+  const [intentos, setIntentos] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    getPersonal()
+      .then((d) => { if (vivo) { setDatos(d); setEstado("ok"); } })
+      .catch(() => { if (vivo) setEstado("error"); });
+    return () => { vivo = false; };
+  }, [intentos]);
 
   const sincronizar = async () => {
     setSincronizando(true);
@@ -52,7 +51,7 @@ export function CarteraIbkr() {
     return (
       <Grupo cabecera={cabecera} pie={t("pnl_agente_ibkr_error_pie")}>
         <Celda titulo={t("pnl_agente_ibkr_error")} />
-        <Celda titulo={t("pnl_agente_reintentar")} tono="accion" onClick={() => void cargar()} />
+        <Celda titulo={t("pnl_agente_reintentar")} tono="accion" onClick={() => { setEstado("cargando"); setIntentos((n) => n + 1); }} />
       </Grupo>
     );
   }

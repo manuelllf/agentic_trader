@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import {useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useConfirmar } from "@/components/Confirmar";
 import { normalizeLocale } from "@/i18n/locale";
@@ -95,7 +95,7 @@ export default function Mias() {
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; error: boolean } | null>(null);
   const modo = MODOS[indiceModo];
-  const cerrarAviso = useCallback(() => setAviso(null), []);
+  const cerrarAviso = () => setAviso(null);
 
   // Todo llega a la vez: hasta tener cada dato (o su fallo) solo se ve el esqueleto, nunca cifras sueltas.
   const llego = (dato: unknown, fallado: boolean, hace: boolean = true) => !hace || dato !== undefined || fallado;

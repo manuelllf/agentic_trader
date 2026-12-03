@@ -17,18 +17,18 @@ const indicePorIdioma = new Map<Idioma, EntradaIndice[]>();
 
 // Solo da las fechas de los días de la tira; si el índice no llega, se calculan a partir del actual.
 export function useIndice(idioma: Idioma): Indice {
-  const [indice, setIndice] = useState<Indice>(indicePorIdioma.get(idioma) ?? null);
+  // Lo ya pedido vive en `indicePorIdioma`; lo recién llegado se guarda con su idioma y solo vale para ese idioma.
+  const [llegado, setLlegado] = useState<{ idioma: Idioma; datos: EntradaIndice[] } | null>(null);
   useEffect(() => {
-    const guardado = indicePorIdioma.get(idioma);
-    if (guardado) { setIndice(guardado); return; }
+    if (indicePorIdioma.has(idioma)) return;
     let activo = true;
     api.indice(idioma).then(datos => {
       indicePorIdioma.set(idioma, datos);
-      if (activo) setIndice(datos);
+      if (activo) setLlegado({ idioma, datos });
     }, () => { /* La tira se calcula sin el índice. */ });
     return () => { activo = false; };
   }, [idioma]);
-  return indice;
+  return indicePorIdioma.get(idioma) ?? (llegado?.idioma === idioma ? llegado.datos : null);
 }
 
 // Cinco días seguidos con el que estás viendo en medio, o al final si es de los últimos: siempre se ve dónde estás.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 type Turnstile = {
   render: (element: HTMLElement, options: {
@@ -27,7 +27,7 @@ export default function TurnstileWidget({ onToken, resetKey = 0 }: {
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<string | undefined>(undefined);
   const callback = useRef(onToken);
-  callback.current = onToken;
+  useLayoutEffect(() => { callback.current = onToken; });
 
   useEffect(() => {
     if (!sitekey || typeof window === "undefined") return;

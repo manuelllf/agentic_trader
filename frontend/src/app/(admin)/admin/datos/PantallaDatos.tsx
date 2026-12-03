@@ -70,8 +70,9 @@ export default function PantallaDatos() {
     getUniversoGlobal().then(setGlobal).catch(() => setGlobal(null));
     getScanReport().then(r => setInforme(r.report)).catch(() => setInforme(null));
   }, []);
-  const sondear = useCallback(async () => {
-    try { setProc(await get<EstadoProcesos>("/admin/procesos/estado")); } catch { /* el próximo sondeo lo reintenta */ }
+  const sondear = useCallback(() => {
+    // El próximo sondeo reintenta si esta petición falla.
+    get<EstadoProcesos>("/admin/procesos/estado").then(setProc).catch(() => {});
   }, []);
 
   useEffect(() => {

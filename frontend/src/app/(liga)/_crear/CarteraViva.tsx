@@ -16,12 +16,15 @@ export type CarteraVivaProps = {
 export function CarteraViva({ elegidas, pasan, huecos, entran, salen, cajaPct, sectores = {} }: CarteraVivaProps) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
+  // Cada cambio de entradas o salidas vuelve a marcar «recientes» durante 6 s (se ajusta en el render, no en un efecto).
+  const cambios = JSON.stringify([entran, salen]);
+  const [cambiosAntes, setCambiosAntes] = useState(cambios);
   const [recientes, setRecientes] = useState(true);
+  if (cambios !== cambiosAntes) { setCambiosAntes(cambios); setRecientes(true); }
   useEffect(() => {
-    setRecientes(true);
     const timer = setTimeout(() => setRecientes(false), 6000);
     return () => clearTimeout(timer);
-  }, [entran, salen]);
+  }, [cambios]);
   const peso = (v: number) => porcentaje(v, 0, locale).replace(/^\+/, "");
   const baldosa = (ticker: string, entra = false) =>
     <span className={`cr-tile${entra ? " entra" : ""}${ticker.length >= 5 ? " largo" : ""}`} aria-hidden="true">{ticker}</span>;

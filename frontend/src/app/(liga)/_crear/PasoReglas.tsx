@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { convertirFrase, type Catalogo, type Mercado, type ParametroRegla, type PreviewSeleccion,
   type ReglaElegida, type ConvertirResultado, type InterpretacionIdea } from "@/lib/liga/api";
@@ -156,7 +156,12 @@ function HojaAnadir({ abierta, catalogo, reglas, mercado, estrategiaId, quedan, 
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [propuesta, setPropuesta] = useState<ConvertirResultado | null>(null);
-  useEffect(() => { if (!abierta) { setBusca(""); setPropuesta(null); setError(null); } }, [abierta]);
+  // Al cerrar se borra lo buscado y lo propuesto; se ajusta durante el render (no en un efecto).
+  const [abiertaAntes, setAbiertaAntes] = useState(abierta);
+  if (abierta !== abiertaAntes) {
+    setAbiertaAntes(abierta);
+    if (!abierta) { setBusca(""); setPropuesta(null); setError(null); }
+  }
   const disponibles = catalogo.reglas.filter(r => r.ofrecida !== false && !reglas.some(e => e.clave === r.clave)
     && normalizar(`${r.titulo} ${r.grupo ?? ""} ${t(`builder_grupo_${r.grupo ?? "otros"}`)}`).includes(normalizar(busca.trim())));
   async function proponer() {

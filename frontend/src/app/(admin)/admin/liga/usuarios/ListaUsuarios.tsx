@@ -46,16 +46,22 @@ export function ListaUsuarios() {
     router.replace(qs ? `${pathname}?${qs}` : pathname);
   }, [consulta, pathname, router]);
 
-  const cargarLista = useCallback(() => {
+  // Solo pide: quien recarga a la vista (cambio de búsqueda, alta) pone antes el indicador de carga.
+  const pedirLista = useCallback(() => {
     const n = ++ultima.current;
-    setCargando(true); setFallo("");
     const qs = new URLSearchParams({ q, filtro, orden, desde: String(desde), cuantos: String(POR_PAGINA) });
     get<ListaPanel>(`/liga/admin/panel-usuarios?${qs}`)
       .then(r => { if (n === ultima.current) setLista(r); })
       .catch(e => { if (n === ultima.current) setFallo(e instanceof ApiError ? e.message : t("admin_generic_error")); })
       .finally(() => { if (n === ultima.current) setCargando(false); });
   }, [q, filtro, orden, desde, t]);
-  useEffect(() => { cargarLista(); }, [cargarLista]);
+  const cargarLista = useCallback(() => { setCargando(true); setFallo(""); pedirLista(); }, [pedirLista]);
+  // Una búsqueda nueva muestra la carga durante el render, antes de que llegue la respuesta.
+  const [pedidaAntes, setPedidaAntes] = useState({ q, filtro, orden, desde, t });
+  if (pedidaAntes.q !== q || pedidaAntes.filtro !== filtro || pedidaAntes.orden !== orden || pedidaAntes.desde !== desde || pedidaAntes.t !== t) {
+    setPedidaAntes({ q, filtro, orden, desde, t }); setCargando(true); setFallo("");
+  }
+  useEffect(() => { pedirLista(); }, [pedirLista]);
 
   // Lo escrito sube a la URL tras una pausa; un cambio de URL ajeno (atrás, enlace) vuelve al campo.
   useEffect(() => { if (q !== enviado.current) { enviado.current = q; setTexto(q); } }, [q]);

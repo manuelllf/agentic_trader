@@ -1,7 +1,7 @@
 "use client";
 
 // Candidatos: la pantalla con sus dos listas, la hoja de cada uno y la hoja para añadir un ticker a mano.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ApiError } from "@/lib/api";
 import {
@@ -24,7 +24,7 @@ export function PanelCandidato({ inicial, confirmarGate, alCambiar, alDecidir }:
   const [error, setError] = useState("");
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cambiarRef = useRef(alCambiar);
-  cambiarRef.current = alCambiar;
+  useLayoutEffect(() => { cambiarRef.current = alCambiar; });
   useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
 
   const sinComprobar = c.filtro_sector_pass == null;

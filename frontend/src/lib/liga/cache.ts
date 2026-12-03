@@ -9,7 +9,7 @@
 // intencionadamente tonto (sin TTL, sin reintentos) — con datos que cambian por acción del propio
 // usuario (apuntarse, gastar créditos...) la invalidación explícita (`invalidar`/`mutar`) basta.
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 type Entrada<T> = { datos: T };
 
@@ -147,7 +147,7 @@ export function useCache<T>(
   intervalo = 0,
 ): { datos: T | undefined; cargando: boolean; fallo: boolean; refrescar: () => void } {
   const fetcherRef = useRef(fetcher);
-  fetcherRef.current = fetcher;
+  useLayoutEffect(() => { fetcherRef.current = fetcher; });
 
   const suscribirClave = useCallback(
     (fn: () => void) => (clave ? suscribir(clave, fn) : () => {}),

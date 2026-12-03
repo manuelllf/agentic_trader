@@ -11,6 +11,8 @@ export default function Callback() {
   const sb = useSupabase();
   const iniciado = useRef(false);
   const [fallo, setFallo] = useState(false);
+  // Sin cliente de Supabase no hay forma de cambiar el enlace por sesión: se marca durante el render, no en el efecto.
+  if (sb === null && !fallo) setFallo(true);
 
   useEffect(() => {
     if (sb === undefined || iniciado.current) return;
@@ -22,7 +24,7 @@ export default function Callback() {
     const tipo = parametros.get("type");
     const recuperacion = tipo === "recovery";
     const destino = destinoSeguro(parametros.get("next"));
-    if (!sb) { setFallo(true); return; }
+    if (!sb) return;
     void (async () => {
       try {
         const tipoOtp = tipo === "magiclink" || tipo === "recovery" ? tipo : null;

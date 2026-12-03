@@ -36,7 +36,7 @@ function comoWebSocket(httpsUrl: string): string | null {
   return `wss://${httpsUrl.slice("https://".length)}`;
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const destino = rutaDeIdioma(request.nextUrl.pathname, request.cookies.get(LOCALE_COOKIE)?.value, request.headers.get("accept-language"));
   if (destino) {
     const url = request.nextUrl.clone();

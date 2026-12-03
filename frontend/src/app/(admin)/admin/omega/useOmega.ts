@@ -194,36 +194,35 @@ export function useGate(alTerminar: () => void) {
   const t = useTranslations();
   const [progreso, setProgreso] = useState<GateProgreso | null>(null);
   const [error, setError] = useState("");
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Mientras `sondeando` sea cierto hay un intervalo de 3 s (lo crea y lo borra el efecto de abajo).
+  const [sondeando, setSondeando] = useState(false);
   const terminarRef = useRef(alTerminar);
-  terminarRef.current = alTerminar;
+  useEffect(() => { terminarRef.current = alTerminar; });
 
-  const parar = useCallback(() => {
-    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
-  }, []);
   const sondear = useCallback(async () => {
     try {
       const p = await getGateProgreso();
       setProgreso(p);
-      if (p.status === "running") {
-        if (!pollRef.current) pollRef.current = setInterval(sondear, 3000);
-        return;
-      }
-      parar();
+      if (p.status === "running") { setSondeando(true); return; }
+      setSondeando(false);
       if (p.status === "error") setError(p.error ?? t("omega_gate_failed"));
       terminarRef.current();
     } catch { /* un fallo puntual de red no corta el sondeo */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parar]);
+  }, [t]);
+
+  useEffect(() => {
+    if (!sondeando) return;
+    const id = setInterval(sondear, 3000);
+    return () => clearInterval(id);
+  }, [sondeando, sondear]);
 
   // Al entrar (o recargar a mitad) retoma el sondeo si ya había un gate corriendo.
   useEffect(() => {
     getGateProgreso().then((p) => {
       setProgreso(p);
-      if (p.status === "running") pollRef.current = setInterval(sondear, 3000);
+      if (p.status === "running") setSondeando(true);
     }).catch(() => {});
-    return parar;
-  }, [sondear, parar]);
+  }, []);
 
   const lanzar = useCallback(async (ids: number[]) => {
     setError("");
@@ -235,13 +234,11 @@ export function useGate(alTerminar: () => void) {
         return;
       }
       setProgreso({ status: "running", total: ids.length, hecho: 0, ok: 0, fail: 0, ticker_actual: null, error: null });
-      parar();
-      pollRef.current = setInterval(sondear, 3000);
+      setSondeando(true);
     } catch {
       setError(t("omega_gate_failed"));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sondear, parar]);
+  }, [sondear, t]);
 
   return { progreso, corriendo: progreso?.status === "running", error, lanzar };
 }

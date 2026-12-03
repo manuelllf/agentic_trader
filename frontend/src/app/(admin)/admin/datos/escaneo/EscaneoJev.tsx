@@ -142,15 +142,19 @@ function CostePorEtapa({ t, locale }: { t: Texto; locale: string }) {
 function UnaEmpresa({ t, locale }: { t: Texto; locale: string }) {
   const [texto, setTexto] = useState("");
   const [historia, setHistoria] = useState<{ ticker: string; scans: ScanAuditEntry[] } | null | "error">(null);
+  // Al dejar de ser un ticker válido se borra la historia, durante el render (no en el efecto).
+  const ticker = texto.trim();
+  const valido = TICKER.test(ticker);
+  const [validoAntes, setValidoAntes] = useState(valido);
+  if (valido !== validoAntes) { setValidoAntes(valido); if (!valido) setHistoria(null); }
   useEffect(() => {
-    const ticker = texto.trim();
-    if (!TICKER.test(ticker)) { setHistoria(null); return; }
+    if (!valido) return;
     let vivo = true;
     const espera = setTimeout(() => {
       fetchScanAudit(ticker).then(r => { if (vivo) setHistoria(r); }).catch(() => { if (vivo) setHistoria("error"); });
     }, ESPERA_MS);
     return () => { vivo = false; clearTimeout(espera); };
-  }, [texto]);
+  }, [ticker, valido]);
   return (
     <>
       <h2 className="pnl-cab-grupo">{t("pnl_datos_esc_empresa")}</h2>

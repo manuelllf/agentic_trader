@@ -1,7 +1,8 @@
 // Cliente de Supabase Auth, solo en el navegador. La API es FastAPI: aquí solo hay cuentas y
 // sesión, nunca lecturas de tablas.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+import { irAPagina } from "@/lib/navegar";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const CLAVE = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -26,10 +27,11 @@ export function supabase(): SupabaseClient | null {
 
 /** Para pintar: `undefined` hasta montar, igual que en el servidor, así la hidratación cuadra. */
 export function useSupabase(): SupabaseClient | null | undefined {
-  const [sb, setSb] = useState<SupabaseClient | null | undefined>(undefined);
-  useEffect(() => setSb(supabase()), []);
-  return sb;
+  // El cliente es único por navegador (ver `supabase()`): en el servidor y en la hidratación, `undefined`.
+  return useSyncExternalStore<SupabaseClient | null | undefined>(sinSuscripcion, supabase, () => undefined);
 }
+
+const sinSuscripcion = () => () => {};
 
 function aalDe(token: string): string {
   try {
@@ -66,7 +68,7 @@ export async function sesionCaducada(): Promise<void> {
   } catch {
     // Sin red o sin sesión que cerrar: se va a entrar igualmente.
   }
-  window.location.assign(`/entrar?next=${encodeURIComponent(aqui)}`);
+  irAPagina(`/entrar?next=${encodeURIComponent(aqui)}`);
 }
 
 /** Solo rutas propias, para que `?next=` no pueda mandar a otra web. */

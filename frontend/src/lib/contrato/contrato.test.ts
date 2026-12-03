@@ -25,7 +25,7 @@ const PASAN_LA_RUTA = [
   "app/(admin)/admin/liga/revisar/Revisar.tsx get(ruta)",
 ];
 // Nombran la variable de la API sin pedir nada con una ruta propia.
-const SIN_LLAMADAS = ["middleware.ts"];
+const SIN_LLAMADAS = ["proxy.ts"];
 
 describe("el frontend solo pide direcciones que el backend sirve", () => {
   it("encuentra las llamadas", () => {

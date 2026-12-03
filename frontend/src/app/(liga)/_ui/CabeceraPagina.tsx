@@ -3,12 +3,15 @@
 // Cabecera de las páginas de lectura y producto (maqueta Páginas v1): chevron con el título de donde vienes; si se llega
 // por un enlace de fuera, la cabecera de las pestañas («⋯» o Entrar, y la campana). `RecordarOrigen` va en el layout.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { anotarTitulo, cambioDeRuta, leerOrigen, type Origen } from "@/lib/liga/origen";
+import { anotarTitulo, cambioDeRuta, origenEn, pilaGuardada } from "@/lib/liga/origen";
 import { Sesion } from "../_sesion/Sesion";
 import { CabeceraApp } from "./CabeceraApp";
+
+// La pila de sesión no avisa de sus cambios: se lee en cada render, que es cuando hace falta.
+const sinSuscripcion = () => () => {};
 
 /** Anota cada cambio de ruta de la liga (y el título cuando ya está puesto) para saber de dónde se viene. */
 export function RecordarOrigen() {
@@ -26,9 +29,9 @@ export function CabeceraPagina({ titulo, derecha }: { titulo: string; derecha?: 
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
-  const [origen, setOrigen] = useState<Origen | null>(null);
-  // sessionStorage solo existe en el navegador: se lee tras hidratar para no desajustar el marcado.
-  useEffect(() => { setOrigen(pathname ? leerOrigen(pathname) : null); }, [pathname]);
+  // sessionStorage solo existe en el navegador: en el servidor y en la hidratación la pila es null (sin chevron).
+  const pila = useSyncExternalStore(sinSuscripcion, pilaGuardada, () => null);
+  const origen = useMemo(() => (pathname ? origenEn(pila, pathname) : null), [pila, pathname]);
   if (!origen) return <CabeceraApp titulo={titulo} derecha={derecha} comoTitulo="p" />;
   return <header className="cab centrada">
     <button type="button" className="cu-atras" aria-label={t("account_volver_aria", { destino: origen.titulo })}

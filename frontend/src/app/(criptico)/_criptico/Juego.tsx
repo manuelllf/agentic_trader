@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
+import { useMontado } from "@/lib/montado";
 import * as api from "@/lib/criptico/api";
 import { normalizar } from "@/lib/criptico/letras";
 import { bienvenidaVista, borrar, cargarPartida, escribir, guardarBienvenida, guardarPartida, nuevaPartida } from "@/lib/criptico/partida";
@@ -48,14 +49,20 @@ export default function Juego({ acertijo: a, textos, ultimoNumero = a.numero, de
     actual.current = p; setPartida(p); guardarPartida(a, p);
   }, [a]);
 
-  useEffect(() => {
+  // La partida guardada es del navegador: se carga una vez, ya montado, durante el render (antes del primer pintado útil).
+  const montado = useMontado();
+  const claveA = `${a.idioma}:${a.numero}:${a.longitud}`;
+  const [cargadaDe, setCargadaDe] = useState<string | null>(null);
+  if (montado && cargadaDe !== claveA) {
+    setCargadaDe(claveA);
     const p = cargarPartida(a);
-    actual.current = p; setPartida(p);
+    setPartida(p);
     const inicio = p.letras.findIndex((l, i) => !l && !(i === 0 && p.ayudas.includes("letra")));
     setCursor(inicio < 0 ? p.letras.length - 1 : inicio);
     setListo(true);
     if (window.matchMedia(MOVIL_QUERY).matches && !bienvenidaVista()) setBienvenida(true);
-  }, [a]);
+  }
+  useEffect(() => { actual.current = partida; }, [partida]);
 
   useEffect(() => {
     const tick = () => setCuenta(reloj(segundosHastaMedianoche()));

@@ -15,6 +15,7 @@ import { rutaEnIdioma } from "@/i18n/rutas";
 import { Actividad, BarraPestanas, CabeceraApp, Cargando, ErrorLiga, Vacio } from "../_ui";
 import { useTituloEnCabecera } from "../_ui/useTituloEnCabecera";
 import { guardarVolver } from "@/lib/liga/volver";
+import { irAPagina } from "@/lib/navegar";
 import {
   getActividad, type Actividad as DatosActividad, getClasificacion, getJornadaPublica, getPortada, getPremio,
   type Clasificacion, type JornadaDetalle, type Portada, type PremioPublico,
@@ -23,6 +24,7 @@ import { fecha } from "@vennett/formatos";
 import { useSesion } from "../_sesion/SesionContext";
 import { useCache } from "@/lib/liga/cache";
 import { anioDeLiga } from "@/lib/liga/anio";
+import { useAhora } from "@/lib/reloj";
 import { SegmentoLiga, type OpcionSegmentoLiga } from "./SegmentoLiga";
 import { ListaClasificacion } from "./ListaClasificacion";
 import { EsqueletoRanking } from "./ListaRanking";
@@ -54,6 +56,7 @@ function resumenJuego(p: Portada, t: (key: string, values?: Record<string, numbe
 function SinJornada({ portada }: { portada: Portada }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
+  const ahora = useAhora();
   const date = (value: string) => fecha(value, new Date(), locale);
   const p = portada.proxima;
   if (!p) {
@@ -62,7 +65,7 @@ function SinJornada({ portada }: { portada: Portada }) {
              texto={t("league_sin_jornada_texto")} />
     );
   }
-  const cerrada = new Date(p.cierre_inscripcion).getTime() < Date.now();
+  const cerrada = new Date(p.cierre_inscripcion).getTime() < ahora;
   return cerrada ? (
     <Vacio titulo={t("league_jornada_fijada_titulo", { round: p.numero, total: portada.temporada!.n_jornadas })}
            texto={t("league_jornada_fijada_texto")} />
@@ -201,8 +204,8 @@ function LigaContenido() {
             : t("league_sin_inicio")}
           texto={t("league_sin_inicio_texto")}
           accion={yo
-            ? { texto: t("league_crear_estrategia"), onClick: () => { window.location.href = "/crear"; } }
-            : { texto: t("league_entrar"), onClick: () => { window.location.href = "/entrar?next=/crear"; } }}
+            ? { texto: t("league_crear_estrategia"), onClick: () => { irAPagina("/crear"); } }
+            : { texto: t("league_entrar"), onClick: () => { irAPagina("/entrar?next=/crear"); } }}
         />
       ) : (
         <>
@@ -223,8 +226,8 @@ function LigaContenido() {
               <Vacio titulo={t("league_sin_clasificacion")}
                      texto={textoSinClasificacion(portada, (key, values) => t(key, values), locale)}
                      accion={yo
-                       ? { texto: t("league_crear_mia"), onClick: () => { window.location.href = "/crear"; } }
-                       : { texto: t("league_entrar"), onClick: () => { window.location.href = "/entrar"; } }} />
+                       ? { texto: t("league_crear_mia"), onClick: () => { irAPagina("/crear"); } }
+                       : { texto: t("league_entrar"), onClick: () => { irAPagina("/entrar"); } }} />
             ) : (
               <ListaClasificacion clasificacion={clasificacion} miAlias={yo?.alias ?? null} onAbrir={abrir} premio={premioEnlace} />
             )

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement, useEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,7 +30,7 @@ import { ProveedorHojaCuenta, useHojaCuenta } from "./HojaCuenta";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let abrir: ReturnType<typeof useHojaCuenta> = null;
-function Captura() { abrir = useHojaCuenta(); return null; }
+function Captura() { const valor = useHojaCuenta(); useEffect(() => { abrir = valor; }); return null; }
 let raiz: Root | undefined;
 let el: HTMLDivElement;
 function montar(hijos: ReactNode = createElement(Captura)) {

@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { useAhora } from "@/lib/reloj";
 import { Celda, Datos, Grupo, Hoja } from "../_panel/ui";
 import { Horas } from "./Comun";
 import { Flujo, type Paso } from "./Flujo";
@@ -71,8 +72,8 @@ export function useTareasDelDia(dia: Dia | null) {
   const t = useTranslations();
   const locale = useLocale();
   const [detalle, setDetalle] = useState<Detalle | null>(null);
+  const ahora = useAhora();
   if (!dia) return { pasos: [] as Paso[], hoja: null };
-  const ahora = Date.now();
   const tareas = ORDEN_TAREAS.filter(x => dia.programa.some(p => p.tarea === x) || dia.ejecuciones.some(e => e.tarea === x));
   const pasos: Paso[] = tareas.map(tarea => {
     const ej = dia.ejecuciones.filter(e => e.tarea === tarea).at(-1);

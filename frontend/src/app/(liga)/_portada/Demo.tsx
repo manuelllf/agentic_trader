@@ -3,7 +3,7 @@
 // La demo de la portada (maqueta v15): el globo de la foto activa y las 7 ideas fijas.
 // Elegir una idea escanea el globo; el número del titular baja a la vez que el escaneo.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ORDEN_ESTILOS, empresaPorRango, type EmpresaRango, type PortadaDemo } from "@/lib/liga/portada";
 import { Globo, decodificarMapa, type Senal } from "./globo/motor";
@@ -86,7 +86,7 @@ export function Demo({ datos, idioma, k, alElegir, alAbrir }: Props) {
 
   // `elegir` se lee desde manejadores nativos y temporizadores: siempre la última versión.
   const elegirRef = useRef<(j: number, origen: Origen) => void>(() => {});
-  elegirRef.current = (j, origen) => {
+  useLayoutEffect(() => { elegirRef.current = (j, origen) => {
     if (!datos || j === actualK.current) return;
     actualK.current = j;
     const e = datos.estilos[ORDEN_ESTILOS[j]];
@@ -94,7 +94,7 @@ export function Demo({ datos, idioma, k, alElegir, alAbrir }: Props) {
     setSenal({ tipo: "cinco", indice: 0 });
     globo.current?.encender(bits[j], e.cinco.map((c) => ({ ticker: c.ticker, rango: c.rango })), e.pasan);
     if (origen !== "carrusel") centrar(j, !quieto.current && origen !== "inicio");
-  };
+  }; });
   const elegir = (j: number, origen: Origen) => elegirRef.current(j, origen);
 
   // El globo vive fuera de React: se crea una vez con los datos y se destruye al salir.

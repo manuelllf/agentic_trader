@@ -44,6 +44,13 @@ function CosteIAPanel() {
   const [datos, setDatos] = useState<CosteIA | null>(null);
   const [fallo, setFallo] = useState("");
   const [avisoPct, setAvisoPct] = useState<number | null>(null);
+  // Cambiar de mes (o de idioma de los errores) vacía los datos durante el render; el efecto solo pide.
+  const [entradaAntes, setEntradaAntes] = useState({ mes, errorText });
+  if (entradaAntes.mes !== mes || entradaAntes.errorText !== errorText) {
+    setEntradaAntes({ mes, errorText });
+    setDatos(null);
+    setFallo("");
+  }
 
   // Umbral de aviso configurado en Ajustes; si no llega, simplemente no hay aviso.
   useEffect(() => {
@@ -59,7 +66,6 @@ function CosteIAPanel() {
   }, []);
   useEffect(() => {
     let vigente = true;
-    setDatos(null); setFallo("");
     get<CosteIA>(`/liga/admin/coste-ia?mes=${mes}`)
       .then(r => { if (vigente) setDatos(r); })
       .catch(e => { if (vigente) setFallo(errorText(e)); });

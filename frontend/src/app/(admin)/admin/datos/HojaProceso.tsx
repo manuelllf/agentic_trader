@@ -51,14 +51,18 @@ function Contenido({ id, onCerrar, horario, ultima, dato, ocupado, global, lanza
   const [paises, setPaises] = useState<string[]>([]);
   const [mercados, setMercados] = useState<string[]>([]);
   const [limite, setLimite] = useState(String(LIMITE_DEFECTO));
-  const [cuenta, setCuenta] = useState<number | null>(null);
+  // El recuento lleva la clave de la petición que lo produjo: si los filtros cambian, deja de valer sin reiniciar nada.
+  const claveCuenta = JSON.stringify([id, alcance, paises, mercados]);
+  const [cuentaPedida, setCuentaPedida] = useState<{ clave: string; n: number | null } | null>(null);
+  const cuenta = cuentaPedida?.clave === claveCuenta ? cuentaPedida.n : null;
   useEffect(() => {
     if (id !== "fund" || alcance !== "global") return;
     let vivo = true;
-    setCuenta(null);
-    contarUniversoGlobal(paises, mercados).then(r => { if (vivo) setCuenta(r.count); }).catch(() => { if (vivo) setCuenta(null); });
+    contarUniversoGlobal(paises, mercados)
+      .then(r => { if (vivo) setCuentaPedida({ clave: claveCuenta, n: r.count }); })
+      .catch(() => { if (vivo) setCuentaPedida({ clave: claveCuenta, n: null }); });
     return () => { vivo = false; };
-  }, [id, alcance, paises, mercados]);
+  }, [id, alcance, paises, mercados, claveCuenta]);
   const tope = Math.max(1, Math.floor(Number(limite)) || 1);
   const elegidos = cuenta === null ? null : Math.min(cuenta, tope);
   const alterna = (lista: string[], poner: (v: string[]) => void, v: string) => poner(lista.includes(v) ? lista.filter(x => x !== v) : [...lista, v]);

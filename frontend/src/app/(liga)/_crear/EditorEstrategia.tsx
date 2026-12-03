@@ -77,6 +77,15 @@ function escudoParaApi(cr: EscudoValor) {
 }
 
 /** Esqueleto de un paso: título, el campo y una lista con dos líneas y una cifra por fila. */
+/** Añade una vista previa a la caché y deja como mucho 8 (la más antigua sale primero). */
+function anadirPreview(caché: Map<string, PreviewSeleccion>, clave: string, valor: PreviewSeleccion) {
+  const siguiente = new Map(caché);
+  siguiente.delete(clave);
+  siguiente.set(clave, valor);
+  if (siguiente.size > 8) siguiente.delete(siguiente.keys().next().value!);
+  return siguiente;
+}
+
 function EsqueletoPaso() {
   const t = useTranslations();
   return <div role="status" aria-live="polite">
@@ -132,14 +141,11 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
   const [error, setError] = useState<string | null>(null);
 
   const [prueba, setPrueba] = useState<PruebaVista | string | null>(null);
-  const [previewDato, setPreviewDato] = useState<{ clave: string; valor: PreviewSeleccion } | null>(null);
-  const [previewSeleccionError, setPreviewSeleccionError] = useState<string | null>(null);
-  const [previewSeleccionCargando, setPreviewSeleccionCargando] = useState(false);
-  const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const previewAbort = useRef<AbortController | null>(null);
-  const previewSeq = useRef(0);
+  // Caché de vistas previas por revisión de datos (cada «actualizar datos» la renueva) y lo último que llegó.
+  const [previewCache, setPreviewCache] = useState(() => new Map<string, PreviewSeleccion>());
+  const [previewMostrado, setPreviewMostrado] = useState<PreviewSeleccion | null>(null);
+  const [previewFallo, setPreviewFallo] = useState<{ clave: string; mensaje: string } | null>(null);
   const previewUltimaPeticion = useRef(0);
-  const previews = useRef(new Map<string, { fecha: number; valor: PreviewSeleccion }>());
   const [cambio, setCambio] = useState<{ entra: string; sale: string } | null>(null);
   const [costePregunta, setCostePregunta] = useState<CostePregunta | null>(null);
   const [leyendo, setLeyendo] = useState<string | null>(null);      // ticker en curso, o "cartera"
@@ -160,7 +166,6 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
   const [usarFrescas, setUsarFrescas] = useState(false);
   const [revisionDatos, setRevisionDatos] = useState(0);
   const alActualizarDatos = useCallback(() => {
-    previews.current.clear();
     setUsarFrescas(true);
     setRevisionDatos(n => n + 1);
   }, []);
@@ -171,8 +176,14 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
       n_empresas: b.n_empresas, reparto: b.reparto, max_por_sector: b.max_por_sector };
   }, [b, convFrase, usarFrescas]);
   const clavePreview = JSON.stringify(recetaPreview);
+  const claveCache = `${revisionDatos}|${clavePreview}`;
+  const enCurso = clavePreview !== "null" && estado === "dentro";
+  const previewNuevo = enCurso ? previewCache.get(claveCache) ?? null : null;
   // Lo último que llegó: mientras llega lo nuevo se ve lo anterior, nunca un cero falso.
-  const previewSeleccion = previewDato?.valor ?? null;
+  const previewSeleccion = enCurso ? previewNuevo ?? previewMostrado : null;
+  const previewSeleccionError = enCurso && !previewNuevo && previewFallo?.clave === claveCache ? previewFallo.mensaje : null;
+  const previewSeleccionCargando = enCurso && !previewNuevo && !previewSeleccionError;
+  const hayPreviewCacheada = previewCache.has(claveCache);
 
   useEffect(() => {
     if (!previewSeleccion) return;
@@ -186,16 +197,23 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
   }, [previewSeleccion]);
 
   // El aviso de deshacer solo sale cuando la cartera cambia de verdad, y dice qué entra y qué sale.
+  // El texto se escribe cuando cambian los movimientos, la disponibilidad o el idioma, durante el render; cerrarlo lo quita.
   const deshacerDisponible = deshacer.disponible;
-  useEffect(() => {
-    if (!deshacerDisponible || (!movimientos.entran.length && !movimientos.salen.length)) return;
-    const lista = (tickers: string[]) => tickers.slice(0, 2).join(", ") + (tickers.length > 2 ? "…" : "");
-    const partes = [
-      movimientos.entran.length ? t("builder_aviso_entra", { count: movimientos.entran.length, tickers: lista(movimientos.entran) }) : "",
-      movimientos.salen.length ? t("builder_aviso_sale", { count: movimientos.salen.length, tickers: lista(movimientos.salen.map(e => e.ticker)) }) : "",
-    ].filter(Boolean);
-    setAvisoCartera(t("builder_aviso_cartera", { cambios: partes.join(", ") }));
-  }, [movimientos, deshacerDisponible, t]);
+  const cambiosVigentes = deshacerDisponible && (movimientos.entran.length > 0 || movimientos.salen.length > 0)
+    ? { movimientos, t } : null;
+  const [cambiosVistos, setCambiosVistos] = useState(cambiosVigentes);
+  if (cambiosVigentes?.movimientos !== cambiosVistos?.movimientos || cambiosVigentes?.t !== cambiosVistos?.t
+    || (cambiosVigentes === null) !== (cambiosVistos === null)) {
+    setCambiosVistos(cambiosVigentes);
+    if (cambiosVigentes) {
+      const lista = (tickers: string[]) => tickers.slice(0, 2).join(", ") + (tickers.length > 2 ? "…" : "");
+      const partes = [
+        movimientos.entran.length ? t("builder_aviso_entra", { count: movimientos.entran.length, tickers: lista(movimientos.entran) }) : "",
+        movimientos.salen.length ? t("builder_aviso_sale", { count: movimientos.salen.length, tickers: lista(movimientos.salen.map(e => e.ticker)) }) : "",
+      ].filter(Boolean);
+      setAvisoCartera(t("builder_aviso_cartera", { cambios: partes.join(", ") }));
+    }
+  }
   const cerrarAviso = useCallback(() => setAvisoCartera(null), []);
 
   const contenido: ContenidoBorrador | null = b ? {
@@ -209,10 +227,12 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
   } : null;
   const autoguardado = useAutoguardado(id ?? "nueva", revisionInicial, contenido);
 
-  useEffect(() => {
-    // También se ejecuta al pulsar Crear desde la barra, sin desmontar el editor.
+  // También se ajusta cuando cambia la URL con el editor montado (pulsar Crear desde la barra), durante el render.
+  const [etapaUrlVista, setEtapaUrlVista] = useState(etapaUrl);
+  if (etapaUrl !== etapaUrlVista) {
+    setEtapaUrlVista(etapaUrl);
     setEtapa(etapaUrl !== null && /^[0-4]$/.test(etapaUrl) ? Number(etapaUrl) : 0);
-  }, [etapaUrl]);
+  }
 
   const nombreRef = useRef<HTMLInputElement>(null);
   const buscaId = useRef(0);
@@ -226,51 +246,33 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
   }, []);
 
   // Vista determinista en vivo: usa solo la última foto y sus puntuaciones guardadas. El borrador
-  // no se guarda ni se convierte en una estrategia para pedir esta información.
+  // no se guarda ni se convierte en una estrategia para pedir esta información. Solo pide a la red;
+  // el estado (caché, cargando, error) se deriva arriba, así que el efecto no escribe estado a mano.
   useEffect(() => {
-    if (clavePreview === "null" || estado !== "dentro") {
-      setPreviewDato(null);
-      setPreviewSeleccionError(null);
-      setPreviewSeleccionCargando(false);
-      return;
-    }
+    if (!enCurso || hayPreviewCacheada) return;
     const receta: RecetaEntrada = JSON.parse(clavePreview);
-    const seq = ++previewSeq.current;
-    setPreviewSeleccionError(null);
-    if (previewTimer.current) clearTimeout(previewTimer.current);
-    previewAbort.current?.abort();
-    const guardada = previews.current.get(clavePreview);
-    if (guardada && Date.now() - guardada.fecha < 120_000) {
-      setPreviewDato({ clave: clavePreview, valor: guardada.valor });
-      setPreviewSeleccionCargando(false);
-      return;
-    }
-    setPreviewSeleccionCargando(true);
+    const controller = new AbortController();
     const intervalo = Math.max(200, 2_500 - (Date.now() - previewUltimaPeticion.current));
-    previewTimer.current = setTimeout(() => {
-      const controller = new AbortController();
-      previewAbort.current = controller;
+    const timer = setTimeout(() => {
       previewUltimaPeticion.current = Date.now();
-      void previsualizarSeleccion(receta, controller.signal).then((r) => {
-        if (seq !== previewSeq.current || controller.signal.aborted) return;
-        if (typeof r === "string") setPreviewSeleccionError(r);
-        else {
-          if (previews.current.size >= 8) previews.current.delete(previews.current.keys().next().value!);
-          previews.current.set(clavePreview, { fecha: Date.now(), valor: r });
-          setPreviewDato({ clave: clavePreview, valor: r });
+      previsualizarSeleccion(receta, controller.signal).then((r) => {
+        if (controller.signal.aborted) return;
+        if (typeof r === "string") {
+          setPreviewFallo({ clave: claveCache, mensaje: r });
+          return;
         }
+        setPreviewCache((prev) => anadirPreview(prev, claveCache, r));
+        setPreviewMostrado(r);
       }).catch((err: unknown) => {
-        if (seq !== previewSeq.current || controller.signal.aborted) return;
-        setPreviewSeleccionError(err instanceof Error ? err.message : t("builder_preview_refresh_error"));
-      }).finally(() => {
-        if (seq === previewSeq.current && !controller.signal.aborted) setPreviewSeleccionCargando(false);
+        if (controller.signal.aborted) return;
+        setPreviewFallo({ clave: claveCache, mensaje: err instanceof Error ? err.message : t("builder_preview_refresh_error") });
       });
     }, intervalo);
     return () => {
-      if (previewTimer.current) clearTimeout(previewTimer.current);
-      previewAbort.current?.abort();
+      clearTimeout(timer);
+      controller.abort();
     };
-  }, [clavePreview, estado, revisionDatos]);
+  }, [clavePreview, claveCache, enCurso, hayPreviewCacheada, t]);
 
   // Catálogo (caché compartida con la portada y `crear/[id]`, ver H3 del informe de fluidez) +
   // (si se edita) la estrategia y su receta vigente.
@@ -476,10 +478,8 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
       const r = await previsualizarSeleccion(receta);
       if (typeof r === "string") actualizarPrueba(r);
       else {
-        const clave = JSON.stringify(receta);
-        previews.current.set(clave, { fecha: Date.now(), valor: r });
-        if (previews.current.size > 8) previews.current.delete(previews.current.keys().next().value!);
-        setPreviewDato({ clave, valor: r });
+        setPreviewCache((prev) => anadirPreview(prev, `${revisionDatos}|${JSON.stringify(receta)}`, r));
+        setPreviewMostrado(r);
         actualizarPrueba(r.estado === "sin_datos" ? r.mensaje : {
           id: null, foto_id: r.foto_id, scan_run_id: r.scan_run_id, plan_b: r.plan_b ?? false,
           catalogo_version: r.catalogo_version, evaluadas: r.evaluadas!, pasan: r.cumplen_reglas!,
@@ -700,9 +700,9 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
     setOcupado(false);
   }
 
-  const cartera = previewDato?.valor.elegidas ?? [];
-  const carteraProps = { elegidas: cartera, pasan: previewDato?.valor.cumplen_reglas ?? null,
-    huecos: previewDato ? Math.max(0, b.n_empresas - cartera.length) : 0, cajaPct: previewDato?.valor.caja_pct ?? null,
+  const cartera = previewSeleccion?.elegidas ?? [];
+  const carteraProps = { elegidas: cartera, pasan: previewSeleccion?.cumplen_reglas ?? null,
+    huecos: previewSeleccion ? Math.max(0, b.n_empresas - cartera.length) : 0, cajaPct: previewSeleccion?.caja_pct ?? null,
     sectores: catalogo.sectores, ...movimientos };
   // La cartera ya se ve en vivo (barra de abajo y su hoja): aquí solo se avisa de lo que falla.
   const avisoPreview = previewSeleccionCargando ? null

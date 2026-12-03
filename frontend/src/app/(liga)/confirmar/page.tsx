@@ -20,12 +20,14 @@ export default function Confirmar() {
   const iniciado = useRef(false);
   const [estado, setEstado] = useState<"comprobando" | "confirmada" | "invalido">("comprobando");
   const [ocupado, setOcupado] = useState(false);
+  // Sin cliente de Supabase el enlace no se puede comprobar: se marca durante el render, no en el efecto.
+  if (sb === null && estado !== "invalido") setEstado("invalido");
 
   useEffect(() => {
     if (sb === undefined || iniciado.current) return;
     // El enlace solo vale una vez: no se procesa de nuevo si el efecto se repite.
     iniciado.current = true;
-    if (!sb) { setEstado("invalido"); return; }
+    if (!sb) return;
     void confirmarAlta(sb).then((resultado) => {
       setEstado(resultado === "confirmada" || resultado === "con-sesion" ? "confirmada" : "invalido");
     });

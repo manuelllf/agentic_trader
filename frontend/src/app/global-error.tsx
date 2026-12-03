@@ -6,7 +6,7 @@
 import es from "@vennett/textos/messages/es/system.json";
 import en from "@vennett/textos/messages/en/system.json";
 import { browserLocale, type Locale } from "@/i18n/locale";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { reportarError } from "@/lib/liga/errores";
 
 const CSS = `
@@ -24,11 +24,13 @@ const CSS = `
 @media (prefers-color-scheme: dark){.ge{background:#000;color:#fff}.ge .bt.tin{background:rgba(79,163,157,.18);color:#4FA39D}.ge .en{color:#4FA39D}}
 `;
 
+const sinSuscripcion = () => () => {};
+
 export default function ErrorGlobal({ error, reset }: {
   error: Error & { digest?: string }; reset: () => void;
 }) {
-  const [locale, setLocale] = useState<Locale>("es");
-  useEffect(() => setLocale(browserLocale()), []);
+  // El idioma del navegador solo se conoce en el cliente: en el servidor y en la hidratación, español.
+  const locale = useSyncExternalStore<Locale>(sinSuscripcion, browserLocale, () => "es");
   const t = (key: keyof typeof es) => (locale === "en" ? en : es)[key];
   const [fase, setFase] = useState<"pendiente" | "enviando" | "enviado" | "fallo">("pendiente");
 

@@ -2,6 +2,10 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useMedia } from "@/lib/navegador";
+
+// Reloj del navegador para medir el tiempo de la grabación (fuera del componente: no se lee durante el render).
+const relojMs = () => performance.now();
 import { dolares, porcentajeConSigno } from "../_marco/formato";
 import { Celda, Esqueleto, Grupo, Hoja, Progreso, Vacio } from "../_panel/ui";
 import { LIMITES } from "./catalogo";
@@ -70,18 +74,27 @@ function Lienzo({ rep, directo, ctx, titulo, sub }: { rep: Repeticion; directo: 
   const T = useTextos();
   const cv = useRef<HTMLCanvasElement>(null);
   const quieto = useRef(false);
-  const rp = useRef<Reproductor>({ i: directo ? Math.max(0, rep.eventos.length - 1) : 0, t: 0, jugando: true, vel: 4, ultimo: 0 });
+  const indiceInicial = directo ? Math.max(0, rep.eventos.length - 1) : 0;
+  const rp = useRef<Reproductor>({ i: indiceInicial, t: 0, jugando: true, vel: 4, ultimo: 0 });
   const repRef = useRef(rep);
-  const [paso, setPaso] = useState({ i: rp.current.i, jugando: true, vel: 4, avance: 0 });
+  const [paso, setPaso] = useState({ i: indiceInicial, jugando: true, vel: 4, avance: 0 });
   const [compartir, setCompartir] = useState<{ url: string } | null>(null);
   const [video, setVideo] = useState<"" | "grabando" | "hecho" | "fallo">("");
   const [pct, setPct] = useState(0);
 
   useEffect(() => { repRef.current = rep; }, [rep]);
+  // Con movimiento reducido arranca parado; al cambiar la preferencia se ajusta durante el render (sin efecto).
+  const reducido = useMedia("(prefers-reduced-motion: reduce)");
+  const [reducidoAntes, setReducidoAntes] = useState(reducido);
+  if (reducido !== reducidoAntes) {
+    setReducidoAntes(reducido);
+    if (reducido) setPaso(p => ({ ...p, jugando: false }));
+  }
   useEffect(() => {
-    const m = matchMedia("(prefers-reduced-motion: reduce)");
-    quieto.current = m.matches;
-    if (m.matches) { rp.current.jugando = false; setPaso(p => ({ ...p, jugando: false })); }
+    quieto.current = reducido;
+    if (reducido) rp.current.jugando = false;
+  }, [reducido]);
+  useEffect(() => {
     document.body.classList.add("modo-lienzo");
     return () => document.body.classList.remove("modo-lienzo");
   }, []);
@@ -161,10 +174,10 @@ function Lienzo({ rep, directo, ctx, titulo, sub }: { rep: Repeticion; directo: 
     rec.ondataavailable = d => { if (d.data.size) trozos.push(d.data); };
     const fin = new Promise(ok => { rec.onstop = ok; });
     rec.start(1000);
-    let k = 0, tt = 0, pasado = 0, antes = performance.now();
+    let k = 0, tt = 0, pasado = 0, antes = relojMs();
     await new Promise<void>(listo => {
       const avanza = () => {
-        const ahora = performance.now(), dt = (ahora - antes) / 1000; antes = ahora; pasado += dt;
+        const ahora = relojMs(), dt = (ahora - antes) / 1000; antes = ahora; pasado += dt;
         tt += dt / duracion(ev[k], paso.vel);
         if (tt >= 1) { if (k < ev.length - 1) { k++; tt = 0; } else tt = 1; }
         cuadroExport(k, Math.min(tt, 1), ahora, lienzo);

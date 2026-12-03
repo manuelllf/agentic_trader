@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useSupabase } from "@/lib/liga/supabase";
 import { claveValida } from "@/lib/liga/registro";
+import { irAPagina } from "@/lib/navegar";
 import { useSesionRequerida } from "../_sesion/SesionContext";
 import { Boton, CampoClave } from "../_ui";
 import { MarcoAcceso } from "../_ui/MarcoAcceso";
@@ -26,7 +27,7 @@ export default function CambiarClave() {
     try {
       const { error } = await sb.auth.updateUser({ password: clave });
       if (error) setError(t("auth_cambio_clave_fallo"));
-      else window.location.assign("/liga");
+      else irAPagina("/liga");
     } catch { setError(t("auth_cambio_clave_fallo")); }
     finally { setOcupado(false); }
   };

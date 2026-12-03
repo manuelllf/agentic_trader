@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { TRAZOS_MARCA } from "../../../(liga)/_ui/Marca";
 import { Celda, Grupo, Hoja } from "../_panel/ui";
 import type { EstadoPaso } from "./Flujo";
@@ -77,13 +77,18 @@ export function HojaCompartir({ abierta, crear, nombre, alt, onCerrar, pie, acci
   const t = useTranslations();
   const [imagen, setImagen] = useState<{ cv: HTMLCanvasElement; url: string } | null>(null);
   const [copia, setCopia] = useState<"" | "ok" | "mal">("");
-  const crearRef = useRef(crear);
-  useEffect(() => { crearRef.current = crear; });
-  useEffect(() => {
-    if (!abierta) { setImagen(null); setCopia(""); return; }
-    const cv = crearRef.current();
-    setImagen({ cv, url: cv.toDataURL("image/png") });
-  }, [abierta]);
+  // Al abrir o cerrar se rehace la imagen durante el render, sin pasar por un efecto (así sale en el mismo pintado).
+  const [abiertaAntes, setAbiertaAntes] = useState(abierta);
+  if (abierta !== abiertaAntes) {
+    setAbiertaAntes(abierta);
+    setCopia("");
+    if (abierta) {
+      const cv = crear();
+      setImagen({ cv, url: cv.toDataURL("image/png") });
+    } else {
+      setImagen(null);
+    }
+  }
   const copiar = async () => {
     if (!imagen) return;
     try {

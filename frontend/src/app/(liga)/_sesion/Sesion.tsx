@@ -6,7 +6,7 @@
 import { PLANES_VISIBLES } from "@/lib/liga/planes";
 import Link from "@/components/Enlace";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSesion } from "./SesionContext";
 import { Chip } from "../_ui/Chip";
 import { cuentaEnHoja, useHojaCuenta } from "../cuenta/hojaContexto";
@@ -77,7 +77,7 @@ export function Sesion() {
               {yo?.pase_liga && <Chip>{t("account_badge_pase")}</Chip>}
             </div>
           )}
-          <Link href="/cuenta" role="menuitem" className="cuenta-item" onClick={(e) => {
+          <Link href="/cuenta" role="menuitem" className="cuenta-item" onClick={(e: MouseEvent<HTMLAnchorElement>) => {
             cerrar();
             if (hojaCuenta && cuentaEnHoja()) { e.preventDefault(); hojaCuenta.abrir(); }
           }}><Icono tipo="u" />{t("account_tu_cuenta")}</Link>

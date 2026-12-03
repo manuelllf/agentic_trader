@@ -1,7 +1,7 @@
 "use client";
 
 import { PLANES_VISIBLES } from "@/lib/liga/planes";
-import { useEffect, useState, type Ref } from "react";
+import { useState, type Ref } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { PreviewSeleccion } from "@/lib/liga/api";
@@ -21,7 +21,8 @@ export type PropsRevisar = {
   faltanReglas?: boolean; pro?: boolean;
 };
 
-export function PasoRevisar(p: PropsRevisar) {
+// La ref del campo va aparte: así el resto de props no cuenta como ref para el compilador de React.
+export function PasoRevisar({ nombreRef, ...p }: PropsRevisar) {
   const t = useTranslations(), idioma = useLocale() === "en" ? "en" : "es";
   const [escudoAbierto, setEscudoAbierto] = useState(false);
   const evaluadas = p.preview?.evaluadas ?? null;
@@ -39,7 +40,7 @@ export function PasoRevisar(p: PropsRevisar) {
       <button type="button" className="cr-enlace pequeno" onClick={() => setEscudoAbierto(true)}>{t("builder_editar_escudo_corto")}</button>
     </div>}
     <div className={`cr-grupo${p.errorNombre ? " error" : ""}`} style={{ marginTop: 12 }}>
-      <input ref={p.nombreRef} id="cName" className="cr-campo solo" value={p.nombre} maxLength={28} autoComplete="off"
+      <input ref={nombreRef} id="cName" className="cr-campo solo" value={p.nombre} maxLength={28} autoComplete="off"
         aria-label={t("builder_revisar_nombre")} aria-invalid={p.errorNombre || undefined}
         placeholder={t("builder_revisar_placeholder")} onChange={e => p.cambiarNombre(e.target.value)} />
     </div>
@@ -91,8 +92,12 @@ function HojaEscudo({ abierta, valor, onListo, onCerrar }: {
 }) {
   const t = useTranslations();
   const [v, setV] = useState(valor);
-  // Cada vez que se abre parte del escudo guardado; Cancelar descarta lo probado.
-  useEffect(() => { if (abierta) setV(valor); }, [abierta, valor]);
+  // Cada vez que se abre parte del escudo guardado; Cancelar descarta lo probado. Se ajusta durante el render.
+  const [visto, setVisto] = useState({ abierta, valor });
+  if (visto.abierta !== abierta || visto.valor !== valor) {
+    setVisto({ abierta, valor });
+    if (abierta) setV(valor);
+  }
   const muestras = (campo: "color1" | "color2") => <div className="cr-muestras">{PALETA.map(c => <button type="button" key={c}
     className="cr-muestra" style={{ background: c }} aria-pressed={v[campo] === c} aria-label={t("builder_color", { color: c })}
     onClick={() => setV({ ...v, [campo]: c })} />)}</div>;

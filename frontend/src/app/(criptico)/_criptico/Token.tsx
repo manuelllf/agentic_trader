@@ -11,17 +11,20 @@ export default function Token({ idioma, textos, token, accion }: {
   idioma: Idioma; textos: Textos; token: string; accion: "confirmar" | "baja";
 }) {
   const t = useMemo(() => traductor(idioma, textos), [idioma, textos]);
-  const [estado, setEstado] = useState("cr_cargando");
   const [intento, setIntento] = useState(0);
+  // Cada respuesta lleva la clave de la petición que la pidió: lo que no sea de la petición actual es «cargando».
+  const clavePeticion = `${token}|${accion}|${intento}`;
+  const [respuesta, setRespuesta] = useState<{ clave: string; estado: string } | null>(null);
+  const estado = !token ? "cr_token_invalido"
+    : respuesta?.clave === clavePeticion ? respuesta.estado : "cr_cargando";
   useEffect(() => {
+    if (!token) return;
     let activo = true;
-    if (!token) { setEstado("cr_token_invalido"); return; }
-    setEstado("cr_cargando");
     void api[accion](token).then(({ ok }) => {
-      if (activo) setEstado(ok ? accion === "confirmar" ? "cr_confirmado" : "cr_baja_ok" : "cr_token_invalido");
-    }).catch(() => { if (activo) setEstado("cr_error"); });
+      if (activo) setRespuesta({ clave: clavePeticion, estado: ok ? accion === "confirmar" ? "cr_confirmado" : "cr_baja_ok" : "cr_token_invalido" });
+    }).catch(() => { if (activo) setRespuesta({ clave: clavePeticion, estado: "cr_error" }); });
     return () => { activo = false; };
-  }, [token, accion, intento]);
+  }, [token, accion, intento, clavePeticion]);
   return <main className="cr-estado" lang={idioma}>
     <a className="sello" href={ruta(idioma)}><Marca className="marca" /><i aria-hidden="true" /><b>{t("cr_nombre")}</b></a>
     <h1>{t(`cr_${accion}_titulo`)}</h1>{estado === "cr_cargando" ? <Esqueleto variante="lista" etiqueta={t(estado)} /> : <p role="status">{t(estado)}</p>}

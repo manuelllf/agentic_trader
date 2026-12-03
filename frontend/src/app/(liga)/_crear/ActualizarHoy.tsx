@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { actualizarDatos, getActualizacion, type ActualizacionDatos, type RecetaEntrada } from "@/lib/liga/api";
 
@@ -13,7 +13,7 @@ export function ActualizarHoy({ receta, estrategiaId, alActualizar }: { receta: 
   const [ahora, setAhora] = useState(() => Date.now());
   const notificada = useRef<string | null>(null);
   const callback = useRef(alActualizar);
-  callback.current = alActualizar;
+  useLayoutEffect(() => { callback.current = alActualizar; });
 
   useEffect(() => {
     let activo = true;

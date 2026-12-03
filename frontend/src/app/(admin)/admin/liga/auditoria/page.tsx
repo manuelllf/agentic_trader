@@ -37,7 +37,6 @@ function Auditoria() {
   // Solo vale la última petición lanzada: una respuesta lenta anterior no pisa a la nueva.
   const ultima = useRef(0);
   const pedir = useCallback((desde: number) => {
-    setFallo("");
     const n = ++ultima.current;
     const q = new URLSearchParams({
       accion_prefix: segmento === "ia" ? `ia.${buscando.replace(/^ia\./, "")}` : buscando,
@@ -52,10 +51,17 @@ function Auditoria() {
       .catch((e) => { if (n === ultima.current) setFallo(errorText(e)); })
       .finally(() => { if (n === ultima.current) setCargandoMas(false); });
   }, [errorText, segmento, buscando]);
-  useEffect(() => { setFilas(null); void pedir(0); }, [pedir]);
+  // Al cambiar la búsqueda o el segmento se vacía la lista durante el render, no en un efecto.
+  const [busquedaAntes, setBusquedaAntes] = useState({ segmento, buscando, errorText });
+  if (busquedaAntes.segmento !== segmento || busquedaAntes.buscando !== buscando || busquedaAntes.errorText !== errorText) {
+    setBusquedaAntes({ segmento, buscando, errorText });
+    setFallo("");
+    setFilas(null);
+  }
+  useEffect(() => { void pedir(0); }, [pedir]);
 
   const buscar = (e: FormEvent) => { e.preventDefault(); setBuscando(prefijo.trim()); };
-  const cargarMas = () => { if (!filas) return; setCargandoMas(true); void pedir(filas.length); };
+  const cargarMas = () => { if (!filas) return; setFallo(""); setCargandoMas(true); void pedir(filas.length); };
 
   return (
     <div className="pnl-llega">

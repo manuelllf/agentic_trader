@@ -1,15 +1,16 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { CicloAprender } from "@/lib/aprender";
+import { useMontado } from "@/lib/montado";
 import { Hora } from "./Hora";
 
 export function RelojCierre({ ciclo, zona }: { ciclo: CicloAprender; zona?: string }) {
   const t = useTranslations();
   const locale = useLocale();
-  const [montado, setMontado] = useState(false);
-  useEffect(() => setMontado(true), []);
+  // La hora del cierre depende del reloj del navegador: no se pinta en el servidor ni en la hidratación.
+  const montado = useMontado();
   if (!montado) return null;
   const hitos = [
     { iso: ciclo.escaneo, titulo: t("learn_g3_escaneo_t"), texto: t("learn_g3_escaneo_d"), clave: false },

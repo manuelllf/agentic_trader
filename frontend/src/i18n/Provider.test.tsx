@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { guardarIdioma } from "@/lib/liga/api";
@@ -22,7 +22,8 @@ let raiz: Root | undefined;
 let contenedor: HTMLDivElement | undefined;
 
 function Captura() {
-  contexto = useLanguage();
+  const valor = useLanguage();
+  useEffect(() => { contexto = valor; });
   return null;
 }
 

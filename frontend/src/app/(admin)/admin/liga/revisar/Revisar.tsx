@@ -35,10 +35,13 @@ function useLista<T>(ruta: string | null, mensaje: string) {
   const [datos, setDatos] = useState<Lista<T> | null>(null);
   const [fallo, setFallo] = useState("");
   const [vuelta, setVuelta] = useState(0);
+  // Una ruta, un mensaje o una recarga nuevos borran el fallo anterior durante el render, no en el efecto.
+  const entrada = `${ruta}|${mensaje}|${vuelta}`;
+  const [entradaAntes, setEntradaAntes] = useState(entrada);
+  if (entrada !== entradaAntes) { setEntradaAntes(entrada); setFallo(""); }
   useEffect(() => {
     if (!ruta) return;
     let vigente = true;
-    setFallo("");
     get<Lista<T>>(ruta).then(r => { if (vigente) setDatos(r); })
       .catch(e => { if (vigente) setFallo(e instanceof ApiError ? e.message : mensaje); });
     return () => { vigente = false; };

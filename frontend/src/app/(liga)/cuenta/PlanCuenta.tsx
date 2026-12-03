@@ -6,16 +6,17 @@ import { abrirPago, leerSuscripcion, type Suscripcion } from "@/lib/liga/pagos";
 import { PlanCuentaVista } from "./PlanCuentaVista";
 
 export function PlanCuenta({ yo }: { yo: Yo }) {
-  const [suscripcion, setSuscripcion] = useState<Suscripcion | null>(null);
+  // La suscripción lleva el plan con el que se pidió: si el plan cambia, no se muestra la anterior.
+  const [leida, setLeida] = useState<{ plan: Yo["plan_pago"]; suscripcion: Suscripcion | null } | null>(null);
+  const suscripcion = yo.plan_pago && leida?.plan === yo.plan_pago ? leida.suscripcion : null;
 
   useEffect(() => {
+    if (!yo.plan_pago) return;
+    const plan = yo.plan_pago;
     let vigente = true;
-    setSuscripcion(null);
-    if (yo.plan_pago) {
-      leerSuscripcion().then((res) => {
-        if (vigente) setSuscripcion("error" in res ? null : res);
-      });
-    }
+    leerSuscripcion().then((res) => {
+      if (vigente) setLeida({ plan, suscripcion: "error" in res ? null : res });
+    });
     return () => { vigente = false; };
   }, [yo.plan_pago]);
 

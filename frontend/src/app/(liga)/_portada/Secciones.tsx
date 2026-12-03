@@ -4,6 +4,7 @@
 // el crucigrama de hoy, el último artículo y el pie.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useMontado } from "@/lib/montado";
 import Link from "@/components/Enlace";
 import { useTranslations } from "next-intl";
 import type { EstadoCriptico } from "@/lib/criptico/estado";
@@ -123,15 +124,19 @@ export function Crucigrama({ criptico, idioma }: { criptico: Exclude<EstadoCript
   const [ocupado, setOcupado] = useState(false);
   const hoy = criptico.tipo === "hoy" ? criptico : null;
 
-  // Si ya lo resolvió aquí o en el crucigrama, se ve resuelto: es la misma partida.
-  useEffect(() => {
-    if (!hoy) return;
+  // Si ya lo resolvió aquí o en el crucigrama, se ve resuelto: es la misma partida. Se mira una vez por partida,
+  // ya montado (la partida guardada es del navegador), durante el render y no en un efecto.
+  const montado = useMontado();
+  const claveHoy = hoy && montado ? `${idioma}|${hoy.numero}|${hoy.longitud}` : null;
+  const [mirada, setMirada] = useState<string | null>(null);
+  if (claveHoy && mirada !== claveHoy && hoy) {
+    setMirada(claveHoy);
     const p = cargarPartida({ idioma, numero: hoy.numero, longitud: hoy.longitud });
     if (p.resultado !== "jugando" && p.detalle) {
       setResp(p.letras.join(""));
       setEstado({ tipo: "ok", texto: p.detalle.resolucion });
     }
-  }, [hoy, idioma]);
+  }
 
   if (!hoy) {
     const fecha = criptico.tipo === "proximo" ? diaMes(criptico.fecha, idioma) : "";

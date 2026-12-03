@@ -6,7 +6,7 @@
     "packages/*"
   ],
   "engines": {
-    "node": ">=22",
+    "node": ">=26",
     "npm": ">=10"
   }
 }

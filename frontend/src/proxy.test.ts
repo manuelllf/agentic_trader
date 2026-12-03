@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { middleware } from "./middleware";
+import { proxy } from "./proxy";
 
 const pedir = (ruta: string, cabeceras: Record<string, string> = {}) =>
-  middleware(new NextRequest(`https://vennett.app${ruta}`, { headers: cabeceras }));
+  proxy(new NextRequest(`https://vennett.app${ruta}`, { headers: cabeceras }));
 const EN = { "accept-language": "en-US,en;q=0.9" };
 
-describe("middleware: idioma en las páginas públicas", () => {
+describe("proxy: idioma en las páginas públicas", () => {
   it("un dispositivo en inglés sin elección pasa a la versión /en, con su query", () => {
     const r = pedir("/liga?vista=tabla", EN);
     expect(r.status).toBe(307);

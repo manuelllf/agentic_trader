@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { guardarBorrador, leerBorrador, type ContenidoBorrador } from "@/lib/liga/api";
 import { supabase } from "@/lib/liga/supabase";
 
@@ -22,7 +22,7 @@ export function useAutoguardado(clave: string, inicial: number | null, contenido
   const usuario = useRef<string | null>(null);
   const sesionValida = useRef(true);
   const texto = contenido ? serializar(contenido) : "";
-  actual.current = { clave, texto, contenido };
+  useLayoutEffect(() => { actual.current = { clave, texto, contenido }; });
 
   const guardar = useCallback(async (): Promise<boolean> => {
     if (pendiente.current) return pendiente.current;

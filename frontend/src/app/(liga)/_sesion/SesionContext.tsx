@@ -63,13 +63,11 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const [estado, setEstado] = useState<EstadoSesion>("cargando");
   const [email, setEmail] = useState<string | null>(null);
   const [uid, setUid] = useState<string | null>(null);
+  // Sin cliente de Supabase no hay sesión que esperar: se es visitante, marcado durante el render.
+  if (sb === null && estado !== "fuera") setEstado("fuera");
 
   useEffect(() => {
-    if (sb === undefined) return;
-    if (sb === null) {
-      setEstado("fuera");
-      return;
-    }
+    if (sb === undefined || sb === null) return;
     let vivo = true;
     // Si la sesión no llega a resolverse (red, almacenamiento bloqueado), no se queda todo en
     // blanco esperándola: se sigue como visitante.

@@ -94,7 +94,12 @@ export default function Explorar() {
   const clave = JSON.stringify(filtros);
 
   // El recuento y la tabla se piden al backend con una espera corta; la tabla vuelve a la primera página al cambiar el filtro.
-  useEffect(() => { setPagina(0); }, [clave]);
+  // Se ajusta durante el render (no en un efecto): una sola petición, ya con la página 0.
+  const [claveVista, setClaveVista] = useState(clave);
+  if (clave !== claveVista) { setClaveVista(clave); setPagina(0); }
+  const peticion = `${clave}|${pagina}`;
+  const [peticionVista, setPeticionVista] = useState(peticion);
+  if (peticion !== peticionVista) { setPeticionVista(peticion); setCargando(true); }
   useEffect(() => {
     let vivo = true;
     const timer = setTimeout(() => {
@@ -106,7 +111,6 @@ export default function Explorar() {
   }, [clave]);
   useEffect(() => {
     let vivo = true;
-    setCargando(true);
     const timer = setTimeout(() => {
       fetchExplorerTickers(filtros, POR_PAGINA, pagina * POR_PAGINA)
         .then(r => { if (vivo) { setItems(r.items); setTotal(r.total); } })

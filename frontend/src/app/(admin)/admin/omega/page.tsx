@@ -64,15 +64,28 @@ export default function SalaOmega() {
     return () => window.removeEventListener("popstate", leer);
   }, []);
 
+  const senal = pantalla.t === "senal" ? (o.alertas ?? []).find((s) => s.id === pantalla.id) ?? null : null;
+  // Una señal que ya no está pendiente ni abierta (descartada, vendida del todo) deja de tener pantalla:
+  // se muestra la raíz en el render (sin escribir estado) y la dirección se corrige en el efecto.
+  const senalViva = senal && esViva(senal) ? senal : null;
+  const senalPerdida = pantalla.t === "senal" && !!o.alertas && !senalViva;
+  const pantallaVista: Pantalla = senalPerdida ? RAIZ : pantalla;
+  useEffect(() => {
+    if (!senalPerdida) return;
+    if (profundidad() > 0) { window.history.back(); return; }
+    window.history.replaceState({ ...window.history.state, omegaProf: 0 }, "", direccionDe(RAIZ));
+    window.scrollTo(0, 0);
+  }, [senalPerdida]);
+
   // El «+» de añadir ticker vive en la cabecera del marco, como en la maqueta, solo en la raíz de la sala.
   const fijarAccion = useFijarAccionCabecera();
   useEffect(() => {
-    fijarAccion(pantalla.t === "raiz" ? (
+    fijarAccion(pantallaVista.t === "raiz" ? (
       <button type="button" className="pnl-cab-accion" aria-label={t("omega_ui_anadir_ticker")} onClick={() => setHoja({ k: "anadir" })}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       </button>
     ) : null);
-  }, [pantalla.t, fijarAccion, t]);
+  }, [pantallaVista.t, fijarAccion, t]);
   useEffect(() => () => fijarAccion(null), [fijarAccion]);
 
   const ir = useCallback((p: Pantalla) => {
@@ -86,12 +99,6 @@ export default function SalaOmega() {
     setPantalla(RAIZ); window.scrollTo(0, 0);
   }, []);
 
-  const senal = pantalla.t === "senal" ? (o.alertas ?? []).find((s) => s.id === pantalla.id) ?? null : null;
-  // Una señal que ya no está pendiente ni abierta (descartada, vendida del todo) deja de tener pantalla.
-  const senalViva = senal && esViva(senal) ? senal : null;
-  useEffect(() => {
-    if (pantalla.t === "senal" && o.alertas && !senalViva) volver();
-  }, [pantalla, o.alertas, senalViva, volver]);
 
   const { pendientes } = useMemo(() => separarAlertas(o.alertas ?? []), [o.alertas]);
   const empates = useMemo(() => empatesPorFecha(pendientes), [pendientes]);
@@ -144,22 +151,22 @@ export default function SalaOmega() {
 
   return (
     <>
-      {pantalla.t === "raiz" && (
+      {pantallaVista.t === "raiz" && (
         <Raiz o={o} gate={gate} aviso={aviso} alSenal={(id) => ir({ t: "senal", id })} alHistorial={(s) => setHoja({ k: "historial", s })}
           alGateLote={() => setHoja({ k: "gateLote" })} alModelo={() => setHoja({ k: "modelo" })} alCandidatos={() => ir({ t: "candidatos" })}
           alUniverso={() => ir({ t: "universo" })} />
       )}
-      {pantalla.t === "senal" && senalViva && (
+      {pantallaVista.t === "senal" && senalViva && (
         <PantallaSenal s={senalViva} grupo={empates.get(senalViva.entry_date) ?? []} precioVivo={o.preciosVivos[senalViva.ticker] ?? null} regimen={o.regimen}
           gateCorriendo={gate.corriendo} gateTexto={gateTexto} gatePct={gatePct} gateError={gate.error} error={errorSenal} ocupado={descartando}
           alVolver={volver} alGate={() => gateUno(senalViva)} alDescartar={() => descartar(senalViva)}
           alForm={(modo) => setHoja({ k: "form", id: senalViva.id, modo })} />
       )}
-      {pantalla.t === "candidatos" && (
+      {pantallaVista.t === "candidatos" && (
         <PantallaCandidatos porRevisar={porRevisar} evaluados={evaluados} cargando={o.cargando} alVolver={volver}
           alAbrir={(c) => setHoja({ k: "candidato", c })} alAnadir={() => setHoja({ k: "anadir" })} />
       )}
-      {pantalla.t === "universo" && (
+      {pantallaVista.t === "universo" && (
         <PantallaUniverso validacion={o.validacion ?? []} cargando={o.cargando} resumen={universoResumen} alVolver={volver}
           alAbrir={(v) => setHoja({ k: "universo", ticker: v.ticker })} />
       )}

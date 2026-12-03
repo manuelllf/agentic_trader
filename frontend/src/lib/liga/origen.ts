@@ -6,14 +6,26 @@ export type Origen = { ruta: string; titulo: string };
 const CLAVE = "liga.origen.pila";
 const MAXIMO = 20;
 
-function leer(): Origen[] {
+/** El contenido crudo de la pila; `null` si no hay nada o no hay almacenamiento. */
+export function pilaGuardada(): string | null {
   try {
-    const bruto = window.sessionStorage.getItem(CLAVE);
+    return window.sessionStorage.getItem(CLAVE);
+  } catch {
+    return null;
+  }
+}
+
+function parsear(bruto: string | null): Origen[] {
+  try {
     const pila = bruto ? JSON.parse(bruto) : [];
     return Array.isArray(pila) ? pila.filter((o) => typeof o?.ruta === "string" && typeof o?.titulo === "string") : [];
   } catch {
     return [];
   }
+}
+
+function leer(): Origen[] {
+  return parsear(pilaGuardada());
 }
 
 function guardar(pila: Origen[]): void {
@@ -47,9 +59,14 @@ export function anotarTitulo(ruta: string, titulo: string): void {
   guardar(pila);
 }
 
-/** La pantalla de la que se vino a `ruta`, si se llegó navegando dentro de la app. */
-export function leerOrigen(ruta: string): Origen | null {
-  const pila = leer();
+/** La pantalla de la que se vino a `ruta`, a partir de la pila ya leída (`pilaGuardada`). */
+export function origenEn(bruto: string | null, ruta: string): Origen | null {
+  const pila = parsear(bruto);
   const anterior = pila.at(-1)?.ruta === ruta ? pila.at(-2) : undefined;
   return anterior && anterior.titulo ? anterior : null;
+}
+
+/** La pantalla de la que se vino a `ruta`, si se llegó navegando dentro de la app. */
+export function leerOrigen(ruta: string): Origen | null {
+  return origenEn(pilaGuardada(), ruta);
 }

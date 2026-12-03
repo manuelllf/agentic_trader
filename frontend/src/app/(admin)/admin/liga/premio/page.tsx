@@ -42,20 +42,20 @@ export default function PremioAdmin() {
   const [fallo, setFallo] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
-  const cargar = useCallback((temporadaId?: number) => {
-    setFallo("");
+  // Solo pide; quien quiera quitar un fallo previo lo limpia antes (no dentro del efecto).
+  const pedirEstado = useCallback((temporadaId?: number) => {
     const ruta = temporadaId ? `?temporada_id=${temporadaId}` : "";
     get<Estado>(`/liga/admin/procesos/premio/estado${ruta}`).then(setEstado)
       .catch((e) => setFallo(error(e, t("admin_generic_error"))));
   }, [t]);
-  useEffect(() => cargar(), [cargar]);
+  useEffect(() => pedirEstado(), [pedirEstado]);
 
   const calcular = async (id: number) => {
     if (!(await confirmar({ titulo: t("admin_prize_confirm_calculate"), aceptar: t("common_confirmar") }))) return;
     setOcupado(true); setFallo("");
     try {
       await post(`/liga/admin/procesos/premio/ejecutar`, { temporada_id: id });
-      cargar(id);
+      pedirEstado(id);
     } catch (e) { setFallo(error(e, t("admin_generic_error"))); } finally { setOcupado(false); }
   };
 
@@ -71,7 +71,7 @@ export default function PremioAdmin() {
         <>
           {estado.temporadas.length > 1 && (
             <Segmentado etiquetaGrupo={t("admin_prize_seasons")} valor={String(estado.temporada_id)}
-              opciones={estado.temporadas.map(x => ({ valor: String(x.id), etiqueta: x.nombre }))} onChange={id => cargar(Number(id))} />
+              opciones={estado.temporadas.map(x => ({ valor: String(x.id), etiqueta: x.nombre }))} onChange={id => { setFallo(""); pedirEstado(Number(id)); }} />
           )}
           <div className="pl-cifra">
             {elegida && <small>{elegida.nombre}</small>}

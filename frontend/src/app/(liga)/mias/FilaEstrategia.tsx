@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Estrategia } from "@/lib/liga/api";
 import { precargarFicha } from "@/lib/liga/ficha";
 import { guardarVolver } from "@/lib/liga/volver";
@@ -41,7 +41,6 @@ export function FilaEstrategia({ estrategia: e, sub, nuevo, pildora, ocupada, ac
   const [abierto, setAbierto] = useState(false);
   const [arriba, setArriba] = useState(false);
   const raiz = useRef<HTMLLIElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
   const enJuego = e.estado === "apuntada" || e.estado === "jugando";
 
   useEffect(() => {
@@ -52,12 +51,17 @@ export function FilaEstrategia({ estrategia: e, sub, nuevo, pildora, ocupada, ac
     document.addEventListener("keydown", tecla);
     return () => { document.removeEventListener("pointerdown", fuera); document.removeEventListener("keydown", tecla); };
   }, [abierto]);
-  // Si no cabe debajo (encima de la barra de pestañas), el menú se abre hacia arriba.
-  useLayoutEffect(() => {
-    if (!abierto) { setArriba(false); return; }
-    const caja = menu.current?.getBoundingClientRect();
-    if (caja && caja.bottom > window.innerHeight - 90) setArriba(true);
-  }, [abierto]);
+  // Si no cabe debajo (encima de la barra de pestañas), el menú se abre hacia arriba. Se mide al montar
+  // el menú (ref, antes de pintar), no en un efecto: así no hay parpadeo ni un render de más visible.
+  const medirMenu = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    setArriba(el.getBoundingClientRect().bottom > window.innerHeight - 90);
+  }, []);
+  const alternar = () => {
+    // Siempre se mide desde abajo: un menú que se abrió hacia arriba no arrastra esa posición.
+    setArriba(false);
+    setAbierto((a) => !a);
+  };
 
   const elegir = (fn: () => void) => () => { setAbierto(false); fn(); };
 
@@ -75,13 +79,13 @@ export function FilaEstrategia({ estrategia: e, sub, nuevo, pildora, ocupada, ac
         <button type="button" className="mi-apuntar" disabled={ocupada} onClick={acciones.alApuntar}>{t("strategies_sign_up")}</button>
       ) : <span />}
       <button type="button" className="mi-mas" aria-haspopup="menu" aria-expanded={abierto}
-        aria-label={t("mias_opciones", { name: e.nombre })} onClick={() => setAbierto((a) => !a)}>
+        aria-label={t("mias_opciones", { name: e.nombre })} onClick={alternar}>
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
         </svg>
       </button>
       {abierto && (
-        <div className={`mi-menu${arriba ? " arriba" : ""}`} role="menu" ref={menu} aria-label={t("mias_opciones", { name: e.nombre })}>
+        <div className={`mi-menu${arriba ? " arriba" : ""}`} role="menu" ref={medirMenu} aria-label={t("mias_opciones", { name: e.nombre })}>
           <button type="button" role="menuitem" onClick={elegir(acciones.alEditar)}><Icono d={ICONO_EDITAR} />{t("strategies_edit")}</button>
           {e.estado !== "borrador" && <>
             <hr />

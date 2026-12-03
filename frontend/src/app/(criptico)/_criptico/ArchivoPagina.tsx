@@ -7,6 +7,7 @@ import { agruparPorMes, ayudaLocal, buscar, cuadriculaDelMes, resueltoLocal } fr
 import { textoDePista } from "@/lib/criptico/pista";
 import type { EntradaIndice } from "@/lib/criptico/publico";
 import type { Idioma, Textos } from "@/lib/criptico/tipos";
+import { useMontado } from "@/lib/montado";
 import Cabecera from "./Cabecera";
 import HojaBienvenida from "./HojaBienvenida";
 import Pie from "./Pie";
@@ -28,7 +29,14 @@ export default function ArchivoPagina({ idioma, textos, indice }: { idioma: Idio
   const meses = useMemo(() => agruparPorMes(lista), [lista]);
   const numeros = useMemo(() => new Set(lista.map(e => e.numero)), [lista]);
   const porFecha = useMemo(() => new Map(lista.map(e => [e.fecha.slice(0, 10), e])), [lista]);
-  const [estados, setEstados] = useState<Estados | null>(null);
+  // Lo resuelto vive en el navegador: hasta montar no hay estados, así el marcado del servidor y el cliente coinciden.
+  const montado = useMontado();
+  const estados = useMemo<Estados | null>(() => {
+    if (!montado) return null;
+    const hechos: Estados = {};
+    for (const e of lista) if (resueltoLocal(idioma, e.numero)) hechos[e.numero] = ayudaLocal(idioma, e.numero) ? "ayuda" : "ok";
+    return hechos;
+  }, [montado, idioma, lista]);
   const [consulta, setConsulta] = useState("");
   const [vista, setVista] = useState<"lista" | "calendario">("lista");
   const [mesCalendario, setMesCalendario] = useState<string | null>(null);
@@ -37,12 +45,6 @@ export default function ArchivoPagina({ idioma, textos, indice }: { idioma: Idio
   const [ayuda, setAyuda] = useState(false);
   const empezar = useRef<HTMLButtonElement>(null);
   const cabAyuda = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const hechos: Estados = {};
-    for (const e of lista) if (resueltoLocal(idioma, e.numero)) hechos[e.numero] = ayudaLocal(idioma, e.numero) ? "ayuda" : "ok";
-    setEstados(hechos);
-  }, [idioma, lista]);
 
   useEffect(() => {
     if (!ayuda) return;

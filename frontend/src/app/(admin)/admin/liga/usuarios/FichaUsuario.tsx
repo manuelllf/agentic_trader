@@ -44,14 +44,20 @@ export function FichaUsuario({ id }: { id: string }) {
   const nombreRol = (rol: string) => (["usuario", "moderador", "admin"].includes(rol) ? t(`pnl_personas_rol_${rol}`) : rol);
   const fecha = (valor: string | null) => (valor === null ? "" : fechaCorta(valor, locale));
 
-  const cargar = useCallback(() => {
-    setFallo("");
+  const pedir = useCallback(() => {
     get<UsuarioDetalle>(`/liga/admin/usuarios/${id}`).then(setU).catch(e => setFallo(errorText(e)));
     get<FichaPanel>(`/liga/admin/panel-usuarios/${id}`).then(setFicha).catch(e => setFallo(errorText(e)));
     get<DiasPanel>(`/liga/admin/panel-usuarios/${id}/dias?n=14`).then(setDias).catch(e => setFallo(errorText(e)));
     get<ListaMovimientos>(`/liga/admin/creditos?usuario_id=${id}&cuantos=20`).then(setMovs).catch(e => setFallo(errorText(e)));
   }, [id, errorText]);
-  useEffect(() => { setU(null); setFicha(null); setDias(null); setMovs(null); setDesde(0); cargar(); }, [cargar]);
+  const cargar = useCallback(() => { setFallo(""); pedir(); }, [pedir]);
+  // Otra persona (o cambio de idioma de los errores): la ficha anterior ya no vale. Se vacía durante el render.
+  const [entradaAntes, setEntradaAntes] = useState({ id, errorText });
+  if (entradaAntes.id !== id || entradaAntes.errorText !== errorText) {
+    setEntradaAntes({ id, errorText });
+    setFallo(""); setU(null); setFicha(null); setDias(null); setMovs(null); setDesde(0);
+  }
+  useEffect(() => { pedir(); }, [pedir]);
   useEffect(() => {
     let vigente = true;
     get<Historial>(`/liga/admin/usuarios/${id}/visitas/historial?desde=${desde}&cuantos=${POR_PAGINA_VISITAS}`)

@@ -102,7 +102,7 @@ function FilaLiga({ liga, alEntrar }: { liga: LigaResumen; alEntrar: (href: stri
   const t = useTranslations();
   const href = `/privadas/${liga.id}`;
   return (
-    <Link href={href} className="pv-fila" onClick={(e) => alEntrar(href, e)}>
+    <Link href={href} className="pv-fila" onClick={(e: MouseEvent<HTMLAnchorElement>) => alEntrar(href, e)}>
       <span className="pv-inicial" aria-hidden="true">{liga.nombre.trim().charAt(0).toLocaleUpperCase()}</span>
       <span className="pv-fila-t">
         <b>{liga.nombre}</b>

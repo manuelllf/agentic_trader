@@ -75,12 +75,15 @@ export function Pelicula({ criptico }: { criptico: EstadoCriptico }) {
   }, [legalAbierto]);
 
   const tesis = t("landing_tesis");
-  let cursor = 0;
-  const trozos = trocear(tesis, [1, 2, 3, 4].map((k) => t(`landing_tesis_frase_${k}`))).map((trozo, i) => {
-    const hijos = letras(trozo.texto, cursor);
-    cursor += trozo.texto.length;
-    return trozo.k == null ? hijos : <span key={`f${i}`} className="ph" data-k={trozo.k}>{hijos}</span>;
-  });
+  // Cada trozo empieza donde acaba el anterior: el desplazamiento se calcula al recorrer, sin mutar fuera del bucle.
+  const trozos = trocear(tesis, [1, 2, 3, 4].map((k) => t(`landing_tesis_frase_${k}`))).reduce<{ nodos: React.ReactNode[]; cursor: number }>(
+    (acc, trozo, i) => {
+      const hijos = letras(trozo.texto, acc.cursor);
+      const nodo = trozo.k == null ? hijos : <span key={`f${i}`} className="ph" data-k={trozo.k}>{hijos}</span>;
+      return { nodos: [...acc.nodos, nodo], cursor: acc.cursor + trozo.texto.length };
+    },
+    { nodos: [], cursor: 0 },
+  ).nodos;
   const reglas = [
     [t("landing_regla_rentables"), t("landing_regla_valor_roe", { valor: UMBRALES.roe })],
     [t("landing_regla_ventas"), t("landing_regla_valor_ventas", { valor: UMBRALES.ventas })],

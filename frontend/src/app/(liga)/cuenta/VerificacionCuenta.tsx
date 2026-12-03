@@ -5,6 +5,7 @@
 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
+import { useBusquedaUrl, useMedia } from "@/lib/navegador";
 import { useEffect, useRef, useState } from "react";
 import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { useSesion } from "../_sesion/SesionContext";
@@ -67,17 +68,14 @@ export function VerificacionCuenta() {
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  const [destino, setDestino] = useState<string | null>(null);
-  const [movil, setMovil] = useState(false);
   const [verQr, setVerQr] = useState(false);
   const [enfocar, setEnfocar] = useState(0);
-
-  useEffect(() => { setMovil(window.matchMedia("(pointer: coarse)").matches); }, []);
+  const movil = useMedia("(pointer: coarse)");
+  const pedido = new URLSearchParams(useBusquedaUrl()).get("next");
+  const next = destinoSeguro(pedido);
+  const destino = pedido ? next : null;
 
   useEffect(() => {
-    const pedido = new URLSearchParams(window.location.search).get("next");
-    const next = destinoSeguro(pedido);
-    setDestino(pedido ? next : null);
     if (alta.current.cliente !== sb) alta.current = { cliente: sb, iniciada: false };
     // StrictMode repite el efecto mientras el primer alta sigue en marcha.
     if (!sb || alta.current.iniciada) return;
@@ -112,7 +110,7 @@ export function VerificacionCuenta() {
       }
       setEstado({ paso: "alta", factorId: data.id, qr: data.totp.qr_code, secreto: data.totp.secret, uri: data.totp.uri });
     })();
-  }, [sb]);
+  }, [sb, next]);
 
   const verificar = async () => {
     if (!sb || ocupado || codigo.length !== 6 || (estado.paso !== "alta" && estado.paso !== "codigo")) return;

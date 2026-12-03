@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useBusquedaUrl } from "@/lib/navegador";
 import { destinoConAvisos } from "@/lib/liga/avisos";
 import { aceptarTerminos, cambiarAlias, declararEdad } from "@/lib/liga/api";
 import { esAliasValido } from "@/lib/liga/proveedores";
@@ -14,8 +15,10 @@ import { MarcoAcceso } from "../_ui/MarcoAcceso";
 export default function Completar() {
   const t = useTranslations();
   const { estado, yo } = useSesionRequerida("/completar");
-  const [destino, setDestino] = useState<string | null>(null);
-  const [conDestino, setConDestino] = useState(false);
+  // El destino sale de la URL (?next=); en el servidor no hay URL y vale el de por defecto.
+  const siguiente = new URLSearchParams(useBusquedaUrl()).get("next");
+  const conDestino = Boolean(siguiente);
+  const destino = destinoSeguro(siguiente);
   const [alias, setAlias] = useState("");
   const [edad, setEdad] = useState("");
   const pideEdad = yo?.edad_declarada === false;
@@ -23,11 +26,6 @@ export default function Completar() {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const next = new URLSearchParams(window.location.search).get("next");
-    setConDestino(Boolean(next));
-    setDestino(destinoSeguro(next));
-  }, []);
   useEffect(() => {
     if (estado === "dentro" && yo?.pendiente === false && destino) window.location.assign(destino);
   }, [estado, yo?.pendiente, destino]);
