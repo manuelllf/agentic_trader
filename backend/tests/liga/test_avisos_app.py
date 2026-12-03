@@ -113,3 +113,41 @@ def test_cambios_cierran_sale_una_hora_antes_una_sola_vez(fabrica, mercado, mund
     avisos_de_cierre = [m for m in expo["mensajes"] if m["to"] == token and m["data"]["tipo"] == "cambios_cierran"]
     assert len(avisos_de_cierre) == 1
     assert avisos_de_cierre[0]["channelId"] == "resultados"
+
+
+def test_precios_en_lote_apagados_no_tocan_nada_y_solo_en_mercado(monkeypatch) -> None:  # noqa: ANN001
+    from datetime import datetime as dt
+
+    from app.liga import gestion
+    from app.liga.procesos import diario
+
+    llamadas: list = []
+    monkeypatch.setattr(diario, "vivo", lambda jid, *a, **kw: llamadas.append(jid))
+    monkeypatch.setattr(diario, "sesion", lambda *a, **kw: _SesionFalsa())
+    ahora_mercado = dt(2027, 1, 5, 15, 0, tzinfo=UTC)          # martes, 10:00 en Nueva York
+    monkeypatch.setattr(gestion, "_ajuste_booleano", lambda clave, por_defecto: False)
+    assert diario.job_precios_en_lote(ahora=ahora_mercado) == 0
+    assert llamadas == []
+    monkeypatch.setattr(gestion, "_ajuste_booleano", lambda clave, por_defecto: True)
+    assert diario.job_precios_en_lote(ahora=dt(2027, 1, 2, 15, 0, tzinfo=UTC)) == 0   # sábado
+    assert diario.job_precios_en_lote(ahora=dt(2027, 1, 5, 23, 0, tzinfo=UTC)) == 0   # de noche
+    assert diario._horario_de_mercado(ahora_mercado)
+
+
+class _SesionFalsa:
+    def __enter__(self):  # noqa: ANN204
+        return self
+
+    def __exit__(self, *a):  # noqa: ANN002, ANN204
+        return False
+
+    def execute(self, *a, **kw):  # noqa: ANN002, ANN003, ANN204
+        return _Filas([1, 2])
+
+
+class _Filas:
+    def __init__(self, ids):  # noqa: ANN001
+        self._ids = ids
+
+    def scalars(self):  # noqa: ANN201
+        return self._ids

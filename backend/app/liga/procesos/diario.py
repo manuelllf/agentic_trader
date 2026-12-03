@@ -11,6 +11,7 @@ import logging
 import threading
 import time
 from datetime import UTC, date, datetime, timedelta
+from datetime import time as hora_del_dia
 from decimal import Decimal
 
 from sqlalchemy import select, text
@@ -219,6 +220,37 @@ def _actualizar_cotizaciones(jornada_id: int, fabrica: Fabrica, generacion: int)
     finally:
         with _vivo_candado:
             _vivo_en_vuelo.discard(jornada_id)
+
+
+CLAVE_PRECIOS_EN_LOTE = "liga.precios_en_lote"
+
+
+def _horario_de_mercado(ahora: datetime) -> bool:
+    """Día de bolsa y entre las 9:30 y las 16:00 de Nueva York (hora del mercado, no la del usuario)."""
+    local = ahora.astimezone(calendario.TZ_NUEVA_YORK)
+    return calendario.es_dia_de_bolsa(local.date()) and hora_del_dia(9, 30) <= local.time() < hora_del_dia(16, 0)
+
+
+def job_precios_en_lote(fabrica: Fabrica = fabrica_sistema, ahora: datetime | None = None) -> int:
+    """Cada 2 minutos en horario de mercado: mantiene fresca la caché de cada jornada formada, sin
+    esperar a una visita. Las visitas siguen leyendo esa caché. Apagado por defecto (interruptor en
+    liga.ajustes). Devuelve cuántas jornadas refrescó; nunca lanza."""
+    from app.liga import gestion
+
+    try:
+        ahora = (ahora or datetime.now(UTC)).astimezone(UTC)
+        if not gestion._ajuste_booleano(CLAVE_PRECIOS_EN_LOTE, False):
+            return 0
+        if not _horario_de_mercado(ahora):
+            return 0
+        with sesion(fabrica) as db:
+            ids = list(db.execute(text("select id from liga.jornadas where estado = 'formada'")).scalars())
+        for jornada_id in ids:
+            vivo(jornada_id, fabrica)
+        return len(ids)
+    except Exception:
+        logger.exception("No se pudieron refrescar los precios en lote")
+        return 0
 
 
 def vivo(jornada_id: int, fabrica: Fabrica = fabrica_sistema,

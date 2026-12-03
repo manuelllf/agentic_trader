@@ -388,6 +388,14 @@ def _liga_avisos_cambios_job() -> None:
     avisos.job_cambios_cierran()
 
 
+@recursos.medido("precios en lote de la liga")
+def _liga_precios_job() -> None:
+    """Cada 2 minutos en horario de mercado, si el interruptor de precios en lote está encendido."""
+    from app.liga.procesos import diario
+
+    diario.job_precios_en_lote()
+
+
 def _reservas_huerfanas_job() -> None:
     """Repone los créditos reservados por una prueba que murió con el proceso (reinicio o
     despliegue a mitad de la llamada a la IA)."""
@@ -501,6 +509,8 @@ def start_scheduler() -> None:
                       replace_existing=True, coalesce=True)
     # Liga: el premio anual, una sola vez, cuando se cierra la última jornada de la temporada.
     scheduler.add_job(_liga_avisos_cambios_job, "interval", minutes=5, id="liga_avisos_cambios",
+                      replace_existing=True, coalesce=True)
+    scheduler.add_job(_liga_precios_job, "interval", minutes=2, id="liga_precios_lote",
                       replace_existing=True, coalesce=True)
     scheduler.add_job(_liga_premio_job, "interval", minutes=30, id="liga_premio",
                       replace_existing=True, coalesce=True)
