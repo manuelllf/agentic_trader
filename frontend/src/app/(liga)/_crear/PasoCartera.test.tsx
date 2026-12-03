@@ -3,8 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createTranslator } from "next-intl";
-import es from "../../../../messages/es/builder.json";
-import en from "../../../../messages/en/builder.json";
+import es from "@vennett/textos/messages/es/builder.json";
+import en from "@vennett/textos/messages/en/builder.json";
 import { PasoCartera, type PropsCartera } from "./PasoCartera";
 
 vi.mock("next-intl", async importOriginal => {

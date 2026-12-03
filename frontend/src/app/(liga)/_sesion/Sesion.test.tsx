@@ -11,8 +11,8 @@ vi.mock("next/link", async () => {
     React.createElement("a", { href: p.href, className: p.className, role: p.role, onClick: p.onClick }, p.children) };
 });
 vi.mock("next-intl", async () => {
-  const cuenta = (await import("../../../../messages/es/account.json")).default as Record<string, string>;
-  const planes = (await import("../../../../messages/es/planes.json")).default as Record<string, string>;
+  const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
+  const planes = (await import("@vennett/textos/messages/es/planes.json")).default as Record<string, string>;
   const es = { ...cuenta, ...planes };
   const t = (key: string, values?: Record<string, string | number>) =>
     (es[key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name] ?? `{${name}}`));

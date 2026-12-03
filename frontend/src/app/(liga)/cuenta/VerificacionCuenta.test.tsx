@@ -25,8 +25,8 @@ vi.mock("@/lib/liga/supabase", () => ({
   destinoSeguro: () => destino.valor,
 }));
 vi.mock("next-intl", async (importOriginal) => {
-  const cuenta = (await import("../../../../messages/es/account.json")).default as Record<string, string>;
-  const auth = (await import("../../../../messages/es/auth.json")).default as Record<string, string>;
+  const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
+  const auth = (await import("@vennett/textos/messages/es/auth.json")).default as Record<string, string>;
   const textos = { ...auth, ...cuenta };
   return {
     ...await importOriginal<object>(),

@@ -3,8 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it } from "vitest";
-import mensajes from "../../../../messages/es/strategies.json";
-import builder from "../../../../messages/es/builder.json";
+import mensajes from "@vennett/textos/messages/es/strategies.json";
+import builder from "@vennett/textos/messages/es/builder.json";
 import type { Ventana } from "@/lib/liga/api";
 import { ProximaCartera } from "./VentanaCambios";
 

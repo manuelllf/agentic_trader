@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => createElement("a", props) }));
 vi.mock("next-intl", async (importOriginal) => {
-  const cuenta = (await import("../../../../messages/es/account.json")).default as Record<string, string>;
-  const legal = (await import("../../../../messages/es/legal.json")).default as Record<string, string>;
+  const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
+  const legal = (await import("@vennett/textos/messages/es/legal.json")).default as Record<string, string>;
   const es = { ...legal, ...cuenta };
   return { ...await importOriginal<object>(), useTranslations: () => (key: string) => es[key] ?? key };
 });

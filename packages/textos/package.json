@@ -1,0 +1,9 @@
+{
+  "name": "@vennett/textos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Textos de la web y de la app en es y en (catálogos JSON por dominio).",
+  "exports": {
+    "./messages/*": "./messages/*"
+  }
+}

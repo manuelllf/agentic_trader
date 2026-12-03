@@ -1,6 +1,6 @@
 import { createTranslator } from "next-intl";
 import { expect, it } from "vitest";
-import mensajes from "../../../../../../messages/es/admin.json";
+import mensajes from "@vennett/textos/messages/es/admin.json";
 import { fechaCorta } from "../../_marco/formato";
 import { describir, describirObjeto } from "./describir";
 const t = createTranslator({ locale: "es", messages: mensajes as Record<string, string> });

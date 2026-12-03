@@ -13,7 +13,7 @@ vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => ({ yo: mocks.yo })
 vi.mock("../_sesion/Sesion", () => ({ Sesion: () => null }));
 vi.mock("../_avisos/Campana", () => ({ Campana: () => null }));
 vi.mock("next-intl", async (importOriginal) => {
-  const cuenta = (await import("../../../../messages/es/account.json")).default as Record<string, string>;
+  const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
   return { ...await importOriginal<object>(), useTranslations: () => (key: string, values?: Record<string, string>) =>
     (cuenta[key] ?? key).replace(/\{(\w+)\}/g, (_, n: string) => values?.[n] ?? `{${n}}`) };
 });

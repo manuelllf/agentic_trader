@@ -13,7 +13,7 @@ vi.mock("@/i18n/LanguageSelector", () => ({ LanguageSelector: () => null }));
 vi.mock("@/i18n/Provider", () => ({ useLanguage: () => ({ locale: "es", changing: false, selectLocale: () => {} }) }));
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => createElement("a", props) }));
 vi.mock("next-intl", async () => {
-  const es = (await import("../../../../messages/es/auth.json")).default as Record<string, string>;
+  const es = (await import("@vennett/textos/messages/es/auth.json")).default as Record<string, string>;
   const t = (key: string) => es[key] ?? key;
   return { useTranslations: () => t, useLocale: () => "es" };
 });

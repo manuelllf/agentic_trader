@@ -7,7 +7,8 @@ export const DOMAINS = ["common", "landing", "auth", "league", "strategies", "bu
 
 export async function loadMessages(locale: Locale): Promise<AbstractIntlMessages> {
   const catalogs = await Promise.all(DOMAINS.map(async (domain) => {
-    const catalogModule = await import(`../../messages/${locale}/${domain}.json`);
+    // Ruta relativa y no el nombre del paquete: la importación dinámica por carpeta no encaja con "exports".
+    const catalogModule = await import(`../../../packages/textos/messages/${locale}/${domain}.json`);
     return catalogModule.default as Record<string, string>;
   }));
   const merged: Record<string, string> = {};

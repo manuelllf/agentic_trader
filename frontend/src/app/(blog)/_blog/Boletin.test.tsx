@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import es from "../../../../messages/es/blog.json";
+import es from "@vennett/textos/messages/es/blog.json";
 import Boletin from "./Boletin";
 
 vi.mock("@/components/TurnstileWidget", () => ({ default: ({ onToken, resetKey }: { onToken: (token: string) => void; resetKey: number }) =>

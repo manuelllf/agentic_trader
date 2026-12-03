@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createTranslator } from "next-intl";
-import legal from "../../../../messages/es/legal.json";
+import legal from "@vennett/textos/messages/es/legal.json";
 
 vi.mock("next-intl", async (importOriginal) => ({ ...(await importOriginal<object>()), useLocale: () => "es" }));
 vi.mock("next-intl/server", () => ({

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/lib/criptico/api";
 import { cargarPartida } from "@/lib/criptico/partida";
 import type { Acertijo, Detalle } from "@/lib/criptico/tipos";
-import textos from "../../../../messages/es/criptico.json";
+import textos from "@vennett/textos/messages/es/criptico.json";
 import Juego from "./Juego";
 
 vi.mock("@/lib/criptico/api", () => ({

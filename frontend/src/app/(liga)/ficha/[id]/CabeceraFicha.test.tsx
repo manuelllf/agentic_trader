@@ -9,7 +9,7 @@ const atrasMock = vi.fn();
 const empujarMock = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ back: atrasMock, push: empujarMock }) }));
 vi.mock("next-intl", async () => {
-  const estrategias = await import("../../../../../messages/es/strategies.json");
+  const estrategias = await import("@vennett/textos/messages/es/strategies.json");
   const catalogo = estrategias.default as Record<string, string>;
   const t = (key: string, values?: Record<string, string | number>) =>
     (catalogo[key] ?? key).replace(/\{(\w+)\}/g, (_, nombre: string) => String(values?.[nombre] ?? `{${nombre}}`));

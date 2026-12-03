@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import mensajes from "../../../../messages/es/auth.json";
+import mensajes from "@vennett/textos/messages/es/auth.json";
 
 const mocks = vi.hoisted(() => ({
   signInWithPassword: vi.fn(), entrarConAlias: vi.fn(), solicitarCorreo: vi.fn(),

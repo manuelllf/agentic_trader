@@ -6,7 +6,7 @@ import { traductor, fijarOcultoDelDocumento, montar, restaurarEntorno } from "./
 
 // El marcado de `Pelicula` se pinta siempre en español; el idioma del motor se elige en `montar`.
 vi.mock("next-intl", async () => {
-  const catalogo = (await import("../../../../../messages/es/landing.json")).default as Record<string, string>;
+  const catalogo = (await import("@vennett/textos/messages/es/landing.json")).default as Record<string, string>;
   const t = (clave: string, valores?: Record<string, string | number>) =>
     (catalogo[clave] ?? clave).replace(/\{(\w+)\}/g, (_, n: string) => String(valores?.[n] ?? `{${n}}`));
   return { useTranslations: () => t, useLocale: () => "es" };

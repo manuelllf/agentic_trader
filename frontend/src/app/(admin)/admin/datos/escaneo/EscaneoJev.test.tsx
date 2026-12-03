@@ -3,9 +3,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import admin from "../../../../../../messages/es/admin.json";
-import comun from "../../../../../../messages/es/common.json";
-import datos from "../../../../../../messages/es/panelDatos.json";
+import admin from "@vennett/textos/messages/es/admin.json";
+import comun from "@vennett/textos/messages/es/common.json";
+import datos from "@vennett/textos/messages/es/panelDatos.json";
 import EscaneoJev from "./EscaneoJev";
 
 vi.mock("@/lib/api", () => ({

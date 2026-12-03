@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import es from "../../../../messages/es/blog.json";
+import es from "@vennett/textos/messages/es/blog.json";
 import DarseDeBaja from "./DarseDeBaja";
 
 const url = vi.hoisted(() => ({ query: "token=token-secreto&correo=ignorado%40example.test" }));

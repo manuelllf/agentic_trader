@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import es from "../../../../messages/es/builder.json";
+import es from "@vennett/textos/messages/es/builder.json";
 import { actualizarDatos, getActualizacion, type ActualizacionDatos, type RecetaEntrada } from "@/lib/liga/api";
 import { ActualizarHoy } from "./ActualizarHoy";
 

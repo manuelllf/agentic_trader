@@ -5,7 +5,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/lib/criptico/api";
 import type { Acertijo, Detalle } from "@/lib/criptico/tipos";
-import es from "../../../../messages/es/criptico.json";
+import es from "@vennett/textos/messages/es/criptico.json";
 import { traductor } from "./textos";
 import Juego from "./Juego";
 import SolucionGuardada from "./SolucionGuardada";

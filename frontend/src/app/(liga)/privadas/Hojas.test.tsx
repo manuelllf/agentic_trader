@@ -14,7 +14,7 @@ vi.mock("next/link", async () => {
 
 vi.mock("next-intl", async () => {
   const [common, privadas] = await Promise.all([
-    import("../../../../messages/es/common.json"), import("../../../../messages/es/privateLeagues.json"),
+    import("@vennett/textos/messages/es/common.json"), import("@vennett/textos/messages/es/privateLeagues.json"),
   ]);
   const catalogo = { ...common.default, ...privadas.default } as Record<string, string>;
   const t = (key: string) => catalogo[key] ?? key;

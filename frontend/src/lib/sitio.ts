@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { normalizeLocale } from "@/i18n/locale";
 import { esRutaTraducible, urlsDeIdiomas } from "@/i18n/rutas";
-import es from "../../messages/es/system.json";
-import en from "../../messages/en/system.json";
+import es from "@vennett/textos/messages/es/system.json";
+import en from "@vennett/textos/messages/en/system.json";
 
 export const AUTOR_PUBLICO = "Manuel";
 // Perfiles públicos del proyecto y de su autor (cuentas personales): van en los datos estructurados como `sameAs`.

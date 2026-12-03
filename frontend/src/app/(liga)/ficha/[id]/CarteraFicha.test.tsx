@@ -5,9 +5,9 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Ficha } from "@/lib/liga/api";
 import type { EvidenciaFormacion } from "@/lib/liga/evidencia";
-import builder from "../../../../../messages/es/builder.json";
-import league from "../../../../../messages/es/league.json";
-import strategies from "../../../../../messages/es/strategies.json";
+import builder from "@vennett/textos/messages/es/builder.json";
+import league from "@vennett/textos/messages/es/league.json";
+import strategies from "@vennett/textos/messages/es/strategies.json";
 import { CarteraFicha } from "./CarteraFicha";
 
 vi.mock("next/link", () => ({ default: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a> }));

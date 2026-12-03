@@ -12,7 +12,7 @@ vi.mock("../_sesion/Sesion", () => ({ Sesion: () => null }));
 vi.mock("../_avisos/Campana", () => ({ Campana: () => null }));
 vi.mock("next/link", () => ({ default: (props: object) => createElement("a", props) }));
 vi.mock("next-intl", async (importOriginal) => {
-  const es = (await import("../../../../messages/es/account.json")).default as Record<string, string>;
+  const es = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
   return { ...await importOriginal<object>(), useTranslations: () => (key: string, values?: Record<string, string>) =>
     (es[key] ?? key).replace(/\{(\w+)\}/g, (_, n: string) => String(values?.[n] ?? `{${n}}`)) };
 });

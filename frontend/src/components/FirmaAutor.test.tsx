@@ -2,8 +2,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { createTranslator } from "next-intl";
 import { expect, it } from "vitest";
-import es from "../../messages/es/common.json";
-import en from "../../messages/en/common.json";
+import es from "@vennett/textos/messages/es/common.json";
+import en from "@vennett/textos/messages/en/common.json";
 import FirmaAutor, { enlacesFirma } from "./FirmaAutor";
 
 // Igual que el blog: catálogo bajo el espacio "blog" y traducción con etiquetas.

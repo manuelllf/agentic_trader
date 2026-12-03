@@ -15,10 +15,10 @@ vi.mock("next/link", async () => {
   return { default: (p: { href: string; className?: string; children?: unknown }) =>
     React.createElement("a", { href: p.href, className: p.className }, p.children as never) };
 });
-import esLanding from "../../../../messages/es/landing.json";
-import esCommon from "../../../../messages/es/common.json";
-import enLanding from "../../../../messages/en/landing.json";
-import enCommon from "../../../../messages/en/common.json";
+import esLanding from "@vennett/textos/messages/es/landing.json";
+import esCommon from "@vennett/textos/messages/es/common.json";
+import enLanding from "@vennett/textos/messages/en/landing.json";
+import enCommon from "@vennett/textos/messages/en/common.json";
 import type { EstadoCriptico } from "@/lib/criptico/estado";
 import type { PortadaDemo } from "@/lib/liga/portada";
 import { Portada } from "./Portada";

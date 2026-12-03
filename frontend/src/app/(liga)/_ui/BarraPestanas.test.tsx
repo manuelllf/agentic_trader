@@ -4,8 +4,8 @@ import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import comunes from "../../../../messages/es/common.json";
-import cuenta from "../../../../messages/es/account.json";
+import comunes from "@vennett/textos/messages/es/common.json";
+import cuenta from "@vennett/textos/messages/es/account.json";
 import { BarraPestanas } from "./BarraPestanas";
 
 const mensajes = { ...comunes, ...cuenta };

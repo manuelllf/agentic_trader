@@ -3,7 +3,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, expect, it, vi } from "vitest";
-import mensajes from "../../../../../messages/es/admin.json";
+import mensajes from "@vennett/textos/messages/es/admin.json";
 import { Pagina, Segmentos, Combo, Interruptor, Cifra, Barra, Estado } from "./ui";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

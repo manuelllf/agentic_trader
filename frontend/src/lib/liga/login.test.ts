@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mensajeErrorLogin } from "./login";
-import es from "../../../messages/es/auth.json";
-import en from "../../../messages/en/auth.json";
+import es from "@vennett/textos/messages/es/auth.json";
+import en from "@vennett/textos/messages/en/auth.json";
 
 describe.each([es, en])("errores de login", (mensajes) => {
   const t = (clave: string) => mensajes[clave as keyof typeof mensajes];

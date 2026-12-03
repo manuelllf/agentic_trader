@@ -18,7 +18,9 @@ services:
       - "127.0.0.1:8000:8000"
 
   frontend:
-    build: ./frontend
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:8000
     ports:

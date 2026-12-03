@@ -12,8 +12,8 @@ const pagos = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/liga/pagos", () => pagos);
 vi.mock("next-intl", async () => {
-  const cuenta = (await import("../../../../messages/es/account.json")).default as Record<string, string>;
-  const planes = (await import("../../../../messages/es/planes.json")).default as Record<string, string>;
+  const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
+  const planes = (await import("@vennett/textos/messages/es/planes.json")).default as Record<string, string>;
   const es = { ...cuenta, ...planes };
   const t = (key: string, values?: Record<string, string | number>) =>
     (es[key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name] ?? `{${name}}`));

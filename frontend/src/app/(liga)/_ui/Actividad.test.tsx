@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it } from "vitest";
-import mensajes from "../../../../messages/es/league.json";
+import mensajes from "@vennett/textos/messages/es/league.json";
 import type { ActividadItem } from "@/lib/liga/api";
 import { Actividad } from "./Actividad";
 

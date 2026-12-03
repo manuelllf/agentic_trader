@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createTranslator } from "next-intl";
-import system from "../../../messages/es/system.json";
+import system from "@vennett/textos/messages/es/system.json";
 
 const reportar = vi.hoisted(() => vi.fn());
 vi.mock("next-intl", async (original) => ({

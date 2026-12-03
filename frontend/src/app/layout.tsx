@@ -8,6 +8,7 @@ import { URL_PUBLICA } from "@/lib/sitio";
 import AnaliticaPublica from "@/components/AnaliticaPublica";
 // Aquí y no en (liga)/layout: la 404 cuelga de este layout y, si no, sale sin estilos. Todo va
 // bajo .lg, así que las salas no se enteran.
+import "@vennett/tokens/css/liga-tokens.css";
 import "./(liga)/liga.css";
 
 // La letra de la liguilla (DESIGN.md §3). Las salas cargan la suya en su layout, bajo /admin.

@@ -4,13 +4,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", async () => {
-  const es = (await import("../../messages/es/common.json")).default as Record<string, string>;
+  const es = (await import("@vennett/textos/messages/es/common.json")).default as Record<string, string>;
   const t = (key: string, values?: Record<string, string | number>) =>
     (es[key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name] ?? `{${name}}`));
   return { useTranslations: () => t };
 });
 import { useConfirmar, type OpcionesConfirmar } from "./Confirmar";
-import es from "../../messages/es/common.json";
+import es from "@vennett/textos/messages/es/common.json";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 if (!HTMLDialogElement.prototype.showModal) {

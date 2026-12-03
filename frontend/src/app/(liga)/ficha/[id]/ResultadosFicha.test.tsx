@@ -8,7 +8,7 @@ import { ResultadosFicha } from "./ResultadosFicha";
 vi.mock("next-intl", async (importOriginal) => {
   const original = await importOriginal<typeof import("next-intl")>();
   const [strategies, league] = await Promise.all([
-    import("../../../../../messages/es/strategies.json"), import("../../../../../messages/es/league.json"),
+    import("@vennett/textos/messages/es/strategies.json"), import("@vennett/textos/messages/es/league.json"),
   ]);
   const t = original.createTranslator({ locale: "es", messages: { ...league.default, ...strategies.default } });
   return { ...original, useTranslations: () => t, useLocale: () => "es" };

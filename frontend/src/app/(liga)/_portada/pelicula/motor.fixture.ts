@@ -4,8 +4,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { vi } from "vitest";
-import es from "../../../../../messages/es/landing.json";
-import en from "../../../../../messages/en/landing.json";
+import es from "@vennett/textos/messages/es/landing.json";
+import en from "@vennett/textos/messages/en/landing.json";
 import { Pelicula } from "../Pelicula";
 import { montarPelicula } from "./motor";
 

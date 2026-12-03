@@ -7,7 +7,7 @@ import { CabezaFicha } from "./CabezaFicha";
 
 vi.mock("next-intl", async (importOriginal) => {
   const real = await importOriginal<typeof import("next-intl")>();
-  const estrategias = await import("../../../../../messages/es/strategies.json");
+  const estrategias = await import("@vennett/textos/messages/es/strategies.json");
   const catalogo = estrategias.default as Record<string, string>;
   const t = Object.assign(
     (key: string, values?: Record<string, string | number>) =>

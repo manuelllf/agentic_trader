@@ -3,10 +3,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, expect, it, vi } from "vitest";
-import omega from "../../../../../messages/es/omega.json";
-import panel from "../../../../../messages/es/panelOmega.json";
-import admin from "../../../../../messages/es/admin.json";
-import common from "../../../../../messages/es/common.json";
+import omega from "@vennett/textos/messages/es/omega.json";
+import panel from "@vennett/textos/messages/es/panelOmega.json";
+import admin from "@vennett/textos/messages/es/admin.json";
+import common from "@vennett/textos/messages/es/common.json";
 import * as api from "./api";
 import Sala from "./page";
 

@@ -3,8 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
-import league from "../../../../messages/es/league.json";
-import learn from "../../../../messages/es/learn.json";
+import league from "@vennett/textos/messages/es/league.json";
+import learn from "@vennett/textos/messages/es/learn.json";
 import type { Estrategia, PremioPublico, PremioYo } from "@/lib/liga/api";
 import { PaginaPremio } from "./PaginaPremio";
 

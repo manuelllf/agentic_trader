@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const estado = vi.hoisted(() => ({ ruta: "/liga", confirmar: vi.fn(), yo: { alias: "manuel" } as unknown }));
 vi.mock("next-intl", async (importOriginal) => {
-  const cuenta = (await import("../../../../messages/es/account.json")).default as Record<string, string>;
+  const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
   return { ...await importOriginal<object>(), useTranslations: () => (k: string, v?: Record<string, string>) => (cuenta[k] ?? k).replace(/\{(\w+)\}/g, (_, n: string) => v?.[n] ?? "") };
 });
 vi.mock("next/navigation", () => ({ usePathname: () => estado.ruta }));

@@ -104,11 +104,19 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: package-lock.json
+      # Las dependencias se instalan desde la raíz: npm 10 con espacios de trabajo (frontend y packages/).
       - run: npm ci
+        working-directory: .
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm run check:i18n
+      # El CSS de tokens se commitea: si alguien cambia tokens.json sin regenerarlo, falla aquí.
+      - name: tokens al día
+        working-directory: packages/tokens
+        run: |
+          node construir.mjs
+          git diff --exit-code -- css
       - run: npm test
       # Vars públicas ficticias: CI no tiene backend ni Supabase reales, pero `next build` necesita
       # que existan para no fallar en el prerender de las páginas que las leen.

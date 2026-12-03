@@ -12,7 +12,7 @@ const { guardar, refrescarYo, sesion, push, estadoResumen, cambiarResumen, proba
   guardar: vi.fn(), refrescarYo: vi.fn(), sesion: { yo: {} as Partial<Yo> },
 }));
 vi.mock("next-intl", async (importOriginal) => {
-  const cuenta = (await import("../../../../messages/es/account.json")).default as Record<string, string>;
+  const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
   return {
     ...await importOriginal<object>(),
     useTranslations: () => (key: string, vals?: Record<string, unknown>) =>

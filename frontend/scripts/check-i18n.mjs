@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { parse } from "@formatjs/icu-messageformat-parser";
 
-const root = resolve(import.meta.dirname, "..", "messages");
+const root = resolve(import.meta.dirname, "..", "..", "packages", "textos", "messages");
 const catalogs = { es: {}, en: {} };
 const failures = [];
 

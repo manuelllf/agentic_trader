@@ -6,7 +6,7 @@ import type { Yo } from "@/lib/liga/api";
 import type { Suscripcion } from "@/lib/liga/pagos";
 
 vi.mock("next-intl", async () => {
-  const es = (await import("../../../../messages/es/planes.json")).default as Record<string, string>;
+  const es = (await import("@vennett/textos/messages/es/planes.json")).default as Record<string, string>;
   const t = (key: string, values?: Record<string, string | number>) =>
     (es[key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name] ?? `{${name}}`));
   return { useTranslations: () => t, useLocale: () => "es" };

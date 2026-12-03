@@ -3,9 +3,9 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import admin from "../../../../../../messages/es/admin.json";
-import common from "../../../../../../messages/es/common.json";
-import panel from "../../../../../../messages/es/panelLiga.json";
+import admin from "@vennett/textos/messages/es/admin.json";
+import common from "@vennett/textos/messages/es/common.json";
+import panel from "@vennett/textos/messages/es/panelLiga.json";
 import { get } from "@/lib/api";
 import Premio from "./page";
 

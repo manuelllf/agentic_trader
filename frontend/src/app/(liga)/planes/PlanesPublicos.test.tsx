@@ -10,7 +10,7 @@ vi.mock("@/lib/liga/pagos", () => pagos);
 vi.mock("@/i18n/LanguageSelector", () => ({ LanguageSelector: () => null }));
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => createElement("a", props) }));
 vi.mock("next-intl", async () => {
-  const es = (await import("../../../../messages/es/planes.json")).default as Record<string, string>;
+  const es = (await import("@vennett/textos/messages/es/planes.json")).default as Record<string, string>;
   const t = (key: string, values?: Record<string, string | number>) =>
     (es[key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name] ?? `{${name}}`));
   return { useTranslations: () => t, useLocale: () => "es" };

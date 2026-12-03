@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import en from "../../messages/en/system.json";
+import en from "@vennett/textos/messages/en/system.json";
 
 const reportar = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/liga/errores", () => ({ reportarError: reportar }));

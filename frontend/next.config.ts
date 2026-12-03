@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
@@ -21,6 +22,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Genera un servidor autocontenido para una imagen Docker mínima.
   output: "standalone",
+  // Con paquetes fuera de frontend/, el rastreo de dependencias sube a la raíz del repositorio.
+  outputFileTracingRoot: path.join(process.cwd(), ".."),
   // En la revisión local, el móvil usa el mismo origen y la API queda en loopback.
   async rewrites() {
     const api = process.env.LOCAL_REVIEW_API;

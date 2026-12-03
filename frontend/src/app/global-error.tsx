@@ -3,8 +3,8 @@
 // Último recurso: si falla hasta el layout raíz. No depende de ninguna hoja de estilos ni de
 // componentes de la web (podrían ser justo lo que falla), así que lleva su propio <style>.
 
-import es from "../../messages/es/system.json";
-import en from "../../messages/en/system.json";
+import es from "@vennett/textos/messages/es/system.json";
+import en from "@vennett/textos/messages/en/system.json";
 import { browserLocale, type Locale } from "@/i18n/locale";
 import { useEffect, useState } from "react";
 import { reportarError } from "@/lib/liga/errores";

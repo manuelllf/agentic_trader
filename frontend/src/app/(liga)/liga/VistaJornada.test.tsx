@@ -5,7 +5,7 @@ import { VistaJornada } from "./VistaJornada";
 
 vi.mock("next-intl", async () => {
   const [common, league] = await Promise.all([
-    import("../../../../messages/es/common.json"), import("../../../../messages/es/league.json"),
+    import("@vennett/textos/messages/es/common.json"), import("@vennett/textos/messages/es/league.json"),
   ]);
   const catalogo = { ...common.default, ...league.default } as Record<string, string>;
   const t = (key: string, values?: Record<string, string | number>) =>

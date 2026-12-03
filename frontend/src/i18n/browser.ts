@@ -1,6 +1,6 @@
 import { createTranslator } from "next-intl";
-import es from "../../messages/es/system.json";
-import en from "../../messages/en/system.json";
+import es from "@vennett/textos/messages/es/system.json";
+import en from "@vennett/textos/messages/en/system.json";
 import { browserLocale } from "./locale";
 
 const translators = {

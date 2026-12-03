@@ -3,10 +3,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createTranslator } from "next-intl";
-import editorial from "../../../../messages/es/editorial.json";
-import editorialEn from "../../../../messages/en/editorial.json";
-import help from "../../../../messages/es/help.json";
-import legal from "../../../../messages/es/legal.json";
+import editorial from "@vennett/textos/messages/es/editorial.json";
+import editorialEn from "@vennett/textos/messages/en/editorial.json";
+import help from "@vennett/textos/messages/es/help.json";
+import legal from "@vennett/textos/messages/es/legal.json";
 
 const idioma = vi.hoisted(() => ({ valor: "es" as "es" | "en" }));
 const catalogos = vi.hoisted(() => ({ es: {} as Record<string, string>, en: {} as Record<string, string> }));

@@ -7,7 +7,7 @@ import { MetodologiaFicha } from "./MetodologiaFicha";
 
 vi.mock("next-intl", async () => {
   const [builder, strategies] = await Promise.all([
-    import("../../../../../messages/es/builder.json"), import("../../../../../messages/es/strategies.json"),
+    import("@vennett/textos/messages/es/builder.json"), import("@vennett/textos/messages/es/strategies.json"),
   ]);
   const catalogo = { ...builder.default, ...strategies.default } as Record<string, string>;
   const t = (key: string, values?: Record<string, string | number>) =>

@@ -1,0 +1,12 @@
+# Contexto de la imagen de la web: solo lo que necesita (packages/ y frontend/).
+**/node_modules
+**/.next
+.git
+backend
+docs
+scripts
+img
+out
+tmp
+*.db
+.env*

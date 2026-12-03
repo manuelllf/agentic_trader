@@ -9,8 +9,8 @@ vi.mock("../_sesion/Sesion", () => ({ Sesion: () => null }));
 vi.mock("../_avisos/Campana", () => ({ Campana: () => null }));
 vi.mock("next/link", () => ({ default: (props: object) => createElement("a", props) }));
 vi.mock("next-intl", async (importOriginal) => {
-  const cuenta = (await import("../../../../messages/es/account.json")).default as Record<string, string>;
-  const acceso = (await import("../../../../messages/es/auth.json")).default as Record<string, string>;
+  const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
+  const acceso = (await import("@vennett/textos/messages/es/auth.json")).default as Record<string, string>;
   const es = { ...acceso, ...cuenta };
   return { ...await importOriginal<object>(), useTranslations: () => (key: string) => es[key] ?? key };
 });
@@ -84,7 +84,7 @@ describe("ClaveCuenta", () => {
     const { el, nav } = montarEnCuenta(createElement(ClaveCuenta));
     await rellenar(el, "Abcdefg!", "Abcdefg!");
     await pulsar(cambiar(el));
-    const es = (await import("../../../../messages/es/account.json")).default as Record<string, string>;
+    const es = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
     expect(pie(el).textContent).toBe(es[clave]);
     expect(pie(el).classList.contains("mal")).toBe(true);
     expect(nav.volver).not.toHaveBeenCalled();

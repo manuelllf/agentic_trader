@@ -3,8 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createTranslator } from "next-intl";
-import help from "../../../../messages/es/help.json";
-import legal from "../../../../messages/es/legal.json";
+import help from "@vennett/textos/messages/es/help.json";
+import legal from "@vennett/textos/messages/es/legal.json";
 
 const messages = { ...help, ...legal };
 const mercado = vi.hoisted(() => ({ valor: null as unknown }));

@@ -2,13 +2,13 @@
 import { act, createElement, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import es from "../../../../messages/es/account.json";
+import es from "@vennett/textos/messages/es/account.json";
 
 vi.mock("@/i18n/LanguageSelector", () => ({ LanguageSelector: () => null }));
 vi.mock("@/i18n/Provider", () => ({ useLanguage: () => ({ locale: "es", changing: false, selectLocale: () => {} }) }));
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => createElement("a", props) }));
 vi.mock("next-intl", async () => {
-  const textos = (await import("../../../../messages/es/account.json")).default as Record<string, string>;
+  const textos = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
   return { useTranslations: () => (key: string) => textos[key] ?? key, useLocale: () => "es" };
 });
 import { AvisosAltaVista } from "./AvisosAltaVista";

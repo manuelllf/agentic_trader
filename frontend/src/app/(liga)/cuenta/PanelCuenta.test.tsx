@@ -9,9 +9,9 @@ const { cerrarSesion, selectLocale, idioma, planes, exportar, push } = vi.hoiste
   planes: { visibles: false }, exportar: vi.fn(), push: { estado: "apagado" },
 }));
 vi.mock("next-intl", async (importOriginal) => {
-  const cuenta = (await import("../../../../messages/es/account.json")).default;
-  const comun = (await import("../../../../messages/es/common.json")).default;
-  const planesEs = (await import("../../../../messages/es/planes.json")).default;
+  const cuenta = (await import("@vennett/textos/messages/es/account.json")).default;
+  const comun = (await import("@vennett/textos/messages/es/common.json")).default;
+  const planesEs = (await import("@vennett/textos/messages/es/planes.json")).default;
   const es: Record<string, string> = { ...cuenta, ...comun, ...planesEs };
   return { ...await importOriginal<object>(), useLocale: () => "es", useTranslations: () =>
     (key: string, values?: Record<string, string>) => es[key].replace(/\{(\w+)\}/g,

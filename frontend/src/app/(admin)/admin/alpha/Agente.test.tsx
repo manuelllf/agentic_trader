@@ -3,9 +3,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import admin from "../../../../../messages/es/admin.json";
-import common from "../../../../../messages/es/common.json";
-import panel from "../../../../../messages/es/panelAgente.json";
+import admin from "@vennett/textos/messages/es/admin.json";
+import common from "@vennett/textos/messages/es/common.json";
+import panel from "@vennett/textos/messages/es/panelAgente.json";
 
 vi.mock("@/lib/liga/supabase", () => ({ tokenSesion: vi.fn().mockResolvedValue({ token: "jwt", aal: "aal2", uid: "u" }) }));
 // La cartera de IBKR la sirve el backend de Vennett, no el agente.

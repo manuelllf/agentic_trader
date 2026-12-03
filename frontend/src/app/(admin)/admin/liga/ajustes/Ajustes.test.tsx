@@ -3,9 +3,9 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import admin from "../../../../../../messages/es/admin.json";
-import comun from "../../../../../../messages/es/common.json";
-import sistema from "../../../../../../messages/es/panelSistema.json";
+import admin from "@vennett/textos/messages/es/admin.json";
+import comun from "@vennett/textos/messages/es/common.json";
+import sistema from "@vennett/textos/messages/es/panelSistema.json";
 import { get, put } from "@/lib/api";
 
 const confirmar = vi.hoisted(() => vi.fn());

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { Clasificacion, HuecoClasificacion } from "./Clasificacion";
 import { FilaEquipo } from "./FilaEquipo";
-import mensajes from "../../../../messages/es/league.json";
+import mensajes from "@vennett/textos/messages/es/league.json";
 
 vi.mock("next-intl", () => ({
   useLocale: () => "es",

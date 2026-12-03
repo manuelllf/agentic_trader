@@ -1,0 +1,12 @@
+{
+  "name": "@vennett/tokens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Colores, medidas y tiempos de Vennett. Genera el CSS de la web (y el de la app en F3).",
+  "exports": {
+    "./css/*": "./css/*"
+  },
+  "scripts": {
+    "construir": "node construir.mjs"
+  }
+}

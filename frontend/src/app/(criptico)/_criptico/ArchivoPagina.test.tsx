@@ -5,8 +5,8 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EntradaIndice } from "@/lib/criptico/publico";
 import { clavePartida } from "@/lib/criptico/partida";
-import en from "../../../../messages/en/criptico.json";
-import es from "../../../../messages/es/criptico.json";
+import en from "@vennett/textos/messages/en/criptico.json";
+import es from "@vennett/textos/messages/es/criptico.json";
 import ArchivoPagina from "./ArchivoPagina";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
