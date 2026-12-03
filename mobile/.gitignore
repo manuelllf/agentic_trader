@@ -1,0 +1,11 @@
+.expo/
+dist/
+ios/
+android/
+.env
+.env.*
+!.env.example
+expo-env.d.ts
+*.apk
+*.aab
+*.ipa

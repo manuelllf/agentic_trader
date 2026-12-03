@@ -1,0 +1,51 @@
+{
+  "name": "@vennett/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "description": "App nativa de Vennett (Expo, iOS y Android).",
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo run:ios",
+    "android": "expo run:android",
+    "lint": "eslint .",
+    "tipos": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@react-native-community/netinfo": "12.0.1",
+    "@supabase/supabase-js": "^2.120.0",
+    "@tanstack/query-sync-storage-persister": "^5.108.4",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query-persist-client": "^5.108.4",
+    "@vennett/liga-contrato": "*",
+    "@vennett/liga-dominio": "*",
+    "@vennett/textos": "*",
+    "@vennett/tokens": "*",
+    "expo": "~58.1.1",
+    "expo-constants": "~58.0.16",
+    "expo-linking": "~58.0.17",
+    "expo-localization": "~58.0.5",
+    "expo-router": "~58.0.34",
+    "expo-secure-store": "~58.0.3",
+    "expo-splash-screen": "~58.0.15",
+    "expo-sqlite": "~58.0.18",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "expo-web-browser": "~58.1.0",
+    "openapi-fetch": "^0.17.0",
+    "react": "19.3.1",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "use-intl": "^4.15.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "^58.0.4",
+    "eslint-plugin-boundaries": "^7.4.5",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

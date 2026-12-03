@@ -2,9 +2,10 @@
   "name": "@vennett/tokens",
   "version": "0.1.0",
   "private": true,
-  "description": "Colores, medidas y tiempos de Vennett. Genera el CSS de la web (y el de la app en F3).",
+  "description": "Colores, medidas y tiempos de Vennett. Genera el CSS de la web y los tokens TypeScript de la app.",
   "exports": {
-    "./css/*": "./css/*"
+    "./css/*": "./css/*",
+    ".": "./src/tokens.ts"
   },
   "scripts": {
     "construir": "node construir.mjs"

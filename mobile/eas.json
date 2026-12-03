@@ -1,0 +1,18 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "desarrollo": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    },
+    "prueba": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    },
+    "tiendas": {
+      "autoIncrement": true
+    }
+  },
+  "submit": { "tiendas": {} }
+}

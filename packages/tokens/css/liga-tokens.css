@@ -12,6 +12,9 @@
   --page-top: max(18px, env(safe-area-inset-top));
   --info-size: 13px;
   --info-radius: 12px;
+  --col-min: 340px;
+  --col-gap: 16px;
+  --margen-min: 16px;
   --bg: #FFFFFF;
   --surface: #F2F3F5;
   --surface2: #E6E8EB;

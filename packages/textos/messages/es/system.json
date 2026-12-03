@@ -44,5 +44,10 @@
   "system_resource_failed": "No se pudo cargar esto. Prueba otra vez.",
   "system_operation_failed": "No se pudo completar. Prueba otra vez.",
   "system_export_compose_error": "No se pudo componer la imagen.",
-  "system_export_unsupported": "El navegador no permite exportar la imagen."
+  "system_export_unsupported": "El navegador no permite exportar la imagen.",
+  "app_actualizar_titulo": "Hay una versión nueva de Vennett",
+  "app_actualizar_texto": "Esta versión ya no funciona. Actualiza la app para seguir.",
+  "app_actualizar_boton": "Actualizar",
+  "app_deshacer": "Deshacer",
+  "app_sin_conexion": "Sin conexión"
 }
