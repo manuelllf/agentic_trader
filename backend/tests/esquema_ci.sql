@@ -1,13 +1,12 @@
--- migraciones-liga: 073
--- 064, 066, 067, 070 y 073 son datos de contenido del criptico: el esquema de CI no los necesita.
+-- migraciones-liga: 074
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
 --
 
 
--- Dumped from database version 17.11 (Debian 17.11-1.pgdg12+2)
--- Dumped by pg_dump version 17.11 (Debian 17.11-1.pgdg12+2)
+-- Dumped from database version 17.12 (Debian 17.12-1.pgdg12+1)
+-- Dumped by pg_dump version 17.12 (Debian 17.12-1.pgdg12+1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -40,6 +39,20 @@ CREATE SCHEMA blog;
 --
 
 COMMENT ON SCHEMA blog IS 'Lecciones públicas en español e inglés y boletín con doble confirmación.';
+
+
+--
+-- Name: criptico; Type: SCHEMA; Schema: -; Owner: -
+--
+
+CREATE SCHEMA criptico;
+
+
+--
+-- Name: SCHEMA criptico; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON SCHEMA criptico IS 'Acertijo diario en espanol e ingles y boletin con doble confirmacion.';
 
 
 --
@@ -344,6 +357,74 @@ $$;
 
 
 --
+-- Name: confirmar(text); Type: FUNCTION; Schema: criptico; Owner: -
+--
+
+CREATE FUNCTION criptico.confirmar(p_hash text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  update criptico.suscriptores
+    set estado = 'confirmado', confirmado_en = now(), hash_alta = null, alta_expira = null
+    where hash_alta = p_hash and estado = 'pendiente' and alta_expira > now();
+  return found;
+end;
+$$;
+
+
+--
+-- Name: dar_de_baja(text); Type: FUNCTION; Schema: criptico; Owner: -
+--
+
+CREATE FUNCTION criptico.dar_de_baja(p_token text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  update criptico.suscriptores set estado = 'baja', baja_en = now()
+    where token_baja = p_token and estado <> 'baja';
+  return exists (select 1 from criptico.suscriptores where token_baja = p_token);
+end;
+$$;
+
+
+--
+-- Name: fecha_proximo(text); Type: FUNCTION; Schema: criptico; Owner: -
+--
+
+CREATE FUNCTION criptico.fecha_proximo(p_idioma text) RETURNS date
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'criptico', 'pg_temp'
+    AS $$
+  select min(dia) from criptico.acertijos
+  where idioma = p_idioma and estado = 'publicado'
+    and dia > (now() at time zone 'Europe/Madrid')::date;
+$$;
+
+
+--
+-- Name: suscribir(text, text, text, text); Type: FUNCTION; Schema: criptico; Owner: -
+--
+
+CREATE FUNCTION criptico.suscribir(p_correo text, p_idioma text, p_hash_alta text, p_token_baja text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  insert into criptico.suscriptores (correo, idioma, hash_alta, alta_expira, token_baja)
+  values (p_correo, p_idioma, p_hash_alta, now() + interval '7 days', p_token_baja)
+  on conflict (correo) do update
+    set estado = 'pendiente', hash_alta = excluded.hash_alta,
+        alta_expira = excluded.alta_expira, token_baja = excluded.token_baja,
+        baja_en = null, idioma = excluded.idioma
+    where criptico.suscriptores.estado <> 'confirmado';
+  return found;
+end;
+$$;
+
+
+--
 -- Name: aal2(); Type: FUNCTION; Schema: liga; Owner: -
 --
 
@@ -371,6 +452,43 @@ begin
     values (auth.uid(), 'terminos', liga.version_terminos()), (auth.uid(), 'privacidad', liga.version_terminos())
     on conflict (usuario_id, documento, version) do nothing;
 end $$;
+
+
+--
+-- Name: actividad_publica(bigint, integer); Type: FUNCTION; Schema: liga; Owner: -
+--
+
+CREATE FUNCTION liga.actividad_publica(p_temporada bigint, p_limite integer) RETURNS TABLE(estrategia_id uuid, dia date, entradas text[], salidas text[])
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  with cortes as (
+    select i.id as inscripcion_id, i.estrategia_id, j.dia_fin,
+           lag(i.id) over (partition by i.estrategia_id order by j.dia_fin, j.id) as anterior_id
+    from liga.inscripciones as i
+    join liga.jornadas as j on j.id = i.jornada_id
+    join liga.estrategias as e on e.id = i.estrategia_id
+    where j.temporada_id = p_temporada and j.estado = 'cerrada'
+      and e.tipo = 'usuario' and e.visibilidad = 'publicada' and not e.oculta
+  ), carteras as (
+    select inscripcion_id, array_agg(ticker order by ticker) as valores
+    from liga.posiciones group by inscripcion_id
+  )
+  select c.estrategia_id, c.dia_fin,
+         array(select t from unnest(actual.valores) as t
+               where not (t = any(coalesce(anterior.valores, '{}')))) as entradas,
+         array(select t from unnest(anterior.valores) as t
+               where not (t = any(actual.valores))) as salidas
+  from cortes as c
+  join carteras as actual on actual.inscripcion_id = c.inscripcion_id
+  join carteras as anterior on anterior.inscripcion_id = c.anterior_id
+  where array_length(array(select t from unnest(actual.valores) as t
+                           where not (t = any(anterior.valores))), 1) is not null
+     or array_length(array(select t from unnest(anterior.valores) as t
+                           where not (t = any(actual.valores))), 1) is not null
+  order by c.dia_fin desc, c.estrategia_id
+  limit p_limite
+$$;
 
 
 --
@@ -493,6 +611,26 @@ begin
     values (p_usuario, p_importe, p_motivo, p_prueba, p_lectura, p_idempotencia, p_por);
   return saldo + p_importe;
 end $$;
+
+
+--
+-- Name: cierres_de_mis_posiciones(date, date); Type: FUNCTION; Schema: liga; Owner: -
+--
+
+CREATE FUNCTION liga.cierres_de_mis_posiciones(p_desde date, p_hasta date) RETURNS TABLE(ticker text, dia date, cierre numeric, dividendo numeric, split numeric)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select c.ticker, c.dia, c.cierre, c.dividendo, c.split
+  from public.precio_cierre as c
+  where c.dia between p_desde and p_hasta
+    and (c.ticker = 'SPY' or c.ticker in (
+      select p.ticker from liga.posiciones as p
+      join liga.inscripciones as i on i.id = p.inscripcion_id
+      join liga.estrategias as e on e.id = i.estrategia_id
+      where e.dueno_id = (select auth.uid())))
+  order by c.ticker, c.dia
+$$;
 
 
 --
@@ -949,43 +1087,6 @@ $$;
 
 
 --
--- Name: actividad_publica(bigint, integer); Type: FUNCTION; Schema: liga; Owner: -
---
-
-CREATE FUNCTION liga.actividad_publica(p_temporada bigint, p_limite integer)
-  returns table (estrategia_id uuid, dia date, entradas text[], salidas text[])
-  language sql stable security definer set search_path to ''
-as $$
-  with cortes as (
-    select i.id as inscripcion_id, i.estrategia_id, j.dia_fin,
-           lag(i.id) over (partition by i.estrategia_id order by j.dia_fin, j.id) as anterior_id
-    from liga.inscripciones as i
-    join liga.jornadas as j on j.id = i.jornada_id
-    join liga.estrategias as e on e.id = i.estrategia_id
-    where j.temporada_id = p_temporada and j.estado = 'cerrada'
-      and e.tipo = 'usuario' and e.visibilidad = 'publicada' and not e.oculta
-  ), carteras as (
-    select inscripcion_id, array_agg(ticker order by ticker) as valores
-    from liga.posiciones group by inscripcion_id
-  )
-  select c.estrategia_id, c.dia_fin,
-         array(select t from unnest(actual.valores) as t
-               where not (t = any(coalesce(anterior.valores, '{}')))) as entradas,
-         array(select t from unnest(anterior.valores) as t
-               where not (t = any(actual.valores))) as salidas
-  from cortes as c
-  join carteras as actual on actual.inscripcion_id = c.inscripcion_id
-  join carteras as anterior on anterior.inscripcion_id = c.anterior_id
-  where array_length(array(select t from unnest(actual.valores) as t
-                           where not (t = any(anterior.valores))), 1) is not null
-     or array_length(array(select t from unnest(anterior.valores) as t
-                           where not (t = any(actual.valores))), 1) is not null
-  order by c.dia_fin desc, c.estrategia_id
-  limit p_limite
-$$;
-
-
---
 -- Name: marcar_novedades_vistas(); Type: FUNCTION; Schema: liga; Owner: -
 --
 
@@ -1010,8 +1111,7 @@ $$;
 -- Name: mis_cambios_desde(timestamp with time zone); Type: FUNCTION; Schema: liga; Owner: -
 --
 
-CREATE FUNCTION liga.mis_cambios_desde(p_desde timestamptz)
-  RETURNS table (estrategia_id uuid, accion text, ticker text, jornada_id bigint, creada timestamptz)
+CREATE FUNCTION liga.mis_cambios_desde(p_desde timestamp with time zone) RETURNS TABLE(estrategia_id uuid, accion text, ticker text, jornada_id bigint, creada timestamp with time zone)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -1026,31 +1126,10 @@ $$;
 
 
 --
--- Name: cierres_de_mis_posiciones(date, date); Type: FUNCTION; Schema: liga; Owner: -
---
-
-CREATE FUNCTION liga.cierres_de_mis_posiciones(p_desde date, p_hasta date)
-    RETURNS TABLE (ticker text, dia date, cierre numeric, dividendo numeric, split numeric)
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-  select c.ticker, c.dia, c.cierre, c.dividendo, c.split
-  from public.precio_cierre as c
-  where c.dia between p_desde and p_hasta
-    and (c.ticker = 'SPY' or c.ticker in (
-      select p.ticker from liga.posiciones as p
-      join liga.inscripciones as i on i.id = p.inscripcion_id
-      join liga.estrategias as e on e.id = i.estrategia_id
-      where e.dueno_id = (select auth.uid())))
-  order by c.ticker, c.dia
-$$;
-
-
---
 -- Name: novedades_desde(); Type: FUNCTION; Schema: liga; Owner: -
 --
 
-CREATE FUNCTION liga.novedades_desde() RETURNS timestamptz
+CREATE FUNCTION liga.novedades_desde() RETURNS timestamp with time zone
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -1283,6 +1362,24 @@ COMMENT ON FUNCTION liga.tocar_auditoria() IS 'BEFORE UPDATE: actualizado_en=now
 
 
 --
+-- Name: tope_dispositivos(); Type: FUNCTION; Schema: liga; Owner: -
+--
+
+CREATE FUNCTION liga.tope_dispositivos() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  perform pg_advisory_xact_lock(hashtext('liga.dispositivos:' || new.usuario_id::text));
+  if (select count(*) from liga.dispositivos where usuario_id = new.usuario_id) >= 5 then
+    raise exception 'tope de dispositivos alcanzado' using errcode = 'check_violation';
+  end if;
+  return new;
+end
+$$;
+
+
+--
 -- Name: unirse_liga(text); Type: FUNCTION; Schema: liga; Owner: -
 --
 
@@ -1331,7 +1428,7 @@ $$;
 -- Name: visita_anterior(); Type: FUNCTION; Schema: liga; Owner: -
 --
 
-CREATE FUNCTION liga.visita_anterior() RETURNS timestamptz
+CREATE FUNCTION liga.visita_anterior() RETURNS timestamp with time zone
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -2278,6 +2375,177 @@ ALTER TABLE blog.suscriptores ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
+-- Name: acertijos; Type: TABLE; Schema: criptico; Owner: -
+--
+
+CREATE TABLE criptico.acertijos (
+    id bigint NOT NULL,
+    idioma text NOT NULL,
+    numero integer NOT NULL,
+    dia date NOT NULL,
+    pista jsonb NOT NULL,
+    longitud smallint NOT NULL,
+    respuesta text NOT NULL,
+    palabra text NOT NULL,
+    nivel text NOT NULL,
+    ayudas jsonb NOT NULL,
+    resolucion text NOT NULL,
+    concepto text NOT NULL,
+    ejemplo text NOT NULL,
+    regla_catalogo text,
+    estado text DEFAULT 'borrador'::text NOT NULL,
+    creado timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid DEFAULT auth.uid(),
+    actualizado_en timestamp with time zone,
+    actualizado_por uuid,
+    CONSTRAINT acertijos_ayudas_check CHECK ((jsonb_typeof(ayudas) = 'object'::text)),
+    CONSTRAINT acertijos_check CHECK ((longitud = length(respuesta))),
+    CONSTRAINT acertijos_estado_check CHECK ((estado = ANY (ARRAY['borrador'::text, 'publicado'::text]))),
+    CONSTRAINT acertijos_idioma_check CHECK ((idioma = ANY (ARRAY['es'::text, 'en'::text]))),
+    CONSTRAINT acertijos_longitud_check CHECK (((longitud >= 2) AND (longitud <= 30))),
+    CONSTRAINT acertijos_nivel_check CHECK ((nivel = ANY (ARRAY['facil'::text, 'media'::text, 'dificil'::text]))),
+    CONSTRAINT acertijos_numero_check CHECK ((numero >= 1)),
+    CONSTRAINT acertijos_pista_check CHECK ((jsonb_typeof(pista) = 'array'::text)),
+    CONSTRAINT acertijos_respuesta_check CHECK ((respuesta ~ '^[A-Z]+$'::text))
+);
+
+
+--
+-- Name: acertijos_id_seq; Type: SEQUENCE; Schema: criptico; Owner: -
+--
+
+ALTER TABLE criptico.acertijos ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME criptico.acertijos_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: entregas; Type: TABLE; Schema: criptico; Owner: -
+--
+
+CREATE TABLE criptico.entregas (
+    id bigint NOT NULL,
+    acertijo_id bigint NOT NULL,
+    suscriptor_id bigint NOT NULL,
+    estado text NOT NULL,
+    enviado timestamp with time zone DEFAULT now() NOT NULL,
+    creado timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid DEFAULT auth.uid(),
+    actualizado_en timestamp with time zone,
+    actualizado_por uuid,
+    CONSTRAINT entregas_estado_check CHECK ((estado = ANY (ARRAY['enviado'::text, 'error'::text])))
+);
+
+
+--
+-- Name: entregas_id_seq; Type: SEQUENCE; Schema: criptico; Owner: -
+--
+
+ALTER TABLE criptico.entregas ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME criptico.entregas_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: resultados; Type: TABLE; Schema: criptico; Owner: -
+--
+
+CREATE TABLE criptico.resultados (
+    id bigint NOT NULL,
+    acertijo_id bigint NOT NULL,
+    ayudas_usadas smallint NOT NULL,
+    solucion_vista boolean DEFAULT false NOT NULL,
+    creado timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT resultados_ayudas_usadas_check CHECK (((ayudas_usadas >= 0) AND (ayudas_usadas <= 4)))
+);
+
+
+--
+-- Name: resultados_id_seq; Type: SEQUENCE; Schema: criptico; Owner: -
+--
+
+ALTER TABLE criptico.resultados ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME criptico.resultados_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: suscriptores; Type: TABLE; Schema: criptico; Owner: -
+--
+
+CREATE TABLE criptico.suscriptores (
+    id bigint NOT NULL,
+    correo text NOT NULL,
+    idioma text NOT NULL,
+    estado text DEFAULT 'pendiente'::text NOT NULL,
+    hash_alta text,
+    alta_expira timestamp with time zone,
+    token_baja text NOT NULL,
+    confirmado_en timestamp with time zone,
+    baja_en timestamp with time zone,
+    creado timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid DEFAULT auth.uid(),
+    actualizado_en timestamp with time zone,
+    actualizado_por uuid,
+    CONSTRAINT suscriptores_check CHECK (((estado <> 'pendiente'::text) OR ((hash_alta IS NOT NULL) AND (alta_expira IS NOT NULL)))),
+    CONSTRAINT suscriptores_check1 CHECK (((estado <> 'confirmado'::text) OR (confirmado_en IS NOT NULL))),
+    CONSTRAINT suscriptores_check2 CHECK (((estado <> 'baja'::text) OR (baja_en IS NOT NULL))),
+    CONSTRAINT suscriptores_correo_check CHECK (((correo = lower(correo)) AND ((length(correo) >= 6) AND (length(correo) <= 254)) AND (correo ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text))),
+    CONSTRAINT suscriptores_estado_check CHECK ((estado = ANY (ARRAY['pendiente'::text, 'confirmado'::text, 'baja'::text]))),
+    CONSTRAINT suscriptores_hash_alta_check CHECK (((hash_alta IS NULL) OR (length(hash_alta) = 64))),
+    CONSTRAINT suscriptores_idioma_check CHECK ((idioma = ANY (ARRAY['es'::text, 'en'::text]))),
+    CONSTRAINT suscriptores_token_baja_check CHECK (((length(token_baja) >= 32) AND (length(token_baja) <= 100)))
+);
+
+
+--
+-- Name: suscriptores_id_seq; Type: SEQUENCE; Schema: criptico; Owner: -
+--
+
+ALTER TABLE criptico.suscriptores ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME criptico.suscriptores_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: v_resumen; Type: VIEW; Schema: criptico; Owner: -
+--
+
+CREATE VIEW criptico.v_resumen AS
+ SELECT acertijo_id,
+        CASE
+            WHEN (count(*) FILTER (WHERE (solucion_vista = false)) >= 20) THEN count(*) FILTER (WHERE (solucion_vista = false))
+            ELSE NULL::bigint
+        END AS n_media,
+        CASE
+            WHEN (count(*) FILTER (WHERE (solucion_vista = false)) >= 20) THEN round(avg(ayudas_usadas) FILTER (WHERE (solucion_vista = false)), 1)
+            ELSE NULL::numeric
+        END AS media
+   FROM criptico.resultados
+  GROUP BY acertijo_id;
+
+
+--
 -- Name: actualizaciones; Type: TABLE; Schema: liga; Owner: -
 --
 
@@ -2375,6 +2643,41 @@ CREATE TABLE liga.avisos (
     actualizado_por uuid,
     CONSTRAINT avisos_datos_check CHECK ((octet_length((datos)::text) <= 2000)),
     CONSTRAINT avisos_tipo_check CHECK ((tipo = ANY (ARRAY['cartera_lista'::text, 'quitadas_vaciadas'::text, 'sin_pregunta'::text, 'cambios_cierran'::text, 'empieza'::text, 'resumen_semanal'::text, 'resumen_cierre'::text])))
+);
+
+
+--
+-- Name: avisos_admin; Type: TABLE; Schema: liga; Owner: -
+--
+
+CREATE TABLE liga.avisos_admin (
+    id bigint NOT NULL,
+    tipo text NOT NULL,
+    sala text NOT NULL,
+    datos jsonb DEFAULT '{}'::jsonb NOT NULL,
+    leido_en timestamp with time zone,
+    leido_por uuid,
+    creado timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid DEFAULT auth.uid(),
+    actualizado_en timestamp with time zone,
+    actualizado_por uuid,
+    CONSTRAINT avisos_admin_datos_check CHECK ((octet_length((datos)::text) <= 2000)),
+    CONSTRAINT avisos_admin_sala_check CHECK ((sala = ANY (ARRAY['vennett'::text, 'alpha'::text, 'beta'::text, 'omega'::text, 'alphagentic'::text]))),
+    CONSTRAINT avisos_admin_tipo_check CHECK ((tipo ~ '^[a-z0-9_]{1,64}$'::text))
+);
+
+
+--
+-- Name: avisos_admin_id_seq; Type: SEQUENCE; Schema: liga; Owner: -
+--
+
+ALTER TABLE liga.avisos_admin ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME liga.avisos_admin_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -2530,6 +2833,39 @@ CREATE TABLE liga.creditos_movimientos (
 
 ALTER TABLE liga.creditos_movimientos ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME liga.creditos_movimientos_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: dispositivos; Type: TABLE; Schema: liga; Owner: -
+--
+
+CREATE TABLE liga.dispositivos (
+    id bigint NOT NULL,
+    usuario_id uuid NOT NULL,
+    plataforma text NOT NULL,
+    token text NOT NULL,
+    ultimo_visto timestamp with time zone DEFAULT now() NOT NULL,
+    creado_en timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid DEFAULT auth.uid(),
+    actualizado_en timestamp with time zone,
+    actualizado_por uuid,
+    CONSTRAINT dispositivos_plataforma_check CHECK ((plataforma = ANY (ARRAY['ios'::text, 'android'::text]))),
+    CONSTRAINT dispositivos_token_check CHECK ((token ~ '^ExponentPushToken\[.{10,200}\]$'::text))
+);
+
+
+--
+-- Name: dispositivos_id_seq; Type: SEQUENCE; Schema: liga; Owner: -
+--
+
+ALTER TABLE liga.dispositivos ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME liga.dispositivos_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -2965,7 +3301,7 @@ CREATE TABLE liga.perfiles_privados (
     CONSTRAINT perfiles_privados_edad_rango CHECK (((edad IS NULL) OR ((edad >= 14) AND (edad <= 120)))),
     CONSTRAINT perfiles_privados_idioma_check CHECK ((idioma = ANY (ARRAY['es'::text, 'en'::text]))),
     CONSTRAINT perfiles_privados_tema_check CHECK ((tema = ANY (ARRAY['auto'::text, 'claro'::text, 'oscuro'::text]))),
-    CONSTRAINT perfiles_privados_zona_horaria_check CHECK (((zona_horaria IS NULL) OR (((length(zona_horaria) >= 1) AND (length(zona_horaria) <= 64)) AND (zona_horaria ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$'::text))))
+    CONSTRAINT perfiles_privados_zona_horaria_check CHECK (((zona_horaria IS NULL) OR ((length(zona_horaria) >= 1) AND (length(zona_horaria) <= 64) AND (zona_horaria ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$'::text))))
 );
 
 
@@ -2983,7 +3319,12 @@ COMMENT ON COLUMN liga.perfiles_privados.edad IS 'Edad en años que declara la c
 COMMENT ON COLUMN liga.perfiles_privados.edad_declarada_en IS 'Cuándo declaró la cuenta su edad por primera vez.';
 
 
+--
+-- Name: COLUMN perfiles_privados.novedades_vistas_en; Type: COMMENT; Schema: liga; Owner: -
+--
+
 COMMENT ON COLUMN liga.perfiles_privados.novedades_vistas_en IS 'Cuándo cerró la cuenta la hoja de novedades por última vez; null si nunca.';
+
 
 --
 -- Name: permisos_rol; Type: TABLE; Schema: liga; Owner: -
@@ -3036,6 +3377,23 @@ CREATE TABLE liga.posiciones (
     ticker character varying(16) NOT NULL,
     peso numeric(10,4) NOT NULL,
     CONSTRAINT posiciones_peso_check CHECK (((peso > (0)::numeric) AND (peso <= (100)::numeric)))
+);
+
+
+--
+-- Name: preferencias_avisos; Type: TABLE; Schema: liga; Owner: -
+--
+
+CREATE TABLE liga.preferencias_avisos (
+    usuario_id uuid NOT NULL,
+    cartera_lista boolean DEFAULT true NOT NULL,
+    cambios_cierran boolean DEFAULT true NOT NULL,
+    resumen_cierre boolean DEFAULT true NOT NULL,
+    incidencias boolean DEFAULT true NOT NULL,
+    creado_en timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid DEFAULT auth.uid(),
+    actualizado_en timestamp with time zone,
+    actualizado_por uuid
 );
 
 
@@ -3486,41 +3844,43 @@ CREATE VIEW liga.v_admin_visitas_dia WITH (security_invoker='true') AS
   GROUP BY (((inicio AT TIME ZONE 'Europe/Madrid'::text))::date);
 
 
+--
 -- Name: v_admin_vuelta; Type: VIEW; Schema: liga; Owner: -
+--
 
 CREATE VIEW liga.v_admin_vuelta WITH (security_invoker='true') AS
-with primeras as (
-  select e.dueno_id as usuario_id,
-         min(j.dia_inicio)::timestamp as primera
-  from liga.estrategias e
-  join liga.inscripciones i on i.estrategia_id = e.id
-  join liga.jornadas j on j.id = i.jornada_id
-  where e.tipo = 'usuario' and i.estado in ('formada', 'cerrada')
-  group by e.dueno_id
-), cuentas as (
-  select p.creado, f.primera,
-         ((f.primera + interval '14 days') at time zone 'Europe/Madrid') <= now() as madura_2,
-         ((f.primera + interval '21 days') at time zone 'Europe/Madrid') <= now() as madura_3,
-         exists (select 1 from liga.visitas v where v.usuario_id = p.id
-                 and v.inicio >= ((f.primera + interval '7 days') at time zone 'Europe/Madrid')
-                 and v.inicio < ((f.primera + interval '14 days') at time zone 'Europe/Madrid')) as visita_2,
-         exists (select 1 from liga.visitas v where v.usuario_id = p.id
-                 and v.inicio >= ((f.primera + interval '14 days') at time zone 'Europe/Madrid')
-                 and v.inicio < ((f.primera + interval '21 days') at time zone 'Europe/Madrid')) as visita_3
-  from liga.perfiles p left join primeras f on f.usuario_id = p.id
-  where (select liga.es_admin())
-)
-select date_trunc('week', creado at time zone 'Europe/Madrid')::date as semana,
-       count(primera)::integer as jugaron,
-       (count(*) filter (where madura_2))::integer as base_2,
-       (count(*) filter (where madura_2 and visita_2))::integer as vuelven_2,
-       (count(*) filter (where madura_3))::integer as base_3,
-       (count(*) filter (where madura_3 and visita_3))::integer as vuelven_3
-from cuentas
-group by 1;
+ WITH primeras AS (
+         SELECT e.dueno_id AS usuario_id,
+            (min(j.dia_inicio))::timestamp without time zone AS primera
+           FROM ((liga.estrategias e
+             JOIN liga.inscripciones i ON ((i.estrategia_id = e.id)))
+             JOIN liga.jornadas j ON ((j.id = i.jornada_id)))
+          WHERE ((e.tipo = 'usuario'::text) AND (i.estado = ANY (ARRAY['formada'::text, 'cerrada'::text])))
+          GROUP BY e.dueno_id
+        ), cuentas AS (
+         SELECT p.creado,
+            f.primera,
+            (((f.primera + '14 days'::interval) AT TIME ZONE 'Europe/Madrid'::text) <= now()) AS madura_2,
+            (((f.primera + '21 days'::interval) AT TIME ZONE 'Europe/Madrid'::text) <= now()) AS madura_3,
+            (EXISTS ( SELECT 1
+                   FROM liga.visitas v
+                  WHERE ((v.usuario_id = p.id) AND (v.inicio >= ((f.primera + '7 days'::interval) AT TIME ZONE 'Europe/Madrid'::text)) AND (v.inicio < ((f.primera + '14 days'::interval) AT TIME ZONE 'Europe/Madrid'::text))))) AS visita_2,
+            (EXISTS ( SELECT 1
+                   FROM liga.visitas v
+                  WHERE ((v.usuario_id = p.id) AND (v.inicio >= ((f.primera + '14 days'::interval) AT TIME ZONE 'Europe/Madrid'::text)) AND (v.inicio < ((f.primera + '21 days'::interval) AT TIME ZONE 'Europe/Madrid'::text))))) AS visita_3
+           FROM (liga.perfiles p
+             LEFT JOIN primeras f ON ((f.usuario_id = p.id)))
+          WHERE ( SELECT liga.es_admin() AS es_admin)
+        )
+ SELECT (date_trunc('week'::text, (creado AT TIME ZONE 'Europe/Madrid'::text)))::date AS semana,
+    (count(primera))::integer AS jugaron,
+    (count(*) FILTER (WHERE madura_2))::integer AS base_2,
+    (count(*) FILTER (WHERE (madura_2 AND visita_2)))::integer AS vuelven_2,
+    (count(*) FILTER (WHERE madura_3))::integer AS base_3,
+    (count(*) FILTER (WHERE (madura_3 AND visita_3)))::integer AS vuelven_3
+   FROM cuentas
+  GROUP BY ((date_trunc('week'::text, (creado AT TIME ZONE 'Europe/Madrid'::text)))::date);
 
-revoke all on liga.v_admin_vuelta from public, anon;
-grant select on liga.v_admin_vuelta to authenticated;
 
 --
 -- Name: v_clasificacion; Type: VIEW; Schema: liga; Owner: -
@@ -5657,6 +6017,70 @@ ALTER TABLE ONLY blog.suscriptores
 
 
 --
+-- Name: acertijos acertijos_idioma_dia_key; Type: CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.acertijos
+    ADD CONSTRAINT acertijos_idioma_dia_key UNIQUE (idioma, dia);
+
+
+--
+-- Name: acertijos acertijos_idioma_numero_key; Type: CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.acertijos
+    ADD CONSTRAINT acertijos_idioma_numero_key UNIQUE (idioma, numero);
+
+
+--
+-- Name: acertijos acertijos_pkey; Type: CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.acertijos
+    ADD CONSTRAINT acertijos_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: entregas entregas_acertijo_id_suscriptor_id_key; Type: CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.entregas
+    ADD CONSTRAINT entregas_acertijo_id_suscriptor_id_key UNIQUE (acertijo_id, suscriptor_id);
+
+
+--
+-- Name: entregas entregas_pkey; Type: CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.entregas
+    ADD CONSTRAINT entregas_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: resultados resultados_pkey; Type: CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.resultados
+    ADD CONSTRAINT resultados_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: suscriptores suscriptores_correo_key; Type: CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.suscriptores
+    ADD CONSTRAINT suscriptores_correo_key UNIQUE (correo);
+
+
+--
+-- Name: suscriptores suscriptores_pkey; Type: CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.suscriptores
+    ADD CONSTRAINT suscriptores_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: actualizaciones actualizaciones_pkey; Type: CONSTRAINT; Schema: liga; Owner: -
 --
 
@@ -5678,6 +6102,14 @@ ALTER TABLE ONLY liga.ajustes
 
 ALTER TABLE ONLY liga.auditoria
     ADD CONSTRAINT auditoria_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: avisos_admin avisos_admin_pkey; Type: CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.avisos_admin
+    ADD CONSTRAINT avisos_admin_pkey PRIMARY KEY (id);
 
 
 --
@@ -5742,6 +6174,22 @@ ALTER TABLE ONLY liga.creditos_movimientos
 
 ALTER TABLE ONLY liga.creditos_movimientos
     ADD CONSTRAINT creditos_movimientos_usuario_id_idempotencia_key UNIQUE (usuario_id, idempotencia);
+
+
+--
+-- Name: dispositivos dispositivos_pkey; Type: CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.dispositivos
+    ADD CONSTRAINT dispositivos_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: dispositivos dispositivos_token_key; Type: CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.dispositivos
+    ADD CONSTRAINT dispositivos_token_key UNIQUE (token);
 
 
 --
@@ -5942,6 +6390,14 @@ ALTER TABLE ONLY liga.planes_usuario
 
 ALTER TABLE ONLY liga.posiciones
     ADD CONSTRAINT posiciones_pkey PRIMARY KEY (inscripcion_id, ticker);
+
+
+--
+-- Name: preferencias_avisos preferencias_avisos_pkey; Type: CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.preferencias_avisos
+    ADD CONSTRAINT preferencias_avisos_pkey PRIMARY KEY (usuario_id);
 
 
 --
@@ -7134,10 +7590,108 @@ CREATE UNIQUE INDEX ix_suscriptores_token_baja ON blog.suscriptores USING btree 
 
 
 --
+-- Name: ix_acertijos_actualizado_por; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE INDEX ix_acertijos_actualizado_por ON criptico.acertijos USING btree (actualizado_por) WHERE (actualizado_por IS NOT NULL);
+
+
+--
+-- Name: ix_acertijos_creado_por; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE INDEX ix_acertijos_creado_por ON criptico.acertijos USING btree (creado_por) WHERE (creado_por IS NOT NULL);
+
+
+--
+-- Name: ix_acertijos_publicados; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE INDEX ix_acertijos_publicados ON criptico.acertijos USING btree (idioma, dia) WHERE (estado = 'publicado'::text);
+
+
+--
+-- Name: ix_entregas_actualizado_por; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE INDEX ix_entregas_actualizado_por ON criptico.entregas USING btree (actualizado_por) WHERE (actualizado_por IS NOT NULL);
+
+
+--
+-- Name: ix_entregas_creado_por; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE INDEX ix_entregas_creado_por ON criptico.entregas USING btree (creado_por) WHERE (creado_por IS NOT NULL);
+
+
+--
+-- Name: ix_entregas_suscriptor; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE INDEX ix_entregas_suscriptor ON criptico.entregas USING btree (suscriptor_id);
+
+
+--
+-- Name: ix_resultados_acertijo; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE INDEX ix_resultados_acertijo ON criptico.resultados USING btree (acertijo_id);
+
+
+--
+-- Name: ix_suscriptores_actualizado_por; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE INDEX ix_suscriptores_actualizado_por ON criptico.suscriptores USING btree (actualizado_por) WHERE (actualizado_por IS NOT NULL);
+
+
+--
+-- Name: ix_suscriptores_confirmados; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE INDEX ix_suscriptores_confirmados ON criptico.suscriptores USING btree (idioma) WHERE (estado = 'confirmado'::text);
+
+
+--
+-- Name: ix_suscriptores_creado_por; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE INDEX ix_suscriptores_creado_por ON criptico.suscriptores USING btree (creado_por) WHERE (creado_por IS NOT NULL);
+
+
+--
+-- Name: ix_suscriptores_hash_alta; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE UNIQUE INDEX ix_suscriptores_hash_alta ON criptico.suscriptores USING btree (hash_alta) WHERE (hash_alta IS NOT NULL);
+
+
+--
+-- Name: ix_suscriptores_token_baja; Type: INDEX; Schema: criptico; Owner: -
+--
+
+CREATE UNIQUE INDEX ix_suscriptores_token_baja ON criptico.suscriptores USING btree (token_baja);
+
+
+--
+-- Name: avisos_admin_recientes; Type: INDEX; Schema: liga; Owner: -
+--
+
+CREATE INDEX avisos_admin_recientes ON liga.avisos_admin USING btree (creado DESC);
+
+
+--
 -- Name: avisos_usuario_vigentes; Type: INDEX; Schema: liga; Owner: -
 --
 
 CREATE INDEX avisos_usuario_vigentes ON liga.avisos USING btree (usuario_id, caduca, creado DESC);
+
+
+--
+-- Name: dispositivos_usuario; Type: INDEX; Schema: liga; Owner: -
+--
+
+CREATE INDEX dispositivos_usuario ON liga.dispositivos USING btree (usuario_id);
 
 
 --
@@ -7841,6 +8395,27 @@ CREATE TRIGGER traza BEFORE UPDATE ON blog.suscriptores FOR EACH ROW EXECUTE FUN
 
 
 --
+-- Name: acertijos traza; Type: TRIGGER; Schema: criptico; Owner: -
+--
+
+CREATE TRIGGER traza BEFORE UPDATE ON criptico.acertijos FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
+
+
+--
+-- Name: entregas traza; Type: TRIGGER; Schema: criptico; Owner: -
+--
+
+CREATE TRIGGER traza BEFORE UPDATE ON criptico.entregas FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
+
+
+--
+-- Name: suscriptores traza; Type: TRIGGER; Schema: criptico; Owner: -
+--
+
+CREATE TRIGGER traza BEFORE UPDATE ON criptico.suscriptores FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
+
+
+--
 -- Name: estrategias a_candado; Type: TRIGGER; Schema: liga; Owner: -
 --
 
@@ -7967,6 +8542,13 @@ CREATE TRIGGER tocar BEFORE UPDATE ON liga.actualizaciones FOR EACH ROW EXECUTE 
 
 
 --
+-- Name: dispositivos tope; Type: TRIGGER; Schema: liga; Owner: -
+--
+
+CREATE TRIGGER tope BEFORE INSERT ON liga.dispositivos FOR EACH ROW EXECUTE FUNCTION liga.tope_dispositivos();
+
+
+--
 -- Name: ajustes traza; Type: TRIGGER; Schema: liga; Owner: -
 --
 
@@ -7981,6 +8563,13 @@ CREATE TRIGGER traza BEFORE UPDATE ON liga.avisos FOR EACH ROW EXECUTE FUNCTION 
 
 
 --
+-- Name: avisos_admin traza; Type: TRIGGER; Schema: liga; Owner: -
+--
+
+CREATE TRIGGER traza BEFORE UPDATE ON liga.avisos_admin FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
+
+
+--
 -- Name: avisos_error traza; Type: TRIGGER; Schema: liga; Owner: -
 --
 
@@ -7992,6 +8581,13 @@ CREATE TRIGGER traza BEFORE UPDATE ON liga.avisos_error FOR EACH ROW EXECUTE FUN
 --
 
 CREATE TRIGGER traza BEFORE UPDATE ON liga.compras_pago FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria('actualizado_local', 'actualizado_por');
+
+
+--
+-- Name: dispositivos traza; Type: TRIGGER; Schema: liga; Owner: -
+--
+
+CREATE TRIGGER traza BEFORE UPDATE ON liga.dispositivos FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
 
 
 --
@@ -8055,6 +8651,13 @@ CREATE TRIGGER traza BEFORE UPDATE ON liga.perfiles FOR EACH ROW EXECUTE FUNCTIO
 --
 
 CREATE TRIGGER traza BEFORE UPDATE ON liga.perfiles_privados FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
+
+
+--
+-- Name: preferencias_avisos traza; Type: TRIGGER; Schema: liga; Owner: -
+--
+
+CREATE TRIGGER traza BEFORE UPDATE ON liga.preferencias_avisos FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
 
 
 --
@@ -8488,6 +9091,78 @@ ALTER TABLE ONLY blog.suscriptores
 
 
 --
+-- Name: acertijos acertijos_actualizado_por_fkey; Type: FK CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.acertijos
+    ADD CONSTRAINT acertijos_actualizado_por_fkey FOREIGN KEY (actualizado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: acertijos acertijos_creado_por_fkey; Type: FK CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.acertijos
+    ADD CONSTRAINT acertijos_creado_por_fkey FOREIGN KEY (creado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: entregas entregas_acertijo_id_fkey; Type: FK CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.entregas
+    ADD CONSTRAINT entregas_acertijo_id_fkey FOREIGN KEY (acertijo_id) REFERENCES criptico.acertijos(id) ON DELETE CASCADE;
+
+
+--
+-- Name: entregas entregas_actualizado_por_fkey; Type: FK CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.entregas
+    ADD CONSTRAINT entregas_actualizado_por_fkey FOREIGN KEY (actualizado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: entregas entregas_creado_por_fkey; Type: FK CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.entregas
+    ADD CONSTRAINT entregas_creado_por_fkey FOREIGN KEY (creado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: entregas entregas_suscriptor_id_fkey; Type: FK CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.entregas
+    ADD CONSTRAINT entregas_suscriptor_id_fkey FOREIGN KEY (suscriptor_id) REFERENCES criptico.suscriptores(id) ON DELETE CASCADE;
+
+
+--
+-- Name: resultados resultados_acertijo_id_fkey; Type: FK CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.resultados
+    ADD CONSTRAINT resultados_acertijo_id_fkey FOREIGN KEY (acertijo_id) REFERENCES criptico.acertijos(id) ON DELETE CASCADE;
+
+
+--
+-- Name: suscriptores suscriptores_actualizado_por_fkey; Type: FK CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.suscriptores
+    ADD CONSTRAINT suscriptores_actualizado_por_fkey FOREIGN KEY (actualizado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: suscriptores suscriptores_creado_por_fkey; Type: FK CONSTRAINT; Schema: criptico; Owner: -
+--
+
+ALTER TABLE ONLY criptico.suscriptores
+    ADD CONSTRAINT suscriptores_creado_por_fkey FOREIGN KEY (creado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: ajustes ajustes_actualizado_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
 --
 
@@ -8509,6 +9184,30 @@ ALTER TABLE ONLY liga.ajustes
 
 ALTER TABLE ONLY liga.avisos
     ADD CONSTRAINT avisos_actualizado_por_fkey FOREIGN KEY (actualizado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: avisos_admin avisos_admin_actualizado_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.avisos_admin
+    ADD CONSTRAINT avisos_admin_actualizado_por_fkey FOREIGN KEY (actualizado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: avisos_admin avisos_admin_creado_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.avisos_admin
+    ADD CONSTRAINT avisos_admin_creado_por_fkey FOREIGN KEY (creado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: avisos_admin avisos_admin_leido_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.avisos_admin
+    ADD CONSTRAINT avisos_admin_leido_por_fkey FOREIGN KEY (leido_por) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 
 --
@@ -8605,6 +9304,30 @@ ALTER TABLE ONLY liga.creditos_movimientos
 
 ALTER TABLE ONLY liga.creditos_movimientos
     ADD CONSTRAINT creditos_movimientos_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: dispositivos dispositivos_actualizado_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.dispositivos
+    ADD CONSTRAINT dispositivos_actualizado_por_fkey FOREIGN KEY (actualizado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: dispositivos dispositivos_creado_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.dispositivos
+    ADD CONSTRAINT dispositivos_creado_por_fkey FOREIGN KEY (creado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: dispositivos dispositivos_usuario_id_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.dispositivos
+    ADD CONSTRAINT dispositivos_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 
 --
@@ -8909,6 +9632,30 @@ ALTER TABLE ONLY liga.planes_usuario
 
 ALTER TABLE ONLY liga.posiciones
     ADD CONSTRAINT posiciones_inscripcion_id_fkey FOREIGN KEY (inscripcion_id) REFERENCES liga.inscripciones(id) ON DELETE CASCADE;
+
+
+--
+-- Name: preferencias_avisos preferencias_avisos_actualizado_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.preferencias_avisos
+    ADD CONSTRAINT preferencias_avisos_actualizado_por_fkey FOREIGN KEY (actualizado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: preferencias_avisos preferencias_avisos_creado_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.preferencias_avisos
+    ADD CONSTRAINT preferencias_avisos_creado_por_fkey FOREIGN KEY (creado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: preferencias_avisos preferencias_avisos_usuario_id_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.preferencias_avisos
+    ADD CONSTRAINT preferencias_avisos_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 
 --
@@ -9385,6 +10132,74 @@ CREATE POLICY publicado ON blog.articulos FOR SELECT TO anon, authenticated USIN
 ALTER TABLE blog.suscriptores ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: acertijos; Type: ROW SECURITY; Schema: criptico; Owner: -
+--
+
+ALTER TABLE criptico.acertijos ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: acertijos admin; Type: POLICY; Schema: criptico; Owner: -
+--
+
+CREATE POLICY admin ON criptico.acertijos TO authenticated USING (liga.es_admin()) WITH CHECK (liga.es_admin());
+
+
+--
+-- Name: entregas admin; Type: POLICY; Schema: criptico; Owner: -
+--
+
+CREATE POLICY admin ON criptico.entregas TO authenticated USING (liga.es_admin()) WITH CHECK (liga.es_admin());
+
+
+--
+-- Name: resultados admin; Type: POLICY; Schema: criptico; Owner: -
+--
+
+CREATE POLICY admin ON criptico.resultados FOR SELECT TO authenticated USING (liga.es_admin());
+
+
+--
+-- Name: suscriptores admin; Type: POLICY; Schema: criptico; Owner: -
+--
+
+CREATE POLICY admin ON criptico.suscriptores TO authenticated USING (liga.es_admin()) WITH CHECK (liga.es_admin());
+
+
+--
+-- Name: entregas; Type: ROW SECURITY; Schema: criptico; Owner: -
+--
+
+ALTER TABLE criptico.entregas ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: acertijos publico; Type: POLICY; Schema: criptico; Owner: -
+--
+
+CREATE POLICY publico ON criptico.acertijos FOR SELECT TO anon, authenticated USING (((estado = 'publicado'::text) AND (dia <= ((now() AT TIME ZONE 'Europe/Madrid'::text))::date)));
+
+
+--
+-- Name: resultados registra; Type: POLICY; Schema: criptico; Owner: -
+--
+
+CREATE POLICY registra ON criptico.resultados FOR INSERT TO anon, authenticated WITH CHECK ((EXISTS ( SELECT 1
+   FROM criptico.acertijos a
+  WHERE ((a.id = resultados.acertijo_id) AND (a.estado = 'publicado'::text) AND (a.dia <= ((now() AT TIME ZONE 'Europe/Madrid'::text))::date)))));
+
+
+--
+-- Name: resultados; Type: ROW SECURITY; Schema: criptico; Owner: -
+--
+
+ALTER TABLE criptico.resultados ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: suscriptores; Type: ROW SECURITY; Schema: criptico; Owner: -
+--
+
+ALTER TABLE criptico.suscriptores ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: actualizaciones; Type: ROW SECURITY; Schema: liga; Owner: -
 --
 
@@ -9524,6 +10339,13 @@ CREATE POLICY admin_lee ON liga.auditoria FOR SELECT TO authenticated USING (( S
 
 
 --
+-- Name: avisos_admin admin_lee; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY admin_lee ON liga.avisos_admin FOR SELECT TO authenticated USING ((( SELECT liga.authorize('admin.salas'::liga.permiso) AS authorize) AND ( SELECT liga.aal2() AS aal2)));
+
+
+--
 -- Name: compras_pago admin_lee; Type: POLICY; Schema: liga; Owner: -
 --
 
@@ -9622,6 +10444,13 @@ CREATE POLICY admin_lee ON liga.visitas FOR SELECT TO authenticated USING (( SEL
 
 
 --
+-- Name: avisos_admin admin_marca; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY admin_marca ON liga.avisos_admin FOR UPDATE TO authenticated USING ((( SELECT liga.authorize('admin.salas'::liga.permiso) AS authorize) AND ( SELECT liga.aal2() AS aal2))) WITH CHECK ((( SELECT liga.authorize('admin.salas'::liga.permiso) AS authorize) AND ( SELECT liga.aal2() AS aal2)));
+
+
+--
 -- Name: ajustes; Type: ROW SECURITY; Schema: liga; Owner: -
 --
 
@@ -9652,6 +10481,12 @@ CREATE POLICY autor_manda ON liga.reportes FOR INSERT TO authenticated WITH CHEC
 --
 
 ALTER TABLE liga.avisos ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: avisos_admin; Type: ROW SECURITY; Schema: liga; Owner: -
+--
+
+ALTER TABLE liga.avisos_admin ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: avisos_error; Type: ROW SECURITY; Schema: liga; Owner: -
@@ -9728,6 +10563,12 @@ CREATE POLICY crear ON liga.recetas FOR INSERT TO authenticated WITH CHECK ((( S
 --
 
 ALTER TABLE liga.creditos_movimientos ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: dispositivos; Type: ROW SECURITY; Schema: liga; Owner: -
+--
+
+ALTER TABLE liga.dispositivos ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: consentimientos dueno_apunta; Type: POLICY; Schema: liga; Owner: -
@@ -10117,6 +10958,12 @@ ALTER TABLE liga.planes_usuario ENABLE ROW LEVEL SECURITY;
 ALTER TABLE liga.posiciones ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: preferencias_avisos; Type: ROW SECURITY; Schema: liga; Owner: -
+--
+
+ALTER TABLE liga.preferencias_avisos ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: premios; Type: ROW SECURITY; Schema: liga; Owner: -
 --
 
@@ -10213,6 +11060,55 @@ CREATE POLICY propias ON liga.actualizaciones FOR SELECT TO authenticated USING 
 CREATE POLICY propias ON liga.recetas FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
    FROM liga.estrategias e
   WHERE ((e.id = recetas.estrategia_id) AND (e.dueno_id = ( SELECT auth.uid() AS uid))))));
+
+
+--
+-- Name: preferencias_avisos propias_cambia; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY propias_cambia ON liga.preferencias_avisos FOR UPDATE TO authenticated USING ((usuario_id = ( SELECT auth.uid() AS uid))) WITH CHECK ((usuario_id = ( SELECT auth.uid() AS uid)));
+
+
+--
+-- Name: preferencias_avisos propias_crea; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY propias_crea ON liga.preferencias_avisos FOR INSERT TO authenticated WITH CHECK ((usuario_id = ( SELECT auth.uid() AS uid)));
+
+
+--
+-- Name: preferencias_avisos propias_lee; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY propias_lee ON liga.preferencias_avisos FOR SELECT TO authenticated USING ((usuario_id = ( SELECT auth.uid() AS uid)));
+
+
+--
+-- Name: dispositivos propio_borra; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY propio_borra ON liga.dispositivos FOR DELETE TO authenticated USING ((usuario_id = ( SELECT auth.uid() AS uid)));
+
+
+--
+-- Name: dispositivos propio_crea; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY propio_crea ON liga.dispositivos FOR INSERT TO authenticated WITH CHECK ((usuario_id = ( SELECT auth.uid() AS uid)));
+
+
+--
+-- Name: dispositivos propio_lee; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY propio_lee ON liga.dispositivos FOR SELECT TO authenticated USING ((usuario_id = ( SELECT auth.uid() AS uid)));
+
+
+--
+-- Name: dispositivos propio_visto; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY propio_visto ON liga.dispositivos FOR UPDATE TO authenticated USING ((usuario_id = ( SELECT auth.uid() AS uid))) WITH CHECK ((usuario_id = ( SELECT auth.uid() AS uid)));
 
 
 --
@@ -10922,6 +11818,14 @@ GRANT USAGE ON SCHEMA blog TO authenticated;
 
 
 --
+-- Name: SCHEMA criptico; Type: ACL; Schema: -; Owner: -
+--
+
+GRANT USAGE ON SCHEMA criptico TO anon;
+GRANT USAGE ON SCHEMA criptico TO authenticated;
+
+
+--
 -- Name: SCHEMA liga; Type: ACL; Schema: -; Owner: -
 --
 
@@ -10996,6 +11900,42 @@ GRANT ALL ON FUNCTION blog.suscribir(p_correo text, p_idioma text, p_hash_alta t
 
 
 --
+-- Name: FUNCTION confirmar(p_hash text); Type: ACL; Schema: criptico; Owner: -
+--
+
+REVOKE ALL ON FUNCTION criptico.confirmar(p_hash text) FROM PUBLIC;
+GRANT ALL ON FUNCTION criptico.confirmar(p_hash text) TO anon;
+GRANT ALL ON FUNCTION criptico.confirmar(p_hash text) TO authenticated;
+
+
+--
+-- Name: FUNCTION dar_de_baja(p_token text); Type: ACL; Schema: criptico; Owner: -
+--
+
+REVOKE ALL ON FUNCTION criptico.dar_de_baja(p_token text) FROM PUBLIC;
+GRANT ALL ON FUNCTION criptico.dar_de_baja(p_token text) TO anon;
+GRANT ALL ON FUNCTION criptico.dar_de_baja(p_token text) TO authenticated;
+
+
+--
+-- Name: FUNCTION fecha_proximo(p_idioma text); Type: ACL; Schema: criptico; Owner: -
+--
+
+REVOKE ALL ON FUNCTION criptico.fecha_proximo(p_idioma text) FROM PUBLIC;
+GRANT ALL ON FUNCTION criptico.fecha_proximo(p_idioma text) TO anon;
+GRANT ALL ON FUNCTION criptico.fecha_proximo(p_idioma text) TO authenticated;
+
+
+--
+-- Name: FUNCTION suscribir(p_correo text, p_idioma text, p_hash_alta text, p_token_baja text); Type: ACL; Schema: criptico; Owner: -
+--
+
+REVOKE ALL ON FUNCTION criptico.suscribir(p_correo text, p_idioma text, p_hash_alta text, p_token_baja text) FROM PUBLIC;
+GRANT ALL ON FUNCTION criptico.suscribir(p_correo text, p_idioma text, p_hash_alta text, p_token_baja text) TO anon;
+GRANT ALL ON FUNCTION criptico.suscribir(p_correo text, p_idioma text, p_hash_alta text, p_token_baja text) TO authenticated;
+
+
+--
 -- Name: FUNCTION aal2(); Type: ACL; Schema: liga; Owner: -
 --
 
@@ -11009,6 +11949,15 @@ GRANT ALL ON FUNCTION liga.aal2() TO authenticated;
 
 REVOKE ALL ON FUNCTION liga.aceptar_terminos() FROM PUBLIC;
 GRANT ALL ON FUNCTION liga.aceptar_terminos() TO authenticated;
+
+
+--
+-- Name: FUNCTION actividad_publica(p_temporada bigint, p_limite integer); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.actividad_publica(p_temporada bigint, p_limite integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION liga.actividad_publica(p_temporada bigint, p_limite integer) TO anon;
+GRANT ALL ON FUNCTION liga.actividad_publica(p_temporada bigint, p_limite integer) TO authenticated;
 
 
 --
@@ -11038,6 +11987,14 @@ REVOKE ALL ON FUNCTION liga.baja_usuario() FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION liga.cargar_creditos(p_usuario uuid, p_importe numeric, p_motivo text, p_idempotencia text, p_prueba uuid, p_lectura bigint, p_por uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION cierres_de_mis_posiciones(p_desde date, p_hasta date); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.cierres_de_mis_posiciones(p_desde date, p_hasta date) FROM PUBLIC;
+GRANT ALL ON FUNCTION liga.cierres_de_mis_posiciones(p_desde date, p_hasta date) TO authenticated;
 
 
 --
@@ -11183,6 +12140,30 @@ GRANT ALL ON FUNCTION liga.ligas_incluidas(p_usuario uuid) TO authenticated;
 
 
 --
+-- Name: FUNCTION marcar_novedades_vistas(); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.marcar_novedades_vistas() FROM PUBLIC;
+GRANT ALL ON FUNCTION liga.marcar_novedades_vistas() TO authenticated;
+
+
+--
+-- Name: FUNCTION mis_cambios_desde(p_desde timestamp with time zone); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.mis_cambios_desde(p_desde timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION liga.mis_cambios_desde(p_desde timestamp with time zone) TO authenticated;
+
+
+--
+-- Name: FUNCTION novedades_desde(); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.novedades_desde() FROM PUBLIC;
+GRANT ALL ON FUNCTION liga.novedades_desde() TO authenticated;
+
+
+--
 -- Name: FUNCTION perfiles_guarda(); Type: ACL; Schema: liga; Owner: -
 --
 
@@ -11210,17 +12191,6 @@ GRANT ALL ON FUNCTION liga.puede_ver_posiciones(p_inscripcion bigint) TO authent
 --
 
 REVOKE ALL ON FUNCTION liga.recetas_guarda() FROM PUBLIC;
-
-
-revoke all on function liga.actividad_publica(bigint, integer) from public;
-grant execute on function liga.actividad_publica(bigint, integer) to anon, authenticated;
-
-revoke all on function liga.visita_anterior(), liga.novedades_desde(),
-  liga.marcar_novedades_vistas(), liga.mis_cambios_desde(timestamptz),
-  liga.cierres_de_mis_posiciones(date, date) from public, anon;
-grant execute on function liga.visita_anterior(), liga.novedades_desde(),
-  liga.marcar_novedades_vistas(), liga.mis_cambios_desde(timestamptz),
-  liga.cierres_de_mis_posiciones(date, date) to authenticated;
 
 
 --
@@ -11268,6 +12238,13 @@ REVOKE ALL ON FUNCTION liga.tocar_auditoria() FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION tope_dispositivos(); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.tope_dispositivos() FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION unirse_liga(p_codigo text); Type: ACL; Schema: liga; Owner: -
 --
 
@@ -11281,6 +12258,14 @@ GRANT ALL ON FUNCTION liga.unirse_liga(p_codigo text) TO authenticated;
 
 REVOKE ALL ON FUNCTION liga.version_terminos() FROM PUBLIC;
 GRANT ALL ON FUNCTION liga.version_terminos() TO authenticated;
+
+
+--
+-- Name: FUNCTION visita_anterior(); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.visita_anterior() FROM PUBLIC;
+GRANT ALL ON FUNCTION liga.visita_anterior() TO authenticated;
 
 
 --
@@ -11581,6 +12566,106 @@ GRANT SELECT,DELETE,UPDATE ON TABLE blog.suscriptores TO authenticated;
 
 
 --
+-- Name: TABLE acertijos; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT ON TABLE criptico.acertijos TO authenticated;
+
+
+--
+-- Name: COLUMN acertijos.id; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT(id) ON TABLE criptico.acertijos TO anon;
+
+
+--
+-- Name: COLUMN acertijos.idioma; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT(idioma) ON TABLE criptico.acertijos TO anon;
+
+
+--
+-- Name: COLUMN acertijos.numero; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT(numero) ON TABLE criptico.acertijos TO anon;
+
+
+--
+-- Name: COLUMN acertijos.dia; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT(dia) ON TABLE criptico.acertijos TO anon;
+
+
+--
+-- Name: COLUMN acertijos.pista; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT(pista) ON TABLE criptico.acertijos TO anon;
+
+
+--
+-- Name: COLUMN acertijos.longitud; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT(longitud) ON TABLE criptico.acertijos TO anon;
+
+
+--
+-- Name: COLUMN acertijos.nivel; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT(nivel) ON TABLE criptico.acertijos TO anon;
+
+
+--
+-- Name: COLUMN acertijos.ayudas; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT(ayudas) ON TABLE criptico.acertijos TO anon;
+
+
+--
+-- Name: COLUMN acertijos.estado; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT(estado) ON TABLE criptico.acertijos TO anon;
+
+
+--
+-- Name: TABLE entregas; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT ON TABLE criptico.entregas TO authenticated;
+
+
+--
+-- Name: TABLE resultados; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT INSERT ON TABLE criptico.resultados TO anon;
+GRANT SELECT,INSERT ON TABLE criptico.resultados TO authenticated;
+
+
+--
+-- Name: TABLE suscriptores; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT,DELETE,UPDATE ON TABLE criptico.suscriptores TO authenticated;
+
+
+--
+-- Name: TABLE v_resumen; Type: ACL; Schema: criptico; Owner: -
+--
+
+GRANT SELECT ON TABLE criptico.v_resumen TO anon;
+GRANT SELECT ON TABLE criptico.v_resumen TO authenticated;
+
+
+--
 -- Name: TABLE actualizaciones; Type: ACL; Schema: liga; Owner: -
 --
 
@@ -11613,6 +12698,27 @@ GRANT SELECT ON TABLE liga.avisos TO authenticated;
 --
 
 GRANT UPDATE(leido_en) ON TABLE liga.avisos TO authenticated;
+
+
+--
+-- Name: TABLE avisos_admin; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT SELECT ON TABLE liga.avisos_admin TO authenticated;
+
+
+--
+-- Name: COLUMN avisos_admin.leido_en; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT UPDATE(leido_en) ON TABLE liga.avisos_admin TO authenticated;
+
+
+--
+-- Name: COLUMN avisos_admin.leido_por; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT UPDATE(leido_por) ON TABLE liga.avisos_admin TO authenticated;
 
 
 --
@@ -11669,6 +12775,20 @@ GRANT INSERT(version) ON TABLE liga.consentimientos TO authenticated;
 --
 
 GRANT SELECT ON TABLE liga.creditos_movimientos TO authenticated;
+
+
+--
+-- Name: TABLE dispositivos; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE ON TABLE liga.dispositivos TO authenticated;
+
+
+--
+-- Name: COLUMN dispositivos.ultimo_visto; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT UPDATE(ultimo_visto) ON TABLE liga.dispositivos TO authenticated;
 
 
 --
@@ -12013,6 +13133,41 @@ GRANT SELECT ON TABLE liga.posiciones TO authenticated;
 
 
 --
+-- Name: TABLE preferencias_avisos; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT SELECT,INSERT ON TABLE liga.preferencias_avisos TO authenticated;
+
+
+--
+-- Name: COLUMN preferencias_avisos.cartera_lista; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT UPDATE(cartera_lista) ON TABLE liga.preferencias_avisos TO authenticated;
+
+
+--
+-- Name: COLUMN preferencias_avisos.cambios_cierran; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT UPDATE(cambios_cierran) ON TABLE liga.preferencias_avisos TO authenticated;
+
+
+--
+-- Name: COLUMN preferencias_avisos.resumen_cierre; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT UPDATE(resumen_cierre) ON TABLE liga.preferencias_avisos TO authenticated;
+
+
+--
+-- Name: COLUMN preferencias_avisos.incidencias; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT UPDATE(incidencias) ON TABLE liga.preferencias_avisos TO authenticated;
+
+
+--
 -- Name: TABLE premios; Type: ACL; Schema: liga; Owner: -
 --
 
@@ -12280,6 +13435,13 @@ GRANT SELECT ON TABLE liga.v_admin_sin_estrategia TO authenticated;
 --
 
 GRANT SELECT ON TABLE liga.v_admin_visitas_dia TO authenticated;
+
+
+--
+-- Name: TABLE v_admin_vuelta; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT SELECT ON TABLE liga.v_admin_vuelta TO authenticated;
 
 
 --
@@ -13116,8 +14278,8 @@ CREATE EVENT TRIGGER ensure_rls ON ddl_command_end
 --
 
 
--- Dumped from database version 17.11 (Debian 17.11-1.pgdg12+2)
--- Dumped by pg_dump version 17.11 (Debian 17.11-1.pgdg12+2)
+-- Dumped from database version 17.12 (Debian 17.12-1.pgdg12+1)
+-- Dumped by pg_dump version 17.12 (Debian 17.12-1.pgdg12+1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -13149,230 +14311,3 @@ INSERT INTO liga.permisos_rol VALUES ('admin', 'admin.salas');
 --
 
 
-
--- criptico (063)
--- Acertijo diario y boletin: el backend escribe con la identidad de cada peticion mediante RLS.
--- El publico solo lee los acertijos publicados hasta hoy en Madrid y se apunta con tres funciones.
-create schema criptico;
-comment on schema criptico is 'Acertijo diario en espanol e ingles y boletin con doble confirmacion.';
-revoke all on schema criptico from public;
-grant usage on schema criptico to anon, authenticated;
-
-create table criptico.acertijos (
-  id bigint generated always as identity primary key,
-  idioma text not null check (idioma in ('es', 'en')),
-  numero integer not null check (numero >= 1),
-  dia date not null, -- Dia del calendario de Madrid en que se sirve.
-  pista jsonb not null check (jsonb_typeof(pista) = 'array'), -- Segmentos: texto y papel (def, ind, mat o null).
-  longitud smallint not null check (longitud between 2 and 30),
-  respuesta text not null check (respuesta ~ '^[A-Z]+$'),
-  palabra text not null,
-  nivel text not null check (nivel in ('facil', 'media', 'dificil')), -- 065 amplia la lista.
-  ayudas jsonb not null check (jsonb_typeof(ayudas) = 'object'), -- Claves: def, ind, mat.
-  resolucion text not null,
-  concepto text not null,
-  ejemplo text not null,
-  regla_catalogo text,
-  estado text not null default 'borrador' check (estado in ('borrador', 'publicado')),
-  creado timestamptz not null default now(),
-  creado_por uuid default auth.uid() references auth.users (id) on delete set null,
-  actualizado_en timestamptz,
-  actualizado_por uuid references auth.users (id) on delete set null,
-  check (longitud = length(respuesta)),
-  unique (idioma, numero),
-  unique (idioma, dia)
-);
-create index ix_acertijos_publicados on criptico.acertijos (idioma, dia) where estado = 'publicado';
-
-create table criptico.resultados (
-  id bigint generated always as identity primary key,
-  acertijo_id bigint not null references criptico.acertijos (id) on delete cascade,
-  ayudas_usadas smallint not null check (ayudas_usadas between 0 and 4), -- 068 admite la cuarta ayuda.
-  solucion_vista boolean not null default false,
-  creado timestamptz not null default now()
-);
-create index ix_resultados_acertijo on criptico.resultados (acertijo_id);
-
-create table criptico.suscriptores (
-  id bigint generated always as identity primary key,
-  correo text not null unique
-    check (correo = lower(correo) and length(correo) between 6 and 254
-           and correo ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
-  idioma text not null check (idioma in ('es', 'en')),
-  estado text not null default 'pendiente' check (estado in ('pendiente', 'confirmado', 'baja')),
-  hash_alta text check (hash_alta is null or length(hash_alta) = 64),
-  alta_expira timestamptz,
-  token_baja text not null check (length(token_baja) between 32 and 100),
-  confirmado_en timestamptz,
-  baja_en timestamptz,
-  creado timestamptz not null default now(),
-  creado_por uuid default auth.uid() references auth.users (id) on delete set null,
-  actualizado_en timestamptz,
-  actualizado_por uuid references auth.users (id) on delete set null,
-  check (estado <> 'pendiente' or (hash_alta is not null and alta_expira is not null)),
-  check (estado <> 'confirmado' or confirmado_en is not null),
-  check (estado <> 'baja' or baja_en is not null)
-);
-create unique index ix_suscriptores_hash_alta on criptico.suscriptores (hash_alta) where hash_alta is not null;
-create unique index ix_suscriptores_token_baja on criptico.suscriptores (token_baja);
-create index ix_suscriptores_confirmados on criptico.suscriptores (idioma) where estado = 'confirmado';
-
-create table criptico.entregas (
-  id bigint generated always as identity primary key,
-  acertijo_id bigint not null references criptico.acertijos (id) on delete cascade,
-  suscriptor_id bigint not null references criptico.suscriptores (id) on delete cascade,
-  estado text not null check (estado in ('enviado', 'error')),
-  enviado timestamptz not null default now(),
-  creado timestamptz not null default now(),
-  creado_por uuid default auth.uid() references auth.users (id) on delete set null,
-  actualizado_en timestamptz,
-  actualizado_por uuid references auth.users (id) on delete set null,
-  unique (acertijo_id, suscriptor_id)
-);
-
--- Indices de las claves externas que no cubre ninguna clave primaria o unica (como en 007_indices_fk.sql).
-create index ix_entregas_suscriptor on criptico.entregas (suscriptor_id);
-create index ix_acertijos_creado_por on criptico.acertijos (creado_por) where creado_por is not null;
-create index ix_acertijos_actualizado_por on criptico.acertijos (actualizado_por) where actualizado_por is not null;
-create index ix_suscriptores_creado_por on criptico.suscriptores (creado_por) where creado_por is not null;
-create index ix_suscriptores_actualizado_por on criptico.suscriptores (actualizado_por) where actualizado_por is not null;
-create index ix_entregas_creado_por on criptico.entregas (creado_por) where creado_por is not null;
-create index ix_entregas_actualizado_por on criptico.entregas (actualizado_por) where actualizado_por is not null;
-
-alter table criptico.acertijos enable row level security;
-create policy admin on criptico.acertijos
-  to authenticated using (liga.es_admin()) with check (liga.es_admin());
-create trigger traza before update on criptico.acertijos
-  for each row execute function liga.tocar_auditoria();
-
-alter table criptico.resultados enable row level security;
-create policy registra on criptico.resultados for insert to anon, authenticated
-  with check (exists (select 1 from criptico.acertijos a
-    where a.id = acertijo_id and a.estado = 'publicado'
-      and a.dia <= (now() at time zone 'Europe/Madrid')::date));
-create policy admin on criptico.resultados for select to authenticated
-  using (liga.es_admin());
-
-alter table criptico.suscriptores enable row level security;
-create policy admin on criptico.suscriptores
-  to authenticated using (liga.es_admin()) with check (liga.es_admin());
-create trigger traza before update on criptico.suscriptores
-  for each row execute function liga.tocar_auditoria();
-
-alter table criptico.entregas enable row level security;
-create policy admin on criptico.entregas
-  to authenticated using (liga.es_admin()) with check (liga.es_admin());
-create trigger traza before update on criptico.entregas
-  for each row execute function liga.tocar_auditoria();
-
-create policy publico on criptico.acertijos for select to anon, authenticated
-  using (estado = 'publicado' and dia <= (now() at time zone 'Europe/Madrid')::date);
-
-revoke all on criptico.acertijos from anon;
-grant select (id, idioma, numero, dia, pista, longitud, nivel, ayudas, estado) on criptico.acertijos to anon;
-grant select on criptico.acertijos to authenticated;
-grant insert on criptico.resultados to anon, authenticated;
-grant select on criptico.resultados to authenticated;
-grant select, update, delete on criptico.suscriptores to authenticated;
-grant select on criptico.entregas to authenticated;
-
-create or replace function criptico.fecha_proximo(p_idioma text)
-returns date
-language sql stable security definer set search_path = criptico, pg_temp
-as $$
-  select min(dia) from criptico.acertijos
-  where idioma = p_idioma and estado = 'publicado'
-    and dia > (now() at time zone 'Europe/Madrid')::date;
-$$;
-revoke all on function criptico.fecha_proximo(text) from public;
-grant execute on function criptico.fecha_proximo(text) to anon, authenticated;
-
-create function criptico.suscribir(p_correo text, p_idioma text, p_hash_alta text, p_token_baja text)
-returns boolean
-language plpgsql security definer set search_path = ''
-as $$
-begin
-  insert into criptico.suscriptores (correo, idioma, hash_alta, alta_expira, token_baja)
-  values (p_correo, p_idioma, p_hash_alta, now() + interval '7 days', p_token_baja)
-  on conflict (correo) do update
-    set estado = 'pendiente', hash_alta = excluded.hash_alta,
-        alta_expira = excluded.alta_expira, token_baja = excluded.token_baja,
-        baja_en = null, idioma = excluded.idioma
-    where criptico.suscriptores.estado <> 'confirmado';
-  return found;
-end;
-$$;
-
-create function criptico.confirmar(p_hash text)
-returns boolean
-language plpgsql security definer set search_path = ''
-as $$
-begin
-  update criptico.suscriptores
-    set estado = 'confirmado', confirmado_en = now(), hash_alta = null, alta_expira = null
-    where hash_alta = p_hash and estado = 'pendiente' and alta_expira > now();
-  return found;
-end;
-$$;
-
-create function criptico.dar_de_baja(p_token text)
-returns boolean
-language plpgsql security definer set search_path = ''
-as $$
-begin
-  update criptico.suscriptores set estado = 'baja', baja_en = now()
-    where token_baja = p_token and estado <> 'baja';
-  return exists (select 1 from criptico.suscriptores where token_baja = p_token);
-end;
-$$;
-
-revoke execute on function criptico.suscribir(text, text, text, text), criptico.confirmar(text), criptico.dar_de_baja(text)
-  from public;
-grant execute on function criptico.suscribir(text, text, text, text), criptico.confirmar(text), criptico.dar_de_baja(text)
-  to anon, authenticated;
-
--- Sin security_invoker: es un agregado publico y anon no tiene lectura de la tabla resultados.
--- Solo se muestran el recuento y la media cuando hay al menos 20 resultados sin ver la solucion.
-create view criptico.v_resumen as
-select acertijo_id,
-  case when count(*) filter (where solucion_vista = false) >= 20
-    then count(*) filter (where solucion_vista = false) end as n_media,
-  case when count(*) filter (where solucion_vista = false) >= 20
-    then round(avg(ayudas_usadas) filter (where solucion_vista = false), 1) end as media
-from criptico.resultados
-group by acertijo_id;
-grant select on criptico.v_resumen to anon, authenticated;
-
-insert into liga.ajustes (clave, valor) values ('criptico.envio.activo', 'false') on conflict do nothing;
-
--- liga_072 · Avisos guardados del admin (la campana del panel). Cada aviso se guarda antes de salir
--- por push o correo; se guarda el tipo y sus datos, nunca el texto. Solo los inserta el backend.
-set lock_timeout = '5s'; set statement_timeout = '30s';
-
-create table liga.avisos_admin (
-  id bigint generated always as identity primary key,
-  tipo text not null check (tipo ~ '^[a-z0-9_]{1,64}$'),
-  sala text not null check (sala in ('vennett', 'alpha', 'beta', 'omega', 'alphagentic')),
-  datos jsonb not null default '{}'::jsonb check (octet_length(datos::text) <= 2000),
-  leido_en timestamptz,
-  leido_por uuid references auth.users (id) on delete set null,
-  creado timestamptz not null default now(),
-  creado_por uuid default auth.uid() references auth.users (id) on delete set null,
-  actualizado_en timestamptz,
-  actualizado_por uuid references auth.users (id) on delete set null
-);
-create index avisos_admin_recientes on liga.avisos_admin (creado desc);
-
-create trigger traza before update on liga.avisos_admin
-  for each row execute function liga.tocar_auditoria();
-
-alter table liga.avisos_admin enable row level security;
-revoke all on table liga.avisos_admin from public, anon, authenticated;
-grant select on table liga.avisos_admin to authenticated;
-grant update (leido_en, leido_por) on table liga.avisos_admin to authenticated;
-
-create policy admin_lee on liga.avisos_admin for select to authenticated
-  using ((select liga.authorize('admin.salas'::liga.permiso)) and (select liga.aal2()));
-create policy admin_marca on liga.avisos_admin for update to authenticated
-  using ((select liga.authorize('admin.salas'::liga.permiso)) and (select liga.aal2()))
-  with check ((select liga.authorize('admin.salas'::liga.permiso)) and (select liga.aal2()));

@@ -17,8 +17,10 @@ from sqlalchemy.orm import Session
 from app.i18n import translate
 from app.liga import (
     acceso,
+    app_config,
     borradores,
     cuenta,
+    dispositivos,
     gestion,
     lemon_suscripciones,
     limites,
@@ -45,6 +47,8 @@ router.include_router(rutas_publicas.router)
 router.include_router(rutas_aprender.router)
 router.include_router(rutas_estrategias.router)
 router.include_router(rutas_avisos.router)
+router.include_router(app_config.router)
+router.include_router(dispositivos.router)
 router.include_router(preview_seleccion.router)
 router.include_router(rutas_ligas.router)
 router.include_router(rutas_novedades.router)

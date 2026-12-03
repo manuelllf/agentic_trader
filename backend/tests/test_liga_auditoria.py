@@ -19,6 +19,8 @@ pytestmark = pytest.mark.skipif(not URL, reason="Sin BD de pruebas (LIGA_TEST_DA
 #           columna "quién actualizó" o None). None = no le corresponde, con el motivo al lado.
 RASTRO = {
     "actualizaciones": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
+    "dispositivos": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
+    "preferencias_avisos": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
     "notas_frescas": ("creado_en", "creado_por", None, None),
     "respuestas_frescas": ("creado_en", "creado_por", None, None),
     "intenciones_sin_regla": ("creado_en", "creado_por", None, None),  # solo_anadir

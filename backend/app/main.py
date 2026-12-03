@@ -20,6 +20,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app import recursos
@@ -203,6 +204,9 @@ async def _log_peticiones_lentas(request: Request, call_next):  # noqa: ANN001, 
 
 
 app.add_middleware(CuerpoAcotado, maximo=1024 * 1024, prefijo="/liga")
+# Menos datos por la red móvil: las respuestas grandes salen comprimidas (no hay streams que
+# comprimir en lote; los pequeños no merecen el coste).
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 # CORS va por fuera de los demás para cubrir también el 500 y el 413 que fabrican.
 app.add_middleware(
     CORSMiddleware,

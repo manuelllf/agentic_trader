@@ -36,6 +36,15 @@ def _claves_de_ia_de_prueba(monkeypatch) -> None:  # noqa: ANN001
 
 
 @pytest.fixture(autouse=True)
+def _sin_push_real(monkeypatch) -> None:  # noqa: ANN001
+    """Como en el CI, sin claves VAPID: el `.env` de quien corre la batería no debe activar el
+    push de la liga (que habla con Postgres) dentro de pruebas que van por SQLite."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "vapid_private_key", "")
+
+
+@pytest.fixture(autouse=True)
 def _sin_correo_real(monkeypatch) -> None:  # noqa: ANN001
     """Ningún test manda correo de verdad: sin clave, ni se buscan destinatarios ni sale nada."""
     from app.config import settings

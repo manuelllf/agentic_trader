@@ -904,6 +904,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/app/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** App Config */
+        get: operations["app_config_liga_app_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/aprender/ciclo": {
         parameters: {
             query?: never;
@@ -1213,6 +1230,47 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/dispositivos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar
+         * @description Alta del token, o puesta al día si ya era de esta cuenta. Si el token es de otra cuenta
+         *     (el móvil cambió de manos sin cerrar sesión), 409: la app lo quita al cerrar sesión.
+         */
+        post: operations["registrar_liga_dispositivos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/dispositivos/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Dar De Baja
+         * @description Idempotente: si el token no es de la cuenta (o ya no existe), no cambia nada.
+         */
+        delete: operations["dar_de_baja_liga_dispositivos__token__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2514,6 +2572,12 @@ export interface components {
             /** Rango */
             rango: number;
         };
+        /** AppConfigOut */
+        AppConfigOut: {
+            interruptores: components["schemas"]["Interruptores"];
+            /** Version Minima */
+            version_minima: string;
+        };
         /** AuditoriaOut */
         AuditoriaOut: {
             /** Accion */
@@ -2951,6 +3015,26 @@ export interface components {
         DiasPanel: {
             /** Dias */
             dias: components["schemas"]["DiaPanel"][];
+        };
+        /** DispositivoIn */
+        DispositivoIn: {
+            /**
+             * Plataforma
+             * @enum {string}
+             */
+            plataforma: "ios" | "android";
+            /** Token */
+            token: string;
+        };
+        /** DispositivoOut */
+        DispositivoOut: {
+            /** Plataforma */
+            plataforma: string;
+            /**
+             * Ultimo Visto
+             * Format: date-time
+             */
+            ultimo_visto: string;
         };
         /** EdadDeclarada */
         EdadDeclarada: {
@@ -3498,6 +3582,14 @@ export interface components {
              * @enum {string}
              */
             tipo: "exacta" | "aproximada" | "no_disponible";
+        };
+        /** Interruptores */
+        Interruptores: {
+            /**
+             * Avisos
+             * @default true
+             */
+            avisos: boolean;
         };
         /** JornadaCiclo */
         JornadaCiclo: {
@@ -6891,6 +6983,26 @@ export interface operations {
             };
         };
     };
+    app_config_liga_app_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppConfigOut"];
+                };
+            };
+        };
+    };
     ciclo_liga_aprender_ciclo_get: {
         parameters: {
             query?: never;
@@ -7503,6 +7615,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CreditosOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registrar_liga_dispositivos_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispositivoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispositivoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dar_de_baja_liga_dispositivos__token__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

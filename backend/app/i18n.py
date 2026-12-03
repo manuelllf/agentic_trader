@@ -85,6 +85,7 @@ ERROR_KEYS.update({
     "Solo se copian estrategias que juegan la jornada.": "api_error_copia_no_juega",
     "Ya has enviado varias peticiones hoy. Vuelve mañana.": "api_error_intenciones_limite",
     "Escribe una frase de hasta 160 caracteres.": "api_error_intenciones_texto",
+    "tope de dispositivos alcanzado": "api_error_dispositivos_tope",  # mensaje de la migración 074
 })
 # Códigos del acertijo diario: la API los devuelve tal cual y aquí se traducen a su catálogo.
 ERROR_KEYS.update({

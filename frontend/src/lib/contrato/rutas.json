@@ -20,6 +20,7 @@
  "vennett": [
   "DELETE /liga/admin/ajustes/{clave}",
   "DELETE /liga/borradores/{clave}",
+  "DELETE /liga/dispositivos/{token}",
   "DELETE /liga/estrategias/{id}",
   "DELETE /liga/estrategias/{id}/exclusiones/{ticker}",
   "DELETE /liga/ligas/{id}/miembros/{alias}",
@@ -86,6 +87,7 @@
   "GET /liga/admin/usuarios/{id}",
   "GET /liga/admin/usuarios/{id}/visitas",
   "GET /liga/admin/usuarios/{id}/visitas/historial",
+  "GET /liga/app/config",
   "GET /liga/aprender/ciclo",
   "GET /liga/aprender/mercado",
   "GET /liga/aprender/portada",
@@ -207,6 +209,7 @@
   "POST /liga/avisos/suscribir",
   "POST /liga/borradores/nueva/vincular/{estrategia_id}",
   "POST /liga/convertir",
+  "POST /liga/dispositivos",
   "POST /liga/entrar",
   "POST /liga/errores",
   "POST /liga/estrategias",

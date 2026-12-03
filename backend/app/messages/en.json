@@ -527,5 +527,7 @@
   "criptico_sin_publicar": "There is no published puzzle for today yet.",
   "criptico_no_encontrado": "That puzzle does not exist or is not published yet.",
   "criptico_ayudas_invalidas": "The number of hints is not valid.",
-  "criptico_letras_invalidas": "The letters are not valid."
+  "criptico_letras_invalidas": "The letters are not valid.",
+  "api_error_dispositivos_tope": "You already have the maximum number of devices. Remove one to continue.",
+  "api_error_dispositivo_en_uso": "This device is already linked to another account."
 }

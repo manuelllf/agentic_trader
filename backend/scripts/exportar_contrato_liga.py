@@ -10,7 +10,7 @@ from pathlib import Path
 from app.main import app
 
 RAIZ = Path(__file__).resolve().parents[2]
-SALIDA = RAIZ / "packages" / "contrato" / "openapi-liga.json"
+SALIDA = RAIZ / "packages" / "liga-contrato" / "openapi-liga.json"
 _REF = re.compile(r"#/components/schemas/([^\"]+)")
 
 

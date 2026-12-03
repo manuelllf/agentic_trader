@@ -527,5 +527,7 @@
   "criptico_sin_publicar": "Todavía no hay acertijo publicado para hoy.",
   "criptico_no_encontrado": "Ese acertijo no existe o todavía no se ha publicado.",
   "criptico_ayudas_invalidas": "El número de ayudas no es válido.",
-  "criptico_letras_invalidas": "Las letras no son válidas."
+  "criptico_letras_invalidas": "Las letras no son válidas.",
+  "api_error_dispositivos_tope": "Ya tienes el máximo de dispositivos. Quita uno para seguir.",
+  "api_error_dispositivo_en_uso": "Este dispositivo ya está vinculado a otra cuenta."
 }

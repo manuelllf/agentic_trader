@@ -493,6 +493,23 @@
         "title": "Anillo",
         "type": "object"
       },
+      "AppConfigOut": {
+        "properties": {
+          "interruptores": {
+            "$ref": "#/components/schemas/Interruptores"
+          },
+          "version_minima": {
+            "title": "Version Minima",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_minima",
+          "interruptores"
+        ],
+        "title": "AppConfigOut",
+        "type": "object"
+      },
       "AuditoriaOut": {
         "properties": {
           "accion": {
@@ -1715,6 +1732,50 @@
           "dias"
         ],
         "title": "DiasPanel",
+        "type": "object"
+      },
+      "DispositivoIn": {
+        "properties": {
+          "plataforma": {
+            "enum": [
+              "ios",
+              "android"
+            ],
+            "title": "Plataforma",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 200,
+            "minLength": 12,
+            "pattern": "^ExponentPushToken\\[.+\\]$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plataforma",
+          "token"
+        ],
+        "title": "DispositivoIn",
+        "type": "object"
+      },
+      "DispositivoOut": {
+        "properties": {
+          "plataforma": {
+            "title": "Plataforma",
+            "type": "string"
+          },
+          "ultimo_visto": {
+            "format": "date-time",
+            "title": "Ultimo Visto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plataforma",
+          "ultimo_visto"
+        ],
+        "title": "DispositivoOut",
         "type": "object"
       },
       "EdadDeclarada": {
@@ -3523,6 +3584,17 @@
           "motivo"
         ],
         "title": "InterpretacionOut",
+        "type": "object"
+      },
+      "Interruptores": {
+        "properties": {
+          "avisos": {
+            "default": true,
+            "title": "Avisos",
+            "type": "boolean"
+          }
+        },
+        "title": "Interruptores",
         "type": "object"
       },
       "JornadaCiclo": {
@@ -10930,6 +11002,28 @@
         ]
       }
     },
+    "/liga/app/config": {
+      "get": {
+        "operationId": "app_config_liga_app_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfigOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "App Config",
+        "tags": [
+          "liga",
+          "liga-app"
+        ]
+      }
+    },
     "/liga/aprender/ciclo": {
       "get": {
         "operationId": "ciclo_liga_aprender_ciclo_get",
@@ -11867,6 +11961,108 @@
         "tags": [
           "liga",
           "liga-ligas"
+        ]
+      }
+    },
+    "/liga/dispositivos": {
+      "post": {
+        "description": "Alta del token, o puesta al día si ya era de esta cuenta. Si el token es de otra cuenta\n(el móvil cambió de manos sin cerrar sesión), 409: la app lo quita al cerrar sesión.",
+        "operationId": "registrar_liga_dispositivos_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispositivoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispositivoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registrar",
+        "tags": [
+          "liga",
+          "liga-app"
+        ]
+      }
+    },
+    "/liga/dispositivos/{token}": {
+      "delete": {
+        "description": "Idempotente: si el token no es de la cuenta (o ya no existe), no cambia nada.",
+        "operationId": "dar_de_baja_liga_dispositivos__token__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dar De Baja",
+        "tags": [
+          "liga",
+          "liga-app"
         ]
       }
     },
