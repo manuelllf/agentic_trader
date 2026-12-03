@@ -117,6 +117,7 @@
   "GET /liga/publico/actividad",
   "GET /liga/publico/clasificacion",
   "GET /liga/publico/jornada/{jornada_id}",
+  "GET /liga/publico/jornadas-recientes",
   "GET /liga/publico/portada",
   "GET /liga/publico/premio",
   "GET /liga/registro",

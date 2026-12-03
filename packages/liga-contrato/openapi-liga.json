@@ -3827,6 +3827,22 @@
         "title": "JornadaOut",
         "type": "object"
       },
+      "JornadasRecientesOut": {
+        "properties": {
+          "jornadas": {
+            "items": {
+              "$ref": "#/components/schemas/SignosJornada"
+            },
+            "title": "Jornadas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "jornadas"
+        ],
+        "title": "JornadasRecientesOut",
+        "type": "object"
+      },
       "LecturaCarteraOut": {
         "properties": {
           "creditos_cobrados": {
@@ -6637,6 +6653,48 @@
           "refresh_token"
         ],
         "title": "Sesion",
+        "type": "object"
+      },
+      "SignosJornada": {
+        "description": "Una jornada cerrada en la tarjeta: un signo por estrategia, en el orden de la tabla.",
+        "properties": {
+          "ganan": {
+            "title": "Ganan",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "integer"
+          },
+          "signos": {
+            "items": {
+              "enum": [
+                "+",
+                "-",
+                "0"
+              ],
+              "type": "string"
+            },
+            "title": "Signos",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "numero",
+          "signos",
+          "ganan",
+          "total"
+        ],
+        "title": "SignosJornada",
         "type": "object"
       },
       "SolicitudIn": {
@@ -14728,6 +14786,52 @@
           }
         },
         "summary": "Jornada",
+        "tags": [
+          "liga"
+        ]
+      }
+    },
+    "/liga/publico/jornadas-recientes": {
+      "get": {
+        "description": "Las últimas jornadas cerradas de la temporada activa, en una sola consulta.",
+        "operationId": "jornadas_recientes_liga_publico_jornadas_recientes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cuantas",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Cuantas",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JornadasRecientesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Jornadas Recientes",
         "tags": [
           "liga"
         ]

@@ -426,6 +426,54 @@ def jornada(jornada_id: int, db: Session = Depends(db_anon),
     return _detalle(db, j, con_id)
 
 
+class SignosJornada(BaseModel):
+    """Una jornada cerrada en la tarjeta: un signo por estrategia, en el orden de la tabla."""
+    id: int
+    numero: int
+    signos: list[Literal["+", "-", "0"]]   # + gana al S&P, - pierde, 0 empata o sin dato
+    ganan: int
+    total: int
+
+
+class JornadasRecientesOut(BaseModel):
+    jornadas: list[SignosJornada]
+
+
+@router.get("/jornadas-recientes", response_model=JornadasRecientesOut,
+            dependencies=[Depends(db_anon)])
+def jornadas_recientes(cuantas: int = Query(10, ge=1, le=20),
+                       db: Session = Depends(db_anon)) -> JornadasRecientesOut:
+    """Las últimas jornadas cerradas de la temporada activa, en una sola consulta."""
+    t = _temporada(db, None)
+    if t is None:
+        return JornadasRecientesOut(jornadas=[])
+    filas = db.execute(text("""
+        select j.id, j.numero,
+               coalesce(array_agg(
+                 case when r.rentabilidad is null or j.sp_rentabilidad is null then '0'
+                      when r.rentabilidad > j.sp_rentabilidad then '+'
+                      when r.rentabilidad < j.sp_rentabilidad then '-'
+                      else '0' end
+                 order by r.puntos desc nulls last, r.rentabilidad desc nulls last,
+                          e.creada
+               ) filter (where i.id is not null), '{}') as signos,
+               count(i.id) as total,
+               count(i.id) filter (where r.rentabilidad > j.sp_rentabilidad) as ganan
+        from liga.jornadas j
+        left join liga.inscripciones i on i.jornada_id = j.id
+        left join liga.resultados r on r.inscripcion_id = i.id
+        left join liga.estrategias e on e.id = i.estrategia_id
+        where j.temporada_id = :t and j.estado = 'cerrada'
+        group by j.id, j.numero, j.sp_rentabilidad
+        order by j.numero desc
+        limit :cuantas
+    """), {"t": t.id, "cuantas": cuantas}).all()
+    return JornadasRecientesOut(jornadas=[
+        SignosJornada(id=f.id, numero=f.numero, signos=list(f.signos), ganan=f.ganan, total=f.total)
+        for f in reversed(filas)
+    ])
+
+
 def _en_juego(db: Session) -> JornadaOut | None:
     j = _jornada(db, "estado = 'formada'", {}, "dia_inicio desc")
     return _con_sp_vivo(j) if j else None

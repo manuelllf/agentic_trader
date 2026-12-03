@@ -1993,6 +1993,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/publico/jornadas-recientes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Jornadas Recientes
+         * @description Las últimas jornadas cerradas de la temporada activa, en una sola consulta.
+         */
+        get: operations["jornadas_recientes_liga_publico_jornadas_recientes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/publico/portada": {
         parameters: {
             query?: never;
@@ -3701,6 +3721,11 @@ export interface components {
             /** Temporada Id */
             temporada_id: number;
         };
+        /** JornadasRecientesOut */
+        JornadasRecientesOut: {
+            /** Jornadas */
+            jornadas: components["schemas"]["SignosJornada"][];
+        };
         /** LecturaCarteraOut */
         LecturaCarteraOut: {
             /** Creditos Cobrados */
@@ -4634,6 +4659,22 @@ export interface components {
             access_token: string;
             /** Refresh Token */
             refresh_token: string;
+        };
+        /**
+         * SignosJornada
+         * @description Una jornada cerrada en la tarjeta: un signo por estrategia, en el orden de la tabla.
+         */
+        SignosJornada: {
+            /** Ganan */
+            ganan: number;
+            /** Id */
+            id: number;
+            /** Numero */
+            numero: number;
+            /** Signos */
+            signos: ("+" | "-" | "0")[];
+            /** Total */
+            total: number;
         };
         /** SolicitudIn */
         SolicitudIn: {
@@ -9237,6 +9278,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JornadaDetalle"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jornadas_recientes_liga_publico_jornadas_recientes_get: {
+        parameters: {
+            query?: {
+                cuantas?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JornadasRecientesOut"];
                 };
             };
             /** @description Validation Error */
