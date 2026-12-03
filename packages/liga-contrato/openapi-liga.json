@@ -6682,6 +6682,18 @@
             "title": "Signos",
             "type": "array"
           },
+          "sp": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sp"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -6692,7 +6704,8 @@
           "numero",
           "signos",
           "ganan",
-          "total"
+          "total",
+          "sp"
         ],
         "title": "SignosJornada",
         "type": "object"

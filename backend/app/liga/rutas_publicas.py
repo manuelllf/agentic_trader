@@ -433,6 +433,7 @@ class SignosJornada(BaseModel):
     signos: list[Literal["+", "-", "0"]]   # + gana al S&P, - pierde, 0 empata o sin dato
     ganan: int
     total: int
+    sp: Decimal | None   # rentabilidad del S&P en la jornada; su signo colorea la marca
 
 
 class JornadasRecientesOut(BaseModel):
@@ -448,7 +449,7 @@ def jornadas_recientes(cuantas: int = Query(10, ge=1, le=20),
     if t is None:
         return JornadasRecientesOut(jornadas=[])
     filas = db.execute(text("""
-        select j.id, j.numero,
+        select j.id, j.numero, j.sp_rentabilidad as sp,
                coalesce(array_agg(
                  case when r.rentabilidad is null or j.sp_rentabilidad is null then '0'
                       when r.rentabilidad > j.sp_rentabilidad then '+'
@@ -469,7 +470,8 @@ def jornadas_recientes(cuantas: int = Query(10, ge=1, le=20),
         limit :cuantas
     """), {"t": t.id, "cuantas": cuantas}).all()
     return JornadasRecientesOut(jornadas=[
-        SignosJornada(id=f.id, numero=f.numero, signos=list(f.signos), ganan=f.ganan, total=f.total)
+        SignosJornada(id=f.id, numero=f.numero, signos=list(f.signos), ganan=f.ganan, total=f.total,
+                      sp=f.sp)
         for f in reversed(filas)
     ])
 

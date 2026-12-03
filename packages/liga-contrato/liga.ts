@@ -4673,6 +4673,8 @@ export interface components {
             numero: number;
             /** Signos */
             signos: ("+" | "-" | "0")[];
+            /** Sp */
+            sp: string | null;
             /** Total */
             total: number;
         };

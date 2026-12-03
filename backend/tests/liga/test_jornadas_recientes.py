@@ -95,3 +95,4 @@ def test_signos_en_orden_de_tabla_solo_de_jornadas_cerradas(mundo) -> None:
     assert (primera.ganan, primera.total) == (1, 3)
     assert salida.jornadas[1].signos == ["-"]
     assert salida.jornadas[1].ganan == 0
+    assert [j.sp for j in salida.jornadas] == [1.0, 2.0]
