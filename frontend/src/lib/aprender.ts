@@ -1,5 +1,5 @@
 import type { Locale } from "@/i18n/locale";
-import { miles } from "@/lib/liga/format";
+import { miles } from "@vennett/formatos";
 
 // Datos públicos de /aprender y de Cómo funciona: los pide el servidor y se cachean unos minutos.
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";

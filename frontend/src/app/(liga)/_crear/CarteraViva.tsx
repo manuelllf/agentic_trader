@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
-import { miles, porcentaje } from "@/lib/liga/format";
+import { miles, porcentaje } from "@vennett/formatos";
 
 export type EmpresaViva = { ticker: string; nombre: string | null; peso: number; sector?: string | null };
 export type CarteraVivaProps = {

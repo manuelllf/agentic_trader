@@ -10,7 +10,7 @@ import {
   miVentana, misEstrategias, optarAlPremio, type Clasificacion, type Estrategia, type JornadaDetalle, type Portada, type Ventana,
 } from "@/lib/liga/api";
 import { mutar, useCache } from "@/lib/liga/cache";
-import { fecha, porcentaje, signo } from "@/lib/liga/format";
+import { fecha, porcentaje, signo } from "@vennett/formatos";
 import { getSeguimiento, type SeguimientoEstrategia } from "@/lib/liga/seguimiento";
 import { BarraPestanas, CabeceraApp, ErrorLiga, cierreDeCambios } from "../_ui";
 import { useSesionRequerida } from "../_sesion/SesionContext";

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { localeTag, normalizeLocale, type Locale } from "@/i18n/locale";
 import type { Ficha } from "@/lib/liga/api";
-import { porcentaje, signo } from "@/lib/liga/format";
+import { porcentaje, signo } from "@vennett/formatos";
 import { OBSERVACIONES_MINIMAS } from "@/lib/liga/grafica";
 import { claseDe } from "../../liga/ListaRanking";
 import { GraficaRendimiento } from "./GraficaRendimiento";

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { normalizeLocale } from "@/i18n/locale";
 import { crearLiga, unirseLiga, type LigaDetalle } from "@/lib/liga/api";
 import { invalidar } from "@/lib/liga/cache";
-import { fecha } from "@/lib/liga/format";
+import { fecha } from "@vennett/formatos";
 import { Hoja } from "../_ui/Hoja";
 
 // Letras y cifras que admite el código: sin I, O, 0 ni 1, como en el servidor.

@@ -1,5 +1,5 @@
 import type { ReglaCatalogo, ReglaElegida } from "@/lib/liga/api";
-import { signo } from "@/lib/liga/format";
+import { signo } from "@vennett/formatos";
 import type { Locale } from "@/i18n/locale";
 
 // Reglas cuyo único parámetro es un techo; el resto pide un mínimo.

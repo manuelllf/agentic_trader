@@ -3,7 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { pasanConRoe, type MercadoAprender } from "@/lib/aprender";
-import { miles } from "@/lib/liga/format";
+import { miles } from "@vennett/formatos";
 
 export function DeslizadorRoe({ mercado }: { mercado: MercadoAprender }) {
   const t = useTranslations();

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import type { Aviso, ListaAvisos } from "@/lib/liga/api";
-import { porcentaje } from "@/lib/liga/format";
+import { porcentaje } from "@vennett/formatos";
 import type { Locale } from "@/i18n/locale";
 import { cuando, textoAviso } from "./textoAviso";
 import { cuentaEnHoja, useHojaCuenta } from "../cuenta/hojaContexto";

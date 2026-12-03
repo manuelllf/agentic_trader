@@ -1,4 +1,19 @@
-import { localeTag, type Locale } from "../../i18n/locale";
+export type Locale = "es" | "en";
+
+/** Zona en la que la liga muestra sus horas (cierres, cortes, bolsa). */
+export const ZONA_LIGA = "America/New_York";
+
+function localeTag(locale: Locale): "es-ES" | "en-US" {
+  return locale === "en" ? "en-US" : "es-ES";
+}
+
+/** Hora «HH:mm» (24 h) de un instante, en la zona de la liga. */
+export function horaLiga(valor: Date | string): string {
+  const d = typeof valor === "string" ? new Date(valor) : valor;
+  return new Intl.DateTimeFormat("en-GB", { timeZone: ZONA_LIGA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .format(d);
+}
+
 // Formato de números y fechas de la liguilla, en español (DESIGN.md §10). Puerto de las
 // funciones `sign`/`pct`/`eur`/`num`/`dec` de docs/maqueta-liguilla-b.html a TypeScript tipado.
 

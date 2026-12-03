@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
-import { claseSigno, fraseVsIndice, porcentaje } from "@/lib/liga/format";
+import { claseSigno, fraseVsIndice, porcentaje } from "@vennett/formatos";
 import { Escudo, type ClaveCasa, type EscudoValor } from "./Escudo";
 
 const Chevron = ({ pendiente = false }: { pendiente?: boolean }) => (

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import type { EmpresaBusqueda, EmpresaElegida, PreviewSeleccion, RecetaEntrada } from "@/lib/liga/api";
-import { miles, signo } from "@/lib/liga/format";
+import { miles, signo } from "@vennett/formatos";
 import { Hoja } from "../_ui/Hoja";
 import { ActualizarHoy } from "./ActualizarHoy";
 import { CabGrupo, Chevron, IconoArribaAbajo, IconoCheckMenu, IconoLupa, IconoMas, Marca } from "./piezas";

@@ -19,7 +19,7 @@ import {
   getActividad, type Actividad as DatosActividad, getClasificacion, getJornadaPublica, getPortada, getPremio,
   type Clasificacion, type JornadaDetalle, type Portada, type PremioPublico,
 } from "@/lib/liga/api";
-import { fecha } from "@/lib/liga/format";
+import { fecha } from "@vennett/formatos";
 import { useSesion } from "../_sesion/SesionContext";
 import { useCache } from "@/lib/liga/cache";
 import { anioDeLiga } from "@/lib/liga/anio";

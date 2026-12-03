@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useTranslations } from "next-intl";
 import { localeTag, type Locale } from "@/i18n/locale";
 import type { RendimientoFicha } from "@/lib/liga/api";
-import { porcentaje, signo } from "@/lib/liga/format";
+import { porcentaje, signo } from "@vennett/formatos";
 import { PERIODOS, indiceCercano, periodosDisponibles, ventana, type Periodo } from "@/lib/liga/grafica";
 import { claseDe } from "../../liga/ListaRanking";
 import { SegmentoLiga } from "../../liga/SegmentoLiga";

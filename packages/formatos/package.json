@@ -1,0 +1,9 @@
+{
+  "name": "@vennett/formatos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Formato de números, euros, fechas y horas de Nueva York de la liga. Sin reglas de negocio: esas viven en el backend.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

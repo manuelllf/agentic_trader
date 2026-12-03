@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cifrasDelMetodo, leerCiclo, leerMercado, pasanConRoe, type MercadoAprender } from "./aprender";
-import { miles } from "./liga/format";
+import { miles } from "@vennett/formatos";
 
 const m: MercadoAprender = {
   foto_id: 1,

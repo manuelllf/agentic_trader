@@ -8,7 +8,7 @@ import {
   type EmpresaVentana, type Ventana,
 } from "@/lib/liga/api";
 import { fijar } from "@/lib/liga/cache";
-import { fecha } from "@/lib/liga/format";
+import { fecha } from "@vennett/formatos";
 import { Boton } from "./Boton";
 
 const MINUTO = 60_000;

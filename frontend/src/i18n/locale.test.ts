@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { acceptLanguage, deviceLocale, idiomaAlEntrar, idiomaDeRuta, normalizeLocale, preferredLocale, readCookie, rutaDeIdioma } from "./locale";
-import { porcentaje, fecha, miles } from "../lib/liga/format";
+import { porcentaje, fecha, miles } from "@vennett/formatos";
 
 describe("language resolution", () => {
   it.each(["/en", "/en/blog/x"])("resolves %s as English", (ruta) => {

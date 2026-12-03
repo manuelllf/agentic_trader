@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import type { ActividadItem } from "@/lib/liga/api";
-import { fecha } from "@/lib/liga/format";
+import { fecha } from "@vennett/formatos";
 import { Vacio } from "./Vacio";
 
 export function Actividad({ items }: { items: ActividadItem[] }) {
