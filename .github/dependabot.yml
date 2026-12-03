@@ -1,20 +1,33 @@
 version: 2
 updates:
   # Backend: declarado en pyproject.toml, bloqueado en uv.lock.
+  # Como máximo 2 PRs abiertos por ecosistema; los menores y parches van agrupados en uno.
   - package-ecosystem: "uv"
     directory: "/backend"
     schedule:
       interval: "weekly"
     target-branch: "main"
+    open-pull-requests-limit: 2
+    groups:
+      menores-y-parches:
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
     target-branch: "main"
+    open-pull-requests-limit: 2
+    groups:
+      menores-y-parches:
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
     target-branch: "main"
+    open-pull-requests-limit: 2
+    groups:
+      menores-y-parches:
+        update-types: ["minor", "patch"]
