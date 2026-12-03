@@ -26,7 +26,7 @@ describe("textoAviso", () => {
   it("traduce la cartera y el cierre en la zona indicada", () => {
     const a = aviso("cartera_lista", { cierra: "2026-11-02T14:00:00Z" });
     const madrid = textoAviso(a, t, "es", "Europe/Madrid");
-    expect(madrid?.titulo).toBe("Cartera de noviembre lista");
+    expect(madrid?.titulo).toBe("Cartera lista");
     expect(madrid?.texto).toContain("15:00");
     expect(textoAviso(a, t, "es", "America/New_York")?.texto).toContain("09:00");
   });

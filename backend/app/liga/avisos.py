@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import text
@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app import correo, correo_plantilla, push
 from app.i18n import Locale, translate
 from app.liga import expo_push
-from app.liga.procesos.comun import Fabrica, fabrica_sistema, sesion
+from app.liga.procesos.comun import Fabrica, auditar, fabrica_sistema, sesion
 
 logger = logging.getLogger(__name__)
 
@@ -241,6 +241,57 @@ def avisar_formacion(jornada_id: int, fabrica: Fabrica = fabrica_sistema) -> int
                 tipo = "quitadas_vaciadas" if d.motivo == "quitadas_vaciadas" else "sin_pregunta"
                 enviados += avisar(db, d.dueno, tipo, name=d.nombre, caduca=cierra,
                                    datos={"jornada_id": jornada_id, "nombre": d.nombre})
+            # «Tu cartera está lista»: una vez por cuenta, aunque tenga varias estrategias formadas.
+            for dueno in _duenos(db, jornada_id):
+                enviados += avisar(db, dueno, "cartera_lista", cierra=cierra, caduca=cierra,
+                                   datos={"jornada_id": jornada_id})
     except Exception:
         logger.exception("No se pudieron mandar los avisos de la formación")
+    return enviados
+
+
+ANTELACION_CIERRE = timedelta(hours=1)
+ACCION_CAMBIOS_CIERRAN = "aviso.cambios_cierran"
+
+
+def _duenos(db: Session, jornada_id: int) -> list[str]:
+    """Las cuentas con alguna estrategia formada en la jornada (sin repetir)."""
+    return [f.dueno for f in db.execute(text("""
+        select distinct e.dueno_id::text as dueno
+        from liga.inscripciones i
+        join liga.estrategias e on e.id = i.estrategia_id
+        where i.jornada_id = :j and e.tipo = 'usuario' and e.dueno_id is not null
+          and i.estado in ('formada', 'sin_empresas')
+    """), {"j": jornada_id}).all()]
+
+
+def job_cambios_cierran(fabrica: Fabrica = fabrica_sistema, ahora: datetime | None = None) -> int:
+    """Una hora antes del cierre de cambios de cada jornada formada, a todas sus cuentas. Una sola
+    vez por jornada (queda en la auditoría). Nunca lanza; lo llama el scheduler cada 5 minutos."""
+    enviados = 0
+    try:
+        ahora = (ahora or datetime.now(UTC)).astimezone(UTC)
+        with sesion(fabrica) as db:
+            jornadas = db.execute(text("""
+                select id, dia_inicio from liga.jornadas where estado = 'formada'
+                  and dia_inicio >= :hoy order by dia_inicio limit 2
+            """), {"hoy": (ahora - timedelta(days=1)).date()}).all()
+            for j in jornadas:
+                cierra = _cierre_de_cambios(j.dia_inicio)
+                if not (cierra - ANTELACION_CIERRE <= ahora < cierra):
+                    continue
+                ya = db.execute(text("select 1 from liga.auditoria where accion = :a and objeto = :o"),
+                                {"a": ACCION_CAMBIOS_CIERRAN, "o": f"jornada:{j.id}"}).first()
+                if ya is not None:
+                    continue
+                enviados_jornada = 0
+                for dueno in _duenos(db, j.id):
+                    enviados_jornada += avisar(db, dueno, "cambios_cierran", cierra=cierra,
+                                               caduca=cierra, datos={"jornada_id": j.id})
+                enviados += enviados_jornada
+                auditar(db, ACCION_CAMBIOS_CIERRAN, f"jornada:{j.id}",
+                        {"enviados": enviados_jornada}, None)
+                db.commit()
+    except Exception:
+        logger.exception("No se pudo mandar el aviso de cambios que cierran")
     return enviados

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
-from test_procesos_integracion import fabrica  # noqa: F401
+from test_procesos_integracion import fabrica, mercado, mundo  # noqa: F401
 
 from app.liga import avisos, expo_push
 from app.liga.procesos import comun
@@ -87,3 +87,29 @@ def test_quita_el_token_que_expo_da_por_baja(fabrica, expo) -> None:  # noqa: AN
                             {"t": token}).scalar()
     assert quedan == 0
 
+
+
+def test_cambios_cierran_sale_una_hora_antes_una_sola_vez(fabrica, mercado, mundo, expo) -> None:  # noqa: ANN001
+    from datetime import timedelta
+
+    from sqlalchemy import text as sql
+
+    from app.liga import avisos
+    from test_procesos_integracion import ENERO, _dueno, _formar_mes
+
+    uid = _dueno(fabrica, mundo["reglas"])
+    token = "ExponentPushToken[ffffffffffff6]"
+    _dispositivo(fabrica, uid, token)
+    _formar_mes(fabrica, mercado, mundo["enero"], ENERO)
+    with comun.sesion(fabrica) as db:
+        dia = db.execute(sql("select dia_inicio from liga.jornadas where id = :j"),
+                         {"j": mundo["enero"]}).scalar()
+    cierra = avisos._cierre_de_cambios(dia)
+    expo["mensajes"].clear()
+    avisos.job_cambios_cierran(fabrica, ahora=cierra - timedelta(hours=2))
+    assert [m for m in expo["mensajes"] if m["to"] == token] == []
+    avisos.job_cambios_cierran(fabrica, ahora=cierra - timedelta(minutes=30))
+    avisos.job_cambios_cierran(fabrica, ahora=cierra - timedelta(minutes=20))
+    avisos_de_cierre = [m for m in expo["mensajes"] if m["to"] == token and m["data"]["tipo"] == "cambios_cierran"]
+    assert len(avisos_de_cierre) == 1
+    assert avisos_de_cierre[0]["channelId"] == "resultados"

@@ -1325,8 +1325,8 @@ def test_el_aviso_sale_en_el_idioma_de_la_cuenta_y_poda_lo_que_el_navegador_dio_
         assert avisos.avisar(db, uid, "cartera_lista", cierra=cierra) == 2
     assert {e for e, _ in empujes} == {viva, muerta}
     c = empujes[0][1]
-    assert c["title"] == "Tu cartera está lista"
-    assert c["body"] == "Puedes cambiar empresas hasta el 4 de enero a las 15:00."
+    assert c["title"] == "Cartera lista"
+    assert c["body"] == "Puedes cambiarla hasta el 4 de enero a las 15:00."
     assert c["url"] == "/mias" and c["tag"] == "vennett-cartera_lista"
 
     empujes.clear()
@@ -1335,7 +1335,7 @@ def test_el_aviso_sale_en_el_idioma_de_la_cuenta_y_poda_lo_que_el_navegador_dio_
                         "on conflict (id) do update set idioma = 'en'"), {"u": uid})
         db.commit()
         avisos.avisar(db, uid, "cartera_lista", cierra=cierra)
-    assert empujes[0][1]["body"] == "You can swap companies until January 4 at 15:00."
+    assert empujes[0][1]["body"] == "You can change it until January 4 at 15:00."
 
     monkeypatch.setattr(push, "enviar", lambda e, p, a, c: "baja" if e == muerta else "ok")
     with comun.sesion(fabrica) as db:
@@ -1370,14 +1370,14 @@ def test_el_aviso_sale_tambien_por_correo_a_la_direccion_propia_o_a_la_de_la_cue
         assert enviados[1:] == [("otra@ejemplo.com", "Jugó sin su pregunta")]
 
 
-def test_al_formar_solo_se_avisa_de_lo_que_jugo_sin_su_pregunta(
+def test_al_formar_se_avisa_de_la_cartera_y_de_lo_que_jugo_sin_su_pregunta(
         fabrica, mercado, mundo, empujes) -> None:  # noqa: ANN001
     uid = _dueno(fabrica, mundo["reglas"])
     suya = _suscribir(fabrica, uid)
     _formar_mes(fabrica, mercado, mundo["enero"], ENERO)
 
     titulos = [c["title"] for e, c in empujes if e == suya]
-    assert "Tu cartera está lista" not in titulos              # ya no se avisa al formar
+    assert "Cartera lista" in titulos
     assert "Jugó sin su pregunta" in titulos
     sin = next(c for _, c in empujes if c["title"] == "Jugó sin su pregunta")
     assert "Con pregunta" in sin["body"]

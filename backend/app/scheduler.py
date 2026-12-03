@@ -380,6 +380,14 @@ def _liga_diario_job() -> None:
     diario.job()
 
 
+@recursos.medido("aviso de cambios que cierran")
+def _liga_avisos_cambios_job() -> None:
+    """Una hora antes del cierre de cambios, a cada cuenta con cartera formada (una vez por jornada)."""
+    from app.liga import avisos
+
+    avisos.job_cambios_cierran()
+
+
 def _reservas_huerfanas_job() -> None:
     """Repone los créditos reservados por una prueba que murió con el proceso (reinicio o
     despliegue a mitad de la llamada a la IA)."""
@@ -492,6 +500,8 @@ def start_scheduler() -> None:
     scheduler.add_job(_liga_cerrar_job, "interval", minutes=5, id="liga_cerrar",
                       replace_existing=True, coalesce=True)
     # Liga: el premio anual, una sola vez, cuando se cierra la última jornada de la temporada.
+    scheduler.add_job(_liga_avisos_cambios_job, "interval", minutes=5, id="liga_avisos_cambios",
+                      replace_existing=True, coalesce=True)
     scheduler.add_job(_liga_premio_job, "interval", minutes=30, id="liga_premio",
                       replace_existing=True, coalesce=True)
     from app import indexnow
