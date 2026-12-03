@@ -1,5 +1,7 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { useLocalSearchParams } from "expo-router";
+import { PantallaFicha } from "@/funciones/ficha";
 
 export default function Ficha() {
-  return <PantallaVacia nombre="ficha/[id]" />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <PantallaFicha id={id} />;
 }

@@ -1,5 +1,10 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaCompletar } from "@/funciones/acceso";
+import { useYo } from "@/funciones/cuenta";
+import { useSesion } from "@/compartido/sesion/SesionProvider";
 
 export default function Completar() {
-  return <PantallaVacia nombre="acceso/completar" />;
+  const sesion = useSesion();
+  const yo = useYo(sesion.estado === "dentro");
+  if (!yo.data) return null;
+  return <PantallaCompletar pedirEdad={!yo.data.edad_declarada} pedirTerminos />;
 }

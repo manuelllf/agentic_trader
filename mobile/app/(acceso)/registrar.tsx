@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaRegistrar } from "@/funciones/acceso";
 
 export default function Registrar() {
-  return <PantallaVacia nombre="acceso/registrar" />;
+  return <PantallaRegistrar />;
 }

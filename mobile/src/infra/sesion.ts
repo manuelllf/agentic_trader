@@ -8,4 +8,15 @@ export const sesiones: Sesiones = {
     const { data } = supabase.auth.onAuthStateChange((_evento, sesion) => avisar(sesion));
     return () => data.subscription.unsubscribe();
   },
+  instalar: async ({ access_token, refresh_token }) => {
+    const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+    if (error) throw error;
+  },
+  cerrar: async () => {
+    await supabase.auth.signOut();
+  },
+  cambiarClave: async (clave) => {
+    const { error } = await supabase.auth.updateUser({ password: clave });
+    if (error) throw error;
+  },
 };

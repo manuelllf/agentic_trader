@@ -1,5 +1,7 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { useLocalSearchParams } from "expo-router";
+import { PantallaEmpresa } from "@/funciones/ficha";
 
-export default function FichaEmpresa() {
-  return <PantallaVacia nombre="ficha/empresa" />;
+export default function Empresa() {
+  const { id, ticker } = useLocalSearchParams<{ id: string; ticker: string }>();
+  return <PantallaEmpresa id={id} ticker={ticker} />;
 }

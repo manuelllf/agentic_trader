@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaMias } from "@/funciones/mias";
 
 export default function Mias() {
-  return <PantallaVacia nombre="mias" />;
+  return <PantallaMias />;
 }

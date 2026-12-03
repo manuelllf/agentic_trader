@@ -26,4 +26,9 @@ export interface Red {
 export interface Sesiones {
   obtener(): Promise<import("@supabase/supabase-js").Session | null>;
   escuchar(avisar: (sesion: import("@supabase/supabase-js").Session | null) => void): () => void;
+  /** Guarda la sesión que devuelve el servidor (tras entrar o registrarse). */
+  instalar(tokens: { access_token: string; refresh_token: string }): Promise<void>;
+  cerrar(): Promise<void>;
+  /** Cambia la contraseña de la sesión actual (tras el enlace de recuperación). */
+  cambiarClave(clave: string): Promise<void>;
 }

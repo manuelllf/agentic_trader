@@ -25,6 +25,7 @@ export default function RaizLayout() {
       red={red}
       sesiones={sesiones}
       versionApp={entorno.versionApp}
+      apiUrl={entorno.apiUrl}
       alFallar={(reintentar) => <PantallaError onReintentar={reintentar} />}
     >
       <Contenido />
@@ -42,7 +43,9 @@ function Contenido(): ReactNode {
   return (
     <>
       <BandaSinRed />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
+        <Stack.Screen name="ficha/empresa" options={{ presentation: "formSheet", sheetAllowedDetents: [0.5, 0.9], headerShown: false }} />
+      </Stack>
     </>
   );
 }

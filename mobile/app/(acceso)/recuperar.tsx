@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaRecuperar } from "@/funciones/acceso";
 
 export default function Recuperar() {
-  return <PantallaVacia nombre="acceso/recuperar" />;
+  return <PantallaRecuperar />;
 }

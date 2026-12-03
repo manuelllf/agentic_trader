@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaRestablecer } from "@/funciones/acceso";
 
 export default function Restablecer() {
-  return <PantallaVacia nombre="acceso/restablecer" />;
+  return <PantallaRestablecer />;
 }

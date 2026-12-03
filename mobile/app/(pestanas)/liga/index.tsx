@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaLiga } from "@/funciones/liga";
 
 export default function Liga() {
-  return <PantallaVacia nombre="liga" />;
+  return <PantallaLiga />;
 }

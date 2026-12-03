@@ -8,6 +8,7 @@ export type EstadoSesion =
   | { estado: "dentro"; sesion: Session };
 
 const SesionContexto = createContext<EstadoSesion>({ estado: "cargando" });
+const PuertoContexto = createContext<Sesiones | null>(null);
 
 /** Estado de la sesión. El adaptador concreto llega por props desde la raíz de la app. */
 export function ProveedorSesion({ sesiones, children }: { sesiones: Sesiones; children: ReactNode }) {
@@ -27,9 +28,20 @@ export function ProveedorSesion({ sesiones, children }: { sesiones: Sesiones; ch
     };
   }, [sesiones]);
 
-  return <SesionContexto.Provider value={estado}>{children}</SesionContexto.Provider>;
+  return (
+    <PuertoContexto.Provider value={sesiones}>
+      <SesionContexto.Provider value={estado}>{children}</SesionContexto.Provider>
+    </PuertoContexto.Provider>
+  );
 }
 
 export function useSesion(): EstadoSesion {
   return useContext(SesionContexto);
+}
+
+/** El puerto de sesión, para entrar, salir o registrar desde las pantallas. */
+export function useSesiones(): Sesiones {
+  const puerto = useContext(PuertoContexto);
+  if (!puerto) throw new Error("useSesiones fuera de ProveedorSesion");
+  return puerto;
 }

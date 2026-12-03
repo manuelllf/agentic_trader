@@ -1,16 +1,15 @@
 import { Tabs } from "expo-router";
-import { useTranslations } from "use-intl";
+import { BarraPestanas } from "@/compartido/ui/BarraPestanas";
 
-// Cuatro destinos principales. Se cambiará a NativeTabs cuando lleguen las pantallas de F4.
+// Cinco destinos, como en la maqueta: Liga, Privadas, Crear, Mías y Cuenta.
 export default function PestanasLayout() {
-  const t = useTranslations();
-  // Sin iconos de librería (el plan no admite packs): los iconos propios llegan con el diseño de F4.
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarIcon: () => null }}>
-      <Tabs.Screen name="liga/index" options={{ title: t("common_liga") }} />
-      <Tabs.Screen name="privadas/index" options={{ title: t("common_privadas") }} />
-      <Tabs.Screen name="crear/index" options={{ title: t("common_crear") }} />
-      <Tabs.Screen name="mias/index" options={{ title: t("common_mias") }} />
+    <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <BarraPestanas {...props} />}>
+      <Tabs.Screen name="liga/index" />
+      <Tabs.Screen name="privadas/index" />
+      <Tabs.Screen name="crear/index" />
+      <Tabs.Screen name="mias/index" />
+      <Tabs.Screen name="cuenta/index" />
     </Tabs>
   );
 }

@@ -1,0 +1,37 @@
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import createClient from "openapi-fetch";
+import type { paths } from "@vennett/liga-contrato/liga";
+import type { Sesiones } from "@/compartido/plataforma/puertos";
+
+export type ClienteLiga = ReturnType<typeof createClient<paths>>;
+
+const ApiContexto = createContext<ClienteLiga | null>(null);
+
+/** Cliente tipado de la API de la liga. Añade el token de la sesión si la hay. */
+export function ProveedorApi({ apiUrl, sesiones, children }: { apiUrl: string; sesiones: Sesiones; children: ReactNode }) {
+  const cliente = useMemo(() => {
+    const api = createClient<paths>({ baseUrl: apiUrl });
+    api.use({
+      async onRequest({ request }) {
+        const sesion = await sesiones.obtener();
+        if (sesion) request.headers.set("Authorization", `Bearer ${sesion.access_token}`);
+        return request;
+      },
+    });
+    return api;
+  }, [apiUrl, sesiones]);
+  return <ApiContexto.Provider value={cliente}>{children}</ApiContexto.Provider>;
+}
+
+export function useApi(): ClienteLiga {
+  const api = useContext(ApiContexto);
+  if (!api) throw new Error("useApi fuera de ProveedorApi");
+  return api;
+}
+
+/** Error de la API con el código HTTP, para decidir si se reintenta o se pide entrar. */
+export class ErrorApi extends Error {
+  constructor(readonly estado: number) {
+    super(`estado ${estado}`);
+  }
+}
