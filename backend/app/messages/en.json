@@ -529,5 +529,22 @@
   "criptico_ayudas_invalidas": "The number of hints is not valid.",
   "criptico_letras_invalidas": "The letters are not valid.",
   "api_error_dispositivos_tope": "You already have the maximum number of devices. Remove one to continue.",
-  "api_error_dispositivo_en_uso": "This device is already linked to another account."
+  "api_error_dispositivo_en_uso": "This device is already linked to another account.",
+  "motor_literal": "{texto}",
+  "motor_datos_minimo": "{titulo}: {umbral} or more",
+  "motor_datos_maximo": "{titulo}: {umbral} at most",
+  "motor_datos_bajo": "{titulo}: it has {valor} and you ask for {umbral} or more",
+  "motor_datos_alto": "{titulo}: it has {valor} and you ask for {umbral} at most",
+  "motor_sin_dato_de": "there is no data for “{titulo}”",
+  "motor_no_positivo": "it does not meet “{titulo}”",
+  "motor_tema_fuera": "it is not in “{titulo}”",
+  "motor_tema_excluido": "“{titulo}” keeps it out",
+  "motor_empresa_fuera": "it is not among the companies you chose",
+  "motor_empresa_excluida": "it is among the companies you keep out",
+  "motor_fuera_de_todas": "it is not in any of the groups you chose",
+  "motor_val_empresas_minimo": "In “{regla}”, choose at least one company.",
+  "motor_val_empresas_maximo": "In “{regla}”, choose at most {maximo} companies.",
+  "motor_val_empresa_invalida": "“{regla}” has an invalid company.",
+  "motor_val_empresa_repetida": "“{regla}” has a repeated company.",
+  "liga_catalogo_parametro_empresas": "the companies"
 }

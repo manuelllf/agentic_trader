@@ -20,9 +20,42 @@ class Cifra:
     valor: Any
     decimales: int = 1
     frente_a: tuple = ()
+    unidad: str = ""   # «" %"», «" M$"», «" $"»: cada idioma la coloca en su sitio
 
     def redactar(self, locale: str) -> str:
-        return formato.cifra(self.valor, self.decimales, self.frente_a, locale)
+        t = formato.cifra(self.valor, self.decimales, self.frente_a, locale)
+        u = self.unidad.strip()
+        if not u:
+            return t
+        if locale == "en":
+            return {"%": f"{t}%", "M$": f"${t}M", "$": f"${t}"}.get(u, f"{t} {u}")
+        return f"{t}{formato.NBSP}{u}"
+
+
+@dataclass(frozen=True)
+class Bilingue:
+    """Un texto que ya viene escrito en los dos idiomas (las reglas que viven en la BD)."""
+
+    es: str
+    en: str
+
+    def redactar(self, locale: str) -> str:
+        return self.en if locale == "en" else self.es
+
+
+@dataclass(frozen=True)
+class ListaCorta:
+    """Empresas por su nombre de andar por casa; las que no están en la tabla, por su ticker."""
+
+    tickers: tuple
+
+    def redactar(self, locale: str) -> str:
+        from app.liga.nombres_empresas import CORTOS
+
+        nombres = [CORTOS.get(t, t) for t in self.tickers]
+        if len(nombres) < 2:
+            return "".join(nombres)
+        return f"{', '.join(nombres[:-1])} {'and' if locale == 'en' else 'y'} {nombres[-1]}"
 
 
 @dataclass(frozen=True)
@@ -75,7 +108,15 @@ class Regla:
     clave: str
 
     def redactar(self, locale: str) -> str:
-        return MESSAGES[locale][f"liga_catalogo_regla_{self.clave}"]
+        propio = MESSAGES[locale].get(f"liga_catalogo_regla_{self.clave}")
+        if propio is not None:
+            return propio
+        from app.liga.motor.catalogo import regla_de
+
+        regla = regla_de(self.clave)
+        if regla is None:
+            return self.clave
+        return (regla.titulo_en if locale == "en" else None) or regla.titulo
 
 
 @dataclass(frozen=True)

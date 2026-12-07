@@ -30,11 +30,15 @@ def generar_codigo() -> str:
     return "".join(secrets.choice(_ALFABETO_CODIGO) for _ in range(_LARGO_CODIGO))
 
 
-def unirse_con_codigo(db: Session, uid: str, codigo: str) -> uuid.UUID:
-    """Envuelve `liga.unirse_liga`: cuenta como fallo solo cuando el código no existe."""
+def unirse_con_codigo(db: Session, uid: str, codigo: str,
+                      estrategia_id: uuid.UUID | None = None) -> uuid.UUID:
+    """Envuelve `liga.unirse_liga`: cuenta como fallo solo cuando el código no existe. Sin
+    estrategia usa la versión de antes, para los clientes que todavía no la piden."""
+    sql = ("select liga.unirse_liga(:c, :e) as id" if estrategia_id
+           else "select liga.unirse_liga(:c) as id")
     try:
         with db.begin_nested():
-            fila = db.execute(text("select liga.unirse_liga(:c) as id"), {"c": codigo}).one()
+            fila = db.execute(text(sql), {"c": codigo, "e": estrategia_id}).one()
     except DBAPIError as e:
         if getattr(e.orig, "sqlstate", None) == "P0002":
             LIMITE_UNIRSE.fallo(uid)
@@ -43,8 +47,10 @@ def unirse_con_codigo(db: Session, uid: str, codigo: str) -> uuid.UUID:
     return fila.id
 
 
-def crear_liga(db: Session, nombre: str, cupo: int):  # noqa: ANN201 — Row de la BD, como en estrategias.py
-    """Nace visible y con el dueño ya dentro (`liga.dueno_se_une`); Pro lo exige `ligas_guarda`."""
+def crear_liga(db: Session, nombre: str, cupo: int,  # noqa: ANN201 — Row de la BD, como en estrategias.py
+               estrategia_id: uuid.UUID | None = None):
+    """Nace visible y con el dueño ya dentro (`liga.dueno_se_une`); Pro lo exige `ligas_guarda`.
+    Con estrategia, el dueño compite con ella desde el principio, en la misma transacción."""
     nombre = nombres.validar_nombre(nombre)
     for _ in range(_INTENTOS_CODIGO):
         codigo = generar_codigo()
@@ -55,6 +61,9 @@ def crear_liga(db: Session, nombre: str, cupo: int):  # noqa: ANN201 — Row de 
                     values (:nombre, :codigo, :cupo)
                     returning id, dueno_id, nombre, codigo, cupo, oculta, creada
                 """), {"nombre": nombre, "codigo": codigo, "cupo": cupo}).one()
+                if estrategia_id:
+                    db.execute(text("select liga.fijar_estrategia_liga(:l, :e)"),
+                               {"l": fila.id, "e": estrategia_id})
             return fila
         except DBAPIError as e:
             if getattr(e.orig, "sqlstate", None) == "23505":

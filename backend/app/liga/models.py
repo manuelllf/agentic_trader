@@ -297,6 +297,8 @@ class MiembroLiga(LigaBase):
     usuario_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True)
     unido: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
     creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
+    estrategia_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID, ForeignKey("liga.estrategias.id"))
 
 
 # ---- IA y créditos -------------------------------------------------------------------------------
@@ -503,6 +505,32 @@ class IntencionSinRegla(LigaBase):
     creado_en: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
     creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
     origen: Mapped[str] = mapped_column(Text, server_default="conversor")
+
+
+class ReglaCatalogoBD(LigaBase):
+    """Reglas que son solo datos; las lee `catalogo_bd` y las siembra la migración 075."""
+
+    __tablename__ = "reglas_catalogo"
+
+    clave: Mapped[str] = mapped_column(Text, primary_key=True)
+    tipo: Mapped[str] = mapped_column(Text)
+    grupo: Mapped[str] = mapped_column(Text)
+    titulo_es: Mapped[str] = mapped_column(Text)
+    titulo_en: Mapped[str] = mapped_column(Text)
+    frase_es: Mapped[str] = mapped_column(Text)
+    frase_en: Mapped[str] = mapped_column(Text)
+    frase_parcial_es: Mapped[str | None] = mapped_column(Text)
+    frase_parcial_en: Mapped[str | None] = mapped_column(Text)
+    ayuda_es: Mapped[str] = mapped_column(Text)
+    ayuda_en: Mapped[str] = mapped_column(Text)
+    definicion: Mapped[dict] = mapped_column(JSONB)
+    pistas: Mapped[str] = mapped_column(Text, server_default=DB)
+    activa: Mapped[bool] = mapped_column(Boolean, server_default=DB)
+    orden: Mapped[int] = mapped_column(Integer, server_default=DB)
+    creado_en: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
+    creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
+    actualizado_en: Mapped[datetime | None] = mapped_column(TSTZ)
+    actualizado_por: Mapped[uuid.UUID | None] = mapped_column(UUID)
 
 
 class Actualizacion(LigaBase):

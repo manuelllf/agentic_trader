@@ -368,3 +368,49 @@ def test_rentabilidad_sin_base_o_fin_comun_no_sustituye_cierres(series: dict) ->
     assert result["rentabilidad_pct"] is None
     assert result["sp500_pct"] is None
     assert result["diferencia_pp"] is None
+
+
+def test_precio_medio_de_compra_con_ajuste_de_peso_y_split():
+    from app.liga.rendimiento import _compras
+    from app.precios import Cierre
+
+    d = [date(2026, 11, 6), date(2026, 11, 13), date(2026, 11, 20)]
+    series = {"A": [Cierre(d[0], 100, 0, 1), Cierre(d[1], 50, 0, 1), Cierre(d[2], 60, 0, 1)],
+              "B": [Cierre(d[0], 10, 0, 1), Cierre(d[1], 20, 0, 1), Cierre(d[2], 10, 0, 2)]}
+    mitad = [("A", Decimal(50)), ("B", Decimal(50))]
+    compras = _compras([(d[0], d[1], True, mitad), (d[1], d[2], False, mitad)], series)
+    # A baja a la mitad: se compran más y la media cae. B se vende en parte: su media no cambia,
+    # solo se expresa en acciones de después del split de 2 por 1.
+    assert round(compras["A"], 2) == 70.0
+    assert compras["B"] == pytest.approx(5)
+    assert _compras([(d[0], d[1], True, [("Z", Decimal(100))])], series) == {}
+
+
+def test_lo_que_quitaste_cuenta_desde_la_cartera_siguiente(monkeypatch):
+    """Una quitada cuenta desde la cartera formada después; los puntos, solo si tenía peso."""
+    from datetime import UTC, datetime
+
+    from app.liga import rendimiento
+
+    d = [date(2026, 11, 2), date(2026, 11, 9), date(2026, 11, 10)]
+    hora = lambda dia: datetime(dia.year, dia.month, dia.day, 18, tzinfo=UTC)  # noqa: E731
+    versiones = [SimpleNamespace(excluidas=[], creada=hora(d[0])),
+                 SimpleNamespace(excluidas=["ZPB"], creada=hora(date(2026, 11, 4))),
+                 SimpleNamespace(excluidas=["ZPB", "ZPC"], creada=hora(date(2026, 11, 5))),
+                 SimpleNamespace(excluidas=["ZPB", "ZPC", "ZPD"], creada=hora(d[2]))]
+    db = SimpleNamespace(execute=lambda *_a, **_k: SimpleNamespace(all=lambda: versiones))
+    jornadas = [{"dia_base": d[0], "jornada_numero": 4}, {"dia_base": d[1], "jornada_numero": 5}]
+    by_round = [(d[0], d[1], True, [("ZPA", Decimal(50)), ("ZPB", Decimal(50))]),
+                (d[1], d[2], False, [("ZPA", Decimal(100))])]
+    serie = [{"dia": x.isoformat(), "estrategia": e}
+             for x, e in zip(d, (0.0, 2.0, 7.1), strict=True)]
+    monkeypatch.setattr(rendimiento, "_cierres", lambda tickers, desde: {
+        "ZPB": [Cierre(d[1], 100), Cierre(d[2], 90)], "ZPC": [Cierre(d[1], 10), Cierre(d[2], 11)]})
+
+    q = {f["ticker"]: f for f in rendimiento._quitadas(db, "e", "u", jornadas, by_round, serie)}
+    assert q["ZPB"]["jornada"] == 5 and q["ZPB"]["rentabilidad"] == pytest.approx(-10)
+    assert q["ZPB"]["estrategia"] == pytest.approx(5)
+    assert q["ZPB"]["puntos"] == pytest.approx(7.5)        # 50 % × (5 − (−10))
+    assert q["ZPC"]["rentabilidad"] == pytest.approx(10) and q["ZPC"]["puntos"] is None
+    assert q["ZPD"] == {"ticker": "ZPD", "jornada": None, "rentabilidad": None,
+                        "estrategia": None, "puntos": None}

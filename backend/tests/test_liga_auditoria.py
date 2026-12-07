@@ -21,6 +21,7 @@ RASTRO = {
     "actualizaciones": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
     "dispositivos": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
     "preferencias_avisos": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
+    "reglas_catalogo": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
     "notas_frescas": ("creado_en", "creado_por", None, None),
     "respuestas_frescas": ("creado_en", "creado_por", None, None),
     "intenciones_sin_regla": ("creado_en", "creado_por", None, None),  # solo_anadir
@@ -97,8 +98,9 @@ def test_toda_tabla_de_liga_entra_en_la_copia(cx) -> None:
     """Lo que no está en `copia.TABLAS` no se guarda en la copia de seguridad."""
     from app.liga.copia import TABLAS
 
-    # `permisos_rol` es configuración sembrada por la migración; las cachés de hoy se regeneran.
-    assert _tablas(cx) - {"permisos_rol", "notas_frescas", "respuestas_frescas"} == set(TABLAS)
+    # `permisos_rol` y `reglas_catalogo` los siembra la migración; las cachés de hoy se regeneran.
+    assert _tablas(cx) - {"permisos_rol", "reglas_catalogo", "notas_frescas",
+                          "respuestas_frescas"} == set(TABLAS)
 
 
 @pytest.mark.parametrize("tabla", sorted(RASTRO))

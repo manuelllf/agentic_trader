@@ -47,8 +47,9 @@ class EtagLiga:
             cabeceras_salida += [(b"etag", etag.encode("latin-1")),
                                  (b"cache-control", b"private, no-cache")]
             if pedida == etag:
-                await send({"type": "http.response.start", "status": 304,
-                            "headers": cabeceras_salida})
+                # Sin cuerpo no hay tamaño que anunciar: si se queda, uvicorn corta la conexión.
+                sin_tamano = [(k, v) for k, v in cabeceras_salida if k.lower() != b"content-length"]
+                await send({"type": "http.response.start", "status": 304, "headers": sin_tamano})
                 await send({"type": "http.response.body", "body": b""})
                 return
             await send({"type": "http.response.start", "status": 200, "headers": cabeceras_salida})

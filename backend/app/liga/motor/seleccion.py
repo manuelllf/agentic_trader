@@ -37,6 +37,7 @@ from app.liga.motor.catalogo import (
     ReglaPreparada,
     preparar,
     primer_fallo,
+    solo_listas_cerradas,
     validar_reglas,
 )
 from app.liga.motor.formato import a_decimal, redondear
@@ -213,7 +214,7 @@ def validar_receta(receta: Receta) -> list[Texto]:
     errores += _validar_excluidas(receta.excluidas)
     errores += _validar_pesos(receta.pesos)
     n = receta.n_empresas
-    if isinstance(n, bool) or n not in N_EMPRESAS:
+    if isinstance(n, bool) or (n not in N_EMPRESAS and not _cabe_la_lista(n, receta, errores)):
         errores.append(Texto("motor_val_n_empresas"))
     if receta.reparto not in REPARTOS:
         errores.append(Texto("motor_val_reparto"))
@@ -222,6 +223,14 @@ def validar_receta(receta: Receta) -> list[Texto]:
     if isinstance(m, bool) or not isinstance(m, int) or not 0 <= m <= MAX_POR_SECTOR:
         errores.append(Texto("motor_val_max_sector", maximo=MAX_POR_SECTOR))
     return errores
+
+
+def _cabe_la_lista(n: object, receta: Receta, errores: list[Texto]) -> bool:
+    """Fuera de 3, 5, 7 y 10 solo vale el tamaño justo de una lista cerrada, hasta 10."""
+    if errores or not isinstance(n, int):
+        return False
+    tamano = solo_listas_cerradas(receta.reglas)
+    return tamano is not None and n == min(tamano, max(N_EMPRESAS))
 
 
 def _validar_excluidas(excluidas: object) -> list[Texto]:

@@ -9,8 +9,8 @@ from statistics import median
 
 from sqlalchemy import text
 
-from app.liga import estrategias
-from app.liga.motor.catalogo import CATALOGO, preparar
+from app.liga import catalogo_bd, estrategias
+from app.liga.motor.catalogo import CATALOGO, preparar, regla_de, reglas_de_datos
 from app.liga.motor.estilos import ESTILOS
 from app.liga.motor.formato import a_decimal
 from app.liga.motor.mensajes import presentar
@@ -60,6 +60,11 @@ def valor_regla(empresa, clave):
         if precio is None or precio <= 0 or maximo is None or maximo <= 0:
             return None
         return 100 * (1 - precio / maximo)
+    regla = regla_de(clave)
+    if regla is not None and regla.de_datos:
+        if regla.campo:
+            return numero(getattr(empresa, regla.campo))
+        return 1.0 if not regla.industrias or empresa.industria else None
     campo = "industria" if clave in ("sin_bancos", "sin_tabaco", "solo_chips") else "sector"
     return 1.0 if getattr(empresa, campo) else None
 
@@ -135,18 +140,28 @@ def perfil_y_avisos(empresas, resultado, receta, pasan):
 def por_regla(empresas, receta, locale):
     reglas = preparar(receta.reglas)
     vectores = [[r.evaluar(e) is None for e in empresas] for r in reglas]
-    fallos = [sum(not v[i] for v in vectores) for i in range(len(empresas))]
     return [{"clave": r.regla.clave, "sola": sum(vector),
-             "sin_ella": sum(fallos[i] - (not vector[i]) == 0 for i in range(len(empresas))),
+             "sin_ella": _pasan_sin(k, reglas, vectores, len(empresas)),
              "detalle": presentar(r.regla.detalle(r.params), locale)}
-            for r, vector in zip(reglas, vectores, strict=True)]
+            for k, (r, vector) in enumerate(zip(reglas, vectores, strict=True))]
 
 
-def calcular_mercado(contexto, notas_del):
+def _pasan_sin(quitada, reglas, vectores, n):
+    """Cuántas pasarían sin esa regla. De las que suman basta con cumplir una."""
+    quedan = [(r.regla.suma, v) for k, (r, v) in enumerate(zip(reglas, vectores, strict=True))
+              if k != quitada]
+    exigidas = [v for suma, v in quedan if not suma]
+    suman = [v for suma, v in quedan if suma]
+    return sum(all(v[i] for v in exigidas) and (not suman or any(v[i] for v in suman))
+               for i in range(n))
+
+
+def calcular_mercado(contexto, notas_del, ampliado=False):
     empresas = [e for e in contexto.empresas if numero(e.precio) is not None]
     n = len(empresas)
     reglas = {}
-    for clave, regla in CATALOGO.items():
+    de_datos = {k: r for k, r in reglas_de_datos().items() if r.ofrecida} if ampliado else {}
+    for clave, regla in {**CATALOGO, **de_datos}.items():
         valores = [v for e in empresas if (v := valor_regla(e, clave)) is not None]
         parametros = [p for p in regla.parametros if p.tipo in ("numero", "lista")]
         if parametros:
@@ -174,9 +189,14 @@ def calcular_mercado(contexto, notas_del):
             "sectores": dict(Counter(e.sector for e in empresas if e.sector))}
 
 
-def mercado():
+def mercado(ampliado=False):
     contexto = estrategias.contexto_de_referencia()
-    clave = (contexto.foto_id, contexto.scan_run_id)
+    ofrecidas = frozenset()
+    if ampliado:
+        catalogo_bd.refrescar()
+        ofrecidas = frozenset(k for k, r in reglas_de_datos().items() if r.ofrecida)
+    # Una regla recién activada tiene que traer ya sus cifras: por eso van en la clave.
+    clave = (contexto.foto_id, contexto.scan_run_id, ampliado, ofrecidas)
     with _candado:
         ahora = time.monotonic()
         if clave in _cache and ahora - _cache[clave][0] < 600:
@@ -188,7 +208,7 @@ def mercado():
             notas_del = fecha.isoformat() if fecha else None
         finally:
             db.close()
-        salida = calcular_mercado(contexto, notas_del)
+        salida = calcular_mercado(contexto, notas_del, ampliado)
         caducadas = [k for k, (inicio, _) in _cache.items() if ahora - inicio >= 600]
         for k in caducadas:
             del _cache[k]

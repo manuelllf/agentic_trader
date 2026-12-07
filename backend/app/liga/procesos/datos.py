@@ -7,13 +7,14 @@ import hashlib
 import json
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.liga import catalogo_bd
 from app.liga.models import Posicion, Receta, RespuestaIA
 from app.liga.motor.catalogo import EmpresaFoto
 from app.liga.motor.seleccion import NotasJev, Respuesta
@@ -46,7 +47,9 @@ def _texto(valor: str | None) -> str | None:
 
 def cargar_empresas(db: Session, foto_id: int,
                     tickers: Iterable[str] | None = None) -> list[EmpresaFoto]:
-    """Las empresas de una foto, una por ticker (si se capturó dos veces, la última)."""
+    """Las empresas de una foto, una por ticker (si se capturó dos veces, la última). Quien las
+    pide va a evaluarlas: de paso se ponen al día las reglas que viven en la BD."""
+    catalogo_bd.refrescar(db)
     filtro_tickers = "and s.ticker = any(:tickers)" if tickers is not None else ""
     params: dict[str, object] = {"f": foto_id}
     if tickers is not None:
@@ -65,9 +68,16 @@ def cargar_empresas(db: Session, foto_id: int,
     return [EmpresaFoto(ticker=f.ticker, nombre=_texto(f.name), sector=_texto(f.sector),
                         industria=_texto(f.industry), market_cap_usd=f.market_cap_usd,
                         precio=f.price, max_52s=f.high_52w, per=f.pe_trailing,
+                        caida_maximo_pct=_caida(f.price, f.high_52w),
                         **_metricas_catalogo(f.metricas, f.price),
                         **_derivadas(f.metricas, f.price, f.market_cap_usd))
             for f in filas]
+
+
+def _caida(precio: float | None, maximo: float | None) -> float | None:
+    if not precio or not maximo or precio <= 0 or maximo <= 0:
+        return None
+    return max(0.0, (1 - float(precio) / float(maximo)) * 100)
 
 
 def _metricas_catalogo(metricas: dict | str | None, precio: float | None) -> dict[str, float]:
@@ -114,7 +124,33 @@ def _derivadas(metricas: dict | str | None, precio: float | None,
                            ("shortPercentOfFloat", "cortos_pct")):
         valor = numero(datos.get(clave))
         derivadas[destino] = valor * 100 if valor is not None else None
-    return derivadas
+    return derivadas | _de_las_reglas_nuevas(datos, precio, cap, numero)
+
+
+def _de_las_reglas_nuevas(datos: dict, precio: float | None, cap: float | None,
+                          numero: Callable[[object], float | None]) -> dict[str, float | None]:
+    """Lo que usan las reglas de `liga.reglas_catalogo`. Las ventas ya vienen en dólares; el
+    precio sobre ventas de la fuente mezcla monedas en las extranjeras, así que se calcula aquí."""
+    ventas = numero(datos.get("totalRevenue"))
+    beneficio_futuro = numero(datos.get("forwardEps"))
+    peg = numero(datos.get("pegRatio"))
+    salida = {
+        "ventas_musd": ventas / 1e6 if ventas is not None else None,
+        "precio_ventas": cap / ventas if cap and cap > 0 and ventas and ventas > 0 else None,
+        "per_futuro": (precio / beneficio_futuro
+                       if precio and precio > 0 and beneficio_futuro and beneficio_futuro > 0
+                       else None),
+        "peg": peg if peg is not None and peg > 0 else None,
+        "dividendo_5a_pct": numero(datos.get("fiveYearAvgDividendYield")),
+        "beneficio_neto": numero(datos.get("netIncomeToCommon")),
+    }
+    for clave, destino in (("earningsGrowth", "crecimiento_beneficio_pct"),
+                           ("heldPercentInstitutions", "fondos_pct"),
+                           ("grossMargins", "margen_bruto_pct"),
+                           ("52WeekChange", "subida_52s_pct")):
+        valor = numero(datos.get(clave))
+        salida[destino] = valor * 100 if valor is not None else None
+    return salida
 
 
 def cargar_notas(db: Session, scan_run_id: int) -> dict[str, NotasJev]:

@@ -1,4 +1,4 @@
--- migraciones-liga: 074
+-- migraciones-liga: 076
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -844,6 +844,21 @@ $$;
 
 
 --
+-- Name: estrategia_para_liga(uuid, uuid); Type: FUNCTION; Schema: liga; Owner: -
+--
+
+CREATE FUNCTION liga.estrategia_para_liga(p_usuario uuid, p_estrategia uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select exists (
+    select 1 from liga.estrategias e
+    where e.id = p_estrategia and e.dueno_id = p_usuario and e.tipo = 'usuario'
+      and not e.oculta and e.estado in ('apuntada', 'jugando'));
+$$;
+
+
+--
 -- Name: estrategias_candado(); Type: FUNCTION; Schema: liga; Owner: -
 --
 
@@ -1001,6 +1016,28 @@ begin
   order by v.inicio, v.id;
 end;
 $$;
+
+
+--
+-- Name: fijar_estrategia_liga(uuid, uuid); Type: FUNCTION; Schema: liga; Owner: -
+--
+
+CREATE FUNCTION liga.fijar_estrategia_liga(p_liga uuid, p_estrategia uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  uid uuid := (select auth.uid());
+begin
+  if uid is null or not liga.estrategia_para_liga(uid, p_estrategia) then
+    raise exception 'Elige una estrategia tuya apuntada a la liga' using errcode = 'P0001';
+  end if;
+  update liga.miembros_liga set estrategia_id = p_estrategia
+    where liga_id = p_liga and usuario_id = uid and estrategia_id is null;
+  if not found then
+    raise exception 'Ya compites con una estrategia en esta liga' using errcode = '23505';
+  end if;
+end $$;
 
 
 --
@@ -1408,6 +1445,43 @@ begin
     raise exception 'La liga está completa (% de %)', n, l.cupo using errcode = '23514';
   end if;
   insert into liga.miembros_liga (liga_id, usuario_id) values (l.id, uid);
+  return l.id;
+end $$;
+
+
+--
+-- Name: unirse_liga(text, uuid); Type: FUNCTION; Schema: liga; Owner: -
+--
+
+CREATE FUNCTION liga.unirse_liga(p_codigo text, p_estrategia uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  uid uuid := (select auth.uid());
+  l liga.ligas_privadas;
+  n integer;
+begin
+  if uid is null or not liga.authorize('liga.jugar') then
+    raise exception 'Necesitas una cuenta activa' using errcode = '42501';
+  end if;
+  if not liga.estrategia_para_liga(uid, p_estrategia) then
+    raise exception 'Elige una estrategia tuya apuntada a la liga' using errcode = 'P0001';
+  end if;
+  select * into l from liga.ligas_privadas
+    where codigo = upper(btrim(p_codigo)) and not oculta for update;
+  if not found then
+    raise exception 'Ese código no es de ninguna liga' using errcode = 'P0002';
+  end if;
+  -- Quien ya estaba conserva la suya: la estrategia de una liga no se cambia.
+  if exists (select 1 from liga.miembros_liga where liga_id = l.id and usuario_id = uid) then
+    return l.id;
+  end if;
+  select count(*) into n from liga.miembros_liga where liga_id = l.id;
+  if n >= l.cupo then
+    raise exception 'La liga está completa (% de %)', n, l.cupo using errcode = '23514';
+  end if;
+  insert into liga.miembros_liga (liga_id, usuario_id, estrategia_id) values (l.id, uid, p_estrategia);
   return l.id;
 end $$;
 
@@ -3144,7 +3218,8 @@ CREATE TABLE liga.miembros_liga (
     liga_id uuid NOT NULL,
     usuario_id uuid NOT NULL,
     unido timestamp with time zone DEFAULT now() NOT NULL,
-    creado_por uuid DEFAULT auth.uid()
+    creado_por uuid DEFAULT auth.uid(),
+    estrategia_id uuid
 );
 
 
@@ -3502,7 +3577,7 @@ CREATE TABLE liga.recetas (
     CONSTRAINT recetas_catalogo_version_check CHECK ((catalogo_version > 0)),
     CONSTRAINT recetas_idea_check CHECK ((length(idea) <= 400)),
     CONSTRAINT recetas_max_por_sector_check CHECK (((max_por_sector >= 0) AND (max_por_sector <= 10))),
-    CONSTRAINT recetas_n_empresas_check CHECK ((n_empresas = ANY (ARRAY[3, 5, 7, 10]))),
+    CONSTRAINT recetas_n_empresas_check CHECK (((n_empresas >= 1) AND (n_empresas <= 10))),
     CONSTRAINT recetas_peso_deuda_check CHECK (((peso_deuda >= 0) AND (peso_deuda <= 50) AND (((peso_deuda)::integer % 5) = 0))),
     CONSTRAINT recetas_peso_negocio_check CHECK (((peso_negocio >= 0) AND (peso_negocio <= 50) AND (((peso_negocio)::integer % 5) = 0))),
     CONSTRAINT recetas_peso_precio_check CHECK (((peso_precio >= 0) AND (peso_precio <= 50) AND (((peso_precio)::integer % 5) = 0))),
@@ -3525,6 +3600,39 @@ ALTER TABLE liga.recetas ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     NO MINVALUE
     NO MAXVALUE
     CACHE 1
+);
+
+
+--
+-- Name: reglas_catalogo; Type: TABLE; Schema: liga; Owner: -
+--
+
+CREATE TABLE liga.reglas_catalogo (
+    clave text NOT NULL,
+    tipo text NOT NULL,
+    grupo text NOT NULL,
+    titulo_es text NOT NULL,
+    titulo_en text NOT NULL,
+    frase_es text NOT NULL,
+    frase_en text NOT NULL,
+    frase_parcial_es text,
+    frase_parcial_en text,
+    ayuda_es text NOT NULL,
+    ayuda_en text NOT NULL,
+    definicion jsonb NOT NULL,
+    pistas text DEFAULT ''::text NOT NULL,
+    activa boolean DEFAULT true NOT NULL,
+    orden integer DEFAULT 0 NOT NULL,
+    creado_en timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid DEFAULT auth.uid(),
+    actualizado_en timestamp with time zone,
+    actualizado_por uuid,
+    CONSTRAINT reglas_catalogo_clave_check CHECK ((clave ~ '^[a-z][a-z0-9_]{1,39}$'::text)),
+    CONSTRAINT reglas_catalogo_definicion_check CHECK ((jsonb_typeof(definicion) = 'object'::text)),
+    CONSTRAINT reglas_catalogo_grupo_check CHECK ((grupo = ANY (ARRAY['empresas'::text, 'temas'::text, 'excluir'::text, 'tamano'::text, 'precio'::text, 'dividendo'::text, 'crecimiento'::text, 'rentabilidad'::text, 'deuda'::text, 'riesgo'::text, 'propiedad'::text]))),
+    CONSTRAINT reglas_catalogo_tipo_check CHECK ((tipo = ANY (ARRAY['numero'::text, 'positivo'::text, 'industria'::text, 'sin_industria'::text, 'lista'::text, 'empresas'::text, 'sin_empresas'::text]))),
+    CONSTRAINT reglas_catalogo_titulo_en_check CHECK (((length(titulo_en) >= 1) AND (length(titulo_en) <= 80))),
+    CONSTRAINT reglas_catalogo_titulo_es_check CHECK (((length(titulo_es) >= 1) AND (length(titulo_es) <= 80)))
 );
 
 
@@ -6449,6 +6557,14 @@ ALTER TABLE ONLY liga.recetas
 
 
 --
+-- Name: reglas_catalogo reglas_catalogo_pkey; Type: CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.reglas_catalogo
+    ADD CONSTRAINT reglas_catalogo_pkey PRIMARY KEY (clave);
+
+
+--
 -- Name: reportes reportes_pkey; Type: CONSTRAINT; Schema: liga; Owner: -
 --
 
@@ -7807,6 +7923,13 @@ CREATE INDEX ix_ligas_privadas_dueno ON liga.ligas_privadas USING btree (dueno_i
 
 
 --
+-- Name: ix_miembros_liga_estrategia; Type: INDEX; Schema: liga; Owner: -
+--
+
+CREATE INDEX ix_miembros_liga_estrategia ON liga.miembros_liga USING btree (estrategia_id) WHERE (estrategia_id IS NOT NULL);
+
+
+--
 -- Name: ix_miembros_liga_usuario; Type: INDEX; Schema: liga; Owner: -
 --
 
@@ -8668,6 +8791,13 @@ CREATE TRIGGER traza BEFORE UPDATE ON liga.pruebas FOR EACH ROW EXECUTE FUNCTION
 
 
 --
+-- Name: reglas_catalogo traza; Type: TRIGGER; Schema: liga; Owner: -
+--
+
+CREATE TRIGGER traza BEFORE UPDATE ON liga.reglas_catalogo FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
+
+
+--
 -- Name: suscripciones_push traza; Type: TRIGGER; Schema: liga; Owner: -
 --
 
@@ -9523,6 +9653,14 @@ ALTER TABLE ONLY liga.ligas_privadas
 
 
 --
+-- Name: miembros_liga miembros_liga_estrategia_id_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.miembros_liga
+    ADD CONSTRAINT miembros_liga_estrategia_id_fkey FOREIGN KEY (estrategia_id) REFERENCES liga.estrategias(id) ON DELETE SET NULL;
+
+
+--
 -- Name: miembros_liga miembros_liga_liga_id_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
 --
 
@@ -9704,6 +9842,22 @@ ALTER TABLE ONLY liga.pruebas
 
 ALTER TABLE ONLY liga.recetas
     ADD CONSTRAINT recetas_estrategia_id_fkey FOREIGN KEY (estrategia_id) REFERENCES liga.estrategias(id) ON DELETE CASCADE;
+
+
+--
+-- Name: reglas_catalogo reglas_catalogo_actualizado_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.reglas_catalogo
+    ADD CONSTRAINT reglas_catalogo_actualizado_por_fkey FOREIGN KEY (actualizado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: reglas_catalogo reglas_catalogo_creado_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.reglas_catalogo
+    ADD CONSTRAINT reglas_catalogo_creado_por_fkey FOREIGN KEY (creado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 
 --
@@ -10308,6 +10462,13 @@ CREATE POLICY admin ON liga.posiciones TO authenticated USING (( SELECT liga.es_
 --
 
 CREATE POLICY admin ON liga.recetas TO authenticated USING (( SELECT liga.es_admin() AS es_admin)) WITH CHECK (( SELECT liga.es_admin() AS es_admin));
+
+
+--
+-- Name: reglas_catalogo admin; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY admin ON liga.reglas_catalogo FOR SELECT TO authenticated USING (( SELECT liga.es_admin() AS es_admin));
 
 
 --
@@ -11131,6 +11292,12 @@ CREATE POLICY publicadas ON liga.recetas FOR SELECT TO authenticated USING ((EXI
 --
 
 ALTER TABLE liga.recetas ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: reglas_catalogo; Type: ROW SECURITY; Schema: liga; Owner: -
+--
+
+ALTER TABLE liga.reglas_catalogo ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: reportes; Type: ROW SECURITY; Schema: liga; Owner: -
@@ -12082,6 +12249,13 @@ GRANT ALL ON FUNCTION liga.es_pro() TO authenticated;
 
 
 --
+-- Name: FUNCTION estrategia_para_liga(p_usuario uuid, p_estrategia uuid); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.estrategia_para_liga(p_usuario uuid, p_estrategia uuid) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION estrategias_candado(); Type: ACL; Schema: liga; Owner: -
 --
 
@@ -12108,6 +12282,14 @@ REVOKE ALL ON FUNCTION liga.estrategias_revisadas_guarda() FROM PUBLIC;
 
 REVOKE ALL ON FUNCTION liga.exportar_visitas() FROM PUBLIC;
 GRANT ALL ON FUNCTION liga.exportar_visitas() TO authenticated;
+
+
+--
+-- Name: FUNCTION fijar_estrategia_liga(p_liga uuid, p_estrategia uuid); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.fijar_estrategia_liga(p_liga uuid, p_estrategia uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION liga.fijar_estrategia_liga(p_liga uuid, p_estrategia uuid) TO authenticated;
 
 
 --
@@ -12250,6 +12432,14 @@ REVOKE ALL ON FUNCTION liga.tope_dispositivos() FROM PUBLIC;
 
 REVOKE ALL ON FUNCTION liga.unirse_liga(p_codigo text) FROM PUBLIC;
 GRANT ALL ON FUNCTION liga.unirse_liga(p_codigo text) TO authenticated;
+
+
+--
+-- Name: FUNCTION unirse_liga(p_codigo text, p_estrategia uuid); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.unirse_liga(p_codigo text, p_estrategia uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION liga.unirse_liga(p_codigo text, p_estrategia uuid) TO authenticated;
 
 
 --
@@ -13292,6 +13482,13 @@ GRANT INSERT(reparto) ON TABLE liga.recetas TO authenticated;
 --
 
 GRANT INSERT(max_por_sector) ON TABLE liga.recetas TO authenticated;
+
+
+--
+-- Name: TABLE reglas_catalogo; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT SELECT ON TABLE liga.reglas_catalogo TO authenticated;
 
 
 --

@@ -10,6 +10,7 @@ Es código versionado: si una regla cambia de significado, sube `CATALOGO_VERSIO
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -74,7 +75,7 @@ class EmpresaFoto:
     capitalización; `deuda_pn_pct`, `payout_pct`, `directivos_pct` y `cortos_pct` en %;
     `vs_sp_52s` en puntos porcentuales; `volumen_usd_dia` en millones de dólares al día;
     `beta` sin unidad; `max_52s`, el máximo del último año. `sector` e `industria`, los de
-    Yahoo en inglés."""
+    Yahoo en inglés. Lo que acaba en `_pct` va en %; `ventas_musd`, en millones de dólares."""
 
     ticker: str
     nombre: str | None = None
@@ -104,6 +105,17 @@ class EmpresaFoto:
     volumen_usd_dia: float | None = None
     directivos_pct: float | None = None
     cortos_pct: float | None = None
+    crecimiento_beneficio_pct: float | None = None
+    fondos_pct: float | None = None
+    margen_bruto_pct: float | None = None
+    caida_maximo_pct: float | None = None
+    subida_52s_pct: float | None = None
+    ventas_musd: float | None = None
+    precio_ventas: float | None = None
+    per_futuro: float | None = None
+    peg: float | None = None
+    dividendo_5a_pct: float | None = None
+    beneficio_neto: float | None = None
 
 
 @dataclass(frozen=True)
@@ -131,6 +143,20 @@ class ReglaCatalogo:
     parametros: tuple[Parametro, ...] = ()
     grupo: str = ""
     ofrecida: bool = True
+    # Las que suman (temas, listas, sectores) se cumplen entre todas: basta con una.
+    suma: bool = False
+    # Lo de abajo solo lo llevan las reglas que viven en la BD (`reglas_datos`).
+    titulo_en: str | None = None
+    campo: str | None = None
+    unidad: str = ""
+    tope: bool = False
+    empresas: tuple[str, ...] = ()
+    industrias: tuple[str, ...] = ()
+    pistas: str = ""
+    de_datos: bool = False
+    frases: tuple[str, str] | None = None
+    frases_parcial: tuple[str, str] | None = None
+    ayudas: tuple[str, str] | None = None
 
     def params_por_defecto(self) -> dict[str, Any]:
         return {p.nombre: p.defecto for p in self.parametros if p.defecto is not None}
@@ -170,10 +196,13 @@ def sector_es(sector: str) -> str:
 # --- Evaluación: None si pasa; si no, el motivo -------------------------------------------------
 
 
-def _texto(valor: str | None) -> str | None:
+def texto_limpio(valor: str | None) -> str | None:
     if not isinstance(valor, str):
         return None
     return valor.strip() or None
+
+
+_texto = texto_limpio
 
 
 def _capitalizacion(e: EmpresaFoto) -> Decimal | None:
@@ -473,10 +502,10 @@ CATALOGO: dict[str, ReglaCatalogo] = {r.clave: r for r in (
     ReglaCatalogo("sin_tabaco", "Sin tabaco", lambda p: Texto("motor_det_sin_tabaco"),
                   _sin_tabaco, grupo="sectores"),
     ReglaCatalogo("solo_chips", "Solo chips", lambda p: Texto("motor_det_chips"),
-                  _solo_chips, grupo="sectores"),
+                  _solo_chips, grupo="sectores", suma=True),
     ReglaCatalogo("solo_sectores", "Solo estos sectores",
                   lambda p: Texto("motor_det_sectores", lista=ListaSectores(tuple(p["sectores"]))),
-                  _solo_sectores, (_SECTORES,), grupo="sectores"),
+                  _solo_sectores, (_SECTORES,), grupo="sectores", suma=True),
     ReglaCatalogo("sin_sectores", "Sin estos sectores",
                   lambda p: Texto("motor_det_sectores", lista=ListaSectores(tuple(p["sectores"]))),
                   _sin_sectores, (_SECTORES,), grupo="sectores"),
@@ -561,6 +590,37 @@ CATALOGO: dict[str, ReglaCatalogo] = {r.clave: r for r in (
                   grupo="tamano"),
 )}
 
+# Las reglas que son datos llegan de fuera (`catalogo_bd`): el motor no abre la BD.
+_DE_DATOS: dict[str, ReglaCatalogo] = {}
+_cargador: Callable[[], None] | None = None
+
+
+def registrar_de_datos(reglas: Mapping[str, ReglaCatalogo]) -> None:
+    global _DE_DATOS
+    _DE_DATOS = {k: r for k, r in reglas.items() if k not in CATALOGO}
+
+
+def usar_cargador(cargador: Callable[[], None] | None) -> None:
+    """Quién trae las reglas de datos cuando aparece una clave que aún no se conoce."""
+    global _cargador
+    _cargador = cargador
+
+
+def regla_de(clave: object) -> ReglaCatalogo | None:
+    """La regla de esa clave, sea del código o de la BD."""
+    if not isinstance(clave, str):
+        return None
+    regla = CATALOGO.get(clave) or _DE_DATOS.get(clave)
+    if regla is None and _cargador is not None:
+        _cargador()
+        regla = _DE_DATOS.get(clave)
+    return regla
+
+
+def reglas_de_datos() -> dict[str, ReglaCatalogo]:
+    return dict(_DE_DATOS)
+
+
 # Rangos de tamaño que no se solapan: juntas no dejan pasar a nadie.
 _INCOMPATIBLES = (("grandes", "pequenas"), ("medianas", "pequenas"))
 
@@ -583,7 +643,7 @@ def validar_reglas(reglas: object) -> list[Texto]:
         if sobran:
             errores.append(Texto("motor_val_campos_sobran", i=i, campos=Lista(tuple(sobran))))
         clave = regla["clave"]
-        entrada = CATALOGO.get(clave)
+        entrada = regla_de(clave)
         if entrada is None:
             errores.append(Texto("motor_val_regla_desconocida", clave=clave))
             continue
@@ -613,6 +673,8 @@ def _validar_params(entrada: ReglaCatalogo, params: Mapping[str, Any]) -> list[T
                                      ajuste=p.nombre))
         elif p.tipo == "sectores":
             errores += _validar_sectores(entrada, params[p.nombre])
+        elif p.tipo == "empresas":
+            errores += _validar_empresas(entrada, params[p.nombre])
         elif p.tipo == "lista":
             valor = params[p.nombre]
             if (isinstance(valor, bool) or not isinstance(valor, int | float | Decimal)
@@ -659,11 +721,30 @@ def _validar_sectores(entrada: ReglaCatalogo, valor: Any) -> list[Texto]:
     return errores
 
 
+_TICKER = re.compile(r"[A-Z0-9][A-Z0-9.\-]{0,15}")
+MAX_EMPRESAS_REGLA = 50
+
+
+def _validar_empresas(entrada: ReglaCatalogo, valor: Any) -> list[Texto]:
+    regla = Regla(entrada.clave)
+    if not isinstance(valor, list | tuple) or not valor:
+        return [Texto("motor_val_empresas_minimo", regla=regla)]
+    if len(valor) > MAX_EMPRESAS_REGLA:
+        return [Texto("motor_val_empresas_maximo", regla=regla, maximo=MAX_EMPRESAS_REGLA)]
+    if any(not isinstance(t, str) or not _TICKER.fullmatch(t) for t in valor):
+        return [Texto("motor_val_empresa_invalida", regla=regla)]
+    if len(set(valor)) != len(valor):
+        return [Texto("motor_val_empresa_repetida", regla=regla)]
+    return []
+
+
 def _contradicciones(validas: Mapping[str, Mapping[str, Any]]) -> list[Texto]:
     errores = [Texto("motor_val_incompatibles", a=Regla(a), b=Regla(b))
                for a, b in _INCOMPATIBLES if a in validas and b in validas]
     permitidos = set(SECTORES_ES)
-    if "solo_sectores" in validas:
+    # Con más de una regla que suma, ninguna cierra la puerta por sí sola.
+    suman = [k for k in validas if (r := regla_de(k)) is not None and r.suma]
+    if "solo_sectores" in validas and len(suman) == 1:
         permitidos &= set(validas["solo_sectores"]["sectores"])
     if "sin_sectores" in validas:
         permitidos -= set(validas["sin_sectores"]["sectores"])
@@ -671,7 +752,7 @@ def _contradicciones(validas: Mapping[str, Mapping[str, Any]]) -> list[Texto]:
         permitidos.discard("Energy")
     if not permitidos:
         errores.append(Texto("motor_val_sin_sectores"))
-    elif "solo_chips" in validas and "Technology" not in permitidos:
+    elif suman == ["solo_chips"] and "Technology" not in permitidos:
         errores.append(Texto("motor_val_chips", regla=Regla("solo_chips"),
                              sector=Sector("Technology")))
     return errores
@@ -688,18 +769,47 @@ def preparar(reglas: list[dict[str, Any]]) -> tuple[ReglaPreparada, ...]:
     preparadas = []
     for regla in reglas:
         params = {k: tuple(v) if isinstance(v, list) else v
-                  for k, v in CATALOGO[regla["clave"]]._con_defectos(
+                  for k, v in regla_de(regla["clave"])._con_defectos(
                       regla.get("params") or {}).items()}
-        preparadas.append(ReglaPreparada(CATALOGO[regla["clave"]], params))
+        preparadas.append(ReglaPreparada(regla_de(regla["clave"]), params))
     return tuple(preparadas)
 
 
 def primer_fallo(empresa: EmpresaFoto, preparadas: tuple[ReglaPreparada, ...]) -> str | None:
+    """El motivo de la primera regla que no cumple. Las que suman cuentan como una sola, en el
+    sitio de la primera: basta con cumplir una de ellas."""
+    suman = [r for r in preparadas if r.regla.suma]
+    vistas = False
     for regla in preparadas:
-        motivo = regla.evaluar(empresa)
+        if not regla.regla.suma:
+            motivo = regla.evaluar(empresa)
+        elif vistas:
+            continue
+        else:
+            vistas = True
+            motivo = _fallo_de_las_que_suman(empresa, suman)
         if motivo is not None:
             return motivo
     return None
+
+
+def _fallo_de_las_que_suman(empresa: EmpresaFoto, suman: list[ReglaPreparada]) -> Texto | None:
+    motivos = []
+    for regla in suman:
+        motivo = regla.evaluar(empresa)
+        if motivo is None:
+            return None
+        motivos.append(motivo)
+    return motivos[0] if len(motivos) == 1 else Texto("motor_fuera_de_todas")
+
+
+def solo_listas_cerradas(reglas: list[dict[str, Any]]) -> int | None:
+    """Cuántas empresas hay como mucho si todo lo que suma son empresas con nombre; si no, None."""
+    suman = [r for r in reglas if (d := regla_de(r.get("clave"))) is not None and d.suma]
+    listas = [(r.get("params") or {}).get("empresas") for r in suman]
+    if not suman or any(not isinstance(x, list | tuple) for x in listas):
+        return None
+    return len({t for x in listas for t in x})
 
 
 def fallo(empresa: EmpresaFoto, reglas: list[dict[str, Any]]) -> str | None:

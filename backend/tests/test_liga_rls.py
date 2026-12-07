@@ -841,7 +841,8 @@ def test_funciones_security_definer_solo_para_quien_toca(cx):
         ("authorize", "authenticated"), ("es_pro", "authenticated"),
         ("designar_premio", "authenticated"), ("puede_crear_liga", "authenticated"),
         ("puede_ver_posiciones", "authenticated"), ("es_miembro", "authenticated"),
-        ("unirse_liga", "authenticated"), ("registrar_visita", "authenticated"),
+        ("unirse_liga", "authenticated"), ("fijar_estrategia_liga", "authenticated"),
+            ("registrar_visita", "authenticated"),
         ("exportar_visitas", "authenticated"),
         ("aceptar_terminos", "authenticated"), ("cuenta_pendiente", "authenticated"),
         ("ligas_incluidas", "authenticated"), ("email_de_usuario", "authenticated"),
@@ -877,6 +878,7 @@ def test_intenciones_solo_admin_lee_y_sistema_escribe(cx):
     ("notas_frescas", {("admin", "SELECT")}),
     ("omega_alertas", {("admin", "SELECT")}),
     ("respuestas_frescas", {("admin", "SELECT")}),
+    ("reglas_catalogo", {("admin", "SELECT")}),
 ])
 def test_politicas_datos_de_hoy(cx, tabla, politicas):
     _sistema(cx)

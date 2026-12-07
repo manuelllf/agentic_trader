@@ -17,8 +17,8 @@ from app.liga.procesos.comun import auditar, fabrica_sistema
 # Orden FK-safe: cada tabla solo depende de las anteriores de esta lista (o de `auth.users`,
 # fuera del volcado — la restauración necesita usuarios ya creados). Ampliar aquí si una
 # migración nueva añade una tabla; el orden de creación real está en `sql/liga/00N_*.sql`.
-# Sin `permisos_rol`: es configuración sembrada por la propia migración (`liga_001`), no datos —
-# volcarla la duplicaría al restaurar sobre un esquema recién migrado (su PK ya estaría puesta).
+# Sin `permisos_rol` ni `reglas_catalogo`: los siembra su migración (`liga_001`, `liga_075`) —
+# volcarlos los duplicaría al restaurar sobre un esquema recién migrado (su PK ya estaría puesta).
 TABLAS = (
     "perfiles", "perfiles_privados", "roles_usuario", "planes_usuario", "pases_liga",
     "consentimientos", "temporadas", "jornadas", "estrategias", "recetas", "inscripciones",
@@ -33,7 +33,7 @@ TABLAS = (
 
 # El número más alto de `sql/liga/NNN_*.sql` aplicado (plan §6.3): se guarda en el manifiesto
 # para saber, al restaurar, qué migraciones hacen falta antes de cargar los datos.
-VERSION_ESQUEMA = 74
+VERSION_ESQUEMA = 75
 
 TABLAS_BLOG = ("articulos", "articulo_textos", "suscriptores", "envios", "entregas")
 

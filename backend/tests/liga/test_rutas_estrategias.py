@@ -13,6 +13,7 @@ from decimal import Decimal
 
 import pytest
 
+from app.liga import rendimiento
 from app.liga.motor.catalogo import regla_por_defecto
 
 URL = os.environ.get("LIGA_TEST_DATABASE_URL")
@@ -425,7 +426,7 @@ def test_prueba_por_que_y_buscador(api) -> None:  # noqa: ANN001
     assert r.status_code == 200
     tickers = {f["ticker"] for f in r.json()}
     assert tickers == {t for t, *_ in _EMPRESAS}
-    assert set(r.json()[0]) == {"ticker", "nombre", "sector"}
+    assert set(r.json()[0]) == {"ticker", "nombre", "sector", "corto"}
 
 
 # ---- ficha: qué ve cada uno ----------------------------------------------------------------------
@@ -485,7 +486,8 @@ def test_ventana_de_cambios_por_la_api(api) -> None:  # noqa: ANN001
         assert posiciones() == {"ZPB", "ZPC", "ZPD", "ZPE"}
         [v] = cliente.get("/liga/estrategias/ventana", headers=cab(uid)).json()
         assert v["quitadas_formacion"] == []           # la de la formación sigue sin quitadas
-        assert v["quitadas"] == [{"ticker": "ZPA", "nombre": "Empresa ZPA"}]
+        assert v["quitadas"] == [{"ticker": "ZPA", "nombre": "Empresa ZPA",
+                                  "corto": "Empresa ZPA"}]
         assert {e["ticker"] for e in v["cartera"]} == {"ZPB", "ZPC", "ZPD", "ZPE"}
 
         r = cliente.post(f"/liga/estrategias/{eid}/formacion/volver", headers=cab(uid))
@@ -557,7 +559,9 @@ def test_ficha_segun_quien_mira(api) -> None:  # noqa: ANN001
     propia = cliente.get(f"/liga/fichas/{eid}", headers=cab(duena)).json()
     assert propia["es_dueno"] is True
     assert propia["receta"]["id"] == receta["id"]
-    assert propia["posiciones"] == [{"ticker": "ZPA", "peso": "50.0000", "entrada_dia": None}]
+    posicion = {"ticker": "ZPA", "peso": "50.0000", "entrada_dia": None}
+    assert [{k: p[k] for k in posicion} for p in propia["posiciones"]] == [posicion]
+    assert propia["posiciones"][0]["nombre"]
 
     libre = usuario()
     ajena = cliente.get(f"/liga/fichas/{eid}", headers=cab(libre)).json()
@@ -574,13 +578,39 @@ def test_ficha_segun_quien_mira(api) -> None:  # noqa: ANN001
     pro = usuario(pro=True)
     con_pro = cliente.get(f"/liga/fichas/{eid}", headers=cab(pro)).json()
     assert con_pro["receta"]["id"] == receta["id"]
-    assert con_pro["posiciones"] == [{"ticker": "ZPA", "peso": "50.0000", "entrada_dia": None}]
+    assert con_pro["posiciones"] == propia["posiciones"]
     assert con_pro["rendimiento"]["estado"] == "sin_datos"
 
     sin_pro = cliente.get(f"/liga/fichas/{eid}", headers=cab(libre)).json()
     assert sin_pro["receta"]["id"] == receta["id"]
     assert sin_pro["posiciones"] == con_pro["posiciones"]
     assert sin_pro["rendimiento"] == con_pro["rendimiento"]
+
+
+def test_la_curva_tiene_cierres_aunque_quien_mira_no_sea_admin(api, monkeypatch) -> None:  # noqa: ANN001
+    """RLS cierra `precio_cierre` a las cuentas normales: la curva salía vacía para todas."""
+    cliente, cab, usuario, _, jornada_con_posicion, cx = api
+    duena = usuario()
+    eid = _crear(cliente, cab, duena, "Con curva")
+    receta = _receta(cliente, cab, duena, eid).json()
+    jornada_con_posicion(eid, receta["id"], "ZPA", "50.0000")
+    hoy = datetime.now(UTC).date()
+    for ticker in ("SPY", "ZPA"):
+        cx.execute("insert into precio_cierre (ticker, dia, cierre, fuente) values "
+                   "(%s, %s, 100, 'prueba') on conflict do nothing",
+                   (ticker, hoy - timedelta(days=1)))
+    vistos = {}
+
+    def _espia(_rondas, series, *_a, **_k):  # noqa: ANN001, ANN002, ANN003, ANN202
+        vistos.update(series)
+        return rendimiento._sin_datos()
+
+    monkeypatch.setattr(rendimiento, "_serie_guardada", _espia)
+    try:
+        assert cliente.get(f"/liga/fichas/{eid}", headers=cab(duena)).status_code == 200
+        assert vistos["SPY"] and vistos["ZPA"]
+    finally:
+        cx.execute("delete from precio_cierre where fuente = 'prueba'")
 
 
 def test_la_ficha_trae_el_sp500_de_cada_jornada_y_cada_dia_1_si_hay_receta(api) -> None:  # noqa: ANN001
@@ -651,7 +681,7 @@ def test_la_casa_la_ve_pro_en_directo_y_gratis_al_cerrar_la_jornada(api) -> None
         "insert into liga.estrategias (tipo, casa_clave, nombre, forma, dibujo, color1, color2, "
         "estado) values ('casa', 'lambda', 'Lambda', 'circulo', 'liso', '#D8D4CB', '#D8D4CB', "
         "'jugando') returning id").fetchone()[0]
-    zpa = [{"ticker": "ZPA", "peso": "100.0000", "entrada_dia": None}]
+    zpa = [{"ticker": "ZPA", "nombre": "ZPA", "peso": "100.0000", "entrada_dia": None}]
     try:
         jornada_con_posicion(str(casa), None, "ZPA", "100.0000")
         admin, pro, gratis = usuario(), usuario(pro=True), usuario()

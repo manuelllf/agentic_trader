@@ -19,9 +19,12 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import precios
-from app.i18n import translate
+from app.i18n import current_locale, translate
 from app.liga import estrategias
 from app.liga.models import Jornada, Posicion, Receta
+from app.liga.motor.catalogo import RecetaNoValida, preparar, primer_fallo
+from app.liga.motor.mensajes import presentar
+from app.liga.nombres_empresas import corto
 from app.liga.procesos import datos, formar
 from app.liga.procesos.comun import Fabrica, auditar, fabrica_sistema, sesion
 
@@ -278,29 +281,44 @@ def detalle(v: Ventana, fabrica: Fabrica = fabrica_sistema) -> dict:
         original = (receta_de_la_formacion(db, v) if v.fase == FASE_CAMBIOS
                     else v.receta_inscripcion)
         de_la_formacion = list(db.get(Receta, original).excluidas or []) if original else []
-        proxima = _proxima(db, v) if v.fase == FASE_SIGUIENTE else None
+        proxima, motivos = (_proxima(db, v, [p["ticker"] for p in cartera])
+                            if v.fase == FASE_SIGUIENTE else (None, {}))
+    for p in (*cartera, *(proxima or ())):
+        p["corto"] = corto(p["ticker"], p["nombre"])
     return {"cartera": cartera,
-            "quitadas": [{"ticker": t, "nombre": nombres.get(t)} for t in quitadas],
-            "quitadas_formacion": de_la_formacion, "proxima": proxima}
+            "quitadas": [{"ticker": t, "nombre": nombres.get(t), "corto": corto(t, nombres.get(t))}
+                         for t in quitadas],
+            "quitadas_formacion": de_la_formacion, "proxima": proxima, "motivos": motivos}
 
 
-def _proxima(db: Session, v: Ventana) -> list[dict] | None:
-    """La cartera de la semana que viene con la receta vigente, solo si estrena escaneo;
-    sin pedir precios ni escribir nada."""
+def _por_que_salen(receta: Receta, ctx: formar.Contexto, salen: set[str]) -> dict[str, str]:
+    """La primera regla que deja de cumplir cada una; las que aún cumplen no llevan motivo."""
+    try:
+        reglas = preparar(list(receta.reglas or []))
+    except RecetaNoValida:
+        return {}
+    fallos = {e.ticker: primer_fallo(e, reglas) for e in ctx.empresas if e.ticker in salen}
+    return {t: presentar(m, current_locale.get()) for t, m in fallos.items() if m is not None}
+
+
+def _proxima(db: Session, v: Ventana,
+             actuales: list[str]) -> tuple[list[dict] | None, dict[str, str]]:
+    """La cartera de la semana que viene con la receta vigente, solo si estrena escaneo, y por
+    qué salen las que salen; sin pedir precios ni escribir nada."""
     j = db.get(Jornada, v.jornada_id)
     if j.foto_id is None or j.scan_run_id is None:
-        return None
+        return None, {}
     ctx = formar.contexto(db, j)
     if not ctx.cambio_de_mes:
-        return None
+        return None, {}
     fila = db.execute(text("""
         select id, nombre, cada_dia_1, receta_id from liga.estrategias where id = :e
     """), {"e": v.estrategia_id}).one()
     if fila.receta_id is None:
-        return None
+        return None, {}
     if fila.cada_dia_1 == "mantener":
         if v.inscripcion_id is None:
-            return None
+            return None, {}
         posiciones = db.execute(text("""
             select ticker, peso from liga.posiciones where inscripcion_id = :i
         """), {"i": v.inscripcion_id}).all()
@@ -308,12 +326,15 @@ def _proxima(db: Session, v: Ventana) -> list[dict] | None:
         entrada, _o, _a = formar.entrada_de(
             db, ctx, list(ctx.empresas), set(), fila, vaciar_si_cambio=False)
         if entrada is None:
-            return None
+            return None, {}
         posiciones = entrada.posiciones
     nombres = {f.ticker: (f.name, f.sector) for f in db.execute(text("""
         select distinct on (ticker) ticker, name, sector from fundamentals_snapshot
         where foto_id = :f and ticker = any(:t) order by ticker, id desc
     """), {"f": j.foto_id, "t": [t for t, _ in posiciones]})}
+    salen = set(actuales) - {t for t, _ in posiciones}
+    motivos = _por_que_salen(db.get(Receta, fila.receta_id), ctx, salen) if salen else {}
     return [{"ticker": t, "peso": p, "nombre": nombres.get(t, (None, None))[0],
              "sector": nombres.get(t, (None, None))[1]}
-            for t, p in sorted(posiciones, key=lambda posicion: (-posicion[1], posicion[0]))]
+            for t, p in sorted(posiciones, key=lambda posicion: (-posicion[1], posicion[0]))
+            ], motivos

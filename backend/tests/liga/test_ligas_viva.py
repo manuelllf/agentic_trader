@@ -19,7 +19,7 @@ def _miembro(eid, puntos, dif):
                  unido=datetime(2026, 1, 1), estrategia_id=eid, puntos=puntos,
                  jornadas=1, dif_sp=Decimal(dif), nombre=eid, forma="escudo",
                  dibujo="liso", color1="#000000", color2="#ffffff", iniciales=None,
-                 visibilidad="publicada", inscripcion_id=eid)
+                 visibilidad="publicada", inscripcion_id=eid, estrategia_fija=True)
     return SimpleNamespace(**datos, _mapping=datos)
 
 
@@ -57,6 +57,8 @@ def escenario(monkeypatch):
     monkeypatch.setattr(rutas_ligas, "movimientos_grupo", lambda *_a: {"b": 1})
     # La gráfica pequeña de cada fila (Privadas v6) lee su propia consulta; aquí no importa.
     monkeypatch.setattr(rutas_ligas, "series_acumuladas", lambda *_a: {})
+    monkeypatch.setattr(rutas_ligas, "_jornadas_temporada", lambda *_a: [])
+    monkeypatch.setattr(rutas_ligas, "_resultados_por_jornada", lambda *_a: {})
 
     def clasificacion(db_recibida, temporada, vivo_recibido, jornada_recibida):
         assert db_recibida is db

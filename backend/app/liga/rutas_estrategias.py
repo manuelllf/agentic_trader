@@ -26,6 +26,7 @@ from app.liga import (
     actualizacion,
     cambios,
     casas_metodologia,
+    catalogo_ampliado,
     estrategias,
     limites,
     nombres,
@@ -39,6 +40,7 @@ from app.liga.models import Receta as RecetaModelo
 from app.liga.motor.catalogo import RecetaNoValida
 from app.liga.motor.mensajes import presentar, presentar_lista
 from app.liga.motor.seleccion import explicar, notas_en_cien, seleccionar
+from app.liga.nombres_empresas import corto
 from app.liga.preview_seleccion import PreviewSeleccionIn
 from app.liga.procesos import datos, diario, omega
 from app.liga.rutas_publicas import EscudoOut
@@ -138,6 +140,8 @@ class RecetaOut(BaseModel):
     reparto: str
     max_por_sector: int
     creada: datetime
+    # Solo en la ficha: cómo se llaman las empresas que nombran las reglas.
+    nombres: dict[str, str] | None = None
 
 
 class CadaDia1In(BaseModel):
@@ -149,11 +153,13 @@ class EmpresaVentanaOut(BaseModel):
     nombre: str | None
     sector: str | None
     peso: Decimal
+    corto: str | None = None
 
 
 class QuitadaOut(BaseModel):
     ticker: str
     nombre: str | None
+    corto: str | None = None
 
 
 class VentanaOut(BaseModel):
@@ -168,6 +174,8 @@ class VentanaOut(BaseModel):
     quitadas: list[QuitadaOut] = Field(default_factory=list)
     quitadas_formacion: list[str] = Field(default_factory=list)
     proxima: list[EmpresaVentanaOut] | None = None
+    # Por qué deja de entrar cada empresa que sale en `proxima`, en el idioma de quien mira.
+    motivos: dict[str, str] = Field(default_factory=dict)
 
 
 class EmpresaElegidaOut(BaseModel):
@@ -226,6 +234,7 @@ class EmpresaBusquedaOut(BaseModel):
     ticker: str
     nombre: str | None
     sector: str | None
+    corto: str | None = None
 
 
 class JornadaFichaOut(BaseModel):
@@ -238,6 +247,7 @@ class JornadaFichaOut(BaseModel):
 
 class PosicionOut(BaseModel):
     ticker: str
+    nombre: str | None = None
     peso: Decimal | None = None
     entrada_dia: date | None = None
 
@@ -302,15 +312,21 @@ def _receta_out(r) -> RecetaOut:  # noqa: ANN001
 
 
 @router.get("/catalogo", dependencies=[Depends(db_anon)])
-def catalogo() -> dict:
+def catalogo(ampliado: bool = False) -> dict:
+    """Con `ampliado` (la app), cada regla trae su frase y salen también las de la BD."""
     from app.i18n import current_locale, present_catalog
+    if ampliado:
+        return catalogo_ampliado.payload(estrategias.catalogo_payload(), current_locale.get(),
+                                         estrategias.nombres_de_la_foto(
+                                             catalogo_ampliado.tickers_de_listas()))
     return present_catalog(estrategias.catalogo_payload(), current_locale.get())
 
 
 @router.get("/catalogo/mercado")
-def catalogo_mercado(ident: Identidad = Depends(require_jugador)) -> dict:
+def catalogo_mercado(ampliado: bool = False,
+                     ident: Identidad = Depends(require_jugador)) -> dict:
     from app.liga.mercado_stats import mercado
-    return mercado()
+    return mercado(ampliado)
 
 
 # ---- Estrategias ------------------------------------------------------------------------------
@@ -747,6 +763,12 @@ def ficha(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
             from liga.recetas where id = :r
         """), {"r": f.receta_id}).one_or_none()
         receta_out = _receta_out(rf) if rf is not None else None
+        if receta_out is not None:
+            nombradas = sorted({t for r in receta_out.reglas
+                                for t in (r.get("params") or {}).get("empresas", ())}
+                               | set(receta_out.excluidas))
+            oficiales = estrategias.nombres_de_la_foto(nombradas)
+            receta_out.nombres = {t: corto(t, oficiales.get(t)) for t in nombradas}
     pro = bool(db.execute(text("select liga.es_pro()")).scalar())
     en_directo = (f.dueno == ident.uid or (f.tipo == "usuario" and f.visibilidad == "publicada")
                   or (pro and f.tipo == "casa"))
@@ -792,6 +814,11 @@ def ficha(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
             empresa = empresas.get(p.ticker) or {}
             p.precio = empresa.get("precio") if p.salida_dia is None else p.salida_precio
             p.retorno = omega.retorno_desde_entrada(p.entrada_precio, p.precio)
+    oficiales = estrategias.nombres_de_la_foto([p.ticker for p in posiciones])
+    cortos = {p.ticker: corto(p.ticker, oficiales.get(p.ticker)) for p in posiciones}
+    if f.casa_clave == "omega":
+        for p in posiciones:
+            p.nombre = cortos[p.ticker]
     return FichaOut(
         id=f.eid, nombre=f.nombre,
         escudo=EscudoOut(forma=f.forma, dibujo=f.dibujo, color1=f.color1, color2=f.color2,
@@ -804,7 +831,7 @@ def ficha(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
                  for j in jornadas],
         receta=receta_out,
         posiciones=(posiciones if f.casa_clave == "omega" else [
-            PosicionOut(ticker=p.ticker, peso=p.peso,
+            PosicionOut(ticker=p.ticker, nombre=cortos[p.ticker], peso=p.peso,
                         entrada_dia=getattr(p, "entrada_dia", None)) for p in posiciones]),
         rendimiento=retorno, mercado=mercado,
         casa_metodologia=(casas_metodologia.metodologia(f.casa_clave, completa=en_directo)

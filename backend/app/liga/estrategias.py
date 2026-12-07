@@ -21,9 +21,15 @@ from sqlalchemy.orm import Session
 
 from app.errores import codigo_error, mensaje_interno
 from app.i18n import current_locale, translate
-from app.liga import nombres
+from app.liga import catalogo_bd, nombres
 from app.liga.models import Receta as RecetaModelo
-from app.liga.motor.catalogo import CATALOGO, CATALOGO_VERSION, SECTORES_ES, EmpresaFoto
+from app.liga.motor.catalogo import (
+    CATALOGO,
+    CATALOGO_VERSION,
+    SECTORES_ES,
+    EmpresaFoto,
+    ReglaCatalogo,
+)
 from app.liga.motor.estilos import ESTILOS, PRESETS
 from app.liga.motor.mensajes import presentar, presentar_lista
 from app.liga.motor.seleccion import (
@@ -45,6 +51,7 @@ from app.liga.motor.seleccion import (
 )
 from app.liga.motor.seleccion import Receta as RecetaMotor
 from app.liga.motor.seleccion import validar_receta as _validar_receta_motor
+from app.liga.nombres_empresas import corto
 from app.liga.procesos import datos as procesos_datos
 from app.liga.procesos.comun import ErrorProceso, fabrica_sistema
 from app.liga.procesos.foto import (  # noqa: PLC2701 — reuso deliberado (plan §7)
@@ -111,26 +118,26 @@ def _estilos_catalogo() -> list[dict]:
     return salida
 
 
+def regla_payload(r: ReglaCatalogo) -> dict:
+    return {
+        "clave": r.clave,
+        "grupo": r.grupo,
+        "titulo": r.titulo,
+        "parametros": [
+            {"nombre": p.nombre, "etiqueta": p.etiqueta, "tipo": p.tipo,
+             "minimo": p.minimo, "maximo": p.maximo, "paso": p.paso, "defecto": p.defecto,
+             "opcional": p.opcional,
+             **({"valores": list(p.valores)} if p.tipo == "lista" else {})}
+            for p in r.parametros
+        ],
+    }
+
+
 def catalogo_payload() -> dict:
-    reglas = [
-        {
-            "clave": r.clave,
-            "grupo": r.grupo,
-            "titulo": r.titulo,
-            "parametros": [
-                {"nombre": p.nombre, "etiqueta": p.etiqueta, "tipo": p.tipo,
-                 "minimo": p.minimo, "maximo": p.maximo, "paso": p.paso, "defecto": p.defecto,
-                 "opcional": p.opcional,
-                 **({"valores": list(p.valores)} if p.tipo == "lista" else {})}
-                for p in r.parametros
-            ],
-        }
-        for r in CATALOGO.values() if r.ofrecida
-    ]
     return {
         "version": CATALOGO_VERSION,
         "sectores": dict(SECTORES_ES),
-        "reglas": reglas,
+        "reglas": [regla_payload(r) for r in CATALOGO.values() if r.ofrecida],
         "pesos": {"claves": list(PESOS), "etiquetas": dict(ETIQUETAS_PESO),
                   "maximo": PESO_MAXIMO, "paso": PASO_PESO},
         "n_empresas": list(N_EMPRESAS),
@@ -327,6 +334,7 @@ def jornada_de_referencia() -> tuple[int, int] | None:
 
 def contexto_de_referencia() -> Contexto:
     """Mantiene la imagen global de la jornada mientras la receta del editor cambia."""
+    catalogo_bd.refrescar()
     referencia = jornada_de_referencia()
     return foto_y_notas_jornada(*referencia) if referencia else foto_y_notas_actuales()
 
@@ -489,7 +497,26 @@ def buscar_universo(q: str, limite: int = 20) -> list[dict]:
             order by u.ticker
             limit :lim
         """), {"f": foto.id, "q": f"%{termino}%", "lim": limite}).all()
-        return [{"ticker": f.ticker, "nombre": f.name, "sector": f.sector} for f in filas]
+        return [{"ticker": f.ticker, "nombre": f.name, "sector": f.sector,
+                 "corto": corto(f.ticker, f.name)} for f in filas]
+    finally:
+        db.close()
+
+
+def nombres_de_la_foto(tickers: list[str] | None = None) -> dict[str, str]:
+    """Nombre oficial de cada empresa de la última foto completa; vacío si aún no hay ninguna."""
+    if tickers is not None and not tickers:
+        return {}
+    db = fabrica_sistema()
+    try:
+        foto = _foto(db, None)
+        return {f.ticker: f.name or f.ticker for f in db.execute(text("""
+            select distinct on (ticker) ticker, name from fundamentals_snapshot
+            where foto_id = :f and (cast(:t as text[]) is null or ticker = any(:t))
+            order by ticker, id desc
+        """), {"f": foto.id, "t": tickers})}
+    except ErrorProceso:
+        return {}
     finally:
         db.close()
 

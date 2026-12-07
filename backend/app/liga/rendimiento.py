@@ -12,8 +12,9 @@ from sqlalchemy.orm import Session
 
 from app import precios
 from app.i18n import current_locale, translate
-from app.liga.motor.catalogo import CATALOGO, CATALOGO_VERSION, validar_reglas
+from app.liga.motor.catalogo import CATALOGO_VERSION, regla_de, validar_reglas
 from app.liga.motor.mensajes import Regla, presentar
+from app.liga.procesos.comun import fabrica_sistema
 
 MIN_OBSERVACIONES = 60
 SESIONES_ANUALES = 252
@@ -78,7 +79,93 @@ def _drawdown(niveles: Sequence[float]) -> float | None:
     return peor
 
 
-def datos_ficha(db: Session, estrategia_id: str, usuario_id: str | None = None,
+def _compras(by_round: Sequence[tuple[date, date, bool, list[tuple[str, Decimal]]]],
+             series: dict) -> dict[str, float]:
+    """Precio medio de compra de cada empresa de la cartera actual, en dólares de hoy: al cambiar
+    de jornada se compra o se vende lo justo para volver al peso, y solo comprar mueve la media."""
+    niveles = {t: precios.indice(cierres, dividendos=0.0) for t, cierres in series.items()}
+    lotes: dict[str, tuple[float, float]] = {}
+    valor, caja = 1.0, 0.0
+    for base, _, _, cartera in by_round:
+        if lotes:
+            if any(base not in niveles[t] for t in lotes):
+                lotes, valor = {}, 1.0   # falta un cierre: la media empieza de nuevo
+            else:
+                valor = caja + sum(n * niveles[t][base] for t, (n, _) in lotes.items())
+        nuevos = {}
+        for ticker, peso in cartera:
+            precio = niveles.get(ticker, {}).get(base)
+            if not precio:
+                continue
+            quiere = valor * float(peso) / 100 / precio
+            tiene, media = lotes.get(ticker, (0.0, 0.0))
+            if quiere > tiene:
+                media = (tiene * media + (quiere - tiene) * precio) / quiere
+            nuevos[ticker] = (quiere, media)
+        caja = valor - sum(n * niveles[t][base] for t, (n, _) in nuevos.items())
+        lotes = nuevos
+    ultimos = {t: series[t][-1] for t in lotes}
+    return {t: media / niveles[t][ultimos[t].dia] * ultimos[t].cierre
+            for t, (_, media) in lotes.items()}
+
+
+def _quitadas(db: Session, estrategia_id: str, usuario_id: str,
+              jornadas: Sequence, by_round: Sequence, serie: list[dict]) -> list[dict]:
+    """Empresas que quitó quien lleva la estrategia: desde qué jornada faltan, qué hicieron desde
+    entonces y, si estaban en cartera, cuántos puntos te ha dado quitarlas."""
+    versiones = db.execute(text("""
+        select r.excluidas, r.creada from liga.recetas r
+        join liga.estrategias e on e.id = r.estrategia_id
+        where r.estrategia_id = :e and e.dueno_id = :u and r.id <= e.receta_id
+        order by r.id
+    """), {"e": estrategia_id, "u": usuario_id}).all()
+    if not versiones or not versiones[-1].excluidas:
+        return []
+    fuera: dict[str, date] = {}
+    for ticker in versiones[-1].excluidas:
+        desde = versiones[-1].creada
+        for v in reversed(versiones[:-1]):
+            if ticker not in (v.excluidas or []):
+                break
+            desde = v.creada
+        fuera[ticker] = precios.fecha_mercado(desde)
+    # Quitar una empresa cuenta desde la primera cartera formada después.
+    primera = {t: next((j for j in jornadas if j["dia_base"] > d), None) for t, d in fuera.items()}
+    bases = [j["dia_base"] for j in primera.values() if j is not None]
+    series = _cierres(sorted(fuera), min(bases)) if bases else {}
+    nivel_e = {p["dia"]: 1 + p["estrategia"] / 100 for p in serie}
+    out = []
+    for ticker, j in primera.items():
+        fila: dict = {"ticker": ticker, "jornada": j["jornada_numero"] if j else None,
+                      "rentabilidad": None, "estrategia": None, "puntos": None}
+        base = j["dia_base"] if j else None
+        cierres = [c for c in series.get(ticker) or [] if base and c.dia >= base]
+        comunes = [c.dia for c in cierres if c.dia.isoformat() in nivel_e]
+        if cierres and cierres[0].dia == base and len(comunes) > 1:
+            nivel, fin = precios.indice(cierres), comunes[-1]
+            fila["rentabilidad"] = (nivel[fin] - 1) * 100
+            e0, e1 = nivel_e.get(base.isoformat()), nivel_e[fin.isoformat()]
+            if e0:
+                fila["estrategia"] = (e1 / e0 - 1) * 100
+                antes = [c for b, _, _, c in by_round if b < base]
+                peso = dict(antes[-1]).get(ticker) if antes else None
+                if peso:
+                    fila["puntos"] = float(peso) / 100 * (fila["estrategia"] - fila["rentabilidad"])
+        out.append(fila)
+    return out
+
+
+def _cierres(tickers: list[str], desde: date) -> dict:
+    """Los cierres guardados, leídos como sistema: RLS se los cierra a quien no es admin. Qué
+    posiciones puede ver cada cual ya lo decidió RLS al leer `liga.posiciones`."""
+    db = fabrica_sistema()
+    try:
+        return precios.series(db, tickers, desde=desde)
+    finally:
+        db.close()
+
+
+def datos_ficha(db: Session,estrategia_id: str, usuario_id: str | None = None,
                 solo_cerradas: bool = False) -> dict:
     """Serie pública según jornadas guardadas, con jornada abierta marcada como provisional.
     `solo_cerradas`: lo que ve quien aún no puede seguir la cartera en directo."""
@@ -105,7 +192,7 @@ def datos_ficha(db: Session, estrategia_id: str, usuario_id: str | None = None,
         holdings = [(t, Decimal(str(w))) for t, w in posiciones]
         tickers.update(t for t, _ in holdings)
         by_round.append((j["dia_base"], j["dia_fin"], j["estado_jornada"] == "cerrada", holdings))
-    series = precios.series(db, sorted(tickers), desde=min(r[0] for r in by_round))
+    series = _cierres(sorted(tickers), min(r[0] for r in by_round))
     as_of = precios.fecha_mercado(datetime.now(UTC))
     market_end = max(fin if oficial else min(fin, as_of)
                      for _, fin, oficial, _ in by_round)
@@ -115,7 +202,11 @@ def datos_ficha(db: Session, estrategia_id: str, usuario_id: str | None = None,
     out = _serie_guardada(by_round, series, as_of, sessions,
                           numeros=[j["jornada_numero"] for j in jornadas],
                           totales=[j["jornada_total"] for j in jornadas])
+    out["compras"] = _compras(by_round, series)
     out["evidencia"] = None
+    out["quitadas"] = []
+    if usuario_id is not None and out.get("serie"):
+        out["quitadas"] = _quitadas(db, estrategia_id, usuario_id, jornadas, by_round, out["serie"])
     if usuario_id is not None:
         from app.liga import estrategias
 
@@ -137,7 +228,7 @@ def _resultado_reglas(receta, empresa) -> tuple[list[dict], str]:  # noqa: ANN00
     salida = []
     for item in reglas:
         clave = item["clave"]
-        regla = CATALOGO[clave]
+        regla = regla_de(clave)
         params = item.get("params") or {}
         idioma = current_locale.get()
         detalle = presentar(regla.detalle(params), idioma)
@@ -155,7 +246,15 @@ def _resultado_reglas(receta, empresa) -> tuple[list[dict], str]:  # noqa: ANN00
             cumple = False
         salida.append({"clave": clave, "titulo": titulo, "detalle": detalle,
                        "cumple": cumple, "motivo": presentar(motivo, idioma)})
-    return salida, "disponible"
+    return _sin_las_que_sobran(salida), "disponible"
+
+
+def _sin_las_que_sobran(reglas: list[dict]) -> list[dict]:
+    """De las que suman basta con una: si cumple alguna, las demás no son un fallo y no salen."""
+    suman = [r for r in reglas if regla_de(r["clave"]).suma]
+    if not any(r["cumple"] for r in suman):
+        return reglas
+    return [r for r in reglas if r["cumple"] or r not in suman]
 
 
 def _reglas_no_disponibles(reglas: list) -> list[dict]:
@@ -228,7 +327,7 @@ def _evidencia_formacion(contexto: dict, series: dict, as_of: date,
     regla_meta = []
     if receta is not None and version_ok and not validar_reglas(receta.reglas or []):
         for item in receta.reglas or []:
-            regla = CATALOGO[item["clave"]]
+            regla = regla_de(item["clave"])
             regla_meta.append({
                 "clave": item["clave"], "titulo": Regla(item["clave"]).redactar(
                     current_locale.get()),

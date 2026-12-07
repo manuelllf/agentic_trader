@@ -529,5 +529,22 @@
   "criptico_ayudas_invalidas": "El número de ayudas no es válido.",
   "criptico_letras_invalidas": "Las letras no son válidas.",
   "api_error_dispositivos_tope": "Ya tienes el máximo de dispositivos. Quita uno para seguir.",
-  "api_error_dispositivo_en_uso": "Este dispositivo ya está vinculado a otra cuenta."
+  "api_error_dispositivo_en_uso": "Este dispositivo ya está vinculado a otra cuenta.",
+  "motor_literal": "{texto}",
+  "motor_datos_minimo": "{titulo}: {umbral} o más",
+  "motor_datos_maximo": "{titulo}: {umbral} como mucho",
+  "motor_datos_bajo": "{titulo}: tiene {valor} y pides {umbral} o más",
+  "motor_datos_alto": "{titulo}: tiene {valor} y pides {umbral} como mucho",
+  "motor_sin_dato_de": "no hay dato de «{titulo}»",
+  "motor_no_positivo": "no cumple «{titulo}»",
+  "motor_tema_fuera": "no está en «{titulo}»",
+  "motor_tema_excluido": "la deja fuera «{titulo}»",
+  "motor_empresa_fuera": "no está entre las empresas que has elegido",
+  "motor_empresa_excluida": "está entre las empresas que dejas fuera",
+  "motor_fuera_de_todas": "no está en ninguno de los grupos que has elegido",
+  "motor_val_empresas_minimo": "En «{regla}», elige al menos una empresa.",
+  "motor_val_empresas_maximo": "En «{regla}», elige como mucho {maximo} empresas.",
+  "motor_val_empresa_invalida": "En «{regla}» hay una empresa que no es válida.",
+  "motor_val_empresa_repetida": "En «{regla}» hay una empresa repetida.",
+  "liga_catalogo_parametro_empresas": "las empresas"
 }

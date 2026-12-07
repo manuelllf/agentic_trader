@@ -42,10 +42,13 @@ _LIMITE_REPORTES = acceso.LimiteFrecuencia(tope=10, ventana_s=60 * 60)
 class LigaCrear(BaseModel):
     nombre: str = Field(min_length=1, max_length=40)
     cupo: int = Field(default=_CUPO_DEFECTO, ge=2, le=200)
+    # Con la que compite quien la crea; queda fija. Sin ella, la app elige como antes.
+    estrategia_id: uuid.UUID | None = None
 
 
 class UnirseIn(BaseModel):
     codigo: str = Field(min_length=1, max_length=16)
+    estrategia_id: uuid.UUID | None = None
 
 
 class LigaResumenOut(BaseModel):
@@ -67,6 +70,13 @@ class LigaListaOut(LigaResumenOut):
     lider: str | None = None
 
 
+class ResultadoJornadaOut(BaseModel):
+    numero: int
+    rentabilidad: Decimal
+    diferencia: Decimal | None
+    puntos: int
+
+
 class MiembroLigaOut(BaseModel):
     alias: str
     es_yo: bool
@@ -85,10 +95,24 @@ class MiembroLigaOut(BaseModel):
     # serie_temporada: rentabilidad acumulada al cierre de cada periodo, desde 0.
     serie_semana: list[Decimal] = []
     serie_temporada: list[Decimal] = []
+    # Su resultado en cada jornada cerrada de la temporada (la en curso va en *_mes).
+    por_jornada: list[ResultadoJornadaOut] = []
+    # True si eligió su estrategia al entrar; False si la liga la elige por él (filas antiguas).
+    estrategia_fija: bool = False
+
+
+class JornadaLigaOut(BaseModel):
+    numero: int
+    estado: str
+    sp_rentabilidad: Decimal | None
+    dia_inicio: date
+    dia_fin: date
 
 
 class LigaDetalleOut(LigaResumenOut):
     miembros: list[MiembroLigaOut]
+    # Jornadas formadas y cerradas de la temporada, para navegar entre ellas.
+    jornadas: list[JornadaLigaOut] = []
     jornada_numero: int | None = None
     jornada_total: int | None = None
     datos_hasta: date | None = None
@@ -132,7 +156,7 @@ def mis_ligas(ident: Identidad = Depends(require_usuario),
 @router.post("/ligas", response_model=LigaResumenOut, status_code=201)
 def crear_liga(body: LigaCrear, ident: Identidad = Depends(require_usuario),
               db: Session = Depends(db_usuario)) -> LigaResumenOut:
-    fila = ligas.crear_liga(db, body.nombre, body.cupo)
+    fila = ligas.crear_liga(db, body.nombre, body.cupo, body.estrategia_id)
     moderacion.evaluar_lista(body.nombre)
     return _resumen(fila, ident.uid, 1)
 
@@ -147,7 +171,7 @@ def unirse(body: UnirseIn, ident: Identidad = Depends(require_usuario),
     if espera:
         raise HTTPException(429, "Demasiados códigos seguidos. Espera un poco.",
                             headers={"Retry-After": str(espera)})
-    liga_id = ligas.unirse_con_codigo(db, ident.uid, body.codigo)
+    liga_id = ligas.unirse_con_codigo(db, ident.uid, body.codigo, body.estrategia_id)
     fila = db.execute(text("""
         select l.id, l.dueno_id, l.nombre, l.codigo, l.cupo, l.oculta, l.creada,
                (select count(*) from liga.miembros_liga m where m.liga_id = l.id) as n_miembros
@@ -179,9 +203,11 @@ def _jornada_formada(db: Session, temporada: int | None):  # noqa: ANN202
 
 
 def _miembros(db: Session, liga_ids: list, temporada: int | None, jornada_id: int | None):  # noqa: ANN202
-    """Miembros de las ligas dadas con la estrategia que los representa y su inscripción del mes."""
+    """Miembros de las ligas dadas con la estrategia con la que compiten y su inscripción del mes.
+    La fijada al entrar manda aunque aún no tenga resultados; sin ella, la mejor de la temporada."""
     return db.execute(text("""
         select m.liga_id::text as liga_id, p.alias, m.usuario_id::text as usuario_id, m.unido,
+               m.estrategia_id is not null as estrategia_fija,
                s.estrategia_id, s.puntos, s.jornadas, s.dif_sp, s.nombre, s.forma, s.dibujo,
                s.color1, s.color2, s.iniciales, s.visibilidad, s.inscripcion_id
         from liga.miembros_liga m
@@ -195,11 +221,12 @@ def _miembros(db: Session, liga_ids: list, temporada: int | None, jornada_id: in
             from liga.estrategias e
             left join liga.v_clasificacion c on c.estrategia_id = e.id and c.temporada_id = :t
             where e.dueno_id = m.usuario_id and e.tipo = 'usuario' and not e.oculta
-              and (c.estrategia_id is not null or exists (
-                select 1 from liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id
-                where i.estrategia_id = e.id and j.temporada_id = :t
-                  and i.estado in ('formada', 'cerrada')
-              ))
+              and (e.id = m.estrategia_id or (m.estrategia_id is null and (
+                c.estrategia_id is not null or exists (
+                  select 1 from liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id
+                  where i.estrategia_id = e.id and j.temporada_id = :t
+                    and i.estado in ('formada', 'cerrada')
+                ))))
             order by c.puntos desc nulls last, c.dif_sp desc nulls last, e.creada, e.id
             limit 1
         ) s on true
@@ -265,6 +292,39 @@ def _resultados_del_mes(db: Session, liga_ids: list,
     return resultados, vivo["sp"]
 
 
+def _jornadas_temporada(db: Session, temporada: int | None) -> list[JornadaLigaOut]:
+    if temporada is None:
+        return []
+    filas = db.execute(text("""
+        select numero, estado, sp_rentabilidad, dia_inicio, dia_fin from liga.jornadas
+        where temporada_id = :t and estado in ('formada', 'cerrada') order by numero
+    """), {"t": temporada}).all()
+    return [JornadaLigaOut(**f._mapping) for f in filas]
+
+
+def _resultados_por_jornada(db: Session, temporada: int | None,
+                            ids: list[str]) -> dict[str, list[ResultadoJornadaOut]]:
+    """Resultado oficial de cada estrategia en las jornadas cerradas de la temporada."""
+    if temporada is None or not ids:
+        return {}
+    filas = db.execute(text("""
+        select i.estrategia_id::text as estrategia_id, j.numero, r.rentabilidad, r.puntos,
+               r.rentabilidad - j.sp_rentabilidad as diferencia
+        from liga.resultados r
+        join liga.inscripciones i on i.id = r.inscripcion_id
+        join liga.jornadas j on j.id = i.jornada_id
+        where j.temporada_id = :t and j.estado = 'cerrada'
+          and i.estrategia_id = any(cast(:ids as uuid[]))
+        order by j.numero
+    """), {"t": temporada, "ids": ids}).all()
+    out: dict[str, list[ResultadoJornadaOut]] = {}
+    for f in filas:
+        out.setdefault(f.estrategia_id, []).append(ResultadoJornadaOut(
+            numero=f.numero, rentabilidad=f.rentabilidad, diferencia=f.diferencia,
+            puntos=f.puntos))
+    return out
+
+
 @router.get("/ligas/{id}", response_model=LigaDetalleOut)
 def ver_liga(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
             db: Session = Depends(db_usuario)) -> LigaDetalleOut:
@@ -299,8 +359,10 @@ def ver_liga(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
                    if temporada is not None else {})
     vivo = diario.vivo(jornada.id) if jornada else None
     por_inscripcion = vivo["por_inscripcion"] if vivo else {}
+    por_jornada = _resultados_por_jornada(db, temporada, ids_estrategias)
     return LigaDetalleOut(
         **_resumen(fila, ident.uid, n_miembros).model_dump(),
+        jornadas=_jornadas_temporada(db, temporada),
         jornada_numero=jornada.numero if jornada else None,
         jornada_total=jornada.jornada_total if jornada else None,
         datos_hasta=vivo["dia"] if vivo else None,
@@ -326,7 +388,9 @@ def ver_liga(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
                           serie_semana=(por_inscripcion.get(m.inscripcion_id, {}).get("serie", [])
                                         if _ve_la_serie(m, ident) else []),
                           serie_temporada=(series.get(m.estrategia_id, [])
-                                           if m.estrategia_id and _ve_la_serie(m, ident) else []))
+                                           if m.estrategia_id and _ve_la_serie(m, ident) else []),
+                          por_jornada=por_jornada.get(m.estrategia_id, []),
+                          estrategia_fija=m.estrategia_fija)
             for m in miembros
         ])
 

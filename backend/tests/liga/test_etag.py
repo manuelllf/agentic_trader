@@ -33,6 +33,7 @@ def test_200_con_etag_privada_y_304_si_no_cambio():
     segunda = cliente.get("/liga/dato", headers={"If-None-Match": etag})
     assert segunda.status_code == 304
     assert segunda.content == b""
+    assert "content-length" not in segunda.headers
 
 
 def test_si_cambia_el_dato_manda_el_nuevo_con_otra_etiqueta():

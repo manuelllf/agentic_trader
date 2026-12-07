@@ -13,10 +13,19 @@ from app.liga.auth import Identidad, require_jugador
 from app.liga.mercado_stats import perfil_y_avisos, por_regla
 from app.liga.motor.catalogo import CATALOGO_VERSION
 from app.liga.motor.mensajes import presentar
-from app.liga.motor.seleccion import SIN_NOTAS, SIN_RESPUESTA, explicar, notas_en_cien, seleccionar
+from app.liga.motor.seleccion import (
+    SIN_NOTAS,
+    SIN_RESPUESTA,
+    Seleccion,
+    explicar,
+    notas_en_cien,
+    seleccionar,
+)
+from app.liga.nombres_empresas import CONOCIDAS, corto
 
 router = APIRouter(tags=["liga-seleccion"])
-_LIMITE_PREVIEW = acceso.LimiteFrecuencia(tope=30, ventana_s=60)
+# La app recalcula a cada toque del editor: con 30 se quedaba corta montando una estrategia.
+_LIMITE_PREVIEW = acceso.LimiteFrecuencia(tope=60, ventana_s=60)
 
 
 class ReglaPreviewIn(BaseModel):
@@ -35,11 +44,19 @@ class PreviewSeleccionIn(BaseModel):
     reparto: str = Field(max_length=20)
     max_por_sector: int = Field(ge=0, le=10)
     ticker: str | None = Field(default=None, min_length=1, max_length=24)
+    muro: bool | None = None   # la app: además, cómo quedan las empresas que conoce todo el mundo
+
+
+class ConocidaOut(BaseModel):
+    ticker: str
+    nombre: str
+    estado: Literal["entra", "cumple", "no"]
 
 
 class EmpresaPreviewOut(BaseModel):
     ticker: str
     nombre: str | None
+    corto: str | None = None
     sector: str | None
     peso: float
     porque: str
@@ -70,6 +87,24 @@ class PreviewSeleccionOut(BaseModel):
     perfil: dict | None = None
     avisos: list[dict] = Field(default_factory=list)
     explicacion: str | None = None
+    conocidas: list[ConocidaOut] = Field(default_factory=list)
+
+
+def conocidas(resultado: Seleccion, con_reglas: bool) -> list[ConocidaOut]:
+    """Las que entran y las famosas, ordenadas: entra, cumple y no cumple. Sin reglas no entra
+    nadie todavía: todas son mercado."""
+    entran = [e.ticker for e in resultado.elegidas] if con_reglas else []
+    salida = []
+    for t in dict.fromkeys((*entran, *CONOCIDAS)):
+        fila = resultado.fila(t)
+        if fila is None:
+            continue
+        cumple = not fila.excluida and fila.fallo in (None, SIN_NOTAS, SIN_RESPUESTA)
+        salida.append(ConocidaOut(
+            ticker=t, nombre=corto(t, fila.empresa.nombre),
+            estado="entra" if t in entran else "cumple" if cumple else "no"))
+    orden = {"entra": 0, "cumple": 1, "no": 2}
+    return sorted(salida, key=lambda c: orden[c.estado])
 
 
 def _sin_datos(mensaje: str) -> PreviewSeleccionOut:
@@ -137,6 +172,7 @@ def previsualizar(body: PreviewSeleccionIn,
         caja_pct=float(resultado.caja_pct),
         elegidas=[EmpresaPreviewOut(
             ticker=e.ticker, nombre=e.fila.empresa.nombre, sector=e.fila.empresa.sector,
+            corto=corto(e.ticker, e.fila.empresa.nombre),
             mejor=e.fila.mejor_nota, nota=round(e.fila.nota * 10),
             notas=notas_en_cien(notas[e.ticker]) if e.ticker in notas else None,
             peso=float(e.peso), porque=presentar(e.porque, current_locale.get()),
@@ -144,4 +180,5 @@ def previsualizar(body: PreviewSeleccionIn,
         explicacion=presentar(explicar(body.ticker.strip().upper(), resultado, receta),
                               current_locale.get())
         if body.ticker and body.ticker.strip() else None,
+        conocidas=conocidas(resultado, bool(receta.reglas)) if body.muro else [],
     )

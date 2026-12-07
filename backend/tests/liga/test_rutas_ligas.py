@@ -295,6 +295,116 @@ def test_ajeno_no_ve_una_liga_de_la_que_no_es_miembro(api) -> None:  # noqa: ANN
     assert liga["id"] not in {x["id"] for x in mias}
 
 
+def _apuntada(cliente, cab, uid: str, nombre: str) -> str:  # noqa: ANN001
+    eid = _crear_estrategia(cliente, cab, uid, nombre)
+    _receta(cliente, cab, uid, eid)
+    r = cliente.post(f"/liga/estrategias/{eid}/apuntar", headers=cab(uid))
+    assert r.status_code == 200, r.text
+    return eid
+
+
+def _mia(cliente, cab, uid: str, liga_id: str) -> dict:  # noqa: ANN001
+    detalle = cliente.get(f"/liga/ligas/{liga_id}", headers=cab(uid)).json()
+    return next(m for m in detalle["miembros"] if m["es_yo"])
+
+
+def test_se_entra_con_una_estrategia_apuntada_y_queda_fija(api) -> None:  # noqa: ANN001
+    cliente, cab, usuario = api
+    duena, amigo = usuario(pro=True), usuario()
+    suya = _apuntada(cliente, cab, duena, "Foso ancho")
+    r = cliente.post("/liga/ligas", json={"nombre": "Fijas", "estrategia_id": suya},
+                     headers=cab(duena))
+    assert r.status_code == 201, r.text
+    liga = r.json()
+    yo = _mia(cliente, cab, duena, liga["id"])
+    assert yo["estrategia"]["id"] == suya and yo["estrategia_fija"] is True
+
+    borrador = _crear_estrategia(cliente, cab, amigo, "Borrador")
+    unir = {"codigo": liga["codigo"]}
+    for mala in (borrador, suya, str(uuid.uuid4())):     # sin apuntar, ajena, inexistente
+        r = cliente.post("/liga/ligas/unirse", json={**unir, "estrategia_id": mala},
+                         headers=cab(amigo))
+        assert r.status_code == 422, r.text
+    primera = _apuntada(cliente, cab, amigo, "Primera")
+    segunda = _apuntada(cliente, cab, amigo, "Segunda")
+    r = cliente.post("/liga/ligas/unirse", json={**unir, "estrategia_id": primera},
+                     headers=cab(amigo))
+    assert r.status_code == 200, r.text
+    # Volver a entrar con otra no la cambia.
+    r = cliente.post("/liga/ligas/unirse", json={**unir, "estrategia_id": segunda},
+                     headers=cab(amigo))
+    assert r.status_code == 200, r.text
+    assert _mia(cliente, cab, amigo, liga["id"])["estrategia"]["id"] == primera
+
+
+def test_crear_con_estrategia_ajena_no_deja_la_liga_a_medias(api) -> None:  # noqa: ANN001
+    cliente, cab, usuario = api
+    duena, otra = usuario(pro=True), usuario()
+    ajena = _apuntada(cliente, cab, otra, "Ajena")
+    r = cliente.post("/liga/ligas", json={"nombre": "A medias", "estrategia_id": ajena},
+                     headers=cab(duena))
+    assert r.status_code == 422, r.text
+    mias = cliente.get("/liga/ligas", headers=cab(duena)).json()
+    assert "A medias" not in {x["nombre"] for x in mias}
+
+
+def test_detalle_trae_cada_jornada_cerrada_de_la_estrategia_fija(api, monkeypatch) -> None:  # noqa: ANN001
+    from datetime import UTC, date, datetime, timedelta
+    from decimal import Decimal
+
+    import psycopg
+
+    from app.liga import rutas_ligas
+
+    cliente, cab, usuario = api
+    duena = usuario(pro=True)
+    eid = _apuntada(cliente, cab, duena, "Con historia")
+    liga = cliente.post("/liga/ligas", json={"nombre": "Historia", "estrategia_id": eid},
+                        headers=cab(duena)).json()
+    with psycopg.connect(URL, autocommit=True) as cx:
+        temporada = cx.execute(
+            "insert into liga.temporadas (nombre, n_jornadas, cuenta, estado) "
+            "values ('Jornadas test', 10, false, 'cerrada') returning id").fetchone()[0]
+        try:
+            hoy = date.today()
+            jornada = cx.execute(
+                "insert into liga.jornadas (temporada_id, numero, dia_base, dia_inicio, dia_fin, "
+                "cierre_inscripcion, estado, sp_rentabilidad) "
+                "values (%s, 1, %s, %s, %s, %s, 'cerrada', 1.5) returning id",
+                (temporada, hoy - timedelta(days=10), hoy - timedelta(days=9),
+                 hoy - timedelta(days=5), datetime.now(UTC) - timedelta(days=10))).fetchone()[0]
+            receta_id = cx.execute("select id from liga.recetas where estrategia_id = %s "
+                                   "order by id desc limit 1", (eid,)).fetchone()[0]
+            inscripcion = cx.execute(
+                "insert into liga.inscripciones (jornada_id, estrategia_id, receta_id, estado) "
+                "values (%s, %s, %s, 'cerrada') returning id",
+                (jornada, eid, receta_id)).fetchone()[0]
+            cx.execute("insert into liga.resultados (inscripcion_id, rentabilidad, puntos) "
+                       "values (%s, 4.0, 3)", (inscripcion,))
+            monkeypatch.setattr(rutas_ligas, "_temporada_actual", lambda db: temporada)
+            r = cliente.get(f"/liga/ligas/{liga['id']}", headers=cab(duena))
+            assert r.status_code == 200, r.text
+            detalle = r.json()
+            assert [(j["numero"], j["estado"]) for j in detalle["jornadas"]] == [(1, "cerrada")]
+            yo = next(m for m in detalle["miembros"] if m["es_yo"])
+            assert len(yo["por_jornada"]) == 1
+            res = yo["por_jornada"][0]
+            assert res["numero"] == 1 and res["puntos"] == 3
+            assert Decimal(res["rentabilidad"]) == Decimal("4")
+            assert Decimal(res["diferencia"]) == Decimal("2.5")
+        finally:
+            # «Solo añadir» apagado solo para este borrado, como en test_liga_publico.
+            cx.execute("set session_replication_role = replica")
+            cx.execute("delete from liga.resultados where inscripcion_id in (select i.id from "
+                       "liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id "
+                       "where j.temporada_id = %s)", (temporada,))
+            cx.execute("set session_replication_role = origin")
+            cx.execute("delete from liga.inscripciones where jornada_id in "
+                       "(select id from liga.jornadas where temporada_id = %s)", (temporada,))
+            cx.execute("delete from liga.jornadas where temporada_id = %s", (temporada,))
+            cx.execute("delete from liga.temporadas where id = %s", (temporada,))
+
+
 def _alias_de(cliente, cab, uid: str, liga_id: str) -> str:  # noqa: ANN001
     detalle = cliente.get(f"/liga/ligas/{liga_id}", headers=cab(uid)).json()
     return next(m["alias"] for m in detalle["miembros"] if m["es_yo"])
