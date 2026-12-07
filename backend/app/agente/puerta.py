@@ -111,8 +111,38 @@ def _decisiones(s: Session, version_id: int | None, desde: date, hasta: date) ->
              "review": f.revisor_veredicto} for f in filas]
 
 
+def _simular_tramo(s: Session, decisiones: list[dict], hasta: date) -> dict:
+    """Rentabilidad simulada con cierres reales de las operaciones aprobadas durante la sombra."""
+    operaciones: list[dict] = []
+    for d in decisiones:
+        if d.get("review") != "aprobada" or d.get("type") != "operar":
+            continue
+        dia = date.fromisoformat(d["date"])
+        for op in d.get("operations") or []:
+            t = str(op.get("ticker") or "").upper()
+            lado = op.get("lado")
+            if not t:
+                continue
+            p0 = s.execute(text(
+                "select cierre from agente.precios where ticker = :t and fecha <= :f "
+                "order by fecha desc limit 1"), {"t": t, "f": dia}).first()
+            p1 = s.execute(text(
+                "select cierre from agente.precios where ticker = :t and fecha <= :f "
+                "order by fecha desc limit 1"), {"t": t, "f": hasta}).first()
+            if p0 and p1 and float(p0.cierre) > 0:
+                raw = (float(p1.cierre) / float(p0.cierre) - 1.0) * 100.0
+                ret = raw if lado == "compra" else -raw
+                operaciones.append({"date": d["date"], "ticker": t, "side": lado,
+                                    "return_pct": round(ret, 2)})
+    media = (round(sum(x["return_pct"] for x in operaciones) / len(operaciones), 2)
+             if operaciones else None)
+    return {"approved_trades": len(operaciones), "avg_return_pct": media,
+            "trades": operaciones}
+
+
 def cerrar_sombras(s: Session, hoy: date, llm: Any) -> int:  # noqa: ANN401
-    """Al acabar los 14 días, el revisor compara y se adopta o se descarta. Devuelve adopciones."""
+    """Al acabar los 14 días, el revisor compara decisiones y resultados simulados y adopta o
+    descarta. Devuelve adopciones."""
     adoptadas = 0
     for ficha in s.execute(select(FichaMejora).where(
             FichaMejora.estado == "en_sombra", FichaMejora.sombra_hasta <= hoy)).scalars().all():
@@ -122,13 +152,20 @@ def cerrar_sombras(s: Session, hoy: date, llm: Any) -> int:  # noqa: ANN401
         de_vigente = _decisiones(s, actual.id if actual else None, ficha.sombra_desde,
                                  ficha.sombra_hasta)
         de_candidata = _decisiones(s, cand.id, ficha.sombra_desde, ficha.sombra_hasta)
+        sim_vigente = _simular_tramo(s, de_vigente, ficha.sombra_hasta)
+        sim_candidata = _simular_tramo(s, de_candidata, ficha.sombra_hasta)
         resultado = {"decisiones_vigente": len(de_vigente),
                      "decisiones_candidata": len(de_candidata),
+                     "sim_vigente": sim_vigente,
+                     "sim_candidata": sim_candidata,
                      "vigente_previa_id": actual.id if actual else None}
         usuario = (f"## Current philosophy\n{actual.contenido if actual else '(none)'}\n\n"
                    f"## Candidate philosophy\n{cand.contenido}\n\n"
                    f"## Success criterion\n{ficha.criterio_exito}\n\n"
                    f"## Stop rule\n{ficha.regla_parada}\n\n"
+                   f"## Simulated outcomes over the 2-week window\n"
+                   f"Current: {json.dumps(sim_vigente, ensure_ascii=False)}\n"
+                   f"Candidate: {json.dumps(sim_candidata, ensure_ascii=False)}\n\n"
                    f"## Decisions of the current version\n"
                    f"{json.dumps(de_vigente, ensure_ascii=False, default=str)}\n\n"
                    f"## Decisions of the candidate\n"

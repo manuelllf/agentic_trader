@@ -110,7 +110,8 @@ def _llamar(llm: Any, system: str, user: str) -> tuple[str, Decimal | None]:  # 
 
 
 def _llamar_herramientas(llm: Any, mensajes: list[dict],  # noqa: ANN401
-                         herr: list[dict] | None) -> tuple[dict, Decimal | None]:
+                         herr: list[dict] | None, *, formato_json: bool = False
+                         ) -> tuple[dict, Decimal | None]:
     """Como `_llamar`, con llamadas nativas a herramientas: devuelve la respuesta entera."""
     def acumulado() -> Decimal | None:
         try:
@@ -119,19 +120,32 @@ def _llamar_herramientas(llm: Any, mensajes: list[dict],  # noqa: ANN401
             return None
 
     antes = acumulado()
-    respuesta = llm.chat_con_herramientas(mensajes, herr)
+    if formato_json and herr is None:
+        try:
+            respuesta = llm.chat_con_herramientas(mensajes, herr, formato_json=True)
+        except TypeError:
+            respuesta = llm.chat_con_herramientas(mensajes, herr)
+    else:
+        respuesta = llm.chat_con_herramientas(mensajes, herr)
     despues = acumulado()
     if antes is None or despues is None or despues < antes:
+        uso = respuesta.get("uso") if isinstance(respuesta, dict) else None
+        if isinstance(uso, dict) and uso.get("coste_usd") is not None:
+            return respuesta, D(str(uso["coste_usd"]))
         return respuesta, None
     return respuesta, despues - antes
 
 
 class Presupuesto:
-    """Lleva el gasto del mes durante un ciclo y lo apunta en `agente.gasto`."""
+    """Lleva el gasto del mes y del ciclo, y lo apunta en `agente.gasto`."""
 
     def __init__(self, s: Session, hoy: date, ejecucion_id: int | None, gastado: Decimal,
-                 corte: Interruptor | None = None) -> None:
+                 corte: Interruptor | None = None, tope_ciclo: Decimal | None = None) -> None:
         self.s, self.hoy, self.ejecucion_id, self.gastado = s, hoy, ejecucion_id, gastado
+        self.gastado_ciclo = _CERO
+        self.tope_ciclo = (D(str(ajustes.coste_max_ciclo_usd))
+                           if tope_ciclo is None else D(str(tope_ciclo)))
+        self.pausado_datos: dict[str, Any] | None = None
         self.corte = corte or interruptor.deepseek
         # Lo comparten la decisión y sus llamadas: así el panel enseña cómo se llegó a cada una.
         self.ciclo = uuid.uuid4()
@@ -145,7 +159,7 @@ class Presupuesto:
         enviado = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         return self._con_presupuesto(
             llm, modelo, lambda: _llamar(llm, system, user), etapa, enviado,
-            lambda texto: (texto, None, []))
+            lambda texto: (texto, None, [], None))
 
     def _nuevos(self, mensajes: list[dict]) -> list[dict]:
         """Lo que el modelo aún no había visto de esta lista. Una lista nueva empieza desde cero:
@@ -157,31 +171,38 @@ class Presupuesto:
         return nuevos
 
     def llamar_herramientas(self, llm: Any, modelo: str, mensajes: list[dict],  # noqa: ANN401
-                            herr: list[dict] | None, etapa: str = "agente") -> dict:
+                            herr: list[dict] | None, etapa: str = "agente",
+                            *, formato_json: bool = False) -> dict:
         # De cada vuelta solo se guarda lo nuevo; sus propias respuestas ya quedaron en su fila.
         return self._con_presupuesto(
-            llm, modelo, lambda: _llamar_herramientas(llm, mensajes, herr), etapa,
-            self._nuevos(mensajes),
+            llm, modelo,
+            lambda: _llamar_herramientas(llm, mensajes, herr, formato_json=formato_json),
+            etapa, self._nuevos(mensajes),
             lambda r: (r["content"], (r.get("mensaje") or {}).get("reasoning_content"),
-                       r["tool_calls"]))
+                       r["tool_calls"], r.get("uso")))
 
     def llamar_texto(self, llm: Any, modelo: str, mensajes: list[dict],  # noqa: ANN401
                      etapa: str) -> str:
         """Respuesta de texto por la misma vía que el agente: así se guarda su razonamiento."""
-        return self.llamar_herramientas(llm, modelo, mensajes, None, etapa)["content"]
+        return self.llamar_herramientas(
+            llm, modelo, mensajes, None, etapa, formato_json=True)["content"]
 
     def _anotar(self, etapa: str, modelo: str, enviado: list[dict], salida: tuple | None,
                 coste: Decimal | None, inicio: float, error: str | None) -> None:
         """Deja constancia de la llamada en su propia conexión: sobrevive aunque el ciclo falle y
         deshaga lo suyo. Un fallo al anotar nunca tumba el ciclo."""
         self._pasos[etapa] = paso = self._pasos.get(etapa, 0) + 1
-        respuesta, razonamiento, pedidas = salida or (None, None, [])
+        respuesta, razonamiento, pedidas, uso = salida or (None, None, [], None)
+        uso_d = uso if isinstance(uso, dict) else {}
         try:
             with base.sesion() as t:
                 t.add(LlamadaModelo(
                     ejecucion_id=self.ejecucion_id, etapa=etapa, paso=paso, modelo=modelo,
                     enviado=enviado, respuesta=respuesta, razonamiento=razonamiento,
                     herramientas_pedidas=pedidas, coste_usd=coste,
+                    prompt_tokens=uso_d.get("prompt_tokens"),
+                    completion_tokens=uso_d.get("completion_tokens"),
+                    cache_hit_tokens=uso_d.get("cache_hit_tokens"),
                     latencia_ms=int((time.monotonic() - inicio) * 1000),
                     ok=error is None, error=error, ciclo=self.ciclo))
         except Exception:
@@ -190,7 +211,8 @@ class Presupuesto:
     def _con_presupuesto(self, llm: Any, modelo: str, invocar: Any,  # noqa: ANN401
                          etapa: str, enviado: list[dict], extraer: Any) -> Any:  # noqa: ANN401
         estimado = D(str(ajustes.coste_estimado_llamada_usd))
-        if not limites.puede_gastar_ia(self.gastado, estimado):
+        if (not limites.puede_gastar_ia(self.gastado, estimado)
+                or self.gastado_ciclo + estimado > self.tope_ciclo):
             raise SinPresupuesto
         self.corte.antes()
         inicio = time.monotonic()
@@ -201,10 +223,8 @@ class Presupuesto:
             self._anotar(etapa, modelo, enviado, None, None, inicio,
                          f"{type(exc).__name__}: {exc}"[:500])
             if self.corte.fallo():
-                datos = {"motivo": f"{type(exc).__name__}"[:200],
-                         "pausa_min": ajustes.interruptor_pausa_min}
-                _evento(self.s, "proveedor_pausado", self.ejecucion_id, datos)
-                avisos.avisar(self.s, "agente_proveedor_pausado", datos, self.ejecucion_id)
+                self.pausado_datos = {"motivo": f"{type(exc).__name__}"[:200],
+                                      "pausa_min": ajustes.interruptor_pausa_min}
             raise Fallo(f"proveedor: {type(exc).__name__}: {exc}") from exc
         self.corte.exito()
         coste = estimado if coste is None else coste
@@ -213,6 +233,7 @@ class Presupuesto:
                          coste_usd=coste, ejecucion_id=self.ejecucion_id))
         self.s.flush()
         self.gastado += coste
+        self.gastado_ciclo += coste
         return resultado
 
 
@@ -345,20 +366,25 @@ def _bucle(s: Session, g: Presupuesto, llm: Any, ctx: herramientas.Contexto,  # 
     """Hasta `max_pasos` turnos con llamadas NATIVAS a herramientas: el modelo pide herramientas
     por la API y el resultado vuelve como mensaje de herramienta. Su respuesta de texto solo se
     acepta como decisión final. Respuesta vacía: se repite la misma llamada (hasta dos veces).
-    Decisión inválida: un aviso de corrección. En el último turno no hay herramientas."""
+    Decisión inválida: un aviso de corrección (también en el último turno). En el último turno no
+    hay herramientas."""
     herr = herramientas.esquemas_nativos()
     mensajes: list[dict] = [
         {"role": "system", "content": prompts.SYSTEM_AGENTE},
-        {"role": "user", "content": _usuario(base, [], nota)},
+        {"role": "user", "content": _usuario(base, rastro, nota)},
     ]
     avisos, vacias = 0, 0
-    for paso in range(ajustes.max_pasos):
+    paso = 0
+    while paso < ajustes.max_pasos:
         ultimo = paso == ajustes.max_pasos - 1
-        if ultimo:
+        if ultimo and not avisos:
             mensajes.append({"role": "user", "content": _AVISO_ULTIMO})
-        r = g.llamar_herramientas(llm, ajustes.modelo, mensajes, None if ultimo else herr)
+        r = g.llamar_herramientas(
+            llm, ajustes.modelo, mensajes, None if ultimo else herr,
+            formato_json=ultimo)
         llamadas = [] if ultimo else r["tool_calls"]
         if llamadas:
+            vacias = 0
             mensajes.append(r["mensaje"])
             for c in llamadas:
                 nombre = c["function"]["name"]
@@ -373,13 +399,16 @@ def _bucle(s: Session, g: Presupuesto, llm: Any, ctx: herramientas.Contexto,  # 
                 rastro.append({"tool": nombre, "args": args, "resultado": resultado})
                 mensajes.append({"role": "tool", "tool_call_id": c["id"],
                                  "content": json.dumps(resultado, ensure_ascii=False, default=str)})
+            paso += 1
             continue
         texto = r["content"]
         if not texto.strip():
             vacias += 1
             if vacias > 2:
                 raise Fallo("el modelo devolvió respuestas vacías tres veces seguidas")
+            paso += 1
             continue
+        vacias = 0
         try:
             return _decision_de(texto)
         except ValueError as exc:
@@ -391,6 +420,8 @@ def _bucle(s: Session, g: Presupuesto, llm: Any, ctx: herramientas.Contexto,  # 
             mensajes.append({"role": "user", "content": (
                 f"Your last reply was invalid ({exc}). Reply with exactly one JSON object: "
                 '{"decision": {...}}. Use the tools if you still need data.')})
+            if not ultimo:
+                paso += 1
     pedidas = ", ".join(x["tool"] for x in rastro) or "ninguna"
     raise Fallo(f"sin decisión tras agotar los pasos; herramientas pedidas: {pedidas}")
 
@@ -402,7 +433,9 @@ def _ultimo_cierre(s: Session, ticker: str, hoy: date) -> tuple[Decimal | None, 
     return (None, None) if fila is None else (D(str(fila.cierre)), fila.fecha)
 
 
-def _tiene_ficha(s: Session, ticker: str) -> bool:
+def _tiene_ficha(s: Session, ticker: str, ctx: herramientas.Contexto | None = None) -> bool:
+    if ctx is not None and ticker in ctx.fichas_temporales:
+        return True
     s.flush()  # una ficha escrita en este mismo ciclo ya cuenta
     return s.execute(text("select 1 from agente.fichas where ticker = :t"),
                      {"t": ticker}).first() is not None
@@ -456,13 +489,51 @@ def _fichas_del_ciclo(s: Session, previas: dict[str, FichaPrevia],
             for t in sorted(antes)}
 
 
+def _simular_venta(cartera: limites.Cartera, ticker: str, acciones: Decimal,
+                   precio: Decimal) -> limites.Cartera:
+    """Devuelve la cartera resultante tras una venta válida (libera caja y hueco si es total)."""
+    nuevas: list[limites.Posicion] = []
+    for p in cartera.posiciones:
+        if p.ticker != ticker:
+            nuevas.append(p)
+        else:
+            restan = p.acciones - acciones
+            if restan > _CERO:
+                nuevas.append(limites.Posicion(p.ticker, restan, p.coste_medio, p.precio))
+    return limites.Cartera(cartera.caja + acciones * precio, tuple(nuevas), cartera.valor_maximo)
+
+
+def _simular_compra(cartera: limites.Cartera, ticker: str, importe: Decimal,
+                    precio: Decimal) -> limites.Cartera:
+    """Devuelve la cartera resultante tras una compra válida (consume caja y ocupa hueco/peso)."""
+    acciones = limites.acciones_por_importe(importe, precio)
+    gastado = acciones * precio
+    nuevas: list[limites.Posicion] = []
+    hallada = False
+    for p in cartera.posiciones:
+        if p.ticker == ticker:
+            hallada = True
+            tot = p.acciones + acciones
+            coste = (p.acciones * p.coste_medio + gastado) / tot if tot > _CERO else precio
+            nuevas.append(limites.Posicion(p.ticker, tot, coste, precio))
+        else:
+            nuevas.append(p)
+    if not hallada and acciones > _CERO:
+        nuevas.append(limites.Posicion(ticker, acciones, precio, precio))
+    return limites.Cartera(cartera.caja - gastado, tuple(nuevas), cartera.valor_maximo)
+
+
 def _violaciones(s: Session, d: Decision, hoy: date,
-                 previas: dict[str, FichaPrevia] | None = None) -> list[dict]:
+                 previas: dict[str, FichaPrevia] | None = None,
+                 ctx: herramientas.Contexto | None = None) -> list[dict]:
+    """Evalúa operaciones en orden ventas -> compras simulando la cartera resultante paso a paso."""
     previas = previas or {}
     cartera = libro.cartera(s, hoy)
     parada = bool(s.execute(select(Estado.parada).where(Estado.id == 1)).scalar())
     out: list[dict] = []
-    for op in d.operaciones:
+    ordenadas = ([op for op in d.operaciones if op.lado == "venta"]
+                 + [op for op in d.operaciones if op.lado == "compra"])
+    for op in ordenadas:
         ticker = op.ticker.upper()
         precio, fecha_cierre = _ultimo_cierre(s, ticker, hoy)
         if precio is None or precio <= _CERO:
@@ -470,10 +541,12 @@ def _violaciones(s: Session, d: Decision, hoy: date,
         elif op.lado == "compra":
             importe = op.importe if op.importe is not None else op.acciones * precio  # type: ignore[operator]
             vs = (limites.comprobar_cierre_reciente(ticker, fecha_cierre, hoy)
-                  + limites.comprobar_ficha(ticker, _tiene_ficha(s, ticker))
+                  + limites.comprobar_ficha(ticker, _tiene_ficha(s, ticker, ctx))
                   + limites.comprobar_compra(limites.PropuestaCompra(
                       ticker, importe, precio, op.salidas, op.ruptura, op.proximo_evento),
                       cartera, hoy, parada))
+            if not vs:
+                cartera = _simular_compra(cartera, ticker, importe, precio)
         else:
             acciones = (op.acciones if op.acciones is not None
                         else limites.acciones_por_importe(op.importe, precio))  # type: ignore[arg-type]
@@ -481,6 +554,8 @@ def _violaciones(s: Session, d: Decision, hoy: date,
                   + limites.comprobar_condicion_de_venta(
                       ticker, op.condicion_cumplida,
                       previas[ticker].contenido if ticker in previas else None))
+            if not vs:
+                cartera = _simular_venta(cartera, ticker, acciones, precio)
         out += [{"ticker": ticker, "lado": op.lado, "codigo": v.codigo, "detalle": v.detalle}
                 for v in vs]
     return out
@@ -515,10 +590,13 @@ def despertar(s: Session, hoy: date, *, llm: Any, revisor_llm: Any,  # noqa: ANN
         raise ValueError("una candidata solo decide con herramientas de solo lectura")
     if gastado_mes is None:
         gastado_mes = _gastado_del_mes(s, hoy)
-    g = Presupuesto(s, hoy, ctx.ejecucion_id, D(str(gastado_mes)), corte)
+    tope = (D(str(ajustes.coste_max_ciclo_candidata_usd)) if candidata is not None
+            else D(str(ajustes.coste_max_ciclo_usd)))
+    g = Presupuesto(s, hoy, ctx.ejecucion_id, D(str(gastado_mes)), corte, tope_ciclo=tope)
     try:
-        return _ciclo(s, hoy, g, llm, revisor_llm, ctx, sombra or candidata is not None,
-                      candidata)
+        with s.begin_nested():
+            return _ciclo(s, hoy, g, llm, revisor_llm, ctx, sombra or candidata is not None,
+                          candidata)
     except SinPresupuesto:
         datos = {"gastado_usd": str(g.gastado)}
         _evento(s, "presupuesto_agotado", ctx.ejecucion_id, datos)
@@ -528,6 +606,9 @@ def despertar(s: Session, hoy: date, *, llm: Any, revisor_llm: Any,  # noqa: ANN
         _evento(s, "proveedor_en_pausa", ctx.ejecucion_id,
                 {"segundos_restantes": round(exc.segundos_restantes)})
     except Fallo as exc:
+        if g.pausado_datos is not None:
+            _evento(s, "proveedor_pausado", ctx.ejecucion_id, g.pausado_datos)
+            avisos.avisar(s, "agente_proveedor_pausado", g.pausado_datos, ctx.ejecucion_id)
         datos = {"motivo": str(exc)[:500]}
         _evento(s, "ciclo_fallido", ctx.ejecucion_id, datos)
         avisos.avisar(s, "agente_ciclo_fallido", {"motivo": str(exc)[:200]}, ctx.ejecucion_id)
@@ -545,16 +626,19 @@ def _ciclo(s: Session, hoy: date, g: Presupuesto, llm: Any, revisor_llm: Any,  #
         playbook = _playbook_vigente(s)
 
     cartera = herramientas.ejecutar(s, "portfolio", {}, ctx)
-    base = prompts.usuario_ciclo(hoy, filosofia, cartera, _alertas_de_hoy(s, hoy),
-                                 _seguimiento(s), herramientas.describir(),
-                                 memoria.lecciones_aprobadas(s), memoria.decisiones_recientes(s),
-                                 despertares.razones_de(s, ctx.ejecucion_id),
-                                 despertares.pendientes(s), despertares.topes(s, hoy))
+    posee = set(libro.estado_posiciones(s, hoy))
+    base = prompts.usuario_ciclo(
+        hoy, filosofia, cartera, _alertas_de_hoy(s, hoy), _seguimiento(s), "",
+        memoria.lecciones_aprobadas(s), memoria.decisiones_recientes(s, hoy=hoy),
+        despertares.razones_de(s, ctx.ejecucion_id),
+        despertares.pendientes(s), despertares.topes(s, hoy),
+        fichas_indice=memoria.indice_fichas(s, posee),
+        rendimiento=memoria.rendimiento_resumen(s, hoy),
+    )
     rastro: list[dict] = []
     previas = _fichas_actuales(s)
-    posee = set(libro.estado_posiciones(s, hoy))
     d = _bucle(s, g, llm, ctx, base, rastro)
-    viol = _violaciones(s, d, hoy, previas)
+    viol = _violaciones(s, d, hoy, previas, ctx)
     reescritas = _reescritas_de_posiciones(s, previas, posee)
     veredicto, motivo = _juzgar(g, d, viol, filosofia, rastro, revisor_llm,
                                 _fichas_del_ciclo(s, previas, d), bool(reescritas))
@@ -565,7 +649,7 @@ def _ciclo(s: Session, hoy: date, g: Presupuesto, llm: Any, revisor_llm: Any,  #
                 f"Your previous decision: {previa}\nGive a corrected final decision.")
         try:
             d = _bucle(s, g, llm, ctx, base, rastro, nota)
-            viol = _violaciones(s, d, hoy, previas)
+            viol = _violaciones(s, d, hoy, previas, ctx)
             reescritas = _reescritas_de_posiciones(s, previas, posee)
             veredicto, motivo = _juzgar(g, d, viol, filosofia, rastro, revisor_llm,
                                         _fichas_del_ciclo(s, previas, d), bool(reescritas))

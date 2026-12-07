@@ -15,12 +15,34 @@ def _dump(x: Any) -> str:  # noqa: ANN401
     return json.dumps(x, ensure_ascii=False, default=str)
 
 
+def _json_de(texto: str) -> Any:  # noqa: ANN401
+    """Extrae el primer objeto JSON del texto, tolerando cercas markdown o texto alrededor."""
+    s = texto.strip()
+    if s.startswith("```"):
+        s = s.split("\n", 1)[1] if "\n" in s else s[3:]
+        s = s.rsplit("```", 1)[0].strip()
+    try:
+        return json.loads(s)
+    except ValueError:
+        pass
+    dec = json.JSONDecoder()
+    for i, ch in enumerate(s):
+        if ch != "{":
+            continue
+        try:
+            obj, _ = dec.raw_decode(s, i)
+            return obj
+        except ValueError:
+            continue
+    raise ValueError("la respuesta no es JSON")
+
+
 def juzgar(system: str, usuario: str, llm: Any,  # noqa: ANN401
            *, admite_corregir: bool = False) -> tuple[str, str]:
     """(veredicto, motivo); cualquier respuesta rara cuenta como rechazo. Donde no cabe una
     corrección (lecciones, propuestas), «revise» también es rechazo."""
     try:
-        r = json.loads(llm.chat(system, usuario))
+        r = _json_de(llm.chat(system, usuario))
         veredicto = _VEREDICTOS[str(r["verdict"]).strip().lower()]
         motivo = str(r.get("reason", "")).strip()
     except (ValueError, KeyError, TypeError, AttributeError):

@@ -36,14 +36,18 @@ class AgenteSettings(BaseSettings):
     modelo: str = "deepseek-flash"
     # Bajo: menos vueltas sobre lo mismo; las cuentas y los datos ya los dan las herramientas.
     razonamiento: str = "low"
-    razonamiento_revisor: str = "low"
+    # Valores nativos de DeepSeek: none, low, high, max ("medium" lo mapea a "high").
+    razonamiento_revisor: str = "high"
     # Flash también para el revisor: el modelo Pro lo sirve Flash desde el 14-sep.
     modelo_revisor: str = "deepseek-flash"
     # Con True decide pero no crea órdenes.
     sombra: bool = False
-    # Por ronda de decisión: la ronda de corrección parte con los suyos. Una llamada cuesta ~0,001 $.
+    # Por ronda de decisión (la corrección parte con los suyos). Una llamada cuesta ~0,001 $.
     max_pasos: int = 20
     coste_estimado_llamada_usd: Decimal = Decimal("0.01")
+    # Tope por ciclo: 0,50 USD principal y 0,15 USD candidata (<=1,50 USD en 10 sesiones).
+    coste_max_ciclo_usd: Decimal = Decimal("0.50")
+    coste_max_ciclo_candidata_usd: Decimal = Decimal("0.15")
     # Una respuesta con razonamiento alto tarda; más de esto es un proveedor colgado.
     timeout_llm_s: float = 120.0
     # Datos de empresa de Yahoo: la librería no deja fijar el tiempo, se corta desde fuera.
@@ -63,6 +67,8 @@ class AgenteSettings(BaseSettings):
     brave_clave: str = ""
     busquedas_dia_max: int = 20
     timeout_busqueda_s: float = 10.0
+    # Solo reutiliza noticias buscadas en las últimas N horas (nunca noticias viejas).
+    noticias_cache_horas: int = 12
     # Lo que cobra Brave por búsqueda en el plan contratado; en el gratuito, 0.
     coste_busqueda_usd: Decimal = Decimal("0")
 

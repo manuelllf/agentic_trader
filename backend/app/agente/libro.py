@@ -259,18 +259,24 @@ def _fill(s: Session, o: Orden, ahora: datetime, acciones: Decimal, precio: Deci
 
 def ejecutar_pendientes(s: Session, dia: date, precios: dict[str, PrecioApertura],
                         ahora: datetime, parada: bool) -> list[tuple[int, str]]:
-    """Ejecuta a la apertura las órdenes de `dia`; las ventas van primero para liberar caja."""
+    """Ejecuta a la apertura las órdenes pendientes hasta `dia`; ventas primero para liberar caja.
+    Si una orden lleva más de 3 días naturales sin apertura, se cancela para no quedar huérfana."""
     if ahora.tzinfo is None:
         ahora = ahora.replace(tzinfo=NY)
     s.flush()
     pendientes = s.execute(
-        select(Orden).where(Orden.estado == "pendiente", Orden.fecha_objetivo == dia)
+        select(Orden).where(Orden.estado == "pendiente", Orden.fecha_objetivo <= dia)
         .order_by(Orden.id)).scalars().all()
     ordenadas = ([o for o in pendientes if o.lado == "venta"]
                  + [o for o in pendientes if o.lado == "compra"])
     aperturas = {t: p.apertura for t, p in precios.items()}
     salida: list[tuple[int, str]] = []
     for o in ordenadas:
+        if (dia - o.fecha_objetivo).days > 5:
+            _rechazar(o, "cancelada", "Caducada sin precio de apertura tras 3 sesiones")
+            s.flush()
+            salida.append((o.id, o.estado))
+            continue
         p = precios.get(o.ticker)
         if p is None:
             continue

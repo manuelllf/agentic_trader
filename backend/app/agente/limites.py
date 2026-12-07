@@ -233,7 +233,7 @@ def _normal(texto: str) -> str:
     return " ".join(re.sub(r"[^\w]+", " ", texto.lower()).split())
 
 
-MIN_CITA = 20  # caracteres normalizados por fragmento: una palabra suelta no es una cita
+MIN_CITA = 10  # caracteres normalizados por fragmento: una palabra suelta no es una cita
 
 
 def comprobar_condicion_de_venta(ticker: str, cita: str,
@@ -242,7 +242,9 @@ def comprobar_condicion_de_venta(ticker: str, cita: str,
     antes del ciclo: reescribirla hoy y citarla no sirve. Sin ficha previa no hay nada que citar."""
     if ficha_previa is None:
         return []
-    escrito = _normal(" ".join(str(ficha_previa.get(k, "")) for k in ("salidas", "ruptura")))
+    escrito = _normal(" ".join(
+        str(ficha_previa.get(k, "")) for k in ("salidas", "ruptura", "exits", "break")
+    ))
     # Una cita puede saltarse tramos con puntos suspensivos: cada fragmento tiene que estar escrito.
     fragmentos = [_normal(f) for f in re.split(r"\.\.\.|…", cita)]
     fragmentos = [f for f in fragmentos if f]

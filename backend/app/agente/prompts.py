@@ -70,12 +70,19 @@ break conditions of the company's ficha as it stood before today, which is now m
 "operaciones" must be empty when "tipo" is "nada". A buy needs "importe" or "acciones". You may \
 call as many tools as you need before deciding.
 
-Memory and learning:
-- Your approved lessons and your recent decisions are given below. Lessons are proposed with \
-propose_lesson and approved by an independent reviewer; at most 20 stay approved.
-- You may propose a change to your philosophy with propose_philosophy_change. A reviewer judges \
-it; if approved, the candidate decides in parallel for 2 weeks without acting, and then it is \
-adopted or discarded. Only one proposal can be active, and at most one per week.
+Memory, learning and exploration:
+- Your approved lessons, recent decisions (with realized price changes and S&P 500 comparison), \
+closed trades and universe coverage are given below. Use real outcomes to contrast your past \
+decisions and forecasts, propose lessons with propose_lesson when evidence warrants it, and \
+retire outdated lessons with retire_lesson (at most 20 stay approved).
+- On quiet sessions with no urgent portfolio alerts, you are free to use the review to explore \
+companies outside your watchlist (search_universe, then price/fundamentals, and watch/unwatch \
+to keep your follow-up list fresh) without forcing any trade.
+- You may propose a change to your philosophy with propose_philosophy_change when realized \
+evidence shows a concrete flaw or improvement. A reviewer judges it; if approved, the candidate \
+decides in parallel for 2 weeks (about 10 trading sessions) without acting on your book, and \
+then is adopted or discarded based on simulated results. Only one proposal can be active at a \
+time, and at most one per week.
 
 When you are woken:
 - Every trading day after the New York close, for a daily review. Alerts from the watcher and \
@@ -211,10 +218,15 @@ def _json(x: Any) -> str:  # noqa: ANN401
 
 
 def usuario_ciclo(hoy: date, filosofia: str, cartera: dict, alertas: list[dict],
-                  seguimiento: list[dict], herramientas: str, lecciones: list[dict] | None = None,
+                  seguimiento: list[dict], herramientas: str = "",
+                  lecciones: list[dict] | None = None,
                   recientes: list[dict] | None = None, razones: dict | None = None,
-                  despertares: list[dict] | None = None, topes: dict | None = None) -> str:
-    """Mensaje de usuario del despertar: todo el contexto de partida del día."""
+                  despertares: list[dict] | None = None, topes: dict | None = None,
+                  fichas_indice: list[dict] | None = None,
+                  rendimiento: dict | None = None) -> str:
+    """Mensaje de usuario del despertar: todo el contexto de partida del día.
+    Las herramientas ya van en el parámetro nativo `tools` de la API y no se duplican aquí."""
+    _ = herramientas
     return (
         f"Date (New York): {hoy.isoformat()}\n\n"
         f"## Why you were woken today\n{_json(razones) if razones else 'not recorded'}\n\n"
@@ -222,9 +234,13 @@ def usuario_ciclo(hoy: date, filosofia: str, cartera: dict, alertas: list[dict],
         f"Limits: {_json(topes) if topes else 'not recorded'}\n\n"
         f"## Your written philosophy\n{filosofia}\n\n"
         f"## Your approved lessons\n{_json(lecciones) if lecciones else 'none yet'}\n\n"
-        f"## Your recent decisions\n{_json(recientes) if recientes else 'none yet'}\n\n"
+        f"## Realized performance, closed trades and coverage\n"
+        f"{_json(rendimiento) if rendimiento else 'not recorded'}\n\n"
+        f"## Your research cards index\n"
+        f"{_json(fichas_indice) if fichas_indice else 'none yet'}\n\n"
+        f"## Your recent decisions (with realized outcomes)\n"
+        f"{_json(recientes) if recientes else 'none yet'}\n\n"
         f"## Portfolio (computed by code)\n{_json(cartera)}\n\n"
         f"## Alerts raised today by the watcher\n{_json(alertas) if alertas else 'none'}\n\n"
-        f"## Your follow-up list\n{_json(seguimiento) if seguimiento else 'empty'}\n\n"
-        f"## Tools\n{herramientas}\n"
+        f"## Your follow-up list\n{_json(seguimiento) if seguimiento else 'empty'}\n"
     )

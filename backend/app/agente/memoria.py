@@ -4,12 +4,13 @@ El diario (decisiones) y las fichas viven en sus tablas; aquí se decide qué en
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app.agente import prompts, revisor
+from app.agente import libro, prompts, revisor
 from app.agente.models import Leccion
 
 MAX_LECCIONES = 20
@@ -26,18 +27,157 @@ def lecciones_aprobadas(s: Session) -> list[dict]:
     return [{"id": f.id, "lesson": f.texto} for f in filas]
 
 
-def decisiones_recientes(s: Session, n: int = RECIENTES) -> list[dict]:
-    """Las últimas de la filosofía vigente o de las retiradas; las de una candidata en prueba no
-    son suyas todavía y no cuentan como memoria."""
+def _cierre_en(s: Session, ticker: str, fecha: date) -> float | None:
+    fila = s.execute(text(
+        "select cierre from agente.precios "
+        "where ticker = :t and fecha <= :f order by fecha desc limit 1"),
+        {"t": ticker, "f": fecha}).first()
+    return None if fila is None else float(fila.cierre)
+
+
+def _ops_con_resultado(s: Session, propuesta: dict | None, fecha_dec: date,
+                       hoy: date | None) -> list[dict]:
+    ops = (propuesta or {}).get("operaciones") or []
+    if not ops:
+        return []
+    out: list[dict] = []
+    spy_ent = _cierre_en(s, "SPY", fecha_dec) if hoy is not None else None
+    spy_hoy = _cierre_en(s, "SPY", hoy) if hoy is not None else None
+    spy_ret = (spy_hoy / spy_ent - 1.0) if (spy_ent and spy_hoy and spy_ent > 0) else None
+    for op in ops:
+        t = str(op.get("ticker") or "").upper()
+        item: dict[str, Any] = {"ticker": t, "side": op.get("lado")}
+        if hoy is not None and t:
+            p_ent = _cierre_en(s, t, fecha_dec)
+            p_hoy = _cierre_en(s, t, hoy)
+            if p_ent and p_hoy and p_ent > 0:
+                ret = p_hoy / p_ent - 1.0
+                item["price_then"] = round(p_ent, 2)
+                item["price_now"] = round(p_hoy, 2)
+                item["return_since_pct"] = round(ret * 100.0, 2)
+                if spy_ret is not None:
+                    item["vs_spy_pct"] = round((ret - spy_ret) * 100.0, 2)
+        out.append(item)
+    return out
+
+
+def decisiones_recientes(s: Session, n: int = RECIENTES, hoy: date | None = None) -> list[dict]:
+    """Las últimas de la filosofía vigente o de las retiradas, con operaciones y resultado real
+    posterior para que el agente aprenda de hechos y no solo de su texto."""
     s.flush()
     filas = s.execute(text(
-        "select d.id, d.fecha_ny, d.tipo, d.revisor_veredicto, d.razonamiento "
+        "select d.id, d.fecha_ny, d.tipo, d.propuesta, d.revisor_veredicto, d.razonamiento "
         "from agente.decisiones d left join agente.playbook_versiones p "
         "on p.id = d.playbook_version_id "
         "where p.id is null or p.estado in ('vigente', 'retirada') "
         "order by d.fecha_ny desc, d.id desc limit :n"), {"n": n}).all()
-    return [{"id": f.id, "date": f.fecha_ny.isoformat(), "type": f.tipo,
-             "review": f.revisor_veredicto, "reasoning": f.razonamiento[:RECORTE]} for f in filas]
+    out: list[dict] = []
+    for f in filas:
+        item: dict[str, Any] = {
+            "id": f.id, "date": f.fecha_ny.isoformat(), "type": f.tipo,
+            "review": f.revisor_veredicto, "reasoning": f.razonamiento[:RECORTE],
+        }
+        ops = _ops_con_resultado(s, f.propuesta, f.fecha_ny, hoy)
+        if ops:
+            item["operations"] = ops
+        out.append(item)
+    return out
+
+
+def indice_fichas(s: Session, posee: set[str]) -> list[dict]:
+    """Índice compacto de fichas existentes; para posiciones abiertas incluye salidas y ruptura
+    para evitar lecturas repetitivas con card_read cada día."""
+    s.flush()
+    filas = s.execute(text(
+        "select ticker, version, certeza, contenido, coalesce(actualizado_en, creado)::date as fec "
+        "from agente.fichas order by ticker")).all()
+    out: list[dict] = []
+    for f in filas:
+        item: dict[str, Any] = {
+            "ticker": f.ticker, "version": f.version, "certainty": f.certeza,
+            "updated": f.fec.isoformat() if f.fec else None, "in_portfolio": f.ticker in posee,
+        }
+        if f.ticker in posee and isinstance(f.contenido, dict):
+            c = f.contenido
+            sal = c.get("salidas") or c.get("exits")
+            rup = c.get("ruptura") or c.get("break")
+            if sal:
+                item["salidas"] = str(sal)[:260]
+            if rup:
+                item["ruptura"] = str(rup)[:260]
+        out.append(item)
+    return out
+
+
+def _operaciones_cerradas(s: Session) -> list[dict]:
+    """Resumen de ventas ejecutadas frente al coste medio de compra de ese ticker."""
+    filas = s.execute(text(
+        "select o.ticker, o.lado, e.ejecutada_en::date as dia, e.acciones, e.precio, e.comision "
+        "from agente.ejecutadas e join agente.ordenes o on o.id = e.orden_id "
+        "order by e.ejecutada_en, e.id")).all()
+    coste_acc: dict[str, tuple[float, float]] = {}
+    cerradas: list[dict] = []
+    for f in filas:
+        t = f.ticker
+        acc, px, com = float(f.acciones), float(f.precio), float(f.comision)
+        if f.lado == "compra":
+            prev_acc, prev_tot = coste_acc.get(t, (0.0, 0.0))
+            coste_acc[t] = (prev_acc + acc, prev_tot + acc * px + com)
+        else:
+            prev_acc, prev_tot = coste_acc.get(t, (0.0, 0.0))
+            avg = (prev_tot / prev_acc) if prev_acc > 0 else 0.0
+            neto = acc * px - com
+            coste_vendido = avg * acc
+            ret = ((neto / coste_vendido) - 1.0) * 100.0 if coste_vendido > 0 else None
+            cerradas.append({
+                "ticker": t, "sold_on": f.dia.isoformat(), "shares": round(acc, 4),
+                "avg_buy": round(avg, 2), "sell_price": round(px, 2),
+                "net_return_pct": None if ret is None else round(ret, 2),
+            })
+            rest_acc = max(0.0, prev_acc - acc)
+            coste_acc[t] = (rest_acc, avg * rest_acc)
+    return cerradas[-10:]
+
+
+def rendimiento_resumen(s: Session, hoy: date) -> dict:
+    """Espejo objetivo de resultados, cobertura del universo y estado de la filosofía."""
+    s.flush()
+    c = libro.cartera(s, hoy)
+    total = float(c.valor_total)
+    caja_pct = round(float(c.caja) / total * 100.0, 1) if total > 0 else 100.0
+    universo = int(s.execute(text("select count(*) from agente.universo")).scalar_one())
+    seg = int(s.execute(text(
+        "select count(*) from agente.seguimiento where hasta is null")).scalar_one())
+    ult_expl = s.execute(text(
+        "select max(creado)::date from agente.llamadas_modelo "
+        "where herramientas_pedidas::text like '%search_universe%'")).scalar_one()
+    dias_expl = None if ult_expl is None else (hoy - ult_expl).days
+    pb = s.execute(text(
+        "select version, coalesce(adoptada_en, creado)::date as desde "
+        "from agente.playbook_versiones where estado = 'vigente' limit 1")).first()
+    en_prueba = s.execute(text(
+        "select id, estado, sombra_hasta from agente.fichas_mejora "
+        "where estado in ('propuesta', 'en_sombra') limit 1")).first()
+    return {
+        "portfolio_return_from_5000_pct": round((total / 5000.0 - 1.0) * 100.0, 2),
+        "closed_trades": _operaciones_cerradas(s),
+        "coverage": {
+            "universe_companies": universo,
+            "watchlist_active": seg,
+            "positions": f"{len(c.posiciones)}/5",
+            "cash_pct": caja_pct,
+            "days_since_universe_search": dias_expl,
+        },
+        "philosophy": {
+            "version": None if pb is None else pb.version,
+            "days_active": None if (pb is None or pb.desde is None) else (hoy - pb.desde).days,
+            "active_proposal": None if en_prueba is None else {
+                "id": en_prueba.id, "status": en_prueba.estado,
+                "shadow_until": (en_prueba.sombra_hasta.isoformat()
+                                 if en_prueba.sombra_hasta else None),
+            },
+        },
+    }
 
 
 def proponer_leccion(s: Session, texto: str, decision_ids: Any) -> int:  # noqa: ANN401
@@ -73,13 +213,14 @@ def retirar_leccion(s: Session, leccion_id: Any, motivo: str) -> None:  # noqa: 
     s.flush()
 
 
-def _decisiones(s: Session, ids: list[int]) -> list[dict]:
+def _decisiones(s: Session, ids: list[int], hoy: date | None = None) -> list[dict]:
     filas = s.execute(text(
         "select id, fecha_ny, tipo, propuesta, razonamiento, revisor_veredicto "
         "from agente.decisiones where id = any(:i) order by id"), {"i": ids}).all()
     return [{"id": f.id, "date": f.fecha_ny.isoformat(), "type": f.tipo,
-             "proposal": f.propuesta, "reasoning": f.razonamiento,
-             "review": f.revisor_veredicto} for f in filas]
+             "proposal": f.propuesta,
+             "outcomes": _ops_con_resultado(s, f.propuesta, f.fecha_ny, hoy or date.today()),
+             "reasoning": f.razonamiento, "review": f.revisor_veredicto} for f in filas]
 
 
 def revisar_lecciones(s: Session, llm: Any) -> int:  # noqa: ANN401

@@ -206,10 +206,11 @@ def hacer_despertar(s: Session, ej: Ejecucion, hoy: date,
     cierres, previos = _cierres(s, tickers, hoy)
     faltan = sorted(t for t in libro.estado_posiciones(s) if t not in cierres)
     if faltan:
-        # Sin el cierre de hoy el valor del día saldría con precios viejos: no se guarda.
+        # Sin el cierre de hoy de todas las posiciones no se guarda valor_diario,
+        # pero el vigía y el ciclo del cierre siguen corriendo con los cierres disponibles.
         evento(s, "sistema", "sin_cierre", datos={"tickers": faltan}, ejecucion_id=ej.id)
-        return
-    libro.guardar_valor_diario(s, hoy)
+    else:
+        libro.guardar_valor_diario(s, hoy)
 
     niveles: list[vigia.Nivel] = []
     for seg in s.execute(select(Seguimiento).where(Seguimiento.hasta.is_(None))).scalars():
@@ -258,7 +259,8 @@ def _lanzar_ciclo(s: Session, ej: Ejecucion, hoy: date) -> None:
         evento(s, "sistema", "ciclo_candidata", datos={"version": prueba[1].version},
                ejecucion_id=ej.id)
         ciclo.despertar(s, hoy, llm=llm, revisor_llm=revisor_llm,
-                        ctx=replace(ctx, solo_lectura=True), candidata=prueba[1])
+                        ctx=replace(ctx, solo_lectura=True, fichas_temporales={}),
+                        candidata=prueba[1])
 
 
 def _modelos() -> tuple[Any, Any]:

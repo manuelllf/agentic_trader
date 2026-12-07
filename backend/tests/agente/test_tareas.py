@@ -217,7 +217,9 @@ def test_despertar_sin_cierre_de_hoy_no_guarda_valor(sesion_agente: Session) -> 
     barras = {"AAA": [_barra(D1, "100")]}
     tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras))
     ev = _eventos(s)
-    assert [(e.tipo, e.datos) for e in ev] == [("sin_cierre", {"tickers": ["AAA"]})]
+    pares = [(e.tipo, e.datos) for e in ev]
+    assert ("sin_cierre", {"tickers": ["AAA"]}) in pares
+    assert any(t == "ciclo_pendiente" for t, _ in pares)
     assert _cuenta(s, "valor_diario") == 0
 
 

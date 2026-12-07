@@ -273,13 +273,15 @@ class DeepSeekProvider:
         return data["choices"][0]["message"]["content"] or ""
 
     def chat_con_herramientas(self, mensajes: list[dict], herramientas: list[dict] | None = None,
-                              *, temperature: float = 0.3) -> dict:
+                              *, temperature: float = 0.3, formato_json: bool = False) -> dict:
         """Una vuelta del agente con llamadas NATIVAS a herramientas (el mecanismo de la API, no
-        JSON escrito en el texto). Devuelve {"content", "tool_calls", "mensaje"}. Sin `herramientas`
-        el modelo no puede pedir ninguna: así se fuerza la decisión en el último turno."""
+        JSON escrito en el texto). Devuelve {"content", "tool_calls", "mensaje", "uso"}. Sin
+        `herramientas` el modelo no puede pedir ninguna: así se fuerza la decisión final."""
         payload: dict = {"model": self._model, "messages": mensajes, "temperature": temperature}
         if herramientas:
             payload["tools"] = herramientas
+        elif formato_json:
+            payload["response_format"] = {"type": "json_object"}
         if self._reasoning_effort:
             payload["reasoning_effort"] = self._reasoning_effort
         t0 = time.monotonic()
@@ -295,8 +297,17 @@ class DeepSeekProvider:
         hit, miss, ct, cost = self._account(data.get("usage"))
         self._trazar(t0, data, uso=(hit, miss, ct, cost))
         msg = ((data.get("choices") or [{}])[0]).get("message") or {}
-        return {"content": msg.get("content") or "",
-                "tool_calls": msg.get("tool_calls") or [], "mensaje": msg}
+        return {
+            "content": msg.get("content") or "",
+            "tool_calls": msg.get("tool_calls") or [],
+            "mensaje": msg,
+            "uso": {
+                "prompt_tokens": hit + miss,
+                "completion_tokens": ct,
+                "cache_hit_tokens": hit,
+                "coste_usd": cost,
+            },
+        }
 
     def chat_logprobs(self, system: str, user: str, *, temperature: float = 0.3,
                       top_p: float | None = None) -> tuple[str, float | None]:

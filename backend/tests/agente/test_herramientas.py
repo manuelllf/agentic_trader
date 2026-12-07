@@ -188,15 +188,16 @@ def test_news_sin_buscador_y_con_buscador_sin_duplicar(sesion_agente):
     resultados = [{"title": "Sube", "url": "https://www.ejemplo.com/a", "description": "d" * 700}]
     frescuras: list[str] = []
     ctx = Contexto(hoy=HOY, buscar=lambda q, f: frescuras.append(f) or resultados)
-    for _ in range(2):
-        r = ejecutar(sesion_agente, "news", {"query": "x"}, ctx)
-        assert r["external_data"] is True and len(r["results"]) == 1
-    assert r["freshness"] == "month" and r["results"][0]["published"] is None
-    assert len(r["results"][0]["summary"]) == 240
+    r1 = ejecutar(sesion_agente, "news", {"query": "x"}, ctx)
+    r2 = ejecutar(sesion_agente, "news", {"query": "x"}, ctx)
+    assert r1["external_data"] is True and len(r1["results"]) == 1 and r1["cached"] is False
+    assert r2["external_data"] is True and len(r2["results"]) == 1 and r2["cached"] is True
+    assert r2["freshness"] == "month" and r2["results"][0]["published"] is None
+    assert len(r2["results"][0]["summary"]) == 240
     ejecutar(sesion_agente, "news", {"query": "x", "freshness": "week"}, ctx)
-    assert frescuras == ["month", "month", "week"]
+    assert frescuras == ["month", "week"]
     mal = ejecutar(sesion_agente, "news", {"query": "x", "freshness": "hoy"}, ctx)
-    assert "freshness must be one of" in mal["error"] and len(frescuras) == 3
+    assert "freshness must be one of" in mal["error"] and len(frescuras) == 2
     fila = sesion_agente.execute(text(
         "select fuente, length(resumen) as n from agente.noticias "
         "where url = 'https://www.ejemplo.com/a'")).all()

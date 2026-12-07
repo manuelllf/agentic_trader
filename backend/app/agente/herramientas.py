@@ -10,8 +10,8 @@ import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeout
-from dataclasses import dataclass
-from datetime import date, timedelta
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
@@ -64,6 +64,10 @@ class Contexto:
     fundamentales: Callable[[str], dict] | None = None
     # La candidata en sombra decide sin tocar la memoria del agente.
     solo_lectura: bool = False
+    # Fichas temporales en memoria para candidatas en prueba (no escriben en BD).
+    fichas_temporales: dict[str, dict] = field(default_factory=dict)
+    # Caché efímera de noticias del día (TTL corto <= noticias_cache_horas; nunca noticias viejas).
+    noticias_cache: dict[tuple[str, str], tuple[datetime, list[dict]]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -133,6 +137,7 @@ def _price_uno(s: Session, t: str, ctx: Contexto) -> dict:
         "rsi14": _r(calculos.rsi(c, 14), 2),
         "volatility_annual": _r(calculos.volatilidad_anual(c), 4),
         "drawdown_from_1y_high": _r(calculos.caida_desde_maximo(anio), 4),
+        "max_drawdown_1y": _r(calculos.caida_maxima(anio), 4),
     }
 
 
@@ -150,7 +155,11 @@ def _entero(v: Any, defecto: int, minimo: int, maximo: int) -> int:  # noqa: ANN
 def _history(s: Session, a: dict, ctx: Contexto) -> dict:
     t = a["ticker"]
     semanas = _entero(a.get("weeks"), 52, 1, MAX_SEMANAS)
-    filas = _cierres(s, t, ctx.hoy - timedelta(days=semanas * 7 + 7))
+    desde = ctx.hoy - timedelta(days=semanas * 7 + 7)
+    filas = _cierres(s, t, desde)
+    if not filas:
+        todas = _cierres_o_descarga(s, t, ctx)
+        filas = [(d, c) for d, c in todas if d >= desde]
     por_semana: dict[tuple[int, int], tuple[date, float]] = {}
     for dia, cierre in filas:  # ordenadas: la última de cada semana ISO se queda
         iso = dia.isocalendar()
@@ -225,13 +234,24 @@ def _guardados(s: Session, tickers: list[str], hoy: date) -> dict[str, tuple[dat
     return {f.ticker: (f.fecha_ny, f.datos) for f in filas}
 
 
+def _enriquecer_fundamentales(d: dict) -> dict:
+    """Añade métricas derivadas en código (`calculos.py`) cuando hay datos."""
+    out = dict(d)
+    cash, fcf = out.get("totalCash"), out.get("freeCashflow")
+    if isinstance(cash, (int, float)) and isinstance(fcf, (int, float)) and fcf < 0:
+        out["cash_runway_months"] = _r(calculos.meses_de_caja(float(cash), float(-fcf) / 4.0), 1)
+    return out
+
+
 def _fundamentals_uno(s: Session, t: str, ctx: Contexto) -> dict:
     guardado = _guardados(s, [t], ctx.hoy).get(t)
     if guardado is not None:
-        return {"ticker": t, **guardado[1], "data_date": guardado[0].isoformat()}
+        return {"ticker": t, **_enriquecer_fundamentales(guardado[1]),
+                "data_date": guardado[0].isoformat()}
     leer = ctx.fundamentales or fundamentales_yahoo
     try:
-        return {"ticker": t, **con_tiempo(leer, t, ajustes.timeout_yahoo_s)}
+        datos = con_tiempo(leer, t, ajustes.timeout_yahoo_s)
+        return {"ticker": t, **_enriquecer_fundamentales(datos)}
     except Exception as e:  # noqa: BLE001 - una empresa del lote no tumba las demás
         return {"ticker": t, "error": f"{type(e).__name__}: {str(e)[:120]}"}
 
@@ -263,11 +283,15 @@ def _portfolio(s: Session, a: dict, ctx: Contexto) -> dict:  # noqa: ARG001
     }
 
 
-def _card_read(s: Session, a: dict, ctx: Contexto) -> dict:  # noqa: ARG001
+def _card_read(s: Session, a: dict, ctx: Contexto) -> dict:
+    t = a["ticker"]
+    if ctx.solo_lectura and t in ctx.fichas_temporales:
+        return {"ticker": t, "exists": True, "content": ctx.fichas_temporales[t],
+                "certainty": "conjetura", "version": 0, "temporary": True}
     s.flush()
-    f = s.get(Ficha, a["ticker"])
+    f = s.get(Ficha, t)
     if f is None:
-        return {"ticker": a["ticker"], "exists": False}
+        return {"ticker": t, "exists": False}
     return {"ticker": f.ticker, "exists": True, "content": f.contenido,
             "certainty": f.certeza, "version": f.version}
 
@@ -278,6 +302,9 @@ def _card_write(s: Session, a: dict, ctx: Contexto) -> dict:
         raise ValueError("content must be a non-empty object")
     if certeza not in _CERTEZAS:
         raise ValueError("certainty must be confirmada or conjetura")
+    if ctx.solo_lectura:
+        ctx.fichas_temporales[t] = dict(contenido)
+        return {"ticker": t, "version": 0, "certainty": certeza, "temporary": True}
     s.flush()
     f = s.get(Ficha, t)
     if f is None:
@@ -369,11 +396,18 @@ def _journal(s: Session, a: dict, ctx: Contexto) -> dict:  # noqa: ARG001
     patron = "%" + re.sub(r"([\\%_])", r"\\\1", consulta) + "%"
     s.flush()
     filas = s.execute(
-        text("select fecha_ny, tipo, razonamiento from agente.decisiones "
+        text("select id, fecha_ny, tipo, propuesta, revisor_veredicto, razonamiento "
+             "from agente.decisiones "
              "where razonamiento ilike :p order by fecha_ny desc, id desc limit :n"),
         {"p": patron, "n": limite}).all()
-    return {"decisions": [{"date": f.fecha_ny.isoformat(), "type": f.tipo,
-                           "reasoning": f.razonamiento[:RECORTE_RAZONAMIENTO]} for f in filas]}
+    return {"decisions": [
+        {"id": f.id, "date": f.fecha_ny.isoformat(), "type": f.tipo,
+         "review": f.revisor_veredicto,
+         "operations": [{"ticker": op.get("ticker"), "side": op.get("lado"),
+                         "amount": op.get("importe"), "shares": op.get("acciones")}
+                        for op in ((f.propuesta or {}).get("operaciones") or [])],
+         "reasoning": f.razonamiento[:RECORTE_RAZONAMIENTO]}
+        for f in filas]}
 
 
 def _news(s: Session, a: dict, ctx: Contexto) -> dict:
@@ -382,7 +416,15 @@ def _news(s: Session, a: dict, ctx: Contexto) -> dict:
     frescura = str(a.get("freshness") or busqueda.FRESCURA_DEFECTO)
     if frescura not in busqueda.FRESCURAS:
         raise ValueError(f"freshness must be one of {', '.join(busqueda.FRESCURAS)}")
-    resultados = ctx.buscar(str(a["query"]), frescura)[:MAX_NOTICIAS]
+    consulta = str(a["query"])
+    clave = (" ".join(consulta.lower().split()), frescura)
+    ahora = datetime.now(UTC)
+    ttl = timedelta(hours=ajustes.noticias_cache_horas)
+    en_cache = ctx.noticias_cache.get(clave)
+    if en_cache is not None and (ahora - en_cache[0]) <= ttl:
+        return {"results": en_cache[1], "freshness": frescura, "cached": True,
+                "fetched_at": en_cache[0].isoformat(), "external_data": True}
+    resultados = ctx.buscar(consulta, frescura)[:MAX_NOTICIAS]
     out = []
     for r in resultados:
         url = str(r.get("url") or "").strip()
@@ -391,14 +433,15 @@ def _news(s: Session, a: dict, ctx: Contexto) -> dict:
         titulo = str(r.get("title") or url)
         fuente = urlparse(url).netloc or url
         resumen = str(r.get("description") or "")[:500]
-        s.execute(insert(Noticia).values(url=url, titulo=titulo, fuente=fuente, resumen=resumen)
-                  .on_conflict_do_nothing(index_elements=["url"]))
-        # Al agente, el resumen corto: 8 resultados enteros pasan del tope de salida y le llegarían
-        # cortados a mitad. En caché queda el largo.
+        if not ctx.solo_lectura:
+            s.execute(insert(Noticia).values(url=url, titulo=titulo, fuente=fuente, resumen=resumen)
+                      .on_conflict_do_nothing(index_elements=["url"]))
         out.append({"title": titulo, "url": url, "source": fuente,
                     "summary": resumen[:RECORTE_RESUMEN],
                     "published": r.get("published")})
-    return {"results": out, "freshness": frescura, "external_data": True}
+    ctx.noticias_cache[clave] = (ahora, out)
+    return {"results": out, "freshness": frescura, "cached": False,
+            "fetched_at": ahora.isoformat(), "external_data": True}
 
 
 def _num(a: dict, campo: str, defecto: float) -> float:
@@ -595,7 +638,9 @@ CATALOGO: dict[str, Herramienta] = {h.nombre: h for h in (
        {}, _portfolio),
     _h("card_read", "Read your research card for a company.", {"ticker": _T}, _card_read),
     _h("card_write", "Write or rewrite your research card; the old version is kept in the log.",
-       {"ticker": _T, "content": "object, free keys (thesis, assumptions, exits, break, ...)",
+       {"ticker": _T,
+        "content": "object, keys: tesis, supuestos, salidas (or exits), ruptura (or break), "
+                   "prevision_12m, proximo_evento",
         "certainty": "string, confirmada or conjetura"}, _card_write, True),
     _h("screen", "Screen your whole watchlist in one answer, one short line per company: last "
        "close, 1-month change, RSI 14 and drawdown from the 1-year high (computed in code), plus "
@@ -677,15 +722,25 @@ def _tipo_de(descripcion: str) -> str:
     return _TIPOS.get(primera, "string")
 
 
+_ITEMS_ARRAY: dict[str, dict[str, Any]] = {
+    "tickers": {"type": "string"},
+    "decision_ids": {"type": "integer"},
+    "levels": {"type": "object"},
+    "scenarios": {"type": "object"},
+}
+
+
 def esquemas_nativos() -> list[dict]:
     """El catálogo en el formato de llamadas a herramientas de la API (OpenAI-compatible)."""
     out = []
     for h in CATALOGO.values():
         props: dict[str, dict[str, Any]] = {
             k: {"type": _tipo_de(v), "description": v} for k, v in h.parametros.items()}
-        if "tickers" in props:
-            props["tickers"]["items"] = {"type": "string"}
-        requeridos = [k for k in h.parametros if k not in _OPCIONALES]
+        for k, item_schema in _ITEMS_ARRAY.items():
+            if k in props:
+                props[k]["items"] = item_schema
+        requeridos = [k for k, d in h.parametros.items()
+                      if k not in _OPCIONALES and ", optional" not in d]
         out.append({"type": "function", "function": {
             "name": h.nombre, "description": h.descripcion,
             "parameters": {"type": "object", "properties": props, "required": requeridos}}})
@@ -706,6 +761,17 @@ def _salida(res: dict, tope: int = MAX_SALIDA) -> dict:
     cuerpo = json.dumps(res, default=str, ensure_ascii=False)
     if len(cuerpo) <= tope:
         return json.loads(cuerpo)
+    # Recorte estructurado: reduce listas manteniendo JSON válido en lugar de cortar a mitad.
+    copia = json.loads(cuerpo)
+    for clave in ("companies", "results", "decisions", "weekly_closes"):
+        if isinstance(copia.get(clave), list) and len(copia[clave]) > 1:
+            lista = copia[clave]
+            while len(lista) > 1:
+                lista.pop()
+                copia["truncated"] = True
+                copia["note"] = f"trimmed {clave} to fit limit; request fewer items"
+                if len(json.dumps(copia, default=str, ensure_ascii=False)) <= tope:
+                    return copia
     return {"truncated": True, "data": cuerpo[:tope]}
 
 
@@ -717,7 +783,7 @@ def ejecutar(s: Session, nombre: str, args: dict, ctx: Contexto) -> dict:
             return {"error": f"unknown tool: {nombre}"}
         if not isinstance(args, dict):
             return {"error": "arguments must be an object"}
-        if h.escritura and ctx.solo_lectura:
+        if h.escritura and ctx.solo_lectura and nombre != "card_write":
             return {"error": "read-only run: tools that write are disabled"}
         a = dict(args)
         if "tickers" in h.parametros and a.get("tickers") is None and a.get("ticker") is not None:
