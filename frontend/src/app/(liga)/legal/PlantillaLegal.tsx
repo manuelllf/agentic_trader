@@ -9,14 +9,13 @@ import "../liga/ranking.css";
 import "../_ui/grupos.css";
 import "../_ui/paginas.css";
 
-export type DocumentoLegal = "aviso" | "privacidad" | "terminos" | "cookies" | "bases-premio";
+export type DocumentoLegal = "aviso" | "privacidad" | "terminos" | "cookies";
 
 const DOCUMENTOS: [DocumentoLegal, string][] = [
   ["aviso", "legal_notice_title"],
   ["privacidad", "legal_privacy_title"],
   ["terminos", "legal_terms_short"],
   ["cookies", "legal_cookies_title"],
-  ["bases-premio", "legal_bases_title"],
 ];
 
 // Envoltorio de las páginas legales. `resumen` es la primera capa: lo esencial en pocas líneas.

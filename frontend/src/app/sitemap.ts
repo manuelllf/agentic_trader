@@ -2,7 +2,6 @@ import type { MetadataRoute } from "next";
 import { FECHA_SITIO, URL_PUBLICA } from "@/lib/sitio";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { listarPublicados } from "@/lib/blog/publico";
-import { leerCiclo } from "@/lib/aprender";
 import { guiasVisibles } from "@/app/(liga)/aprender/guias";
 import { listarPublicados as listarCripticos } from "@/lib/criptico/publico";
 
@@ -10,14 +9,12 @@ import { listarPublicados as listarCripticos } from "@/lib/criptico/publico";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [es, en, ciclo, cripticos] = await Promise.all([
-    listarPublicados("es").catch(() => []), listarPublicados("en").catch(() => []), leerCiclo().catch(() => null),
+  const [es, en, cripticos] = await Promise.all([
+    listarPublicados("es").catch(() => []), listarPublicados("en").catch(() => []),
     Promise.all([listarCripticos("es"), listarCripticos("en")]).catch(() => [[], []]),
   ]);
-  const premioVisible = ciclo?.premio.visible === true;
-  const fijas = ["/", "/como-funciona", "/aprender", ...guiasVisibles(premioVisible).map(g => `/aprender/${g.slug}`),
+  const fijas = ["/", "/como-funciona", "/aprender", ...guiasVisibles().map(g => `/aprender/${g.slug}`),
     "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga",
-    ...(premioVisible ? ["/premio", "/legal/bases-premio"] : []),
     "/quienes-somos", "/politica-editorial"]
     .flatMap(ruta => {
       // Cada página se lista en sus dos idiomas, y las dos entradas se anuncian entre sí.

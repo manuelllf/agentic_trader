@@ -61,13 +61,11 @@ it("publica artículos por idioma y solo anuncia alternates cuando el slug exist
   expect(urls[33]).toEqual({ url: "https://vennett.app/en/blog/two", lastModified: "2026-01-01T00:00:00Z" });
 });
 
-it("incluye la guía y páginas del premio solo cuando es visible", async () => {
+it("no anuncia nada del premio aunque el ciclo lo diga visible", async () => {
   vi.mocked(listarPublicados).mockResolvedValue([]);
   vi.mocked(leerCiclo).mockResolvedValue({ premio: { visible: true } } as never);
-  const urls = await sitemap();
-  expect(urls.map(item => item.url)).toContain("https://vennett.app/aprender/el-premio");
-  expect(urls.map(item => item.url)).toContain("https://vennett.app/premio");
-  expect(urls.map(item => item.url)).toContain("https://vennett.app/legal/bases-premio");
+  const urls = (await sitemap()).map(item => item.url);
+  expect(urls.some(u => u.includes("premio"))).toBe(false);
 });
 
 it("conserva las páginas fijas aunque la API esté caída", async () => {

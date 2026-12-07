@@ -92,7 +92,6 @@ describe("idioma del dispositivo en las páginas públicas", () => {
     ["/como-funciona", "/en/como-funciona"],
     ["/aprender", "/en/aprender"],
     ["/aprender/que-pasa-al-cierre", "/en/aprender/que-pasa-al-cierre"],
-    ["/premio", "/en/premio"],
     ["/legal/terminos", "/en/legal/terminos"],
     ["/entrar", "/en/entrar"],
     ["/registrar", "/en/registrar"],

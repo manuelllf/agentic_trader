@@ -5,7 +5,7 @@ const BASE = "https://vennett.app"; // Solo para resolver rutas relativas; Verce
 
 const PUBLICAS = [
   /^\/$/,
-  /^\/(liga|como-funciona|planes|premio|entrar|registrar|recuperar|quienes-somos|politica-editorial)$/,
+  /^\/(liga|como-funciona|planes|entrar|registrar|recuperar|quienes-somos|politica-editorial)$/,
   /^\/aprender(?:\/[a-z-]+)?$/,
   /^\/legal\/[^/]+$/,
   /^\/blog$/,

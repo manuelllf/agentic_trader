@@ -65,7 +65,6 @@ const terminos: Bloque[] = [
   { h2: "legal_terms_your_account" },
   { ul: [
     ["legal_terms_account_age", " ", { l: "privacidad" }, "."],
-    ["legal_terms_prize_age"],
     ["legal_terms_password", " ", "legal_account_link", "."],
     ["legal_terms_delete_account"],
   ] },

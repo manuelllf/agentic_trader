@@ -12,9 +12,9 @@ describe("quitarIdioma", () => {
 
 describe("esRutaTraducible", () => {
   it.each([
-    "/", "/en", "/liga", "/en/liga", "/liga/", "/como-funciona", "/planes", "/premio", "/entrar", "/registrar",
-    "/recuperar", "/aprender", "/aprender/crear-tu-estrategia", "/en/aprender/el-premio", "/legal/aviso",
-    "/legal/bases-premio", "/en/legal/cookies", "/quienes-somos", "/en/quienes-somos", "/politica-editorial",
+    "/", "/en", "/liga", "/en/liga", "/liga/", "/como-funciona", "/planes", "/entrar", "/registrar",
+    "/recuperar", "/aprender", "/aprender/crear-tu-estrategia", "/legal/aviso",
+    "/en/legal/cookies", "/quienes-somos", "/en/quienes-somos", "/politica-editorial",
     "/en/politica-editorial",
   ])("%s tiene versión en cada idioma", (ruta) => {
     expect(esRutaTraducible(ruta)).toBe(true);

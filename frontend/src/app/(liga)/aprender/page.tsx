@@ -22,7 +22,7 @@ export default async function Aprender() {
   const [t, idioma, ciclo] = await Promise.all([getTranslations(), getLocale(), leerCiclo()]);
   const locale = normalizeLocale(idioma) ?? "es";
   const prefijo = locale === "en" ? "/en" : "";
-  const guias = guiasVisibles(ciclo?.premio.visible === true);
+  const guias = guiasVisibles();
   const migas = {
     "@context": "https://schema.org", "@type": "BreadcrumbList",
     itemListElement: [

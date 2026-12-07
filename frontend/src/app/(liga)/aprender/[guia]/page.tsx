@@ -19,8 +19,8 @@ type Props = { params: Promise<{ guia: string }> };
 
 export async function generateMetadata({ params }: Props) {
   const { guia } = await params;
-  const [t, idioma, ciclo] = await Promise.all([getTranslations(), getLocale(), leerCiclo()]);
-  const g = guiasVisibles(ciclo?.premio.visible === true).find(g => g.slug === guia);
+  const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
+  const g = guiasVisibles().find(g => g.slug === guia);
   if (!g) notFound();
   return metadataCompartir({ titulo: `${t(`learn_${g.clave}_t`)} · Vennett`, descripcion: t(`learn_${g.clave}_desc`), idioma, ruta: `/aprender/${g.slug}` });
 }
@@ -32,7 +32,7 @@ export default async function PaginaGuia({ params }: Props) {
   const [ciclo, mercado, t, locale] = await Promise.all([
     leerCiclo(), candidata.clave === "g2" ? leerMercado() : Promise.resolve(null), getTranslations(), getLocale(),
   ]);
-  const visibles = guiasVisibles(ciclo?.premio.visible === true);
+  const visibles = guiasVisibles();
   const indice = visibles.findIndex(g => g.slug === guia);
   if (indice < 0) notFound();
   const g = visibles[indice];

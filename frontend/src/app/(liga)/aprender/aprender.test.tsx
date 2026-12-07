@@ -75,10 +75,9 @@ async function pintarGuia(slug: string, c: unknown = ciclo) {
   await render(await PaginaGuia({ params: Promise.resolve({ guia: slug }) }));
 }
 
-it("oculta la guía del premio cuando no es visible", () => {
-  expect(guiasVisibles(false)).toHaveLength(4);
-  expect(guiasVisibles(false).some(g => g.slug === "el-premio")).toBe(false);
-  expect(guiasVisibles(true)).toHaveLength(5);
+it("no hay guía del premio", () => {
+  expect(guiasVisibles()).toHaveLength(4);
+  expect(guiasVisibles().map(g => g.slug)).not.toContain("el-premio");
 });
 it("actualiza el recuento y el relleno al mover el umbral", async () => {
   await render(<DeslizadorRoe mercado={mercado} />);
@@ -149,10 +148,10 @@ it("el índice con sesión añade los primeros pasos", async () => {
   await pintarIndice(ciclo);
   expect(container.querySelectorAll("ul.reqs > li")).toHaveLength(4);
 });
-it("el índice incluye la guía del premio solo si el premio se ve", async () => {
+it("el índice no incluye la guía del premio aunque el premio se vea", async () => {
   await pintarIndice({ ...ciclo, premio: { visible: true } });
-  expect(container.querySelectorAll("ul.numerado > li")).toHaveLength(5);
-  expect(container.querySelector('a[href="/aprender/el-premio"]')).not.toBeNull();
+  expect(container.querySelectorAll("ul.numerado > li")).toHaveLength(4);
+  expect(container.querySelector('a[href="/aprender/el-premio"]')).toBeNull();
 });
 
 it("la guía lleva barra, índice lateral, firma, siguiente y ayuda", async () => {
@@ -188,16 +187,8 @@ it("la guía 4 pinta la banda del ciclo y el enlace a la liga", async () => {
   expect(container.querySelector(".pg-puntos .p3")?.textContent).toBe("3");
   expect(container.querySelector('a.cu-celda[href="/liga"]')?.textContent).toBe("Ver la clasificación");
 });
-it("la guía del premio pinta escalones y requisitos", async () => {
-  const conPremio = { ...ciclo, premio: { visible: true, umbral_basico: 20, umbral_completo: 100, importes: { "1": [100, 50, 25], "2": [300, 150, 50] } } };
-  await pintarGuia("el-premio", conPremio);
-  const filas = Array.from(container.querySelectorAll(".cu-celda.alta small"), e => e.textContent ?? "");
-  expect(filas.some(x => x.includes("1.º") && x.includes("300") && x.includes("2.º"))).toBe(true);
-  expect(container.querySelectorAll(".cu-celda.texto").length).toBeGreaterThanOrEqual(4);
-  expect(container.querySelector('a.cu-celda[href="/legal/bases-premio"]')).not.toBeNull();
-});
-it("la guía del premio da 404 si el premio no se ve", async () => {
-  datos.ciclo = ciclo;
+it("la guía del premio da 404", async () => {
+  datos.ciclo = { ...ciclo, premio: { visible: true } };
   await expect(PaginaGuia({ params: Promise.resolve({ guia: "el-premio" }) })).rejects.toThrow();
 });
 it("cada guía pinta su cuerpo", () => {

@@ -48,12 +48,12 @@ it("pinta barra, título, fecha y versión, resumen y cuerpo como hijos directos
   expect(container.querySelector('[data-testid="barra"]')).toBeNull();
 });
 
-it("lista los otros cuatro documentos, sin el actual y en orden", async () => {
+it("lista los otros tres documentos, sin el actual ni las bases del premio, y en orden", async () => {
   await pintar("terminos");
   const enlaces = Array.from(container.querySelectorAll<HTMLAnchorElement>("ul.cu-grupo a.cu-celda"));
-  expect(enlaces.map((a) => a.getAttribute("href"))).toEqual(["/legal/aviso", "/legal/privacidad", "/legal/cookies", "/legal/bases-premio"]);
+  expect(enlaces.map((a) => a.getAttribute("href"))).toEqual(["/legal/aviso", "/legal/privacidad", "/legal/cookies"]);
   expect(enlaces.map((a) => a.querySelector("span")?.textContent)).toEqual([
-    legal.legal_notice_title, legal.legal_privacy_title, legal.legal_cookies_title, legal.legal_bases_title,
+    legal.legal_notice_title, legal.legal_privacy_title, legal.legal_cookies_title,
   ]);
   expect(enlaces.every((a) => a.querySelector("svg.chev"))).toBe(true);
 });

@@ -59,24 +59,5 @@ export function CuerpoGuia({ clave, ciclo, mercado, t, locale }: {
       <ul className="cu-grupo"><li><Link className="cu-celda" href="/liga"><span>{t("learn_ir_clasificacion").replace(/\s*›$/, "")}</span><span /><Chevron /></Link></li></ul>
     </>;
   }
-  const premio = ciclo?.premio;
-  if (!premio?.visible) return null;
-  const basico = premio.umbral_basico;
-  const completo = premio.umbral_completo;
-  const importes = premio.importes;
-  const euros = (v: number) => new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(v);
-  const cifras = (lista: number[]) => lista.map((v, i) => `${t("learn_g5_puesto", { n: i + 1 })} ${euros(v)}`).join(" · ");
-  return <>
-    {basico != null && completo != null && importes?.["1"] && importes["2"] && <>
-      <h2 className="pg-sec">{t("learn_g5_cuanto_t")}</h2>
-      <ul className="cu-grupo">
-        <li><div className="cu-celda alta"><span className="t"><b>{t("learn_g5_completo", { n: completo })}</b><small>{cifras(importes["2"])}</small></span></div></li>
-        <li><div className="cu-celda alta"><span className="t"><b>{t("learn_g5_basico", { desde: basico, hasta: completo - 1 })}</b><small>{cifras(importes["1"])}</small></span></div></li>
-        <li><div className="cu-celda texto">{t("learn_g5_sin", { n: basico })}</div></li>
-      </ul>
-    </>}
-    <h2 className="pg-sec">{t("learn_g5_optar_t")}</h2>
-    <ul className="cu-grupo">{(["legal_bases_quien_1", "legal_bases_quien_3", "legal_bases_resumen_4"] as const).map(k => <li key={k}><div className="cu-celda texto">{t(k)}</div></li>)}</ul>
-    <ul className="cu-grupo"><li><Link className="cu-celda" href="/legal/bases-premio"><span>{t("learn_g5_bases")}</span><span /><Chevron /></Link></li></ul>
-  </>;
+  return null;
 }
