@@ -1,5 +1,5 @@
-import { PantallaEntrar } from "@/funciones/acceso";
+import { PantallaAcceso } from "@/funciones/acceso";
 
 export default function Entrar() {
-  return <PantallaEntrar />;
+  return <PantallaAcceso modo="entrar" />;
 }

@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaPoliticaEditorial } from "@/funciones/paginas";
 
 export default function PoliticaEditorial() {
-  return <PantallaVacia nombre="paginas/politica-editorial" />;
+  return <PantallaPoliticaEditorial />;
 }

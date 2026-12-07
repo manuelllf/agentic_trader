@@ -1,0 +1,40 @@
+import { View } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
+import { useTema } from "@/compartido/tema/useTema";
+
+export type NombreIcono = "dosPasos" | "clave" | "avisos" | "idioma" | "descargar" | "borrar" | "metodo" | "aprender" | "legal";
+
+/** Dibujos de la maqueta (GLIFOS de app.html), trazo de 1.9 en una rejilla de 24. */
+function Dibujo({ nombre, color }: { nombre: NombreIcono; color: string }) {
+  const trazo = { fill: "none", stroke: color, strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  switch (nombre) {
+    case "dosPasos": return <Path {...trazo} d="M12 3.5 5.5 6v5.3c0 4 2.8 7.3 6.5 8.7 3.7-1.4 6.5-4.7 6.5-8.7V6z M9.2 12l2 2 3.7-3.8" />;
+    case "clave": return <><Circle {...trazo} cx="8.5" cy="15.5" r="3.5" /><Path {...trazo} d="M11 13l7.5-7.5M15.5 8.5l2 2M13.5 10.5l1.5 1.5" /></>;
+    case "avisos": return <Path {...trazo} d="M6.5 10a5.5 5.5 0 1 1 11 0c0 4.2 1.6 5.5 1.6 5.5H4.9S6.5 14.2 6.5 10Z M10.2 19a1.9 1.9 0 0 0 3.6 0" />;
+    case "idioma": return <><Circle {...trazo} cx="12" cy="12" r="8" /><Path {...trazo} d="M4 12h16M12 4c2.2 2.2 3.2 4.9 3.2 8s-1 5.8-3.2 8c-2.2-2.2-3.2-4.9-3.2-8s1-5.8 3.2-8Z" /></>;
+    case "descargar": return <Path {...trazo} d="M12 4.5v10M8 10.5l4 4 4-4M5.5 19h13" />;
+    case "borrar": return <Path {...trazo} d="M5 7.5h14M9.5 7.5V5h5v2.5M7 7.5l.9 11.5h8.2L17 7.5" />;
+    case "metodo": return <><Circle {...trazo} cx="12" cy="12" r="8" /><Path {...trazo} d="M9.7 9.6a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.4v.5M12 16.5v.3" /></>;
+    case "aprender": return <Path {...trazo} d="M4.5 6h5.5a2 2 0 0 1 2 2v11a2 2 0 0 0-2-2H4.5zM19.5 6H14a2 2 0 0 0-2 2v11a2 2 0 0 1 2-2h5.5z" />;
+    case "legal": return <><Path {...trazo} d="M7 4h6.5L17.5 8v12H7z" /><Path {...trazo} d="M13.5 4v4h4M9.5 12.5h5.5M9.5 15.5h5.5" /></>;
+  }
+}
+
+/** Baldosa tintada suave de 30 px (maqueta-aura-v2), con color semántico por bloque. */
+export function IconoCuenta({ nombre, peligro = false }: { nombre: NombreIcono; peligro?: boolean }) {
+  const { color } = useTema();
+  const [fondo, tinta] = peligro
+    ? [color.badBg, color.bad]
+    : nombre === "dosPasos"
+      ? [color.goodBg, color.good]
+      : nombre === "clave"
+        ? [color.brassBg, color.brass]
+        : [color.accentBg, color.accent];
+  return (
+    <View style={{ width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: fondo }}>
+      <Svg width={17} height={17} viewBox="0 0 24 24">
+        <Dibujo nombre={nombre} color={tinta} />
+      </Svg>
+    </View>
+  );
+}

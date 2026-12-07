@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { HojaUnirme } from "@/funciones/privadas";
 
 export default function Unirme() {
-  return <PantallaVacia nombre="privadas-hojas/unirme" />;
+  return <HojaUnirme />;
 }

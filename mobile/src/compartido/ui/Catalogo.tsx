@@ -25,7 +25,7 @@ export function Catalogo() {
       <Boton texto="Principal" onPress={() => mostrar({ texto: "Aviso de prueba", deshacer: () => {} })} />
       <Boton texto="Deshabilitado" onPress={() => {}} deshabilitado />
       <Lista>
-        <Fila titulo="Escudo y fila" subtitulo="Subtítulo de ejemplo" final={<Escudo nombre="Vennett" />} alPulsar={() => {}} />
+        <Fila titulo="Escudo y fila" subtitulo="Subtítulo de ejemplo" final={<Escudo nombre="Vennett" valor={{ forma: "escudo", dibujo: "mitades", color1: "#0B6E68", color2: "#B5602A", iniciales: "VE" }} />} alPulsar={() => {}} />
         <Fila titulo="Pastilla" final={<Pildora texto="+1,2 %" tono="bien" />} />
         <Fila titulo="Pastilla mala" final={<Pildora texto="-0,8 %" tono="mal" />} />
       </Lista>

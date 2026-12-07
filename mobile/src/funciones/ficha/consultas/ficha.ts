@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLocale } from "use-intl";
 import { ErrorApi, useApi } from "@/compartido/api/Api";
+import type { CatalogoFicha } from "../modelo/tipos";
 
 /** Ficha pública de una estrategia. */
 export function useFicha(id: string) {
@@ -15,11 +17,28 @@ export function useFicha(id: string) {
   });
 }
 
+/** Catálogo de reglas para formatear la metodología de una ficha. Comparte caché con Crear. */
+export function useCatalogoFicha(activo = true) {
+  const api = useApi();
+  const idioma = useLocale() === "en" ? "en" : "es";
+  return useQuery({
+    queryKey: ["liga", "catalogo", idioma],
+    enabled: activo,
+    queryFn: async () => {
+      const { data, response } = await api.GET("/liga/catalogo");
+      if (!data) throw new ErrorApi(response.status);
+      return data as unknown as CatalogoFicha;
+    },
+    staleTime: 10 * 60_000,
+  });
+}
+
 /** Notas de una empresa dentro de la estrategia (hoja de empresa). */
 export function useEmpresa(id: string, ticker: string) {
   const api = useApi();
   return useQuery({
     queryKey: ["liga", "empresa", id, ticker],
+    enabled: Boolean(id && ticker),
     queryFn: async () => {
       const { data, response } = await api.GET("/liga/fichas/{id}/empresas/{ticker}", {
         params: { path: { id, ticker } },

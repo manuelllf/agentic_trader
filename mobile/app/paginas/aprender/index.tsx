@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaAprender } from "@/funciones/paginas";
 
 export default function Aprender() {
-  return <PantallaVacia nombre="paginas/aprender" />;
+  return <PantallaAprender />;
 }

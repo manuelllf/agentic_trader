@@ -1,35 +1,57 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { useTema } from "@/compartido/tema/useTema";
 
-type Props = { titulo: string; subtitulo?: string; inicio?: ReactNode; final?: ReactNode; alPulsar?: () => void };
+type Props = {
+  titulo: string;
+  subtitulo?: string;
+  inicio?: ReactNode;
+  final?: ReactNode;
+  alPulsar?: () => void;
+  tinta?: string;
+  /** Título en seminegrita (nombres de ligas o estrategias). Por defecto, regular, como los ajustes de iOS. */
+  fuerte?: boolean;
+};
 
-/** Fila de lista: título, subtítulo opcional y algo a la derecha. Área táctil de 44 px mínimo. */
-export function Fila({ titulo, subtitulo, inicio, final, alPulsar }: Props) {
-  const { color, medidas } = useTema();
+/** Celda de lista agrupada (maqueta `.cu-celda` / `.pv-celda`): 17 regular, 50 de alto mínimo. */
+export function Fila({ titulo, subtitulo, inicio, final, alPulsar, tinta, fuerte = false }: Props) {
+  const { color } = useTema();
   const contenido = (
     <>
       {inicio}
       <View style={styles.texto}>
-        <Text style={{ color: color.ink, fontSize: medidas.controlFont, fontWeight: "600" }}>{titulo}</Text>
-        {subtitulo && <Text style={{ color: color.muted, fontSize: medidas.infoSize, marginTop: 2 }}>{subtitulo}</Text>}
+        <Text numberOfLines={1} style={[styles.titulo, { color: tinta ?? color.ink, fontWeight: fuerte ? "600" : "400" }]}>{titulo}</Text>
+        {subtitulo ? <Text numberOfLines={1} style={[styles.subtitulo, { color: color.muted }]}>{subtitulo}</Text> : null}
       </View>
       {final}
     </>
   );
-  if (!alPulsar) return <View style={[styles.fila, { borderBottomColor: color.line }]}>{contenido}</View>;
+  if (!alPulsar) return <View style={styles.fila}>{contenido}</View>;
   return (
     <Pressable
       accessibilityRole="button"
       onPress={alPulsar}
-      style={({ pressed }) => [styles.fila, { borderBottomColor: color.line, backgroundColor: pressed ? color.surface : "transparent" }]}
+      style={({ pressed }) => [styles.fila, { backgroundColor: pressed ? color.surface2 : "transparent" }]}
     >
       {contenido}
     </Pressable>
   );
 }
 
+/** Chevrón de celda (maqueta `.chev`): 8 × 14, gris al 60 %. */
+export function Chevron() {
+  const { color } = useTema();
+  return (
+    <Svg width={8} height={14} viewBox="0 0 8 14" style={{ opacity: 0.6 }}>
+      <Path d="M1.5 1.5 6.5 7l-5 5.5" fill="none" stroke={color.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
 const styles = StyleSheet.create({
-  fila: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  texto: { flex: 1 },
+  fila: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 50, paddingVertical: 8 },
+  texto: { flex: 1, minWidth: 0 },
+  titulo: { fontSize: 17, lineHeight: 22 },
+  subtitulo: { fontSize: 15, lineHeight: 20, marginTop: 1 },
 });

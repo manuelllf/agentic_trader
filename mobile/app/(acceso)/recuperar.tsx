@@ -1,5 +1,5 @@
-import { PantallaRecuperar } from "@/funciones/acceso";
+import { PantallaAcceso } from "@/funciones/acceso";
 
 export default function Recuperar() {
-  return <PantallaRecuperar />;
+  return <PantallaAcceso modo="recuperar" />;
 }

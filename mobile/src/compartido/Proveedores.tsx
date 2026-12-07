@@ -1,5 +1,4 @@
 import { useMemo, type ReactNode } from "react";
-import { QueryClientProvider } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import type { Almacen, Red, Sesiones } from "./plataforma/puertos";
 import { crearClienteConsultas, crearPersistidor } from "./consultas/cliente";
@@ -18,21 +17,32 @@ type Props = Dependencias & { alFallar: (reintentar: () => void) => ReactNode; c
 export function Proveedores({ almacen, red, sesiones, versionApp, apiUrl, alFallar, children }: Props) {
   const cliente = useMemo(() => crearClienteConsultas(), []);
   const persistidor = useMemo(() => crearPersistidor(almacen, versionApp), [almacen, versionApp]);
+  const opcionesPersistencia = useMemo(
+    () => ({
+      persister: persistidor,
+      maxAge: 24 * 60 * 60 * 1000,
+      buster: versionApp,
+      dehydrateOptions: {
+        // Excluye consultas efímeras (previas del editor, búsquedas) para no saturar SQLite síncrono.
+        shouldDehydrateQuery: (q: { state: { status: string }; meta?: Record<string, unknown> }) =>
+          q.state.status === "success" && q.meta?.persistir !== false,
+      },
+    }),
+    [persistidor, versionApp],
+  );
 
   return (
     <LimiteErrores alFallar={alFallar}>
       <ProveedorRed red={red}>
         <ProveedorSesion sesiones={sesiones}>
-          <PersistQueryClientProvider client={cliente} persistOptions={{ persister: persistidor, maxAge: 24 * 60 * 60 * 1000, buster: versionApp }}>
-            <QueryClientProvider client={cliente}>
+          <PersistQueryClientProvider client={cliente} persistOptions={opcionesPersistencia}>
+            <ProveedorPreferencias almacen={almacen}>
               <ProveedorIdioma>
                 <ProveedorApi apiUrl={apiUrl} sesiones={sesiones}>
-                  <ProveedorPreferencias almacen={almacen}>
-                    <ProveedorToast>{children}</ProveedorToast>
-                  </ProveedorPreferencias>
+                  <ProveedorToast>{children}</ProveedorToast>
                 </ProveedorApi>
               </ProveedorIdioma>
-            </QueryClientProvider>
+            </ProveedorPreferencias>
           </PersistQueryClientProvider>
         </ProveedorSesion>
       </ProveedorRed>

@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaClave } from "@/funciones/cuenta";
 
 export default function Clave() {
-  return <PantallaVacia nombre="cuenta/clave" />;
+  return <PantallaClave />;
 }

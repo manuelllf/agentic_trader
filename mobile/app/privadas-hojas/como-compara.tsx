@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { HojaComoCompara } from "@/funciones/privadas";
 
 export default function ComoCompara() {
-  return <PantallaVacia nombre="privadas-hojas/como-compara" />;
+  return <HojaComoCompara />;
 }

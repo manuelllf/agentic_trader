@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaCrear } from "@/funciones/crear";
 
 export default function Crear() {
-  return <PantallaVacia nombre="crear" />;
+  return <PantallaCrear />;
 }

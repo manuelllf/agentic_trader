@@ -9,13 +9,13 @@ type Props = { anio: number; alAvisos?: () => void; avisosSinLeer?: number };
 /** Cabecera de las pestañas principales: marca centrada con el año, y la campana de avisos a la derecha. */
 export function CabeceraMarca({ anio, alAvisos, avisosSinLeer = 0 }: Props) {
   const t = useTranslations();
-  const { color, medidas } = useTema();
+  const { color } = useTema();
   return (
     <View style={styles.caja}>
       <View style={styles.lado} />
       <View style={styles.centro}>
-        <Marca alto={24} />
-        <Text style={{ color: color.muted, fontSize: medidas.infoSize, marginLeft: 8 }}>| {anio}</Text>
+        <Marca alto={17} />
+        <Text style={{ color: color.muted, fontSize: 14, marginLeft: 8 }}>| {anio}</Text>
       </View>
       <View style={styles.lado}>
         <Pressable
@@ -37,7 +37,7 @@ export function CabeceraMarca({ anio, alAvisos, avisosSinLeer = 0 }: Props) {
 }
 
 const styles = StyleSheet.create({
-  caja: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
+  caja: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52 },
   lado: { width: 44, alignItems: "flex-end" },
   centro: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center" },
   campana: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },

@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
 import { Boton } from "@/compartido/ui/Boton";
 import { Campo } from "@/compartido/ui/Campo";
-import { Cabecera } from "@/compartido/ui/Cabecera";
+import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
 import { Mensaje } from "@/compartido/ui/Mensaje";
 import { useCompletarPerfil } from "../consultas/completar";
 
@@ -39,8 +39,7 @@ export function PantallaCompletar({ pedirEdad, pedirTerminos }: Props) {
   };
 
   return (
-    <ScrollView contentContainerStyle={[styles.pagina, { backgroundColor: color.bg }]} keyboardShouldPersistTaps="handled">
-      <Cabecera titulo={t("auth_completa_titulo")} />
+    <PaginaDetalle titulo={t("auth_completa_titulo")}>
       <Text style={{ color: color.ink2, fontSize: medidas.controlFont, lineHeight: 22 }}>{t("auth_completa_texto")}</Text>
       {pedirEdad && (
         <>
@@ -56,7 +55,7 @@ export function PantallaCompletar({ pedirEdad, pedirTerminos }: Props) {
       )}
       <Mensaje texto={error} />
       <Boton texto={completar.isPending ? t("auth_guardando") : t("auth_completa_guardar")} onPress={enviar} deshabilitado={completar.isPending} />
-    </ScrollView>
+    </PaginaDetalle>
   );
 }
 

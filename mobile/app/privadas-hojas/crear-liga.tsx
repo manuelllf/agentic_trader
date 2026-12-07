@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { HojaCrearLiga } from "@/funciones/privadas";
 
 export default function CrearLiga() {
-  return <PantallaVacia nombre="privadas-hojas/crear-liga" />;
+  return <HojaCrearLiga />;
 }

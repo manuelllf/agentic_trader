@@ -4,15 +4,28 @@
     "desarrollo": {
       "developmentClient": true,
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAFY4UhtN6kF5T8sj" }
     },
     "prueba": {
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAFY4UhtN6kF5T8sj" }
     },
     "tiendas": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://agentictrader-production.up.railway.app",
+        "EXPO_PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAFY4UhtN6kF5T8sj"
+      }
     }
   },
-  "submit": { "tiendas": {} }
+  "submit": {
+    "tiendas": {
+      "ios": {
+        "appleTeamId": "2SQ32M4834",
+        "ascAppId": "6843823565"
+      }
+    }
+  }
 }

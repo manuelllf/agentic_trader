@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaBorrar } from "@/funciones/cuenta";
 
 export default function Borrar() {
-  return <PantallaVacia nombre="cuenta/borrar" />;
+  return <PantallaBorrar />;
 }

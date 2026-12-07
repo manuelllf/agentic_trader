@@ -1,6 +1,6 @@
 /**
- * Los cinco widgets W1 a W5 del plan. Su código nativo (WidgetKit y Glance) llega en F11; aquí solo
- * queda el registro para que las rutas y las pruebas sepan qué existe.
+ * Catálogo de los cinco widgets W1 a W5 (implementados en nativo con WidgetKit en iOS y Glance en
+ * Android). Aquí queda el registro común para las rutas y las pruebas.
  */
 export const WIDGETS = [
   { id: "w1-mi-semana", nombre: "Mi semana", plataformas: "iPhone pequeño, Android 2×2" },

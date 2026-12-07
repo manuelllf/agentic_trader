@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslations } from "use-intl";
 import { useSesion, useSesiones } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
 import { Boton } from "@/compartido/ui/Boton";
 import { Campo } from "@/compartido/ui/Campo";
-import { Cabecera } from "@/compartido/ui/Cabecera";
+import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
 import { Mensaje } from "@/compartido/ui/Mensaje";
 
 const CLAVE = /^(?=.*\p{Lu})(?=.*[^\p{L}\p{N}\s]).{8,200}$/u;
@@ -26,11 +26,10 @@ export function PantallaRestablecer() {
 
   if (sesion.estado === "fuera") {
     return (
-      <ScrollView contentContainerStyle={[styles.pagina, { backgroundColor: color.bg }]}>
-        <Cabecera titulo={t("auth_nueva_contrasena")} />
+      <PaginaDetalle titulo={t("auth_nueva_contrasena")}>
         <Text style={{ color: color.ink2, fontSize: medidas.controlFont, lineHeight: 22 }}>{t("auth_enlace_invalido")}</Text>
         <Boton texto={t("auth_otro_enlace")} onPress={() => router.replace("/(acceso)/recuperar")} />
-      </ScrollView>
+      </PaginaDetalle>
     );
   }
 
@@ -50,8 +49,7 @@ export function PantallaRestablecer() {
   };
 
   return (
-    <ScrollView contentContainerStyle={[styles.pagina, { backgroundColor: color.bg }]} keyboardShouldPersistTaps="handled">
-      <Cabecera titulo={t("auth_nueva_contrasena")} />
+    <PaginaDetalle titulo={t("auth_nueva_contrasena")}>
       {hecho ? (
         <>
           <Text style={{ color: color.ink2, fontSize: medidas.controlFont, lineHeight: 22 }}>{t("auth_clave_cambiada")}</Text>
@@ -69,7 +67,7 @@ export function PantallaRestablecer() {
       <Pressable accessibilityRole="link" onPress={() => router.replace("/liga")} style={styles.enlace}>
         <Text style={{ color: color.accent, fontSize: medidas.controlFont }}>{t("auth_volver_entrar")}</Text>
       </Pressable>
-    </ScrollView>
+    </PaginaDetalle>
   );
 }
 

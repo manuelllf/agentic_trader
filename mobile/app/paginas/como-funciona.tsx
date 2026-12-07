@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaComoFunciona } from "@/funciones/paginas";
 
 export default function ComoFunciona() {
-  return <PantallaVacia nombre="paginas/como-funciona" />;
+  return <PantallaComoFunciona />;
 }

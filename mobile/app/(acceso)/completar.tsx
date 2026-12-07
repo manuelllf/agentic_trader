@@ -1,5 +1,5 @@
 import { PantallaCompletar } from "@/funciones/acceso";
-import { useYo } from "@/funciones/cuenta";
+import { useYo } from "@/compartido/liga/datos";
 import { useSesion } from "@/compartido/sesion/SesionProvider";
 
 export default function Completar() {

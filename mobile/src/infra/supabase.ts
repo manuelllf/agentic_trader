@@ -13,5 +13,7 @@ export const supabase = createClient(entorno.supabaseUrl, entorno.supabaseClave,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    // El código de un solo uso (Google y enlace al correo) se canjea en la app; el verificador vive en el llavero.
+    flowType: "pkce",
   },
 });

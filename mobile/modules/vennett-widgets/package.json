@@ -1,0 +1,7 @@
+{
+  "name": "vennett-widgets",
+  "version": "1.0.0",
+  "description": "Widgets de Android de Vennett: lee la última instantánea que deja la app.",
+  "main": "index.ts",
+  "private": true
+}

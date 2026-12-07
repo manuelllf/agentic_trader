@@ -1,5 +1,5 @@
-import { PantallaRegistrar } from "@/funciones/acceso";
+import { PantallaAcceso } from "@/funciones/acceso";
 
 export default function Registrar() {
-  return <PantallaRegistrar />;
+  return <PantallaAcceso modo="registrar" />;
 }

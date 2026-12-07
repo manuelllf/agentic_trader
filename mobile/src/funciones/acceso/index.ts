@@ -1,6 +1,7 @@
 export { PantallaBienvenida } from "./pantallas/PantallaBienvenida";
-export { PantallaEntrar } from "./pantallas/PantallaEntrar";
-export { PantallaRegistrar } from "./pantallas/PantallaRegistrar";
-export { PantallaRecuperar } from "./pantallas/PantallaRecuperar";
+export { PantallaAcceso, type ModoAcceso } from "./pantallas/PantallaAcceso";
+export { PantallaCallback } from "./pantallas/PantallaCallback";
 export { PantallaCompletar } from "./pantallas/PantallaCompletar";
 export { PantallaRestablecer } from "./pantallas/PantallaRestablecer";
+export { PantallaDosPasosAcceso } from "./pantallas/PantallaDosPasosAcceso";
+export { PantallaAltaAvisos } from "./pantallas/PantallaAltaAvisos";

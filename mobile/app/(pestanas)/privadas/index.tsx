@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaPrivadas } from "@/funciones/privadas";
 
 export default function Privadas() {
-  return <PantallaVacia nombre="privadas" />;
+  return <PantallaPrivadas />;
 }

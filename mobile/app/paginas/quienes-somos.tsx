@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaQuienesSomos } from "@/funciones/paginas";
 
 export default function QuienesSomos() {
-  return <PantallaVacia nombre="paginas/quienes-somos" />;
+  return <PantallaQuienesSomos />;
 }

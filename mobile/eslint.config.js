@@ -20,6 +20,8 @@ module.exports = defineConfig([
         { type: "compartido", pattern: "src/compartido/**" },
         { type: "infra", pattern: "src/infra/**" },
         { type: "widgets", pattern: "src/widgets/**" },
+        { type: "segundo-plano", pattern: "src/segundo-plano/**" },
+        { type: "modulos", pattern: "modules/**" },
       ],
     },
     rules: {
@@ -29,10 +31,12 @@ module.exports = defineConfig([
         {
           default: "disallow",
           policies: [
-            { from: { element: { type: "rutas" } }, allow: [{ to: { element: { type: ["funciones", "compartido", "infra", "widgets"] } } }] },
+            { from: { element: { type: "rutas" } }, allow: [{ to: { element: { type: ["funciones", "compartido", "infra", "widgets", "segundo-plano"] } } }] },
+            { from: { element: { type: "segundo-plano" } }, allow: [{ to: { element: { type: ["compartido", "infra", "segundo-plano"] } } }] },
             { from: { element: { type: "funciones" } }, allow: [{ to: { element: { type: ["compartido", "widgets"] } } }] },
             { from: { element: { type: "compartido" } }, allow: [{ to: { element: { type: ["compartido", "widgets"] } } }] },
-            { from: { element: { type: "infra" } }, allow: [{ to: { element: { type: ["infra", "compartido"] } } }] },
+            { from: { element: { type: "infra" } }, allow: [{ to: { element: { type: ["infra", "compartido", "modulos"] } } }] },
+            { from: { element: { type: "modulos" } }, allow: [{ to: { element: { type: ["modulos"] } } }] },
             { from: { element: { type: "widgets" } }, allow: [{ to: { element: { type: ["compartido", "widgets"] } } }] },
           ],
         },

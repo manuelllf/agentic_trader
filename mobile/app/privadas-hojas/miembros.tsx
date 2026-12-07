@@ -1,5 +1,7 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { useLocalSearchParams } from "expo-router";
+import { HojaMiembros } from "@/funciones/privadas";
 
 export default function Miembros() {
-  return <PantallaVacia nombre="privadas-hojas/miembros" />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <HojaMiembros id={id} />;
 }

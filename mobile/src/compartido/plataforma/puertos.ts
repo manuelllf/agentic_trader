@@ -31,4 +31,50 @@ export interface Sesiones {
   cerrar(): Promise<void>;
   /** Cambia la contraseña de la sesión actual (tras el enlace de recuperación). */
   cambiarClave(clave: string): Promise<void>;
+  /** Nivel de la sesión ahora y el que pide la cuenta (aal2 si tiene dos pasos y aún no ha pasado el código). */
+  niveles(): Promise<{ actual: NivelSesion | null; siguiente: NivelSesion | null }>;
+  /** Los factores de código de la cuenta (la app 2FA). */
+  factoresTotp(): Promise<FactorTotp[]>;
+  /** Empieza el alta de un factor: devuelve el QR y la clave a mano para la app de códigos. */
+  inscribirTotp(): Promise<InscripcionTotp>;
+  /** Comprueba un código de 6 cifras contra un factor (alta o acceso). */
+  verificarTotp(factorId: string, codigo: string): Promise<void>;
+  desinscribirTotp(factorId: string): Promise<void>;
+  /** Vuelve a leer la sesión para que el nivel nuevo cuente. */
+  refrescar(): Promise<void>;
+  /** Entra con correo y contraseña en la cuenta de Supabase. «sin_confirmar» si el correo aún no se ha confirmado. */
+  entrarConCorreo(correo: string, clave: string): Promise<"ok" | "sin_confirmar" | "fallo">;
+  /** Entra con Google en el navegador del sistema. Lanza si el usuario cancela o el proveedor falla. */
+  entrarConGoogle(): Promise<void>;
+  /** Entra con la cuenta de Apple (hoja nativa de iOS). Lanza si el usuario cancela o Apple falla. */
+  entrarConApple(): Promise<void>;
+  /** Manda al correo el enlace para entrar sin contraseña. La respuesta es la misma exista o no la cuenta. */
+  enlaceAcceso(correo: string): Promise<void>;
+  /** Cambia el código de un enlace que abrió la app por una sesión. */
+  canjearCodigo(codigo: string): Promise<void>;
+}
+
+export type NivelSesion = "aal1" | "aal2";
+export type FactorTotp = { id: string; verificado: boolean };
+export type InscripcionTotp = { id: string; qr: string; secreto: string };
+
+export type PermisoAvisos = "concedido" | "denegado" | "pendiente";
+
+/** Avisos del sistema: permiso, token para el servidor, canales de Android, la insignia y los toques. */
+export interface Notificaciones {
+  permiso(): Promise<PermisoAvisos>;
+  pedirPermiso(): Promise<PermisoAvisos>;
+  /** Token de envío de este dispositivo, o null si la compilación no tiene cómo recibir avisos. */
+  tokenEnvio(): Promise<string | null>;
+  /** Crea los canales de Android (no hace nada en iPhone). */
+  crearCanales(nombres: Record<"cartera" | "resultados" | "incidencias", string>): Promise<void>;
+  /** Número en el icono de la app. */
+  ajustarInsignia(cuantas: number): Promise<void>;
+  /** Avisa de la ruta del aviso tocado. Devuelve la función para dejar de escuchar. */
+  alTocar(avisar: (ruta: string) => void): () => void;
+}
+
+/** Lo que leen los widgets del teléfono: la instantánea en JSON (null si no hay sesión). */
+export interface Widgets {
+  guardar(instantanea: string | null): void;
 }

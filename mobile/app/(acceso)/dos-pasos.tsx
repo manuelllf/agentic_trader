@@ -1,5 +1,5 @@
-import { PantallaVacia } from "@/compartido/ui/PantallaVacia";
+import { PantallaDosPasosAcceso } from "@/funciones/acceso";
 
 export default function DosPasosAcceso() {
-  return <PantallaVacia nombre="acceso/dos-pasos" />;
+  return <PantallaDosPasosAcceso />;
 }
