@@ -4,12 +4,13 @@ import { PLANES_VISIBLES } from "@/lib/liga/planes";
 import { useState, type Ref } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import type { PreviewSeleccion } from "@/lib/liga/api";
+import type { Catalogo, PreviewSeleccion, ReglaElegida } from "@/lib/liga/api";
 import { miles } from "@vennett/liga-dominio";
 import { Escudo, escudoAleatorio, luminancia, PALETA, type EscudoValor } from "../_ui/Escudo";
 import { Hoja } from "../_ui/Hoja";
 import { SegmentoLiga } from "../liga/SegmentoLiga";
 import { CabGrupo, Marca } from "./piezas";
+import { TextoEstrategia } from "./TextoEstrategia";
 
 export type PropsRevisar = {
   preview: PreviewSeleccion | null;
@@ -19,6 +20,13 @@ export type PropsRevisar = {
   visibilidad?: "privada" | "publicada"; cambiarVisibilidad?: (v: "privada" | "publicada") => void;
   declara?: "si" | "no" | null; cambiarDeclara?: (v: "si" | "no") => void;
   faltanReglas?: boolean; pro?: boolean;
+  catalogo?: Catalogo;
+  reglas?: ReglaElegida[];
+  pesos?: Record<string, number>;
+  nEmpresas?: number;
+  reparto?: string;
+  maxPorSector?: number;
+  cadaDia1?: "revisar" | "mantener";
 };
 
 // La ref del campo va aparte: así el resto de props no cuenta como ref para el compilador de React.
@@ -45,6 +53,22 @@ export function PasoRevisar({ nombreRef, ...p }: PropsRevisar) {
         placeholder={t("builder_revisar_placeholder")} onChange={e => p.cambiarNombre(e.target.value)} />
     </div>
     {p.errorNombre && <p className="cr-pie mal" role="alert">{t("builder_name_required")}</p>}
+
+    {p.catalogo && p.reglas && p.pesos && p.nEmpresas != null && p.reparto && (
+      <div className="cr-manif-caja">
+        <TextoEstrategia
+          reglas={p.reglas}
+          catalogo={p.catalogo.reglas}
+          sectores={p.catalogo.sectores}
+          nombres={Object.fromEntries((p.preview?.elegidas ?? []).map((e) => [e.ticker, e.nombre ?? e.ticker]))}
+          pesos={p.pesos}
+          nEmpresas={p.nEmpresas}
+          reparto={p.reparto}
+          maxPorSector={p.maxPorSector ?? 0}
+          cadaDia1={p.cadaDia1}
+        />
+      </div>
+    )}
 
     <CabGrupo>{t("builder_how_portfolio_formed")}</CabGrupo>
     <ol className="cr-grupo cr-embudo">{etapas.map((e, i) => <li key={e.clave} className={`cr-celda${i === 2 ? " final" : ""}`}>

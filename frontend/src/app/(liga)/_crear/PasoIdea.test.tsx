@@ -15,13 +15,17 @@ const claves = ["calidad", "maduros", "dividendo", "crecimiento", "balance", "ca
 const catalogo = { estilos: claves.map(clave => ({ clave, reglas: [{ clave: "margen", params: { margen_pct: 17 } }], pesos: { negocio: 40 }, n_empresas: 7, reparto: "nota", max_por_sector: 3 })), reglas: [{ clave: "margen", titulo: "Margen", parametros: [] }] } as unknown as Catalogo;
 let root: Root;
 afterEach(() => { if (root) act(() => root.unmount()); vi.clearAllMocks(); });
-async function montar(mercado: Mercado | null = { foto_id: 1, notas_del: null, n: 4873, reglas: {}, bandas: {}, estilos: Object.fromEntries(claves.map((k, i) => [k, { pasan: 1000 + i, entran: 5 }])) }) {
+async function montar(
+  mercado: Mercado | null = { foto_id: 1, notas_del: null, n: 4873, reglas: {}, bandas: {}, estilos: Object.fromEntries(claves.map((k, i) => [k, { pasan: 1000 + i, entran: 5 }])) },
+  opciones: { idea?: string; tieneEstrategias?: boolean } = {},
+) {
   const div = document.createElement("div"); root = createRoot(div);
-  const actualizarB = vi.fn(), irReglas = vi.fn(), alCambiarQuedan = vi.fn();
-  await act(async () => root.render(<PasoIdea catalogo={catalogo} mercado={mercado} idea="Mi idea" reglas={[]}
-    quedan={null} alCambiarQuedan={alCambiarQuedan} alCambiarIdea={vi.fn()}
+  const actualizarB = vi.fn(), irReglas = vi.fn(), alCambiarQuedan = vi.fn(), alCambiarIdea = vi.fn();
+  await act(async () => root.render(<PasoIdea catalogo={catalogo} mercado={mercado}
+    idea={opciones.idea ?? "Mi idea"} reglas={[]} tieneEstrategias={opciones.tieneEstrategias ?? true}
+    quedan={null} alCambiarQuedan={alCambiarQuedan} alCambiarIdea={alCambiarIdea}
     alCambiarOcupado={vi.fn()} actualizarB={actualizarB} irReglas={irReglas} />));
-  return { div, actualizarB, irReglas, alCambiarQuedan };
+  return { div, actualizarB, irReglas, alCambiarQuedan, alCambiarIdea };
 }
 const hojas = (div: HTMLElement) => Array.from(div.querySelectorAll("dialog.hoja-liga")) as HTMLDialogElement[];
 const hojaAbierta = (div: HTMLElement) => hojas(div).find(d => d.open);
@@ -43,15 +47,32 @@ it("el estilo abre su hoja y Empezar carga toda la receta y pasa a Reglas", asyn
   expect(actualizarB).toHaveBeenCalledWith({ ...receta, interpretacion: [] });
   expect(irReglas).toHaveBeenCalledOnce();
 });
-it("muestra las tres marcas y solo aplica la propuesta al aceptarla", async () => {
-  vi.mocked(convertirFrase).mockResolvedValue({ reglas: catalogo.estilos[0].reglas,
-    interpretacion: ["exacta", "aproximada", "no_disponible"].map(tipo => ({ tipo, intencion: tipo, regla: null, motivo: "Detalle" })), quedan: 2, pesos: null, pregunta: null } as Awaited<ReturnType<typeof convertirFrase>>);
+it("muestra la propuesta con casillas y solo la aplica al aceptarla", async () => {
+  vi.mocked(convertirFrase).mockResolvedValue({
+    reglas: catalogo.estilos[0].reglas,
+    interpretacion: [
+      { tipo: "exacta", intencion: "margen alto", regla: "margen", motivo: "Detalle" },
+      { tipo: "no_disponible", intencion: "sin bancos", regla: null, motivo: "No disponible" },
+    ],
+    quedan: 2, pesos: null, pregunta: null,
+  } as Awaited<ReturnType<typeof convertirFrase>>);
   const { div, actualizarB, alCambiarQuedan } = await montar();
-  await act(async () => (div.querySelector(".cr-fila-accion button") as HTMLButtonElement).click());
-  expect(Array.from(div.querySelectorAll(".cr-marca"), n => n.textContent)).toEqual(["✓", "≈", "–"]);
+  await act(async () => (div.querySelector(".cr-caja-btn") as HTMLButtonElement).click());
+  expect(div.querySelectorAll('[role="checkbox"]')).toHaveLength(1);
+  expect(div.querySelector(".cr-prop-sin-aplicar")?.textContent).toContain("app_crear_sin_aplicar");
   expect(actualizarB).not.toHaveBeenCalled(); expect(alCambiarQuedan).toHaveBeenCalledWith(2);
   pulsar(div.querySelector(".cr-bloque-boton button"));
   expect(actualizarB.mock.calls[0][0].reglas).toEqual(catalogo.estilos[0].reglas);
+});
+it("muestra un solo ejemplo solo cuando no tiene estrategias y la caja está vacía", async () => {
+  const con = await montar(undefined, { idea: "", tieneEstrategias: true });
+  expect(con.div.querySelector(".cr-ejemplo")).toBeNull();
+  act(() => root.unmount());
+  const sin = await montar(undefined, { idea: "", tieneEstrategias: false });
+  const ejemplo = sin.div.querySelector(".cr-ejemplo") as HTMLButtonElement;
+  expect(ejemplo).not.toBeNull();
+  pulsar(ejemplo);
+  expect(sin.alCambiarIdea).toHaveBeenCalledWith("app_crear_ejemplo_texto");
 });
 it("sin mercado los estilos se eligen igual, sin recuento ni avisos", async () => {
   const { div } = await montar(null);
@@ -66,7 +87,7 @@ it("la hoja del estilo enseña sus reglas, una por fila", async () => {
 });
 it("empezar desde cero limpia las reglas y avanza", async () => {
   const { div, actualizarB, irReglas } = await montar();
-  pulsar(Array.from(div.querySelectorAll("button.cr-celda")).find(b => b.textContent === "builder_idea_cero"));
+  pulsar(div.querySelector(".cr-desde-cero"));
   expect(actualizarB).toHaveBeenCalledWith({ reglas: [], interpretacion: [] });
   expect(irReglas).toHaveBeenCalledOnce();
 });
