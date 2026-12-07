@@ -1,6 +1,6 @@
 """Punto de entrada de FastAPI.
 
-- Inicializa la DB (crea tablas en dev; en prod se usa Alembic).
+- Inicializa la DB (crea tablas en dev; en prod se aplican migraciones SQL-first en `backend/sql/`).
 - Arranca/para el scheduler en el ciclo de vida de la app.
 - Registra CORS para el frontend Next.js.
 """

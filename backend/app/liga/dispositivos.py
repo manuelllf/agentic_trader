@@ -58,7 +58,9 @@ def registrar(body: DispositivoIn, response: Response,
     except IntegrityError as e:
         estado = getattr(e.orig, "sqlstate", None)
         if estado == _SQLSTATE_TOPE:
-            raise HTTPException(409, "Ya tienes el máximo de dispositivos. Quita uno para seguir.") from e
+            raise HTTPException(
+                409, "Ya tienes el máximo de dispositivos. Quita uno para seguir.",
+            ) from e
         if estado == _SQLSTATE_EN_USO:
             raise HTTPException(409, "Este dispositivo ya está vinculado a otra cuenta.") from e
         raise

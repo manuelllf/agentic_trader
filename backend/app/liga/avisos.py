@@ -280,8 +280,10 @@ def job_cambios_cierran(fabrica: Fabrica = fabrica_sistema, ahora: datetime | No
                 cierra = _cierre_de_cambios(j.dia_inicio)
                 if not (cierra - ANTELACION_CIERRE <= ahora < cierra):
                     continue
-                ya = db.execute(text("select 1 from liga.auditoria where accion = :a and objeto = :o"),
-                                {"a": ACCION_CAMBIOS_CIERRAN, "o": f"jornada:{j.id}"}).first()
+                ya = db.execute(
+                    text("select 1 from liga.auditoria where accion = :a and objeto = :o"),
+                    {"a": ACCION_CAMBIOS_CIERRAN, "o": f"jornada:{j.id}"},
+                ).first()
                 if ya is not None:
                     continue
                 enviados_jornada = 0

@@ -5,8 +5,6 @@ importa `main.py`. Cada dominio vive en su propio fichero:
 - `routes_scan.py`      — escaneo: lanzar/cancelar, progreso, informe, embudo, recheck/redeep.
 - `routes_analytics.py` — analítica columnar (DuckDB) y el explorador de universo.
 - `routes_admin.py`     — mantenimiento: fotos, universo global, FX, volcado de BD.
-- `routes_lecturas.py`  — scores, propuesta (+ejecutarla), watchlist.
-- `routes_alpha.py`     — cuenta IBKR real: resumen, aportar/retirar, aprobaciones.
 - `routes_personal.py`  — cartera personal de Manuel (solo lectura, intocable para el agente).
 - `routes_push.py`      — web push.
 

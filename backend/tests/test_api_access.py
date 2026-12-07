@@ -37,11 +37,8 @@ def db():
 
 
 @pytest.fixture
-def api(db, monkeypatch, tmp_path, token_admin):
-    # memory_db_path ya solo sirve para derivar el directorio de caché del embedder (ver
-    # app/memory/_cache_dir()) — aislado en un tmp para no tocar el real durante los tests.
-    monkeypatch.setattr(auth.settings, "memory_db_path", str(tmp_path / "mem.db"))
-    # /macro llamaría a yfinance; en tests no hay red — régimen determinista de mentira.
+def api(db, monkeypatch, token_admin):
+    # /macro llamaría a yfinance; en tests no hay red: régimen determinista de mentira.
     monkeypatch.setattr(
         "app.screener.macro.get_macro_regime",
         lambda: {"regime": "neutral", "spy_above_ma200": True, "vix": 15.0},

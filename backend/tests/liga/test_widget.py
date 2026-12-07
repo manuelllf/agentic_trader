@@ -8,7 +8,14 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import text
 from test_premio_edad import URL, api  # noqa: F401
-from test_procesos_integracion import ENERO, _dueno, _formar_mes, fabrica, mercado, mundo  # noqa: F401
+from test_procesos_integracion import (
+    ENERO,
+    _dueno,
+    _formar_mes,
+    fabrica,  # noqa: F401
+    mercado,  # noqa: F401
+    mundo,  # noqa: F401
+)
 
 from app.liga import widget
 from app.liga.procesos import comun, diario
@@ -22,12 +29,16 @@ def _como(db, uid: str) -> None:  # noqa: ANN001
 
 
 @sin_bd
-def test_widget_muestra_mis_estrategias_en_juego(fabrica, mercado, mundo, monkeypatch) -> None:  # noqa: ANN001
+def test_widget_muestra_mis_estrategias_en_juego(
+    fabrica, mercado, mundo, monkeypatch,  # noqa: ANN001, F811
+) -> None:
     dueno = _dueno(fabrica, mundo["reglas"])
     _formar_mes(fabrica, mercado, mundo["enero"], ENERO)
     with comun.sesion(fabrica) as db:
-        ids = [str(i) for (i,) in db.execute(text(
-            "select id from liga.inscripciones where jornada_id = :j"), {"j": mundo["enero"]}).all()]
+        ids = [str(i) for (i,) in db.execute(
+            text("select id from liga.inscripciones where jornada_id = :j"),
+            {"j": mundo["enero"]},
+        ).all()]
     # La foto del día no depende del mercado de prueba: se fija con las inscripciones formadas.
     foto = {"dia": date(2027, 1, 4), "sp": Decimal("1.2"),
             "por_inscripcion": {i: {"rentabilidad": 2.5, "puntos": 1} for i in ids}}

@@ -20,7 +20,9 @@ def test_alta_y_puesta_al_dia(request):
     assert primera.json()["plataforma"] == "ios"
     segunda = cliente.post("/liga/dispositivos", headers=cab(uid), json=cuerpo)
     assert segunda.status_code == 200
-    filas = cx.execute("select count(*) from liga.dispositivos where usuario_id = %s", (uid,)).fetchone()[0]
+    filas = cx.execute(
+        "select count(*) from liga.dispositivos where usuario_id = %s", (uid,),
+    ).fetchone()[0]
     assert filas == 1
 
 
@@ -33,7 +35,9 @@ def test_token_de_otra_cuenta_no_se_roba(request):
     intento = cliente.post("/liga/dispositivos", headers=cab(b),
                            json={"plataforma": "android", "token": _token(2)})
     assert intento.status_code == 409
-    dueno = cx.execute("select usuario_id::text from liga.dispositivos where token = %s", (_token(2),)).fetchone()[0]
+    dueno = cx.execute(
+        "select usuario_id::text from liga.dispositivos where token = %s", (_token(2),),
+    ).fetchone()[0]
     assert dueno == a
 
 
@@ -55,15 +59,21 @@ def test_tope_de_cinco_por_cuenta(request):
 def test_baja_solo_de_lo_propio_e_idempotente(request):
     cliente, cab, usuario, cx, _ = request.getfixturevalue("api")
     a, b = usuario(), usuario()
-    cliente.post("/liga/dispositivos", headers=cab(a), json={"plataforma": "ios", "token": _token(20)})
+    cliente.post(
+        "/liga/dispositivos", headers=cab(a), json={"plataforma": "ios", "token": _token(20)},
+    )
     ajena = cliente.delete(f"/liga/dispositivos/{_token(20)}", headers=cab(b))
     assert ajena.status_code == 204
-    quedan = cx.execute("select count(*) from liga.dispositivos where usuario_id = %s", (a,)).fetchone()[0]
+    quedan = cx.execute(
+        "select count(*) from liga.dispositivos where usuario_id = %s", (a,),
+    ).fetchone()[0]
     assert quedan == 1
     propia = cliente.delete(f"/liga/dispositivos/{_token(20)}", headers=cab(a))
     assert propia.status_code == 204
     assert cliente.delete(f"/liga/dispositivos/{_token(20)}", headers=cab(a)).status_code == 204
-    quedan = cx.execute("select count(*) from liga.dispositivos where usuario_id = %s", (a,)).fetchone()[0]
+    quedan = cx.execute(
+        "select count(*) from liga.dispositivos where usuario_id = %s", (a,),
+    ).fetchone()[0]
     assert quedan == 0
 
 
@@ -71,7 +81,10 @@ def test_baja_solo_de_lo_propio_e_idempotente(request):
 def test_sin_sesion_y_formato_invalido(request):
     cliente, cab, usuario, _cx, _ = request.getfixturevalue("api")
     uid = usuario()
-    assert cliente.post("/liga/dispositivos", json={"plataforma": "ios", "token": _token(30)}).status_code == 401
+    sin_ses = cliente.post(
+        "/liga/dispositivos", json={"plataforma": "ios", "token": _token(30)},
+    )
+    assert sin_ses.status_code == 401
     malo = cliente.post("/liga/dispositivos", headers=cab(uid),
                         json={"plataforma": "ios", "token": "no-es-un-token"})
     assert malo.status_code == 422

@@ -1,4 +1,4 @@
-"""ETag de las lecturas de la liga: 200 con etiqueta, 304 si no cambió, privada y sin tocar lo demás."""
+"""ETag de las lecturas de la liga: 200 con etiqueta, 304 si no cambió, privada y aislada."""
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient

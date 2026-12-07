@@ -26,7 +26,7 @@ def expo(monkeypatch):  # noqa: ANN001, ANN201
     return estado
 
 
-def _usuario(fabrica) -> str:  # noqa: ANN001
+def _usuario(fabrica) -> str:  # noqa: ANN001, F811
     uid = str(uuid.uuid4())
     with comun.sesion(fabrica) as db:
         db.execute(text("insert into auth.users (id, email, email_confirmed_at) "
@@ -35,14 +35,14 @@ def _usuario(fabrica) -> str:  # noqa: ANN001
     return uid
 
 
-def _dispositivo(fabrica, uid: str, token: str) -> None:  # noqa: ANN001
+def _dispositivo(fabrica, uid: str, token: str) -> None:  # noqa: ANN001, F811
     with comun.sesion(fabrica) as db:
         db.execute(text("insert into liga.dispositivos (usuario_id, plataforma, token) "
                         "values (:u, 'ios', :t)"), {"u": uid, "t": token})
         db.commit()
 
 
-def test_manda_al_dispositivo_con_su_canal_y_su_ruta(fabrica, expo) -> None:  # noqa: ANN001
+def test_manda_al_dispositivo_con_su_canal_y_su_ruta(fabrica, expo) -> None:  # noqa: ANN001, F811
     uid = _usuario(fabrica)
     token = "ExponentPushToken[aaaaaaaaaaaa1]"
     _dispositivo(fabrica, uid, token)
@@ -55,7 +55,7 @@ def test_manda_al_dispositivo_con_su_canal_y_su_ruta(fabrica, expo) -> None:  # 
     assert mensaje["data"] == {"url": "/mias", "tipo": "cartera_lista"}
 
 
-def test_preferencia_apagada_no_manda_por_la_app(fabrica, expo) -> None:  # noqa: ANN001
+def test_preferencia_apagada_no_manda_por_la_app(fabrica, expo) -> None:  # noqa: ANN001, F811
     uid = _usuario(fabrica)
     _dispositivo(fabrica, uid, "ExponentPushToken[bbbbbbbbbbbb2]")
     with comun.sesion(fabrica) as db:
@@ -67,7 +67,7 @@ def test_preferencia_apagada_no_manda_por_la_app(fabrica, expo) -> None:  # noqa
     assert expo["mensajes"] == []
 
 
-def test_tipo_sin_canal_de_app_no_sale_por_la_app(fabrica, expo) -> None:  # noqa: ANN001
+def test_tipo_sin_canal_de_app_no_sale_por_la_app(fabrica, expo) -> None:  # noqa: ANN001, F811
     uid = _usuario(fabrica)
     _dispositivo(fabrica, uid, "ExponentPushToken[cccccccccccc3]")
     with comun.sesion(fabrica) as db:
@@ -75,7 +75,7 @@ def test_tipo_sin_canal_de_app_no_sale_por_la_app(fabrica, expo) -> None:  # noq
     assert expo["mensajes"] == []
 
 
-def test_quita_el_token_que_expo_da_por_baja(fabrica, expo) -> None:  # noqa: ANN001
+def test_quita_el_token_que_expo_da_por_baja(fabrica, expo) -> None:  # noqa: ANN001, F811
     uid = _usuario(fabrica)
     token = "ExponentPushToken[dddddddddddd4]"
     _dispositivo(fabrica, uid, token)
@@ -89,13 +89,15 @@ def test_quita_el_token_que_expo_da_por_baja(fabrica, expo) -> None:  # noqa: AN
 
 
 
-def test_cambios_cierran_sale_una_hora_antes_una_sola_vez(fabrica, mercado, mundo, expo) -> None:  # noqa: ANN001
+def test_cambios_cierran_sale_una_hora_antes_una_sola_vez(
+    fabrica, mercado, mundo, expo,  # noqa: ANN001, F811
+) -> None:
     from datetime import timedelta
 
     from sqlalchemy import text as sql
+    from test_procesos_integracion import ENERO, _dueno, _formar_mes
 
     from app.liga import avisos
-    from test_procesos_integracion import ENERO, _dueno, _formar_mes
 
     uid = _dueno(fabrica, mundo["reglas"])
     token = "ExponentPushToken[ffffffffffff6]"
@@ -110,7 +112,10 @@ def test_cambios_cierran_sale_una_hora_antes_una_sola_vez(fabrica, mercado, mund
     assert [m for m in expo["mensajes"] if m["to"] == token] == []
     avisos.job_cambios_cierran(fabrica, ahora=cierra - timedelta(minutes=30))
     avisos.job_cambios_cierran(fabrica, ahora=cierra - timedelta(minutes=20))
-    avisos_de_cierre = [m for m in expo["mensajes"] if m["to"] == token and m["data"]["tipo"] == "cambios_cierran"]
+    avisos_de_cierre = [
+        m for m in expo["mensajes"]
+        if m["to"] == token and m["data"]["tipo"] == "cambios_cierran"
+    ]
     assert len(avisos_de_cierre) == 1
     assert avisos_de_cierre[0]["channelId"] == "resultados"
 

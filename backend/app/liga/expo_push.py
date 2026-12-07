@@ -52,7 +52,7 @@ def enviar(mensajes: list[dict]) -> tuple[int, list[str]]:
         except Exception:
             logger.exception("Expo Push no aceptó un lote de %d avisos", len(lote))
             continue
-        for msg, ticket in zip(lote, tickets):
+        for msg, ticket in zip(lote, tickets, strict=False):
             if ticket.get("status") == "ok":
                 aceptados += 1
             elif (ticket.get("details") or {}).get("error") == "DeviceNotRegistered":

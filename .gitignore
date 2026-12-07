@@ -124,3 +124,7 @@ Thumbs.db
 Desktop.ini
 backend/scripts/*
 !backend/scripts/exportar_contrato_liga.py
+
+# ---- Utilidades locales y temporales de CLI ----
+scripts/
+supabase/.temp/

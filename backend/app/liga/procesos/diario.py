@@ -226,9 +226,10 @@ CLAVE_PRECIOS_EN_LOTE = "liga.precios_en_lote"
 
 
 def _horario_de_mercado(ahora: datetime) -> bool:
-    """Día de bolsa y entre las 9:30 y las 16:00 de Nueva York (hora del mercado, no la del usuario)."""
+    """Día de bolsa y entre las 9:30 y las 16:00 de Nueva York (hora del mercado)."""
     local = ahora.astimezone(calendario.TZ_NUEVA_YORK)
-    return calendario.es_dia_de_bolsa(local.date()) and hora_del_dia(9, 30) <= local.time() < hora_del_dia(16, 0)
+    return (calendario.es_dia_de_bolsa(local.date())
+            and hora_del_dia(9, 30) <= local.time() < hora_del_dia(16, 0))
 
 
 def job_precios_en_lote(fabrica: Fabrica = fabrica_sistema, ahora: datetime | None = None) -> int:
@@ -244,7 +245,9 @@ def job_precios_en_lote(fabrica: Fabrica = fabrica_sistema, ahora: datetime | No
         if not _horario_de_mercado(ahora):
             return 0
         with sesion(fabrica) as db:
-            ids = list(db.execute(text("select id from liga.jornadas where estado = 'formada'")).scalars())
+            ids = list(db.execute(
+                text("select id from liga.jornadas where estado = 'formada'"),
+            ).scalars())
         for jornada_id in ids:
             vivo(jornada_id, fabrica)
         return len(ids)

@@ -1,8 +1,8 @@
 """El premio anual, puro y sin base de datos: lo que rinde cada cuenta en la temporada, cuántas
 cuentas hacen falta para activarlo y cómo se reparte, empates incluidos.
 
-Cada cuenta compite con la estrategia que optaba en cada jornada. Los meses sin jugar valen 0 %.
-Los premios son fijos por escalón y nunca dependen de lo que paga nadie."""
+Cada cuenta compite con la estrategia que optaba en cada jornada. Los meses sin participar
+valen 0 %. Los premios son fijos por escalón y nunca dependen de lo que paga nadie."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
-MIN_MESES = 10             # Meses de bolsa con la cartera en juego: 10 de 12 para el premio.
+MIN_MESES = 10             # Meses de bolsa con la cartera activa: 10 de 12 para el premio.
 UMBRAL_BASICO = 100        # cuentas elegibles que activan el primer escalón
 UMBRAL_COMPLETO = 250      # y el segundo
 IMPORTES = {

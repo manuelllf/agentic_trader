@@ -1,6 +1,6 @@
-"""Etiqueta de versión (ETag) para las lecturas de la liga: si el cuerpo no ha cambiado desde la última
-vez, el servidor contesta 304 y no vuelve a mandar los datos. La respuesta es privada: cada cuenta
-solo la guarda en su navegador o en su app, nunca en una caché compartida."""
+"""Etiqueta de versión (ETag) para las lecturas de la liga: si el cuerpo no ha cambiado desde la
+última vez, el servidor contesta 304 y no vuelve a mandar los datos. La respuesta es privada: cada
+cuenta solo la guarda en su navegador o en su app, nunca en una caché compartida."""
 
 from __future__ import annotations
 
@@ -14,7 +14,8 @@ class EtagLiga:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] != "GET" or not scope["path"].startswith("/liga/"):
+        if (scope["type"] != "http" or scope["method"] != "GET"
+                or not scope["path"].startswith("/liga/")):
             await self.app(scope, receive, send)
             return
         cabeceras = dict(scope.get("headers", []))
@@ -33,7 +34,8 @@ class EtagLiga:
                 await enviar_final()
 
         async def enviar_final() -> None:
-            tipo = dict((k.lower(), v) for k, v in inicio.get("headers", [])).get(b"content-type", b"")
+            cab_resp = {k.lower(): v for k, v in inicio.get("headers", [])}
+            tipo = cab_resp.get(b"content-type", b"")
             if inicio.get("status") != 200 or not tipo.startswith(b"application/json"):
                 await send(inicio)
                 await send({"type": "http.response.body", "body": b"".join(cuerpo)})
@@ -45,7 +47,8 @@ class EtagLiga:
             cabeceras_salida += [(b"etag", etag.encode("latin-1")),
                                  (b"cache-control", b"private, no-cache")]
             if pedida == etag:
-                await send({"type": "http.response.start", "status": 304, "headers": cabeceras_salida})
+                await send({"type": "http.response.start", "status": 304,
+                            "headers": cabeceras_salida})
                 await send({"type": "http.response.body", "body": b""})
                 return
             await send({"type": "http.response.start", "status": 200, "headers": cabeceras_salida})

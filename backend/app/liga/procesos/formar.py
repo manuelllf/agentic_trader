@@ -458,9 +458,9 @@ def planificar(db: Session, ctx: Contexto, excluir: set[str], motivo_ia: str | N
             plan.casa[clave] = casa.cartera_lambda(db, ctx.scan_run_id, ctx.plan_b)
         else:
             plan.casa[clave] = casa.cartera_alpha(ctx.dia_foto, espera_agotada)
-    # Omega ya no es sus posiciones reales del corte (omega_huecos.md): nace con los 4 huecos
-    # vacíos (juega en caja) y `diario` los va llenando con sus alertas según llegan durante el
-    # mes -- así juega aunque nada se ejecute de verdad en la sala.
+    # Omega ya no usa sus posiciones reales del corte: nace con los 5 huecos vacíos (arranca en
+    # caja) y `diario` los va llenando con sus alertas según llegan durante el mes, así participa
+    # aunque nada se ejecute de verdad en la sala.
     plan.casa["omega"] = casa.CarteraCasa("omega", ())
     for clave in ("lambda", "alpha"):
         c = plan.casa[clave]
