@@ -61,5 +61,22 @@
   "private_leagues_leave_title": "¿Salir de «{name}»?",
   "private_leagues_leave_body": "Dejarás de estar en su clasificación. Para volver necesitarás un código de invitación.",
   "private_leagues_people": "{count, plural, one {# persona} other {# personas}}",
-  "private_leagues_round": "Jornada {round} de {total}"
+  "private_leagues_round": "Jornada {round} de {total}",
+  "private_leagues_switch_league": "Cambiar de liga",
+  "private_leagues_other_title": "Otra liga",
+  "private_leagues_other_text": "Crea un grupo nuevo o entra con el código que te hayan pasado.",
+  "private_leagues_people_with": "{count, plural, one {# persona} other {# personas}}, con {strategy}",
+  "private_leagues_members_of": "Miembros de {name}",
+  "private_leagues_solo_title": "Solo estás tú",
+  "private_leagues_solo_text": "Cuando entre alguien, aquí verás quién va por delante cada jornada.",
+  "private_leagues_league_code": "Código de la liga",
+  "private_leagues_of_week": "de {total} esta semana",
+  "private_leagues_of_season": "de {total} en la temporada",
+  "private_leagues_behind": "A {points} puntos de {alias}.",
+  "private_leagues_ahead": "{points} puntos por delante de {alias}.",
+  "private_leagues_tied": "Igual que {alias}.",
+  "private_leagues_no_result_week": "Aún sin resultado esta semana",
+  "private_leagues_not_entered": "Tu estrategia aún no estaba apuntada.",
+  "private_leagues_page_of": "Página {current} de {total}",
+  "private_leagues_list_label": "Tus ligas privadas"
 }

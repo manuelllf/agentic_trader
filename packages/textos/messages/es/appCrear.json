@@ -143,5 +143,14 @@
   "app_crear_nota_negocio": "Calidad del negocio",
   "app_crear_nota_negocio_d": "Cómo gana dinero la empresa, cuánto crece y si puede seguir haciéndolo.",
   "app_crear_impacto": "Sola deja {sola}. Sin ella pasarían {sin}.",
-  "app_crear_cartera_pie": "Se fija al cerrar la jornada."
+  "app_crear_cartera_pie": "Se fija al cerrar la jornada.",
+  "app_crear_guardar_lista": "Guardar sin apuntar",
+  "app_crear_listo": "Listo",
+  "app_crear_volver": "Volver",
+  "app_crear_seguir_borrador": "Seguir con tu borrador",
+  "app_crear_manif_n_empresas": "{count, plural, one {1 empresa} other {# empresas}}",
+  "app_crear_regla_sumada": "Regla añadida",
+  "app_crear_regla_borrada": "Regla quitada",
+  "app_crear_guardada_ok": "Cambios guardados",
+  "app_crear_apuntada_ok": "Estrategia apuntada. Entra en la próxima jornada."
 }

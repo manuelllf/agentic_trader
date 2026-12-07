@@ -143,5 +143,14 @@
   "app_crear_nota_negocio": "Business quality",
   "app_crear_nota_negocio_d": "How the company makes money, how fast it grows and whether it can keep doing so.",
   "app_crear_impacto": "On its own it leaves {sola}. Without it, {sin} would pass.",
-  "app_crear_cartera_pie": "It is set when the round closes."
+  "app_crear_cartera_pie": "It is set when the round closes.",
+  "app_crear_guardar_lista": "Save without entering",
+  "app_crear_listo": "Done",
+  "app_crear_volver": "Back",
+  "app_crear_seguir_borrador": "Continue your draft",
+  "app_crear_manif_n_empresas": "{count, plural, one {1 company} other {# companies}}",
+  "app_crear_regla_sumada": "Rule added",
+  "app_crear_regla_borrada": "Rule removed",
+  "app_crear_guardada_ok": "Changes saved",
+  "app_crear_apuntada_ok": "Strategy entered. It joins the next round."
 }

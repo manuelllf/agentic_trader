@@ -25,8 +25,8 @@
   "mias_sin_datos_curva": "No closed sessions yet",
   "mias_periodo_total": "Total",
   "mias_periodo_semana": "Week",
-  "mias_mas_sube": "Top gainer",
-  "mias_mas_baja": "Bottom mover",
+  "mias_mas_sube": "Best performer",
+  "mias_mas_baja": "Worst performer",
   "mias_sale_lunes": "Leaves Monday",
   "mias_entra": "Enters",
   "mias_de_acuerdo": "Looks good",
@@ -62,5 +62,14 @@
   "mias_toast_mantener": "Will stay unchanged monthly",
   "mias_toast_borrada": "Strategy deleted",
   "mias_borrar_t": "Delete “{nombre}”?",
-  "mias_borrar_d": "This cannot be undone."
+  "mias_borrar_d": "This cannot be undone.",
+  "mias_filtro_aria": "Filter strategies",
+  "mias_lista_aria": "List of your strategies",
+  "mias_nueva": "New strategy",
+  "mias_ir_pagina": "View {nombre}",
+  "mias_cambiar_periodo_aria": "Switch chart period",
+  "mias_sp_este_mes": "S&P {sp} this month",
+  "mias_detalle_aria": "Details for {nombre}",
+  "mias_abrir_ficha": "Open detail",
+  "mias_pie_cierres": "Latest closes, {date}"
 }

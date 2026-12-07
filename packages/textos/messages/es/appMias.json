@@ -25,8 +25,8 @@
   "mias_sin_datos_curva": "Todavía no hay sesiones cerradas",
   "mias_periodo_total": "Total",
   "mias_periodo_semana": "Semana",
-  "mias_mas_sube": "La que más sube",
-  "mias_mas_baja": "La que menos",
+  "mias_mas_sube": "La que mejor va",
+  "mias_mas_baja": "La que peor va",
   "mias_sale_lunes": "Sale el lunes",
   "mias_entra": "Entra",
   "mias_de_acuerdo": "De acuerdo",
@@ -62,5 +62,14 @@
   "mias_toast_mantener": "Se mantendrá cada mes",
   "mias_toast_borrada": "Estrategia borrada",
   "mias_borrar_t": "¿Borrar «{nombre}»?",
-  "mias_borrar_d": "No se puede deshacer."
+  "mias_borrar_d": "No se puede deshacer.",
+  "mias_filtro_aria": "Filtrar estrategias",
+  "mias_lista_aria": "Lista de tus estrategias",
+  "mias_nueva": "Nueva estrategia",
+  "mias_ir_pagina": "Ver {nombre}",
+  "mias_cambiar_periodo_aria": "Cambiar periodo de la curva",
+  "mias_sp_este_mes": "S&P {sp} este mes",
+  "mias_detalle_aria": "Detalle de {nombre}",
+  "mias_abrir_ficha": "Abrir ficha",
+  "mias_pie_cierres": "Últimos cierres, {date}"
 }

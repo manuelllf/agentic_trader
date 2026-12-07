@@ -73,5 +73,9 @@
   "app_ficha_quitada_desde": "Fuera desde la jornada {round}. Desde entonces ha hecho {ret}; tu estrategia, {mine}.",
   "app_ficha_quitada_solo": "Fuera desde la jornada {round}.",
   "app_ficha_quitada_proxima": "Sale de tu cartera en la próxima jornada.",
-  "app_ficha_entraria_sub": "Entraría a precio de cierre"
+  "app_ficha_entraria_sub": "Entraría a precio de cierre",
+  "app_ficha_cartera_y_resultados": "Cartera y resultados",
+  "app_ficha_empresa_col": "Empresa",
+  "app_ficha_jornada_col": "Jornada",
+  "app_ficha_sp_col": "S&P 500"
 }

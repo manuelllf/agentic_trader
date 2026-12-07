@@ -8,6 +8,8 @@
   "common_cargando": "Loading",
   "common_abriendo": "Opening {texto}",
   "common_cancelar": "Cancel",
+  "common_cerrar": "Close",
+  "common_listo": "Done",
   "common_secciones": "Sections",
   "common_liga": "League",
   "common_privadas": "Private",

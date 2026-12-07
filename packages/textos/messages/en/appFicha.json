@@ -73,5 +73,9 @@
   "app_ficha_quitada_desde": "Out since round {round}. Since then it has done {ret}; your strategy, {mine}.",
   "app_ficha_quitada_solo": "Out since round {round}.",
   "app_ficha_quitada_proxima": "Leaves your portfolio in the next round.",
-  "app_ficha_entraria_sub": "Would go in at the closing price"
+  "app_ficha_entraria_sub": "Would go in at the closing price",
+  "app_ficha_cartera_y_resultados": "Portfolio and results",
+  "app_ficha_empresa_col": "Company",
+  "app_ficha_jornada_col": "Round",
+  "app_ficha_sp_col": "S&P 500"
 }

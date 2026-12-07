@@ -61,5 +61,22 @@
   "private_leagues_leave_title": "Leave “{name}”?",
   "private_leagues_leave_body": "You will no longer be in its standings. To come back you will need an invite code.",
   "private_leagues_people": "{count, plural, one {# person} other {# people}}",
-  "private_leagues_round": "Round {round} of {total}"
+  "private_leagues_round": "Round {round} of {total}",
+  "private_leagues_switch_league": "Switch league",
+  "private_leagues_other_title": "Another league",
+  "private_leagues_other_text": "Create a new group or join with a code someone shared with you.",
+  "private_leagues_people_with": "{count, plural, one {# person} other {# people}}, with {strategy}",
+  "private_leagues_members_of": "Members of {name}",
+  "private_leagues_solo_title": "It's just you",
+  "private_leagues_solo_text": "Once someone joins, you'll see who is ahead each round here.",
+  "private_leagues_league_code": "League code",
+  "private_leagues_of_week": "of {total} this week",
+  "private_leagues_of_season": "of {total} this season",
+  "private_leagues_behind": "{points} points behind {alias}.",
+  "private_leagues_ahead": "{points} points ahead of {alias}.",
+  "private_leagues_tied": "Level with {alias}.",
+  "private_leagues_no_result_week": "No result yet this week",
+  "private_leagues_not_entered": "Your strategy was not entered yet.",
+  "private_leagues_page_of": "Page {current} of {total}",
+  "private_leagues_list_label": "Your private leagues"
 }
