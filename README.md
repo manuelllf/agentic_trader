@@ -9,7 +9,7 @@ Si quieres usarla, sigue la sección [Empezar](#empezar).
 ## Empezar
 
 1. **Crea una cuenta.** Con contraseña, con Google, con Apple (iOS) o con un enlace al correo. Confirma el correo para activarla.
-2. **Escribe la idea de tu estrategia en una frase.** Vennett la convierte en reglas explícitas: sector, tamaño, valoración y pesos de cuatro criterios financieros. Revísalas y ajústalas con ayuda contextual en cada paso.
+2. **Escribe la idea de tu estrategia en una frase, o parte de un estilo.** Vennett la convierte en reglas explícitas y te enseña la estrategia entera en una pantalla: qué empresas cumplen, la frase con sus reglas, cómo se forma la cartera y cómo queda frente al mercado. Toca cualquier regla para ajustarla.
 3. **Mira la cartera de hoy.** Ves qué empresas entrarían y cuánto pesaría cada una. Cada semana es una jornada: tu cartera se fija el viernes al cierre y compite desde el lunes. La cartera nueva del mes sale del escaneo del último día de bolsa y entra el lunes siguiente.
 
 Después, invita a tus amigos: crea una liga privada y comparte el código. Veréis la clasificación de todos.
@@ -17,8 +17,8 @@ Después, invita a tus amigos: crea una liga privada y comparte el código. Ver�
 ## Qué ofrece
 
 - **Compite cada semana contra el mercado.** Cada jornada compara la rentabilidad con dividendos de tu cartera con la del S&P 500 en la misma ventana.
-- **Hasta 10 estrategias activas.** Prueba ideas distintas a la vez; una de ellas, la que elijas, opta al premio anual.
-- **Ligas privadas con tus amigos.** Creas una liga, compartes el código y veis la clasificación de todos. Cada participante muestra su estrategia, su rentabilidad de la semana y la acumulada frente al índice.
+- **Hasta 10 estrategias activas.** Prueba ideas distintas a la vez.
+- **Ligas privadas con tus amigos.** Creas una liga, compartes el código y cada uno entra con una de sus estrategias, que queda fija. Veis quién va por delante en cada jornada y en la temporada, frente al índice.
 - **Ficha completa y tarjeta para compartir.** Cartera con el peso y la evolución de cada empresa, metodología con sus reglas, resultados (curva frente al S&P 500, caída máxima, volatilidad, Sharpe, Sortino y cada jornada) y tarjeta visual descargable en PNG (temas petróleo y papel, semana o temporada).
 - **Clasificación en directo.** La semana en curso se ve como provisional. Los puntos oficiales se fijan al cerrar cada jornada y no cambian después.
 - **App nativa para iOS y Android.** Navegación nativa, widgets en pantalla de inicio y bloqueo, avisos push y el mismo catálogo y reglas que la web.
