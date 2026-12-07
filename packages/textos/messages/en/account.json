@@ -115,5 +115,6 @@
   "account_descartar": "Discard",
   "account_volver_aria": "Back to {destino}",
   "account_cargando_aria": "Loading your account",
-  "account_descargado": "Downloaded: {archivo}"
+  "account_descargado": "Downloaded: {archivo}",
+  "account_avisos_probando": "Sending…"
 }
