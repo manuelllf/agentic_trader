@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorApi, errorDeApi, useApi, type ClienteLiga } from "@/compartido/api/Api";
 
 /** Las ligas privadas de la cuenta. Requiere sesión; sin ella el servidor responde 401. */
@@ -16,12 +16,12 @@ export function useMisLigas(activa: boolean) {
   });
 }
 
-/** Una liga con sus miembros y la jornada en juego. La web la mantiene dos minutos. */
+/** Una liga con sus miembros, jornadas cerradas y la jornada en curso. */
 export function useLiga(id: string, activa: boolean) {
   const api = useApi();
   return useQuery({
     queryKey: ["liga", "ligas", id],
-    enabled: activa,
+    enabled: activa && Boolean(id),
     queryFn: async () => {
       const { data, response } = await api.GET("/liga/ligas/{id}", { params: { path: { id } } });
       if (!data) throw new ErrorApi(response.status);
@@ -31,8 +31,27 @@ export function useLiga(id: string, activa: boolean) {
   });
 }
 
+/** Carga en paralelo el detalle de varias ligas compartiendo la misma caché que `useLiga`. */
+export function useDetallesLigas(ids: readonly string[], activa: boolean) {
+  const api = useApi();
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ["liga", "ligas", id],
+      enabled: activa && Boolean(id),
+      queryFn: async () => {
+        const { data, response } = await api.GET("/liga/ligas/{id}", { params: { path: { id } } });
+        if (!data) throw new ErrorApi(response.status);
+        return data;
+      },
+      staleTime: 120_000,
+    })),
+  });
+}
+
 /** Cambia una liga y refresca Privadas (la lista y el detalle de esa liga). */
-function useMutacionLiga<T, R = void>(ejecutar: (api: ClienteLiga, arg: T) => Promise<{ data?: R; error?: unknown; response: Response }>) {
+function useMutacionLiga<T, R = void>(
+  ejecutar: (api: ClienteLiga, arg: T) => Promise<{ data?: R; error?: unknown; response: Response }>,
+) {
   const api = useApi();
   const cliente = useQueryClient();
   return useMutation({
@@ -49,14 +68,16 @@ function useMutacionLiga<T, R = void>(ejecutar: (api: ClienteLiga, arg: T) => Pr
 // El cupo por defecto del servidor; la app no pide otro.
 const CUPO_POR_DEFECTO = 50;
 
-/** Crea una liga como dueño. Devuelve la liga creada (con su id). */
+/** Crea una liga como dueño con la estrategia elegida. Devuelve la liga creada (con su id). */
 export function useCrearLiga() {
-  return useMutacionLiga((api, nombre: string) => api.POST("/liga/ligas", { body: { nombre, cupo: CUPO_POR_DEFECTO } }));
+  return useMutacionLiga((api, { nombre, estrategia_id }: { nombre: string; estrategia_id: string }) =>
+    api.POST("/liga/ligas", { body: { nombre, cupo: CUPO_POR_DEFECTO, estrategia_id } }));
 }
 
-/** Entra en una liga con su código de invitación. */
+/** Entra en una liga con su código de invitación y la estrategia elegida. */
 export function useUnirseLiga() {
-  return useMutacionLiga((api, codigo: string) => api.POST("/liga/ligas/unirse", { body: { codigo } }));
+  return useMutacionLiga((api, { codigo, estrategia_id }: { codigo: string; estrategia_id: string }) =>
+    api.POST("/liga/ligas/unirse", { body: { codigo, estrategia_id } }));
 }
 
 /** Cambia el código de invitación; el anterior deja de valer. */

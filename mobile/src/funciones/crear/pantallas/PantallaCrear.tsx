@@ -1,27 +1,146 @@
-import { useState } from "react";
-import { ActivityIndicator } from "react-native";
-import { useRouter } from "expo-router";
-import { useTranslations } from "use-intl";
+import { useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import Svg, { Circle, Path } from "react-native-svg";
+import { useLocale, useTranslations } from "use-intl";
+import { useAvisosSinLeer } from "@/compartido/liga/datos";
 import { useSesion } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
+import type { AccionCabecera } from "@/compartido/ui/accionCabecera";
 import { Boton } from "@/compartido/ui/Boton";
+import { Mensaje } from "@/compartido/ui/Mensaje";
 import { PaginaNivel } from "@/compartido/ui/PaginaNivel";
 import { Vacio } from "@/compartido/ui/Vacio";
-import { useBorrador, useCatalogo, useMercado } from "../consultas/crear";
-import { Editor } from "./Editor";
+import { CajaPalabras } from "../componentes/CajaPalabras";
+import { FraseMarcada } from "../componentes/FraseMarcada";
+import { HojaAyudaEstudio } from "../componentes/HojaAyudaEstudio";
+import { HojaEstilo } from "../componentes/HojaEstilo";
+import { ListaPropuesta } from "../componentes/ListaPropuesta";
+import { PasosComprobacion } from "../componentes/PasosComprobacion";
+import { usePropuesta } from "../componentes/usePropuesta";
+import { useBorrador, useCatalogo, useMercado, usePrevia, useTieneEstrategias } from "../consultas/crear";
+import { ajustarNEmpresas } from "../modelo/cartera";
+import { establecerEntradaEstudio } from "../modelo/puente";
+import { PESO_PREGUNTA, cifra, pesosIniciales, type Idioma } from "../modelo/receta";
+import type { EstiloCatalogo, Receta } from "../modelo/tipos";
 
-/** Crear (pantalla 32 a 37): el editor de estrategias por pasos. Sin sesión se pide entrar. */
+/** Pestaña Crear (maqueta vCrear): escribe qué empresas buscas, estilos en carril o empezar desde cero. */
 export function PantallaCrear() {
   const t = useTranslations();
+  const idioma: Idioma = useLocale() === "en" ? "en" : "es";
   const router = useRouter();
+  const params = useLocalSearchParams<{ idea?: string }>();
   const sesion = useSesion();
   const { color } = useTema();
   const dentro = sesion.estado === "dentro";
+
   const catalogo = useCatalogo();
   const mercado = useMercado(dentro);
   const borrador = useBorrador(dentro);
-  // Al apuntarse una estrategia el editor se vuelve a montar vacío, sin el borrador que ya se convirtió.
-  const [version, setVersion] = useState(0);
+  const tieneEstrategias = useTieneEstrategias(dentro);
+  const sinLeer = useAvisosSinLeer(dentro);
+
+  const [ideaEditada, setIdeaEditada] = useState<string | null>(null);
+  const [estiloAbierto, setEstiloAbierto] = useState<string | null>(null);
+  const [verAyuda, setVerAyuda] = useState(false);
+
+  const { propuesta, pensando, quedan, error, proponer, cancelar, alternar, limpiarError } = usePropuesta(catalogo.data);
+
+  // Si llega idea por parámetro (p. ej. «Seguir escribiendo» desde Mías) o hay borrador «nueva», la precarga.
+  const ideaBase = typeof params.idea === "string" && params.idea.trim()
+    ? params.idea
+    : (borrador.data?.contenido.idea ?? "");
+  const idea = ideaEditada ?? ideaBase;
+  const setIdea = (valor: string) => setIdeaEditada(valor);
+
+  const activas = useMemo(
+    () => (propuesta ? propuesta.items.filter((i) => i.activa) : []),
+    [propuesta],
+  );
+
+  // Recuento real al marcar o desmarcar reglas propuestas.
+  const recetaPrevia: Receta | null = useMemo(() => {
+    if (!catalogo.data || !propuesta) return null;
+    return {
+      reglas: activas.map((a) => ({ clave: a.clave, params: a.params })),
+      excluidas: [],
+      pesos: pesosIniciales(catalogo.data),
+      n_empresas: catalogo.data.n_empresas.includes(5) ? 5 : (catalogo.data.n_empresas[0] ?? 5),
+      reparto: catalogo.data.repartos[0] ?? "igual",
+      max_por_sector: 0,
+      idea: idea.trim() || null,
+    };
+  }, [catalogo.data, propuesta, activas, idea]);
+
+  const previa = usePrevia(recetaPrevia, !!recetaPrevia && activas.length > 0, false);
+  const cumplenHoy = activas.length === 0
+    ? (mercado.data?.n ?? 0)
+    : (previa.data?.cumplen_reglas ?? propuesta?.cumplen ?? null);
+
+  const abrirEstudioConPropuesta = () => {
+    if (!catalogo.data || activas.length === 0) return;
+    const reglas = activas.map((a) => ({ clave: a.clave, params: a.params }));
+    const nBase = catalogo.data.n_empresas.includes(5) ? 5 : (catalogo.data.n_empresas[0] ?? 5);
+    establecerEntradaEstudio({
+      idea: idea.trim(),
+      reglas,
+      n_empresas: ajustarNEmpresas(nBase, reglas, catalogo.data.reglas),
+      nombres: propuesta?.nombres,
+    });
+    cancelar();
+    setIdea("");
+    router.push("/estudio" as Href);
+  };
+
+  const abrirEstudioConEstilo = (estilo: EstiloCatalogo) => {
+    if (!catalogo.data) return;
+    establecerEntradaEstudio({
+      idea: "",
+      reglas: estilo.reglas,
+      pesos: { ...pesosIniciales(catalogo.data), ...estilo.pesos, [PESO_PREGUNTA]: 0 },
+      n_empresas: estilo.n_empresas,
+      reparto: estilo.reparto,
+      max_por_sector: estilo.max_por_sector,
+    });
+    router.push("/estudio" as Href);
+  };
+
+  const abrirEstudioDeCero = () => {
+    establecerEntradaEstudio({ idea: "", reglas: [], desdeCero: true });
+    router.push("/estudio" as Href);
+  };
+
+  const nSinLeer = sinLeer.data ?? 0;
+  const accionesDerecha: AccionCabecera[] | undefined = dentro
+    ? [
+        {
+          clave: "ayuda",
+          etiqueta: t("builder_ayuda_paso_aria"),
+          sf: "info.circle",
+          onPress: () => setVerAyuda(true),
+          icono: (tinta) => (
+            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={tinta} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+              <Circle cx={12} cy={12} r={9.5} />
+              <Path d="M12 11v5" />
+              <Circle cx={12} cy={8} r={0.6} fill={tinta} />
+            </Svg>
+          ),
+        },
+        {
+          clave: "avisos",
+          etiqueta: nSinLeer > 0 ? t("app_avisos_sin_leer", { count: nSinLeer }) : t("app_avisos"),
+          sf: "bell",
+          aviso: nSinLeer > 0,
+          onPress: () => router.push("/avisos"),
+          icono: (tinta) => (
+            <Svg width={24} height={24} viewBox="0 0 24 24">
+              <Path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z" fill="none" stroke={tinta} strokeWidth={1.8} strokeLinejoin="round" />
+              <Path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke={tinta} strokeWidth={1.8} strokeLinecap="round" />
+            </Svg>
+          ),
+        },
+      ]
+    : undefined;
 
   if (sesion.estado === "cargando") return <ActivityIndicator color={color.muted} style={{ flex: 1 }} />;
 
@@ -34,9 +153,9 @@ export function PantallaCrear() {
     );
   }
 
-  if (catalogo.isPending || borrador.isPending || mercado.isPending) {
+  if (catalogo.isPending || mercado.isPending) {
     return (
-      <PaginaNivel titulo={t("builder_new_title")}>
+      <PaginaNivel titulo={t("builder_new_title")} acciones={accionesDerecha}>
         <ActivityIndicator color={color.muted} style={{ paddingVertical: 32 }} />
       </PaginaNivel>
     );
@@ -44,21 +163,181 @@ export function PantallaCrear() {
 
   if (catalogo.isError || !catalogo.data) {
     return (
-      <PaginaNivel titulo={t("builder_new_title")}>
+      <PaginaNivel titulo={t("builder_new_title")} acciones={accionesDerecha}>
         <Vacio titulo={t("builder_catalog_error")} />
         <Boton texto={t("builder_retry")} onPress={() => catalogo.refetch()} />
       </PaginaNivel>
     );
   }
 
+  const elegido = catalogo.data.estilos.find((e) => e.clave === estiloAbierto);
+  const mostrarEjemplo = !idea.trim() && tieneEstrategias.data === false;
+
   return (
-    <Editor
-      key={version}
-      catalogo={catalogo.data}
-      mercado={mercado.data ?? null}
-      inicial={version === 0 ? (borrador.data ?? null) : null}
-      alTerminar={() => setVersion((v) => v + 1)}
-    />
+    <PaginaNivel titulo={t("builder_new_title")} acciones={accionesDerecha}>
+      <Text accessibilityRole="header" style={[styles.titulo, { color: color.ink }]}>
+        {t("app_crear_que_buscas")}
+      </Text>
+
+      {pensando ? (
+        <View style={styles.bloque}>
+          <FraseMarcada frase={idea} />
+          <Pressable accessibilityRole="button" onPress={cancelar} style={styles.enlace}>
+            <Text style={[styles.enlaceTexto, { color: color.accent }]}>{t("app_crear_cancelar")}</Text>
+          </Pressable>
+          <PasosComprobacion pasos={pensando.pasos} indiceActivo={pensando.indice} itemsVisibles={pensando.visibles} />
+        </View>
+      ) : propuesta ? (
+        <View style={styles.bloque}>
+          <FraseMarcada
+            frase={idea}
+            fragmentos={propuesta.items.filter((i) => i.activa).map((i) => i.fragmento)}
+          />
+          <Pressable accessibilityRole="button" onPress={cancelar} style={styles.enlace}>
+            <Text style={[styles.enlaceTexto, { color: color.accent }]}>{t("app_crear_cambiar_frase")}</Text>
+          </Pressable>
+
+          <Text accessibilityRole="header" style={[styles.h2, { color: color.ink, marginTop: 6 }]}>
+            {t(propuesta.items.length > 0 ? "app_crear_te_proponemos" : "app_crear_sin_reglas_propuestas")}
+          </Text>
+
+          <ListaPropuesta
+            items={propuesta.items}
+            sinAplicar={propuesta.sinAplicar}
+            catalogo={catalogo.data}
+            alAlternar={alternar}
+          />
+
+          {propuesta.items.length > 0 ? (
+            <View style={{ gap: 10, marginTop: 6 }}>
+              {activas.length > 0 && cumplenHoy === 0 ? (
+                <Text style={[styles.sub, { color: color.muted }]}>
+                  <Text style={{ color: color.ink, fontWeight: "700" }}>{t("app_crear_ninguna_todo")} </Text>
+                  {t("app_crear_desmarca_una")}
+                </Text>
+              ) : cumplenHoy !== null ? (
+                <Text style={[styles.sub, { color: color.muted }]}>
+                  <Text style={{ color: color.ink, fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                    {cifra(cumplenHoy, idioma)}{" "}
+                  </Text>
+                  {t("app_crear_cumplen_hoy", { count: cumplenHoy })}
+                </Text>
+              ) : null}
+
+              <Boton
+                pastilla
+                texto={activas.length === 0 ? t("app_crear_elige_una") : t("app_crear_usar_reglas", { count: activas.length })}
+                deshabilitado={activas.length === 0}
+                onPress={abrirEstudioConPropuesta}
+              />
+            </View>
+          ) : (
+            <View style={{ marginTop: 8 }}>
+              <Boton pastilla texto={t("app_crear_probar_otra")} onPress={cancelar} />
+            </View>
+          )}
+        </View>
+      ) : (
+        <View style={styles.bloque}>
+          <CajaPalabras
+            valor={idea}
+            alCambiar={(v) => {
+              setIdea(v);
+              limpiarError();
+            }}
+            placeholder={t("app_crear_placeholder")}
+            textoBoton={t("app_crear_proponer")}
+            alEnviar={() => proponer(idea)}
+            quedan={quedan}
+          />
+
+          {error ? <Mensaje texto={error} /> : null}
+
+          {mostrarEjemplo ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setIdea(t("app_crear_ejemplo_texto"))}
+              style={({ pressed }) => [styles.ejemplo, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={[styles.ejemploTexto, { color: color.muted }]}>
+                {t("app_crear_por_ejemplo")}{" "}
+                <Text style={{ color: color.ink2, fontWeight: "600" }}>{t("app_crear_ejemplo_texto")}</Text>
+              </Text>
+            </Pressable>
+          ) : null}
+
+          <View style={styles.seccionCab}>
+            <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>
+              {t("app_crear_o_estilo")}
+            </Text>
+            <Text style={[styles.mini, { color: color.muted }]}>{t("app_crear_pasan_hoy")}</Text>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.carril}
+            style={styles.carrilCaja}
+          >
+            {catalogo.data.estilos.map((e) => {
+              const n = mercado.data?.estilos[e.clave]?.pasan;
+              return (
+                <Pressable
+                  key={e.clave}
+                  accessibilityRole="button"
+                  onPress={() => setEstiloAbierto(e.clave)}
+                  style={({ pressed }) => [
+                    styles.tarjetaEstilo,
+                    { backgroundColor: color.surface, opacity: pressed ? 0.72 : 1 },
+                  ]}
+                >
+                  <Text numberOfLines={2} style={[styles.estiloTitulo, { color: color.ink }]}>
+                    {t(`builder_style_${e.clave}_titulo`)}
+                  </Text>
+                  <Text style={[styles.estiloNumero, { color: color.muted }]}>
+                    {n !== undefined ? cifra(n, idioma) : ""}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={abrirEstudioDeCero}
+            style={({ pressed }) => [styles.enlace, { marginTop: 4 }, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={[styles.enlaceTexto, { color: color.accent }]}>{t("app_crear_desde_cero")}</Text>
+          </Pressable>
+        </View>
+      )}
+
+      <HojaEstilo
+        estilo={elegido}
+        catalogo={catalogo.data}
+        mercado={mercado.data ?? null}
+        alEmpezar={abrirEstudioConEstilo}
+        alCerrar={() => setEstiloAbierto(null)}
+      />
+      <HojaAyudaEstudio visible={verAyuda} alCerrar={() => setVerAyuda(false)} />
+    </PaginaNivel>
   );
 }
 
+const styles = StyleSheet.create({
+  titulo: { fontSize: 28, lineHeight: 34, fontWeight: "700", letterSpacing: -0.5 },
+  bloque: { gap: 12 },
+  h2: { fontSize: 20, lineHeight: 25, fontWeight: "700", letterSpacing: -0.2 },
+  sub: { fontSize: 15, lineHeight: 21 },
+  mini: { fontSize: 13, lineHeight: 18 },
+  enlace: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
+  enlaceTexto: { fontSize: 15, fontWeight: "600" },
+  ejemplo: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+  ejemploTexto: { fontSize: 16, lineHeight: 21 },
+  seccionCab: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginTop: 18 },
+  carrilCaja: { marginHorizontal: -16 },
+  carril: { paddingHorizontal: 16, gap: 10 },
+  tarjetaEstilo: { width: 158, height: 96, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 13, justifyContent: "space-between" },
+  estiloTitulo: { fontSize: 16, lineHeight: 20, fontWeight: "600" },
+  estiloNumero: { fontSize: 16, lineHeight: 20, fontVariant: ["tabular-nums"] },
+});

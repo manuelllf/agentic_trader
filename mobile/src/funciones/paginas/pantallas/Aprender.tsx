@@ -1,147 +1,138 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useLocale, useTranslations } from "use-intl";
 import { useSesion } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
+import { Boton } from "@/compartido/ui/Boton";
 import { Deslizador } from "@/compartido/ui/Deslizador";
 import { Escudo } from "@/compartido/ui/Escudo";
 import { CASA, type ClaveCasa } from "@/compartido/ui/casas";
-import { Chevron, Fila } from "@/compartido/ui/Fila";
-import { Lista } from "@/compartido/ui/Lista";
+import { Chevron } from "@/compartido/ui/Fila";
 import { useCiclo, useMercadoAprender, usePrimerosPasos } from "../consultas/aprender";
 import { GUIAS, pasanConRoe, type CicloAprender, type Guia, type MercadoAprender } from "../modelo/aprender";
-import { PaginaTexto, Parrafo, Rico, Subtitulo, Titular } from "./Texto";
+import { FilaPlana, PaginaTexto, Parrafo, Rico, Subtitulo, Titular } from "./Texto";
 
 type Idioma = "es" | "en";
-const fechaDia = (iso: string, idioma: Idioma) =>
-  new Date(iso).toLocaleDateString(idioma === "en" ? "en-GB" : "es-ES", { weekday: "long", day: "numeric", month: "long" });
 const soloHora = (iso: string, idioma: Idioma) =>
   new Date(iso).toLocaleTimeString(idioma === "en" ? "en-GB" : "es-ES", { hour: "2-digit", minute: "2-digit" });
 
-/** Rellena las etiquetas vacías de la web (<fecha></fecha>, <hora></hora>) con sus valores. */
-function rellenar(texto: string, valores: { fecha?: string; hora?: string }): string {
-  return texto.replace("<fecha></fecha>", valores.fecha ?? "").replace("<hora></hora>", valores.hora ?? "");
-}
-
-/** Aprender (página 50): tus primeros pasos y las guías, en orden. */
+/** Aprender (R37): tu primer mes, lista de primeros pasos con círculo y guías en filas planas. */
 export function PantallaAprender() {
   const t = useTranslations();
   const router = useRouter();
   const idioma: Idioma = useLocale() === "en" ? "en" : "es";
-  const { color, medidas } = useTema();
+  const { color } = useTema();
   const ciclo = useCiclo();
   const dentro = useSesion().estado === "dentro";
   const pasos = usePrimerosPasos(dentro);
 
-  const hechos = pasos.data && pasos.data.estrategia && pasos.data.apuntada && pasos.data.jornada_cerrada;
+  const listaPasos = [
+    { clave: "cuenta", titulo: t("learn_paso_cuenta"), hecho: dentro, alPulsar: !dentro ? () => router.push("/(acceso)/registrar") : undefined },
+    { clave: "estrategia", titulo: t("learn_paso_estrategia"), hecho: !!pasos.data?.estrategia, alPulsar: !pasos.data?.estrategia ? () => router.navigate("/(pestanas)/crear") : undefined },
+    { clave: "apuntar", titulo: t("learn_paso_apuntar"), hecho: !!pasos.data?.apuntada, alPulsar: undefined },
+    { clave: "jornada", titulo: t("learn_paso_jornada"), hecho: !!pasos.data?.jornada_cerrada, alPulsar: undefined },
+  ];
 
   return (
-    <PaginaTexto titulo={t("learn_title")}>
+    <PaginaTexto titulo={t("app_cuenta_aprender")} tituloAlBajar>
       <Titular>{t("learn_heading")}</Titular>
-      <Rico texto={t("learn_lead")} alEnlace={() => router.push("/paginas/como-funciona")} />
 
-      {dentro && pasos.data && !hechos ? (
-        <View style={{ gap: 10 }}>
-          <Subtitulo>{t("learn_pasos_titulo")}</Subtitulo>
-          <Lista>
-            <Paso titulo={t("learn_paso_cuenta")} hecho />
-            <Paso titulo={t("learn_paso_estrategia")} nota={t("learn_paso_estrategia_nota")} hecho={pasos.data.estrategia} accion={!pasos.data.estrategia ? { texto: t("learn_crear"), onPress: () => router.navigate("/(pestanas)/crear") } : undefined} />
-            <Paso
-              titulo={t("learn_paso_apuntar")}
-              nota={ciclo.data ? rellenar(t("learn_paso_apuntar_nota"), { fecha: fechaDia(ciclo.data.corte, idioma), hora: soloHora(ciclo.data.corte, idioma) }) : undefined}
-              hecho={pasos.data.apuntada}
+      <View>
+        <Subtitulo>{t("learn_pasos_titulo")}</Subtitulo>
+        <View style={styles.lista}>
+          {listaPasos.map((p, i) => (
+            <FilaPlana
+              key={p.clave}
+              primera={i === 0}
+              minHeight={50}
+              titulo={p.titulo}
+              apagada={p.hecho}
+              alPulsar={p.alPulsar}
+              inicio={
+                <View
+                  accessibilityLabel={p.hecho ? t("app_cuenta_aprender_hecho") : t("app_cuenta_aprender_pendiente")}
+                  style={[
+                    styles.radio,
+                    {
+                      borderColor: p.hecho ? color.accent : color.line2,
+                      borderWidth: p.hecho ? 7 : 2,
+                    },
+                  ]}
+                />
+              }
             />
-            <Paso
-              titulo={t("learn_paso_jornada")}
-              nota={ciclo.data ? rellenar(t("learn_paso_jornada_nota"), { fecha: fechaDia(ciclo.data.cierre_jornada, idioma) }) : undefined}
-              hecho={pasos.data.jornada_cerrada}
-            />
-          </Lista>
+          ))}
         </View>
-      ) : null}
+      </View>
 
-      <Subtitulo>{t("learn_guias_titulo")}</Subtitulo>
-      <Lista>
-        {GUIAS.map((g, i) => (
-          <Fila
-            key={g.slug}
-            inicio={<Text style={{ color: color.accent, fontWeight: "700", width: 20, textAlign: "center" }}>{i + 1}</Text>}
-            titulo={t(`learn_${g.clave}_t`)}
-            subtitulo={t(`learn_${g.clave}_desc`)}
-            final={<Text style={{ color: color.muted, fontSize: 13 }}>{t("learn_minutos", { n: g.minutos })}</Text>}
-            alPulsar={() => router.push(`/paginas/aprender/${g.slug}`)}
-          />
-        ))}
-      </Lista>
+      <View>
+        <Subtitulo>{t("learn_guias_titulo")}</Subtitulo>
+        <View style={styles.lista}>
+          {GUIAS.map((g, i) => (
+            <FilaPlana
+              key={g.slug}
+              primera={i === 0}
+              fuerte
+              titulo={t(`learn_${g.clave}_t`)}
+              subtitulo={t("learn_minutos", { n: g.minutos })}
+              final={<Chevron />}
+              alPulsar={() => router.push(`/paginas/aprender/${g.slug}`)}
+            />
+          ))}
+        </View>
+      </View>
 
       {ciclo.data ? (
-        <Lista>
-          <Fila
-            titulo={t("learn_proximo")}
-            subtitulo={new Date(ciclo.data.corte).toLocaleDateString(idioma === "en" ? "en-GB" : "es-ES", { weekday: "long", day: "numeric", month: "long" })}
-            final={<Text style={{ color: color.ink, fontWeight: "700", fontSize: 17 }}>{soloHora(ciclo.data.corte, idioma)}</Text>}
-          />
-        </Lista>
-      ) : ciclo.isPending ? <ActivityIndicator color={color.muted} /> : null}
-      <Text style={{ color: color.muted, fontSize: medidas.infoSize, lineHeight: 20 }}>{t("help_disclaimer")}</Text>
+        <FilaPlana
+          primera
+          fuerte
+          titulo={t("learn_proximo")}
+          subtitulo={new Date(ciclo.data.corte).toLocaleDateString(idioma === "en" ? "en-GB" : "es-ES", { weekday: "long", day: "numeric", month: "long" })}
+          final={<Text style={[styles.hora, { color: color.ink }]}>{soloHora(ciclo.data.corte, idioma)}</Text>}
+        />
+      ) : ciclo.isPending ? (
+        <ActivityIndicator color={color.muted} />
+      ) : null}
+
+      <Text style={[styles.mini, { color: color.muted }]}>{t("help_disclaimer")}</Text>
     </PaginaTexto>
   );
 }
 
-function Paso({ titulo, nota, hecho, accion }: {
-  titulo: string; nota?: string; hecho: boolean; accion?: { texto: string; onPress: () => void };
-}) {
-  const { color, medidas } = useTema();
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 }}>
-      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: hecho ? color.accent : color.line, backgroundColor: hecho ? color.accent : "transparent", alignItems: "center", justifyContent: "center" }}>
-        {hecho ? <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "700" }}>✓</Text> : null}
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: color.ink, fontWeight: "600", fontSize: medidas.controlFont }}>{titulo}</Text>
-        {nota ? <Text style={{ color: color.muted, fontSize: medidas.infoSize, lineHeight: 18 }}>{nota}</Text> : null}
-      </View>
-      {accion ? (
-        <Pressable accessibilityRole="button" onPress={accion.onPress} hitSlop={8}>
-          <Text style={{ color: color.accent, fontWeight: "600" }}>{accion.texto}</Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-/** Una guía de Aprender: su cuerpo, la siguiente y la ayuda. Las cifras salen de la última foto. */
+/** Una guía de Aprender (R38): lectura limpia, datos de la última foto y botón principal abajo. */
 export function PantallaGuia({ slug }: { slug: string }) {
   const t = useTranslations();
   const router = useRouter();
   const idioma: Idioma = useLocale() === "en" ? "en" : "es";
-  const { color, medidas } = useTema();
   const indice = GUIAS.findIndex((g) => g.slug === slug);
   const guia = GUIAS[indice];
   const ciclo = useCiclo();
   const mercado = useMercadoAprender();
 
-  if (!guia) return <PaginaTexto titulo={t("learn_title")}><Parrafo>{t("app_error_generico")}</Parrafo></PaginaTexto>;
+  if (!guia) return <PaginaTexto titulo={t("app_cuenta_aprender")}><Parrafo>{t("app_error_generico")}</Parrafo></PaginaTexto>;
   const siguiente: Guia | undefined = GUIAS[indice + 1];
 
   return (
     <PaginaTexto titulo={t("learn_guia_n", { n: indice + 1, total: GUIAS.length })}>
-      <Text style={{ color: color.muted, fontSize: medidas.infoSize }}>{t("learn_minutos", { n: guia.minutos })}</Text>
       <Titular>{t(`learn_${guia.clave}_t`)}</Titular>
       <Parrafo>{t(`learn_${guia.clave}_lead`)}</Parrafo>
 
       <CuerpoGuia clave={guia.clave} ciclo={ciclo.data ?? null} mercado={mercado.data ?? null} idioma={idioma} />
 
-      {siguiente ? (
-        <Lista>
-          <Fila titulo={t(`learn_${siguiente.clave}_t`)} subtitulo={t("learn_siguiente")} final={<Chevron />} alPulsar={() => router.push(`/paginas/aprender/${siguiente.slug}`)} />
-        </Lista>
-      ) : (
-        <Lista>
-          <Fila titulo={t("learn_fin_accion")} subtitulo={t("learn_fin_t")} final={<Chevron />} alPulsar={() => router.navigate("/(pestanas)/crear")} />
-        </Lista>
-      )}
+      <View style={styles.cta}>
+        {siguiente ? (
+          <Boton
+            texto={t("app_cuenta_guia_siguiente")}
+            onPress={() => router.replace(`/paginas/aprender/${siguiente.slug}`)}
+          />
+        ) : (
+          <Boton
+            texto={t("app_cuenta_crear_estrategia")}
+            onPress={() => router.navigate("/(pestanas)/crear")}
+          />
+        )}
+      </View>
       <Rico texto={t("learn_ayuda")} />
     </PaginaTexto>
   );
@@ -151,9 +142,9 @@ function CuerpoGuia({ clave, ciclo, mercado, idioma }: {
   clave: Guia["clave"]; ciclo: CicloAprender | null; mercado: MercadoAprender | null; idioma: Idioma;
 }) {
   const t = useTranslations();
-  const { color, medidas } = useTema();
+  const { color } = useTema();
   const seccion = (titulo: string, texto: string) => (
-    <View key={titulo} style={{ gap: 8 }}>
+    <View key={titulo} style={styles.bloque}>
       <Subtitulo>{t(titulo)}</Subtitulo>
       <Rico texto={t(texto)} />
     </View>
@@ -161,21 +152,23 @@ function CuerpoGuia({ clave, ciclo, mercado, idioma }: {
 
   if (clave === "g1") {
     return (
-      <View style={{ gap: 14 }}>
+      <View style={styles.cuerpo}>
         {seccion("learn_g1_ano_t", "learn_g1_ano_d")}
         {seccion("learn_g1_indice_t", "learn_g1_indice_d")}
         <Subtitulo>{t("learn_g1_casa_t")}</Subtitulo>
-        <Lista>
-          {(["alpha", "omega", "lambda"] as ClaveCasa[]).map((c) => (
-            <Fila
+        <View>
+          {(["alpha", "omega", "lambda"] as ClaveCasa[]).map((c, i) => (
+            <FilaPlana
               key={c}
+              primera={i === 0}
+              fuerte
               inicio={<Escudo nombre={t(`learn_g1_${c}_t`)} valor={{ forma: "circulo", dibujo: "liso", color1: CASA[c].color, color2: CASA[c].color, iniciales: CASA[c].glifo }} casa={c} baldosa tamano={32} />}
               titulo={t(`learn_g1_${c}_t`)}
               subtitulo={t(`learn_g1_${c}_d`)}
             />
           ))}
-        </Lista>
-        <Text style={{ color: color.muted, fontSize: medidas.infoSize, lineHeight: 20 }}>{t("learn_g1_casa_nota")}</Text>
+        </View>
+        <Text style={[styles.mini, { color: color.muted }]}>{t("learn_g1_casa_nota")}</Text>
       </View>
     );
   }
@@ -186,51 +179,59 @@ function CuerpoGuia({ clave, ciclo, mercado, idioma }: {
 
   if (clave === "g3") {
     return (
-      <View style={{ gap: 14 }}>
+      <View style={styles.cuerpo}>
         {ciclo ? (
-          <Lista>
-            <Fila titulo={t("learn_g3_escaneo_t")} subtitulo={t("learn_g3_escaneo_d")} />
-            <Fila titulo={t("learn_g3_cierre_t")} subtitulo={t("learn_g3_cierre_d")} />
-            <Fila titulo={t("learn_g3_corte_t")} subtitulo={t("learn_g3_corte_d")} final={<Text style={{ color: color.ink, fontWeight: "600" }}>{new Date(ciclo.corte).toLocaleString(idioma === "en" ? "en-GB" : "es-ES", { weekday: "short", hour: "2-digit", minute: "2-digit" })}</Text>} />
-            <Fila titulo={t("learn_g3_cambios_t")} subtitulo={t("learn_g3_cambios_d")} />
-            <Fila titulo={t("learn_g3_apertura_t")} subtitulo={t("learn_g3_apertura_d")} />
-          </Lista>
+          <View>
+            <FilaPlana primera fuerte titulo={t("learn_g3_escaneo_t")} subtitulo={t("learn_g3_escaneo_d")} />
+            <FilaPlana fuerte titulo={t("learn_g3_cierre_t")} subtitulo={t("learn_g3_cierre_d")} />
+            <FilaPlana
+              fuerte
+              titulo={t("learn_g3_corte_t")}
+              subtitulo={t("learn_g3_corte_d")}
+              final={<Text style={{ color: color.ink, fontWeight: "600", fontSize: 15 }}>{new Date(ciclo.corte).toLocaleString(idioma === "en" ? "en-GB" : "es-ES", { weekday: "short", hour: "2-digit", minute: "2-digit" })}</Text>}
+            />
+            <FilaPlana fuerte titulo={t("learn_g3_cambios_t")} subtitulo={t("learn_g3_cambios_d")} />
+            <FilaPlana fuerte titulo={t("learn_g3_apertura_t")} subtitulo={t("learn_g3_apertura_d")} />
+          </View>
         ) : null}
-        <Text style={{ color: color.muted, fontSize: medidas.infoSize, lineHeight: 20 }}>{t("learn_g3_ventana")}</Text>
+        <Text style={[styles.mini, { color: color.muted }]}>{t("learn_g3_ventana")}</Text>
         {seccion("learn_g3_porque_t", "learn_g3_porque_d")}
       </View>
     );
   }
 
   return (
-    <View style={{ gap: 14 }}>
+    <View style={styles.cuerpo}>
       {seccion("learn_g4_rent_t", "learn_g4_rent_d")}
       {ciclo ? (
-        <View style={{ gap: 8 }}>
+        <View style={styles.bloque}>
           <Subtitulo>{t("learn_g4_puntos_t")}</Subtitulo>
           <Parrafo>{t("learn_g4_puntos_intro")}</Parrafo>
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={styles.chips}>
             <Chip texto={String(ciclo.puntos.pierde)} tono="mal" />
             <Chip texto={String(ciclo.puntos.empata)} tono="neutro" />
             <Chip texto={String(ciclo.puntos.gana)} tono="bien" />
           </View>
-          <Text style={{ color: color.muted, fontSize: 13 }}>{`${t("learn_g4_peor")} · ${t("learn_g4_mejor")}`}</Text>
+          <View style={styles.extremos}>
+            <Text style={[styles.mini, { color: color.muted }]}>{t("learn_g4_peor")}</Text>
+            <Text style={[styles.mini, { color: color.muted }]}>{t("learn_g4_mejor")}</Text>
+          </View>
           <Rico texto={t("learn_g4_puntos_d", { banda: ciclo.puntos.banda, gana: ciclo.puntos.gana, empata: ciclo.puntos.empata, pierde: ciclo.puntos.pierde })} />
         </View>
       ) : null}
       {seccion("learn_g4_jornadas_t", "learn_g4_jornadas_d")}
-      <Text style={{ color: color.muted, fontSize: medidas.infoSize, lineHeight: 20 }}>{t("learn_g4_provisional")}</Text>
+      <Text style={[styles.mini, { color: color.muted }]}>{t("learn_g4_provisional")}</Text>
     </View>
   );
 }
 
 function Chip({ texto, tono }: { texto: string; tono: "bien" | "mal" | "neutro" }) {
   const { color } = useTema();
-  const fondo = tono === "bien" ? color.goodBg : tono === "mal" ? color.badBg : color.flatBg;
+  const fondo = tono === "bien" ? color.goodBg : tono === "mal" ? color.badBg : color.surface2;
   const tinta = tono === "bien" ? color.good : tono === "mal" ? color.bad : color.ink;
   return (
-    <View style={{ minWidth: 48, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: fondo, alignItems: "center" }}>
-      <Text style={{ color: tinta, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{texto}</Text>
+    <View style={[styles.chip, { backgroundColor: fondo }]}>
+      <Text style={[styles.chipTexto, { color: tinta }]}>{texto}</Text>
     </View>
   );
 }
@@ -238,7 +239,7 @@ function Chip({ texto, tono }: { texto: string; tono: "bien" | "mal" | "neutro" 
 /** Cómo leer el ROE: el deslizador enseña cuántas empresas pasan con cada umbral, con la foto de hoy. */
 function G2({ mercado }: { mercado: MercadoAprender | null }) {
   const t = useTranslations();
-  const { color, medidas } = useTema();
+  const { color } = useTema();
   const minimo = mercado?.roe.minimo ?? 0;
   const maximo = mercado?.roe.maximo ?? 100;
   const paso = mercado?.roe.paso ?? 1;
@@ -246,23 +247,40 @@ function G2({ mercado }: { mercado: MercadoAprender | null }) {
   const [umbral, setUmbral] = useState(defecto);
   const pasan = mercado ? pasanConRoe(mercado, umbral) : null;
   return (
-    <View style={{ gap: 14 }}>
+    <View style={styles.cuerpo}>
       {mercado && mercado.total > 0 ? (
-        <View style={{ gap: 10 }}>
-          <Text style={{ color: color.muted, fontSize: 13, fontWeight: "600" }}>{t("learn_g2_regla")}</Text>
-          <Text style={{ color: color.ink, fontSize: 26, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{t("learn_g2_valor", { umbral })}</Text>
+        <View style={[styles.simulador, { backgroundColor: color.surface }]}>
+          <Text style={[styles.mini, { color: color.muted, fontWeight: "600" }]}>{t("learn_g2_regla")}</Text>
+          <Text style={[styles.cifra, { color: color.ink }]}>{t("learn_g2_valor", { umbral })}</Text>
           <Deslizador etiqueta={t("learn_g2_deslizador_aria")} min={minimo} max={maximo} paso={paso} valor={umbral} alCambiar={setUmbral} />
-          <Text style={{ color: color.ink, fontSize: 22, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{pasan ?? "–"}</Text>
-          <Text style={{ color: color.ink2, fontSize: medidas.infoSize, lineHeight: 20 }}>{t("learn_g2_pasan", { umbral, total: mercado.total })}</Text>
-          <Text style={{ color: color.muted, fontSize: 13, lineHeight: 18 }}>{t("learn_g2_fuente")}</Text>
+          <Text style={[styles.cifraPeq, { color: color.ink }]}>{pasan ?? ""}</Text>
+          <Text style={[styles.mini, { color: color.ink2 }]}>{t("learn_g2_pasan", { umbral, total: mercado.total })}</Text>
+          <Text style={[styles.mini, { color: color.muted }]}>{t("learn_g2_fuente")}</Text>
         </View>
       ) : null}
       {(["idea", "reglas", "criterios", "cartera", "revisar"] as const).map((p, i) => (
-        <View key={p} style={{ gap: 4 }}>
-          <Text style={{ color: color.ink, fontWeight: "700", fontSize: 16 }}>{`${i + 1}. ${t(`learn_g2_${p}_t`)}`}</Text>
+        <View key={p} style={styles.bloque}>
+          <Subtitulo>{`${i + 1}. ${t(`learn_g2_${p}_t`)}`}</Subtitulo>
           <Parrafo>{t(`learn_g2_${p}_d`)}</Parrafo>
         </View>
       ))}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  lista: { marginTop: 4 },
+  radio: { width: 24, height: 24, borderRadius: 12 },
+  hora: { fontWeight: "700", fontSize: 17, fontVariant: ["tabular-nums"] },
+  mini: { fontSize: 13, lineHeight: 18 },
+  cta: { marginTop: 12 },
+  cuerpo: { gap: 12 },
+  bloque: { gap: 6 },
+  chips: { flexDirection: "row", gap: 8 },
+  chip: { minWidth: 52, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 12, alignItems: "center" },
+  chipTexto: { fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  extremos: { flexDirection: "row", justifyContent: "space-between", maxWidth: 200 },
+  simulador: { borderRadius: 16, padding: 16, gap: 8 },
+  cifra: { fontSize: 26, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  cifraPeq: { fontSize: 22, fontWeight: "700", fontVariant: ["tabular-nums"] },
+});

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
@@ -8,14 +8,15 @@ import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
 import { Mensaje } from "@/compartido/ui/Mensaje";
 import { ErrorApi } from "@/compartido/api/Api";
 import { useVerificarAcceso } from "../consultas/acceso";
+import { CampoAcceso } from "./PiezasAcceso";
 
 const LONGITUD_CODIGO = 6;
 
-/** Código de dos pasos al entrar (pantalla 9): el de la app de códigos, para completar el acceso. */
+/** Código de dos pasos al entrar: campo de 6 cifras y botón principal en el lenguaje de R33. */
 export function PantallaDosPasosAcceso() {
   const t = useTranslations();
   const router = useRouter();
-  const { color, medidas } = useTema();
+  const { color } = useTema();
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const verificar = useVerificarAcceso();
@@ -33,28 +34,39 @@ export function PantallaDosPasosAcceso() {
   };
 
   return (
-    <PaginaDetalle titulo={t("account_verificacion")}>
-      <Text style={{ color: color.muted, fontSize: medidas.infoSize, lineHeight: 20 }}>{t("account_verif_codigo_cab")}</Text>
-      <View style={[styles.caja, { backgroundColor: color.surface, borderRadius: medidas.controlRadius }]}>
-        <TextInput
+    <PaginaDetalle titulo={t("account_titulo_verificacion")}>
+      <View style={styles.bloque}>
+        <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>
+          {t("account_verif_codigo_cab")}
+        </Text>
+        <CampoAcceso
           value={codigo}
-          onChangeText={(v) => { setCodigo(v.replace(/\D/g, "").slice(0, LONGITUD_CODIGO)); setError(null); }}
+          onChangeText={(v) => {
+            setCodigo(v.replace(/\D/g, "").slice(0, LONGITUD_CODIGO));
+            setError(null);
+          }}
           keyboardType="number-pad"
           maxLength={LONGITUD_CODIGO}
           textContentType="oneTimeCode"
           autoFocus
+          returnKeyType="done"
+          onSubmitEditing={enviar}
           accessibilityLabel={t("account_verif_codigo_cab")}
-          style={[styles.campo, { color: color.ink }]}
+          style={styles.campo}
+        />
+        <Mensaje texto={error} />
+        <Boton
+          texto={verificar.isPending ? t("account_comprobando") : t("account_verificar")}
+          onPress={enviar}
+          deshabilitado={codigo.length !== LONGITUD_CODIGO || verificar.isPending}
         />
       </View>
-      {error ? <Mensaje texto={error} /> : null}
-      <Boton texto={t("account_verificar")} onPress={enviar} deshabilitado={codigo.length !== LONGITUD_CODIGO || verificar.isPending} />
     </PaginaDetalle>
   );
 }
 
 const styles = StyleSheet.create({
-  pagina: { flex: 1, padding: 20, gap: 16 },
-  caja: { paddingHorizontal: 14, minHeight: 56, justifyContent: "center" },
-  campo: { fontSize: 24, letterSpacing: 8, textAlign: "center", paddingVertical: 12 },
+  bloque: { gap: 12 },
+  h2: { fontSize: 20, lineHeight: 25, fontWeight: "700", letterSpacing: -0.2 },
+  campo: { fontSize: 24, letterSpacing: 7, textAlign: "center", fontVariant: ["tabular-nums"] },
 });

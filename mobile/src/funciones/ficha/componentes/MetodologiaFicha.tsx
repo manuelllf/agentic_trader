@@ -1,19 +1,18 @@
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslations } from "use-intl";
-import Svg, { Path, Rect } from "react-native-svg";
 import { signo } from "@vennett/liga-dominio";
+import { TextoEstrategia } from "@/compartido/estrategia/TextoEstrategia";
+import { enLista } from "@/compartido/estrategia/frase";
 import { useTema } from "@/compartido/tema/useTema";
 import { Boton } from "@/compartido/ui/Boton";
-import { Fila } from "@/compartido/ui/Fila";
-import { Lista } from "@/compartido/ui/Lista";
 import { Pie } from "@/compartido/ui/Pie";
 import type { CasaMetodologia, CatalogoFicha, FichaApi, ReglaCatalogoFicha } from "../modelo/tipos";
 
 const ETIQUETA_PESO: Record<string, string> = {
-  negocio: "strategies_weight_business",
-  precio: "strategies_weight_price",
-  deuda: "strategies_weight_debt",
-  pronto: "strategies_weight_catalyst",
+  negocio: "app_ficha_nota_negocio",
+  precio: "app_ficha_nota_precio",
+  deuda: "app_ficha_nota_deuda",
+  pronto: "app_ficha_nota_pronto",
 };
 
 const MAXIMOS = new Set(["barata", "pb", "ev_ebitda", "deuda", "deuda_pn", "payout", "beta", "cortos"]);
@@ -31,6 +30,7 @@ function valorReglaTexto(
   def: ReglaCatalogoFicha,
   params: Record<string, unknown>,
   sectores: Record<string, string>,
+  nombres: Record<string, string>,
   t: (clave: string, valores?: Record<string, string | number>) => string,
   locale: "es" | "en",
 ): string {
@@ -48,13 +48,14 @@ function valorReglaTexto(
   const partes = def.parametros
     .map((p) => {
       const v = leer(p.nombre);
-      if (Array.isArray(v)) return v.map((s) => sectores[String(s)] ?? String(s)).join(", ");
+      if (Array.isArray(v)) return enLista(v.map((s) => sectores[String(s)] ?? nombres[String(s)] ?? String(s)), locale);
       if (typeof v !== "number") return v == null ? "" : String(v);
-      return cifra(v, locale) + (PORCENTAJES.has(def.clave) ? " %" : "");
+      return cifra(v, locale) + (def.unidad || (PORCENTAJES.has(def.clave) ? "\u00A0%" : ""));
     })
     .filter(Boolean);
-  if (partes.length !== 1 || def.parametros[0]?.tipo === "sectores") return partes.join(" · ");
-  return t(MAXIMOS.has(def.clave) ? "builder_regla_maximo" : "builder_regla_minimo", { valor: partes[0] ?? "" });
+  const tipo = def.parametros[0]?.tipo;
+  if (partes.length !== 1 || tipo === "sectores" || tipo === "empresas") return partes.join(", ");
+  return t(def.tope || MAXIMOS.has(def.clave) ? "builder_regla_maximo" : "builder_regla_minimo", { valor: partes[0] ?? "" });
 }
 
 type Props = {
@@ -66,36 +67,28 @@ type Props = {
   onCopiar: () => void;
 };
 
-/** Pestaña Metodología de la ficha: salas de la casa, estado privado o receta completa con pesos y reglas. */
+/** Pestaña Metodología de la ficha (maqueta R17-R18): casa, privada o receta completa. */
 export function MetodologiaFicha({ ficha, catalogo, locale, puedeCopiar, ocupado, onCopiar }: Props) {
   const t = useTranslations();
-  const { color, medidas } = useTema();
+  const { color } = useTema();
   const casa = (ficha.casa_metodologia ?? null) as CasaMetodologia | null;
 
   if (casa) {
     return (
-      <View style={{ gap: 16 }}>
-        <Seccion titulo={t("ficha_como_elige")}>
-          <View style={[styles.cajaTexto, { backgroundColor: color.surface, borderRadius: medidas.radiusCard }]}>
-            <Text style={{ color: color.ink, fontSize: 15, lineHeight: 22 }}>{casa.resumen}</Text>
-          </View>
-        </Seccion>
+      <View style={styles.raiz}>
+        <Text style={[styles.fraseCasa, { color: color.ink2 }]}>{casa.resumen}</Text>
         {casa.pasos.length > 0 ? (
-          <Seccion titulo={t("ficha_paso_a_paso")}>
-            <Lista>
-              {casa.pasos.map((p, i) => (
-                <View key={p.titulo} style={styles.paso}>
-                  <View style={[styles.numeroPaso, { backgroundColor: color.accentBg }]}>
-                    <Text style={{ color: color.accent, fontSize: 13, fontWeight: "700" }}>{i + 1}</Text>
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ color: color.ink, fontSize: 16, fontWeight: "600" }}>{p.titulo}</Text>
-                    <Text style={{ color: color.muted, fontSize: 14, lineHeight: 20 }}>{p.texto}</Text>
-                  </View>
+          <View>
+            {casa.pasos.map((p, i) => (
+              <View key={p.titulo} style={[styles.paso, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line }]}>
+                <Text style={[styles.numPaso, { color: color.accent }]}>{i + 1}</Text>
+                <View style={styles.pasoTexto}>
+                  <Text style={[styles.pasoTitulo, { color: color.ink }]}>{p.titulo}</Text>
+                  {p.texto ? <Text style={[styles.pasoDesc, { color: color.muted }]}>{p.texto}</Text> : null}
                 </View>
-              ))}
-            </Lista>
-          </Seccion>
+              </View>
+            ))}
+          </View>
         ) : (
           <Pie>{t("ficha_pasos_privados")}</Pie>
         )}
@@ -105,7 +98,7 @@ export function MetodologiaFicha({ ficha, catalogo, locale, puedeCopiar, ocupado
 
   const receta = ficha.receta;
   if (!receta) {
-    return <BloquePrivado titulo={t("ficha_metodo_privado_t")} texto={t("ficha_metodo_privado")} />;
+    return <BloquePrivado titulo={t("app_ficha_privada_metodo_t")} texto={t("app_ficha_privada_d")} />;
   }
 
   const pesosObj = (receta.pesos ?? {}) as Record<string, number>;
@@ -115,135 +108,144 @@ export function MetodologiaFicha({ ficha, catalogo, locale, puedeCopiar, ocupado
   const cadaMes = ficha.cada_dia_1;
   const reglas = (receta.reglas ?? []) as { clave: string; params?: Record<string, unknown> }[];
   const excluidas = receta.excluidas ?? [];
+  const nombres = receta.nombres ?? {};
+
+  const filasCartera: { clave: string; etiqueta: string; valor: string }[] = [
+    { clave: "n", etiqueta: t("ficha_empresas"), valor: t("ficha_hasta", { count: receta.n_empresas }) },
+    {
+      clave: "rep",
+      etiqueta: t("ficha_reparto"),
+      valor: receta.reparto === "igual" ? t("strategies_equal_weights") : t("strategies_score_weights"),
+    },
+    {
+      clave: "sec",
+      etiqueta: t("ficha_por_sector"),
+      valor: sinSector ? t("ficha_sin_limite") : t("ficha_max_sector", { count: receta.max_por_sector }),
+    },
+    ...(cadaMes
+      ? [{ clave: "mes", etiqueta: t("ficha_cada_mes"), valor: cadaMes === "mantener" ? t("ficha_se_mantiene") : t("ficha_se_revisa") }]
+      : []),
+    ...(excluidas.length > 0
+      ? [{ clave: "exc", etiqueta: t("app_ficha_quitadas_por_ti"), valor: excluidas.map((tk) => nombres[tk] ?? tk).join(", ") }]
+      : []),
+  ];
 
   return (
-    <View style={{ gap: 16 }}>
-      <Seccion titulo={t("strategies_the_idea")}>
-        <View style={[styles.cajaTexto, { backgroundColor: color.surface, borderRadius: medidas.radiusCard }]}>
-          <Text style={{ color: color.ink, fontSize: 15, lineHeight: 22 }}>{receta.idea || t("strategies_no_idea")}</Text>
+    <View style={styles.raiz}>
+      {catalogo && (
+        <View style={styles.manifiesto}>
+          <TextoEstrategia
+            reglas={reglas.map((r) => ({ clave: r.clave, params: r.params ?? {} }))}
+            catalogo={catalogo.reglas}
+            sectores={catalogo.sectores}
+            nombres={nombres}
+            pesos={pesosObj}
+            nEmpresas={receta.n_empresas}
+            reparto={receta.reparto}
+            maxPorSector={receta.max_por_sector}
+            cadaDia1={cadaMes}
+            tamano="normal"
+          />
         </View>
-      </Seccion>
+      )}
 
-      <Seccion titulo={t("ficha_reglas")}>
-        <Lista>
-          {reglas.length === 0 ? (
-            <Fila titulo={t("strategies_no_extra_filters")} />
-          ) : (
-            reglas.map((r, i) => {
-              const def = catalogo?.reglas.find((d) => d.clave === r.clave);
-              const detalle = catalogo && def && def.parametros.length > 0
-                ? valorReglaTexto(def, r.params ?? {}, catalogo.sectores, t, locale)
-                : undefined;
-              return <Fila key={`${r.clave}-${i}`} titulo={def?.titulo ?? r.clave} subtitulo={detalle || undefined} />;
-            })
-          )}
-        </Lista>
-      </Seccion>
+      <View style={styles.seccion}>
+        <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>{t("app_ficha_reglas_h")}</Text>
+        {reglas.length === 0 ? (
+          <Text style={[styles.subVacio, { color: color.muted }]}>{t("app_ficha_sin_filtros")}</Text>
+        ) : (
+          reglas.map((r, i) => {
+            const def = catalogo?.reglas.find((d) => d.clave === r.clave);
+            const valor = catalogo && def && def.parametros.length > 0
+              ? valorReglaTexto(def, r.params ?? {}, catalogo.sectores, nombres, t, locale)
+              : undefined;
+            return (
+              <View key={`${r.clave}-${i}`} style={[styles.filaPlana, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line }]}>
+                <Text style={[styles.filaTitulo, { color: color.ink }]}>{def?.titulo ?? r.clave}</Text>
+                {valor ? <Text style={[styles.filaValor, { color: color.muted }]}>{valor}</Text> : null}
+              </View>
+            );
+          })
+        )}
+      </View>
 
       {pesos.length > 0 && (
-        <Seccion titulo={t("ficha_que_pesa")}>
-          <Lista>
+        <View style={styles.seccion}>
+          <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>{t("app_ficha_que_pesa_h")}</Text>
+          <View style={styles.emb}>
             {pesos.map(([k, v]) => {
               const pct = Math.round((v * 100) / totalPesos);
+              const ancho = Math.min(100, Math.round(pct * 1.6));
               return (
-                <View key={k} style={styles.peso}>
-                  <View style={styles.pesoFila}>
-                    <Text style={{ color: color.ink, fontSize: 16, flex: 1 }}>
+                <View key={k} style={styles.embFila}>
+                  <Text style={[styles.embNum, { color: color.ink }]}>{pct}{"\u00A0"}%</Text>
+                  <View style={styles.embPista}>
+                    <View style={[styles.embBarra, { width: `${ancho}%`, backgroundColor: color.surface2 }]} />
+                    <Text style={[styles.embTexto, { color: color.ink2 }]}>
                       {ETIQUETA_PESO[k] ? t(ETIQUETA_PESO[k]) : k}
                     </Text>
-                    <Text style={{ color: color.muted, fontSize: 16, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
-                      {pct}{"\u00A0"}%
-                    </Text>
-                  </View>
-                  <View style={[styles.pista, { backgroundColor: color.surface2 }]}>
-                    <View style={[styles.barra, { width: `${pct}%`, backgroundColor: color.accent }]} />
                   </View>
                 </View>
               );
             })}
-          </Lista>
-        </Seccion>
+          </View>
+        </View>
       )}
 
-      <Seccion titulo={t("strategies_portfolio")}>
-        <Lista>
-          <Fila
-            titulo={t("ficha_empresas")}
-            final={<Text style={{ color: color.muted, fontSize: 16 }}>{t("ficha_hasta", { count: receta.n_empresas })}</Text>}
-          />
-          <Fila
-            titulo={t("ficha_reparto")}
-            final={
-              <Text style={{ color: color.muted, fontSize: 16 }}>
-                {receta.reparto === "igual" ? t("strategies_equal_weights") : t("strategies_score_weights")}
-              </Text>
-            }
-          />
-          <Fila
-            titulo={t("ficha_por_sector")}
-            final={
-              <Text style={{ color: color.muted, fontSize: 16 }}>
-                {sinSector ? t("ficha_sin_limite") : t("ficha_max_sector", { count: receta.max_por_sector })}
-              </Text>
-            }
-          />
-          {cadaMes ? (
-            <Fila
-              titulo={t("ficha_cada_mes")}
-              final={
-                <Text style={{ color: color.muted, fontSize: 16 }}>
-                  {cadaMes === "mantener" ? t("ficha_se_mantiene") : t("ficha_se_revisa")}
-                </Text>
-              }
-            />
-          ) : null}
-          {excluidas.length > 0 ? (
-            <Fila titulo={t("ficha_excluidas")} subtitulo={excluidas.join(", ")} />
-          ) : null}
-        </Lista>
+      <View style={styles.seccion}>
+        <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>{t("app_ficha_cartera_h")}</Text>
+        {filasCartera.map((fila) => (
+          <View key={fila.clave} style={[styles.filaPlana, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line }]}>
+            <Text style={[styles.filaTitulo, { color: color.ink }]}>{fila.etiqueta}</Text>
+            <Text numberOfLines={2} style={[styles.filaValor, { color: color.muted }]}>{fila.valor}</Text>
+          </View>
+        ))}
         <Pie>{t("ficha_revision_pie")}</Pie>
-      </Seccion>
+      </View>
 
       {puedeCopiar && (
-        <Boton secundario texto={t("strategies_copy_adjust")} deshabilitado={ocupado} onPress={onCopiar} />
+        <View style={styles.bloqueCopiar}>
+          <Boton secundario texto={t("strategies_copy_adjust")} deshabilitado={ocupado} onPress={onCopiar} />
+        </View>
       )}
       {!ficha.casa && <Pie>{t("strategies_user_strategy_disclaimer")}</Pie>}
     </View>
   );
 }
 
-function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  const { color } = useTema();
-  return (
-    <View style={{ gap: 6 }}>
-      <Text style={[styles.cab, { color: color.muted }]}>{titulo}</Text>
-      {children}
-    </View>
-  );
-}
-
+/** Estado privado de Cartera o Metodología (maqueta R23): titular y frase sin icono decorativo. */
 export function BloquePrivado({ titulo, texto }: { titulo: string; texto: string }) {
   const { color } = useTema();
   return (
     <View style={styles.privado}>
-      <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke={color.muted} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-        <Rect x={5} y={10.5} width={14} height={10} rx={2} />
-        <Path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />
-      </Svg>
-      <Text style={{ color: color.ink, fontSize: 17, fontWeight: "700", textAlign: "center" }}>{titulo}</Text>
-      <Text style={{ color: color.muted, fontSize: 15, lineHeight: 21, textAlign: "center" }}>{texto}</Text>
+      <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>{titulo}</Text>
+      <Text style={[styles.privadoTexto, { color: color.ink2 }]}>{texto}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  cab: { fontSize: 13, lineHeight: 18, paddingHorizontal: 4 },
-  cajaTexto: { padding: 14 },
+  raiz: { gap: 18 },
+  manifiesto: { marginTop: 4 },
+  fraseCasa: { fontSize: 19, lineHeight: 26, fontWeight: "500" },
   paso: { flexDirection: "row", gap: 12, paddingVertical: 12, alignItems: "flex-start" },
-  numeroPaso: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", marginTop: 1 },
-  peso: { paddingVertical: 12, gap: 8 },
-  pesoFila: { flexDirection: "row", alignItems: "center", gap: 12 },
-  pista: { height: 4, borderRadius: 2, overflow: "hidden" },
-  barra: { height: 4, borderRadius: 2 },
-  privado: { alignItems: "center", gap: 8, paddingVertical: 28, paddingHorizontal: 16 },
+  numPaso: { width: 22, textAlign: "right", fontSize: 20, lineHeight: 24, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  pasoTexto: { flex: 1, gap: 2 },
+  pasoTitulo: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  pasoDesc: { fontSize: 15, lineHeight: 20 },
+  seccion: { marginTop: 8, gap: 6 },
+  h2: { fontSize: 20, lineHeight: 25, fontWeight: "700", letterSpacing: -0.2 },
+  subVacio: { fontSize: 15, lineHeight: 20 },
+  filaPlana: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 48, paddingVertical: 10 },
+  filaTitulo: { fontSize: 17, lineHeight: 22, flexShrink: 1 },
+  filaValor: { fontSize: 16, lineHeight: 21, textAlign: "right", flexShrink: 1, fontVariant: ["tabular-nums"] },
+  emb: { gap: 9, marginTop: 4 },
+  embFila: { flexDirection: "row", alignItems: "center", gap: 12 },
+  embNum: { width: 58, textAlign: "right", fontSize: 17, lineHeight: 22, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  embPista: { flex: 1, position: "relative", justifyContent: "center", minHeight: 34, borderRadius: 7, overflow: "hidden" },
+  embBarra: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 7 },
+  embTexto: { paddingVertical: 7, paddingHorizontal: 10, fontSize: 15, lineHeight: 20 },
+  bloqueCopiar: { marginTop: 4 },
+  privado: { paddingTop: 6, gap: 8 },
+  privadoTexto: { fontSize: 17, lineHeight: 24, fontWeight: "500" },
 });

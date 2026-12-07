@@ -3,20 +3,23 @@ import { useLocale } from "use-intl";
 import { ErrorApi, useApi } from "@/compartido/api/Api";
 import type { Catalogo, ContenidoBorrador, EmpresaBusqueda, Mercado, PreviewSeleccion, Receta } from "../modelo/tipos";
 
-// La clave del borrador de quien todavía no ha creado su estrategia (el servidor la vincula al apuntarse).
 const CLAVE_NUEVA = "nueva";
 
-/** El catálogo de reglas, criterios y repartos. Cambia pocas veces: se guarda largo rato. */
+/** Catálogo ampliado con respaldo al catálogo clásico si el servidor aún no soporta ampliado. */
 export function useCatalogo() {
   const api = useApi();
-  // Los títulos de las reglas vienen en el idioma de la petición: el idioma va en la clave.
   const idioma = useLocale() === "en" ? "en" : "es";
   return useQuery({
-    queryKey: ["liga", "catalogo", idioma],
+    queryKey: ["liga", "catalogo", "ampliado", idioma],
     queryFn: async () => {
-      const { data, response } = await api.GET("/liga/catalogo");
-      if (!data) throw new ErrorApi(response.status);
-      return data as unknown as Catalogo;
+      const ampliado = await api.GET("/liga/catalogo", { params: { query: { ampliado: true } } as never });
+      if (ampliado.data) return ampliado.data as unknown as Catalogo;
+      if (ampliado.response.status === 400 || ampliado.response.status === 422) {
+        const clasico = await api.GET("/liga/catalogo");
+        if (clasico.data) return clasico.data as unknown as Catalogo;
+        throw new ErrorApi(clasico.response.status);
+      }
+      throw new ErrorApi(ampliado.response.status);
     },
     staleTime: 10 * 60_000,
   });
@@ -41,7 +44,6 @@ export function useEstrategiaPropia(id: string, activa: boolean) {
 export function useRecetaDeEstrategia(id: string, activa: boolean) {
   const api = useApi();
   return useQuery({
-    // Clave propia para no pisar la caché completa de useFicha(["liga", "ficha", id]).
     queryKey: ["liga", "ficha-receta", id],
     enabled: activa,
     queryFn: async () => {
@@ -54,18 +56,39 @@ export function useRecetaDeEstrategia(id: string, activa: boolean) {
   });
 }
 
-/** Cuántas empresas pasa cada regla en la última foto del mercado. Requiere sesión. */
+/** Cuántas empresas pasa cada regla en la última foto del mercado (ampliado con respaldo). */
 export function useMercado(activa: boolean) {
   const api = useApi();
   return useQuery({
-    queryKey: ["liga", "catalogo", "mercado"],
+    queryKey: ["liga", "catalogo", "mercado", "ampliado"],
     enabled: activa,
     queryFn: async () => {
-      const { data, response } = await api.GET("/liga/catalogo/mercado");
-      if (!data) throw new ErrorApi(response.status);
-      return data as unknown as Mercado;
+      const ampliado = await api.GET("/liga/catalogo/mercado", { params: { query: { ampliado: true } } as never });
+      if (ampliado.data) return ampliado.data as unknown as Mercado;
+      if (ampliado.response.status === 400 || ampliado.response.status === 422) {
+        const clasico = await api.GET("/liga/catalogo/mercado");
+        if (clasico.data) return clasico.data as unknown as Mercado;
+        throw new ErrorApi(clasico.response.status);
+      }
+      throw new ErrorApi(ampliado.response.status);
     },
     staleTime: 5 * 60_000,
+  });
+}
+
+/** Comprueba si la cuenta ya tiene alguna estrategia (comparte caché con Mías). */
+export function useTieneEstrategias(activa: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["liga", "estrategias"],
+    enabled: activa,
+    queryFn: async () => {
+      const { data, response } = await api.GET("/liga/estrategias");
+      if (!data) throw new ErrorApi(response.status);
+      return data;
+    },
+    select: (data) => Array.isArray(data) && data.length > 0,
+    staleTime: 60_000,
   });
 }
 
@@ -103,8 +126,7 @@ export function useGuardarBorrador() {
   });
 }
 
-/** Lo que el servidor necesita para calcular la cartera de una receta (sin pregunta propia). */
-function cuerpoPrevia(receta: Receta, ticker?: string) {
+function cuerpoPrevia(receta: Receta, opciones?: { ticker?: string; muro?: boolean }) {
   return {
     idea: receta.idea,
     reglas: receta.reglas.map((r) => ({ clave: r.clave, params: r.params })),
@@ -113,14 +135,15 @@ function cuerpoPrevia(receta: Receta, ticker?: string) {
     n_empresas: receta.n_empresas,
     reparto: receta.reparto,
     max_por_sector: receta.max_por_sector,
-    ...(ticker ? { ticker } : {}),
+    ...(opciones?.muro ? { muro: true } : {}),
+    ...(opciones?.ticker ? { ticker: opciones.ticker } : {}),
   };
 }
 
-/** La cartera que saldría hoy con esta receta. Se pide con la última foto; cambia cada vez que cambia la receta. */
-export function usePrevia(receta: Receta | null, activa: boolean) {
+/** La cartera que saldría hoy con esta receta (con muro de empresas conocidas). */
+export function usePrevia(receta: Receta | null, activa: boolean, muro = true) {
   const api = useApi();
-  const clave = receta ? JSON.stringify(cuerpoPrevia(receta)) : "";
+  const clave = receta ? JSON.stringify(cuerpoPrevia(receta, { muro })) : "";
   return useQuery({
     queryKey: ["liga", "crear", "previa", clave],
     enabled: activa && !!receta,
@@ -136,12 +159,14 @@ export function usePrevia(receta: Receta | null, activa: boolean) {
   });
 }
 
-/** Por qué una empresa entra o no sale con esta receta. Devuelve el texto que enseña la app. */
+/** Por qué una empresa entra o no sale con esta receta. */
 export function usePorQue() {
   const api = useApi();
   return useMutation({
     mutationFn: async ({ receta, ticker }: { receta: Receta; ticker: string }) => {
-      const { data, response } = await api.POST("/liga/seleccion/preview", { body: cuerpoPrevia(receta, ticker) as never });
+      const { data, response } = await api.POST("/liga/seleccion/preview", {
+        body: cuerpoPrevia(receta, { ticker }) as never,
+      });
       if (!data) throw new ErrorApi(response.status);
       const r = data as unknown as PreviewSeleccion;
       return r.explicacion ?? r.mensaje;
@@ -149,7 +174,7 @@ export function usePorQue() {
   });
 }
 
-/** Busca empresas del universo por nombre o ticker. Con menos de un carácter, no pide nada. */
+/** Busca empresas del universo por nombre o ticker. */
 export function useBuscarUniverso(texto: string) {
   const api = useApi();
   const q = texto.trim();
@@ -168,21 +193,30 @@ export function useBuscarUniverso(texto: string) {
   });
 }
 
-/** Convierte una frase libre en reglas sugeridas mediante el conversor del servidor. */
+/**
+ * Convierte una frase libre en reglas propuestas, con cancelación. Devuelve también el catálogo con el que
+ * leerlas: si llega una regla que la app no conoce (recién activada), lo refresca antes.
+ */
 export function useConvertirFrase() {
   const api = useApi();
+  const cliente = useQueryClient();
+  const idioma = useLocale() === "en" ? "en" : "es";
   return useMutation({
-    mutationFn: async ({ frase, estrategiaId }: { frase: string; estrategiaId?: string }) => {
+    mutationFn: async ({ frase, estrategiaId, signal }: { frase: string; estrategiaId?: string; signal?: AbortSignal }) => {
       const { data, response } = await api.POST("/liga/convertir", {
-        body: { frase, estrategia_id: estrategiaId ?? null },
+        body: { frase, estrategia_id: estrategiaId ?? null, ampliado: true },
+        signal,
       });
       if (!data) throw new ErrorApi(response.status);
-      return data;
+      const clave = ["liga", "catalogo", "ampliado", idioma];
+      const conocida = (c: string) => cliente.getQueryData<Catalogo>(clave)?.reglas.some((r) => r.clave === c && r.frase);
+      if (data.reglas.some((r) => !conocida(r.clave))) await cliente.refetchQueries({ queryKey: clave });
+      return { respuesta: data as unknown, catalogo: cliente.getQueryData<Catalogo>(clave) };
     },
   });
 }
 
-/** Pide una medida que no existe todavía. El servidor la guarda para revisarla; hay un tope diario. */
+/** Pide una medida que no existe todavía. El servidor la guarda para revisarla. */
 export function useEnviarIntencion() {
   const api = useApi();
   return useMutation({

@@ -1,22 +1,22 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslations } from "use-intl";
 import { useSesiones } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
+import { Mensaje } from "@/compartido/ui/Mensaje";
 import { useBorrarCuenta } from "../consultas/cuenta";
-import { Fila } from "@/compartido/ui/Fila";
-import { Lista } from "@/compartido/ui/Lista";
-
-import { MarcoCuenta, Pie } from "./Marco";
+import { CampoCuenta, MarcoCuenta } from "./Marco";
 import { useDescargarMisDatos } from "./exportar";
 
-/** Borrar la cuenta (pantalla 47): qué se va, qué se queda y una palabra para confirmar. */
+const ANDROID = Platform.OS === "android";
+
+/** Borrar la cuenta (R35): qué se borra, qué se queda, descarga previa y confirmación con palabra. */
 export function PantallaBorrar() {
   const t = useTranslations();
   const router = useRouter();
   const sesiones = useSesiones();
-  const { color, medidas } = useTema();
+  const { color } = useTema();
   const palabra = t("account_palabra_baja");
   const [escrita, setEscrita] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -36,65 +36,73 @@ export function PantallaBorrar() {
     });
   };
 
-  // Como en la maqueta: cada qué se va o se queda es una fila de lista, con su cabecera en gris.
-  const bloque = (titulo: string, lineas: string[]) => (
-    <View style={{ gap: 8 }}>
-      <Text style={{ color: color.muted, fontSize: 13, fontWeight: "600", paddingHorizontal: 4 }}>{titulo}</Text>
-      <Lista>
-        {lineas.map((l) => (
-          <Text key={l} style={{ color: color.ink, fontSize: 17, lineHeight: 22, paddingVertical: 14 }}>{l}</Text>
-        ))}
-      </Lista>
-    </View>
-  );
-
   return (
     <MarcoCuenta titulo={t("account_titulo_borrar")}>
-      {bloque(t("account_baja_se_borra"), [t("account_baja_perfil"), t("account_baja_creditos"), t("account_baja_datos")])}
-      <Pie>{t("account_baja_no_deshacer")}</Pie>
-      {bloque(t("account_baja_se_queda"), [t("account_baja_estrategias")])}
-
-      <View style={{ marginTop: 28 }}>
-        <Lista>
-          <Fila
-            titulo={datos.cargando ? t("account_preparando") : t("account_baja_descargar_antes")}
-            tinta={color.accent}
-            alPulsar={datos.cargando ? undefined : () => void datos.descargar()}
-          />
-        </Lista>
+      <View style={styles.bloque}>
+        <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>{t("account_baja_se_borra")}</Text>
+        <Text style={[styles.frase, { color: color.ink2 }]}>{t("app_cuenta_borrar_que")}</Text>
       </View>
 
-      <View style={{ gap: 8 }}>
-        <Text style={{ color: color.muted, fontSize: 13, fontWeight: "600", paddingHorizontal: 4 }}>
-          {t("account_baja_confirmar_cab", { palabra })}
+      <View style={styles.bloque}>
+        <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>{t("account_baja_se_queda")}</Text>
+        <Text style={[styles.frase, { color: color.ink2 }]}>{t("app_cuenta_borrar_queda")}</Text>
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        disabled={datos.cargando}
+        onPress={() => void datos.descargar()}
+        hitSlop={8}
+        style={styles.enlace}
+      >
+        <Text style={[styles.enlaceTexto, { color: color.accent, opacity: datos.cargando ? 0.5 : 1 }]}>
+          {datos.cargando ? t("account_preparando") : t("account_baja_descargar_antes")}
         </Text>
-        <Lista>
-          <View style={{ minHeight: 50, justifyContent: "center" }}>
-          <TextInput
-            value={escrita}
-            onChangeText={(v) => { setEscrita(v); setError(null); }}
-            placeholder={palabra}
-            placeholderTextColor={color.muted}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            accessibilityLabel={t("account_confirmar_baja", { palabra })}
-            style={[styles.campo, { color: color.ink }]}
-          />
-        </View>
-        </Lista>
-      </View>
-
-      {error ? <Pie mal>{error}</Pie> : null}
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: !puede }} disabled={!puede} onPress={confirmar} style={[styles.peligro, { backgroundColor: color.badBg, borderRadius: medidas.controlRadius, opacity: puede ? 1 : 0.45 }]}>
-        <Text style={{ color: color.bad, fontSize: medidas.controlFont, fontWeight: "600" }}>{borrar.isPending ? t("account_borrando") : t("account_borrar_cuenta")}</Text>
       </Pressable>
+
+      <View style={styles.confirmacion}>
+        <CampoCuenta
+          value={escrita}
+          onChangeText={(v) => {
+            setEscrita(v);
+            setError(null);
+          }}
+          placeholder={t("app_cuenta_borrar_ph", { palabra })}
+          autoCapitalize="characters"
+          returnKeyType="done"
+          onSubmitEditing={confirmar}
+          accessibilityLabel={t("account_confirmar_baja", { palabra })}
+        />
+        <Mensaje texto={error} />
+        <View style={[styles.marcoBoton, { backgroundColor: puede ? color.pillBad : color.surface2 }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !puede }}
+            disabled={!puede}
+            onPress={confirmar}
+            android_ripple={puede && ANDROID ? { color: "rgba(255,255,255,0.25)", borderless: false } : undefined}
+            style={({ pressed }) => [styles.peligro, !ANDROID && pressed && puede && { opacity: 0.7 }]}
+          >
+            <Text style={[styles.peligroTexto, { color: puede ? "#FFFFFF" : color.muted }]}>
+              {borrar.isPending ? t("account_borrando") : t("account_borrar_cuenta")}
+            </Text>
+          </Pressable>
+        </View>
+        <Text style={[styles.mini, { color: color.muted }]}>{t("account_baja_no_deshacer")}</Text>
+      </View>
     </MarcoCuenta>
   );
 }
 
 const styles = StyleSheet.create({
-  peligro: { minHeight: 52, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
-  grupo: { padding: 16, gap: 10 },
-  caja: { paddingHorizontal: 14, minHeight: 52, justifyContent: "center" },
-  campo: { fontSize: 17, paddingVertical: 12 },
+  bloque: { gap: 6 },
+  h2: { fontSize: 20, lineHeight: 25, fontWeight: "700", letterSpacing: -0.2 },
+  frase: { fontSize: 17, lineHeight: 24, fontWeight: "500" },
+  enlace: { minHeight: 40, justifyContent: "center", alignSelf: "flex-start" },
+  enlaceTexto: { fontSize: 15, fontWeight: "600" },
+  confirmacion: { gap: 12 },
+  marcoBoton: { borderRadius: 25, overflow: "hidden" },
+  peligro: { minHeight: 50, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  peligroTexto: { fontSize: 17, fontWeight: "600" },
+  mini: { fontSize: 13, lineHeight: 18 },
 });

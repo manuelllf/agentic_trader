@@ -18,37 +18,46 @@ const VIDRIO = Platform.OS === "ios" && isLiquidGlassAvailable();
 const DEBAJO_CABECERA = 8 + 44 + 6;
 
 /**
- * Menú desplegable anclado bajo la cabecera, a la derecha.
- * iOS: GlassView nativo (sin overflow:hidden ni borde artificial). Android: superficie tonal M3.
+ * Menú desplegable (`.menu` de la maqueta: 262 pt, radio 24).
+ * iOS: GlassView (SwiftUI Menu exige envolver el disparador y rompería esta API controlada por `visible`).
+ * Android: superficie tonal Material 3 Expressive con ripple acotado.
  */
 export function MenuFlotante({ visible, acciones, onCerrar, arriba }: Props) {
   const t = useTranslations();
   const { color, esquema } = useTema();
   const zona = useSafeAreaInsets();
   if (!visible) return null;
-  const pulsada = esquema === "oscuro" ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.06)";
+
+  const pulsada = esquema === "oscuro" ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.06)";
   const top = arriba ?? zona.top + DEBAJO_CABECERA;
 
   const items = acciones.map((a) => (
-    <Pressable
-      key={a.texto}
-      accessibilityRole="menuitem"
-      onPress={() => { onCerrar(); setTimeout(a.onPress, 0); }}
-      style={({ pressed }) => [
-        styles.item,
-        ANDROID
-          ? { minHeight: 48, paddingLeft: 14, paddingRight: 16, backgroundColor: pressed ? color.raised : "transparent" }
-          : { minHeight: 46, paddingHorizontal: 12, borderRadius: 14, backgroundColor: pressed ? pulsada : "transparent" },
-      ]}
-    >
-      {a.icono ? <View style={styles.icono}>{a.icono(a.destructiva ? color.bad : color.muted)}</View> : null}
-      <Text style={{ color: a.destructiva ? color.bad : color.ink, fontSize: 16, fontWeight: "600", flexShrink: 1 }}>{a.texto}</Text>
-    </Pressable>
+    <View key={a.texto} style={[styles.itemMarco, ANDROID && styles.itemMarcoAndroid]}>
+      <Pressable
+        accessibilityRole="menuitem"
+        android_ripple={ANDROID ? { color: color.accentBg, borderless: false } : undefined}
+        onPress={() => { onCerrar(); setTimeout(a.onPress, 0); }}
+        style={({ pressed }) => [
+          styles.item,
+          ANDROID ? styles.itemAndroid : styles.itemIos,
+          !ANDROID && pressed && { backgroundColor: pulsada },
+        ]}
+      >
+        {a.icono ? <View style={styles.icono}>{a.icono(a.destructiva ? color.bad : color.muted)}</View> : null}
+        <Text style={[styles.texto, { color: a.destructiva ? color.bad : color.ink }]}>{a.texto}</Text>
+      </Pressable>
+    </View>
   ));
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCerrar}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t("app_mias_menu_cancelar")} onPress={onCerrar} style={StyleSheet.absoluteFill}>
+      <View style={StyleSheet.absoluteFill}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("app_mias_menu_cancelar")}
+          onPress={onCerrar}
+          style={StyleSheet.absoluteFill}
+        />
         {VIDRIO ? (
           <GlassView style={[styles.menu, styles.menuIos, { top }]} glassEffectStyle="regular">
             {items}
@@ -59,21 +68,27 @@ export function MenuFlotante({ visible, acciones, onCerrar, arriba }: Props) {
               styles.menu,
               { top },
               ANDROID
-                ? { right: 16, minWidth: 200, backgroundColor: color.surface2, borderRadius: 20, paddingVertical: 8, elevation: 6 }
-                : [styles.menuIos, { backgroundColor: esquema === "oscuro" ? "rgba(24,28,30,0.96)" : "rgba(252,253,251,0.96)" }],
+                ? [styles.menuAndroid, { backgroundColor: color.surface2 }]
+                : [styles.menuIos, { backgroundColor: esquema === "oscuro" ? "rgba(38,46,49,0.92)" : "rgba(255,255,255,0.94)" }],
             ]}
           >
             {items}
           </View>
         )}
-      </Pressable>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  menu: { position: "absolute" },
-  menuIos: { right: 16, width: 240, padding: 8, borderRadius: 24 },
-  item: { flexDirection: "row", alignItems: "center", gap: 12 },
+  menu: { position: "absolute", right: 14, width: 262, padding: 6 },
+  menuIos: { borderRadius: 24 },
+  menuAndroid: { borderRadius: 20, elevation: 6 },
+  itemMarco: { borderRadius: 18, overflow: "hidden" },
+  itemMarcoAndroid: { borderRadius: 14 },
+  item: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14 },
+  itemIos: { minHeight: 46 },
+  itemAndroid: { minHeight: 48 },
   icono: { width: 20, alignItems: "center" },
+  texto: { fontSize: 17, fontWeight: "500", flexShrink: 1 },
 });

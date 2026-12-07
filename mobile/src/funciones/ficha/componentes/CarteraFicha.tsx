@@ -4,12 +4,14 @@ import { useRouter } from "expo-router";
 import { useTranslations } from "use-intl";
 import { claseSigno, porcentaje, signo } from "@vennett/liga-dominio";
 import { useTema } from "@/compartido/tema/useTema";
-import { Chevron, Fila } from "@/compartido/ui/Fila";
-import { Hoja } from "@/compartido/ui/Hoja";
-import { Lista } from "@/compartido/ui/Lista";
+import { Chevron } from "@/compartido/ui/Fila";
 import { Pie } from "@/compartido/ui/Pie";
 import { Pildora, type Tono } from "@/compartido/ui/Pildora";
 import type { CasaMetodologia, EvidenciaFormacion, FichaApi, MercadoFicha, PosicionFicha, RendimientoFicha } from "../modelo/tipos";
+import { FrenteMercado } from "@/compartido/estrategia/FrenteMercado";
+import { usePreviewReceta } from "@/compartido/estrategia/previewReceta";
+import { useCatalogoFicha } from "../consultas/ficha";
+import { HojaMetodoHistorico } from "./HojaMetodoHistorico";
 import { BloquePrivado } from "./MetodologiaFicha";
 
 const MOTIVOS: Record<string, string> = {
@@ -20,34 +22,32 @@ const MOTIVOS: Record<string, string> = {
   no_disponible: "strategies_evidence_unavailable",
 };
 
-const ETIQUETA_PESO: Record<string, string> = {
-  negocio: "strategies_weight_business",
-  precio: "strategies_weight_price",
-  deuda: "strategies_weight_debt",
-  pronto: "strategies_weight_catalyst",
-  pregunta: "strategies_weight_question",
-};
-
 type Dato = "sem" | "peso" | "vs" | "entrada";
 const ETIQUETA_DATO: Record<Dato, string> = {
-  sem: "ficha_dato_semana",
-  peso: "ficha_dato_peso",
-  vs: "ficha_dato_vs",
-  entrada: "ficha_dato_entrada",
+  sem: "app_ficha_dato_semana",
+  peso: "app_ficha_dato_peso",
+  vs: "app_ficha_dato_vs",
+  entrada: "app_ficha_dato_compra",
 };
 const TONO: Record<"up" | "dn" | "fl", Tono> = { up: "bien", dn: "mal", fl: "neutro" };
 
 type FilaCartera = {
   ticker: string;
+  nombre: string;
   peso: number;
   semana: number | null;
   precio: number | null;
+  compraMedia: number | null;
   vs: number | null;
   entrada: number | null;
 };
 
-/** Pestaña Cartera de la ficha: posiciones con píldora ciclable, cambios de formación y método histórico. */
-export function CarteraFicha({ ficha, locale }: { ficha: FichaApi; locale: "es" | "en" }) {
+/** Pestaña Cartera de la ficha (maqueta R15-R16, R21-R23). */
+export function CarteraFicha({ ficha, locale, cierreVentana }: {
+  ficha: FichaApi;
+  locale: "es" | "en";
+  cierreVentana?: string | null;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const { color } = useTema();
@@ -71,27 +71,69 @@ export function CarteraFicha({ ficha, locale }: { ficha: FichaApi; locale: "es" 
       .replace(".", "");
   };
 
+  const posiciones = ficha.posiciones as PosicionFicha[];
+  const porTicker = new Map(posiciones.map((p) => [p.ticker, p]));
+  const nombresReceta = ficha.receta?.nombres ?? {};
+  const nombreCorto = (ticker: string) => porTicker.get(ticker)?.nombre || nombresReceta[ticker] || ticker;
+
+  const compras = (ficha.rendimiento as RendimientoFicha | null)?.compras ?? {};
+  // Sin cartera formada se enseña la que entraría hoy, como en Mías (misma caché).
+  const sinFormar = posiciones.length === 0 && !ficha.casa && Boolean(ficha.receta);
+  const preview = usePreviewReceta(ficha.id, ficha.receta, sinFormar);
+  const catalogo = useCatalogoFicha(sinFormar);
+
   const filas: FilaCartera[] = evidencia
-    ? evidencia.posiciones.map((p) => ({
+    ? evidencia.posiciones.map((p) => {
+        const pos = porTicker.get(p.ticker);
+        const compra = compras[p.ticker] ?? (pos?.entrada_precio != null ? Number(pos.entrada_precio) : null);
+        return {
+          ticker: p.ticker,
+          nombre: nombreCorto(p.ticker),
+          peso: Number(p.peso),
+          semana: mercado?.empresas[p.ticker]?.rentabilidad ?? null,
+          precio: mercado?.empresas[p.ticker]?.precio ?? null,
+          compraMedia: compra,
+          vs: p.rendimiento.estado === "disponible" ? p.rendimiento.diferencia_pp : null,
+          entrada: null,
+        };
+      })
+    : posiciones.map((p) => ({
         ticker: p.ticker,
-        peso: Number(p.peso),
-        semana: mercado?.empresas[p.ticker]?.rentabilidad ?? null,
-        precio: mercado?.empresas[p.ticker]?.precio ?? null,
-        vs: p.rendimiento.estado === "disponible" ? p.rendimiento.diferencia_pp : null,
-        entrada: null,
-      }))
-    : (ficha.posiciones as PosicionFicha[]).map((p) => ({
-        ticker: p.ticker,
+        nombre: p.nombre || nombresReceta[p.ticker] || p.ticker,
         peso: Number(p.peso ?? 0),
         semana: mercado?.empresas[p.ticker]?.rentabilidad ?? null,
         precio: mercado?.empresas[p.ticker]?.precio ?? (omega && p.precio != null ? Number(p.precio) : null),
+        compraMedia: compras[p.ticker] ?? (p.entrada_precio != null ? Number(p.entrada_precio) : null),
         vs: null,
         entrada: omega && p.retorno != null ? Number(p.retorno) : null,
       }));
 
+  const previa = preview.data;
+  if (filas.length === 0 && previa && previa.elegidas.length > 0) {
+    return (
+      <View style={styles.raiz}>
+        <View>
+          {previa.elegidas.map((e, i) => (
+            <View key={e.ticker} style={[styles.fila, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line }]}>
+              <View style={styles.ladoIzq}>
+                <Text numberOfLines={1} style={[styles.nombreEmp, { color: color.ink }]}>
+                  {e.corto?.trim() || e.nombre?.trim() || e.ticker}
+                </Text>
+                <Text numberOfLines={1} style={[styles.subEmp, { color: color.muted }]}>{t("app_ficha_entraria_sub")}</Text>
+              </View>
+              <Pildora texto={`${uno.format(e.peso)} %`} tono="neutro" solida />
+            </View>
+          ))}
+        </View>
+        <FrenteMercado perfil={previa.perfil} sectores={catalogo.data?.sectores ?? {}} />
+        <Pie>{t("strategies_user_strategy_disclaimer")}</Pie>
+      </View>
+    );
+  }
+
   if (filas.length === 0) {
     if (rendimiento?.estado === "privado" && !ficha.casa) {
-      return <BloquePrivado titulo={t("ficha_cartera_privada_t")} texto={t("ficha_cartera_privada")} />;
+      return <BloquePrivado titulo={t("app_ficha_privada_cartera_t")} texto={t("app_ficha_privada_d")} />;
     }
     return (
       <Pie>
@@ -112,17 +154,15 @@ export function CarteraFicha({ ficha, locale }: { ficha: FichaApi; locale: "es" 
   const valorDe = (x: FilaCartera): { texto: string; tono: Tono } => {
     if (dato === "peso") return { texto: Number.isFinite(x.peso) ? `${uno.format(x.peso)}\u00A0%` : "-", tono: "neutro" };
     if (dato === "vs") return x.vs == null ? { texto: "-", tono: "neutro" } : { texto: signo(x.vs, 1, locale), tono: TONO[claseSigno(x.vs)] };
-    if (dato === "entrada") return x.entrada == null ? { texto: "-", tono: "neutro" } : { texto: porcentaje(x.entrada, 1, locale), tono: "neutro" };
+    if (dato === "entrada") return x.entrada == null ? { texto: "-", tono: "neutro" } : { texto: porcentaje(x.entrada, 1, locale), tono: TONO[claseSigno(x.entrada)] };
     if (x.semana == null) return { texto: "-", tono: "neutro" };
     return { texto: porcentaje(x.semana, 1, locale), tono: sp == null ? "neutro" : TONO[claseSigno(x.semana - sp)] };
   };
 
-  const encima = sp == null ? 0 : filas.filter((x) => x.semana != null && claseSigno(x.semana - sp) === "up").length;
-  const cabecera = omega
-    ? t("ficha_cartera_cab_omega", { count: filas.length })
-    : mercado
-      ? t("ficha_cartera_cab", { count: filas.length, above: encima })
-      : t("strategies_portfolio_count", { count: filas.length });
+  const encima = sp == null ? 0 : filas.filter((x) => x.semana != null && x.semana > sp).length;
+  const cabecera = omega || !mercado
+    ? t("app_ficha_cartera_cab_simple", { count: filas.length })
+    : t("app_ficha_cartera_cab", { count: filas.length, above: encima });
 
   const f = evidencia?.formacion;
   const cambios = evidencia?.cambios ?? null;
@@ -131,46 +171,71 @@ export function CarteraFicha({ ficha, locale }: { ficha: FichaApi; locale: "es" 
     const regla = s.causa === "regla_no_cumplida" ? s.reglas.find((r) => r.cumple === false) : undefined;
     return regla ? t("ficha_motivo_regla", { rule: regla.titulo }) : t(MOTIVOS[s.causa] ?? "strategies_evidence_unavailable");
   };
-  const pesos = f?.pesos ? Object.entries(f.pesos).filter(([, v]) => v > 0) : [];
-  const totalPesos = pesos.reduce((s, [, v]) => s + v, 0) || 1;
   const hora = mercado?.consultado
     ? new Intl.DateTimeFormat(etiquetaLocale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(mercado.consultado))
     : null;
+  const cierraTexto = cierreVentana
+    ? new Date(cierreVentana).toLocaleString(etiquetaLocale, { weekday: "long", hour: "2-digit", minute: "2-digit" })
+    : null;
+
+  const subtituloDe = (x: FilaCartera, esNueva: boolean) => {
+    if (esNueva) return t("app_ficha_nueva_sub", { ticker: x.ticker });
+    if (x.compraMedia != null) return t("app_ficha_compra_media", { ticker: x.ticker, precio: `${dos.format(x.compraMedia)}\u00A0$` });
+    if (x.precio != null) return t("app_ficha_precio_sub", { ticker: x.ticker, precio: `${dos.format(x.precio)}\u00A0$` });
+    return t("app_ficha_peso_sub", { ticker: x.ticker, peso: `${uno.format(x.peso)}\u00A0%` });
+  };
 
   return (
-    <View style={{ gap: 16 }}>
+    <View style={styles.raiz}>
       <View>
         <View style={styles.cabLista}>
-          <Text style={{ color: color.muted, fontSize: 13 }}>{cabecera}</Text>
-          <Pressable accessibilityRole="button" onPress={ciclar} hitSlop={8}>
-            <Text style={{ color: color.accent, fontSize: 13, fontWeight: "600" }}>{t(ETIQUETA_DATO[dato])}</Text>
-          </Pressable>
+          <Text style={[styles.mini, { color: color.muted }]}>{cabecera}</Text>
+          {datos.length > 1 && (
+            <Pressable accessibilityRole="button" onPress={ciclar} hitSlop={8} style={styles.botonCiclo}>
+              <Text style={[styles.enlace, { color: color.accent }]}>{t(ETIQUETA_DATO[dato])}</Text>
+            </Pressable>
+          )}
         </View>
         {filas.map((x, i) => {
           const { texto, tono } = valorDe(x);
-          const pesoTxt = `${uno.format(x.peso)}\u00A0%`;
           const esNueva = nuevas.includes(x.ticker);
           return (
-            <Pressable
-              key={x.ticker}
-              accessibilityRole="button"
-              onPress={() => router.push({ pathname: "/ficha/empresa", params: { id: ficha.id, ticker: x.ticker } })}
-              style={({ pressed }) => [styles.posicion, pressed && { backgroundColor: color.surface2 }]}
-            >
-              {i > 0 && <View style={[styles.separador, { backgroundColor: color.line }]} />}
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: color.ink, fontSize: 17, lineHeight: 22, fontWeight: "600" }}>{x.ticker}</Text>
-                <Text numberOfLines={1} style={{ color: esNueva ? color.accent : color.muted, fontSize: 14, lineHeight: 19 }}>
-                  {esNueva ? t("ficha_nueva") : x.precio == null ? pesoTxt : `${pesoTxt} · ${dos.format(Number(x.precio))}\u00A0$`}
+            <View key={x.ticker} style={[styles.fila, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line }]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={x.nombre}
+                onPress={() => router.push({ pathname: "/ficha/empresa", params: { id: ficha.id, ticker: x.ticker } })}
+                style={({ pressed }) => [styles.ladoIzq, pressed && { opacity: 0.7 }]}
+              >
+                <Text numberOfLines={1} style={[styles.nombreEmp, { color: color.ink }]}>{x.nombre}</Text>
+                <Text numberOfLines={1} style={[styles.subEmp, { color: esNueva ? color.accent : color.muted }]}>
+                  {subtituloDe(x, esNueva)}
                 </Text>
-              </View>
-              <Pressable accessibilityRole="button" onPress={ciclar} hitSlop={6}>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={t(ETIQUETA_DATO[dato])} onPress={ciclar} hitSlop={6}>
                 <Pildora texto={texto} tono={tono} solida />
               </Pressable>
-              <Chevron />
-            </Pressable>
+            </View>
           );
         })}
+
+        {ficha.es_dueno && cierraTexto && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push(`/ventana/${ficha.id}`)}
+            style={({ pressed }) => [
+              styles.fila,
+              { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+              pressed && { opacity: 0.7 },
+            ]}
+          >
+            <View style={styles.ladoIzq}>
+              <Text style={[styles.nombreEmp, { color: color.ink }]}>{t("app_ficha_cambiar_cartera")}</Text>
+              <Text style={[styles.subEmp, { color: color.muted }]}>{t("app_ficha_hasta_cierra", { cierra: cierraTexto })}</Text>
+            </View>
+            <Chevron />
+          </Pressable>
+        )}
       </View>
 
       {f && !f.receta_vigente && <Pie>{t("strategies_evidence_method_changed_note")}</Pie>}
@@ -179,76 +244,52 @@ export function CarteraFicha({ ficha, locale }: { ficha: FichaApi; locale: "es" 
 
       {f && !f.receta_vigente && (
         <>
-          <Lista>
-            <Fila titulo={t("ficha_metodo_historico")} final={<Chevron />} alPulsar={() => setMetodoAbierto(true)} />
-          </Lista>
-          <Hoja visible={metodoAbierto} titulo={t("ficha_metodo_historico")} onCerrar={() => setMetodoAbierto(false)}>
-            {f.idea ? (
-              <View style={{ gap: 6 }}>
-                <Text style={[styles.cabSeccion, { color: color.muted }]}>{t("strategies_idea")}</Text>
-                <Text style={{ color: color.ink, fontSize: 15, lineHeight: 21 }}>{f.idea}</Text>
-              </View>
-            ) : null}
-            {f.reglas.length > 0 && (
-              <View style={{ gap: 6 }}>
-                <Text style={[styles.cabSeccion, { color: color.muted }]}>{t("ficha_reglas")}</Text>
-                <Lista>
-                  {f.reglas.map((r) => (
-                    <Fila key={r.clave} titulo={r.titulo} subtitulo={r.detalle} />
-                  ))}
-                </Lista>
-              </View>
-            )}
-            {pesos.length > 0 && (
-              <View style={{ gap: 6 }}>
-                <Text style={[styles.cabSeccion, { color: color.muted }]}>{t("strategies_priorities")}</Text>
-                <Lista>
-                  {pesos.map(([k, v]) => (
-                    <Fila
-                      key={k}
-                      titulo={ETIQUETA_PESO[k] ? t(ETIQUETA_PESO[k]) : k}
-                      final={<Text style={{ color: color.muted, fontSize: 16 }}>{Math.round((v * 100) / totalPesos)}{"\u00A0"}%</Text>}
-                    />
-                  ))}
-                </Lista>
-              </View>
-            )}
-            <View style={{ gap: 6 }}>
-              <Text style={[styles.cabSeccion, { color: color.muted }]}>{t("ficha_reparto")}</Text>
-              <Text style={{ color: color.ink2, fontSize: 15, lineHeight: 21 }}>
-                {f.n_empresas !== null
-                  ? t("strategies_allocation_summary", {
-                      count: f.n_empresas,
-                      allocation: f.reparto === "igual" ? t("strategies_equal_weights") : t("strategies_score_weights"),
-                      sectorLimit: f.max_por_sector
-                        ? t("strategies_sector_limit", { count: f.max_por_sector })
-                        : t("strategies_no_sector_limit"),
-                    })
-                  : t("strategies_evidence_recipe_unavailable")}
-              </Text>
-            </View>
-          </Hoja>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setMetodoAbierto(true)}
+            style={({ pressed }) => [styles.fila, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line }, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={[styles.nombreEmp, { color: color.accent, flex: 1 }]}>{t("ficha_metodo_historico")}</Text>
+            <Chevron />
+          </Pressable>
+          <HojaMetodoHistorico formacion={f} visible={metodoAbierto} onCerrar={() => setMetodoAbierto(false)} />
         </>
       )}
 
       {cambios && f && (cambios.entradas.length > 0 || cambios.salidas.length > 0) && (
-        <View style={{ gap: 6 }}>
-          <Text style={[styles.cabSeccion, { color: color.muted }]}>{t("ficha_cambios_del", { date: diaMes(f.desde) })}</Text>
-          <Lista>
-            {cambios.entradas.map((tk) => (
-              <Fila key={`e-${tk}`} titulo={tk} subtitulo={t("ficha_entra")} />
-            ))}
-            {cambios.salidas.map((s) => (
-              <Fila key={`s-${s.ticker}`} titulo={s.ticker} subtitulo={t("ficha_sale", { reason: razon(s) })} />
-            ))}
-          </Lista>
+        <View style={styles.bloqueCambios}>
+          <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>
+            {t("ficha_cambios_del", { date: diaMes(f.desde) })}
+          </Text>
+          {cambios.entradas.map((tk, i) => (
+            <View key={`e-${tk}`} style={[styles.fila, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line }]}>
+              <View style={styles.ladoIzq}>
+                <Text style={[styles.nombreEmp, { color: color.ink }]}>{nombreCorto(tk)}</Text>
+                <Text style={[styles.subEmp, { color: color.good }]}>{t("ficha_entra")}</Text>
+              </View>
+            </View>
+          ))}
+          {cambios.salidas.map((s, i) => (
+            <View
+              key={`s-${s.ticker}`}
+              style={[
+                styles.fila,
+                (i > 0 || cambios.entradas.length > 0) && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+              ]}
+            >
+              <View style={styles.ladoIzq}>
+                <Text style={[styles.nombreEmp, { color: color.ink }]}>{nombreCorto(s.ticker)}</Text>
+                <Text style={[styles.subEmp, { color: color.muted }]}>{t("app_ficha_sale_por", { reason: razon(s) })}</Text>
+              </View>
+            </View>
+          ))}
         </View>
       )}
 
       {(mercado || !ficha.casa) && (
         <Pie>
           {[
-            mercado ? t("ficha_precios_de", { time: hora ?? "-", date: diaMes(mercado.dia) }) : null,
+            mercado ? (hora ? t("app_ficha_precios_hora", { time: hora, date: diaMes(mercado.dia) }) : t("app_ficha_precios_dia", { date: diaMes(mercado.dia) })) : null,
             !ficha.casa ? t("strategies_user_strategy_disclaimer") : null,
           ]
             .filter(Boolean)
@@ -260,8 +301,15 @@ export function CarteraFicha({ ficha, locale }: { ficha: FichaApi; locale: "es" 
 }
 
 const styles = StyleSheet.create({
-  cabLista: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 6 },
-  cabSeccion: { fontSize: 13, lineHeight: 18, paddingHorizontal: 4 },
-  posicion: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 62, paddingVertical: 8, paddingHorizontal: 16, marginHorizontal: -16 },
-  separador: { position: "absolute", top: 0, left: 16, right: 0, height: 1 },
+  raiz: { gap: 16 },
+  cabLista: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 4, minHeight: 32 },
+  mini: { fontSize: 13, lineHeight: 18 },
+  botonCiclo: { minHeight: 36, justifyContent: "center", paddingLeft: 8 },
+  enlace: { fontSize: 15, fontWeight: "600" },
+  fila: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 62, paddingVertical: 8 },
+  ladoIzq: { flex: 1, minWidth: 0, gap: 1 },
+  nombreEmp: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  subEmp: { fontSize: 15, lineHeight: 20 },
+  bloqueCambios: { marginTop: 8 },
+  h2: { fontSize: 20, lineHeight: 25, fontWeight: "700", letterSpacing: -0.2, marginBottom: 6 },
 });

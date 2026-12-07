@@ -1174,7 +1174,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Catalogo */
+        /**
+         * Catalogo
+         * @description Con `ampliado` (la app), cada regla trae su frase y salen también las de la BD.
+         */
         get: operations["catalogo_liga_catalogo_get"];
         put?: never;
         post?: never;
@@ -2505,6 +2508,8 @@ export interface components {
             idea?: string | null;
             /** Max Por Sector */
             max_por_sector: number;
+            /** Muro */
+            muro?: boolean | null;
             /** N Empresas */
             n_empresas: number;
             /** Pesos */
@@ -2878,6 +2883,18 @@ export interface components {
              */
             semana: string;
         };
+        /** ConocidaOut */
+        ConocidaOut: {
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "entra" | "cumple" | "no";
+            /** Nombre */
+            nombre: string;
+            /** Ticker */
+            ticker: string;
+        };
         /** ConsultaOut */
         ConsultaOut: {
             /** Clave */
@@ -2927,6 +2944,8 @@ export interface components {
         };
         /** ConvertirIn */
         ConvertirIn: {
+            /** Ampliado */
+            ampliado?: boolean | null;
             /** Estrategia Id */
             estrategia_id?: string | null;
             /** Frase */
@@ -2934,18 +2953,28 @@ export interface components {
         };
         /** ConvertirOut */
         ConvertirOut: {
+            /** Cumplen */
+            cumplen?: number | null;
             /** Interpretacion */
             interpretacion?: components["schemas"]["InterpretacionOut"][];
+            /** Nombres */
+            nombres?: {
+                [key: string]: string;
+            };
             /** Pesos */
             pesos: {
                 [key: string]: number;
             } | null;
             /** Pregunta */
             pregunta: string | null;
+            /** Propuesta */
+            propuesta?: components["schemas"]["ReglaPropuestaOut"][];
             /** Quedan */
             quedan: number;
             /** Reglas */
             reglas: components["schemas"]["ReglaSugeridaOut"][];
+            /** Sin Aplicar */
+            sin_aplicar?: string[];
         };
         /** CorreoIn */
         CorreoIn: {
@@ -3091,6 +3120,8 @@ export interface components {
         };
         /** EmpresaBusquedaOut */
         EmpresaBusquedaOut: {
+            /** Corto */
+            corto?: string | null;
             /** Nombre */
             nombre: string | null;
             /** Sector */
@@ -3113,6 +3144,8 @@ export interface components {
         };
         /** EmpresaPreviewOut */
         EmpresaPreviewOut: {
+            /** Corto */
+            corto?: string | null;
             /** Mejor */
             mejor?: string | null;
             /** Nombre */
@@ -3150,6 +3183,8 @@ export interface components {
         };
         /** EmpresaVentanaOut */
         EmpresaVentanaOut: {
+            /** Corto */
+            corto?: string | null;
             /** Nombre */
             nombre: string | null;
             /** Peso */
@@ -3693,6 +3728,25 @@ export interface components {
             /** Jornada Id */
             jornada_id: number;
         };
+        /** JornadaLigaOut */
+        JornadaLigaOut: {
+            /**
+             * Dia Fin
+             * Format: date
+             */
+            dia_fin: string;
+            /**
+             * Dia Inicio
+             * Format: date
+             */
+            dia_inicio: string;
+            /** Estado */
+            estado: string;
+            /** Numero */
+            numero: number;
+            /** Sp Rentabilidad */
+            sp_rentabilidad: string | null;
+        };
         /** JornadaOut */
         JornadaOut: {
             /**
@@ -3749,6 +3803,8 @@ export interface components {
              * @default 50
              */
             cupo: number;
+            /** Estrategia Id */
+            estrategia_id?: string | null;
             /** Nombre */
             nombre: string;
         };
@@ -3780,6 +3836,11 @@ export interface components {
             jornada_numero?: number | null;
             /** Jornada Total */
             jornada_total?: number | null;
+            /**
+             * Jornadas
+             * @default []
+             */
+            jornadas: components["schemas"]["JornadaLigaOut"][];
             /** Miembros */
             miembros: components["schemas"]["MiembroLigaOut"][];
             /** N Miembros */
@@ -3942,10 +4003,20 @@ export interface components {
             estrategia?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Estrategia Fija
+             * @default false
+             */
+            estrategia_fija: boolean;
             /** Jornadas */
             jornadas: number | null;
             /** Movimiento */
             movimiento?: number | null;
+            /**
+             * Por Jornada
+             * @default []
+             */
+            por_jornada: components["schemas"]["ResultadoJornadaOut"][];
             /**
              * Provisional
              * @default false
@@ -4101,6 +4172,8 @@ export interface components {
         PosicionOut: {
             /** Entrada Dia */
             entrada_dia?: string | null;
+            /** Nombre */
+            nombre?: string | null;
             /** Peso */
             peso?: string | null;
             /** Ticker */
@@ -4169,6 +4242,8 @@ export interface components {
             idea?: string | null;
             /** Max Por Sector */
             max_por_sector: number;
+            /** Muro */
+            muro?: boolean | null;
             /** N Empresas */
             n_empresas: number;
             /** Pesos */
@@ -4201,6 +4276,8 @@ export interface components {
             candidatas_ordenadas: number | null;
             /** Catalogo Version */
             catalogo_version: number;
+            /** Conocidas */
+            conocidas?: components["schemas"]["ConocidaOut"][];
             /** Cumplen Reglas */
             cumplen_reglas: number | null;
             /** Elegidas */
@@ -4308,6 +4385,8 @@ export interface components {
         };
         /** QuitadaOut */
         QuitadaOut: {
+            /** Corto */
+            corto?: string | null;
             /** Nombre */
             nombre: string | null;
             /** Ticker */
@@ -4353,6 +4432,10 @@ export interface components {
             max_por_sector: number;
             /** N Empresas */
             n_empresas: number;
+            /** Nombres */
+            nombres?: {
+                [key: string]: string;
+            } | null;
             /** Pesos */
             pesos: {
                 [key: string]: number;
@@ -4415,6 +4498,22 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ReglaPropuestaOut */
+        ReglaPropuestaOut: {
+            /** Clave */
+            clave: string;
+            /**
+             * Detalle
+             * @default
+             */
+            detalle: string;
+            /** Fragmento */
+            fragmento?: string | null;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
         /** ReglaSugeridaOut */
         ReglaSugeridaOut: {
             /** Clave */
@@ -4465,6 +4564,17 @@ export interface components {
              * @enum {string}
              */
             tipo: "alias" | "estrategia" | "liga" | "pregunta";
+        };
+        /** ResultadoJornadaOut */
+        ResultadoJornadaOut: {
+            /** Diferencia */
+            diferencia: string | null;
+            /** Numero */
+            numero: number;
+            /** Puntos */
+            puntos: number;
+            /** Rentabilidad */
+            rentabilidad: string;
         };
         /** ResultadoReciente */
         ResultadoReciente: {
@@ -4762,6 +4872,8 @@ export interface components {
         UnirseIn: {
             /** Codigo */
             codigo: string;
+            /** Estrategia Id */
+            estrategia_id?: string | null;
         };
         /** UsuarioDetalleOut */
         UsuarioDetalleOut: {
@@ -4859,6 +4971,10 @@ export interface components {
             fase: "formando" | "cambios" | "siguiente";
             /** Jornada Id */
             jornada_id: number;
+            /** Motivos */
+            motivos?: {
+                [key: string]: string;
+            };
             /** Proxima */
             proxima?: components["schemas"]["EmpresaVentanaOut"][] | null;
             /** Quitadas */
@@ -7602,7 +7718,9 @@ export interface operations {
     };
     catalogo_liga_catalogo_get: {
         parameters: {
-            query?: never;
+            query?: {
+                ampliado?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7620,11 +7738,22 @@ export interface operations {
                     };
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     catalogo_mercado_liga_catalogo_mercado_get: {
         parameters: {
-            query?: never;
+            query?: {
+                ampliado?: boolean;
+            };
             header?: {
                 authorization?: string;
             };

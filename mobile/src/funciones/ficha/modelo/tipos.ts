@@ -1,4 +1,5 @@
 import type { components } from "@vennett/liga-contrato/liga";
+import type { ReglaConFrase } from "@/compartido/estrategia/frase";
 
 export type FichaApi = components["schemas"]["FichaOut"];
 export type JornadaFicha = components["schemas"]["JornadaFichaOut"];
@@ -84,6 +85,16 @@ export type EvidenciaFormacion = {
   } | null;
 };
 
+export type Quitada = {
+  ticker: string;
+  /** Primera jornada formada sin ella; null si aún no ha llegado. */
+  jornada: number | null;
+  rentabilidad: number | null;
+  estrategia: number | null;
+  /** Puntos que te ha dado quitarla; solo si estaba en cartera. */
+  puntos: number | null;
+};
+
 export type RendimientoFicha = {
   estado: "disponible" | "sin_datos" | "privado";
   metodologia: string;
@@ -91,6 +102,10 @@ export type RendimientoFicha = {
   provisional_hasta: string | null;
   incompleta?: boolean;
   evidencia?: EvidenciaFormacion | null;
+  /** Precio medio de compra de cada empresa, en dólares de hoy. */
+  compras?: Record<string, number>;
+  /** Empresas que quitó quien lleva la estrategia (solo le llegan a esa persona). */
+  quitadas?: Quitada[];
   serie: PuntoSerie[];
   metricas: MetricasRendimiento | null;
 };
@@ -120,11 +135,7 @@ export type ParametroReglaFicha = {
   maximo?: number | null;
 };
 
-export type ReglaCatalogoFicha = {
-  clave: string;
-  titulo: string;
-  parametros: ParametroReglaFicha[];
-};
+export type ReglaCatalogoFicha = Omit<ReglaConFrase, "parametros"> & { parametros: ParametroReglaFicha[] };
 
 export type CatalogoFicha = {
   reglas: ReglaCatalogoFicha[];

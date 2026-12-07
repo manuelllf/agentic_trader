@@ -1,13 +1,38 @@
-import { View } from "react-native";
+import { Platform, View } from "react-native";
+import { SymbolView, type SFSymbol } from "expo-symbols";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useTema } from "@/compartido/tema/useTema";
 
-export type NombreIcono = "dosPasos" | "clave" | "avisos" | "idioma" | "descargar" | "borrar" | "metodo" | "aprender" | "legal";
+export type NombreIcono =
+  | "panel"
+  | "dosPasos"
+  | "clave"
+  | "avisos"
+  | "idioma"
+  | "descargar"
+  | "borrar"
+  | "metodo"
+  | "aprender"
+  | "legal";
 
-/** Dibujos de la maqueta (GLIFOS de app.html), trazo de 1.9 en una rejilla de 24. */
+const SF: Record<NombreIcono, SFSymbol> = {
+  panel: "square.grid.2x2",
+  dosPasos: "checkmark.shield",
+  clave: "key",
+  avisos: "bell",
+  idioma: "globe",
+  descargar: "arrow.down.to.line",
+  borrar: "trash",
+  metodo: "questionmark.circle",
+  aprender: "book",
+  legal: "doc.text",
+};
+
+/** Dibujos de la maqueta (`IC` en `vCuenta`), trazo de 1.9 en rejilla de 24 para Android y respaldo. */
 function Dibujo({ nombre, color }: { nombre: NombreIcono; color: string }) {
   const trazo = { fill: "none", stroke: color, strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   switch (nombre) {
+    case "panel": return <Path {...trazo} d="M4.5 5h6v8h-6zM13.5 5h6v4.5h-6zM13.5 12.5h6V19h-6zM4.5 16h6v3h-6z" />;
     case "dosPasos": return <Path {...trazo} d="M12 3.5 5.5 6v5.3c0 4 2.8 7.3 6.5 8.7 3.7-1.4 6.5-4.7 6.5-8.7V6z M9.2 12l2 2 3.7-3.8" />;
     case "clave": return <><Circle {...trazo} cx="8.5" cy="15.5" r="3.5" /><Path {...trazo} d="M11 13l7.5-7.5M15.5 8.5l2 2M13.5 10.5l1.5 1.5" /></>;
     case "avisos": return <Path {...trazo} d="M6.5 10a5.5 5.5 0 1 1 11 0c0 4.2 1.6 5.5 1.6 5.5H4.9S6.5 14.2 6.5 10Z M10.2 19a1.9 1.9 0 0 0 3.6 0" />;
@@ -20,7 +45,7 @@ function Dibujo({ nombre, color }: { nombre: NombreIcono; color: string }) {
   }
 }
 
-/** Baldosa tintada suave de 30 px (maqueta-aura-v2), con color semántico por bloque. */
+/** Baldosa tintada de 30 px (`.bal`), con SF Symbols en iOS y color semántico por bloque. */
 export function IconoCuenta({ nombre, peligro = false }: { nombre: NombreIcono; peligro?: boolean }) {
   const { color } = useTema();
   const [fondo, tinta] = peligro
@@ -30,11 +55,20 @@ export function IconoCuenta({ nombre, peligro = false }: { nombre: NombreIcono; 
       : nombre === "clave"
         ? [color.brassBg, color.brass]
         : [color.accentBg, color.accent];
+
+  const svg = (
+    <Svg width={17} height={17} viewBox="0 0 24 24">
+      <Dibujo nombre={nombre} color={tinta} />
+    </Svg>
+  );
+
   return (
-    <View style={{ width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: fondo }}>
-      <Svg width={17} height={17} viewBox="0 0 24 24">
-        <Dibujo nombre={nombre} color={tinta} />
-      </Svg>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: fondo }}>
+      {Platform.OS === "ios" ? (
+        <SymbolView name={SF[nombre]} size={17} tintColor={tinta} weight="medium" fallback={svg} />
+      ) : (
+        svg
+      )}
     </View>
   );
 }

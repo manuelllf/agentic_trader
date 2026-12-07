@@ -1,4 +1,4 @@
-import { porcentaje, signo } from "@vennett/liga-dominio";
+import { cifra, porcentajeSimple } from "@/compartido/estrategia/numeros";
 import type { EscudoIn } from "@/compartido/liga/estrategias";
 import type { EscudoValor } from "@/compartido/ui/escudoDatos";
 import type { Catalogo, ParametroRegla, ReglaCatalogo, ReglaElegida } from "./tipos";
@@ -53,20 +53,13 @@ export function extremos(p: ParametroRegla): { min: number; max: number } {
   return { min: Number(p.valores?.[0] ?? p.minimo ?? 0), max: Number(p.valores?.at(-1) ?? p.maximo ?? 100) };
 }
 
-/** Un porcentaje entero sin signo: «12 %», como en la cartera. */
-export function porcentajeSimple(valor: number, idioma: Idioma): string {
-  return porcentaje(valor, 0, idioma).replace(/^\+/, "");
-}
+// Viven en compartido porque la ficha también pinta «Frente al mercado».
+export { cifra, porcentajeSimple };
 
-export function cifra(valor: number, idioma: Idioma): string {
-  const decimales = Number.isInteger(valor) ? 0 : Number.isInteger(valor * 10) ? 1 : 2;
-  return signo(valor, decimales, idioma).replace(/^\+/, "");
-}
-
-/** El valor elegido en palabras cortas: «mín. 15 %», «máx. 25», «300–2.000 M$» o los sectores. */
+/** El valor elegido en palabras cortas: «mín. 15 %», «máx. 25», «6 empresas» o «Sí». */
 export function valorRegla(def: ReglaCatalogo, regla: ReglaElegida, sectores: Record<string, string>, t: Traducir, idioma: Idioma): string {
   const valor = (nombre: string) => regla.params[nombre] ?? def.parametros.find((p) => p.nombre === nombre)?.defecto;
-  if (regla.clave === "tamano") {
+  if (regla.clave === "tamano" || def.forma === "tamano") {
     const p = def.parametros.find((x) => x.nombre === "hasta");
     const desde = Number(valor("desde"));
     const hasta = Number(valor("hasta"));
@@ -76,14 +69,29 @@ export function valorRegla(def: ReglaCatalogo, regla: ReglaElegida, sectores: Re
     if (desde <= suelo) return t("builder_regla_maximo", { valor: `${cifra(hasta, idioma)} M$` });
     return t("builder_regla_rango", { desde: cifra(desde, idioma), hasta: cifra(hasta, idioma) });
   }
+  if (def.forma === "lista" || def.forma === "empresas" || Array.isArray(regla.params.empresas)) {
+    const n = Array.isArray(regla.params.empresas) ? regla.params.empresas.length : (def.empresas?.length ?? 0);
+    return t("app_crear_n_empresas_valor", { count: n });
+  }
+  if (def.forma === "sectores" || def.parametros[0]?.tipo === "sectores") {
+    const lista = Array.isArray(valor(def.parametros[0]?.nombre ?? "sectores"))
+      ? (valor(def.parametros[0]?.nombre ?? "sectores") as unknown[])
+      : [];
+    return t("app_crear_n_sectores_valor", { count: lista.length });
+  }
+  if (def.parametros.length === 0 || def.forma === "fija") {
+    return t("builder_yes");
+  }
+  const unidad = def.unidad ? ` ${def.unidad.trim()}` : (PORCENTAJES.has(regla.clave) ? " %" : "");
   const partes = def.parametros.map((p) => {
     const v = valor(p.nombre);
     if (Array.isArray(v)) return v.map((s) => sectores[String(s)] ?? String(s)).join(", ");
     if (typeof v !== "number") return v == null ? "" : String(v);
-    return cifra(v, idioma) + (PORCENTAJES.has(regla.clave) ? " %" : "");
+    return cifra(v, idioma) + unidad;
   }).filter(Boolean);
-  if (partes.length !== 1 || def.parametros[0]?.tipo === "sectores") return partes.join(" · ");
-  return t(MAXIMOS.has(regla.clave) ? "builder_regla_maximo" : "builder_regla_minimo", { valor: partes[0] ?? "" });
+  if (partes.length !== 1) return partes.join(", ");
+  const esTope = def.tope ?? MAXIMOS.has(regla.clave);
+  return t(esTope ? "builder_regla_maximo" : "builder_regla_minimo", { valor: partes[0] ?? "" });
 }
 
 /** Las reglas con lista de sectores llevan un valor largo: en la fila va debajo del título. */

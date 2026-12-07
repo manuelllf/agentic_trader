@@ -1,11 +1,11 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useTema } from "@/compartido/tema/useTema";
 
-/** Altura de la cápsula flotante de Android (maqueta: 68 px, la misma geometría que la de iOS). */
-export const ALTURA_BARRA_ANDROID = 68 + 10;
+/** Altura de la cápsula flotante de Android (maqueta: 68 dp). */
+export const ALTURA_BARRA_ANDROID = 68 + 14;
 
 type Ruta = { key: string; name: string };
 type Opciones = { title?: string; tabBarIcon?: (props: { focused: boolean; color: string; size: number }) => ReactNode };
@@ -17,36 +17,109 @@ type Props = {
 };
 
 /**
- * Barra de pestañas de Android (maqueta): cápsula flotante de 68 sobre el contenido, superficie tonal `nav`
- * con elevación M3 y la pestaña activa en una pastilla tonal que ocupa su celda. El contenedor no ocupa espacio.
+ * Barra de pestañas de Android (maqueta Material 3 Expressive): cápsula flotante de 68 dp
+ * con el botón «+» de Crear destacado en el centro (56×56, radio 19, color `btn`).
  */
 export function BarraAndroid({ state, descriptors, navigateToTab }: Props) {
-  const { color } = useTema();
+  const { color, esquema } = useTema();
   const zona = useSafeAreaInsets();
+  const [reducir, setReducir] = useState(false);
+
+  useEffect(() => {
+    let activo = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((v) => { if (activo) setReducir(v); }).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReducir);
+    return () => { activo = false; sub.remove(); };
+  }, []);
+
   return (
     <View pointerEvents="box-none" style={styles.contenedor}>
-      <View style={[styles.capsula, { backgroundColor: color.nav, bottom: Math.max(10, zona.bottom - 10) }]}>
+      <View style={[styles.capsula, { backgroundColor: color.nav, bottom: Math.max(14, zona.bottom) }]}>
         {state.routes.map((ruta, i) => {
           const activa = state.index === i;
           const opciones = descriptors[ruta.key]?.options ?? {};
+          const esCrear = ruta.name === "crear/index" || ruta.name === "crear";
+
+          if (esCrear) {
+            return (
+              <BotonCrear
+                key={ruta.key}
+                activa={activa}
+                etiqueta={opciones.title}
+                fondo={color.btn}
+                tinta={color.btnInk}
+                ripple={esquema === "oscuro" ? "rgba(3,17,15,0.22)" : "rgba(255,255,255,0.28)"}
+                reducir={reducir}
+                onPress={() => { if (!activa) navigateToTab(ruta.key); }}
+              />
+            );
+          }
+
           const tinta = activa ? color.ink : color.muted;
           return (
-            <Pressable
-              key={ruta.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: activa }}
-              accessibilityLabel={opciones.title}
-              onPress={() => { if (!activa) navigateToTab(ruta.key); }}
-              style={[styles.pestana, activa && { backgroundColor: color.pill }]}
-            >
-              {opciones.tabBarIcon?.({ focused: activa, color: tinta, size: 24 })}
-              <Text numberOfLines={1} style={[styles.etiqueta, { color: tinta, fontWeight: activa ? "600" : "500" }]}>
-                {opciones.title}
-              </Text>
-            </Pressable>
+            <View key={ruta.key} style={[styles.celda, activa && { backgroundColor: color.pill }]}>
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activa }}
+                accessibilityLabel={opciones.title}
+                android_ripple={{ color: color.accentBg, borderless: false }}
+                onPress={() => { if (!activa) navigateToTab(ruta.key); }}
+                style={styles.pestana}
+              >
+                {opciones.tabBarIcon?.({ focused: activa, color: tinta, size: 24 })}
+                <Text numberOfLines={1} style={[styles.etiqueta, { color: tinta, fontWeight: activa ? "600" : "500" }]}>
+                  {opciones.title}
+                </Text>
+              </Pressable>
+            </View>
           );
         })}
       </View>
+    </View>
+  );
+}
+
+type BotonCrearProps = {
+  activa: boolean;
+  etiqueta?: string;
+  fondo: string;
+  tinta: string;
+  ripple: string;
+  reducir: boolean;
+  onPress: () => void;
+};
+
+function BotonCrear({ activa, etiqueta, fondo, tinta, ripple, reducir, onPress }: BotonCrearProps) {
+  const [escala] = useState(() => new Animated.Value(1));
+
+  const animar = (destino: number) => {
+    if (reducir) return;
+    Animated.spring(escala, {
+      toValue: destino,
+      useNativeDriver: true,
+      speed: 28,
+      bounciness: 8,
+    }).start();
+  };
+
+  return (
+    <View style={styles.celdaMas}>
+      <Animated.View style={[styles.masMarco, { backgroundColor: fondo, transform: [{ scale: escala }] }]}>
+        <Pressable
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activa }}
+          accessibilityLabel={etiqueta}
+          android_ripple={{ color: ripple, borderless: false }}
+          onPressIn={() => animar(0.92)}
+          onPressOut={() => animar(1)}
+          onPress={onPress}
+          style={styles.masBoton}
+        >
+          <Svg width={28} height={28} viewBox="0 0 24 24">
+            <Path d="M12 5v14M5 12h14" stroke={tinta} strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          </Svg>
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }
@@ -61,7 +134,7 @@ const styles = StyleSheet.create({
     borderRadius: 34,
     flexDirection: "row",
     alignItems: "stretch",
-    padding: 6,
+    padding: 5,
     gap: 2,
     elevation: 4,
     shadowColor: "#000",
@@ -69,8 +142,12 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
-  pestana: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2, borderRadius: 28 },
+  celda: { flex: 1, borderRadius: 27, overflow: "hidden" },
+  pestana: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
   etiqueta: { fontSize: 12 },
+  celdaMas: { flex: 1, alignItems: "center", justifyContent: "center" },
+  masMarco: { width: 56, height: 56, borderRadius: 19, overflow: "hidden" },
+  masBoton: { flex: 1, alignItems: "center", justifyContent: "center" },
 });
 
 /** Iconos Material de las pestañas, dibujados en trazo como el resto de la app. */

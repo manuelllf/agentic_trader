@@ -1,5 +1,6 @@
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Text } from "react-native";
 import { useTranslations } from "use-intl";
 import { usePreferencia } from "@/compartido/preferencias/Preferencias";
 import { useTema } from "@/compartido/tema/useTema";
@@ -7,9 +8,8 @@ import { Boton } from "@/compartido/ui/Boton";
 import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
 import { Mensaje } from "@/compartido/ui/Mensaje";
 import { SIN_TOKEN, useActivarDispositivo } from "@/compartido/liga/avisos";
-import { useState } from "react";
 
-/** Alta de avisos (pantalla 13): se pregunta una vez, tras el primer apuntarse. Sin correo, solo este dispositivo. */
+/** Alta de avisos: hoja tras apuntarse por primera vez, con botón principal y neutro. */
 export function PantallaAltaAvisos() {
   const t = useTranslations();
   const router = useRouter();
@@ -37,10 +37,20 @@ export function PantallaAltaAvisos() {
 
   return (
     <PaginaDetalle hoja titulo={t("account_avisos_alta_titulo")}>
-      <Text style={{ color: color.ink2, fontSize: 15, lineHeight: 22 }}>{t("account_avisos_alta_texto")}</Text>
-      {error ? <Mensaje texto={error} /> : null}
-      <Boton pastilla texto={t("account_avisos_alta_activar")} onPress={permitir} deshabilitado={activar.isPending} />
-      <Boton secundario texto={t("account_avisos_alta_continuar")} onPress={cerrar} />
+      <View style={styles.bloque}>
+        <Text style={[styles.frase, { color: color.ink2 }]}>{t("account_avisos_alta_texto")}</Text>
+        <Mensaje texto={error} />
+        <View style={styles.botones}>
+          <Boton texto={t("account_avisos_alta_activar")} onPress={permitir} deshabilitado={activar.isPending} />
+          <Boton neutro texto={t("account_avisos_alta_continuar")} onPress={cerrar} />
+        </View>
+      </View>
     </PaginaDetalle>
   );
 }
+
+const styles = StyleSheet.create({
+  bloque: { gap: 14 },
+  frase: { fontSize: 17, lineHeight: 24, fontWeight: "500" },
+  botones: { gap: 10, marginTop: 4 },
+});

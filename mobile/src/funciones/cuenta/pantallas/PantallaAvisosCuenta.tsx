@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Switch, Text, TextInput, View } from "react-native";
+import { StyleSheet, Switch, Text, View } from "react-native";
 import { useTranslations } from "use-intl";
 import { useYo } from "@/compartido/liga/datos";
 import { useSesion } from "@/compartido/sesion/SesionProvider";
@@ -7,19 +7,19 @@ import { usePreferencia } from "@/compartido/preferencias/Preferencias";
 import { useTema } from "@/compartido/tema/useTema";
 import { useToast } from "@/compartido/toast/ProveedorToast";
 import { notificaciones } from "@/compartido/avisos/puerto";
-import { Fila } from "@/compartido/ui/Fila";
-import { Lista } from "@/compartido/ui/Lista";
-import { useCambiarResumen, useCorreoAvisos, useProbarAvisos, useResumenAvisos } from "../consultas/avisos";
+import { Boton } from "@/compartido/ui/Boton";
+import { Mensaje } from "@/compartido/ui/Mensaje";
 import { SIN_TOKEN, useActivarDispositivo, useQuitarDispositivo } from "@/compartido/liga/avisos";
-import { MarcoCuenta, Pie } from "./Marco";
+import { useCambiarResumen, useCorreoAvisos, useProbarAvisos, useResumenAvisos } from "../consultas/avisos";
+import { CampoCuenta, MarcoCuenta } from "./Marco";
 
 const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-/** Avisos (pantalla 44): push en este dispositivo, correo, el resumen del sábado y una prueba. */
+/** Avisos (R34): tres filas con interruptor sobre el fondo, campo de correo y botón de prueba. */
 export function PantallaAvisosCuenta() {
   const t = useTranslations();
   const aviso = useToast();
-  const { color, medidas } = useTema();
+  const { color } = useTema();
   const dentro = useSesion().estado === "dentro";
   const yo = useYo(dentro);
   const resumen = useResumenAvisos(dentro);
@@ -31,7 +31,6 @@ export function PantallaAvisosCuenta() {
   const [dispositivo, setDispositivo] = usePreferencia<"activo" | "apagado">("avisos.dispositivo", "apagado", ["activo", "apagado"]);
   const [error, setError] = useState<string | null>(null);
   const [direccion, setDireccion] = useState<string | null>(null);
-  const [resultado, setResultado] = useState<string | null>(null);
 
   const activo = dispositivo === "activo";
   const ocupado = activar.isPending || quitar.isPending;
@@ -42,7 +41,9 @@ export function PantallaAvisosCuenta() {
   // Si el sistema ya no deja avisar, el interruptor vuelve a apagado.
   useEffect(() => {
     if (!dentro || !activo) return;
-    void notificaciones().permiso().then((p) => { if (p !== "concedido") setDispositivo("apagado"); });
+    void notificaciones().permiso().then((p) => {
+      if (p !== "concedido") setDispositivo("apagado");
+    });
   }, [dentro, activo, setDispositivo]);
 
   const alternarDispositivo = async (encender: boolean) => {
@@ -69,13 +70,22 @@ export function PantallaAvisosCuenta() {
 
   const guardarDireccion = () => {
     const limpia = valorDireccion.trim();
-    if (limpia && !CORREO.test(limpia)) { setError(t("account_avisos_correo_invalido")); return; }
+    if (limpia && !CORREO.test(limpia)) {
+      setError(t("account_avisos_correo_invalido"));
+      return;
+    }
     if (limpia === correoGuardado) return;
     setError(null);
-    correo.mutate({ activo: correoActivo, correo: limpia || null }, {
-      onSuccess: () => { setDireccion(null); aviso.mostrar({ texto: t("account_avisos_guardado") }); },
-      onError: () => setError(t("account_avisos_error")),
-    });
+    correo.mutate(
+      { activo: correoActivo, correo: limpia || null },
+      {
+        onSuccess: () => {
+          setDireccion(null);
+          aviso.mostrar({ texto: t("account_avisos_guardado") });
+        },
+        onError: () => setError(t("account_avisos_error")),
+      },
+    );
   };
 
   const alternarResumen = (encender: boolean) => {
@@ -84,93 +94,99 @@ export function PantallaAvisosCuenta() {
   };
 
   const lanzarPrueba = () => {
-    setResultado(null);
+    setError(null);
     probar.mutate(undefined, {
-      onSuccess: (r) => setResultado(t("app_avisos_probar_ok", { ok: r.ok, total: r.dispositivos })),
+      onSuccess: (r) => aviso.mostrar({ texto: t("app_avisos_probar_ok", { ok: r.ok, total: r.dispositivos }) }),
       onError: () => setError(t("avisos_probar_error")),
     });
   };
 
-  const tinta = { color: color.muted, fontSize: 13, fontWeight: "600" as const, paddingHorizontal: 4 };
+  const filas = [
+    {
+      clave: "push",
+      titulo: t("account_avisos_push"),
+      desc: t("app_cuenta_avisos_push_desc"),
+      valor: activo,
+      deshabilitado: ocupado || !dentro,
+      alCambiar: (v: boolean) => void alternarDispositivo(v),
+    },
+    {
+      clave: "correo",
+      titulo: t("account_avisos_por_correo"),
+      desc: t("app_cuenta_avisos_correo_desc"),
+      valor: correoActivo,
+      deshabilitado: correo.isPending || !dentro,
+      alCambiar: alternarCorreo,
+    },
+    {
+      clave: "resumen",
+      titulo: t("account_avisos_resumen"),
+      desc: t("app_cuenta_avisos_resumen_desc"),
+      valor: resumen.data?.resumen_correo ?? true,
+      deshabilitado: cambiarResumen.isPending || !dentro || resumen.isPending,
+      alCambiar: alternarResumen,
+    },
+  ];
+
   return (
     <MarcoCuenta titulo={t("account_avisos")}>
-      <Text style={tinta}>{t("account_avisos_grupo_dispositivo")}</Text>
-      <Lista>
-        <Fila
-          titulo={t("account_avisos_push")}
-          final={
+      <View>
+        {filas.map((f, i) => (
+          <View
+            key={f.clave}
+            style={[styles.fila, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line }]}
+          >
+            <View style={styles.filaTexto}>
+              <Text style={[styles.filaTitulo, { color: color.ink }]}>{f.titulo}</Text>
+              <Text style={[styles.filaDesc, { color: color.muted }]}>{f.desc}</Text>
+            </View>
             <Switch
-              value={activo}
-              disabled={ocupado || !dentro}
-              onValueChange={(v) => void alternarDispositivo(v)}
-              trackColor={{ false: color.line, true: color.accent }}
-              accessibilityLabel={t("account_avisos_push")}
-            />
-          }
-        />
-        {activo ? (
-          <Fila
-            titulo={probar.isPending ? t("account_avisos_probando") : t("account_avisos_probar")}
-            tinta={color.accent}
-            alPulsar={probar.isPending || !dentro ? undefined : lanzarPrueba}
-          />
-        ) : null}
-      </Lista>
-      <Pie>{t("account_avisos_push_pie")}</Pie>
-
-      <Text style={tinta}>{t("account_avisos_grupo_correo")}</Text>
-      <Lista>
-        <Fila
-          titulo={t("account_avisos_por_correo")}
-          final={
-            <Switch
-              value={correoActivo}
-              disabled={correo.isPending || !dentro}
-              onValueChange={alternarCorreo}
-              trackColor={{ false: color.line, true: color.accent }}
-              accessibilityLabel={t("account_avisos_por_correo")}
-            />
-          }
-        />
-        {correoActivo ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, minHeight: 48 }}>
-            <Text style={{ color: color.ink, fontSize: medidas.controlFont }}>{t("account_avisos_enviar_a")}</Text>
-            <TextInput
-              value={valorDireccion}
-              onChangeText={(v) => { setDireccion(v); setError(null); }}
-              onEndEditing={guardarDireccion}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              placeholder={t("account_avisos_enviar_a_ayuda")}
-              placeholderTextColor={color.muted}
-              accessibilityLabel={t("account_avisos_enviar_a")}
-              style={{ flex: 1, textAlign: "right", color: color.ink, fontSize: medidas.controlFont, paddingVertical: 10 }}
+              value={f.valor}
+              disabled={f.deshabilitado}
+              onValueChange={f.alCambiar}
+              trackColor={{ false: color.line2, true: color.btn }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel={f.titulo}
             />
           </View>
-        ) : null}
-      </Lista>
-
-      <View style={{ marginTop: 28 }}>
-        <Lista>
-        <Fila
-          titulo={t("account_avisos_resumen")}
-          final={
-            <Switch
-              value={resumen.data?.resumen_correo ?? true}
-              disabled={cambiarResumen.isPending || !dentro || resumen.isPending}
-              onValueChange={alternarResumen}
-              trackColor={{ false: color.line, true: color.accent }}
-              accessibilityLabel={t("account_avisos_resumen")}
-            />
-          }
-        />
-      </Lista>
+        ))}
       </View>
-      <Pie>{t("account_avisos_resumen_pie")}</Pie>
 
-      {resultado ? <Pie>{resultado}</Pie> : null}
-      {error ? <Pie mal>{error}</Pie> : null}
+      <View style={styles.correoBloque}>
+        <Text style={[styles.etiqueta, { color: color.muted }]}>{t("account_avisos_enviar_a")}</Text>
+        <CampoCuenta
+          value={valorDireccion}
+          onChangeText={(v) => {
+            setDireccion(v);
+            setError(null);
+          }}
+          onEndEditing={guardarDireccion}
+          onSubmitEditing={guardarDireccion}
+          keyboardType="email-address"
+          textContentType="emailAddress"
+          returnKeyType="done"
+          placeholder={t("app_cuenta_avisos_correo_ph")}
+          accessibilityLabel={t("account_avisos_enviar_a")}
+        />
+      </View>
+
+      <Mensaje texto={error} />
+
+      <Boton
+        neutro
+        texto={probar.isPending ? t("account_avisos_probando") : t("account_avisos_probar")}
+        onPress={lanzarPrueba}
+        deshabilitado={probar.isPending || !dentro}
+      />
     </MarcoCuenta>
   );
 }
+
+const styles = StyleSheet.create({
+  fila: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 62, paddingVertical: 10 },
+  filaTexto: { flex: 1, minWidth: 0, gap: 2 },
+  filaTitulo: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  filaDesc: { fontSize: 15, lineHeight: 20 },
+  correoBloque: { gap: 6, marginTop: 2 },
+  etiqueta: { fontSize: 15, lineHeight: 20 },
+});

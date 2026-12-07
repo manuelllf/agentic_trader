@@ -1,505 +1,425 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState, type ComponentRef } from "react";
+import { BackHandler, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { isLiquidGlassAvailable } from "expo-glass-effect";
+import { Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { useLocale, useTranslations } from "use-intl";
-import { useAvisosSinLeer } from "@/compartido/liga/datos";
-import { useApuntar, useCrearEstrategia, useEditarEstrategia, useGuardarReceta, usePatchEstrategia, useVincularBorrador, type CambiosEstrategia } from "@/compartido/liga/estrategias";
 import { useTema } from "@/compartido/tema/useTema";
-import { usePreferencia } from "@/compartido/preferencias/Preferencias";
 import { useToast } from "@/compartido/toast/ProveedorToast";
-import { Boton } from "@/compartido/ui/Boton";
-import { hapticaError, hapticaExito } from "@/compartido/ui/haptica";
-import { BotonCabecera } from "@/compartido/ui/BotonCabecera";
-import { Campana } from "@/compartido/ui/Campana";
-import { PaginaNivel } from "@/compartido/ui/PaginaNivel";
-import Svg, { Circle, Path } from "react-native-svg";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
-import { ALTURA_BARRA_ANDROID } from "@/compartido/ui/BarraAndroid";
-import { Hoja } from "@/compartido/ui/Hoja";
-import { Segmento } from "@/compartido/ui/Segmento";
-import { PESO_PREGUNTA, cifra, escudoParaApi, type Idioma } from "../modelo/receta";
-import { contenidoDe, estadoDesde, estadoInicial, recetaDe, type Estado } from "../modelo/estado";
-import type { Catalogo, ContenidoBorrador, Mercado, PreviewSeleccion, Receta } from "../modelo/tipos";
-import { useGuardarBorrador, usePrevia } from "../consultas/crear";
-import { PasoIdea } from "../pasos/PasoIdea";
-import { PasoReglas } from "../pasos/PasoReglas";
-import { PasoCriterios } from "../pasos/PasoCriterios";
-import { PasoCartera } from "../pasos/PasoCartera";
-import { PasoRevisar } from "../pasos/PasoRevisar";
-import { CarteraViva } from "../pasos/CarteraViva";
-import { HojaAyudaPaso } from "../pasos/HojaAyudaPaso";
+import { BotonCabecera, colorIconoCabecera } from "@/compartido/ui/BotonCabecera";
+import { HaloAmbiental } from "@/compartido/ui/HaloAmbiental";
+import { CajaPalabras } from "../componentes/CajaPalabras";
+import { HojaAyudaEstudio } from "../componentes/HojaAyudaEstudio";
+import { usePropuesta } from "../componentes/usePropuesta";
+import { BarraInferior } from "../estudio/BarraInferior";
+import { BloqueBuscaEmpresa } from "../estudio/BloqueBuscaEmpresa";
+import { BloqueElige } from "../estudio/BloqueElige";
+import { FrenteMercado } from "@/compartido/estrategia/FrenteMercado";
+import { BloqueHoyEntran } from "../estudio/BloqueHoyEntran";
+import { FaseFirmar } from "../estudio/FaseFirmar";
+import { ManifiestoEditable } from "../estudio/ManifiestoEditable";
+import { MuroEmpresas } from "../estudio/MuroEmpresas";
+import { useEstadoEstudio } from "../estudio/useEstadoEstudio";
+import { HojaAnadir } from "../hojas/HojaAnadir";
+import { HojaCarteraViva } from "../hojas/HojaCarteraViva";
+import { HojaEmpresaEstudio } from "../hojas/HojaEmpresaEstudio";
+import { HojaMuroEmpresa } from "../hojas/HojaMuroEmpresa";
+import { HojaPalabras } from "../hojas/HojaPalabras";
+import { HojaPrioridad } from "../hojas/HojaPrioridad";
+import { HojaRegla } from "../hojas/HojaRegla";
+import { tinteEscudo } from "../modelo/cartera";
+import type { Estado } from "../modelo/estado";
+import type { EntradaEstudio } from "../modelo/puente";
+import { PESO_PREGUNTA, cifra, type Idioma } from "../modelo/receta";
+import type { Catalogo, ContenidoBorrador, EmpresaElegida, EmpresaMuro, Mercado } from "../modelo/tipos";
 
-const ETAPAS = ["builder_step_idea", "builder_step_rules", "builder_step_criteria", "builder_step_portfolio", "builder_step_review"] as const;
-const PREGUNTAS = ["builder_question_idea", "builder_question_rules", "builder_question_criteria", "builder_question_portfolio", "builder_question_review"] as const;
-const ULTIMO_PASO = ETAPAS.length - 1;
-const ESPERA_GUARDADO = 1200;
-const ESPERA_PREVIA = 400;
-const PILA_DESHACER = 20;
+const IOS = Platform.OS === "ios";
+const VIDRIO = IOS && isLiquidGlassAvailable();
 
-/** El editor de Crear (y de Editar): los cinco pasos, la cartera en vivo y el guardado del borrador. */
-export function Editor({ catalogo, mercado, inicial, edicion, alTerminar }: {
+type Props = {
   catalogo: Catalogo;
   mercado: Mercado | null;
   inicial: { revision: number; contenido: ContenidoBorrador } | null;
-  // Editar: la estrategia existente. No usa el borrador de Crear; guarda con «Guardar».
+  entrada?: EntradaEstudio | null;
   edicion?: { id: string; estado: Estado };
-  alTerminar?: () => void;
-}) {
-  const editando = edicion !== undefined;
+};
+
+/** Estudio a pantalla completa: muro de empresas, manifiesto editable, cartera y pantalla final. */
+export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) {
   const t = useTranslations();
   const idioma: Idioma = useLocale() === "en" ? "en" : "es";
-  const router = useRouter();
-  const aviso = useToast();
-  const cliente = useQueryClient();
   const { color } = useTema();
   const zona = useSafeAreaInsets();
-  const sinLeer = useAvisosSinLeer(true);
-  const [avisosPreguntados] = usePreferencia<"si" | "no">("avisos.preguntado", "no", ["si", "no"]);
+  const aviso = useToast();
+  const veloId = `est-velo-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
-  const [estado, setEstado] = useState<Estado>(() => {
-    if (edicion) return edicion.estado;
-    return inicial ? estadoDesde(catalogo, inicial.contenido) : estadoInicial(catalogo);
-  });
-  const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
-  const [errorNombre, setErrorNombre] = useState(false);
-  const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [verCartera, setVerCartera] = useState(false);
-  const [verAyuda, setVerAyuda] = useState(false);
+  const est = useEstadoEstudio({ catalogo, inicial, entrada, edicion });
+  const propMas = usePropuesta(catalogo, edicion?.id);
 
-  // Las mutaciones se crean aquí, al nivel del componente, para que el guardado y el alta compartan la misma caché.
-  const guardarBorrador = useGuardarBorrador();
-  const crearEstrategia = useCrearEstrategia();
-  const vincularBorrador = useVincularBorrador();
-  const guardarReceta = useGuardarReceta();
-  const patchEstrategia = usePatchEstrategia();
-  const editarEstrategia = useEditarEstrategia();
-  const apuntar = useApuntar();
-  // Lo que había al abrir Editar: solo se manda lo que cambió.
-  const original = useRef(edicion?.estado ?? null);
+  const [masTexto, setMasTexto] = useState("");
+  const [hojaPalabras, setHojaPalabras] = useState(false);
+  const [indiceRegla, setIndiceRegla] = useState<number | null>(null);
+  const [hojaAnadir, setHojaAnadir] = useState(false);
+  const [hojaPrioridad, setHojaPrioridad] = useState(false);
+  const [hojaViva, setHojaViva] = useState(false);
+  const [hojaAyuda, setHojaAyuda] = useState(false);
+  const [empresaActiva, setEmpresaActiva] = useState<EmpresaElegida | undefined>(undefined);
+  const [empresaMuro, setEmpresaMuro] = useState<EmpresaMuro | null>(null);
 
-  const revision = useRef(inicial?.revision ?? 0);
-  const ultimo = useRef(estado);
-  const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cola = useRef<Promise<void>>(Promise.resolve());
-  const pilaDeshacer = useRef<Estado[]>([]);
+  const elegidas = est.previa?.elegidas ?? [];
+  const cumplen = est.previa?.cumplen_reglas ?? (est.estado.reglas.length === 0 ? (mercado?.n ?? null) : null);
+  const tienePesos = catalogo.pesos.claves
+    .filter((k) => k !== PESO_PREGUNTA)
+    .some((k) => (est.estado.pesos[k] ?? 0) > 0);
+  const puedeContinuar = est.estado.reglas.length > 0 && elegidas.length > 0 && tienePesos;
+  const faltaDeclarar = est.estado.visibilidad === "publicada" && !est.estado.declara;
 
-  // El guardado va en serie: dos peticiones con la misma revisión se pisarían en el servidor.
-  const persistir = (e: Estado): Promise<void> => {
-    cola.current = cola.current.then(async () => {
-      try {
-        revision.current = await guardarBorrador.mutateAsync({ revision: revision.current, contenido: contenidoDe(e) });
-        setErrorGuardado(null);
-      } catch {
-        setErrorGuardado(t("builder_draft_save_error"));
-      }
-    });
-    return cola.current;
+  const abrirPalabras = () => {
+    if (!masTexto.trim()) return;
+    setHojaPalabras(true);
+    propMas.proponer(masTexto);
   };
 
-  // Al salir del editor, lo que quedó sin guardar se manda igualmente.
-  // Solo al desmontar: lo que quedó pendiente se manda con el último estado.
-  useEffect(() => () => {
-    if (temporizador.current) {
-      clearTimeout(temporizador.current);
-      void persistir(ultimo.current);
+  const sumarPropuesta = () => {
+    if (!propMas.propuesta) return;
+    est.registrarNombres(propMas.propuesta.nombres);
+    const nuevas = propMas.propuesta.items
+      .filter((i) => i.activa && !est.estado.reglas.some((r) => r.clave === i.clave))
+      .map((i) => ({ clave: i.clave, params: i.params }));
+    setHojaPalabras(false);
+    propMas.cancelar();
+    setMasTexto("");
+    if (nuevas.length === 0) {
+      aviso.mostrar({ texto: t("app_crear_ya_las_tenias") });
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const actualizar = (cambios: Partial<Estado>) => {
-    const siguiente = { ...ultimo.current, ...cambios };
-    ultimo.current = siguiente;
-    setEstado(siguiente);
-    setError(null);
-    // Editar no toca el borrador de Crear.
-    if (editando) return;
-    if (temporizador.current) clearTimeout(temporizador.current);
-    temporizador.current = setTimeout(() => {
-      temporizador.current = null;
-      void persistir(siguiente);
-    }, ESPERA_GUARDADO);
+    est.cambiarReglas(
+      [...est.estado.reglas, ...nuevas],
+      t("app_crear_reglas_anadidas", { count: nuevas.length }),
+    );
   };
 
-  // Cambiar reglas o excluidas se puede deshacer: el aviso que sale ofrece volver atrás.
-  const cambiarReglas = (reglas: Estado["reglas"], texto: string) => {
-    const previo = ultimo.current;
-    pilaDeshacer.current = [...pilaDeshacer.current.slice(-(PILA_DESHACER - 1)), previo];
-    actualizar({ reglas });
-    aviso.mostrar({
-      texto,
-      deshacer: () => {
-        const anterior = pilaDeshacer.current.pop();
-        if (anterior) actualizar({ reglas: anterior.reglas, excluidas: anterior.excluidas });
-      },
-    });
+  const alTocarMuro = (emp: EmpresaMuro) => {
+    if (emp.estado === "entra") {
+      const elegida = elegidas.find((e) => e.ticker === emp.ticker);
+      if (elegida) { setEmpresaActiva(elegida); return; }
+    }
+    setEmpresaMuro(emp);
   };
 
-  // La cartera se pide con una pausa: al escribir o mover un deslizador no sale una petición por cada paso.
-  const recetaActual = recetaDe(estado);
-  const clave = JSON.stringify({ ...recetaActual, idea: null });
-  const [claveDiferida, setClaveDiferida] = useState(clave);
+  const alPulsarIzquierda = () => {
+    if (est.fase === "firmar") {
+      est.setFase("texto");
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      return;
+    }
+    void est.cerrar();
+  };
+
+  // El atrás de Android hace lo mismo que el botón de la cabecera: sin esto se perdía lo montado.
   useEffect(() => {
-    const espera = setTimeout(() => setClaveDiferida(clave), ESPERA_PREVIA);
-    return () => clearTimeout(espera);
-  }, [clave]);
-  const recetaDiferida = useMemo(() => JSON.parse(claveDiferida) as Receta, [claveDiferida]);
-  const previa = usePrevia(recetaDiferida, true);
-  const datos: PreviewSeleccion | null = previa.data ?? null;
-  const elegidas = datos?.elegidas ?? [];
+    const atras = BackHandler.addEventListener("hardwareBackPress", () => {
+      alPulsarIzquierda();
+      return true;
+    });
+    return () => atras.remove();
+  });
 
-  const faltanReglas = estado.reglas.length === 0;
-  const puedeApuntarse = !faltanReglas && !(estado.visibilidad === "publicada" && !estado.declara);
-  const paso = Math.min(Math.max(estado.etapa, 0), ULTIMO_PASO);
+  const iconoColor = colorIconoCabecera(color);
+  const tituloCabecera = est.editando
+    ? t("builder_edit_title")
+    : est.fase === "firmar"
+      ? t("app_crear_nombre_visibilidad")
+      : t("builder_new_title");
+  const mostrarCerrar = est.fase === "texto" && est.editando;
+  const alturaCabecera = IOS && !VIDRIO ? 4 : zona.top + 60;
 
-  const irEtapa = (etapa: number) => actualizar({ etapa });
-
-  // Crea la estrategia, la vincula al borrador, guarda su receta, la publica si toca y la apunta.
-  async function apuntarse() {
-    setErrorNombre(false);
-    if (!estado.nombre.trim()) {
-      setErrorNombre(true);
-      irEtapa(ULTIMO_PASO);
-      return;
-    }
-    setOcupado(true);
-    setError(null);
-    try {
-      if (temporizador.current) { clearTimeout(temporizador.current); temporizador.current = null; }
-      await persistir(ultimo.current);
-      const actual = ultimo.current;
-      const receta = recetaDe(actual);
-      const creada = await crearEstrategia.mutateAsync({ nombre: actual.nombre.trim(), escudo: escudoParaApi(actual.escudo) });
-      await vincularBorrador.mutateAsync({ id: creada.id, revision: revision.current });
-      await guardarReceta.mutateAsync({
-        id: creada.id,
-        receta: {
-          idea: receta.idea,
-          reglas: receta.reglas,
-          excluidas: receta.excluidas,
-          pesos: receta.pesos,
-          n_empresas: receta.n_empresas,
-          reparto: receta.reparto,
-          max_por_sector: receta.max_por_sector,
-        },
-      });
-      const cambios = {
-        ...(actual.visibilidad === "publicada" ? { visibilidad: "publicada" as const } : {}),
-        ...(actual.visibilidad === "publicada" && actual.declara ? { declara_posiciones: actual.declara } : {}),
-        ...(actual.cadaDia1 !== "revisar" ? { cada_dia_1: actual.cadaDia1 } : {}),
-      };
-      if (Object.keys(cambios).length > 0) await patchEstrategia.mutateAsync({ id: creada.id, cambios });
-      await apuntar.mutateAsync(creada.id);
-
-      // El borrador ya es la estrategia: el editor vuelve a empezar de cero.
-      void cliente.invalidateQueries({ queryKey: ["liga", "borrador"] });
-      hapticaExito();
-      aviso.mostrar({ texto: t("app_crear_apuntada") });
-      pilaDeshacer.current = [];
-      ultimo.current = estadoInicial(catalogo);
-      setEstado(ultimo.current);
-      revision.current = 0;
-      alTerminar?.();
-      router.navigate("/(pestanas)/mias");
-      // Tras el primer apuntarse se pregunta una vez por los avisos (sin correo, solo este dispositivo).
-      if (avisosPreguntados !== "si") setTimeout(() => router.push("/(acceso)/avisos-alta"), 150);
-    } catch (e) {
-      hapticaError();
-      setError(e instanceof Error ? e.message : t("system_operation_failed"));
-    } finally {
-      setOcupado(false);
-    }
-  }
-
-  // Editar: solo lo cambiado va a la estrategia; la receta entera va a su receta. Sin borrador ni jornada nueva.
-  async function guardarEdicion() {
-    if (!edicion || !original.current) return;
-    const actual = ultimo.current;
-    const previo = original.current;
-    setErrorNombre(false);
-    if (!actual.nombre.trim()) {
-      setErrorNombre(true);
-      irEtapa(ULTIMO_PASO);
-      return;
-    }
-    setOcupado(true);
-    setError(null);
-    try {
-      const escudo = escudoParaApi(actual.escudo);
-      const cambios: CambiosEstrategia = {};
-      if (actual.nombre.trim() !== previo.nombre.trim()) cambios.nombre = actual.nombre.trim();
-      if (JSON.stringify(escudo) !== JSON.stringify(escudoParaApi(previo.escudo))) {
-        Object.assign(cambios, { forma: escudo.forma, dibujo: escudo.dibujo, color1: escudo.color1, color2: escudo.color2, iniciales: escudo.iniciales });
-      }
-      if (actual.visibilidad !== previo.visibilidad) cambios.visibilidad = actual.visibilidad;
-      if (Object.keys(cambios).length > 0) await editarEstrategia.mutateAsync({ id: edicion.id, cambios });
-
-      // Declaración y «Cada día 1» tienen su propia petición, como en la web.
-      const patch: Partial<{ declara_posiciones: "si" | "no"; cada_dia_1: "revisar" | "mantener" }> = {};
-      if (actual.visibilidad === "publicada" && actual.declara && actual.declara !== previo.declara) patch.declara_posiciones = actual.declara;
-      if (actual.cadaDia1 !== previo.cadaDia1) patch.cada_dia_1 = actual.cadaDia1;
-      if (Object.keys(patch).length > 0) await patchEstrategia.mutateAsync({ id: edicion.id, cambios: patch });
-
-      const receta = recetaDe(actual);
-      await guardarReceta.mutateAsync({
-        id: edicion.id,
-        receta: {
-          idea: receta.idea,
-          reglas: receta.reglas,
-          excluidas: receta.excluidas,
-          pesos: receta.pesos,
-          n_empresas: receta.n_empresas,
-          reparto: receta.reparto,
-          max_por_sector: receta.max_por_sector,
-        },
-      });
-      void cliente.invalidateQueries({ queryKey: ["liga", "ficha", edicion.id] });
-      hapticaExito();
-      aviso.mostrar({ texto: t("app_editar_guardado") });
-      router.back();
-    } catch (e) {
-      hapticaError();
-      setError(e instanceof Error ? e.message : t("system_operation_failed"));
-    } finally {
-      setOcupado(false);
-    }
-  }
-
-  const colorTexto = color;
   return (
-    <View style={[styles.raiz, { backgroundColor: colorTexto.bg }]}>
-      <PaginaNivel
-        titulo={t(editando ? "builder_edit_title" : "builder_new_title")}
-        izquierda={editando ? (
-          <BotonCabecera etiqueta={t("app_volver")} alPulsar={() => router.back()}>
-            <Svg width={22} height={22} viewBox="0 0 24 24">
-              <Path d="M15 5l-7 7 7 7" fill="none" stroke={colorTexto.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-            </Svg>
-          </BotonCabecera>
-        ) : undefined}
-        extraAbajo={editando ? 0 : 76}
-        derecha={<Campana sinLeer={sinLeer.data ?? 0} alPulsar={() => router.push("/avisos")} />}
-      >
-        <Segmento
-          opciones={ETAPAS.map((clave, i) => ({ valor: String(i), texto: t(clave) }))}
-          valor={String(paso)}
-          alElegir={(v) => irEtapa(Number(v))}
-          compacto
-        />
+    <View style={[styles.raiz, { backgroundColor: color.bg }]}>
+      {IOS ? (
+        <>
+          <Stack.Header
+            transparent={VIDRIO}
+            style={
+              VIDRIO
+                ? { color: color.accent, shadowColor: "transparent" }
+                : { color: color.accent, backgroundColor: color.bg, shadowColor: "transparent" }
+            }
+          />
+          <Stack.Title style={{ color: color.ink }}>{tituloCabecera}</Stack.Title>
+          <Stack.Toolbar placement="left">
+            <Stack.Toolbar.Button
+              icon={mostrarCerrar ? "xmark" : "chevron.left"}
+              tintColor={color.ink}
+              disabled={est.ocupado}
+              accessibilityLabel={t("app_volver")}
+              onPress={alPulsarIzquierda}
+            />
+          </Stack.Toolbar>
+          <Stack.Toolbar placement="right">
+            <Stack.Toolbar.Button
+              icon="info.circle"
+              tintColor={color.ink}
+              accessibilityLabel={t("builder_ayuda_paso_aria")}
+              onPress={() => setHojaAyuda(true)}
+            />
+          </Stack.Toolbar>
+        </>
+      ) : null}
+      <HaloAmbiental
+        colorHex={est.fase === "firmar" ? tinteEscudo(est.estado.escudo) : undefined}
+        intenso={est.fase === "firmar"}
+      />
 
-        <View style={styles.pasoCab}>
-          <Text accessibilityRole="header" style={{ color: colorTexto.ink, fontSize: 22, fontWeight: "700", letterSpacing: -0.3, flex: 1 }}>
-            {t(PREGUNTAS[paso] ?? PREGUNTAS[0])}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("builder_ayuda_paso_aria")}
-            onPress={() => setVerAyuda(true)}
-            hitSlop={8}
-            style={({ pressed }) => [styles.ayudaBtn, pressed && { opacity: 0.6 }]}
+      {est.fase === "texto" ? (
+        <View style={styles.cuerpoFlex}>
+          <View style={[styles.fijo, { paddingTop: alturaCabecera + 4, backgroundColor: color.bg }]}>
+            <HaloAmbiental />
+            <View style={styles.cifraFila}>
+              <Text style={[styles.cifraGrande, { color: color.ink }]}>
+                {cumplen !== null ? cifra(cumplen, idioma) : "0"}
+              </Text>
+              <Text style={[styles.cifraTexto, { color: color.muted }]}>
+                {est.estado.reglas.length > 0
+                  ? t("app_crear_cumplen_estudio", { count: cumplen ?? 0 })
+                  : t("app_crear_en_mercado")}
+              </Text>
+            </View>
+            <MuroEmpresas conocidas={est.previa?.conocidas} elegidas={elegidas} alTocar={alTocarMuro} />
+            <View pointerEvents="none" style={styles.veloFijo}>
+              <Svg width="100%" height="100%">
+                <Defs>
+                  <LinearGradient id={veloId} x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={color.bg} stopOpacity={1} />
+                    <Stop offset="1" stopColor={color.bg} stopOpacity={0} />
+                  </LinearGradient>
+                </Defs>
+                <Rect x={0} y={0} width="100%" height="100%" fill={`url(#${veloId})`} />
+              </Svg>
+            </View>
+          </View>
+
+          <ScrollView
+            ref={scrollRef}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[styles.scrollTexto, { paddingBottom: zona.bottom + 110 }]}
           >
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colorTexto.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <Circle cx={12} cy={12} r={9.5} />
-              <Path d="M12 11v5" />
-              <Circle cx={12} cy={8} r={0.6} fill={colorTexto.accent} />
-            </Svg>
-          </Pressable>
-        </View>
+            <ManifiestoEditable
+              reglas={est.estado.reglas}
+              catalogo={catalogo}
+              nombres={est.nombres}
+              alTocarRegla={setIndiceRegla}
+              alAnadirRegla={() => setHojaAnadir(true)}
+            />
 
-        {paso === 0 && (
-          <PasoIdea
-            idea={estado.idea}
-            alCambiar={(idea) => actualizar({ idea })}
-            catalogo={catalogo}
-            mercado={mercado}
-            reglas={estado.reglas}
-            estrategiaId={edicion?.id}
-            alUsarPropuesta={(reglas) => actualizar({ reglas, etapa: 1 })}
-            alEmpezarCon={(estilo) => actualizar({
-              reglas: estilo.reglas,
-              pesos: { ...estado.pesos, ...estilo.pesos, [PESO_PREGUNTA]: 0 },
-              n_empresas: estilo.n_empresas,
-              reparto: estilo.reparto,
-              max_por_sector: estilo.max_por_sector,
-              etapa: 1,
-            })}
-            alEmpezarDeCero={() => actualizar({ reglas: [], etapa: 1 })}
-          />
-        )}
-        {paso === 1 && (
-          <PasoReglas
-            catalogo={catalogo}
-            mercado={mercado}
-            reglas={estado.reglas}
-            previa={datos}
-            alCambiarReglas={cambiarReglas}
-          />
-        )}
-        {paso === 2 && <PasoCriterios catalogo={catalogo} pesos={estado.pesos} alCambiar={(pesos) => actualizar({ pesos })} />}
-        {paso === 3 && (
-          <PasoCartera
-            previa={datos}
-            cargando={previa.isFetching}
-            receta={recetaActual}
-            excluidas={estado.excluidas}
-            alExcluir={(ticker) => {
-              const nuevas = [...new Set([...estado.excluidas, ticker])];
-              pilaDeshacer.current = [...pilaDeshacer.current.slice(-(PILA_DESHACER - 1)), ultimo.current];
-              actualizar({ excluidas: nuevas });
-              aviso.mostrar({
-                texto: t("app_crear_empresa_quitada", { ticker }),
-                deshacer: () => {
-                  const anterior = pilaDeshacer.current.pop();
-                  if (anterior) actualizar({ reglas: anterior.reglas, excluidas: anterior.excluidas });
-                },
-              });
-            }}
-            alRecuperar={(ticker) => actualizar({ excluidas: estado.excluidas.filter((x) => x !== ticker) })}
-            cadaDia1={estado.cadaDia1}
-            alCambiarCadaDia1={(cadaDia1) => actualizar({ cadaDia1 })}
-            opcionesN={catalogo.n_empresas}
-            opcionesReparto={catalogo.repartos}
-            nEmpresas={estado.n_empresas}
-            reparto={estado.reparto}
-            maxPorSector={estado.max_por_sector}
-            alCambiarConfig={(cambios) => actualizar(cambios)}
-            irReglas={() => irEtapa(1)}
-            sectores={catalogo.sectores}
-          />
-        )}
-        {paso === 4 && (
-          <PasoRevisar
-            nombre={estado.nombre}
-            alCambiarNombre={(nombre) => { actualizar({ nombre }); if (nombre.trim()) setErrorNombre(false); }}
-            errorNombre={errorNombre}
-            escudo={estado.escudo}
-            alCambiarEscudo={(escudo) => actualizar({ escudo })}
-            visibilidad={estado.visibilidad}
-            alCambiarVisibilidad={(visibilidad) => actualizar({ visibilidad, ...(visibilidad === "privada" ? { declara: null } : {}) })}
-            declara={estado.declara}
-            alCambiarDeclara={(declara) => actualizar({ declara })}
-            previa={datos}
-            faltanReglas={faltanReglas}
-            catalogo={catalogo}
-            reglas={estado.reglas}
-          />
-        )}
+            <BloqueElige
+              catalogo={catalogo}
+              reglas={est.estado.reglas}
+              nEmpresas={est.estado.n_empresas}
+              reparto={est.estado.reparto}
+              maxPorSector={est.estado.max_por_sector}
+              cadaDia1={est.estado.cadaDia1}
+              pesos={est.estado.pesos}
+              alCambiar={est.actualizar}
+              alAjustarPrioridad={() => setHojaPrioridad(true)}
+            />
 
-        {errorGuardado && <Text accessibilityRole="alert" style={{ color: colorTexto.bad, fontSize: 14 }}>{errorGuardado}</Text>}
-        {error && <Text accessibilityRole="alert" style={{ color: colorTexto.bad, fontSize: 14 }}>{error}</Text>}
-      </PaginaNivel>
-
-      {/* Cápsula de Crear: GlassView nativo sin overflow:hidden en iOS; tonal M3 sólido en Android. */}
-      {VIDRIO ? (
-        <GlassView style={[styles.dock, { bottom: zona.bottom + 8 }]} glassEffectStyle="regular">
-          <Pressable accessibilityRole="button" accessibilityLabel={t("builder_live_title")} onPress={() => setVerCartera(true)} style={styles.carteraBoton}>
-            <Text style={{ color: colorTexto.muted, fontSize: 12 }}>{t("builder_live_title")}</Text>
-            <Text style={{ color: colorTexto.ink, fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-              {datos ? (
-                <>
-                  {t("app_crear_n_empresas", { n: elegidas.length })}{" "}
-                  <Text style={{ color: colorTexto.muted, fontWeight: "400" }}>
-                    {t("builder_dock_de", { total: datos.cumplen_reglas === null ? "–" : cifra(datos.cumplen_reglas, idioma) })}
-                  </Text>
-                </>
-              ) : "-"}
-            </Text>
-          </Pressable>
-          {paso > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("builder_previous_step", { step: t(ETAPAS[paso - 1] ?? ETAPAS[0]) })}
-              onPress={() => irEtapa(paso - 1)}
-              style={[styles.atras, { backgroundColor: "rgba(127,127,127,0.18)" }]}
-            >
-              <Text style={{ color: colorTexto.ink, fontSize: 22, lineHeight: 24 }}>‹</Text>
-            </Pressable>
-          ) : null}
-          <View style={styles.continuar}>
-            {paso < ULTIMO_PASO ? (
-              <Boton pastilla texto={t("builder_live_continue")} onPress={() => irEtapa(paso + 1)} />
-            ) : (
-              <Boton
-                pastilla
-                texto={ocupado ? t("builder_saving") : t(editando ? "app_editar_guardar" : "builder_save_signup")}
-                onPress={() => void (editando ? guardarEdicion() : apuntarse())}
-                deshabilitado={ocupado || !puedeApuntarse}
+            <View style={{ marginTop: 18 }}>
+              <CajaPalabras
+                valor={masTexto}
+                alCambiar={setMasTexto}
+                placeholder={t("app_crear_anadir_placeholder")}
+                textoBoton={t("app_crear_anadir")}
+                alEnviar={abrirPalabras}
+                quedan={propMas.quedan}
+                enEstrategia={est.editando}
+                compacta
               />
-            )}
-          </View>
-        </GlassView>
+            </View>
+
+            <View style={{ opacity: est.cargandoPrevia ? 0.65 : 1 }}>
+              <BloqueHoyEntran
+                previa={est.previa}
+                nEmpresas={est.estado.n_empresas}
+                sectores={catalogo.sectores}
+                excluidas={est.estado.excluidas}
+                nombres={est.nombres}
+                alAbrirEmpresa={setEmpresaActiva}
+                alExcluir={est.excluirEmpresa}
+                alRecuperar={est.recuperarEmpresa}
+              />
+
+              {elegidas.length > 0 ? (
+                <FrenteMercado perfil={est.previa?.perfil} sectores={catalogo.sectores} />
+              ) : null}
+            </View>
+
+            <BloqueBuscaEmpresa receta={est.recetaActual} elegidas={elegidas} />
+
+            {est.errorGuardado ? <Text accessibilityRole="alert" style={[styles.err, { color: color.bad }]}>{est.errorGuardado}</Text> : null}
+            {est.error ? <Text accessibilityRole="alert" style={[styles.err, { color: color.bad }]}>{est.error}</Text> : null}
+          </ScrollView>
+        </View>
       ) : (
-        <View
-          style={[
-            styles.dock,
-            {
-              bottom: Platform.OS === "android" && !editando ? Math.max(10, zona.bottom - 10) + ALTURA_BARRA_ANDROID - 2 : zona.bottom + 8,
-              backgroundColor: colorTexto.surface2,
-              elevation: Platform.OS === "android" ? 4 : 0,
-            },
-          ]}
+        <ScrollView
+          ref={scrollRef}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.scrollFirmar, { paddingTop: alturaCabecera + 8, paddingBottom: zona.bottom + 110 }]}
         >
-          <Pressable accessibilityRole="button" accessibilityLabel={t("builder_live_title")} onPress={() => setVerCartera(true)} style={styles.carteraBoton}>
-            <Text style={{ color: colorTexto.muted, fontSize: 12 }}>{t("builder_live_title")}</Text>
-            <Text style={{ color: colorTexto.ink, fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-              {datos ? (
-                <>
-                  {t("app_crear_n_empresas", { n: elegidas.length })}{" "}
-                  <Text style={{ color: colorTexto.muted, fontWeight: "400" }}>
-                    {t("builder_dock_de", { total: datos.cumplen_reglas === null ? "–" : cifra(datos.cumplen_reglas, idioma) })}
-                  </Text>
-                </>
-              ) : "-"}
-            </Text>
-          </Pressable>
-          {paso > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("builder_previous_step", { step: t(ETAPAS[paso - 1] ?? ETAPAS[0]) })}
-              onPress={() => irEtapa(paso - 1)}
-              style={[styles.atras, { backgroundColor: colorTexto.raised }]}
-            >
-              <Text style={{ color: colorTexto.ink, fontSize: 22, lineHeight: 24 }}>‹</Text>
-            </Pressable>
-          ) : null}
-          <View style={styles.continuar}>
-            {paso < ULTIMO_PASO ? (
-              <Boton pastilla texto={t("builder_live_continue")} onPress={() => irEtapa(paso + 1)} />
-            ) : (
-              <Boton
-                pastilla
-                texto={ocupado ? t("builder_saving") : t(editando ? "app_editar_guardar" : "builder_save_signup")}
-                onPress={() => void (editando ? guardarEdicion() : apuntarse())}
-                deshabilitado={ocupado || !puedeApuntarse}
-              />
-            )}
-          </View>
-        </View>
+          <FaseFirmar
+            estado={est.estado}
+            catalogo={catalogo}
+            previa={est.previa}
+            nombres={est.nombres}
+            errorNombre={est.errorNombre}
+            alCambiar={est.actualizar}
+            alLimpiarErrorNombre={() => est.setErrorNombre(false)}
+          />
+          {est.errorGuardado ? <Text accessibilityRole="alert" style={[styles.err, { color: color.bad }]}>{est.errorGuardado}</Text> : null}
+          {est.error ? <Text accessibilityRole="alert" style={[styles.err, { color: color.bad }]}>{est.error}</Text> : null}
+        </ScrollView>
       )}
 
-      <Hoja visible={verCartera} titulo={t("builder_live_title")} onCerrar={() => setVerCartera(false)}>
-        <CarteraViva previa={datos} sectores={catalogo.sectores} nEmpresas={estado.n_empresas} />
-      </Hoja>
-      <HojaAyudaPaso paso={paso} visible={verAyuda} onCerrar={() => setVerAyuda(false)} />
+      {/* Cabecera flotante en Android (en iOS es la UINavigationBar nativa de Stack). */}
+      {!IOS ? (
+        <View pointerEvents="box-none" style={[styles.cab, { height: alturaCabecera, paddingTop: zona.top + 8 }]}>
+          <View style={styles.cabFila} pointerEvents="box-none">
+            <BotonCabecera etiqueta={t("app_volver")} alPulsar={alPulsarIzquierda} deshabilitado={est.ocupado}>
+              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={iconoColor} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                {mostrarCerrar ? (
+                  <Path d="M6 6l12 12M18 6 6 18" />
+                ) : (
+                  <Path d="M19 12H5M11 6l-6 6 6 6" />
+                )}
+              </Svg>
+            </BotonCabecera>
+            <View pointerEvents="none" style={styles.cabCentro}>
+              <Text accessibilityRole="header" numberOfLines={1} style={[styles.cabTitulo, { color: color.ink }]}>
+                {tituloCabecera}
+              </Text>
+            </View>
+            <BotonCabecera etiqueta={t("builder_ayuda_paso_aria")} alPulsar={() => setHojaAyuda(true)}>
+              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={iconoColor} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                <Circle cx={12} cy={12} r={9.5} />
+                <Path d="M12 11v5" />
+                <Circle cx={12} cy={8} r={0.6} fill={iconoColor} />
+              </Svg>
+            </BotonCabecera>
+          </View>
+        </View>
+      ) : null}
+
+      <BarraInferior
+        entran={elegidas.length}
+        cumplen={cumplen}
+        textoBoton={
+          est.fase === "texto"
+            ? t(puedeContinuar ? "app_crear_continuar" : "app_crear_anade_una_regla")
+            : est.ocupado
+              ? t("builder_saving")
+              : t(est.editando ? "app_crear_guardar" : "app_crear_apuntarla")
+        }
+        deshabilitado={
+          est.fase === "texto"
+            ? !puedeContinuar
+            : est.ocupado || faltaDeclarar
+        }
+        alAbrirCartera={() => setHojaViva(true)}
+        alPulsarBoton={() => {
+          if (est.fase === "texto") {
+            est.setFase("firmar");
+            scrollRef.current?.scrollTo({ y: 0, animated: false });
+          } else {
+            void (est.editando ? est.guardarEdicion() : est.apuntarse());
+          }
+        }}
+      />
+
+      <HojaRegla
+        catalogo={catalogo}
+        mercado={mercado}
+        previa={est.previa}
+        reglas={est.estado.reglas}
+        indice={indiceRegla}
+        nombres={est.nombres}
+        alCerrar={() => setIndiceRegla(null)}
+        alCambiarReglas={est.cambiarReglas}
+      />
+      <HojaAnadir
+        visible={hojaAnadir}
+        catalogo={catalogo}
+        mercado={mercado}
+        reglas={est.estado.reglas}
+        alCerrar={() => setHojaAnadir(false)}
+        alAnadir={(reglaDef, idxNuevo) => {
+          setHojaAnadir(false);
+          const tieneAjuste = reglaDef.parametros.length > 0 || reglaDef.forma === "lista" || reglaDef.forma === "empresas";
+          if (tieneAjuste) setTimeout(() => setIndiceRegla(idxNuevo), 50);
+        }}
+        alCambiarReglas={est.cambiarReglas}
+      />
+      <HojaPrioridad
+        visible={hojaPrioridad}
+        catalogo={catalogo}
+        pesos={est.estado.pesos}
+        alCambiar={(pesos) => est.actualizar({ pesos })}
+        alCerrar={() => setHojaPrioridad(false)}
+      />
+      <HojaCarteraViva
+        visible={hojaViva}
+        previa={est.previa}
+        sectores={catalogo.sectores}
+        nEmpresas={est.estado.n_empresas}
+        alAbrirEmpresa={setEmpresaActiva}
+        alCerrar={() => setHojaViva(false)}
+      />
+      <HojaEmpresaEstudio
+        empresa={empresaActiva}
+        sectores={catalogo.sectores}
+        alCambiar={est.excluirEmpresa}
+        alCerrar={() => setEmpresaActiva(undefined)}
+      />
+      <HojaMuroEmpresa
+        empresa={empresaMuro}
+        receta={est.recetaActual}
+        excluida={empresaMuro ? est.estado.excluidas.includes(empresaMuro.ticker) : false}
+        alRecuperar={est.recuperarEmpresa}
+        alCerrar={() => setEmpresaMuro(null)}
+      />
+      <HojaPalabras
+        visible={hojaPalabras}
+        frase={masTexto}
+        catalogo={catalogo}
+        pensando={propMas.pensando}
+        propuesta={propMas.propuesta}
+        error={propMas.error}
+        alAlternar={propMas.alternar}
+        alSumar={sumarPropuesta}
+        alCerrar={() => {
+          setHojaPalabras(false);
+          propMas.cancelar();
+        }}
+      />
+      <HojaAyudaEstudio visible={hojaAyuda} alCerrar={() => setHojaAyuda(false)} />
     </View>
   );
 }
 
-const VIDRIO = Platform.OS === "ios" && isLiquidGlassAvailable();
-
 const styles = StyleSheet.create({
   raiz: { flex: 1 },
-  pasoCab: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  ayudaBtn: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  pagina: { padding: 20, paddingBottom: 24, gap: 14 },
-  boton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  dock: {
-    position: "absolute", left: 14, right: 14, flexDirection: "row", alignItems: "center", gap: 10,
-    paddingVertical: 6, paddingRight: 6, paddingLeft: 18, borderRadius: 30,
-  },
-  carteraBoton: { minWidth: 92, minHeight: 44, justifyContent: "center" },
-  atras: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  continuar: { flex: 1, maxWidth: 190, marginLeft: "auto" },
+  cuerpoFlex: { flex: 1 },
+  cab: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 20 },
+  cabFila: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14 },
+  cabCentro: { position: "absolute", left: 76, right: 76, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
+  cabTitulo: { fontSize: 17, fontWeight: "600" },
+  fijo: { paddingHorizontal: 16, paddingBottom: 6, zIndex: 6, position: "relative" },
+  veloFijo: { position: "absolute", left: 0, right: 0, bottom: -18, height: 18 },
+  cifraFila: { flexDirection: "row", alignItems: "baseline", gap: 9 },
+  cifraGrande: { fontSize: 40, lineHeight: 42, fontWeight: "700", letterSpacing: -1.2, fontVariant: ["tabular-nums"] },
+  cifraTexto: { fontSize: 15 },
+  scrollTexto: { paddingHorizontal: 16, paddingTop: 18 },
+  scrollFirmar: { paddingHorizontal: 16 },
+  err: { fontSize: 15, marginTop: 14 },
 });

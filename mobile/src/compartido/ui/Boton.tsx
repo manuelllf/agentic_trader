@@ -1,52 +1,99 @@
-import { Platform, Pressable, StyleSheet, Text } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTema } from "@/compartido/tema/useTema";
 
-type Props = {
+export type PropsBoton = {
   texto: string;
   onPress: () => void;
   deshabilitado?: boolean;
-  /** Botón en pastilla (maqueta `.cr-boton`, esquinas de 24), para la cápsula de Crear. */
+  /** Botón en pastilla (compatibilidad con llamadas previas; ahora todos son pastilla de radio 25/20). */
   pastilla?: boolean;
-  /** Botón secundario de las maquetas: superficie como una celda, texto en acento (o en rojo si es `peligro`). */
+  /** Botón secundario (maqueta `.btn.s`): fondo `accentBg`, tinta `accent` (o rojo sin fondo si es `peligro`). */
   secundario?: boolean;
-  /** Con `secundario`, la acción destructiva en rojo (salir, borrar). */
+  /** Acción destructiva en rojo sin fondo (maqueta `.btn.p`). */
   peligro?: boolean;
+  /** Botón neutro (maqueta `.btn.n`): fondo `surface2`, tinta `ink`. */
+  neutro?: boolean;
+  /** Botón compacto (maqueta `.btn.c`): 40 de alto, ancho al contenido y texto de 15. */
+  compacto?: boolean;
 };
 
-/** Botón principal. Área táctil mínima de 44 px, como pide la guía de Apple y de Google. */
-export function Boton({ texto, onPress, deshabilitado = false, pastilla = false, secundario = false, peligro = false }: Props) {
-  const { color, medidas } = useTema();
-  if (secundario) {
-    return (
+const ANDROID = Platform.OS === "android";
+
+/** Botón de acción (`.btn` de la maqueta): 50 de alto, radio 25, variantes principal, secundario, neutro y peligro. */
+export function Boton({
+  texto,
+  onPress,
+  deshabilitado = false,
+  secundario = false,
+  peligro = false,
+  neutro = false,
+  compacto = false,
+}: PropsBoton) {
+  const { color, esquema } = useTema();
+  const alto = compacto ? 40 : 50;
+  const radio = compacto ? 20 : 25;
+
+  let fondo: string;
+  let tinta: string;
+  if (deshabilitado) {
+    fondo = peligro ? "transparent" : color.surface2;
+    tinta = color.muted;
+  } else if (peligro) {
+    fondo = "transparent";
+    tinta = color.bad;
+  } else if (neutro) {
+    fondo = color.surface2;
+    tinta = color.ink;
+  } else if (secundario) {
+    fondo = color.accentBg;
+    tinta = color.accent;
+  } else {
+    fondo = color.btn;
+    tinta = color.btnInk;
+  }
+
+  const ripple =
+    !deshabilitado && ANDROID
+      ? {
+          color:
+            !peligro && !neutro && !secundario
+              ? esquema === "oscuro"
+                ? "rgba(3,17,15,0.22)"
+                : "rgba(255,255,255,0.28)"
+              : color.accentBg,
+          borderless: false,
+        }
+      : undefined;
+
+  return (
+    <View style={[styles.marco, !compacto && styles.anchoCompleto, { borderRadius: radio, backgroundColor: fondo }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: deshabilitado }}
         disabled={deshabilitado}
         onPress={onPress}
-        style={({ pressed }) => [styles.base, styles.secundario, { backgroundColor: pressed ? color.surface2 : color.surface, opacity: deshabilitado ? 0.4 : 1 }]}
+        android_ripple={ripple}
+        style={({ pressed }) => [
+          styles.base,
+          { minHeight: alto, paddingHorizontal: compacto ? 16 : 20 },
+          !ANDROID && pressed && !deshabilitado && styles.pulsadoIos,
+        ]}
       >
-        <Text style={{ color: peligro ? color.bad : color.accent, fontSize: 17 }}>{texto}</Text>
+        <Text
+          numberOfLines={1}
+          style={[styles.texto, { color: tinta, fontSize: compacto ? 15 : 17 }]}
+        >
+          {texto}
+        </Text>
       </Pressable>
-    );
-  }
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: deshabilitado }}
-      disabled={deshabilitado}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.base,
-        { minHeight: pastilla ? 48 : medidas.controlHeight, borderRadius: pastilla ? 24 : medidas.controlRadius, backgroundColor: color.btn, opacity: deshabilitado ? 0.4 : pressed ? 0.85 : 1 },
-      ]}
-    >
-      <Text style={[styles.texto, { color: color.btnInk, fontSize: medidas.controlFont }]}>{texto}</Text>
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  base: { alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
-  texto: { fontWeight: "600" },
-  secundario: { minHeight: 50, borderRadius: Platform.OS === "android" ? 16 : 10 },
+  marco: { overflow: "hidden" },
+  anchoCompleto: { width: "100%" },
+  base: { alignItems: "center", justifyContent: "center" },
+  pulsadoIos: { opacity: 0.7 },
+  texto: { fontWeight: "600", textAlign: "center" },
 });

@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useLocale, useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
 import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
-import { Lista } from "@/compartido/ui/Lista";
-import { Chevron, Fila } from "@/compartido/ui/Fila";
+import { Chevron } from "@/compartido/ui/Fila";
 import type { Bloque, DocumentoLegal, Linea } from "../modelo/legal";
 
 type T = (clave: string, valores?: Record<string, string | number>) => string;
+const ANDROID = Platform.OS === "android";
 
 const CORREOS = {
   info: "info@vennett.app",
@@ -17,8 +17,79 @@ const CORREOS = {
 } as const;
 
 /** Página de texto con cabecera nativa y volver: lo que comparten las páginas de contenido y los legales. */
-export function PaginaTexto({ titulo, conBarra = false, children }: { titulo: string; conBarra?: boolean; children: ReactNode }) {
-  return <PaginaDetalle titulo={titulo} conBarra={conBarra}>{children}</PaginaDetalle>;
+export function PaginaTexto({
+  titulo,
+  conBarra = false,
+  tituloAlBajar = false,
+  children,
+}: {
+  titulo: string;
+  conBarra?: boolean;
+  tituloAlBajar?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <PaginaDetalle titulo={titulo} conBarra={conBarra} tituloAlBajar={tituloAlBajar}>
+      {children}
+    </PaginaDetalle>
+  );
+}
+
+/** Fila plana directamente sobre el fondo con separador superior (maqueta `.f` en R36 y R37). */
+export function FilaPlana({
+  titulo,
+  subtitulo,
+  inicio,
+  final,
+  alPulsar,
+  primera = false,
+  fuerte = false,
+  apagada = false,
+  minHeight = 62,
+}: {
+  titulo: string;
+  subtitulo?: string;
+  inicio?: ReactNode;
+  final?: ReactNode;
+  alPulsar?: () => void;
+  primera?: boolean;
+  fuerte?: boolean;
+  apagada?: boolean;
+  minHeight?: number;
+}) {
+  const { color } = useTema();
+  const borde = !primera ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line } : undefined;
+  const contenido = (
+    <>
+      {inicio}
+      <View style={styles.filaTexto}>
+        <Text
+          style={[
+            styles.filaTitulo,
+            { color: apagada ? color.muted : color.ink, fontWeight: fuerte ? "600" : "400" },
+          ]}
+        >
+          {titulo}
+        </Text>
+        {subtitulo ? <Text style={[styles.filaSub, { color: color.muted }]}>{subtitulo}</Text> : null}
+      </View>
+      {final}
+    </>
+  );
+
+  if (!alPulsar) {
+    return <View style={[styles.filaPlana, { minHeight }, borde]}>{contenido}</View>;
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={alPulsar}
+      android_ripple={ANDROID ? { color: color.accentBg, borderless: false } : undefined}
+      style={({ pressed }) => [styles.filaPlana, { minHeight }, borde, !ANDROID && pressed && { opacity: 0.7 }]}
+    >
+      {contenido}
+    </Pressable>
+  );
 }
 
 /** Un texto con etiquetas de la web: <b> en negrita, <correo></correo> como enlace al correo y <link> hacia `alEnlace`. */
@@ -32,7 +103,7 @@ export function Rico({ texto, uso = "general", alEnlace }: {
   const correo = uso === "general" ? (idioma === "en" ? "hello@vennett.app" : "hola@vennett.app") : CORREOS[uso];
   const partes = texto.split(/(<b>[\s\S]*?<\/b>|<link>[\s\S]*?<\/link>|<correo><\/correo>)/);
   return (
-    <Text style={{ color: color.ink2 }}>
+    <Text style={[styles.parrafo, { color: color.ink2 }]}>
       {partes.map((p, i) => {
         if (p === "<correo></correo>") {
           return <Text key={i} accessibilityRole="link" onPress={() => void Linking.openURL(`mailto:${correo}`)} style={{ color: color.accent, fontWeight: "600" }}>{correo}</Text>;
@@ -49,26 +120,24 @@ export function Rico({ texto, uso = "general", alEnlace }: {
   );
 }
 
-/** Título grande de una página de texto. */
+/** Título grande de una página de lectura (`.lec .tg`: 28/34 negrita). */
 export function Titular({ children }: { children: ReactNode }) {
   const { color } = useTema();
-  return <Text accessibilityRole="header" style={{ color: color.ink, fontSize: 30, fontWeight: "700", letterSpacing: -0.5, lineHeight: 36 }}>{children}</Text>;
+  return <Text accessibilityRole="header" style={[styles.titular, { color: color.ink }]}>{children}</Text>;
 }
 
-/** Subtítulo de sección. */
+/** Subtítulo de sección (`.sec h2` / `.lec h3`: 20/25 negrita). */
 export function Subtitulo({ children }: { children: ReactNode }) {
   const { color } = useTema();
-  return <Text accessibilityRole="header" style={{ color: color.ink, fontSize: 19, fontWeight: "700", marginTop: 8 }}>{children}</Text>;
+  return <Text accessibilityRole="header" style={[styles.subtitulo, { color: color.ink }]}>{children}</Text>;
 }
 
-/** Texto corrido, con negritas y enlaces de la misma frase. */
+/** Texto corrido (`.lec p`: 17/25 en `ink2`). */
 export function Parrafo({ children, muted = false }: { children: ReactNode; muted?: boolean }) {
-  const { color, medidas } = useTema();
-  return <Text style={{ color: muted ? color.muted : color.ink2, fontSize: medidas.controlFont, lineHeight: 24 }}>{children}</Text>;
+  const { color } = useTema();
+  return <Text style={[styles.parrafo, { color: muted ? color.muted : color.ink2 }]}>{children}</Text>;
 }
 
-/** Una frase formada por partes: claves, negritas, literales, correos y enlaces a otros documentos. */
-/** Los textos legales traen **<b>…</b>** dentro: se pintan en negrita en vez de salir como etiquetas. */
 function negritas(texto: string, tinta: string) {
   return texto.split(/(<b>[\s\S]*?<\/b>)/).map((trozo, j) => {
     const negrita = /^<b>([\s\S]*)<\/b>$/.exec(trozo);
@@ -80,7 +149,7 @@ export function Frase({ partes, t, idioma }: { partes: Linea; t: T; idioma: "es"
   const router = useRouter();
   const { color } = useTema();
   return (
-    <Text style={{ color: color.ink2 }}>
+    <Text style={[styles.parrafo, { color: color.ink2 }]}>
       {partes.map((p, i) => {
         if (typeof p === "string") return <Text key={i}>{negritas(t(p), color.ink)}</Text>;
         if ("b" in p) return <Text key={i} style={{ fontWeight: "700", color: color.ink }}>{negritas(t(p.b), color.ink)}</Text>;
@@ -91,7 +160,6 @@ export function Frase({ partes, t, idioma }: { partes: Linea; t: T; idioma: "es"
         }
         return (
           <Text key={i} accessibilityRole="link" onPress={() => router.push(`/paginas/legal/${p.l}`)} style={{ color: color.accent, fontWeight: "600" }}>
-            {/* El nombre del documento es su título de la lista. */}
             {t(TITULO_DOC[p.l])}
           </Text>
         );
@@ -111,9 +179,9 @@ const TITULO_DOC: Record<DocumentoLegal, string> = {
 export function BloquesLegales({ bloques }: { bloques: Bloque[] }) {
   const t = useTranslations();
   const idioma = useLocale() === "en" ? "en" : "es";
-  const { color, medidas } = useTema();
+  const { color } = useTema();
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 12 }}>
       {bloques.map((b, i) => {
         if ("h2" in b) return <Subtitulo key={i}>{t(b.h2)}</Subtitulo>;
         if ("p" in b) return <Parrafo key={i}><Frase partes={b.p} t={t} idioma={idioma} /></Parrafo>;
@@ -122,8 +190,8 @@ export function BloquesLegales({ bloques }: { bloques: Bloque[] }) {
             <View key={i} style={{ gap: 8 }}>
               {b.ul.map((linea, j) => (
                 <View key={j} style={{ flexDirection: "row", gap: 10 }}>
-                  <Text style={{ color: color.muted, fontSize: medidas.controlFont, lineHeight: 24 }}>•</Text>
-                  <Text style={{ flex: 1, color: color.ink2, fontSize: medidas.controlFont, lineHeight: 24 }}>
+                  <Text style={{ color: color.muted, fontSize: 17, lineHeight: 25 }}>•</Text>
+                  <Text style={{ flex: 1, color: color.ink2, fontSize: 17, lineHeight: 25 }}>
                     <Frase partes={linea} t={t} idioma={idioma} />
                   </Text>
                 </View>
@@ -132,12 +200,12 @@ export function BloquesLegales({ bloques }: { bloques: Bloque[] }) {
           );
         }
         return (
-          <View key={i} style={[styles.tabla, { borderColor: color.line, borderRadius: medidas.controlRadius }]}>
-            <View style={[styles.fila, { backgroundColor: color.surface }]}>
+          <View key={i} style={[styles.tabla, { borderColor: color.line, borderRadius: 14 }]}>
+            <View style={[styles.filaTabla, { backgroundColor: color.surface, borderTopWidth: 0 }]}>
               {b.tabla.cab.map((c) => <Text key={c} style={[styles.celda, { color: color.muted, fontWeight: "600", fontSize: 13 }]}>{t(c)}</Text>)}
             </View>
             {b.tabla.filas.map((fila, j) => (
-              <View key={j} style={[styles.fila, { borderTopColor: color.line }]}>
+              <View key={j} style={[styles.filaTabla, { borderTopColor: color.line }]}>
                 {fila.map((celda, k) => (
                   <Text key={k} style={[styles.celda, { color: color.ink2, fontSize: 13, lineHeight: 18 }]}>
                     <Frase partes={celda} t={t} idioma={idioma} />
@@ -152,19 +220,25 @@ export function BloquesLegales({ bloques }: { bloques: Bloque[] }) {
   );
 }
 
-/** Otros documentos legales, como enlaces de lista. */
+/** Otros documentos legales, como filas planas con separador. */
 export function OtrosDocumentos({ actual, documentos }: { actual: DocumentoLegal | null; documentos: { clave: DocumentoLegal; titulo: string }[] }) {
   const t = useTranslations();
   const router = useRouter();
-  const { color } = useTema();
+  const lista = documentos.filter((d) => d.clave !== actual);
   return (
-    <View style={{ gap: 8 }}>
-      <Text style={{ color: color.muted, fontSize: 13, fontWeight: "600", paddingHorizontal: 4 }}>{t("legal_other_documents_aria")}</Text>
-      <Lista>
-        {documentos.filter((d) => d.clave !== actual).map((d) => (
-          <Fila key={d.clave} titulo={t(d.titulo)} final={<Chevron />} alPulsar={() => router.push(`/paginas/legal/${d.clave}`)} />
+    <View style={{ marginTop: 8 }}>
+      <Subtitulo>{t("legal_other_documents_aria")}</Subtitulo>
+      <View style={{ marginTop: 4 }}>
+        {lista.map((d, i) => (
+          <FilaPlana
+            key={d.clave}
+            primera={i === 0}
+            titulo={t(d.titulo)}
+            final={<Chevron />}
+            alPulsar={() => router.push(`/paginas/legal/${d.clave}`)}
+          />
         ))}
-      </Lista>
+      </View>
     </View>
   );
 }
@@ -174,7 +248,14 @@ export function fechaLarga(iso: string, idioma: "es" | "en"): string {
 }
 
 const styles = StyleSheet.create({
+  titular: { fontSize: 28, lineHeight: 34, fontWeight: "700", letterSpacing: -0.5 },
+  subtitulo: { fontSize: 20, lineHeight: 25, fontWeight: "700", letterSpacing: -0.2, marginTop: 10 },
+  parrafo: { fontSize: 17, lineHeight: 25 },
+  filaPlana: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
+  filaTexto: { flex: 1, minWidth: 0, gap: 2 },
+  filaTitulo: { fontSize: 17, lineHeight: 22 },
+  filaSub: { fontSize: 15, lineHeight: 20 },
   tabla: { borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
-  fila: { flexDirection: "row", paddingVertical: 10, paddingHorizontal: 10, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
+  filaTabla: { flexDirection: "row", paddingVertical: 10, paddingHorizontal: 10, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
   celda: { flex: 1 },
 });

@@ -1,21 +1,21 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
 import { Boton } from "@/compartido/ui/Boton";
-import { Campo } from "@/compartido/ui/Campo";
 import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
 import { Mensaje } from "@/compartido/ui/Mensaje";
 import { useCompletarPerfil } from "../consultas/completar";
+import { CampoAcceso, CasillaLegal } from "./PiezasAcceso";
 
 type Props = { pedirEdad: boolean; pedirTerminos: boolean };
 
-/** Completar la cuenta (pantalla 12): edad para el premio y aceptación de los términos. */
+/** Completar la cuenta: edad y aceptación de términos con el lenguaje de la maqueta. */
 export function PantallaCompletar({ pedirEdad, pedirTerminos }: Props) {
   const t = useTranslations();
   const router = useRouter();
-  const { color, medidas } = useTema();
+  const { color } = useTema();
   const [edad, setEdad] = useState("");
   const [terminos, setTerminos] = useState(!pedirTerminos);
   const [error, setError] = useState<string | null>(null);
@@ -32,35 +32,48 @@ export function PantallaCompletar({ pedirEdad, pedirTerminos }: Props) {
       return;
     }
     setError(null);
-    completar.mutate({ edad: pedirEdad ? anios : null, aceptar: pedirTerminos }, {
-      onSuccess: () => router.replace("/liga"),
-      onError: () => setError(t("app_error_generico")),
-    });
+    completar.mutate(
+      { edad: pedirEdad ? anios : null, aceptar: pedirTerminos },
+      {
+        onSuccess: () => router.replace("/liga"),
+        onError: () => setError(t("app_error_generico")),
+      },
+    );
   };
 
   return (
     <PaginaDetalle titulo={t("auth_completa_titulo")}>
-      <Text style={{ color: color.ink2, fontSize: medidas.controlFont, lineHeight: 22 }}>{t("auth_completa_texto")}</Text>
-      {pedirEdad && (
-        <>
-          <Text style={{ color: color.ink, fontSize: medidas.controlFont, fontWeight: "600" }}>{t("auth_edad_etiqueta")}</Text>
-          <Campo placeholder={t("auth_campo_edad")} value={edad} onChangeText={setEdad} keyboardType="number-pad" />
-        </>
-      )}
-      {pedirTerminos && (
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: terminos }} onPress={() => setTerminos(!terminos)} style={styles.fila}>
-          <View style={[styles.marca, { borderColor: color.line2, backgroundColor: terminos ? color.btn : "transparent" }]} />
-          <Text style={{ color: color.ink2, fontSize: medidas.controlFont, flex: 1 }}>{t("app_registro_terminos")}</Text>
-        </Pressable>
-      )}
-      <Mensaje texto={error} />
-      <Boton texto={completar.isPending ? t("auth_guardando") : t("auth_completa_guardar")} onPress={enviar} deshabilitado={completar.isPending} />
+      <View style={styles.bloque}>
+        <Text style={[styles.frase, { color: color.ink2 }]}>{t("auth_completa_texto")}</Text>
+        {pedirEdad && (
+          <CampoAcceso
+            placeholder={t("auth_edad_etiqueta")}
+            value={edad}
+            onChangeText={(v) => {
+              setEdad(v);
+              setError(null);
+            }}
+            keyboardType="number-pad"
+            returnKeyType="done"
+            onSubmitEditing={enviar}
+            accessibilityLabel={t("auth_edad_etiqueta")}
+          />
+        )}
+        {pedirTerminos && (
+          <CasillaLegal marcada={terminos} onAlternar={() => setTerminos((v) => !v)} texto={t("auth_aceptacion_legal")} />
+        )}
+        <Mensaje texto={error} />
+        <Boton
+          texto={completar.isPending ? t("auth_guardando") : t("auth_completa_guardar")}
+          onPress={enviar}
+          deshabilitado={completar.isPending || !terminos}
+        />
+      </View>
     </PaginaDetalle>
   );
 }
 
 const styles = StyleSheet.create({
-  pagina: { padding: 20, gap: 12 },
-  fila: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
-  marca: { width: 22, height: 22, borderRadius: 6, borderWidth: 1 },
+  bloque: { gap: 12 },
+  frase: { fontSize: 17, lineHeight: 24, fontWeight: "500" },
 });

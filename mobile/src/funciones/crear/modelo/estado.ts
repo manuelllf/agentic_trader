@@ -115,7 +115,8 @@ export function estadoDeEdicion(catalogo: Catalogo, e: DatosEdicion, receta: Rec
 /** La receta que se pide a la API para ver la cartera (y que se guarda al apuntarse). */
 export function recetaDe(e: Estado): Receta {
   return {
-    reglas: e.reglas,
+    // Una regla de sectores o empresas sin nada elegido todavía no cuenta: el servidor la rechazaría.
+    reglas: e.reglas.filter((r) => !Object.values(r.params).some((v) => Array.isArray(v) && v.length === 0)),
     excluidas: e.excluidas,
     pesos: e.pesos,
     n_empresas: e.n_empresas,

@@ -1,42 +1,53 @@
-import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { useTema } from "@/compartido/tema/useTema";
 
-type Opcion<T extends string> = { valor: T; texto: string };
-type Props<T extends string> = {
-  opciones: readonly Opcion<T>[];
+export type OpcionSegmento<T extends string> = { valor: T; texto: string };
+export type PropsSegmento<T extends string> = {
+  opciones: readonly OpcionSegmento<T>[];
   valor: T | null;
   alElegir: (valor: T) => void;
   estilo?: ViewStyle;
-  /** Versión compacta (maqueta `.cr-etapas` / `.cr-seg-pequeno`): 36 de alto, esquinas de 10 y texto de 13. */
+  /** Versión compacta (maqueta `.seg.fil`): 38 de alto y texto de 14. */
   compacto?: boolean;
 };
 
-const ANDROID = Platform.OS === "android";
-
 /**
- * Segmentado de las maquetas (`.lv-seg`): pista gris de 44 y la opción activa en un pulgar.
- * iOS: pulgar elevado con sombra suave. Android: pulgar tonal (secondary container), sin sombra.
+ * Segmentado Material 3 Expressive para Android (maqueta `.and .seg`): cápsula con esquinas de 22,
+ * pulgar tonal `accentBg` sin sombra y ripple acotado. En iOS se usa `Segmento.ios.tsx` (SwiftUI Picker).
  */
-export function Segmento<T extends string>({ opciones, valor, alElegir, estilo, compacto = false }: Props<T>) {
+export function Segmento<T extends string>({ opciones, valor, alElegir, estilo, compacto = false }: PropsSegmento<T>) {
   const { color } = useTema();
   return (
-    <View style={[styles.pista, compacto && styles.pistaCompacta, { backgroundColor: color.surface2 }, estilo]} accessibilityRole="tablist">
+    <View
+      style={[styles.pista, compacto && styles.pistaCompacta, { backgroundColor: color.surface2 }, estilo]}
+      accessibilityRole="tablist"
+    >
       {opciones.map((o) => {
         const activo = o.valor === valor;
         return (
-          <Pressable
+          <View
             key={o.valor}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activo }}
-            onPress={() => alElegir(o.valor)}
             style={[
-              styles.boton,
-              compacto && styles.botonCompacto,
-              activo && (ANDROID ? { backgroundColor: color.pill } : [styles.pulgarIos, { backgroundColor: color.raised }]),
+              styles.celda,
+              compacto && styles.celdaCompacta,
+              activo && { backgroundColor: color.accentBg },
             ]}
           >
-            <Text numberOfLines={1} style={[styles.texto, compacto && styles.textoCompacto, { color: activo ? color.ink : color.muted }]}>{o.texto}</Text>
-          </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activo }}
+              android_ripple={{ color: color.accentBg, borderless: false }}
+              onPress={() => alElegir(o.valor)}
+              style={[styles.boton, compacto && styles.botonCompacto]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[styles.texto, compacto && styles.textoCompacto, { color: activo ? color.ink : color.muted }]}
+              >
+                {o.texto}
+              </Text>
+            </Pressable>
+          </View>
         );
       })}
     </View>
@@ -44,11 +55,12 @@ export function Segmento<T extends string>({ opciones, valor, alElegir, estilo, 
 }
 
 const styles = StyleSheet.create({
-  pista: { flexDirection: "row", height: 44, padding: 2, borderRadius: 12 },
-  pistaCompacta: { height: 36, borderRadius: 10 },
-  boton: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 10, paddingHorizontal: 6 },
-  botonCompacto: { borderRadius: 8, paddingHorizontal: 2 },
-  pulgarIos: { shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  pista: { flexDirection: "row", minHeight: 44, padding: 3, borderRadius: 22, gap: 2 },
+  pistaCompacta: { minHeight: 40, borderRadius: 20 },
+  celda: { flex: 1, borderRadius: 19, overflow: "hidden" },
+  celdaCompacta: { borderRadius: 17 },
+  boton: { flex: 1, minHeight: 38, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  botonCompacto: { minHeight: 34, paddingHorizontal: 4 },
   texto: { fontSize: 15, fontWeight: "600" },
-  textoCompacto: { fontSize: 13 },
+  textoCompacto: { fontSize: 14 },
 });

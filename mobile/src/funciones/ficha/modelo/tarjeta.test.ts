@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import estrategiasEs from "@vennett/textos/messages/es/strategies.json";
+import appFichaEs from "@vennett/textos/messages/es/appFicha.json";
 import type { FichaApi } from "./tipos";
 import {
   coordenadasGrafica,
@@ -9,15 +9,10 @@ import {
   puedeCompartirFicha,
 } from "./tarjeta";
 
-const catalogo = estrategiasEs as Record<string, string>;
+const catalogo = appFichaEs as Record<string, string>;
 function t(clave: string, valores?: Record<string, string | number>): string {
   const plantilla = catalogo[clave] ?? clave;
-  return plantilla
-    .replace(/\{(\w+),\s*plural,\s*one\s*\{([^}]*)\}\s*other\s*\{([^}]*)\}\}/g, (_, k, uno, otro) => {
-      const n = Number(valores?.[k] ?? 0);
-      return (n === 1 ? uno : otro).replace("#", String(n));
-    })
-    .replace(/\{(\w+)\}/g, (_, k) => String(valores?.[k] ?? `{${k}}`));
+  return plantilla.replace(/\{(\w+)\}/g, (_, k) => String(valores?.[k] ?? `{${k}}`));
 }
 
 const fichaBase = {
@@ -25,41 +20,20 @@ const fichaBase = {
   nombre: "Calidad sin deuda",
   casa: null,
   autor: "Manuel",
-  estado: "jugando",
+  estado: "activa",
   visibilidad: "publicada",
   es_dueno: true,
-  escudo: { forma: "escudo", dibujo: "liso", color1: "#0B6E68", color2: null, iniciales: null },
+  escudo: { forma: "escudo", dibujo: "liso", color1: "#0B6E68", color2: null, iniciales: "CS" },
   jornadas: [
     { numero: 1, jornada_total: 14, rentabilidad: "1.5", puntos: 3, sp500: "0.8" },
     { numero: 2, jornada_total: 14, rentabilidad: "-0.4", puntos: 0, sp500: "0.2" },
     { numero: 3, jornada_total: 14, rentabilidad: "3.8", puntos: 3, sp500: "1.4" },
   ],
   posiciones: [
-    { ticker: "MU", peso: "20" },
-    { ticker: "TSM", peso: "20" },
-    { ticker: "ASML", peso: "20" },
-    { ticker: "NVO", peso: "20" },
-    { ticker: "COST", peso: "20" },
-    { ticker: "AAPL", peso: "0" },
+    { ticker: "MU", nombre: "Micron", peso: "20" },
+    { ticker: "TSM", nombre: "TSMC", peso: "20" },
   ],
-  receta: {
-    id: 1,
-    catalogo_version: 1,
-    creada: "2026-01-01",
-    idea: "",
-    reglas: [
-      { clave: "deuda", params: {} },
-      { clave: "margen", params: {} },
-      { clave: "roic", params: {} },
-      { clave: "caja", params: {} },
-    ],
-    pesos: {},
-    pregunta: null,
-    n_empresas: 5,
-    reparto: "igual",
-    max_por_sector: 2,
-    excluidas: [],
-  },
+  receta: null,
   rendimiento: {
     estado: "disponible",
     metodologia: "",
@@ -82,18 +56,17 @@ describe("tarjeta compartible (mobile)", () => {
     expect(modosDisponibles(vacia)).toEqual([]);
   });
 
-  it("extrae datos reales en semana y trunca a 5 tickers", () => {
+  it("extrae datos reales en semana con formato editorial sin puntos medios", () => {
     const datos = extraerDatosTarjeta(fichaBase, "semana", "es", t);
     expect(datos).not.toBeNull();
-    expect(datos?.periodo).toBe("Jornada 3");
     expect(datos?.principal).toBe(3.8);
     expect(datos?.diff).toBeCloseTo(2.4, 5);
-    expect(datos?.tickers).toBe("MU · TSM · ASML · NVO · COST");
-    expect(datos?.stats[1]).toEqual({ etiqueta: "Jornadas batidas", valor: "2 de 3" });
-    expect(datos?.stats[2]).toEqual({ etiqueta: "Puntos", valor: "+3 pts" });
+    expect(datos?.cifraGrande).toBe("+2,4");
+    expect(datos?.subtitulo).toBe("puntos frente al S&P, jornada 3");
+    expect(datos?.spTexto).toBe("S&P +1,4\u00A0%");
   });
 
-  it("extrae datos reales en temporada con caída de mercado y alfa positivo", () => {
+  it("extrae datos reales en temporada con caída de mercado y diferencia positiva", () => {
     const bajista = {
       ...fichaBase,
       rendimiento: {
@@ -111,15 +84,15 @@ describe("tarjeta compartible (mobile)", () => {
     const datos = extraerDatosTarjeta(bajista, "temporada", "es", t);
     expect(datos?.principal).toBe(-1.9);
     expect(datos?.diff).toBeCloseTo(2.2, 5);
-    expect(datos?.diffSub).toBe("sobre S&P 500");
-    expect(datos?.stats[1]).toEqual({ etiqueta: "Reglas activas", valor: "4 filtros" });
+    expect(datos?.cifraGrande).toBe("+2,2");
+    expect(datos?.subtitulo).toBe("puntos frente al S&P, temporada");
   });
 
   it("calcula coordenadas válidas para la gráfica y limpia nombres de archivo", () => {
     const { est, sp, yCero } = coordenadasGrafica(
       [{ estrategia: 0, sp500: 0 }, { estrategia: 3.8, sp500: 1.4 }],
-      332,
-      104,
+      192,
+      114,
     );
     expect(est).toHaveLength(2);
     expect(sp).toHaveLength(2);

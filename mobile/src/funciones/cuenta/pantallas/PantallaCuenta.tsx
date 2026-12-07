@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
 import { useTranslations } from "use-intl";
@@ -20,7 +21,10 @@ import { useDescargarMisDatos } from "./exportar";
 import { Pie } from "./Marco";
 import { IconoCuenta } from "./IconoCuenta";
 
-/** Tu cuenta (pantalla 40), con el mismo orden que la web: perfil, seguridad, avisos, datos y salir. */
+const VIDRIO = Platform.OS === "ios" && isLiquidGlassAvailable();
+const ANDROID = Platform.OS === "android";
+
+/** Tu cuenta (R29-R30): estilo Ajustes de iOS con perfil, panel de admin, seguridad, avisos, datos y ayuda. */
 export function PantallaCuenta() {
   const t = useTranslations();
   const router = useRouter();
@@ -39,9 +43,26 @@ export function PantallaCuenta() {
 
   if (sesion.estado === "cargando") return null;
   if (!dentro) {
+    const botonEntrar = VIDRIO ? (
+      <GlassView style={styles.txtbVidrio} glassEffectStyle="regular" isInteractive>
+        <Pressable accessibilityRole="button" onPress={() => router.push("/(acceso)/entrar")} style={styles.txtbInterior}>
+          <Text style={[styles.txtbTexto, { color: color.accent }]}>{t("auth_entrar")}</Text>
+        </Pressable>
+      </GlassView>
+    ) : (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push("/(acceso)/entrar")}
+        android_ripple={ANDROID ? { color: color.accentBg, borderless: false } : undefined}
+        style={({ pressed }) => [styles.txtb, { backgroundColor: color.surface2, opacity: !ANDROID && pressed ? 0.7 : 1 }]}
+      >
+        <Text style={[styles.txtbTexto, { color: color.accent }]}>{t("auth_entrar")}</Text>
+      </Pressable>
+    );
+
     return (
-      <PaginaNivel titulo={t("app_cuenta_titulo")}>
-        <Vacio titulo={t("app_mias_sin_sesion_t")} />
+      <PaginaNivel titulo={t("app_cuenta_titulo")} derecha={botonEntrar}>
+        <Vacio titulo={t("app_cuenta_sin_sesion_t")} texto={t("app_cuenta_sin_sesion_d")} />
         <Boton texto={t("auth_entrar")} onPress={() => router.push("/(acceso)/entrar")} />
       </PaginaNivel>
     );
@@ -54,7 +75,12 @@ export function PantallaCuenta() {
 
   const alias = yo.data?.alias ?? "";
   const correo = sesion.estado === "dentro" ? correoOculto(sesion.sesion.user.email ?? "") : "";
-  const valor = (texto: string) => <View style={styles.final}><Text numberOfLines={1} style={[styles.valor, { color: color.muted }]}>{texto}</Text><Chevron /></View>;
+  const valor = (texto: string) => (
+    <View style={styles.final}>
+      {texto ? <Text numberOfLines={1} style={[styles.valor, { color: color.muted }]}>{texto}</Text> : null}
+      <Chevron />
+    </View>
+  );
 
   return (
     <PaginaNivel titulo={t("app_cuenta_titulo")} derecha={campana}>
@@ -62,12 +88,12 @@ export function PantallaCuenta() {
         <Vacio titulo={t("account_error_cargar")} texto={t("account_error_reintentar")} />
       ) : (
         <View>
-          {/* Perfil (maqueta `.cu-yo`): monograma gris de 56, nombre 20/600 y correo debajo. */}
           <View style={[styles.grupo, { backgroundColor: color.surface }]}>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push("/cuenta/nombre")}
-              style={({ pressed }) => [styles.yo, pressed && { backgroundColor: color.surface2 }]}
+              android_ripple={ANDROID ? { color: color.accentBg, borderless: false } : undefined}
+              style={({ pressed }) => [styles.yo, !ANDROID && pressed && { backgroundColor: color.surface2 }]}
             >
               <View style={[styles.mono, { backgroundColor: color.accentBg }]}>
                 <Text style={[styles.monoLetra, { color: color.accent }]}>{alias.charAt(0).toUpperCase()}</Text>
@@ -79,7 +105,24 @@ export function PantallaCuenta() {
               <Chevron />
             </Pressable>
           </View>
-          <Pie>{t("account_pie_yo")}</Pie>
+          <Pie>{t("app_cuenta_pie_yo")}</Pie>
+
+          {yo.data.admin && (
+            <Grupo>
+              <Lista sangria={57}>
+                <Fila
+                  titulo={t("app_base_panel_control")}
+                  inicio={<IconoCuenta nombre="panel" />}
+                  final={<Chevron />}
+                  alPulsar={() =>
+                    void WebBrowser.openBrowserAsync(
+                      yo.data.aal2 ? `${WEB}/admin` : `${WEB}/cuenta/verificacion?next=/admin`,
+                    )
+                  }
+                />
+              </Lista>
+            </Grupo>
+          )}
 
           <Grupo>
             <Lista sangria={57}>
@@ -89,7 +132,12 @@ export function PantallaCuenta() {
                 final={valor(yo.data.aal2 ? t("account_activada") : "")}
                 alPulsar={() => router.push("/cuenta/dos-pasos")}
               />
-              <Fila titulo={t("account_clave")} inicio={<IconoCuenta nombre="clave" />} alPulsar={() => router.push("/cuenta/clave")} final={<Chevron />} />
+              <Fila
+                titulo={t("account_clave")}
+                inicio={<IconoCuenta nombre="clave" />}
+                alPulsar={() => router.push("/cuenta/clave")}
+                final={<Chevron />}
+              />
             </Lista>
           </Grupo>
 
@@ -120,16 +168,36 @@ export function PantallaCuenta() {
                   datos.descargar().catch(() => aviso.mostrar({ texto: t("system_operation_failed") }));
                 }}
               />
-              <Fila titulo={t("account_borrar_cuenta")} tinta={color.bad} inicio={<IconoCuenta nombre="borrar" peligro />} alPulsar={() => router.push("/cuenta/borrar")} final={<Chevron />} />
+              <Fila
+                titulo={t("account_borrar_cuenta")}
+                tinta={color.bad}
+                inicio={<IconoCuenta nombre="borrar" peligro />}
+                alPulsar={() => router.push("/cuenta/borrar")}
+                final={<Chevron />}
+              />
             </Lista>
           </Grupo>
-          <Pie>{t("account_descarga_pie")}</Pie>
 
           <Grupo>
             <Lista sangria={57}>
-              <Fila titulo={t("account_metodo")} inicio={<IconoCuenta nombre="metodo" />} final={<Chevron />} alPulsar={() => router.push("/paginas/como-funciona")} />
-              <Fila titulo={t("account_aprender")} inicio={<IconoCuenta nombre="aprender" />} final={<Chevron />} alPulsar={() => router.push("/paginas/aprender")} />
-              <Fila titulo={t("account_legal")} inicio={<IconoCuenta nombre="legal" />} final={<Chevron />} alPulsar={() => router.push("/cuenta/legal")} />
+              <Fila
+                titulo={t("app_cuenta_como_funciona")}
+                inicio={<IconoCuenta nombre="metodo" />}
+                final={<Chevron />}
+                alPulsar={() => router.push("/paginas/como-funciona")}
+              />
+              <Fila
+                titulo={t("app_cuenta_aprender")}
+                inicio={<IconoCuenta nombre="aprender" />}
+                final={<Chevron />}
+                alPulsar={() => router.push("/paginas/aprender")}
+              />
+              <Fila
+                titulo={t("account_legal")}
+                inicio={<IconoCuenta nombre="legal" />}
+                final={<Chevron />}
+                alPulsar={() => router.push("/cuenta/legal")}
+              />
             </Lista>
           </Grupo>
 
@@ -143,9 +211,16 @@ export function PantallaCuenta() {
           </Grupo>
 
           <Grupo>
-            <Pressable accessibilityRole="button" onPress={salir} style={({ pressed }) => [styles.grupo, styles.salir, { backgroundColor: pressed ? color.surface2 : color.surface }]}>
-              <Text style={{ color: color.accent, fontSize: 17, fontWeight: "400" }}>{t("account_salir")}</Text>
-            </Pressable>
+            <View style={[styles.grupo, { backgroundColor: color.surface }]}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={salir}
+                android_ripple={ANDROID ? { color: color.accentBg, borderless: false } : undefined}
+                style={({ pressed }) => [styles.salir, !ANDROID && pressed && { backgroundColor: color.surface2 }]}
+              >
+                <Text style={[styles.salirTexto, { color: color.accent }]}>{t("account_salir")}</Text>
+              </Pressable>
+            </View>
           </Grupo>
         </View>
       )}
@@ -163,25 +238,29 @@ export function PantallaCuenta() {
   );
 }
 
-/** Separación entre grupos de la maqueta (`.cu-grupo + .cu-grupo`: 28 px). */
+/** Separación entre grupos de la maqueta (`.gr` margin-top: 26 px). */
 function Grupo({ children }: { children: ReactNode }) {
   return <View style={styles.separacion}>{children}</View>;
 }
 
-/** La web pública: se lee en el navegador del sistema, con un toque para volver. */
 const WEB = "https://vennett.app";
 
 const styles = StyleSheet.create({
-  grupo: { borderRadius: Platform.OS === "android" ? 16 : 10, overflow: "hidden" },
-  separacion: { marginTop: 28 },
+  grupo: { borderRadius: ANDROID ? 16 : 14, overflow: "hidden" },
+  separacion: { marginTop: 26 },
   yo: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 80, paddingVertical: 12, paddingHorizontal: 16 },
   mono: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
-  monoLetra: { fontSize: 24, fontWeight: "700" },
+  monoLetra: { fontSize: 24, fontWeight: "600" },
   yoTexto: { flex: 1, minWidth: 0 },
   yoNombre: { fontSize: 20, lineHeight: 25, fontWeight: "600" },
   yoCorreo: { marginTop: 2, fontSize: 15, lineHeight: 20 },
   final: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: 180 },
-  valor: { fontSize: 17, flexShrink: 1 },
+  valor: { fontSize: 16, flexShrink: 1, fontVariant: ["tabular-nums"] },
   seccion: { fontSize: 13, lineHeight: 18, paddingHorizontal: 16, marginBottom: 6 },
   salir: { minHeight: 50, alignItems: "center", justifyContent: "center" },
+  salirTexto: { fontSize: 17, fontWeight: "400" },
+  txtbVidrio: { height: 40, borderRadius: 20 },
+  txtbInterior: { flex: 1, paddingHorizontal: 15, alignItems: "center", justifyContent: "center" },
+  txtb: { height: 40, paddingHorizontal: 15, borderRadius: 20, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  txtbTexto: { fontSize: 15, fontWeight: "600" },
 });

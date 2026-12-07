@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useRouter } from "expo-router";
 import { useTranslations } from "use-intl";
 import { useSesiones } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
 import { useToast } from "@/compartido/toast/ProveedorToast";
+import { Boton } from "@/compartido/ui/Boton";
+import { Mensaje } from "@/compartido/ui/Mensaje";
 import { claveValida } from "../modelo/cuenta";
-import { MarcoCuenta, Pie } from "./Marco";
+import { CampoCuenta, MarcoCuenta } from "./Marco";
 
-/** Cambiar la contraseña (pantalla 42). Con la sesión abierta no hace falta la anterior. */
+/** Cambiar la contraseña (R32): dos campos separados, requisitos y botón principal. */
 export function PantallaClave() {
   const t = useTranslations();
   const router = useRouter();
@@ -26,8 +28,14 @@ export function PantallaClave() {
 
   const cambiar = async () => {
     if (!puede) return;
-    if (!claveValida(nueva)) { setError(t("account_clave_invalida")); return; }
-    if (nueva !== repite) { setError(t("account_contrasenas_distintas")); return; }
+    if (!claveValida(nueva)) {
+      setError(t("account_clave_invalida"));
+      return;
+    }
+    if (nueva !== repite) {
+      setError(t("account_contrasenas_distintas"));
+      return;
+    }
     setOcupado(true);
     setError(null);
     try {
@@ -41,48 +49,68 @@ export function PantallaClave() {
     }
   };
 
-  return (
-    <MarcoCuenta titulo={t("account_clave")} accion={{ texto: t("account_cambiar"), onPress: cambiar, desactivada: !puede }}>
-      {/* Los dos campos en un grupo con separador, como las celdas de la maqueta. */}
-      <View style={[styles.grupo, { backgroundColor: color.surface }]}>
-        {[
-          { valor: nueva, cambiar: (v: string) => { setNueva(v); setError(null); }, etiqueta: t("account_clave_nueva") },
-          { valor: repite, cambiar: (v: string) => { setRepite(v); setError(null); }, etiqueta: t("account_clave_repite") },
-        ].map((campo, i) => (
-          <View key={campo.etiqueta} style={styles.caja}>
-            {i > 0 && <View style={[styles.separador, { backgroundColor: color.line }]} />}
-            <TextInput
-              value={campo.valor}
-              onChangeText={campo.cambiar}
-              placeholder={campo.etiqueta}
-              placeholderTextColor={color.muted}
-              secureTextEntry={!ver}
-              autoCapitalize="none"
-              autoCorrect={false}
-              textContentType="newPassword"
-              accessibilityLabel={campo.etiqueta}
-              style={[styles.campo, { color: color.ink }]}
-            />
-              <Pressable accessibilityRole="button" accessibilityLabel={ver ? t("auth_ocultar_contrasena") : t("auth_mostrar_contrasena")} onPress={() => setVer((v) => !v)} hitSlop={10} style={styles.ojo}>
-                <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={color.muted} strokeWidth={1.7}>
-                  <Path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-                  <Path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" />
-                  {ver ? <Path d="m3 3 18 18" /> : null}
-                </Svg>
-              </Pressable>
-          </View>
-        ))}
-      </View>
+  const ojo = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={ver ? t("auth_ocultar_contrasena") : t("auth_mostrar_contrasena")}
+      onPress={() => setVer((v) => !v)}
+      hitSlop={10}
+      style={styles.ojo}
+    >
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={color.muted} strokeWidth={1.7}>
+        <Path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+        <Path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" />
+        {ver ? <Path d="m3 3 18 18" /> : null}
+      </Svg>
+    </Pressable>
+  );
 
-      <Pie mal={!!error}>{error ?? t("auth_clave_requisitos")}</Pie>
+  return (
+    <MarcoCuenta titulo={t("account_clave")}>
+      <View style={styles.campos}>
+        <CampoCuenta
+          value={nueva}
+          onChangeText={(v) => {
+            setNueva(v);
+            setError(null);
+          }}
+          placeholder={t("account_clave_nueva")}
+          secureTextEntry={!ver}
+          textContentType="newPassword"
+          accessibilityLabel={t("account_clave_nueva")}
+          derecha={ojo}
+        />
+        <CampoCuenta
+          value={repite}
+          onChangeText={(v) => {
+            setRepite(v);
+            setError(null);
+          }}
+          placeholder={t("account_clave_repite")}
+          secureTextEntry={!ver}
+          textContentType="newPassword"
+          returnKeyType="done"
+          onSubmitEditing={() => void cambiar()}
+          accessibilityLabel={t("account_clave_repite")}
+          derecha={ojo}
+        />
+        <Text style={[styles.mini, { color: color.muted }]}>{t("auth_clave_requisitos")}</Text>
+        <Mensaje texto={error} />
+        <View style={styles.accion}>
+          <Boton
+            texto={ocupado ? t("account_enviando") : t("account_cambiar")}
+            onPress={() => void cambiar()}
+            deshabilitado={!puede}
+          />
+        </View>
+      </View>
     </MarcoCuenta>
   );
 }
 
 const styles = StyleSheet.create({
-  grupo: { borderRadius: Platform.OS === "android" ? 16 : 10, overflow: "hidden" },
-  caja: { flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 16, paddingRight: 4, minHeight: 50 },
-  separador: { position: "absolute", top: 0, left: 16, right: 0, height: StyleSheet.hairlineWidth },
+  campos: { gap: 10 },
+  mini: { fontSize: 13, lineHeight: 18, paddingHorizontal: 2 },
+  accion: { marginTop: 8 },
   ojo: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  campo: { flex: 1, fontSize: 17, paddingVertical: 12 },
 });

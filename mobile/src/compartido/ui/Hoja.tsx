@@ -1,67 +1,117 @@
 import type { ReactNode } from "react";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
 
-type Props = { visible: boolean; titulo: string; accion?: string; onCerrar: () => void; children: ReactNode };
+export type PropsHoja = {
+  visible: boolean;
+  titulo: string;
+  accion?: string;
+  onCerrar: () => void;
+  /** Pie fijo abajo, fuera del scroll (p. ej. botón principal de confirmación). */
+  pie?: ReactNode;
+  children: ReactNode;
+};
 
 const ANDROID = Platform.OS === "android";
 const VIDRIO = Platform.OS === "ios" && isLiquidGlassAvailable();
 
-/** Hoja inferior flotante: panel Liquid Glass en iOS 26+ y hoja tonal M3 de 28 dp en Android. */
-export function Hoja({ visible, titulo, accion, onCerrar, children }: Props) {
+/** Hoja inferior (`.hoja`): hoja tonal M3 en Android; en iOS se usa `Hoja.ios.tsx` (UISheetPresentationController). */
+export function Hoja({ visible, titulo, accion, onCerrar, pie, children }: PropsHoja) {
   const t = useTranslations();
-  const { color, medidas } = useTema();
+  const { color, esquema } = useTema();
   const zona = useSafeAreaInsets();
   if (!visible) return null;
+
+  const fondoVelo = esquema === "oscuro" ? "rgba(0,0,0,0.55)" : "rgba(10,20,20,0.35)";
+  const pieAbajo = Math.max(16, zona.bottom + (ANDROID ? 8 : 4));
 
   const cuerpo = (
     <>
       <View style={[styles.asa, { backgroundColor: color.line2 }]} />
       <View style={styles.cabecera}>
-        <Text accessibilityRole="header" style={{ color: color.ink, fontSize: 17, fontWeight: "700", flex: 1 }}>{titulo}</Text>
-        <Pressable accessibilityRole="button" onPress={onCerrar} hitSlop={8}>
-          <Text style={{ color: color.accent, fontSize: 17, fontWeight: "600" }}>{accion ?? t("builder_listo")}</Text>
+        <Text accessibilityRole="header" style={[styles.titulo, { color: color.ink }]}>
+          {titulo}
+        </Text>
+        <Pressable accessibilityRole="button" onPress={onCerrar} hitSlop={8} style={styles.botonAccion}>
+          <Text style={[styles.accionTexto, { color: color.accent }]}>{accion ?? t("builder_listo")}</Text>
         </Pressable>
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.contenido}>{children}</ScrollView>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        style={styles.scroll}
+        contentContainerStyle={[styles.contenido, !pie && { paddingBottom: pieAbajo }]}
+      >
+        {children}
+      </ScrollView>
+      {pie ? (
+        <View style={[styles.pie, { borderTopColor: color.line, paddingBottom: pieAbajo }]}>{pie}</View>
+      ) : null}
     </>
   );
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onCerrar}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t("builder_cancelar")} onPress={onCerrar} style={[styles.velo, ANDROID && styles.veloAndroid]}>
+      <KeyboardAvoidingView
+        behavior={ANDROID ? "height" : "padding"}
+        style={[styles.raiz, ANDROID ? styles.raizAndroid : styles.raizIos]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("builder_cancelar")}
+          onPress={onCerrar}
+          style={[StyleSheet.absoluteFill, { backgroundColor: fondoVelo }]}
+        />
         {VIDRIO ? (
-          <GlassView style={[styles.hoja, styles.hojaGlass, { paddingBottom: zona.bottom + 12 }]} glassEffectStyle="regular">
-            <Pressable onPress={() => {}} style={styles.relleno}>{cuerpo}</Pressable>
+          <GlassView style={[styles.hoja, styles.hojaIos]} glassEffectStyle="regular">
+            {cuerpo}
           </GlassView>
         ) : (
-          <Pressable
-            onPress={() => {}}
+          <View
             style={[
               styles.hoja,
-              { backgroundColor: color.raised, paddingBottom: zona.bottom + 12 },
-              ANDROID ? styles.hojaAndroid : { borderRadius: medidas.radiusCard },
+              ANDROID ? styles.hojaAndroid : styles.hojaIos,
+              { backgroundColor: ANDROID ? color.surface : color.raised },
             ]}
           >
             {cuerpo}
-          </Pressable>
+          </View>
         )}
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  velo: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.35)", padding: 12 },
-  veloAndroid: { padding: 0 },
-  hoja: { maxHeight: "88%", paddingHorizontal: 16, paddingTop: 10, gap: 8 },
-  hojaGlass: { borderRadius: 28 },
-  hojaAndroid: { maxHeight: "92%", borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  relleno: { gap: 8, maxHeight: "100%" },
-  asa: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, opacity: 0.6 },
-  cabecera: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
-  contenido: { gap: 14, paddingBottom: 8 },
+  raiz: { flex: 1, justifyContent: "flex-end" },
+  raizIos: { paddingHorizontal: 8, paddingBottom: 8 },
+  raizAndroid: { padding: 0 },
+  hoja: { maxHeight: "86%", overflow: "hidden" },
+  hojaIos: {
+    borderTopLeftRadius: 38,
+    borderTopRightRadius: 38,
+    borderBottomLeftRadius: 46,
+    borderBottomRightRadius: 46,
+  },
+  hojaAndroid: { maxHeight: "90%", borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  asa: { alignSelf: "center", width: 36, height: 5, borderRadius: 3, marginTop: 8 },
+  cabecera: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 8,
+    minHeight: 44,
+  },
+  titulo: { fontSize: 19, lineHeight: 24, fontWeight: "700", flex: 1 },
+  botonAccion: { minHeight: 44, justifyContent: "center", paddingLeft: 8 },
+  accionTexto: { fontSize: 16, fontWeight: "600" },
+  scroll: { flexGrow: 0 },
+  contenido: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 20, gap: 14 },
+  pie: { paddingHorizontal: 20, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
 });

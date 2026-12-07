@@ -3,6 +3,12 @@ import { useLocales } from "expo-localization";
 import { IntlProvider } from "use-intl";
 import { usePreferencia } from "@/compartido/preferencias/Preferencias";
 import esApp from "@vennett/textos/messages/es/app.json";
+import esAppBase from "@vennett/textos/messages/es/appBase.json";
+import esAppCrear from "@vennett/textos/messages/es/appCrear.json";
+import esAppCuenta from "@vennett/textos/messages/es/appCuenta.json";
+import esAppFicha from "@vennett/textos/messages/es/appFicha.json";
+import esAppLiga from "@vennett/textos/messages/es/appLiga.json";
+import esAppMias from "@vennett/textos/messages/es/appMias.json";
 import esAccount from "@vennett/textos/messages/es/account.json";
 import esEditorial from "@vennett/textos/messages/es/editorial.json";
 import esHelp from "@vennett/textos/messages/es/help.json";
@@ -15,6 +21,12 @@ import esLiga from "@vennett/textos/messages/es/league.json";
 import esSistema from "@vennett/textos/messages/es/system.json";
 import esEstrategias from "@vennett/textos/messages/es/strategies.json";
 import enApp from "@vennett/textos/messages/en/app.json";
+import enAppBase from "@vennett/textos/messages/en/appBase.json";
+import enAppCrear from "@vennett/textos/messages/en/appCrear.json";
+import enAppCuenta from "@vennett/textos/messages/en/appCuenta.json";
+import enAppFicha from "@vennett/textos/messages/en/appFicha.json";
+import enAppLiga from "@vennett/textos/messages/en/appLiga.json";
+import enAppMias from "@vennett/textos/messages/en/appMias.json";
 import enAccount from "@vennett/textos/messages/en/account.json";
 import enEditorial from "@vennett/textos/messages/en/editorial.json";
 import enHelp from "@vennett/textos/messages/en/help.json";
@@ -29,8 +41,8 @@ import enEstrategias from "@vennett/textos/messages/en/strategies.json";
 
 // Catálogos planos (claves con prefijo de dominio, como en la web). Se amplía por dominio al crecer.
 const CATALOGOS = {
-  es: { ...esApp, ...esAccount, ...esAuth, ...esBuilder, ...esComun, ...esEditorial, ...esEstrategias, ...esHelp, ...esLearn, ...esLegal, ...esLiga, ...esSistema },
-  en: { ...enApp, ...enAccount, ...enAuth, ...enBuilder, ...enComun, ...enEditorial, ...enEstrategias, ...enHelp, ...enLearn, ...enLegal, ...enLiga, ...enSistema },
+  es: { ...esApp, ...esAppBase, ...esAppCrear, ...esAppCuenta, ...esAppFicha, ...esAppLiga, ...esAppMias, ...esAccount, ...esAuth, ...esBuilder, ...esComun, ...esEditorial, ...esEstrategias, ...esHelp, ...esLearn, ...esLegal, ...esLiga, ...esSistema },
+  en: { ...enApp, ...enAppBase, ...enAppCrear, ...enAppCuenta, ...enAppFicha, ...enAppLiga, ...enAppMias, ...enAccount, ...enAuth, ...enBuilder, ...enComun, ...enEditorial, ...enEstrategias, ...enHelp, ...enLearn, ...enLegal, ...enLiga, ...enSistema },
 } as const;
 
 export type Idioma = keyof typeof CATALOGOS;

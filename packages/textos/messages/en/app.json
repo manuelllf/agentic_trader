@@ -151,7 +151,7 @@
   "app_privadas_titulo": "Private leagues",
   "app_privadas_solo_tu": "Just you",
   "app_privadas_personas": "{n} people",
-  "app_privadas_puesto": "#{n}",
+  "app_privadas_puesto": "{n}°",
   "app_privadas_sin_sesion_t": "Sign in to see your leagues",
   "app_privadas_sin_sesion_d": "Your private leagues appear here once you sign in.",
   "app_privadas_error_carga": "Couldn't load your leagues",

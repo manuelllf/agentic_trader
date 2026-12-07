@@ -4,17 +4,16 @@ import { useRouter } from "expo-router";
 import { useTranslations } from "use-intl";
 import { claseSigno, porcentaje, signo } from "@vennett/liga-dominio";
 import { useTema } from "@/compartido/tema/useTema";
-import { Chevron, Fila } from "@/compartido/ui/Fila";
-import { Lista } from "@/compartido/ui/Lista";
+import { Chevron } from "@/compartido/ui/Fila";
 import { Pie } from "@/compartido/ui/Pie";
 import { Pildora, type Tono } from "@/compartido/ui/Pildora";
-import { Vacio } from "@/compartido/ui/Vacio";
 import { OBSERVACIONES_MINIMAS } from "../modelo/grafica";
-import type { FichaApi, JornadaFicha, MercadoFicha, RendimientoFicha } from "../modelo/tipos";
+import type { FichaApi, JornadaFicha, MercadoFicha, Quitada, RendimientoFicha } from "../modelo/tipos";
 import { GraficaRendimiento } from "./GraficaRendimiento";
+import { BloquePrivado } from "./MetodologiaFicha";
 
 type Dato = "vs" | "rent" | "puntos";
-const DATOS: Dato[] = ["vs", "rent", "puntos"];
+const DATOS: Dato[] = ["rent", "vs", "puntos"];
 const ETIQUETA_DATO: Record<Dato, string> = {
   vs: "ficha_dato_vs",
   rent: "ficha_dato_rent",
@@ -34,13 +33,13 @@ const ratio = (v: number | null | undefined, locale: "es" | "en") =>
 const fraccion = (v: number | null | undefined, locale: "es" | "en") =>
   v == null || !Number.isFinite(v) ? "-" : porcentaje(v * 100, 1, locale).replace(/^\+/, "");
 
-/** Pestaña Resultados de la ficha: gráfica diaria, 8 métricas de riesgo y jornadas con píldora ciclable. */
+/** Pestaña Resultados de la ficha (maqueta R19-R20): gráfica diaria, 8 métricas y jornadas. */
 export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "es" | "en" }) {
   const t = useTranslations();
   const router = useRouter();
-  const { color, medidas } = useTema();
-  const [dato, setDato] = useState<Dato>("vs");
-  const ciclar = () => setDato((d) => DATOS[(DATOS.indexOf(d) + 1) % DATOS.length] ?? "vs");
+  const { color } = useTema();
+  const [dato, setDato] = useState<Dato>("rent");
+  const ciclar = () => setDato((d) => DATOS[(DATOS.indexOf(d) + 1) % DATOS.length] ?? "rent");
 
   const rendimiento = (ficha.rendimiento ?? null) as RendimientoFicha | null;
   const mercado = (ficha.mercado ?? null) as MercadoFicha | null;
@@ -50,16 +49,23 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
   const jornadas = [...ficha.jornadas].sort((a, b) => a.numero - b.numero);
   const resueltas = jornadas.filter((j) => j.rentabilidad !== null && j.rentabilidad !== undefined);
   const ultima = jornadas[jornadas.length - 1];
-  const enJuego = ultima && (ultima.rentabilidad === null || ultima.rentabilidad === undefined) && mercado ? ultima : null;
+  const enCurso = ultima && (ultima.rentabilidad === null || ultima.rentabilidad === undefined) && mercado ? ultima : null;
   const puntosTotales = resueltas.reduce((suma, j) => suma + (j.puntos ?? 0), 0);
+
+  if (!conSerie && resueltas.length === 0 && !enCurso) {
+    if (rendimiento?.estado === "privado") {
+      return <BloquePrivado titulo={t("app_ficha_sin_resultados_t")} texto={t("strategies_daily_performance_private")} />;
+    }
+    return <BloquePrivado titulo={t("app_ficha_sin_resultados_t")} texto={t("app_ficha_sin_resultados_d")} />;
+  }
 
   const datoDe = (j: JornadaFicha): { texto: string; tono: Tono } => {
     const rent = j.rentabilidad == null ? null : Number(j.rentabilidad);
     const sp = j.sp500 == null ? null : Number(j.sp500);
     const vs = rent !== null && sp !== null ? rent - sp : null;
-    if (dato === "puntos") return { texto: j.puntos != null ? t("strategies_points", { count: j.puntos }) : "-", tono: "neutro" };
+    if (dato === "puntos") return { texto: j.puntos != null ? String(j.puntos) : "-", tono: "neutro" };
     if (dato === "vs") return { texto: vs === null ? "-" : signo(vs, 1, locale), tono: vs === null ? "neutro" : TONO[claseSigno(vs)] };
-    return { texto: rent === null ? "-" : porcentaje(rent, 1, locale), tono: vs === null ? "neutro" : TONO[claseSigno(vs)] };
+    return { texto: rent === null ? "-" : porcentaje(rent, 1, locale), tono: rent === null ? "neutro" : TONO[claseSigno(rent)] };
   };
 
   let bloqueSerie = null;
@@ -78,7 +84,7 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
       [t("ficha_total"), porcentaje(fin.estrategia, 1, locale)],
       ["S&P", porcentaje(fin.sp500, 1, locale)],
       [t("ficha_volatilidad"), fraccion(metricas?.volatilidad, locale)],
-      [t("ficha_caida"), fraccion(metricas?.max_drawdown, locale)],
+      [t("app_ficha_caida_maxima"), fraccion(metricas?.max_drawdown, locale)],
       ["Sharpe", ratio(metricas?.sharpe, locale)],
       ["Sortino", ratio(metricas?.sortino, locale)],
       [t("ficha_posiciones"), hayCartera || ficha.casa !== "omega" ? String(pesos.length) : "-"],
@@ -86,112 +92,162 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
     ];
 
     bloqueSerie = (
-      <View style={{ gap: 14 }}>
+      <View style={styles.bloqueSerie}>
         <GraficaRendimiento serie={serie} locale={locale} />
-        <View style={[styles.cuadricula, { backgroundColor: color.surface, borderRadius: medidas.radiusCard }]}>
+
+        <View style={styles.cuadricula}>
           {datos.map(([etiqueta, valor], idx) => (
             <View
               key={etiqueta}
               style={[
                 styles.celdaMetrica,
+                idx % 2 === 0 ? styles.celdaIzq : styles.celdaDer,
                 idx >= 2 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
               ]}
             >
-              <Text numberOfLines={1} style={{ color: color.muted, fontSize: 14, lineHeight: 20, flexShrink: 1 }}>{etiqueta}</Text>
-              <Text numberOfLines={1} style={{ color: color.ink, fontSize: 15, lineHeight: 20, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
-                {valor}
-              </Text>
+              <Text numberOfLines={1} style={[styles.etiqMetrica, { color: color.muted }]}>{etiqueta}</Text>
+              <Text numberOfLines={1} style={[styles.valMetrica, { color: color.ink }]}>{valor}</Text>
             </View>
           ))}
         </View>
-        {(hayCartera || pocas) && (
-          <Pie>
-            {[
-              hayCartera ? t("ficha_datos_pie", { cash: formatoNumero(efectivo, 1, locale) }) : null,
-              pocas ? t("ficha_datos_pocos", { n: metricas.observaciones, min: OBSERVACIONES_MINIMAS }) : null,
-            ]
-              .filter(Boolean)
-              .join(" ")}
-          </Pie>
-        )}
-        {rendimiento.metodologia ? <Pie>{rendimiento.metodologia}</Pie> : null}
-        {rendimiento.incompleta ? <Pie>{t("strategies_incomplete_series_note")}</Pie> : null}
+
+        <Pie>
+          {[
+            pocas ? t("app_ficha_pocas_sesiones", { min: OBSERVACIONES_MINIMAS }) : null,
+            hayCartera && efectivo > 0.1 ? t("app_ficha_con_dividendos", { cash: formatoNumero(efectivo, 1, locale) }) : null,
+            rendimiento.provisional_hasta ? t("app_ficha_provisional") : null,
+            rendimiento.incompleta ? t("strategies_incomplete_series_note") : null,
+          ]
+            .filter(Boolean)
+            .join(" ") || rendimiento.metodologia}
+        </Pie>
       </View>
     );
   }
 
+  const quitadas = rendimiento?.quitadas ?? [];
+  const nombres = (ficha.receta?.nombres ?? {}) as Record<string, string>;
+  const textoQuitada = (q: Quitada) => {
+    if (q.jornada == null) return t("app_ficha_quitada_proxima");
+    if (q.puntos != null) {
+      const points = formatoNumero(Math.abs(q.puntos), 1, locale);
+      return t(q.puntos >= 0 ? "app_ficha_quitada_mejor" : "app_ficha_quitada_peor", { round: q.jornada, points });
+    }
+    if (q.rentabilidad != null && q.estrategia != null) {
+      return t("app_ficha_quitada_desde", {
+        round: q.jornada,
+        ret: porcentaje(q.rentabilidad, 1, locale),
+        mine: porcentaje(q.estrategia, 1, locale),
+      });
+    }
+    return t("app_ficha_quitada_solo", { round: q.jornada });
+  };
+
   return (
-    <View style={{ gap: 16 }}>
+    <View style={styles.raiz}>
       {bloqueSerie}
 
-      {jornadas.length === 0 || (resueltas.length === 0 && !enJuego) ? (
-        <Vacio titulo={t("strategies_no_round_results")} />
-      ) : (
-        <View style={{ gap: 8 }}>
-          <View style={styles.cabLista}>
-            <Text style={{ color: color.muted, fontSize: 13 }}>
-              {t("ficha_jornadas_cab", { count: resueltas.length, points: puntosTotales })}
-            </Text>
-            <Pressable accessibilityRole="button" onPress={ciclar} hitSlop={8}>
-              <Text style={{ color: color.accent, fontSize: 13, fontWeight: "600" }}>{t(ETIQUETA_DATO[dato])}</Text>
+      {quitadas.length > 0 && (
+        <View style={styles.bloqueJornadas}>
+          <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>{t("app_ficha_quitadas_h")}</Text>
+          <View style={styles.listaJornadas}>
+            {quitadas.map((q, idx) => (
+              <View
+                key={q.ticker}
+                style={[styles.fila, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line }]}
+              >
+                <View style={styles.ladoIzq}>
+                  <Text style={[styles.tituloFila, { color: color.ink }]}>{nombres[q.ticker] ?? q.ticker}</Text>
+                  <Text style={[styles.subFila, { color: color.muted }]}>{textoQuitada(q)}</Text>
+                </View>
+                {q.rentabilidad != null && <Pildora texto={porcentaje(q.rentabilidad, 1, locale)} tono="neutro" solida />}
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {(resueltas.length > 0 || enCurso) && (
+        <View style={styles.bloqueJornadas}>
+          <View style={styles.secCab}>
+            <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>{t("app_ficha_jornadas_h")}</Text>
+            <Pressable accessibilityRole="button" onPress={ciclar} hitSlop={8} style={styles.botonCiclo}>
+              <Text style={[styles.enlace, { color: color.accent }]}>{t(ETIQUETA_DATO[dato])}</Text>
             </Pressable>
           </View>
-          <Lista>
-            {enJuego && mercado && (
-              <Fila
-                fuerte
-                titulo={t("ficha_jornada", { round: enJuego.numero })}
-                subtitulo={t("ficha_en_juego")}
-                final={
-                  <Pressable accessibilityRole="button" onPress={ciclar} hitSlop={6}>
-                    {dato === "puntos" ? (
-                      <Pildora texto="-" tono="neutro" solida />
-                    ) : dato === "vs" ? (
-                      <Pildora
-                        texto={mercado.diferencia == null ? "-" : signo(Number(mercado.diferencia), 1, locale)}
-                        tono={mercado.diferencia == null ? "neutro" : TONO[claseSigno(Number(mercado.diferencia))]}
-                        solida
-                      />
-                    ) : (
-                      <Pildora
-                        texto={mercado.rentabilidad == null ? "-" : porcentaje(Number(mercado.rentabilidad), 1, locale)}
-                        tono={mercado.diferencia == null ? "neutro" : TONO[claseSigno(Number(mercado.diferencia))]}
-                        solida
-                      />
-                    )}
-                  </Pressable>
-                }
-              />
+          <Text style={[styles.mini, { color: color.muted }]}>
+            {t("app_ficha_jornadas_resumen", { count: resueltas.length, points: puntosTotales })}
+          </Text>
+
+          <View style={styles.listaJornadas}>
+            {enCurso && mercado && (
+              <View style={styles.fila}>
+                <View style={styles.ladoIzq}>
+                  <Text style={[styles.tituloFila, { color: color.ink }]}>{t("ficha_jornada", { round: enCurso.numero })}</Text>
+                  <Text style={[styles.subFila, { color: color.muted }]}>{t("app_ficha_jornada_en_curso")}</Text>
+                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel={t(ETIQUETA_DATO[dato])} onPress={ciclar} hitSlop={6}>
+                  {dato === "puntos" ? (
+                    <Pildora texto="-" tono="neutro" solida />
+                  ) : dato === "vs" ? (
+                    <Pildora
+                      texto={mercado.diferencia == null ? "-" : signo(Number(mercado.diferencia), 1, locale)}
+                      tono={mercado.diferencia == null ? "neutro" : TONO[claseSigno(Number(mercado.diferencia))]}
+                      solida
+                    />
+                  ) : (
+                    <Pildora
+                      texto={mercado.rentabilidad == null ? "-" : porcentaje(Number(mercado.rentabilidad), 1, locale)}
+                      tono={mercado.diferencia == null ? "neutro" : TONO[claseSigno(Number(mercado.diferencia))]}
+                      solida
+                    />
+                  )}
+                </Pressable>
+              </View>
             )}
-            {[...resueltas].reverse().map((j) => {
+
+            {[...resueltas].reverse().map((j, idx) => {
               const { texto, tono } = datoDe(j);
               const sub =
                 j.sp500 != null && j.puntos != null
-                  ? t("ficha_jornada_sub", { points: j.puntos, sp: porcentaje(Number(j.sp500), 1, locale) })
+                  ? t("app_ficha_jornada_detalle", { points: j.puntos, sp: porcentaje(Number(j.sp500), 1, locale) })
                   : j.puntos != null
                     ? t("strategies_points", { count: j.puntos })
                     : undefined;
               return (
-                <Fila
+                <View
                   key={j.numero}
-                  fuerte
-                  titulo={t("ficha_jornada", { round: j.numero })}
-                  subtitulo={sub}
-                  final={
-                    <Pressable accessibilityRole="button" onPress={ciclar} hitSlop={6}>
-                      <Pildora texto={texto} tono={tono} solida />
-                    </Pressable>
-                  }
-                />
+                  style={[
+                    styles.fila,
+                    (idx > 0 || Boolean(enCurso)) && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+                  ]}
+                >
+                  <View style={styles.ladoIzq}>
+                    <Text style={[styles.tituloFila, { color: color.ink }]}>{t("ficha_jornada", { round: j.numero })}</Text>
+                    {sub ? <Text style={[styles.subFila, { color: color.muted }]}>{sub}</Text> : null}
+                  </View>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t(ETIQUETA_DATO[dato])} onPress={ciclar} hitSlop={6}>
+                    <Pildora texto={texto} tono={tono} solida />
+                  </Pressable>
+                </View>
               );
             })}
-          </Lista>
+          </View>
         </View>
       )}
 
-      <Lista>
-        <Fila titulo={t("ficha_ver_clasificacion")} final={<Chevron />} alPulsar={() => router.navigate("/(pestanas)/liga")} />
-      </Lista>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.navigate("/(pestanas)/liga")}
+        style={({ pressed }) => [
+          styles.fila,
+          { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+          pressed && { opacity: 0.7 },
+        ]}
+      >
+        <Text style={[styles.verClasif, { color: color.accent }]}>{t("ficha_ver_clasificacion")}</Text>
+        <Chevron />
+      </Pressable>
 
       <Pie>
         {t("ficha_resultados_pie")}
@@ -202,7 +258,24 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
 }
 
 const styles = StyleSheet.create({
-  cuadricula: { flexDirection: "row", flexWrap: "wrap", overflow: "hidden" },
-  celdaMetrica: { width: "50%", flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 6, minHeight: 44, paddingVertical: 11, paddingHorizontal: 14 },
-  cabLista: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 },
+  raiz: { gap: 18 },
+  bloqueSerie: { gap: 14 },
+  cuadricula: { flexDirection: "row", flexWrap: "wrap", marginTop: 4 },
+  celdaMetrica: { width: "50%", flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 6, paddingVertical: 11 },
+  celdaIzq: { paddingRight: 13 },
+  celdaDer: { paddingLeft: 13 },
+  etiqMetrica: { fontSize: 15, lineHeight: 20, flexShrink: 1 },
+  valMetrica: { fontSize: 15, lineHeight: 20, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  bloqueJornadas: { gap: 4 },
+  secCab: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
+  h2: { fontSize: 20, lineHeight: 25, fontWeight: "700", letterSpacing: -0.2 },
+  botonCiclo: { minHeight: 36, justifyContent: "center", paddingLeft: 8 },
+  enlace: { fontSize: 15, fontWeight: "600" },
+  mini: { fontSize: 13, lineHeight: 18 },
+  listaJornadas: { marginTop: 4 },
+  fila: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 62, paddingVertical: 8 },
+  ladoIzq: { flex: 1, minWidth: 0, gap: 1 },
+  tituloFila: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  subFila: { fontSize: 15, lineHeight: 20 },
+  verClasif: { flex: 1, fontSize: 17, lineHeight: 22, fontWeight: "600" },
 });

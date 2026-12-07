@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { NativeTabs } from "expo-router/unstable-native-tabs";
+import { NativeTabs } from "expo-router/native-tabs";
 import { Tabs } from "expo-router";
 import { useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
@@ -23,23 +23,23 @@ function PestanasIos() {
       labelStyle={{ default: { color: tinta, fontSize: 11 }, selected: { color: color.accent, fontSize: 11 } }}
       minimizeBehavior="onScrollDown"
     >
-      <NativeTabs.Trigger name="liga/index">
+      <NativeTabs.Trigger name="liga">
         <NativeTabs.Trigger.Icon sf={{ default: "chart.bar", selected: "chart.bar.fill" }} md="bar_chart" />
         <NativeTabs.Trigger.Label>{t("common_liga")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="privadas/index">
+      <NativeTabs.Trigger name="privadas">
         <NativeTabs.Trigger.Icon sf={{ default: "person.2", selected: "person.2.fill" }} md="group" />
         <NativeTabs.Trigger.Label>{t("common_privadas")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="crear/index">
+      <NativeTabs.Trigger name="crear">
         <NativeTabs.Trigger.Icon sf={{ default: "plus.circle", selected: "plus.circle.fill" }} md="add_circle" />
         <NativeTabs.Trigger.Label>{t("common_crear")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="mias/index">
+      <NativeTabs.Trigger name="mias">
         <NativeTabs.Trigger.Icon sf={{ default: "square.stack.3d.up", selected: "square.stack.3d.up.fill" }} md="layers" />
         <NativeTabs.Trigger.Label>{t("common_mias")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="cuenta/index">
+      <NativeTabs.Trigger name="cuenta">
         <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} md="account_circle" />
         <NativeTabs.Trigger.Label>{t("common_cuenta")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
@@ -51,11 +51,11 @@ function PestanasAndroid() {
   const t = useTranslations();
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <BarraAndroid {...props} />}>
-      <Tabs.Screen name="liga/index" options={{ title: t("common_liga"), tabBarIcon: ({ color }) => <IconoPestana nombre="liga" color={String(color)} /> }} />
-      <Tabs.Screen name="privadas/index" options={{ title: t("common_privadas"), tabBarIcon: ({ color }) => <IconoPestana nombre="privadas" color={String(color)} /> }} />
-      <Tabs.Screen name="crear/index" options={{ title: t("common_crear"), tabBarIcon: ({ color }) => <IconoPestana nombre="crear" color={String(color)} /> }} />
-      <Tabs.Screen name="mias/index" options={{ title: t("common_mias"), tabBarIcon: ({ color }) => <IconoPestana nombre="mias" color={String(color)} /> }} />
-      <Tabs.Screen name="cuenta/index" options={{ title: t("common_cuenta"), tabBarIcon: ({ color }) => <IconoPestana nombre="cuenta" color={String(color)} /> }} />
+      <Tabs.Screen name="liga" options={{ title: t("common_liga"), tabBarIcon: ({ color }) => <IconoPestana nombre="liga" color={String(color)} /> }} />
+      <Tabs.Screen name="privadas" options={{ title: t("common_privadas"), tabBarIcon: ({ color }) => <IconoPestana nombre="privadas" color={String(color)} /> }} />
+      <Tabs.Screen name="crear" options={{ title: t("common_crear"), tabBarIcon: ({ color }) => <IconoPestana nombre="crear" color={String(color)} /> }} />
+      <Tabs.Screen name="mias" options={{ title: t("common_mias"), tabBarIcon: ({ color }) => <IconoPestana nombre="mias" color={String(color)} /> }} />
+      <Tabs.Screen name="cuenta" options={{ title: t("common_cuenta"), tabBarIcon: ({ color }) => <IconoPestana nombre="cuenta" color={String(color)} /> }} />
     </Tabs>
   );
 }

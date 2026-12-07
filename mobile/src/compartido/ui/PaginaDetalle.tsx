@@ -1,10 +1,13 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Stack, useRouter } from "expo-router";
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
+import type { AccionCabecera } from "@/compartido/ui/accionCabecera";
+import { AccionesAndroid, elementosBarraIos } from "@/compartido/ui/barraNativa";
 import { BotonCabecera } from "@/compartido/ui/BotonCabecera";
 import { HaloAmbiental } from "@/compartido/ui/HaloAmbiental";
 
@@ -12,16 +15,18 @@ type Accion = { texto: string; onPress: () => void; desactivada?: boolean };
 
 type Props = {
   titulo: string;
+  /** Acciones declarativas de la barra: nativas en iOS y tonales M3 en Android. */
+  acciones?: AccionCabecera[];
   /** Acción de texto a la derecha (Guardar, Cambiar…). Se desactiva con `desactivada`. */
   accion?: Accion;
-  /** Control de la derecha a medida (un icono, la campana…). Tiene prioridad sobre `accion`. */
+  /** Control de la derecha a medida (compatibilidad mientras migran las pantallas). */
   derecha?: ReactNode;
   children: ReactNode;
   /** Las páginas con pestañas abajo dejan sitio para la barra. */
   conBarra?: boolean;
   /** Hoja: «Listo» a la derecha, que cierra. */
   hoja?: boolean;
-  /** El título de la barra solo aparece al bajar, cuando la cabeza de la página ya no se ve (maqueta de la ficha). */
+  /** El título de la barra solo aparece al bajar, cuando la cabeza de la página ya no se ve. */
   tituloAlBajar?: boolean;
   /** Color de halo superior (p. ej. el color principal del escudo en la Ficha). */
   haloColor?: string;
@@ -29,19 +34,29 @@ type Props = {
 
 // A partir de aquí la cabeza de la página (escudo y nombre) ya ha pasado por debajo de la barra.
 const UMBRAL_TITULO = 56;
+const IOS = Platform.OS === "ios";
+const VIDRIO = IOS && isLiquidGlassAvailable();
 
 /**
- * Pantalla de detalle, con el patrón de la maqueta («cabecera centrada»): título pequeño en el centro,
- * atrás a la izquierda y acciones a la derecha.
- * iOS: cabecera nativa de la pila; el atrás es el círculo de Liquid Glass del sistema (como la maqueta).
+ * Pantalla de detalle o hoja `formSheet`.
+ * iOS: barra de navegación nativa (`Stack.Header` + `Stack.Toolbar`) y fondo transparente en hojas iOS 26+.
  * Android: barra propia con el atrás circular y sólido.
  */
-export function PaginaDetalle({ titulo, accion, derecha, children, conBarra = false, hoja = false, tituloAlBajar = false, haloColor }: Props) {
+export function PaginaDetalle({
+  titulo,
+  acciones,
+  accion,
+  derecha,
+  children,
+  conBarra = false,
+  hoja = false,
+  tituloAlBajar = false,
+  haloColor,
+}: Props) {
   const { color } = useTema();
   const t = useTranslations();
   const router = useRouter();
   const zona = useSafeAreaInsets();
-  // Solo cambia al cruzar el umbral: un render por cruce, no por fotograma.
   const [bajado, setBajado] = useState(false);
   const verTitulo = !tituloAlBajar || bajado;
   const alDesplazar = tituloAlBajar
@@ -50,24 +65,29 @@ export function PaginaDetalle({ titulo, accion, derecha, children, conBarra = fa
         if (abajo !== bajado) setBajado(abajo);
       }
     : undefined;
-  // Hojas (maqueta): ✕ para cerrar a la izquierda y la acción en cápsula de acento; sin acción, ✓ para terminar.
-  const control = useMemo(
+
+  const tieneAcciones = Boolean(acciones && acciones.length > 0);
+
+  const controlAndroid = useMemo(
     () =>
-      derecha ?? (hoja
-        ? (accion ? <TextoAccion accion={accion} capsula /> : <ListoHoja onPress={() => router.back()} />)
-        : accion ? <TextoAccion accion={accion} /> : undefined),
-    [derecha, hoja, accion, router],
+      tieneAcciones
+        ? <AccionesAndroid acciones={acciones!} />
+        : derecha ??
+          (hoja
+            ? accion
+              ? <TextoAccion accion={accion} capsula />
+              : <ListoHoja onPress={() => router.back()} />
+            : accion
+              ? <TextoAccion accion={accion} />
+              : undefined),
+    [tieneAcciones, acciones, derecha, hoja, accion, router],
   );
-  const cerrarHoja = useMemo(
+  const cerrarHojaAndroid = useMemo(
     () => (hoja && accion ? <CerrarHoja onPress={() => router.back()} /> : undefined),
     [hoja, accion, router],
   );
-  const hayControl = control !== undefined;
-  const hayCerrar = cerrarHoja !== undefined;
-  const renderDerecha = useCallback(() => control, [control]);
-  const renderIzquierda = useCallback(() => cerrarHoja, [cerrarHoja]);
 
-  if (Platform.OS === "android") {
+  if (!IOS) {
     return (
       <View style={[styles.raiz, { backgroundColor: color.bg }]}>
         {!hoja && <HaloAmbiental colorHex={haloColor} intenso={Boolean(haloColor)} />}
@@ -75,7 +95,7 @@ export function PaginaDetalle({ titulo, accion, derecha, children, conBarra = fa
         <View style={[styles.barra, { paddingTop: zona.top }]}>
           <View style={styles.fila}>
             <View style={styles.lado}>
-              {hoja ? cerrarHoja : (
+              {hoja ? cerrarHojaAndroid : (
                 <BotonCabecera etiqueta={t("account_volver_aria")} alPulsar={() => router.back()}>
                   <Svg width={22} height={22} viewBox="0 0 24 24">
                     <Path d="M15 5l-7 7 7 7" fill="none" stroke={color.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
@@ -83,8 +103,10 @@ export function PaginaDetalle({ titulo, accion, derecha, children, conBarra = fa
                 </BotonCabecera>
               )}
             </View>
-            <Text accessibilityRole="header" numberOfLines={1} style={[styles.titulo, { color: color.ink, opacity: verTitulo ? 1 : 0 }]}>{titulo}</Text>
-            <View style={styles.ladoDerecho}>{control}</View>
+            <Text accessibilityRole="header" numberOfLines={1} style={[styles.titulo, { color: color.ink, opacity: verTitulo ? 1 : 0 }]}>
+              {titulo}
+            </Text>
+            <View style={styles.ladoDerecho}>{controlAndroid}</View>
           </View>
         </View>
         <ScrollView
@@ -99,21 +121,73 @@ export function PaginaDetalle({ titulo, accion, derecha, children, conBarra = fa
     );
   }
 
+  // En hojas iOS 26+ no ponemos fondo opaco para no tapar el cristal de UISheetPresentationController.
+  const fondoRaiz = hoja && VIDRIO ? "transparent" : color.bg;
+
   return (
     <>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          headerBackButtonDisplayMode: "minimal",
-          title: verTitulo ? titulo : "",
-          headerLargeTitle: false,
-          headerTintColor: color.accent,
-          headerTitleStyle: { color: color.ink },
-          headerRight: hayControl ? renderDerecha : undefined,
-          headerLeft: hayCerrar ? renderIzquierda : undefined,
-        }}
+      <Stack.Screen options={{ headerBackButtonDisplayMode: "minimal", headerLargeTitle: false }} />
+      <Stack.Header
+        transparent={VIDRIO}
+        style={
+          VIDRIO
+            ? { color: color.accent, shadowColor: "transparent" }
+            : { color: color.accent, backgroundColor: color.bg, shadowColor: "transparent" }
+        }
       />
-      <View style={[styles.raiz, { backgroundColor: color.bg }]}>
+      <Stack.Title style={{ color: color.ink }}>{verTitulo ? titulo : ""}</Stack.Title>
+
+      {hoja && accion ? (
+        <Stack.Toolbar placement="left">
+          <Stack.Toolbar.Button
+            icon="xmark"
+            tintColor={color.ink}
+            accessibilityLabel={t("app_mias_menu_cancelar")}
+            onPress={() => router.back()}
+          />
+        </Stack.Toolbar>
+      ) : null}
+
+      {tieneAcciones ? (
+        <Stack.Toolbar placement="right">{elementosBarraIos(acciones!, color)}</Stack.Toolbar>
+      ) : derecha ? (
+        <Stack.Toolbar placement="right" asChild>
+          <View style={styles.derechaLegado}>{derecha}</View>
+        </Stack.Toolbar>
+      ) : hoja ? (
+        <Stack.Toolbar placement="right">
+          {accion ? (
+            <Stack.Toolbar.Button
+              variant="prominent"
+              tintColor={color.accent}
+              disabled={accion.desactivada}
+              onPress={accion.onPress}
+            >
+              {accion.texto}
+            </Stack.Toolbar.Button>
+          ) : (
+            <Stack.Toolbar.Button
+              variant="done"
+              icon="checkmark"
+              tintColor={color.accent}
+              accessibilityLabel={t("builder_listo")}
+              onPress={() => router.back()}
+            />
+          )}
+        </Stack.Toolbar>
+      ) : accion ? (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button
+            tintColor={color.accent}
+            disabled={accion.desactivada}
+            onPress={accion.onPress}
+          >
+            {accion.texto}
+          </Stack.Toolbar.Button>
+        </Stack.Toolbar>
+      ) : null}
+
+      <View style={[styles.raiz, { backgroundColor: fondoRaiz }]}>
         {!hoja && <HaloAmbiental colorHex={haloColor} intenso={Boolean(haloColor)} />}
         <ScrollView
           onScroll={alDesplazar}
@@ -129,7 +203,7 @@ export function PaginaDetalle({ titulo, accion, derecha, children, conBarra = fa
   );
 }
 
-/** Listo de una hoja (maqueta `.hoja-liga-acc.der.ico`): círculo de acento de 40 con el visto encima. */
+/** Listo de una hoja en Android: círculo de acento de 40 con el visto encima. */
 function ListoHoja({ onPress }: { onPress: () => void }) {
   const t = useTranslations();
   const { color } = useTema();
@@ -148,18 +222,17 @@ function ListoHoja({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** Cerrar una hoja (maqueta `.hoja-liga-acc.ico`): círculo de 40 con la ✕, sobre el cristal o la superficie. */
+/** Cerrar una hoja en Android: círculo de 40 con la ✕. */
 function CerrarHoja({ onPress }: { onPress: () => void }) {
   const t = useTranslations();
-  const { color, esquema } = useTema();
-  const fondo = Platform.OS === "android" ? color.surface2 : esquema === "oscuro" ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.06)";
+  const { color } = useTema();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t("app_mias_menu_cancelar")}
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => [styles.listo, { backgroundColor: fondo, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
+      style={({ pressed }) => [styles.listo, { backgroundColor: color.surface2, transform: [{ scale: pressed ? 0.92 : 1 }] }]}
     >
       <Svg width={16} height={16} viewBox="0 0 24 24">
         <Path d="M6 6l12 12M18 6 6 18" fill="none" stroke={color.ink} strokeWidth={2.4} strokeLinecap="round" />
@@ -168,24 +241,19 @@ function CerrarHoja({ onPress }: { onPress: () => void }) {
   );
 }
 
-/**
- * Acción de texto de la cabecera. En hojas (`capsula`) y en Android, cápsula de acento como en la maqueta;
- * en una página de iOS, el texto en acento.
- */
+/** Acción de texto de la cabecera en Android. */
 function TextoAccion({ accion, capsula = false }: { accion: Accion; capsula?: boolean }) {
   const { color } = useTema();
-  const enCapsula = capsula || Platform.OS === "android";
   const activo = !accion.desactivada;
-  const tinta = enCapsula ? color.onAccent : activo ? color.accent : color.muted;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !activo }}
       onPress={activo ? accion.onPress : undefined}
       hitSlop={8}
-      style={enCapsula ? [styles.pildora, { backgroundColor: color.accent, opacity: activo ? 1 : 0.35 }] : undefined}
+      style={[styles.pildora, { backgroundColor: color.accent, opacity: activo ? 1 : 0.35 }]}
     >
-      <Text numberOfLines={1} style={{ color: tinta, fontSize: enCapsula ? 16 : 17, fontWeight: "600" }}>
+      <Text numberOfLines={1} style={{ color: color.onAccent, fontSize: capsula ? 16 : 15, fontWeight: "600" }}>
         {accion.texto}
       </Text>
     </Pressable>
@@ -198,10 +266,9 @@ const styles = StyleSheet.create({
   fila: { height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
   lado: { width: 56, height: 44, justifyContent: "center" },
   ladoDerecho: { minWidth: 56, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 4 },
+  derechaLegado: { flexDirection: "row", alignItems: "center", gap: 8 },
   titulo: { flex: 1, textAlign: "center", fontSize: 17, fontWeight: "600" },
-  // Margen de página de la maqueta: 16 a cada lado.
   pagina: { paddingHorizontal: 16, paddingTop: 8, gap: 16 },
   pildora: { minHeight: 40, paddingHorizontal: 16, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   listo: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
 });
-

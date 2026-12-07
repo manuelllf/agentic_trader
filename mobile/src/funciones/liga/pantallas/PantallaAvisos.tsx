@@ -1,24 +1,28 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useLocale, useTranslations } from "use-intl";
 import { useSesion } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
+import { Boton } from "@/compartido/ui/Boton";
+import { Esqueleto } from "@/compartido/ui/Esqueleto";
+import { Chevron } from "@/compartido/ui/Fila";
 import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
-import { Chevron, Fila } from "@/compartido/ui/Fila";
-import { Lista } from "@/compartido/ui/Lista";
 import { Vacio } from "@/compartido/ui/Vacio";
 import { useListaAvisos, useMarcarLeidos, type AvisoApp } from "../consultas/avisos";
 import { cuando, textoAviso } from "../avisos/textoAviso";
 
-/** Lista de avisos (pantalla 38). Al abrirla se marcan como leídos, como en la web. */
+const ANDROID = Platform.OS === "android";
+
+/** Hoja de avisos (R27): filas sobre la hoja, enlace para ver más y acceso a cómo te avisamos. */
 export function PantallaAvisos() {
   const t = useTranslations();
   const router = useRouter();
   const locale = useLocale() === "en" ? "en" : "es";
   const { color } = useTema();
   const sesion = useSesion();
-  const lista = useListaAvisos(sesion.estado === "dentro");
+  const dentro = sesion.estado === "dentro";
+  const lista = useListaAvisos(dentro);
   const marcar = useMarcarLeidos();
   const marcado = useRef(false);
   const [todos, setTodos] = useState(false);
@@ -30,51 +34,121 @@ export function PantallaAvisos() {
     }
   }, [lista.data, marcar]);
 
-  if (lista.isPending) return <ActivityIndicator color={color.muted} style={{ flex: 1 }} />;
-  if (lista.isError || !lista.data) return <Vacio titulo={t("league_error_clasificacion")} />;
+  if (sesion.estado === "cargando" || (dentro && lista.isPending)) {
+    return (
+      <PaginaDetalle hoja titulo={t("app_avisos")}>
+        <View style={{ gap: 12, paddingVertical: 8 }}>
+          <Esqueleto alto={64} ancho="100%" />
+          <Esqueleto alto={64} ancho="100%" />
+          <Esqueleto alto={64} ancho="100%" />
+        </View>
+      </PaginaDetalle>
+    );
+  }
+
+  if (!dentro) {
+    return (
+      <PaginaDetalle hoja titulo={t("app_avisos")}>
+        <Vacio titulo={t("app_liga_avisos_sin_sesion_t")} texto={t("app_liga_avisos_sin_sesion_d")} />
+        <Boton texto={t("auth_entrar")} onPress={() => router.replace("/(acceso)/entrar")} />
+      </PaginaDetalle>
+    );
+  }
+
+  if (lista.isError || !lista.data) {
+    return (
+      <PaginaDetalle hoja titulo={t("app_avisos")}>
+        <Vacio titulo={t("league_error_clasificacion")} />
+        <Boton texto={t("system_error_reintentar")} onPress={() => lista.refetch()} />
+      </PaginaDetalle>
+    );
+  }
+
   const avisos = lista.data.avisos.filter((a) => textoAviso(a, t, locale) !== null);
   const ahora = new Date();
+  const visibles = todos ? avisos : avisos.slice(0, 4);
+  const restantes = avisos.length - 4;
+  const ripple = ANDROID ? { color: color.accentBg, borderless: false } : undefined;
 
   return (
     <PaginaDetalle hoja titulo={t("app_avisos")}>
       {avisos.length === 0 ? (
-        <Vacio titulo={t("app_avisos_vacio_t")} texto={t("app_avisos_vacio_d")} />
+        <Text style={[styles.frase, { color: color.ink2 }]}>{t("app_liga_avisos_vacio")}</Text>
       ) : (
-        <View style={{ gap: 16 }}>
-          {/* Maqueta: los avisos van sobre la hoja, sin tarjeta, separados por una línea. */}
-          <View>
-            {(todos ? avisos : avisos.slice(0, 4)).map((a, i) => (
-              <FilaAviso key={a.id} aviso={a} ahora={ahora} primera={i === 0} onPress={() => router.push(`/avisos/${a.id}`)} />
-            ))}
-          </View>
-          {avisos.length > 4 && (
-            <Lista>
-              <Fila titulo={todos ? t("avisos_ver_menos") : t("avisos_ver_mas", { n: avisos.length - 4 })} alPulsar={() => setTodos(!todos)} />
-            </Lista>
+        <View>
+          {visibles.map((a, i) => (
+            <FilaAviso
+              key={a.id}
+              aviso={a}
+              ahora={ahora}
+              primera={i === 0}
+              onPress={() => router.push(`/avisos/${a.id}`)}
+            />
+          ))}
+          {restantes > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setTodos(!todos)}
+              hitSlop={6}
+              style={({ pressed }) => [styles.enlace, !ANDROID && pressed && styles.pulsado]}
+            >
+              <Text style={[styles.enlaceTexto, { color: color.accent }]}>
+                {todos ? t("app_liga_avisos_ver_menos") : t("app_liga_avisos_ver_mas", { n: restantes })}
+              </Text>
+            </Pressable>
           )}
         </View>
       )}
-      <Lista>
-        <Fila titulo={t("avisos_como")} alPulsar={() => router.push("/cuenta/avisos")} final={<Chevron />} />
-      </Lista>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push("/cuenta/avisos")}
+        android_ripple={ripple}
+        style={({ pressed }) => [
+          styles.filaComo,
+          { borderTopColor: color.line },
+          !ANDROID && pressed && styles.pulsado,
+        ]}
+      >
+        <Text style={[styles.comoTexto, { color: color.ink }]}>{t("app_liga_avisos_como")}</Text>
+        <Chevron />
+      </Pressable>
     </PaginaDetalle>
   );
 }
 
-function FilaAviso({ aviso, ahora, primera, onPress }: { aviso: AvisoApp; ahora: Date; primera: boolean; onPress: () => void }) {
+function FilaAviso({
+  aviso,
+  ahora,
+  primera,
+  onPress,
+}: {
+  aviso: AvisoApp;
+  ahora: Date;
+  primera: boolean;
+  onPress: () => void;
+}) {
   const t = useTranslations();
   const locale = useLocale() === "en" ? "en" : "es";
   const { color } = useTema();
   const texto = textoAviso(aviso, t, locale);
   if (!texto) return null;
+  const ripple = ANDROID ? { color: color.accentBg, borderless: false } : undefined;
+
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.aviso, pressed && { backgroundColor: color.surface2 }]}>
-      {!primera && <View style={[styles.separador, { backgroundColor: color.line }]} />}
-      <View style={[styles.punto, { backgroundColor: aviso.leido ? "transparent" : color.accent }]} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: color.ink, fontSize: 17, lineHeight: 22, fontWeight: "600" }}>{texto.titulo}</Text>
-        <Text numberOfLines={2} style={{ color: color.muted, fontSize: 15, lineHeight: 20 }}>{texto.texto}</Text>
-        <Text style={{ color: color.muted, fontSize: 13, lineHeight: 18 }}>{cuando(aviso.creado, ahora, locale)}</Text>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      android_ripple={ripple}
+      style={({ pressed }) => [
+        styles.aviso,
+        !primera && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+        !ANDROID && pressed && styles.pulsado,
+      ]}
+    >
+      <View style={styles.cuerpo}>
+        <Text style={[styles.titulo, { color: color.ink }]}>{texto.titulo}</Text>
+        <Text numberOfLines={2} style={[styles.texto, { color: color.muted }]}>{texto.texto}</Text>
+        <Text style={[styles.cuando, { color: color.muted }]}>{cuando(aviso.creado, ahora, locale)}</Text>
       </View>
       <Chevron />
     </Pressable>
@@ -82,7 +156,15 @@ function FilaAviso({ aviso, ahora, primera, onPress }: { aviso: AvisoApp; ahora:
 }
 
 const styles = StyleSheet.create({
-  aviso: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 64, paddingVertical: 10 },
-  separador: { position: "absolute", top: 0, left: 16, right: 0, height: StyleSheet.hairlineWidth },
-  punto: { width: 8, height: 8, borderRadius: 4, alignSelf: "flex-start", marginTop: 8 },
+  frase: { fontSize: 17, lineHeight: 24, fontWeight: "500", paddingVertical: 8 },
+  aviso: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 62, paddingVertical: 10 },
+  cuerpo: { flex: 1, gap: 2, minWidth: 0 },
+  titulo: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  texto: { fontSize: 15, lineHeight: 20 },
+  cuando: { fontSize: 13, lineHeight: 18, marginTop: 1 },
+  enlace: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
+  enlaceTexto: { fontSize: 15, fontWeight: "600" },
+  filaComo: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 56, borderTopWidth: StyleSheet.hairlineWidth },
+  comoTexto: { fontSize: 17, lineHeight: 22 },
+  pulsado: { opacity: 0.7 },
 });

@@ -1,68 +1,75 @@
 import { useMemo, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useLocale, useTranslations } from "use-intl";
 import { useRouter } from "expo-router";
+import Svg, { Path } from "react-native-svg";
 import { claseSigno, fecha, porcentaje, signo } from "@vennett/liga-dominio";
 import { useTema } from "@/compartido/tema/useTema";
 import { hapticaSeleccion } from "@/compartido/ui/haptica";
-import { Campana } from "@/compartido/ui/Campana";
 import { Esqueleto } from "@/compartido/ui/Esqueleto";
 import { PaginaNivel } from "@/compartido/ui/PaginaNivel";
 import { Sparkline } from "@/compartido/ui/Sparkline";
 import { Escudo } from "@/compartido/ui/Escudo";
 import { escudoDeApi } from "@/compartido/ui/escudoDatos";
 import type { Tono } from "@/compartido/ui/Pildora";
-import { CabeceraLista, FilaRanking } from "@/compartido/ui/FilaRanking";
+import type { AccionCabecera } from "@/compartido/ui/accionCabecera";
 import { Pie } from "@/compartido/ui/Pie";
 import { Segmento } from "@/compartido/ui/Segmento";
 import { Vacio } from "@/compartido/ui/Vacio";
+import { Boton } from "@/compartido/ui/Boton";
 import { usePreferencia } from "@/compartido/preferencias/Preferencias";
+import { useSesion } from "@/compartido/sesion/SesionProvider";
+import { useAvisosSinLeer, usePortada, useResultadosYo, useYo } from "@/compartido/liga/datos";
+import { CabeceraRanking, FilaLiga } from "../componentes/FilaLiga";
 import { TarjetaJornadas } from "../componentes/TarjetaJornadas";
 import { useJornadasCerradas, type Signo, type VistaJornada } from "../consultas/jornadas";
-
-import { useSesion } from "@/compartido/sesion/SesionProvider";
-import { Boton } from "@/compartido/ui/Boton";
 import { useClasificacion, useJornada } from "../consultas/publico";
-import { usePortada, useAvisosSinLeer } from "@/compartido/liga/datos";
 
 type Vista = "semana" | "clasificacion";
-
 type DatoSemana = "vs" | "rent";
 type DatoTabla = "vs" | "rent" | "pts";
-const DATOS_SEMANA: readonly DatoSemana[] = ["vs", "rent"];
-const DATOS_TABLA: readonly DatoTabla[] = ["vs", "rent", "pts"];
 
-const ETIQUETA_DATO: Record<DatoTabla, string> = {
-  vs: "league_modo_vs",
-  rent: "league_orden_rentabilidad",
-  pts: "league_modo_puntos",
-};
-
+const DATOS_SEMANA: readonly DatoSemana[] = ["rent", "vs"];
+const DATOS_TABLA: readonly DatoTabla[] = ["rent", "vs", "pts"];
+const ETIQUETA_DATO: Record<DatoTabla, string> = { vs: "league_modo_vs", rent: "league_orden_rentabilidad", pts: "league_modo_puntos" };
 const TONO: Record<"up" | "dn" | "fl", Tono> = { up: "bien", dn: "mal", fl: "neutro" };
 
-/** Pantalla de Liga: jornada en juego, con la vista de la semana o la clasificación completa. */
+/** Pantalla de Liga (R01-R03): jornadas, esta semana y clasificación de temporada. */
+
+// La píldora se pinta por el signo de la cifra que enseña; la curva sigue frente al S&P.
+const tonoCifra = (n: number | null) => (n === null ? "neutro" : TONO[claseSigno(n)]);
 export function PantallaLiga() {
   const t = useTranslations();
   const router = useRouter();
   const locale = useLocale() === "en" ? "en" : "es";
   const { color, medidas } = useTema();
   const [vista, setVista] = useState<Vista>("semana");
-  const [datoSemana, setDatoSemana] = usePreferencia<DatoSemana>("ranking.semana", "vs", DATOS_SEMANA);
-  const [datoTabla, setDatoTabla] = usePreferencia<DatoTabla>("ranking.tabla", "vs", DATOS_TABLA);
-  const portada = usePortada();
+  const [datoSemana, setDatoSemana] = usePreferencia<DatoSemana>("ranking.semana", "rent", DATOS_SEMANA);
+  const [datoTabla, setDatoTabla] = usePreferencia<DatoTabla>("ranking.tabla", "rent", DATOS_TABLA);
+  const [refrescando, setRefrescando] = useState(false);
+
   const sesion = useSesion();
   const dentro = sesion.estado === "dentro";
+  const portada = usePortada();
+  const yo = useYo(dentro);
+  const resultadosYo = useResultadosYo(dentro);
   const sinLeer = useAvisosSinLeer(dentro);
   const jornadaId = portada.data?.en_juego?.id ?? portada.data?.ultima_cerrada?.jornada.id;
   const semana = useJornada(jornadaId);
   const clasificacion = useClasificacion();
-
   const cerradas = useJornadasCerradas(9);
+
+  const idsMias = useMemo(
+    () => new Set((resultadosYo.data?.estrategias ?? []).map((e) => e.id)),
+    [resultadosYo.data],
+  );
+  const aliasPropio = yo.data?.alias ?? null;
+  const esTuya = (id: string | null | undefined, autor: string | null | undefined) =>
+    Boolean((id && idsMias.has(id)) || (aliasPropio && autor && autor === aliasPropio));
+
   const enJuego = portada.data?.en_juego;
   const jornadasTarjeta = useMemo<VistaJornada[]>(() => {
     const lista = [...(cerradas.data ?? [])].filter((j) => j.id !== enJuego?.id);
-    // La jornada en juego sale de la misma pantalla: no se pide dos veces.
     if (enJuego && semana.data) {
       const filas = semana.data.filas;
       const signos: Signo[] = filas.map((f) => {
@@ -84,7 +91,10 @@ export function PantallaLiga() {
 
   const spSemana = semana.data?.jornada.sp_rentabilidad;
   const ciclarSemana = () => { hapticaSeleccion(); setDatoSemana(datoSemana === "vs" ? "rent" : "vs"); };
-  const ciclarTabla = () => { hapticaSeleccion(); setDatoTabla(DATOS_TABLA[(DATOS_TABLA.indexOf(datoTabla) + 1) % DATOS_TABLA.length] ?? "vs"); };
+  const ciclarTabla = () => {
+    hapticaSeleccion();
+    setDatoTabla(DATOS_TABLA[(DATOS_TABLA.indexOf(datoTabla) + 1) % DATOS_TABLA.length] ?? "rent");
+  };
 
   const abrirEstrategia = (id: string | null | undefined) => {
     if (id) router.push(`/ficha/${id}?desde=liga`);
@@ -94,130 +104,167 @@ export function PantallaLiga() {
   const formatoHora = (iso: string) =>
     new Date(iso).toLocaleTimeString(locale === "en" ? "en-US" : "es-ES", { hour: "2-digit", minute: "2-digit" });
 
-  const derecha = dentro ? (
-    <Campana sinLeer={sinLeer.data ?? 0} alPulsar={() => router.push("/avisos")} />
-  ) : Platform.OS === "ios" && isLiquidGlassAvailable() ? (
-    <GlassView style={styles.entrarVidrio} glassEffectStyle="regular" isInteractive>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push("/(acceso)/entrar")}
-        hitSlop={6}
-        style={styles.entrarInterior}
-      >
-        <Text style={[styles.entrarTexto, { color: color.accent }]}>{t("auth_entrar")}</Text>
-      </Pressable>
-    </GlassView>
-  ) : (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => router.push("/(acceso)/entrar")}
-      hitSlop={6}
-      style={({ pressed }) => [styles.entrarCaja, { backgroundColor: color.surface2, opacity: pressed ? 0.7 : 1 }]}
-    >
-      <Text style={[styles.entrarTexto, { color: color.accent }]}>{t("auth_entrar")}</Text>
-    </Pressable>
-  );
+  const refrescar = async () => {
+    setRefrescando(true);
+    try {
+      await Promise.all([portada.refetch(), semana.refetch(), clasificacion.refetch(), cerradas.refetch()]);
+    } finally {
+      setRefrescando(false);
+    }
+  };
+
+  const accionesCabecera: AccionCabecera[] = dentro
+    ? [{
+        clave: "avisos",
+        etiqueta: (sinLeer.data ?? 0) > 0 ? t("app_avisos_sin_leer", { count: sinLeer.data ?? 0 }) : t("app_avisos"),
+        sf: "bell",
+        aviso: (sinLeer.data ?? 0) > 0,
+        onPress: () => router.push("/avisos"),
+        icono: (tinta) => (
+          <Svg width={22} height={22} viewBox="0 0 24 24">
+            <Path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9ZM10 20a2 2 0 0 0 4 0" fill="none" stroke={tinta} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        ),
+      }]
+    : [{
+        clave: "entrar",
+        etiqueta: t("auth_entrar"),
+        sf: "person.circle",
+        texto: true,
+        onPress: () => router.push("/(acceso)/entrar"),
+        icono: () => null,
+      }];
+
+  const pieSemana = (() => {
+    if (!semana.data) return null;
+    if (semana.data.en_vivo) {
+      return semana.data.actualizado
+        ? t("app_liga_pie_vivo_hora", { hora: formatoHora(semana.data.actualizado) })
+        : t("app_liga_pie_vivo");
+    }
+    if (semana.data.hasta) {
+      return t("app_liga_pie_cierre", { fecha: fecha(semana.data.hasta, new Date(), locale) });
+    }
+    return null;
+  })();
 
   return (
     <PaginaNivel
       titulo={t("common_liga")}
       sello
       subtitulo={subtitulo}
-      derecha={derecha}
+      acciones={accionesCabecera}
+      refreshControl={<RefreshControl refreshing={refrescando} onRefresh={refrescar} tintColor={color.accent} />}
     >
-      {jornadasTarjeta.length > 0 && <TarjetaJornadas jornadas={jornadasTarjeta} sp={spSemana} locale={locale} />}
+      {jornadasTarjeta.length > 0 && <TarjetaJornadas jornadas={jornadasTarjeta} locale={locale} />}
 
       <Segmento
-        opciones={[{ valor: "semana", texto: t("league_este_mes") }, { valor: "clasificacion", texto: t("league_clasificacion") }]}
+        opciones={[
+          { valor: "semana", texto: t("league_este_mes") },
+          { valor: "clasificacion", texto: t("league_clasificacion") },
+        ]}
         valor={vista}
         alElegir={(v: Vista) => setVista(v)}
       />
 
       {vista === "semana" ? (
-        semana.isPending ? <Esqueletos /> :
-        semana.isError || !semana.data ? <Error alReintentar={() => semana.refetch()} /> :
-        semana.data.filas.length === 0 ? <Vacio titulo={t("league_sin_jornada_titulo")} texto={t("league_sin_jornada_texto")} /> :
+        portada.isPending || (jornadaId !== undefined && semana.isPending) ? <Esqueletos /> :
+        portada.isError || semana.isError ? <Error alReintentar={refrescar} /> :
+        !semana.data || semana.data.filas.length === 0 ? (
+          <Vacio titulo={t("league_sin_jornada_titulo")} texto={t("league_sin_jornada_texto")} />
+        ) :
         !semana.data.filas.some((f) => f.rentabilidad !== null && f.rentabilidad !== undefined) ? (
           <View style={[styles.aviso, { backgroundColor: color.surface, borderRadius: medidas.radiusCard }]}>
-            <Text style={{ color: color.ink2, fontSize: medidas.infoSize, lineHeight: 20 }}>{t("league_jornada_sin_cierres")}</Text>
+            <Text style={{ color: color.ink2, fontSize: medidas.infoSize, lineHeight: 20 }}>
+              {t("league_jornada_sin_cierres")}
+            </Text>
           </View>
-        ) :
-        <View>
-          <CabeceraLista
-            izquierda={spSemana != null ? t("app_mias_semana_sp", { sp: signo(Number(spSemana), 1, locale) }) : t("league_este_mes")}
-            derecha={t(ETIQUETA_DATO[datoSemana])}
-            alPulsarDerecha={ciclarSemana}
-          />
-          {semana.data.filas.map((fila, indice) => {
-            const dif = fila.dif_sp === null || fila.dif_sp === undefined ? null : Number(fila.dif_sp);
-            const rent = fila.rentabilidad === null || fila.rentabilidad === undefined ? null : Number(fila.rentabilidad);
-            const clase = dif === null ? "fl" : claseSigno(dif);
-            const tono = TONO[clase];
-            const textoPildora = datoSemana === "rent"
-              ? (rent === null ? "-" : porcentaje(rent, 1, locale))
-              : (dif === null ? "-" : signo(dif, 1, locale));
-            return (
-              <FilaRanking
-                key={fila.equipo.id ?? fila.equipo.nombre}
-                primera={indice === 0}
-                posicion={indice + 1}
-                escudo={<Escudo nombre={fila.equipo.nombre} valor={escudoDeApi(fila.equipo.escudo)} casa={fila.equipo.casa} baldosa tamano={32} />}
-                nombre={fila.equipo.nombre}
-                grafica={<Sparkline valores={fila.serie} ancho={58} alto={28} tono={tono} />}
-                pildora={{ texto: textoPildora, tono }}
-                alPulsarPildora={ciclarSemana}
-                alPulsar={() => abrirEstrategia(fila.equipo.id)}
-              />
-            );
-          })}
-          {semana.data.provisional && semana.data.hasta ? (
-            <Pie>
-              {semana.data.en_vivo
-                ? t("league_cotizaciones_provisionales")
-                : t("league_ultimo_cierre", { date: fecha(semana.data.hasta, new Date(), locale) })}
-              {semana.data.actualizado ? t("league_consultado_a", { time: formatoHora(semana.data.actualizado) }) : ""}
-              {t("league_actualiza_y_cierre")}
-            </Pie>
-          ) : null}
-        </View>
+        ) : (
+          <View>
+            <CabeceraRanking
+              izquierda={
+                spSemana != null
+                  ? t("app_liga_semana_sp", { sp: signo(Number(spSemana), 1, locale) })
+                  : t("league_este_mes")
+              }
+              derecha={t(ETIQUETA_DATO[datoSemana])}
+              alPulsarDerecha={ciclarSemana}
+            />
+            {semana.data.filas.map((fila, indice, todas) => {
+              const dif = fila.dif_sp === null || fila.dif_sp === undefined ? null : Number(fila.dif_sp);
+              const rent = fila.rentabilidad === null || fila.rentabilidad === undefined ? null : Number(fila.rentabilidad);
+              const clase = dif === null ? "fl" : claseSigno(dif);
+              const tono = TONO[clase];
+              const textoPildora = datoSemana === "rent"
+                ? (rent === null ? "-" : porcentaje(rent, 1, locale))
+                : (dif === null ? "-" : signo(dif, 1, locale));
+              const tuya = esTuya(fila.equipo.id, fila.equipo.autor);
+              const anterior = indice > 0 ? todas[indice - 1] : null;
+              const anteriorTuya = anterior ? esTuya(anterior.equipo.id, anterior.equipo.autor) : false;
+              return (
+                <FilaLiga
+                  key={fila.equipo.id ?? fila.equipo.nombre}
+                  sinBorde={indice === 0 || anteriorTuya}
+                  tuya={tuya}
+                  posicion={indice + 1}
+                  escudo={<Escudo nombre={fila.equipo.nombre} valor={escudoDeApi(fila.equipo.escudo)} casa={fila.equipo.casa} baldosa tamano={34} />}
+                  nombre={fila.equipo.nombre}
+                  grafica={fila.serie.length >= 2 ? <Sparkline valores={fila.serie} ancho={58} alto={28} tono={tono} /> : undefined}
+                  pildora={{ texto: textoPildora, tono: tonoCifra(datoSemana === "rent" ? rent : dif) }}
+                  alPulsarPildora={ciclarSemana}
+                  alPulsar={() => abrirEstrategia(fila.equipo.id)}
+                />
+              );
+            })}
+            {pieSemana ? <Pie>{pieSemana}</Pie> : null}
+          </View>
+        )
       ) : (
         clasificacion.isPending ? <Esqueletos /> :
         clasificacion.isError || !clasificacion.data ? <Error alReintentar={() => clasificacion.refetch()} /> :
-        clasificacion.data.filas.length === 0 ? <Vacio titulo={t("league_sin_clasificacion")} texto={t("league_clasificacion_vacia_sin_apuntadas")} /> :
-        <View>
-          <CabeceraLista
-            izquierda={
-              clasificacion.data.sp_temporada != null
-                ? `${t("league_lista_temporada")} · S&P ${porcentaje(Number(clasificacion.data.sp_temporada), 1, locale)}`
-                : t("league_lista_temporada")
-            }
-            derecha={t(ETIQUETA_DATO[datoTabla])}
-            alPulsarDerecha={ciclarTabla}
-          />
-          {clasificacion.data.filas.map((fila, indice) => {
-            const dif = fila.acumulado ? Number(fila.acumulado.diferencia_pp) : Number(fila.dif_sp ?? 0);
-            const rent = fila.acumulado ? Number(fila.acumulado.rentabilidad) : null;
-            const tono = TONO[claseSigno(dif)];
-            const textoPildora = datoTabla === "pts"
-              ? String(fila.puntos)
-              : datoTabla === "rent"
-                ? (rent === null ? "-" : porcentaje(rent, 1, locale))
-                : signo(dif, 1, locale);
-            return (
-              <FilaRanking
-                key={fila.equipo.id ?? fila.equipo.nombre}
-                primera={indice === 0}
-                posicion={fila.posicion ?? indice + 1}
-                escudo={<Escudo nombre={fila.equipo.nombre} valor={escudoDeApi(fila.equipo.escudo)} casa={fila.equipo.casa} baldosa tamano={32} />}
-                nombre={fila.equipo.nombre}
-                grafica={<Sparkline valores={fila.serie ?? []} ancho={58} alto={28} tono={tono} />}
-                pildora={{ texto: textoPildora, tono: datoTabla === "pts" ? "neutro" : tono }}
-                alPulsarPildora={ciclarTabla}
-                alPulsar={() => abrirEstrategia(fila.equipo.id)}
-              />
-            );
-          })}
-        </View>
+        clasificacion.data.filas.length === 0 ? (
+          <Vacio titulo={t("league_sin_clasificacion")} texto={t("league_clasificacion_vacia_sin_apuntadas")} />
+        ) : (
+          <View>
+            <CabeceraRanking
+              izquierda={
+                clasificacion.data.sp_temporada != null
+                  ? t("app_liga_temporada_sp", { sp: signo(Number(clasificacion.data.sp_temporada), 1, locale) })
+                  : t("league_lista_temporada")
+              }
+              derecha={t(ETIQUETA_DATO[datoTabla])}
+              alPulsarDerecha={ciclarTabla}
+            />
+            {clasificacion.data.filas.map((fila, indice, todas) => {
+              const dif = fila.acumulado ? Number(fila.acumulado.diferencia_pp) : Number(fila.dif_sp ?? 0);
+              const rent = fila.acumulado ? Number(fila.acumulado.rentabilidad) : null;
+              const tono = TONO[claseSigno(dif)];
+              const textoPildora = datoTabla === "pts"
+                ? String(fila.puntos)
+                : datoTabla === "rent"
+                  ? (rent === null ? "-" : porcentaje(rent, 1, locale))
+                  : signo(dif, 1, locale);
+              const tuya = esTuya(fila.equipo.id, fila.equipo.autor);
+              const anterior = indice > 0 ? todas[indice - 1] : null;
+              const anteriorTuya = anterior ? esTuya(anterior.equipo.id, anterior.equipo.autor) : false;
+              const serie = fila.serie ?? [];
+              return (
+                <FilaLiga
+                  key={fila.equipo.id ?? fila.equipo.nombre}
+                  sinBorde={indice === 0 || anteriorTuya}
+                  tuya={tuya}
+                  posicion={fila.posicion ?? indice + 1}
+                  escudo={<Escudo nombre={fila.equipo.nombre} valor={escudoDeApi(fila.equipo.escudo)} casa={fila.equipo.casa} baldosa tamano={34} />}
+                  nombre={fila.equipo.nombre}
+                  grafica={serie.length >= 2 ? <Sparkline valores={serie} ancho={58} alto={28} tono={tono} /> : undefined}
+                  pildora={{ texto: textoPildora, tono: datoTabla === "pts" ? "neutro" : tonoCifra(datoTabla === "rent" ? rent : dif) }}
+                  alPulsarPildora={ciclarTabla}
+                  alPulsar={() => abrirEstrategia(fila.equipo.id)}
+                />
+              );
+            })}
+          </View>
+        )
       )}
     </PaginaNivel>
   );
@@ -246,8 +293,4 @@ function Error({ alReintentar }: { alReintentar: () => void }) {
 
 const styles = StyleSheet.create({
   aviso: { padding: 16 },
-  entrarVidrio: { height: 38, borderRadius: 19 },
-  entrarInterior: { flex: 1, paddingHorizontal: 14, alignItems: "center", justifyContent: "center" },
-  entrarCaja: { height: 38, borderRadius: 19, paddingHorizontal: 14, alignItems: "center", justifyContent: "center" },
-  entrarTexto: { fontSize: 15, fontWeight: "600" },
 });

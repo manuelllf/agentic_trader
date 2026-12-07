@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Linking, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SvgXml } from "react-native-svg";
 import { useTranslations } from "use-intl";
@@ -7,7 +7,8 @@ import { useSesiones } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
 import { useToast } from "@/compartido/toast/ProveedorToast";
 import { Boton } from "@/compartido/ui/Boton";
-import { Pie, MarcoCuenta } from "./Marco";
+import { Mensaje } from "@/compartido/ui/Mensaje";
+import { CampoCuenta, MarcoCuenta } from "./Marco";
 
 type Estado =
   | { paso: "hecho" }
@@ -22,15 +23,16 @@ function svgDeQr(qr: string): string {
   return coma < 0 ? qr : decodeURIComponent(qr.slice(coma + 1));
 }
 
-/** Verificación en dos pasos (pantalla 43): dar de alta la app de códigos y pedir el código al entrar. */
+/** Verificación en dos pasos (R33): botones de app de códigos, código de 6 cifras y QR opcional. */
 export function PantallaDosPasos() {
   const t = useTranslations();
   const sesiones = useSesiones();
   const aviso = useToast();
   const cliente = useQueryClient();
-  const { color, medidas } = useTema();
+  const { color } = useTema();
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [verQr, setVerQr] = useState(false);
 
   const estado = useQuery({
     queryKey: ["cuenta", "dos-pasos"],
@@ -67,25 +69,20 @@ export function PantallaDosPasos() {
 
   return (
     <MarcoCuenta titulo={t("account_titulo_verificacion")}>
-      {estado.isPending ? <ActivityIndicator color={color.muted} style={{ paddingVertical: 32 }} /> : null}
-      {estado.isError ? <Pie mal>{t("account_verificacion_preparar_fallo")}</Pie> : null}
+      {estado.isPending ? <ActivityIndicator color={color.muted} style={styles.cargando} /> : null}
+      {estado.isError ? <Mensaje texto={t("account_verificacion_preparar_fallo")} /> : null}
 
       {actual?.paso === "hecho" ? (
-        <Pie>{t("account_sesion_verificada")}</Pie>
+        <View style={styles.hecho}>
+          <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>{t("account_verif_activada")}</Text>
+          <Text style={[styles.frase, { color: color.ink2 }]}>{t("app_cuenta_verif_activa_desc")}</Text>
+        </View>
       ) : null}
 
       {actual?.paso === "alta" ? (
-        <View style={{ gap: 16 }}>
-          <Text style={{ color: color.ink, fontSize: medidas.controlFont, fontWeight: "600" }}>{t("account_verif_paso1")}</Text>
-          <Pie>{t("account_verif_apps")}</Pie>
-          <View style={[styles.qr, { backgroundColor: "#FFFFFF", borderRadius: medidas.radiusCard }]}>
-            <SvgXml xml={svgDeQr(actual.qr)} width={200} height={200} accessibilityLabel={t("account_qr_alt")} />
-          </View>
-          <Pie>{t("account_verif_clave_movil")}</Pie>
-          <Text selectable style={[styles.secreto, { color: color.ink, backgroundColor: color.surface, borderRadius: medidas.controlRadius }]}>
-            {actual.secreto.replace(/\s/g, "").replace(/(.{4})(?=.)/g, "$1 ")}
-          </Text>
-          <View style={{ gap: 8 }}>
+        <View style={styles.bloque}>
+          <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>{t("app_cuenta_verif_paso1")}</Text>
+          <View style={styles.botones}>
             <Boton
               secundario
               texto={t("app_dos_pasos_abrir_app")}
@@ -96,38 +93,64 @@ export function PantallaDosPasos() {
               }}
             />
             <Boton
-              secundario
-              texto={t("app_dos_pasos_copiar_clave")}
+              neutro
+              texto={t("app_cuenta_verif_copiar")}
               onPress={() => void Share.share({ message: actual.secreto.replace(/\s/g, "") })}
             />
           </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setVerQr((v) => !v)}
+            hitSlop={8}
+            style={styles.enlace}
+          >
+            <Text style={[styles.enlaceTexto, { color: color.accent }]}>
+              {verQr ? t("app_cuenta_verif_ocultar_qr") : t("app_cuenta_verif_ver_qr")}
+            </Text>
+          </Pressable>
+          {verQr ? (
+            <View style={styles.qrBloque}>
+              <View style={styles.qr}>
+                <SvgXml xml={svgDeQr(actual.qr)} width={196} height={196} accessibilityLabel={t("account_qr_alt")} />
+              </View>
+              <Text selectable style={[styles.secreto, { color: color.ink, backgroundColor: color.surface2 }]}>
+                {actual.secreto.replace(/\s/g, "").replace(/(.{4})(?=.)/g, "$1 ")}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
       {actual && actual.paso !== "hecho" ? (
-        <View style={{ gap: 10 }}>
-          <Text style={{ color: color.ink, fontSize: medidas.controlFont, fontWeight: "600" }}>
-            {actual.paso === "alta" ? t("account_verif_paso2") : t("account_verif_codigo_cab")}
+        <View style={styles.bloque}>
+          <Text accessibilityRole="header" style={[styles.h2, { color: color.ink }]}>
+            {actual.paso === "alta" ? t("app_cuenta_verif_paso2") : t("account_verif_codigo_cab")}
           </Text>
-          <View style={styles.seis}>
-            {Array.from({ length: LONGITUD_CODIGO }, (_, i) => (
-              <View key={i} style={[styles.cifra, { backgroundColor: color.surface, borderRadius: medidas.controlRadius }]}>
-                <Text style={{ color: color.ink, fontSize: 22, fontWeight: "600" }}>{codigo[i] ?? ""}</Text>
-              </View>
-            ))}
-            <TextInput
-              value={codigo}
-              onChangeText={(v) => { setCodigo(v.replace(/\D/g, "").slice(0, LONGITUD_CODIGO)); setError(null); }}
-              keyboardType="number-pad"
-              maxLength={LONGITUD_CODIGO}
-              textContentType="oneTimeCode"
-              caretHidden
-              accessibilityLabel={t("account_verif_codigo_cab")}
-              style={styles.entrada}
-            />
-          </View>
-          {error ? <Pie mal>{error}</Pie> : null}
-          <Boton texto={t("account_verificar")} onPress={() => verificar.mutate(actual.factorId)} deshabilitado={!puede} />
+          <CampoCuenta
+            value={codigo}
+            onChangeText={(v) => {
+              setCodigo(v.replace(/\D/g, "").slice(0, LONGITUD_CODIGO));
+              setError(null);
+            }}
+            keyboardType="number-pad"
+            maxLength={LONGITUD_CODIGO}
+            textContentType="oneTimeCode"
+            returnKeyType="done"
+            onSubmitEditing={() => {
+              if (puede) verificar.mutate(actual.factorId);
+            }}
+            accessibilityLabel={t("account_verif_codigo_cab")}
+            style={styles.codigoCampo}
+          />
+          <Mensaje texto={error} />
+          <Boton
+            texto={verificar.isPending ? t("account_comprobando") : t("account_verificar")}
+            onPress={() => verificar.mutate(actual.factorId)}
+            deshabilitado={!puede}
+          />
+          {actual.paso === "alta" ? (
+            <Text style={[styles.mini, { color: color.muted }]}>{t("app_cuenta_verif_apps")}</Text>
+          ) : null}
         </View>
       ) : null}
     </MarcoCuenta>
@@ -135,11 +158,17 @@ export function PantallaDosPasos() {
 }
 
 const styles = StyleSheet.create({
-  seis: { flexDirection: "row", gap: 6 },
-  cifra: { flex: 1, height: 52, alignItems: "center", justifyContent: "center" },
-  entrada: { ...StyleSheet.absoluteFill, color: "transparent" },
-  qr: { alignSelf: "center", padding: 16 },
-  secreto: { padding: 14, fontSize: 17, fontVariant: ["tabular-nums"], textAlign: "center", letterSpacing: 1 },
-  caja: { paddingHorizontal: 14, minHeight: 52, justifyContent: "center" },
-  campo: { fontSize: 22, letterSpacing: 6, textAlign: "center", paddingVertical: 12 },
+  cargando: { paddingVertical: 32 },
+  hecho: { gap: 8 },
+  bloque: { gap: 12 },
+  h2: { fontSize: 20, lineHeight: 25, fontWeight: "700", letterSpacing: -0.2 },
+  frase: { fontSize: 17, lineHeight: 24, fontWeight: "500" },
+  botones: { gap: 10, marginTop: 4 },
+  enlace: { minHeight: 36, justifyContent: "center", alignSelf: "flex-start" },
+  enlaceTexto: { fontSize: 15, fontWeight: "600" },
+  qrBloque: { gap: 10, alignItems: "center", paddingVertical: 4 },
+  qr: { backgroundColor: "#FFFFFF", borderRadius: 16, padding: 14 },
+  secreto: { width: "100%", padding: 14, borderRadius: 14, fontSize: 17, fontVariant: ["tabular-nums"], textAlign: "center", letterSpacing: 1 },
+  codigoCampo: { textAlign: "center", fontSize: 24, letterSpacing: 7, fontVariant: ["tabular-nums"] },
+  mini: { fontSize: 13, lineHeight: 18 },
 });

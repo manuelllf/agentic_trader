@@ -158,6 +158,17 @@
             "title": "Max Por Sector",
             "type": "integer"
           },
+          "muro": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muro"
+          },
           "n_empresas": {
             "maximum": 100.0,
             "minimum": 1.0,
@@ -1252,6 +1263,34 @@
         "title": "CohorteOut",
         "type": "object"
       },
+      "ConocidaOut": {
+        "properties": {
+          "estado": {
+            "enum": [
+              "entra",
+              "cumple",
+              "no"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "nombre",
+          "estado"
+        ],
+        "title": "ConocidaOut",
+        "type": "object"
+      },
       "ConsultaOut": {
         "properties": {
           "clave": {
@@ -1372,6 +1411,17 @@
       },
       "ConvertirIn": {
         "properties": {
+          "ampliado": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ampliado"
+          },
           "estrategia_id": {
             "anyOf": [
               {
@@ -1399,6 +1449,17 @@
       },
       "ConvertirOut": {
         "properties": {
+          "cumplen": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cumplen"
+          },
           "interpretacion": {
             "items": {
               "$ref": "#/components/schemas/InterpretacionOut"
@@ -1406,6 +1467,13 @@
             "maxItems": 12,
             "title": "Interpretacion",
             "type": "array"
+          },
+          "nombres": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Nombres",
+            "type": "object"
           },
           "pesos": {
             "anyOf": [
@@ -1432,6 +1500,13 @@
             ],
             "title": "Pregunta"
           },
+          "propuesta": {
+            "items": {
+              "$ref": "#/components/schemas/ReglaPropuestaOut"
+            },
+            "title": "Propuesta",
+            "type": "array"
+          },
           "quedan": {
             "title": "Quedan",
             "type": "integer"
@@ -1441,6 +1516,13 @@
               "$ref": "#/components/schemas/ReglaSugeridaOut"
             },
             "title": "Reglas",
+            "type": "array"
+          },
+          "sin_aplicar": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sin Aplicar",
             "type": "array"
           }
         },
@@ -1822,6 +1904,17 @@
       },
       "EmpresaBusquedaOut": {
         "properties": {
+          "corto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corto"
+          },
           "nombre": {
             "anyOf": [
               {
@@ -1907,6 +2000,17 @@
       },
       "EmpresaPreviewOut": {
         "properties": {
+          "corto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corto"
+          },
           "mejor": {
             "anyOf": [
               {
@@ -2040,6 +2144,17 @@
       },
       "EmpresaVentanaOut": {
         "properties": {
+          "corto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corto"
+          },
           "nombre": {
             "anyOf": [
               {
@@ -3768,6 +3883,49 @@
         "title": "JornadaIn",
         "type": "object"
       },
+      "JornadaLigaOut": {
+        "properties": {
+          "dia_fin": {
+            "format": "date",
+            "title": "Dia Fin",
+            "type": "string"
+          },
+          "dia_inicio": {
+            "format": "date",
+            "title": "Dia Inicio",
+            "type": "string"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "integer"
+          },
+          "sp_rentabilidad": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sp Rentabilidad"
+          }
+        },
+        "required": [
+          "numero",
+          "estado",
+          "sp_rentabilidad",
+          "dia_inicio",
+          "dia_fin"
+        ],
+        "title": "JornadaLigaOut",
+        "type": "object"
+      },
       "JornadaOut": {
         "properties": {
           "cierre_inscripcion": {
@@ -3913,6 +4071,18 @@
             "title": "Cupo",
             "type": "integer"
           },
+          "estrategia_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estrategia Id"
+          },
           "nombre": {
             "maxLength": 40,
             "minLength": 1,
@@ -4006,6 +4176,14 @@
               }
             ],
             "title": "Jornada Total"
+          },
+          "jornadas": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/JornadaLigaOut"
+            },
+            "title": "Jornadas",
+            "type": "array"
           },
           "miembros": {
             "items": {
@@ -4501,6 +4679,11 @@
             ],
             "title": "Estrategia"
           },
+          "estrategia_fija": {
+            "default": false,
+            "title": "Estrategia Fija",
+            "type": "boolean"
+          },
           "jornadas": {
             "anyOf": [
               {
@@ -4522,6 +4705,14 @@
               }
             ],
             "title": "Movimiento"
+          },
+          "por_jornada": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ResultadoJornadaOut"
+            },
+            "title": "Por Jornada",
+            "type": "array"
           },
           "provisional": {
             "default": false,
@@ -4956,6 +5147,17 @@
             ],
             "title": "Entrada Dia"
           },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
           "peso": {
             "anyOf": [
               {
@@ -5136,6 +5338,17 @@
             "title": "Max Por Sector",
             "type": "integer"
           },
+          "muro": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muro"
+          },
           "n_empresas": {
             "maximum": 100.0,
             "minimum": 1.0,
@@ -5238,6 +5451,13 @@
           "catalogo_version": {
             "title": "Catalogo Version",
             "type": "integer"
+          },
+          "conocidas": {
+            "items": {
+              "$ref": "#/components/schemas/ConocidaOut"
+            },
+            "title": "Conocidas",
+            "type": "array"
           },
           "cumplen_reglas": {
             "anyOf": [
@@ -5611,6 +5831,17 @@
       },
       "QuitadaOut": {
         "properties": {
+          "corto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corto"
+          },
           "nombre": {
             "anyOf": [
               {
@@ -5748,6 +5979,20 @@
           "n_empresas": {
             "title": "N Empresas",
             "type": "integer"
+          },
+          "nombres": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombres"
           },
           "pesos": {
             "additionalProperties": {
@@ -5915,6 +6160,40 @@
         "title": "ReglaPreviewIn",
         "type": "object"
       },
+      "ReglaPropuestaOut": {
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "detalle": {
+            "default": "",
+            "title": "Detalle",
+            "type": "string"
+          },
+          "fragmento": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fragmento"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "clave"
+        ],
+        "title": "ReglaPropuestaOut",
+        "type": "object"
+      },
       "ReglaSugeridaOut": {
         "properties": {
           "clave": {
@@ -6039,6 +6318,43 @@
           "motivo"
         ],
         "title": "ReporteIn",
+        "type": "object"
+      },
+      "ResultadoJornadaOut": {
+        "properties": {
+          "diferencia": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diferencia"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "integer"
+          },
+          "puntos": {
+            "title": "Puntos",
+            "type": "integer"
+          },
+          "rentabilidad": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Rentabilidad",
+            "type": "string"
+          }
+        },
+        "required": [
+          "numero",
+          "rentabilidad",
+          "diferencia",
+          "puntos"
+        ],
+        "title": "ResultadoJornadaOut",
         "type": "object"
       },
       "ResultadoReciente": {
@@ -6979,6 +7295,18 @@
             "minLength": 1,
             "title": "Codigo",
             "type": "string"
+          },
+          "estrategia_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estrategia Id"
           }
         },
         "required": [
@@ -7224,6 +7552,13 @@
           "jornada_id": {
             "title": "Jornada Id",
             "type": "integer"
+          },
+          "motivos": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Motivos",
+            "type": "object"
           },
           "proxima": {
             "anyOf": [
@@ -11984,7 +12319,20 @@
     },
     "/liga/catalogo": {
       "get": {
+        "description": "Con `ampliado` (la app), cada regla trae su frase y salen también las de la BD.",
         "operationId": "catalogo_liga_catalogo_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ampliado",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Ampliado",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11997,6 +12345,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Catalogo",
@@ -12010,6 +12368,16 @@
       "get": {
         "operationId": "catalogo_mercado_liga_catalogo_mercado_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "ampliado",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Ampliado",
+              "type": "boolean"
+            }
+          },
           {
             "in": "header",
             "name": "authorization",

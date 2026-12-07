@@ -3,7 +3,7 @@ import { PanResponder, StyleSheet, View } from "react-native";
 import { useTema } from "@/compartido/tema/useTema";
 import { hapticaSeleccion } from "@/compartido/ui/haptica";
 
-type Props = {
+export type PropsDeslizador = {
   etiqueta: string;
   min: number;
   max: number;
@@ -15,10 +15,10 @@ type Props = {
 const PULGAR = 28;
 
 /**
- * Deslizador horizontal de valores en pasos. Se arrastra o se toca la pista; con lector de pantalla,
- * se sube y se baja con las acciones de accesibilidad.
+ * Deslizador horizontal en pasos (maqueta `input[type=range]`): pista de 5 dp en acento y pulgar blanco de 28.
+ * En iOS se usa `Deslizador.ios.tsx` con el `Slider` nativo de SwiftUI (`@expo/ui`).
  */
-export function Deslizador({ etiqueta, min, max, paso = 1, valor, alCambiar }: Props) {
+export function Deslizador({ etiqueta, min, max, paso = 1, valor, alCambiar }: PropsDeslizador) {
   const { color } = useTema();
   const [ancho, setAncho] = useState(0);
 
@@ -45,6 +45,7 @@ export function Deslizador({ etiqueta, min, max, paso = 1, valor, alCambiar }: P
   }, [ancho, minSeguro, maxSeguro, pasoSeguro, valorSeguro, alCambiar]);
 
   const fraccion = maxSeguro === minSeguro ? 0 : Math.min(1, Math.max(0, (valorSeguro - minSeguro) / (maxSeguro - minSeguro)));
+  const limite = Math.max(0, ancho - PULGAR);
 
   return (
     <View
@@ -61,14 +62,9 @@ export function Deslizador({ etiqueta, min, max, paso = 1, valor, alCambiar }: P
       style={styles.caja}
       {...gesto.panHandlers}
     >
-      <View style={styles.pista} pointerEvents="none">
+      <View style={[styles.pista, { backgroundColor: color.line2 }]} pointerEvents="none">
         <View style={[styles.lleno, { backgroundColor: color.accent, width: `${fraccion * 100}%` }]} />
-        <View
-          style={[
-            styles.pulgar,
-            { left: fraccion * ancho - PULGAR / 2, backgroundColor: color.raised, borderColor: color.accent },
-          ]}
-        />
+        <View style={[styles.pulgar, { left: fraccion * limite }]} />
       </View>
     </View>
   );
@@ -76,7 +72,19 @@ export function Deslizador({ etiqueta, min, max, paso = 1, valor, alCambiar }: P
 
 const styles = StyleSheet.create({
   caja: { minHeight: 44, justifyContent: "center" },
-  pista: { height: 4, borderRadius: 2, backgroundColor: "rgba(127,127,127,0.25)", justifyContent: "center" },
-  lleno: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 2 },
-  pulgar: { position: "absolute", top: -(PULGAR - 4) / 2, width: PULGAR, height: PULGAR, borderRadius: PULGAR / 2, borderWidth: 2 },
+  pista: { height: 5, borderRadius: 3, justifyContent: "center" },
+  lleno: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 3 },
+  pulgar: {
+    position: "absolute",
+    top: -(PULGAR - 5) / 2,
+    width: PULGAR,
+    height: PULGAR,
+    borderRadius: PULGAR / 2,
+    backgroundColor: "#FFFFFF",
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOpacity: 0.35,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
+  },
 });

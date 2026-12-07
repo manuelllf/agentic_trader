@@ -7,20 +7,19 @@ import { pedirConfigApp } from "@/compartido/red/configApp";
 import { useTema } from "@/compartido/tema/useTema";
 import { usePreferencia } from "@/compartido/preferencias/Preferencias";
 import { useSesion } from "@/compartido/sesion/SesionProvider";
+import { HaloAmbiental } from "@/compartido/ui/HaloAmbiental";
+import { Marca } from "@/compartido/ui/Marca";
 import { debeActualizar } from "./version";
 
-/** Pantalla 1. Pide la configuración y decide a dónde va: la app, o «actualizar» si es muy antigua. */
+/** Arranque: pide la configuración y decide a dónde va (actualizar, bienvenida o liga). */
 export function PantallaArranque({ apiUrl, versionInstalada }: { apiUrl: string; versionInstalada: string }) {
   const router = useRouter();
   const { color } = useTema();
-  // Siempre se pide de nuevo: un dato guardado de otra sesión no decide si la versión sirve.
   const config = useQuery({ queryKey: ["app", "config"], queryFn: ({ signal }) => pedirConfigApp(apiUrl, signal), staleTime: 0, retry: 1 });
   const sesion = useSesion();
-  // La bienvenida se enseña una vez, a quien no tiene sesión. Al salir de ella queda marcada como vista.
   const [bienvenidaVista] = usePreferencia<"si" | "no">("bienvenida.vista", "no", ["si", "no"]);
 
   useEffect(() => {
-    // Se espera a una respuesta de esta sesión (aunque sea un error). Sin red se entra igual.
     if (!config.isFetchedAfterMount || sesion.estado === "cargando") return;
     const obsoleta = config.data && debeActualizar(versionInstalada, config.data.version_minima);
     SplashScreen.hideAsync();
@@ -31,9 +30,13 @@ export function PantallaArranque({ apiUrl, versionInstalada }: { apiUrl: string;
 
   return (
     <View style={[styles.caja, { backgroundColor: color.bg }]}>
+      <HaloAmbiental />
+      <Marca alto={28} />
       <ActivityIndicator color={color.muted} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({ caja: { flex: 1, alignItems: "center", justifyContent: "center" } });
+const styles = StyleSheet.create({
+  caja: { flex: 1, alignItems: "center", justifyContent: "center", gap: 20 },
+});
