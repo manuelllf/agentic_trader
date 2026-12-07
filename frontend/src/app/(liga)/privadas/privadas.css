@@ -1,11 +1,9 @@
-/* Ligas privadas (maqueta v6): la cabecera, la lista y las hojas usan las piezas de la Liga (lv-pagina,
-   lv-lista, lv-fila, lv-seg, lv-pildora; ver ../liga.css y ../liga/ranking.css). Lo propio de esta pantalla va aquí.
-   Todo acotado a .lg. */
+/* Ligas privadas: móvil y tablet siguen la app (paginador horizontal y selector en el título);
+   escritorio (>= 1024 px) usa maestro y detalle. Todo acotado a .lg .pv. */
 
 .lg .pv { min-width: 0; }
 
-/* Botones y enlaces sin el aspecto del navegador (fondo gris, borde, subrayado). :where mantiene la
-   especificidad en cero: cualquier clase de abajo gana si necesita un color o un tamaño propio. */
+/* Botones y enlaces sin el aspecto del navegador. :where mantiene la especificidad en cero. */
 :where(.lg .pv) button,
 :where(.lg .pv) a {
   appearance: none; background: none; border: 0; border-radius: 0; box-shadow: none;
@@ -13,18 +11,21 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Cabecera: «‹» a la izquierda y «+» a la izquierda de la campana. En escritorio, el título queda a la izquierda. */
+/* Cabecera móvil/tablet: título pulsable para cambiar de liga y «+» junto a la campana. */
 .lg .pv .pv-volver { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -12px; color: var(--accent); }
-.lg .pv .pv-volver:active, .lg .pv .pv-mas:active { opacity: 0.45; }
-.lg .pv .pv-mas { display: grid; place-items: center; width: 44px; height: 44px; color: var(--accent); }
+.lg .pv .pv-volver:active, .lg .pv .pv-mas:active, .lg .pv .pv-titulo-btn:active { opacity: 0.45; }
+.lg .pv .pv-mas { display: grid; place-items: center; width: 40px; height: 40px; color: var(--ink); }
+.lg .pv .pv-mas svg { width: 22px; height: 22px; }
 .lg .pv .pv-menu-raiz { position: relative; }
 .lg .pv .cab-der .pv-menu-raiz + .campana-caja { margin-left: 0; }
-@media (min-width: 880px) {
-  .lg .pv .cab.centrada { display: flex; align-items: center; gap: 12px; }
-  .lg .pv .cab-titulo { flex: 1; min-width: 0; text-align: left; }
+.lg .pv .pv-titulo-btn {
+  grid-column: 2; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 0; max-width: 100%; min-height: 44px; margin: 0 auto; color: var(--ink);
 }
+.lg .pv .pv-titulo-btn .cab-titulo { grid-column: auto; min-width: 0; }
+.lg .pv .pv-titulo-chev { flex: none; color: var(--muted); }
 
-/* Menú del «+»: el mismo menú anclado que el de los tres puntos. */
+/* Menú del «+»: mismo menú anclado que el de los tres puntos. */
 .lg .pv .pv-menu {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: min(232px, calc(100vw - 32px));
   padding: 6px; border: 1px solid var(--line2); border-radius: 12px; background: var(--surface);
@@ -39,42 +40,167 @@
 .lg .pv .pv-menu button:active { background: var(--surface2); }
 .lg .pv .pv-menu button svg { flex: none; color: var(--muted); }
 
-/* Lista de ligas (maqueta v7): un grupo de celdas con la inicial en petróleo, nombre, personas y tu puesto. */
-.lg .pv .pv-grupo-lista { margin-top: 12px; border-radius: 12px; background: var(--surface); overflow: hidden; }
-.lg .pv .pv-fila {
-  position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 8px; align-items: center; gap: 12px;
-  width: 100%; min-height: 64px; padding: 10px 16px; color: var(--ink);
+/* Paginador horizontal de móvil y tablet (como PantallaPrivadas en mobile/). */
+.lg .pv .pv-movil { min-width: 0; }
+.lg .pv .pv-movil-pad { margin-top: 12px; }
+/* Los puntos van abajo, justo encima de la barra de pestañas, como en la app. */
+.lg .pv .pv-puntos {
+  position: fixed; left: 0; right: 0; z-index: 11; bottom: calc(10px + 58px + 12px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 22px; margin: 0; pointer-events: none;
 }
-.lg .pv .pv-fila + .pv-fila::before { content: ""; position: absolute; top: 0; left: 68px; right: 0; height: 1px; background: var(--line); }
-.lg .pv .pv-fila:active { background: var(--surface2); }
-.lg .pv .pv-inicial { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px;
-  background: var(--accent-bg); color: var(--accent); font-size: 18px; font-weight: 700; }
-.lg .pv .pv-fila-t { min-width: 0; }
-.lg .pv .pv-fila-t b { display: block; font-size: 17px; line-height: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lg .pv .pv-fila-t small { display: block; font-size: 15px; line-height: 20px; color: var(--muted); }
-.lg .pv .pv-fila-p { font-size: 20px; line-height: 25px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lg .pv .pv-puntos .pv-punto { pointer-events: auto; }
+.lg .pv .pv-punto {
+  position: relative; width: 7px; height: 7px; border-radius: 999px;
+  background: var(--ink); opacity: 0.26; transition: opacity 0.2s, transform 0.2s;
+}
+.lg .pv .pv-punto::after { content: ""; position: absolute; inset: -10px -6px; }
+.lg .pv .pv-punto.activo { opacity: 1; transform: scale(1.15); }
+.lg .pv .pv-paginador {
+  display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; margin: 0 calc(-1 * var(--page-gutter));
+}
+.lg .pv .pv-paginador::-webkit-scrollbar { display: none; }
+.lg .pv .pv-pagina {
+  flex: 0 0 100%; width: 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always;
+  padding: 0 var(--page-gutter) 32px;
+}
 
-/* El reset de arriba alinea a la izquierda los textos del segmentado: aquí van centrados, como en la Liga. */
+/* Página final «Otra liga» y estado vacío (PaginaOtraLiga de la app). */
+.lg .pv .pv-otra {
+  display: flex; flex-direction: column; min-height: 320px; padding-top: 24px;
+}
+.lg .pv .pv-otra-titulo {
+  margin: 0; font-size: 32px; line-height: 38px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink);
+}
+.lg .pv .pv-otra-texto {
+  margin: 12px 0 0; font-size: 18px; line-height: 25px; font-weight: 500; color: var(--ink2);
+}
+.lg .pv .pv-otra-acciones { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
+
+/* Cabecera interna de una liga: nombre, subtítulo con tu estrategia y pila de escudos. */
+.lg .pv .pv-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px;
+}
+.lg .pv .pv-top-texto { flex: 1; min-width: 0; }
+.lg .pv .pv-nombre-liga {
+  margin: 0; font-size: 24px; line-height: 29px; font-weight: 700; letter-spacing: -0.02em;
+  color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg .pv .pv-sub-liga { margin: 2px 0 0; font-size: 15px; line-height: 20px; color: var(--muted); }
+
+/* Pila de escudos solapados (PilaEscudos de la app). */
+.lg .pv .pv-pila-btn { display: inline-flex; align-items: center; min-height: 44px; flex: none; }
+.lg .pv .pv-pila-btn:active { opacity: 0.7; }
+.lg .pv .pv-pila { display: flex; align-items: center; }
+.lg .pv .pv-pila-item { border: 2px solid var(--bg); overflow: hidden; }
+.lg .pv .pv-pila-item + .pv-pila-item { margin-left: -6px; }
+.lg .pv .pv-pila-escudo { border-radius: 11px; line-height: 0; }
+.lg .pv .pv-pila-inicial {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px;
+  background: var(--surface2); color: var(--muted); font-size: 13px; font-weight: 700;
+}
+
+/* Puesto grande (HeroPuesto de la app). */
+.lg .pv .pv-hero { display: flex; align-items: flex-end; gap: 14px; margin: 16px 0 4px; }
+.lg .pv .pv-hero-puesto {
+  font-size: 60px; line-height: 60px; font-weight: 700; letter-spacing: -0.04em; color: var(--ink);
+}
+.lg .pv .pv-hero-puesto.lider { color: var(--brass, var(--accent)); }
+.lg .pv .pv-hero-meta { flex: 1; min-width: 0; padding-bottom: 4px; }
+.lg .pv .pv-hero-titulo { margin: 0; font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink); }
+.lg .pv .pv-hero-sub { margin: 2px 0 0; font-size: 15px; line-height: 20px; color: var(--ink2); }
+
+/* Selector de jornada (SelectorJornada de la app): flechas redondas y estado + S&P centrados. */
+.lg .pv .pv-jornada {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 14px; min-height: 52px;
+}
+.lg .pv .pv-jornada-centro { flex: 1; min-width: 0; text-align: center; }
+.lg .pv .pv-jornada-titulo {
+  margin: 0; font-size: 17px; line-height: 22px; font-weight: 700; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg .pv .pv-jornada-sub {
+  margin: 1px 0 0; font-size: 14px; line-height: 19px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg .pv .pv-jornada-btn {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); color: var(--ink); transition: background-color 150ms, opacity 150ms;
+}
+.lg .pv .pv-jornada-btn:active:not(:disabled) { opacity: 0.7; }
+.lg .pv .pv-jornada-btn:disabled { opacity: 0.3; cursor: default; }
+
+/* Bloque «Solo estás tú» cuando solo hay una persona en la liga. */
+.lg .pv .pv-solitario { margin-top: 18px; }
+.lg .pv .pv-solo-titulo {
+  margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink);
+}
+.lg .pv .pv-solo-sub { margin: 4px 0 0; font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .pv .pv-solo-tarjeta {
+  display: flex; flex-direction: column; align-items: center; margin-top: 20px;
+  padding: 18px 16px; border-radius: 16px; background: var(--surface);
+}
+.lg .pv .pv-solo-mini { font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .pv .pv-solo-cambiar { margin-top: 6px; font-size: 15px; font-weight: 600; }
+
+/* Lista de ligas (usada en la hoja selector y en el maestro de escritorio). */
+.lg .pv .pv-grupo-lista { margin-top: 12px; border-radius: 12px; background: var(--surface); overflow: hidden; }
+.lg .pv .pv-hoja-ligas { margin-top: 0; }
+.lg .pv .pv-fila {
+  position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  width: 100%; min-height: 60px; padding: 10px 14px; color: var(--ink); transition: background-color 0.15s;
+}
+.lg .pv .pv-hoja-ligas .pv-fila { grid-template-columns: 38px minmax(0, 1fr) auto 18px; }
+.lg .pv .pv-fila + .pv-fila::before { content: ""; position: absolute; top: 0; left: 64px; right: 0; height: 1px; background: var(--line); }
+.lg .pv .pv-fila:active { background: var(--surface2); }
+.lg .pv .pv-fila.activa { background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--accent); }
+.lg .pv .pv-fila.activa .pv-fila-t b { color: var(--accent); }
+.lg .pv .pv-inicial {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px;
+  background: var(--accent-bg); color: var(--accent); font-size: 17px; font-weight: 700;
+}
+.lg .pv .pv-fila-t { min-width: 0; }
+.lg .pv .pv-fila-t b {
+  display: block; font-size: 16px; line-height: 21px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg .pv .pv-fila-t small { display: block; font-size: 14px; line-height: 19px; color: var(--muted); }
+.lg .pv .pv-fila-p { font-size: 18px; line-height: 22px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lg .pv .pv-fila-p.primero { color: var(--brass); }
+.lg .pv .pv-check { display: grid; place-items: center; width: 18px; height: 18px; color: var(--accent); }
+
+/* El reset de arriba alinea a la izquierda los textos del segmentado: aquí van centrados. */
 .lg .pv .lv-seg button { text-align: center; }
 
 .lg .pv .pv-chev { display: block; width: 8px; height: 14px; color: var(--muted); opacity: 0.6; }
 
-/* Bloque de acciones encima de la lista (maqueta v8): título, frase y dos botones lado a lado. */
-.lg .pv .pv-bloque { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--surface); }
-.lg .pv .pv-bloque-titulo { margin: 0; font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink); }
-.lg .pv .pv-bloque-texto { margin: 2px 0 0; font-size: 15px; line-height: 20px; color: var(--muted); }
+/* Botones de acciones (crear y unirse). */
 .lg .pv .pv-bloque-acciones { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 14px; }
 .lg .pv .pv-bloque-acciones .pv-boton { min-height: 44px; padding: 0 12px; font-size: 15px; border-radius: 12px; }
-.lg .pv .pv-bloque-acciones .pv-boton.tinte { background: var(--accent-bg); color: var(--accent); }
 .lg .pv .pv-bloque-acciones .pv-boton.solo { grid-column: 1 / -1; }
 
-/* Pendientes: filas de la Liga sin píldora. */
-.lg .pv .pv-pendiente { grid-template-columns: minmax(0, 1fr); }
-.lg .pv .pv-pendiente .lv-nombre small { white-space: normal; }
-.lg .pv .pv-pendiente + .pv-pendiente::before { left: 16px; }
-.lg .pv .pv-enlace-fila { display: inline-block; margin-top: 4px; color: var(--accent); font-size: 15px; font-weight: 600; }
+/* Bloque «Sin resultado» (SeccionSinResultado de la app): filas sobre el fondo con motivo y enlace. */
+.lg .pv .pv-sin-res { margin-top: 18px; }
+.lg .pv .pv-sin-res-cab {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px;
+}
+.lg .pv .pv-sin-res-titulo { margin: 0; font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.lg .pv .pv-sin-res-cuenta { font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .pv .pv-sin-res-lista { list-style: none; margin: 0; padding: 0; }
+.lg .pv .pv-pendiente {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 62px; padding: 8px 0;
+}
+.lg .pv .pv-pendiente + .pv-pendiente::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--line);
+}
+.lg .pv .pv-pendiente-texto { flex: 1; min-width: 0; }
+.lg .pv .pv-pendiente-texto b { display: block; font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink); }
+.lg .pv .pv-pendiente-texto small { display: block; font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .pv .pv-enlace-fila { flex: none; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); font-size: 15px; font-weight: 600; }
 
-/* Grupo de celdas (DESIGN §7, lista agrupada): fondo de celda, radio 10, separador con sangría. */
+/* Grupo de celdas (lista agrupada): fondo de celda, radio 10, separador con sangría. */
 .lg .pv .pv-grupo { margin-top: 24px; border-radius: 10px; background: var(--surface); overflow: hidden; }
 .lg .pv .pv-grupo + .pv-grupo { margin-top: 12px; }
 .lg .pv .pv-celda {
@@ -88,16 +214,32 @@
 .lg .pv .pv-celda.accion { color: var(--accent); }
 .lg .pv .pv-celda.peligro { color: var(--bad); }
 
-/* Pie centrado de 13 (DESIGN §6): sin subrayado, enlace en tinte. */
+/* Pie centrado de 13: sin subrayado, enlace en tinte. */
 .lg .pv .lv-pie { margin: 16px 16px 0; }
 .lg .pv .pv-pie-enlace { display: inline-block; padding: 6px 0; color: var(--accent); font-size: 13px; line-height: 18px; }
 
-/* Botones (DESIGN §7): principal de 50 de alto y radio 14; de tinte y enlace. */
+/* Botones principales y de tinte. */
 .lg .pv .pv-boton {
   display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; padding: 0 16px;
   border-radius: 14px; background: var(--accent); color: var(--btn-ink); font-size: 17px; font-weight: 600;
   transition: transform 0.15s;
 }
+.lg .pv .pv-boton.tinte { background: var(--accent-bg); color: var(--accent); }
+.lg .pv .pv-boton.neutro { background: var(--surface2); color: var(--ink); }
+/* Como el Boton de la app: 50 de alto y radio 25; el destructivo va en rojo sin fondo. */
+.lg .pv .pv-boton { border-radius: 25px; }
+.lg .pv .pv-boton.peligro { background: none; color: var(--bad); }
+.lg .pv .pv-lateral > .pv-boton { margin-top: 20px; }
+.lg .pv .pv-solitario > .pv-boton.peligro { margin-top: 8px; }
+/* Filas de acción sin tarjeta (Miembros, Cómo se compara), con separador entre ellas. */
+.lg .pv .pv-acciones { margin-top: 20px; }
+.lg .pv .pv-lateral > .pv-boton + .pv-acciones { margin-top: 4px; }
+.lg .pv .pv-fila-accion { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 8px 0;
+  border: 0; background: none; color: var(--ink); font: inherit; font-size: 17px; line-height: 22px; text-align: left; cursor: pointer; appearance: none; box-shadow: none; }
+.lg .pv .pv-fila-accion > span:first-child { flex: 1; }
+.lg .pv .pv-fila-accion .valor { font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lg .pv .pv-fila-accion + .pv-fila-accion::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--line); }
+.lg .pv .pv-fila-accion:active { opacity: .6; }
 .lg .pv .pv-boton:active { transform: scale(0.98); }
 .lg .pv .pv-boton:disabled { opacity: 0.4; }
 .lg .pv .pv-enlace { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: var(--accent); font-size: 17px; }
@@ -110,15 +252,19 @@
 }
 .lg .pv .pv-campo::placeholder { color: var(--muted); opacity: 1; }
 .lg .pv .pv-campo:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.lg .pv .pv-campo.codigo { height: 58px; text-align: center; font-size: 26px; font-weight: 600; letter-spacing: 0.2em;
-  font-variant-numeric: tabular-nums; text-transform: uppercase; }
+.lg .pv .pv-campo.codigo {
+  height: 58px; text-align: center; font-size: 26px; font-weight: 600; letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums; text-transform: uppercase;
+}
 .lg .pv .pv-campo.codigo::placeholder { font-size: 17px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 .lg .pv .pv-campo.error { box-shadow: inset 0 0 0 2px var(--bad); }
 .lg .pv .pv-error { margin: 8px 4px 0; font-size: 15px; line-height: 20px; color: var(--bad); }
 .lg .pv .pv-nota { margin: 8px 4px 0; font-size: 13px; line-height: 18px; color: var(--muted); }
 .lg .pv .pv-nota.centrada { text-align: center; }
-.lg .pv .pv-codigo-gr { margin: 8px 0 20px; text-align: center; font-size: 34px; line-height: 41px; font-weight: 700;
-  letter-spacing: 0.1em; font-variant-numeric: tabular-nums; color: var(--ink); -webkit-user-select: all; user-select: all; }
+.lg .pv .pv-codigo-gr {
+  margin: 8px 0 20px; text-align: center; font-size: 34px; line-height: 41px; font-weight: 700;
+  letter-spacing: 0.1em; font-variant-numeric: tabular-nums; color: var(--ink); -webkit-user-select: all; user-select: all;
+}
 .lg .pv .pv-texto p { font-size: 15px; line-height: 20px; color: var(--ink2); }
 .lg .pv .pv-texto p + p { margin-top: 12px; }
 .lg .pv .pv-hoja-pad .pv-boton + .pv-nota { margin-top: 12px; }
@@ -126,8 +272,7 @@
 .lg .pv .pv-miembro .lv-nombre small { white-space: normal; }
 .lg .pv .pv-quitar { min-height: 44px; padding: 0 0 0 12px; color: var(--bad); font-size: 15px; font-weight: 600; }
 
-/* Pantallas: la pila sale y entra deslizando, como en iOS. Se activa desde el atributo de <html>. La barra
-   de abajo se queda quieta. Con movimiento reducido, solo fundidos. */
+/* Pantallas: transiciones de vista. */
 html[data-vt="empuja"]::view-transition-old(root) { animation: pv-sale-izq 0.35s cubic-bezier(0.32, 0.72, 0, 1) both; }
 html[data-vt="empuja"]::view-transition-new(root) { animation: pv-entra-der 0.35s cubic-bezier(0.32, 0.72, 0, 1) both; }
 html[data-vt="vuelve"]::view-transition-old(root) { z-index: 1; animation: pv-sale-der 0.3s cubic-bezier(0.32, 0.72, 0, 1) both; }
@@ -140,5 +285,80 @@ html[data-vt] .lg .tabbar { view-transition-name: pv-barra; }
 @keyframes pv-sale-der { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) {
   html[data-vt]::view-transition-old(root), html[data-vt]::view-transition-new(root) { animation: none; }
-  .lg .pv .pv-menu { animation: none; }
+  .lg .pv .pv-menu, .lg .pv .pv-punto { animation: none; transition: none; }
+}
+
+/* Móvil y tablet (< 1024 px): sin lista maestra lateral ni cabecera de escritorio; tablet centrada a 720 px. */
+.lg .pv .pv-cab-esc, .lg .pv .pv-maestro { display: none; }
+.lg .pv .pv-dos { display: block; }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .lg main.scroll.pv-marco { max-width: 720px; margin-left: auto; margin-right: auto; }
+}
+
+/* Escritorio (>= 1024 px): cabecera coherente con la app, maestro a la izquierda y detalle a la derecha. */
+@media (min-width: 1024px) {
+  .lg .pv .pv-cab-esc {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    min-height: 48px; margin-bottom: 20px;
+  }
+  .lg .pv .cab.centrada { display: flex; align-items: center; gap: 12px; }
+  .lg .pv .cab-titulo { flex: 1; min-width: 0; text-align: left; }
+
+  .lg .pv-marco .pv-escritorio {
+    display: grid; grid-template-columns: 296px minmax(0, 1fr); column-gap: 32px; align-items: start;
+  }
+  .lg .pv .pv-maestro { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 24px; min-width: 0; }
+  .lg .pv .pv-maestro-titulo {
+    margin: 0; font-size: 34px; line-height: 40px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink);
+  }
+  .lg .pv .pv-maestro-acciones { display: flex; flex-direction: column; gap: 8px; }
+  .lg .pv .pv-maestro-acciones .pv-boton { min-height: 46px; padding: 0 18px; font-size: 15px; border-radius: 25px; }
+  .lg .pv .pv-maestro .pv-grupo-lista {
+    margin-top: 0; padding: 6px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
+  }
+  .lg .pv .pv-maestro .pv-fila { border-radius: 12px; min-height: 60px; padding: 10px 12px; }
+  .lg .pv .pv-maestro .pv-fila + .pv-fila::before { display: none; }
+  .lg .pv .pv-maestro .pv-fila + .pv-fila { margin-top: 2px; }
+  .lg .pv .pv-maestro .pv-fila.activa { background: var(--accent-bg); box-shadow: none; }
+  .lg .pv .pv-maestro .pv-fila:hover:not(.activa) { background: var(--surface2); }
+
+  .lg .pv .pv-escenario { min-width: 0; }
+  .lg .pv .pv-vacio-esc { max-width: 520px; padding: 8px 0; }
+  .lg .pv .pv-top { margin-top: 0; }
+  .lg .pv .pv-nombre-liga { font-size: 28px; line-height: 34px; }
+  .lg .pv .pv-detalle .pv-principal { min-width: 0; }
+  .lg .pv .pv-detalle .pv-solitario { max-width: 520px; }
+  .lg .pv .pv-detalle .pv-solo-tarjeta { border: 1px solid var(--line); }
+  .lg .pv .pv-detalle .pv-jornada-btn { border: 1px solid var(--line); }
+  .lg .pv .pv-detalle .pv-jornada-btn:hover:not(:disabled) { background: var(--surface2); }
+  .lg .pv .pv-detalle .pv-lateral { min-width: 0; }
+  .lg .pv .pv-detalle .pv-lateral .pv-grupo { margin-top: 16px; }
+  .lg .pv .pv-detalle .pv-lateral .lv-pie { margin: 12px 0 0; text-align: left; }
+
+  /* Acomoda las columnas numéricas de ListaRanking al ancho central del maestro y detalle. */
+  .lg .pv .pv-detalle .lv-tabla-cab,
+  .lg .pv .pv-detalle .lv-tabla .lv-fila {
+    grid-template-columns: minmax(0, 1fr) 96px 92px 76px; column-gap: 12px;
+  }
+  .lg .pv .pv-detalle .lv-tabla-cab.sin-pts,
+  .lg .pv .pv-detalle .lv-tabla.sin-pts .lv-fila { grid-template-columns: minmax(0, 1fr) 96px 92px; }
+  /* En 1024-1279 px prioriza el nombre sin comprimirlo; en >= 1280 px vuelve la minigráfica. */
+  .lg .pv .pv-detalle .lv-tabla .lv-fila-abre { grid-template-columns: 24px 34px minmax(0, 1fr); gap: 12px; }
+  .lg .pv .pv-detalle .lv-tabla .lv-grafica { display: none; }
+}
+
+@media (min-width: 1280px) {
+  .lg .pv-marco .pv-escritorio { grid-template-columns: 304px minmax(0, 1fr); column-gap: 32px; }
+  .lg .pv .pv-detalle .pv-dos:not(.es-solitario) {
+    display: grid; grid-template-columns: minmax(0, 1fr) 268px; column-gap: 28px; align-items: start;
+  }
+  .lg .pv .pv-detalle .pv-dos:not(.es-solitario) .pv-lateral {
+    position: sticky; top: 24px; padding: 18px; border-radius: 16px;
+    background: var(--surface); border: 1px solid var(--line);
+  }
+  .lg .pv .pv-detalle .pv-lateral > .pv-boton { margin-top: 0; }
+  .lg .pv .pv-detalle .pv-lateral .pv-acciones { margin-top: 8px; }
+  .lg .pv .pv-detalle .pv-lateral .pv-fila-accion { min-height: 52px; }
+  .lg .pv .pv-detalle .lv-tabla .lv-fila-abre { grid-template-columns: 24px 34px minmax(0, 1fr) 58px; }
+  .lg .pv .pv-detalle .lv-tabla .lv-grafica { display: block; }
 }

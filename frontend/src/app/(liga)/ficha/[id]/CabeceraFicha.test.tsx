@@ -9,8 +9,12 @@ const atrasMock = vi.fn();
 const empujarMock = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ back: atrasMock, push: empujarMock }) }));
 vi.mock("next-intl", async () => {
-  const estrategias = await import("@vennett/textos/messages/es/strategies.json");
-  const catalogo = estrategias.default as Record<string, string>;
+  const [estrategias, app, appMias] = await Promise.all([
+    import("@vennett/textos/messages/es/strategies.json"),
+    import("@vennett/textos/messages/es/app.json"),
+    import("@vennett/textos/messages/es/appMias.json"),
+  ]);
+  const catalogo = { ...estrategias.default, ...app.default, ...appMias.default } as Record<string, string>;
   const t = (key: string, values?: Record<string, string | number>) =>
     (catalogo[key] ?? key).replace(/\{(\w+)\}/g, (_, nombre: string) => String(values?.[nombre] ?? `{${nombre}}`));
   return { useTranslations: () => t, useLocale: () => "es" };
@@ -21,65 +25,68 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...resto }: { href: st
 let root: Root;
 let div: HTMLDivElement;
 beforeEach(() => {
-  div = document.createElement("div"); document.body.appendChild(div); root = createRoot(div);
-  atrasMock.mockClear(); empujarMock.mockClear(); window.sessionStorage.clear();
+  div = document.createElement("div");
+  document.body.appendChild(div);
+  root = createRoot(div);
+  atrasMock.mockClear();
+  empujarMock.mockClear();
+  window.sessionStorage.clear();
 });
 afterEach(() => { act(() => root.unmount()); div.remove(); });
 
 function pintar(props: Partial<React.ComponentProps<typeof CabeceraFicha>> = {}) {
-  const onCopiar = vi.fn(), onReportar = vi.fn();
-  act(() => root.render(<CabeceraFicha nombre="Dividendo" idEstrategia="e1" esDueno={false} puedeCopiar ocupado={false}
-    onCopiar={onCopiar} onReportar={onReportar} {...props} />));
+  const onCopiar = vi.fn();
+  const onReportar = vi.fn();
+  act(() => root.render(
+    <CabeceraFicha
+      nombre="Dividendo"
+      idEstrategia="e1"
+      esDueno={false}
+      puedeCopiar
+      ocupado={false}
+      onCopiar={onCopiar}
+      onReportar={onReportar}
+      {...props}
+    />,
+  ));
   return { onCopiar, onReportar };
 }
-const abrirMenu = () => act(() => (div.querySelector(".fi-mas") as HTMLButtonElement).click());
-const opciones = () => Array.from(div.querySelectorAll(".fi-menu button"), (b) => b.textContent);
 
 describe("CabeceraFicha", () => {
-  it("el dueño ve Editar con el enlace a Crear y ningún menú", () => {
+  it("el dueño ve Editar con enlace a Crear y ningún menú de tres puntos", () => {
     pintar({ esDueno: true });
     const enlace = div.querySelector("a.fi-accion") as HTMLAnchorElement;
-    expect(enlace.textContent).toBe("Editar");
     expect(enlace.getAttribute("href")).toBe("/crear/e1");
-    expect(div.querySelector(".fi-mas")).toBeNull();
+    expect(enlace.getAttribute("aria-label")).toBe("Editar");
+    expect(div.querySelector(".fi-copiar")).toBeNull();
+    expect(div.querySelector(".fi-reportar")).toBeNull();
   });
 
-  it("una ajena publicada enseña Copiar y ajustar y Reportar, y llaman a sus funciones", () => {
+  it("una ajena publicada muestra acciones directas Copiar y ajustar y Reportar sin menú de tres puntos", () => {
     const { onCopiar, onReportar } = pintar();
-    expect(div.querySelector(".fi-menu")).toBeNull();
-    abrirMenu();
-    expect(opciones()).toEqual(["Copiar y ajustar", "Reportar"]);
-    act(() => (div.querySelectorAll(".fi-menu button")[0] as HTMLButtonElement).click());
+    const copiar = div.querySelector("button.fi-copiar") as HTMLButtonElement;
+    const reportar = div.querySelector("button.fi-reportar") as HTMLButtonElement;
+    expect(copiar.getAttribute("aria-label")).toBe("Copiar y ajustar");
+    expect(reportar.getAttribute("aria-label")).toBe("Reportar");
+    act(() => copiar.click());
     expect(onCopiar).toHaveBeenCalledTimes(1);
-    expect(div.querySelector(".fi-menu")).toBeNull();
-    abrirMenu();
-    act(() => (div.querySelectorAll(".fi-menu button")[1] as HTMLButtonElement).click());
+    act(() => reportar.click());
     expect(onReportar).toHaveBeenCalledTimes(1);
   });
 
   it("sin puedeCopiar solo queda Reportar", () => {
     pintar({ puedeCopiar: false });
-    abrirMenu();
-    expect(opciones()).toEqual(["Reportar"]);
+    expect(div.querySelector("button.fi-copiar")).toBeNull();
+    expect(div.querySelector("button.fi-reportar")).not.toBeNull();
   });
 
-  it("ocupado deshabilita las opciones", () => {
+  it("ocupado deshabilita las acciones directas", () => {
     pintar({ ocupado: true });
-    abrirMenu();
-    expect(Array.from(div.querySelectorAll(".fi-menu button"), (b) => (b as HTMLButtonElement).disabled)).toEqual([true, true]);
+    expect((div.querySelector("button.fi-copiar") as HTMLButtonElement).disabled).toBe(true);
+    expect((div.querySelector("button.fi-reportar") as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("se cierra con Escape y al tocar fuera", () => {
-    pintar();
-    abrirMenu();
-    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
-    expect(div.querySelector(".fi-menu")).toBeNull();
-    abrirMenu();
-    act(() => { document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
-    expect(div.querySelector(".fi-menu")).toBeNull();
-  });
-
-  it("el chevron dice Liga por defecto y lo guardado si lo hay", () => {
+  it("el botón atrás dice Liga por defecto y lo guardado si lo hay", () => {
     pintar();
     expect(div.querySelector(".fi-atras span")?.textContent).toBe("Liga");
     expect(div.querySelector(".fi-atras")?.getAttribute("aria-label")).toBe("Volver a Liga");

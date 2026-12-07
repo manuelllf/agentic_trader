@@ -143,14 +143,15 @@
 .lg .cab .pg-sello { justify-self: center; display: inline-flex; align-items: center; height: 44px; color: var(--ink); }
 .lg .cab .pg-sello .marca { height: 22px; width: auto; }
 
-/* Escritorio: una columna de 680; en las guías de Aprender, el índice a la izquierda. */
-@media (min-width: 880px) {
-  .lg main.pg-pagina > :not(.tabbar) { max-width: 680px; }
-  .lg .pg-pagina .cab.centrada { grid-template-columns: 160px minmax(0, 1fr) 160px; }
+/* Escritorio: columna de lectura de 720 px; en las guías de Aprender, el índice a la izquierda. */
+@media (min-width: 1024px) {
+  .lg main.pg-pagina > :not(.tabbar) { max-width: var(--ancho-lectura); }
+  .lg .pg-pagina .cab.centrada { display: grid; grid-template-columns: 160px minmax(0, 1fr) 160px; align-items: center; min-height: 52px; }
+  .lg .pg-pagina .cab.centrada .cab-titulo { margin: 0; text-align: center; font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -.01em; }
 }
 .lg .pg-indice { display: none; }
 @media (min-width: 1180px) {
-  .lg main.pg-pagina > .pg.con-indice { max-width: 920px; display: grid; grid-template-columns: 200px minmax(0, 680px); column-gap: 40px; align-items: start; }
+  .lg main.pg-pagina > .pg.con-indice { max-width: 960px; display: grid; grid-template-columns: 200px minmax(0, var(--ancho-lectura)); column-gap: 40px; align-items: start; }
   .lg .pg.con-indice > .pg-indice { display: block; position: sticky; top: 72px; grid-row: 1 / span 40; margin-top: 12px; }
   .lg .pg.con-indice > :not(.pg-indice) { grid-column: 2; }
   .lg .pg-indice a { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; padding: 8px 0; color: var(--ink2); font-size: 15px; line-height: 20px; }

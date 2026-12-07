@@ -3,42 +3,59 @@ import { act, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  yo: { alias: "ejemplo" }, cambiarAlias: vi.fn(), fijar: vi.fn(),
+  yo: { alias: "ejemplo" },
+  cambiarAlias: vi.fn(),
+  fijar: vi.fn(),
 }));
 vi.mock("@/lib/liga/api", () => ({ cambiarAlias: mocks.cambiarAlias }));
 vi.mock("@/lib/liga/cache", () => ({ fijar: mocks.fijar }));
 vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => ({ yo: mocks.yo }) }));
-vi.mock("../_sesion/Sesion", () => ({ Sesion: () => null }));
 vi.mock("../_avisos/Campana", () => ({ Campana: () => null }));
 vi.mock("next/link", () => ({ default: (props: object) => createElement("a", props) }));
 vi.mock("next-intl", async (importOriginal) => {
-  const es = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
-  return { ...await importOriginal<object>(), useTranslations: () => (key: string, values?: Record<string, string>) =>
-    (es[key] ?? key).replace(/\{(\w+)\}/g, (_, n: string) => String(values?.[n] ?? `{${n}}`)) };
+  const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
+  const app = (await import("@vennett/textos/messages/es/app.json")).default as Record<string, string>;
+  const es = { ...cuenta, ...app };
+  return {
+    ...(await importOriginal<object>()),
+    useTranslations: () => (key: string, values?: Record<string, string>) =>
+      (es[key] ?? key).replace(/\{(\w+)\}/g, (_, n: string) => String(values?.[n] ?? `{${n}}`)),
+  };
 });
 import { NombreCuenta } from "./NombreCuenta";
 import { desmontarCuenta, montarEnCuenta, navFalsa } from "./pruebas";
 
 const entrada = (el: HTMLElement) => el.querySelector<HTMLInputElement>("input")!;
-const guardar = (el: HTMLElement) => el.querySelector<HTMLButtonElement>("button.cu-accion")!;
-const pie = (el: HTMLElement) => el.querySelector<HTMLElement>(".cu-pie")!;
+const guardar = (el: HTMLElement) => el.querySelector<HTMLButtonElement>("button.cu-btn-app")!;
+const pie = (el: HTMLElement) => el.querySelector<HTMLElement>(".cu-mini")!;
+const alerta = (el: HTMLElement) => el.querySelector<HTMLElement>('.cu-error[role="alert"]');
 async function escribir(input: HTMLInputElement, valor: string) {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, valor);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-const enter = (input: HTMLInputElement) => act(async () => {
-  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-});
-const pulsar = (b: HTMLElement) => act(async () => { b.click(); });
+const enter = (input: HTMLInputElement) =>
+  act(async () => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+const pulsar = (b: HTMLElement) =>
+  act(async () => {
+    b.click();
+  });
 
-beforeEach(() => { mocks.yo.alias = "ejemplo"; });
-afterEach(() => { desmontarCuenta(); vi.resetAllMocks(); });
+beforeEach(() => {
+  mocks.yo.alias = "ejemplo";
+});
+afterEach(() => {
+  desmontarCuenta();
+  vi.resetAllMocks();
+});
 
 describe("NombreCuenta", () => {
   it("empieza con el alias, Guardar apagado y el pie con el tope de cambios", () => {
     const { el } = montarEnCuenta(createElement(NombreCuenta));
+    expect(el.querySelector("h1")?.textContent).toBe("Nombre en la liga");
     expect(entrada(el).value).toBe("ejemplo");
     expect(guardar(el).disabled).toBe(true);
     expect(pie(el).textContent).toBe("Lo ven los demás y sirve para entrar. Puedes cambiarlo 3 veces cada 30 días.");
@@ -65,13 +82,12 @@ describe("NombreCuenta", () => {
     expect(nav.avisar).toHaveBeenCalledWith("Guardado. Ya sales con este nombre.");
   });
 
-  it("el error de la API sale en el pie en rojo y no vuelve", async () => {
+  it("el error de la API sale en alerta roja y no vuelve", async () => {
     mocks.cambiarAlias.mockResolvedValue("Ese nombre ya lo usa otra persona.");
     const { el, nav } = montarEnCuenta(createElement(NombreCuenta));
     await escribir(entrada(el), "alpha");
     await pulsar(guardar(el));
-    expect(pie(el).textContent).toBe("Ese nombre ya lo usa otra persona.");
-    expect(pie(el).classList.contains("mal")).toBe(true);
+    expect(alerta(el)?.textContent).toBe("Ese nombre ya lo usa otra persona.");
     expect(mocks.fijar).not.toHaveBeenCalled();
     expect(nav.volver).not.toHaveBeenCalled();
   });

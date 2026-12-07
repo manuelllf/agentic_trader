@@ -1,7 +1,6 @@
 "use client";
 
-// Cabeza de la ficha (maqueta `vistaFicha`): escudo, nombre, quién la firma y la cifra de la semana en curso.
-// Sin mercado todavía, cae a la última jornada cerrada con resultado.
+// Cabeza de la ficha como PantallaFicha de la app: escudo 58, nombre, cifra horizontal y diferencia frente al S&P.
 
 import { useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -11,8 +10,6 @@ import { useTituloEnCabecera } from "../../_ui/useTituloEnCabecera";
 import { claseDe } from "../../liga/ListaRanking";
 import type { Ficha } from "@/lib/liga/api";
 import { porcentaje, signo } from "@vennett/liga-dominio";
-
-const ESPACIO_DURO = " ";
 
 export function CabezaFicha({ ficha }: { ficha: Ficha }) {
   const t = useTranslations();
@@ -25,49 +22,62 @@ export function CabezaFicha({ ficha }: { ficha: Ficha }) {
       : ficha.autor ? t("strategies_by_author", { author: ficha.autor })
         : t("strategies_retired");
 
-  const ultima = ficha.jornadas.length ? ficha.jornadas[ficha.jornadas.length - 1] : null;
-  const mercado = ficha.mercado;
+  const mercado = ficha.mercado ?? null;
   const cerrada = [...ficha.jornadas].reverse().find((j) => j.rentabilidad != null) ?? null;
 
-  let cifra: { etiqueta: string; valor: number; sp: number | null } | null = null;
-  if (mercado?.rentabilidad != null) {
+  let cifra: { etiqueta: string; valor: number; dif: number | null } | null = null;
+  if (mercado?.rentabilidad != null && mercado.sp500 != null) {
+    const val = Number(mercado.rentabilidad);
+    const dif = mercado.diferencia != null ? Number(mercado.diferencia) : val - Number(mercado.sp500);
     cifra = {
-      etiqueta: t("ficha_semana_jornada", { round: ultima?.numero ?? 0, total: ultima?.jornada_total ?? 0 }),
-      valor: mercado.rentabilidad, sp: mercado.sp500,
+      etiqueta: mercado.en_vivo ? t("app_ficha_esta_semana") : t("app_ficha_semana_cerrada"),
+      valor: val,
+      dif,
     };
   } else if (cerrada && cerrada.rentabilidad != null) {
+    const val = Number(cerrada.rentabilidad);
     cifra = {
-      etiqueta: t("ficha_ultima_jornada", { round: cerrada.numero, total: cerrada.jornada_total }),
-      valor: cerrada.rentabilidad, sp: cerrada.sp500,
+      etiqueta: t("app_ficha_semana_cerrada"),
+      valor: val,
+      dif: cerrada.sp500 != null ? val - Number(cerrada.sp500) : null,
     };
   }
-  const diff = cifra == null || cifra.sp == null ? null
-    : mercado?.rentabilidad != null && mercado.diferencia != null ? mercado.diferencia : cifra.valor - cifra.sp;
-  const clase = claseDe(diff);
+
+  const clase = claseDe(cifra?.dif ?? null);
 
   return (
-    <>
+    <div className="fi-cabeza-bloque">
       <div className="fi-cabeza">
-        <Escudo valor={ficha.casa ? escudoCasa(ficha.casa) : ficha.escudo} casa={ficha.casa} baldosa tamano={56}
-          etiqueta={t("strategies_crest", { name: ficha.nombre })} />
-        <div>
+        <Escudo
+          valor={ficha.casa ? escudoCasa(ficha.casa) : ficha.escudo}
+          casa={ficha.casa}
+          baldosa
+          tamano={58}
+          etiqueta={t("strategies_crest", { name: ficha.nombre })}
+        />
+        <div className="fi-cabeza-txt">
           <h1 ref={titulo}>{ficha.nombre}</h1>
-          <p>{subtitulo}</p>
+          <p className="fi-autor">{subtitulo}</p>
         </div>
       </div>
-      {cifra && (
+
+      {cifra ? (
         <div className="fi-cifra">
-          <small>{cifra.etiqueta}</small>
-          <b>{porcentaje(cifra.valor, 1, locale)}</b>
-          {diff != null && cifra.sp != null && (
-            <p>{t.rich("ficha_frente_sp", {
-              diff: `${signo(diff, 1, locale)}${ESPACIO_DURO}pp`,
-              sp: porcentaje(cifra.sp, 1, locale),
-              dif: (c) => <span className={`${clase || "igual"}-t`}>{c}</span>,
-            })}</p>
-          )}
+          <b className="num">{porcentaje(cifra.valor, 1, locale)}</b>
+          <div className="fi-cifra-meta">
+            <span className="fi-cifra-sub">{cifra.etiqueta}</span>
+            {cifra.dif != null && (
+              <span className={`fi-cifra-dif num ${clase || "igual"}-t`}>
+                {t("app_ficha_frente_sp_linea", { dif: signo(cifra.dif, 1, locale) })}
+              </span>
+            )}
+          </div>
         </div>
+      ) : (
+        <p className="fi-frase">
+          {t(ficha.estado === "proxima" || ficha.estado === "apuntada" ? "app_ficha_cartera_prox" : "app_ficha_cartera_hoy")}
+        </p>
       )}
-    </>
+    </div>
   );
 }

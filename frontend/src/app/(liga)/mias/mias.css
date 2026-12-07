@@ -1,9 +1,8 @@
-/* Mías (maqueta v2): celdas de iOS con la fila de la Liga dentro (lv-nombre, lv-pildora, lv-lista-cab de
-   ../liga/ranking.css) y el menú anclado de Privadas. Todo acotado a .lg .mi. */
+/* Mías: en móvil y tablet (< 1024 px), páginas deslizables con filtro y halo como la app;
+   en escritorio (>= 1024 px), vista maestro y detalle con la misma marca. Acotado a .lg .mi. */
 
-.lg .mi { min-width: 0; }
+.lg .mi { position: relative; min-width: 0; }
 
-/* Botones y enlaces sin el aspecto del navegador; :where deja la especificidad en cero. */
 :where(.lg .mi) button,
 :where(.lg .mi) a {
   appearance: none; background: none; border: 0; border-radius: 0; box-shadow: none;
@@ -11,85 +10,234 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Cabecera: «+» en petróleo, sin cápsula, a la izquierda de la campana. En escritorio, el título a la izquierda. */
-.lg .mi .mi-crear { display: grid; place-items: center; width: 44px; height: 44px; color: var(--accent); }
+/* Halo ambiental superior en móvil y tablet, teñido con el color del escudo activo. */
+.lg .mi .mi-halo {
+  position: fixed; top: 0; left: 0; right: 0; height: 78svh; pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse 120% 78% at 50% 0%, color-mix(in srgb, var(--mi-halo, var(--accent)) 27%, transparent), transparent 76%);
+  transition: background 0.3s ease;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lg .mi .mi-halo {
+    background: radial-gradient(ellipse 120% 78% at 50% 0%, color-mix(in srgb, var(--mi-halo, var(--accent)) 40%, transparent), transparent 76%);
+  }
+}
+html[data-theme="dark"] .lg .mi .mi-halo {
+  background: radial-gradient(ellipse 120% 78% at 50% 0%, color-mix(in srgb, var(--mi-halo, var(--accent)) 40%, transparent), transparent 76%);
+}
+
+/* La barra de pestañas queda fuera: es fija (abajo en móvil, riel en escritorio). */
+.lg .mi > :not(.mi-halo, .tabbar) { position: relative; z-index: 1; }
+
+/* Cabecera: «+» en tinta dentro de la cápsula de cristal; botón píldora en escritorio. */
+.lg .mi .mi-crear { display: grid; place-items: center; width: 40px; height: 40px; color: var(--ink); }
 .lg .mi .mi-crear:active { opacity: 0.45; }
-@media (min-width: 880px) {
-  .lg .mi .cab.centrada { display: flex; align-items: center; gap: 12px; }
-  .lg .mi .cab-titulo { flex: 1; min-width: 0; text-align: left; }
+.lg .mi .mi-nueva-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px;
+  border-radius: 25px; background: var(--btn, var(--accent)); color: var(--btn-ink, #fff);
+  font-size: 15px; font-weight: 600; white-space: nowrap;
+}
+.lg .mi .mi-nueva-btn:active { opacity: 0.85; }
+
+/* Filtro segmentado superior en móvil y tablet, con pista translúcida y esquinas redondas. */
+.lg .mi .mi-filtro { margin-top: 6px; }
+.lg .mi .mi-filtro button { text-align: center; }
+
+/* Paginador horizontal deslizable (móvil y tablet): encaja en la pantalla sin huecos muertos. */
+.lg .mi .mi-movil { display: flex; flex-direction: column; height: calc(100svh - 196px); min-height: 460px; }
+/* A sangre: cada página lleva su propio margen, así la curva llega al borde y no asoma la siguiente. */
+.lg .mi .mi-paginador {
+  display: flex; flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden;
+  margin-inline: calc(-1 * var(--page-gutter));
+  scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.lg .mi .mi-paginador::-webkit-scrollbar { display: none; }
+.lg .mi .mi-pag-env {
+  flex: 0 0 100%; width: 100%; min-width: 0; min-height: 0; scroll-snap-align: start; scroll-snap-stop: always;
+  display: flex; flex-direction: column;
+}
+.lg .mi .mi-pagina {
+  flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 18px var(--page-gutter) 4px; min-width: 0;
 }
 
-.lg .mi .mi-cuenta { margin: 4px 0 0; font-size: 15px; line-height: 20px; color: var(--muted); }
-.lg .mi .mi-cuenta b { font-weight: 600; color: var(--accent); }
-.lg .mi .mi-cuenta + section .lv-lista-cab { margin-top: 20px; }
+/* Cabecera de cada página de estrategia: escudo 54, título 24, subtítulo y botón de hoja. */
+.lg .mi .mi-pag-top { display: flex; align-items: center; gap: 8px; }
+.lg .mi .mi-pag-izq { flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 54px; }
+.lg .mi .mi-pag-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lg .mi .mi-pag-textos b {
+  font-size: 24px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.lg .mi .mi-pag-textos small {
+  font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 
-/* Grupo de estrategias (DESIGN §7): celdas con radio 12 y separador desde el texto. */
-.lg .mi .mi-grupo { list-style: none; margin: 0; padding: 0; border-radius: 12px; background: var(--surface); }
-.lg .mi .mi-fila {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 36px; align-items: center; gap: 4px;
-  min-height: 64px; padding: 8px 0 8px 16px;
+/* Cifra grande frente al S&P 500 y botón de periodo (Total / Semana). */
+.lg .mi .mi-cf { display: flex; align-items: flex-end; gap: 12px; margin-top: 18px; }
+.lg .mi .mi-cifra {
+  font-size: 60px; line-height: 58px; font-weight: 700; letter-spacing: -0.04em; color: var(--ink);
+  white-space: nowrap;
 }
-.lg .mi .mi-fila + .mi-fila::before { content: ""; position: absolute; top: 0; left: 58px; right: 0; height: 1px; background: var(--line); }
-.lg .mi .mi-fila:first-child { border-radius: 12px 12px 0 0; }
-.lg .mi .mi-fila:last-child { border-radius: 0 0 12px 12px; }
-.lg .mi .mi-fila:only-child { border-radius: 12px; }
-.lg .mi .mi-fila:has(.mi-abre:active) { background: var(--surface2); }
-.lg .mi .mi-fila[aria-busy="true"] { opacity: 0.6; }
-.lg .mi .mi-abre { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 10px; min-width: 0; color: var(--ink); }
-.lg .mi .mi-abre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
-.lg .mi .lv-nombre small.nuevo { color: var(--accent); font-weight: 600; }
-.lg .mi .mi-apuntar {
-  height: 32px; padding: 0 14px; border-radius: 8px; background: var(--accent-bg); color: var(--accent);
-  font-size: 15px; font-weight: 600; transition: transform 0.15s;
+.lg .mi .mi-cf-texto {
+  flex: 1; min-width: 0; font-size: 15px; line-height: 19px; color: var(--ink2); padding-bottom: 4px;
+  white-space: pre-line;
 }
-.lg .mi .mi-apuntar:active { transform: scale(0.97); }
-.lg .mi .mi-apuntar:disabled { opacity: 0.4; }
-.lg .mi .mi-mas { display: grid; place-items: center; width: 36px; height: 44px; color: var(--muted); }
+.lg .mi .mi-cf-vacio { flex: 1; }
+.lg .mi .mi-periodo {
+  flex: none; min-height: 32px; padding: 0 12px; border-radius: 16px; margin-bottom: 4px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink2); font-size: 14px; font-weight: 600;
+}
+.lg .mi .mi-periodo:active { opacity: 0.7; }
+
+/* Curva de Mías: ocupa el espacio flexible en móvil, a sangre por la izquierda. */
+.lg .mi .mi-curva {
+  position: relative; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 92px;
+  min-height: 120px; margin: 10px calc(-1 * var(--page-gutter)) 0;
+}
+.lg .mi .mi-curva.desk { flex: none; height: 230px; margin: 16px 0 0; }
+.lg .mi .mi-curva.vacia { display: flex; align-items: center; justify-content: center; padding: 24px 12px; margin-inline: 0; }
+.lg .mi .mi-curva-vacia { font-size: 15px; color: var(--muted); text-align: center; }
+.lg .mi .mi-curva-svg { position: relative; width: 100%; height: 100%; min-height: 120px; }
+.lg .mi .mi-curva-svg svg { display: block; width: 100%; height: 100%; }
+.lg .mi .mi-curva-punto {
+  position: absolute; right: -5px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--ink); transform: translateY(-50%); pointer-events: none;
+}
+.lg .mi .mi-curva-etiqs { position: relative; width: 92px; height: 100%; }
+.lg .mi .mi-curva-etiq {
+  position: absolute; left: 10px; right: 6px; transform: translateY(-50%);
+  font-size: 13px; line-height: 18px; color: var(--muted); white-space: nowrap;
+}
+.lg .mi .mi-curva-etiq.propia { font-size: 15px; font-weight: 700; color: var(--ink); }
+
+/* Extremos de la cartera o cambio de revisión mensual. */
+.lg .mi .mi-mv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 12px 0 14px; }
+.lg .mi .mi-mv-vacio { height: 14px; }
+.lg .mi .mi-mv-col { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.lg .mi .mi-mv-sub { font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .mi .mi-mv-nom {
+  font-size: 18px; line-height: 23px; font-weight: 600; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg .mi .mi-mv-dato { font-size: 15px; line-height: 20px; font-weight: 600; }
+.lg .mi .mi-mv-dato.bien { color: var(--good); }
+.lg .mi .mi-mv-dato.mal { color: var(--bad); }
+
+/* Cuerpo de texto (lista, próxima, borrador) y manifiesto TextoEstrategia. */
+.lg .mi .mi-tx { flex: 1; overflow-y: auto; padding: 24px 0 14px; scrollbar-width: none; }
+.lg .mi .mi-tx::-webkit-scrollbar { display: none; }
+.lg .mi .mi-idea {
+  font-size: 31px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink2);
+}
+.lg .mi .mi-cursor {
+  display: inline-block; width: 3px; height: 26px; border-radius: 1.5px; background: var(--accent);
+  vertical-align: -3px; animation: mi-parpadeo 1.1s steps(1) infinite;
+}
+@keyframes mi-parpadeo { 50% { opacity: 0; } }
+.lg .mi .tx-manif.grande .tx-reglas {
+  font-size: 24px; line-height: 32px; font-weight: 500; letter-spacing: -0.015em; color: var(--ink2);
+}
+.lg .mi .tx-manif.grande .tx-reglas b { color: var(--ink); font-weight: 700; }
+.lg .mi .tx-manif.grande .tx-cartera {
+  margin-top: 14px; font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink2);
+}
+.lg .mi .tx-manif.grande .tx-cartera b { color: var(--ink); font-weight: 600; }
+.lg .mi .mi-hoy-entrarian { margin-top: 14px; font-size: 17px; line-height: 25px; font-weight: 500; color: var(--ink2); }
+.lg .mi .mi-hoy-entrarian b { color: var(--ink); font-weight: 600; }
+
+/* Botones de pie de página de estrategia (altura 50, radio 25). */
+.lg .mi .mi-boton-pri,
+.lg .mi .mi-boton-neu {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; padding: 0 20px;
+  border-radius: 25px; font-size: 17px; font-weight: 600; transition: opacity 0.15s, transform 0.15s;
+}
+.lg .mi .mi-boton-pri { background: var(--btn, var(--accent)); color: var(--btn-ink, #fff); }
+.lg .mi .mi-boton-neu { background: var(--surface2); color: var(--ink); }
+.lg .mi .mi-boton-pri:active, .lg .mi .mi-boton-neu:active { transform: scale(0.98); opacity: 0.85; }
+.lg .mi .mi-boton-pri:disabled { opacity: 0.4; }
+.lg .mi .mi-dos-btn { display: flex; align-items: center; gap: 10px; }
+.lg .mi .mi-dos-btn > :first-child { flex: 1; }
+.lg .mi .mi-dos-btn > .mi-boton-neu { flex: 1; }
+.lg .mi .mi-compartir {
+  flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%;
+  background: var(--surface2); color: var(--ink);
+}
+.lg .mi .mi-pag-pie { margin: 8px 0 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--muted); }
+
+/* Puntos del paginador. */
+.lg .mi .mi-indicador {
+  display: flex; align-items: center; justify-content: center; gap: 8px; height: 22px; margin-top: 2px;
+}
+.lg .mi .mi-punto {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--ink); opacity: 0.28;
+  transition: opacity 0.2s;
+}
+.lg .mi .mi-punto.activo { opacity: 1; }
+
+/* Botón y hoja de acciones en móvil y tablet. */
+.lg .mi .mi-mas { display: grid; place-items: center; width: 36px; height: 44px; margin-right: -6px; color: var(--muted); }
 .lg .mi .mi-mas:active { opacity: 0.45; }
 .lg .mi .mi-mas svg { width: 20px; height: 20px; }
-
-/* Menú de «⋯»: el menú anclado de Privadas. Sobre celdas sube un nivel (surface2) para no fundirse con ellas. */
-.lg .mi .mi-menu {
-  position: absolute; top: calc(100% - 6px); right: 8px; z-index: 20; width: min(240px, calc(100vw - 32px));
-  padding: 6px; border: 1px solid var(--line2); border-radius: 12px; background: var(--surface2);
-  box-shadow: 0 18px 40px -12px var(--shadow); transform-origin: top right;
-  animation: mi-menu 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+.lg .mi .mi-hoja-lista { display: flex; flex-direction: column; padding: 6px 16px 8px; }
+.lg .mi .mi-hoja-fila {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 10px 4px;
+  border-top: 1px solid var(--line); color: var(--ink); font-size: 17px; font-weight: 500; text-align: left;
 }
-.lg .mi .mi-menu.arriba { top: auto; bottom: calc(100% - 6px); transform-origin: bottom right; }
-@keyframes mi-menu { from { opacity: 0; transform: scale(0.96); } }
+.lg .mi .mi-hoja-fila:first-child { border-top: 0; }
+.lg .mi .mi-hoja-fila:active:not(:disabled) { opacity: 0.6; }
+.lg .mi .mi-hoja-fila:disabled { opacity: 0.45; cursor: default; }
+.lg .mi .mi-hoja-fila svg { flex: none; color: var(--muted); }
+.lg .mi .mi-hoja-fila.peligro,
+.lg .mi .mi-hoja-fila.peligro svg { color: var(--bad); }
+.lg .mi .mi-hoja-marca { margin-left: auto; font-style: normal; font-weight: 700; color: var(--accent); }
+
+/* Filas heredadas de FilaEstrategia (mantenidas para pruebas). */
+.lg .mi .mi-menu-caja { position: relative; flex: none; }
+.lg .mi .mi-menu {
+  position: absolute; top: calc(100% - 4px); right: 0; z-index: 30; width: min(244px, calc(100vw - 32px));
+  padding: 6px; border: 1px solid var(--line2); border-radius: 12px; background: var(--surface2);
+  box-shadow: 0 18px 40px -12px var(--shadow);
+}
+.lg .mi .mi-menu.arriba { top: auto; bottom: calc(100% - 4px); }
 .lg .mi .mi-menu button {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 8px;
   color: var(--ink); font-size: 15px; font-weight: 600; text-align: left;
 }
-.lg .mi .mi-menu button:active:not(:disabled) { background: var(--raised); }
-.lg .mi .mi-menu button:disabled { cursor: default; }
-.lg .mi .mi-menu button svg { flex: none; color: var(--muted); }
 .lg .mi .mi-menu .mi-marca { display: grid; place-items: center; width: 18px; }
 .lg .mi .mi-menu .mi-marca svg { color: var(--accent); }
 .lg .mi .mi-menu [aria-checked="false"] .mi-marca svg { visibility: hidden; }
 .lg .mi .mi-menu .peligro, .lg .mi .mi-menu .peligro svg { color: var(--bad); }
 .lg .mi .mi-menu hr { margin: 6px 4px; border: 0; height: 1px; background: var(--line); }
 .lg .mi .mi-menu-cab { margin: 0; padding: 8px 12px 4px; font-size: 13px; line-height: 18px; color: var(--muted); }
-
-/* Esqueleto: el recuento y la cabecera del grupo, con su forma. */
-.lg .mi .mi-esq-cuenta { display: block; width: 180px; height: 14px; margin-top: 7px; }
-.lg .mi .mi-esq-cab { display: block; width: 150px; height: 12px; margin: 26px 0 9px; }
-
-/* Estado vacío (DESIGN §7): icono de trazo, título 20/600, texto 15 y botón a lo ancho. */
-.lg .mi .mi-vacio {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-height: calc(100dvh - 240px); padding: 24px 8px; text-align: center;
+.lg .mi .mi-grupo { list-style: none; margin: 0; padding: 0; border-radius: 12px; background: var(--surface); }
+.lg .mi .mi-fila {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 36px; align-items: center; gap: 4px;
+  min-height: 64px; padding: 8px 0 8px 16px;
 }
-.lg .mi .mi-vacio svg { width: 48px; height: 48px; color: var(--muted); }
-.lg .mi .mi-vacio h2 { margin: 16px 0 0; font-size: 20px; line-height: 25px; font-weight: 600; }
-.lg .mi .mi-vacio p { margin: 6px 0 0; max-width: 30ch; font-size: 15px; line-height: 20px; color: var(--muted); }
-.lg .mi .mi-boton {
-  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; margin-top: 24px; padding: 0 16px;
-  border-radius: 14px; background: var(--accent); color: var(--btn-ink); font-size: 17px; font-weight: 600; transition: transform 0.15s;
+.lg .mi .mi-abre { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 10px; min-width: 0; color: var(--ink); }
+.lg .mi .mi-apuntar {
+  height: 32px; padding: 0 14px; border-radius: 8px; background: var(--accent-bg); color: var(--accent);
+  font-size: 14px; font-weight: 600; white-space: nowrap;
 }
-.lg .mi .mi-boton:active { transform: scale(0.98); }
 
-/* Aviso breve (DESIGN §7): cápsula neutra sobre la barra, unos 3,5 s. */
+/* Estados vacíos. */
+.lg .mi .mi-vacio-app {
+  display: flex; flex-direction: column; min-height: calc(100svh - 210px); padding: 30px 0 12px;
+}
+.lg .mi .mi-vacio-app h2 { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.lg .mi .mi-vacio-app p { margin-top: 12px; max-width: 38ch; font-size: 19px; line-height: 26px; font-weight: 500; color: var(--ink2); }
+.lg .mi .mi-vacio-app .mi-boton-pri { margin-top: auto; }
+.lg .mi .mi-filtro-vacio {
+  display: flex; flex-direction: column; justify-content: center; min-height: 240px; padding: 24px 0;
+}
+.lg .mi .mi-filtro-vacio h2 { font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.lg .mi .mi-filtro-vacio p { margin-top: 12px; font-size: 19px; line-height: 26px; font-weight: 500; color: var(--ink2); }
+
+/* Esqueleto. */
+.lg .mi .mi-esq-cuenta { display: block; width: 180px; height: 14px; margin-top: 10px; }
+.lg .mi .mi-esq-cab { display: block; width: 140px; height: 12px; margin: 20px 0 14px; }
+.lg .mi .mi-esq-card { display: flex; align-items: center; gap: 14px; }
+
+/* Aviso breve. */
 .lg .mi .mi-aviso {
   position: fixed; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 40;
   width: max-content; max-width: calc(100% - 48px); margin-inline: auto; padding: 11px 18px; border-radius: 999px;
@@ -97,10 +245,110 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); animation: mi-aviso 0.25s cubic-bezier(0.32, 0.72, 0, 1);
 }
 @keyframes mi-aviso { from { opacity: 0; transform: translateY(8px); } }
-@media (min-width: 880px) { .lg .mi .mi-aviso { left: var(--rail-ancho); bottom: 32px; } }
-
-.lg .mi .lv-pie { margin: 16px 16px 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lg .mi .mi-menu, .lg .mi .mi-aviso { animation: none; }
+  .lg .mi .mi-aviso, .lg .mi .mi-cursor { animation: none; }
+}
+
+/* Escritorio (>= 1024 px): maestro a la izquierda y detalle con la marca a la derecha. */
+@media (min-width: 1024px) {
+  .lg .mi .mi-halo { display: none; }
+  .lg .mi .cab.centrada { display: flex; align-items: center; gap: 12px; }
+  .lg .mi .cab-titulo { flex: 1; min-width: 0; text-align: left; }
+  .lg .mi .cab-der { display: inline-flex; align-items: center; gap: 10px; }
+  .lg .mi .mi-aviso { left: var(--rail-ancho); bottom: 32px; }
+  .lg .mi .mi-vacio-app { min-height: 0; padding: 40px 0; max-width: 560px; }
+  .lg .mi .mi-vacio-app .mi-boton-pri { margin-top: 24px; width: auto; align-self: flex-start; padding: 0 28px; }
+
+  .lg .mi .mi-desk { margin-top: 20px; }
+  .lg .mi .mi-desk-barra {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .lg .mi .mi-filtro-desk { width: auto; min-width: 380px; height: 40px; padding: 3px; border-radius: 20px; margin-top: 0; }
+  .lg .mi .mi-filtro-desk button { padding: 0 16px; font-size: 14px; font-weight: 600; border-radius: 17px; }
+  .lg .mi .mi-filtro-desk .lv-pulgar { border-radius: 17px; }
+  .lg .mi .mi-desk-meta { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--muted); }
+  .lg .mi .mi-desk-meta b { color: var(--accent); font-weight: 600; }
+
+  /* Rejilla maestro y detalle. */
+  .lg .mi .mi-md {
+    display: grid; grid-template-columns: minmax(340px, 440px) minmax(0, 1fr); gap: 28px; align-items: stretch;
+  }
+
+  /* Las dos cajas acaban a la misma altura: la lista se estira y su pie baja al fondo. */
+  .lg .mi .mi-maestro {
+    display: flex; flex-direction: column;
+    border-radius: 20px; background: var(--surface); border: 1px solid var(--line); overflow: hidden;
+  }
+  .lg .mi .mi-maestro > .mi-maestro-lista { flex: 1; }
+  .lg .mi .mi-maestro-cab {
+    display: grid; grid-template-columns: minmax(0, 1fr) 72px 84px; gap: 10px; align-items: center;
+    padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--muted);
+  }
+  .lg .mi .mi-maestro-lista { list-style: none; margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+  .lg .mi .mi-maestro-btn {
+    display: grid; grid-template-columns: minmax(0, 1fr) 72px 84px; gap: 10px; align-items: center;
+    width: 100%; min-height: 62px; padding: 10px; border-radius: 12px; transition: background 0.12s;
+  }
+  .lg .mi .mi-maestro-btn:hover { background: var(--surface2); }
+  .lg .mi .mi-maestro-item.activa .mi-maestro-btn { background: var(--accent-bg); }
+  .lg .mi .mi-maestro-izq { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .lg .mi .mi-maestro-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .lg .mi .mi-maestro-txt b {
+    font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lg .mi .mi-maestro-txt small {
+    font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lg .mi .mi-maestro-txt small.nuevo { color: var(--accent); font-weight: 600; }
+  .lg .mi .mi-maestro-num { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .lg .mi .mi-maestro-num.bien { color: var(--good); }
+  .lg .mi .mi-maestro-num.mal { color: var(--bad); }
+  .lg .mi .der { text-align: right; justify-self: end; }
+  .lg .mi .mi-maestro-pie {
+    margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted);
+  }
+
+  /* Panel de detalle derecho con halo suave y controles directos. */
+  .lg .mi .mi-detalle {
+    border-radius: 20px; background: var(--surface); border: 1px solid var(--line);
+    padding: 28px; overflow: hidden;
+  }
+  .lg .mi .mi-detalle-halo {
+    position: absolute; top: 0; left: 0; right: 0; height: 220px; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse 90% 80% at 50% 0%, color-mix(in srgb, var(--mi-halo, var(--accent)) 22%, transparent), transparent 76%);
+  }
+  .lg .mi .mi-detalle > .mi-pagina { position: relative; z-index: 1; padding: 0; }
+  .lg .mi .mi-det-abrir {
+    flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px;
+    border-radius: 20px; background: var(--surface2); color: var(--ink); font-size: 14px; font-weight: 600;
+    white-space: nowrap;
+  }
+  .lg .mi .mi-det-abrir:hover { opacity: 0.85; }
+  .lg .mi .mi-detalle .mi-tx { padding: 20px 0 24px; min-height: 180px; }
+  .lg .mi .mi-detalle .mi-mv { margin: 20px 0; }
+
+  .lg .mi .mi-det-gestion {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line);
+  }
+  .lg .mi .mi-det-ciclo { display: flex; align-items: center; gap: 10px; }
+  .lg .mi .mi-det-etiq { font-size: 14px; color: var(--muted); }
+  .lg .mi .mi-det-pildoras {
+    display: inline-flex; gap: 2px; padding: 3px; border-radius: 18px; background: var(--surface2);
+  }
+  .lg .mi .mi-det-chip {
+    min-height: 30px; padding: 0 12px; border-radius: 15px; font-size: 13px; font-weight: 600; color: var(--muted);
+  }
+  .lg .mi .mi-det-chip[aria-pressed="true"] { background: var(--raised); color: var(--ink); }
+  .lg .mi .mi-det-enlaces { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .lg .mi .mi-det-acc {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 18px;
+    background: var(--surface2); color: var(--ink); font-size: 14px; font-weight: 600;
+  }
+  .lg .mi .mi-det-acc:hover:not(:disabled) { opacity: 0.85; }
+  .lg .mi .mi-det-acc:disabled { opacity: 0.5; cursor: default; }
+  .lg .mi .mi-det-acc svg { width: 16px; height: 16px; color: var(--muted); }
+  .lg .mi .mi-det-acc.peligro, .lg .mi .mi-det-acc.peligro svg { color: var(--bad); }
 }

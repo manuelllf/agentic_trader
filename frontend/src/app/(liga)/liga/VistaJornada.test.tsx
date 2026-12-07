@@ -4,10 +4,11 @@ import type { FilaJornadaPublica, JornadaDetalle } from "@/lib/liga/api";
 import { VistaJornada } from "./VistaJornada";
 
 vi.mock("next-intl", async () => {
-  const [common, league] = await Promise.all([
+  const [common, league, appLiga] = await Promise.all([
     import("@vennett/textos/messages/es/common.json"), import("@vennett/textos/messages/es/league.json"),
+    import("@vennett/textos/messages/es/appLiga.json"),
   ]);
-  const catalogo = { ...common.default, ...league.default } as Record<string, string>;
+  const catalogo = { ...common.default, ...league.default, ...appLiga.default } as Record<string, string>;
   const t = (key: string, values?: Record<string, string | number>) =>
     (catalogo[key] ?? key).replace(/\{(\w+)\}/g, (_, nombre: string) => String(values?.[nombre] ?? `{${nombre}}`));
   return { useTranslations: () => t, useLocale: () => "es" };
@@ -38,7 +39,7 @@ describe("VistaJornada", () => {
 
   it("cabecera con el S&P de la semana y píldora con la diferencia frente al S&P", () => {
     const salida = html([fila("a", 1.5)]);
-    expect(salida).toContain("Esta semana");
+    expect(salida).toContain("El S&amp;P lleva");
     expect(salida).toMatch(/\+0,4.%/);
     expect(salida).toContain("+1,5");
     expect(salida).toContain('class="lv-pildora bien"');

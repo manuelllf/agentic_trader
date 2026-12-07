@@ -39,16 +39,39 @@ export default function Confirmar() {
     window.location.assign(await destinoConAvisos("confirmar", DESTINO));
   }
 
-  return <MarcoAcceso modo="tramite"
-    titular={t(estado === "confirmada" ? "auth_cuenta_confirmada" : "auth_confirmar_correo")}>
-    {estado !== "invalido" && <p role="status" className={estado === "comprobando" ? "nota" : undefined}>
-      {t(estado === "comprobando" ? "auth_comprobando_enlace" : "auth_correo_confirmado")}</p>}
-    {estado === "confirmada" &&
-      <Boton variante="principal" ancho="completo" disabled={ocupado} onClick={() => void entrar()}>
-        {ocupado ? t("auth_entrando") : t("auth_entrar")}</Boton>}
-    {estado === "invalido" && <>
-      <p className="aviso" role="alert">{t("auth_enlace_invalido")}</p>
-      <Link href="/entrar" className="btn pri wide">{t("auth_entrar")}</Link>
-    </>}
-  </MarcoAcceso>;
+  return (
+    <MarcoAcceso
+      modo="tramite"
+      titular={t(estado === "confirmada" ? "auth_cuenta_confirmada" : "auth_confirmar_correo")}
+    >
+      <div className="v3-estado">
+        {estado !== "invalido" && (
+          <p role="status" className={estado === "comprobando" ? "v3-nota" : "v3-texto"}>
+            {t(estado === "comprobando" ? "auth_comprobando_enlace" : "auth_correo_confirmado")}
+          </p>
+        )}
+        {estado === "confirmada" && (
+          <Boton
+            variante="principal"
+            ancho="completo"
+            className="v3-principal"
+            disabled={ocupado}
+            onClick={() => void entrar()}
+          >
+            {ocupado ? t("auth_entrando") : t("auth_entrar")}
+          </Boton>
+        )}
+        {estado === "invalido" && (
+          <>
+            <p className="v3-aviso" role="alert">
+              {t("auth_enlace_invalido")}
+            </p>
+            <Link href="/entrar" className="v3-principal">
+              {t("auth_entrar")}
+            </Link>
+          </>
+        )}
+      </div>
+    </MarcoAcceso>
+  );
 }

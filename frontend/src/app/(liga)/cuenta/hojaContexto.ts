@@ -12,7 +12,7 @@ export function useHojaCuenta() {
   return useContext(ContextoHojaCuenta);
 }
 
-/** Por debajo de la barra lateral (880 px) la cuenta va en hoja. */
+/** Por debajo de la barra lateral (1024 px) la cuenta va en hoja. */
 export function cuentaEnHoja(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(max-width: 879px)").matches;
+  return typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
 }

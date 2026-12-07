@@ -5,19 +5,33 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const { cliente, refrescarYo, destino } = vi.hoisted(() => {
   const mfa = {
     getAuthenticatorAssuranceLevel: vi.fn(async () => ({ data: { currentLevel: "aal1" } })),
-    listFactors: vi.fn(async (): Promise<unknown> => ({ data: {
-      totp: [], all: [{ id: "pendiente", status: "unverified" }],
-    } })),
+    listFactors: vi.fn(async (): Promise<unknown> => ({
+      data: {
+        totp: [],
+        all: [{ id: "pendiente", status: "unverified" }],
+      },
+    })),
     unenroll: vi.fn(async () => ({ error: null })),
-    enroll: vi.fn(async (): Promise<unknown> => ({ data: {
-      id: "nuevo",
-      totp: { qr_code: "data:image/png;base64,AA==", secret: "JBSWY3DPEHPK3PXP", uri: "otpauth://totp/Vennett?secret=JBSWY3DPEHPK3PXP" },
-    }, error: null })),
+    enroll: vi.fn(async (): Promise<unknown> => ({
+      data: {
+        id: "nuevo",
+        totp: {
+          qr_code: "data:image/png;base64,AA==",
+          secret: "JBSWY3DPEHPK3PXP",
+          uri: "otpauth://totp/Vennett?secret=JBSWY3DPEHPK3PXP",
+        },
+      },
+      error: null,
+    })),
     challengeAndVerify: vi.fn(async (): Promise<unknown> => ({ error: null })),
   };
-  const crear = () => ({ auth: {
-    getSession: vi.fn(async () => ({ data: { session: {} } })), refreshSession: vi.fn(async () => ({})), mfa,
-  } });
+  const crear = () => ({
+    auth: {
+      getSession: vi.fn(async () => ({ data: { session: {} } })),
+      refreshSession: vi.fn(async () => ({})),
+      mfa,
+    },
+  });
   return { cliente: { crear, sb: crear(), mfa }, refrescarYo: vi.fn(), destino: { valor: "/liga" } };
 });
 vi.mock("@/lib/liga/supabase", () => ({
@@ -27,29 +41,34 @@ vi.mock("@/lib/liga/supabase", () => ({
 vi.mock("next-intl", async (importOriginal) => {
   const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
   const auth = (await import("@vennett/textos/messages/es/auth.json")).default as Record<string, string>;
-  const textos = { ...auth, ...cuenta };
+  const app = (await import("@vennett/textos/messages/es/app.json")).default as Record<string, string>;
+  const appCuenta = (await import("@vennett/textos/messages/es/appCuenta.json")).default as Record<string, string>;
+  const textos = { ...auth, ...cuenta, ...app, ...appCuenta };
   return {
-    ...await importOriginal<object>(),
+    ...(await importOriginal<object>()),
     useTranslations: () => (clave: string, vars?: Record<string, unknown>) =>
       (textos[clave] ?? clave).replace(/\{(\w+)\}/g, (_, k) => String(vars?.[k] ?? "")),
   };
 });
 vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => ({ yo: {}, refrescarYo }) }));
-vi.mock("../_sesion/Sesion", () => ({ Sesion: () => null }));
 vi.mock("../_avisos/Campana", () => ({ Campana: () => null }));
 import { VerificacionCuenta } from "./VerificacionCuenta";
 import { desmontarCuenta, montarEnCuenta, navFalsa } from "./pruebas";
 
-const escribir = vi.fn();
+const escribirPortapapeles = vi.fn();
 let movil = false;
 
 beforeEach(() => {
   movil = false;
   destino.valor = "/liga";
   window.history.replaceState(null, "", "/cuenta/verificacion");
-  window.matchMedia = ((q: string) => ({ matches: movil && q === "(pointer: coarse)", media: q,
-    addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
-  Object.defineProperty(navigator, "clipboard", { value: { writeText: escribir }, configurable: true });
+  window.matchMedia = ((q: string) => ({
+    matches: movil && q === "(pointer: coarse)",
+    media: q,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: escribirPortapapeles }, configurable: true });
   cliente.sb = cliente.crear();
 });
 afterEach(() => {
@@ -60,27 +79,41 @@ afterEach(() => {
 
 async function montar(nav = navFalsa()) {
   let r!: ReturnType<typeof montarEnCuenta>;
-  await act(async () => { r = montarEnCuenta(createElement(VerificacionCuenta), nav); });
+  await act(async () => {
+    r = montarEnCuenta(createElement(VerificacionCuenta), nav);
+  });
   return r;
 }
-const cifras = (el: HTMLElement) => [...el.querySelectorAll<HTMLInputElement>(".cu-seis input")];
-const boton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>("button.cu-boton")!;
-async function pegar(el: HTMLElement, texto: string) {
-  const ev = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(ev, "clipboardData", { value: { getData: () => texto } });
-  await act(async () => { cifras(el)[0].dispatchEvent(ev); });
+const campoCodigo = (el: HTMLElement) => el.querySelector<HTMLInputElement>(".cu-codigo-app input")!;
+const botonVerificar = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLButtonElement>("button.cu-btn-app")].find(
+    (b) => b.textContent === "Verificar" || b.textContent === "Comprobando…",
+  )!;
+const botonCopiar = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLButtonElement>("button.cu-btn-app.neutro")].find((b) =>
+    b.textContent?.includes("Copiar"),
+  )!;
+async function escribirCodigo(el: HTMLElement, texto: string) {
+  const input = campoCodigo(el);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, texto);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 }
 
 it("da de alta una sola vez al repetir el efecto en StrictMode y reinicia al cambiar sb", async () => {
   let r!: ReturnType<typeof montarEnCuenta>;
-  await act(async () => { r = montarEnCuenta(createElement(StrictMode, null, createElement(VerificacionCuenta))); });
+  await act(async () => {
+    r = montarEnCuenta(createElement(StrictMode, null, createElement(VerificacionCuenta)));
+  });
   expect(cliente.sb.auth.getSession).toHaveBeenCalledOnce();
   expect(cliente.mfa.enroll).toHaveBeenCalledOnce();
   expect(cliente.mfa.unenroll).toHaveBeenCalledExactlyOnceWith({ factorId: "pendiente" });
   expect(cliente.mfa.enroll).toHaveBeenCalledWith({
-    factorType: "totp", friendlyName: expect.stringMatching(/^Vennett [\da-f-]{36}$/),
+    factorType: "totp",
+    friendlyName: expect.stringMatching(/^Vennett [\da-f-]{36}$/),
   });
-  expect(r.el.querySelector(".cu-clave b")?.textContent).toBe("JBSW Y3DP EHPK 3PXP");
+  expect(r.el.querySelector(".cu-secreto-app")?.textContent).toBe("JBSW Y3DP EHPK 3PXP");
   expect(r.el.querySelector('[role="alert"]')).toBeNull();
 });
 
@@ -89,75 +122,82 @@ it("con un factor TOTP existente pide el código y no da de alta", async () => {
   const { el } = await montar();
   expect(cliente.mfa.enroll).not.toHaveBeenCalled();
   expect(el.textContent).toContain("Escribe el código que marca ahora tu app");
-  expect(el.querySelector(".cu-qr")).toBeNull();
-  expect(cifras(el)).toHaveLength(6);
+  expect(el.querySelector(".cu-qr-caja")).toBeNull();
+  expect(campoCodigo(el)).not.toBeNull();
 });
 
-it("si falla preparar el alta, el pie sale en rojo como alerta", async () => {
+it("si falla preparar el alta, sale en alerta roja", async () => {
   cliente.mfa.enroll.mockResolvedValueOnce({ data: null, error: { message: "x" } });
   const { el } = await montar();
-  const pie = el.querySelector('.cu-pie.mal[role="alert"]');
+  const pie = el.querySelector('.cu-error[role="alert"]');
   expect(pie?.textContent).toContain("No se pudo preparar la verificación");
 });
 
 it("en escritorio sale el QR y no el enlace a la app", async () => {
   const { el } = await montar();
-  expect(el.querySelector(".cu-qr img")).not.toBeNull();
+  expect(el.querySelector(".cu-qr-caja img")).not.toBeNull();
   expect(el.querySelector('a[href^="otpauth://"]')).toBeNull();
-  expect(el.textContent).toContain("Si no puedes escanearlo, añade esta clave a mano");
 });
 
 it("en móvil sale Abrir en mi app con el enlace otpauth y el QR solo al pedirlo", async () => {
   movil = true;
   const { el } = await montar();
-  const enlace = el.querySelector<HTMLAnchorElement>("a.cu-celda.accion")!;
+  const enlace = el.querySelector<HTMLAnchorElement>('a[href^="otpauth://"]')!;
   expect(enlace.textContent).toBe("Abrir en mi app de códigos");
   expect(enlace.getAttribute("href")).toBe("otpauth://totp/Vennett?secret=JBSWY3DPEHPK3PXP");
-  expect(el.querySelector(".cu-qr")).toBeNull();
-  const ver = [...el.querySelectorAll("button.cu-celda")].find(b => b.textContent === "Ver el código QR")!;
-  await act(async () => { (ver as HTMLButtonElement).click(); });
-  expect(el.querySelector(".cu-qr img")).not.toBeNull();
-  expect(el.textContent).toContain("Ocultar el código QR");
+  expect(el.querySelector(".cu-qr-caja")).toBeNull();
+  const ver = el.querySelector<HTMLButtonElement>("button.cu-enlace-app")!;
+  expect(ver.textContent).toBe("Ver código QR y clave manual");
+  await act(async () => {
+    ver.click();
+  });
+  expect(el.querySelector(".cu-qr-caja img")).not.toBeNull();
+  expect(el.textContent).toContain("Ocultar código QR");
 });
 
 it("copiar manda el secreto sin espacios al portapapeles y avisa", async () => {
   const { el, nav } = await montar();
-  await act(async () => { el.querySelector<HTMLButtonElement>(".cu-copiar")!.click(); });
-  expect(escribir).toHaveBeenCalledExactlyOnceWith("JBSWY3DPEHPK3PXP");
+  await act(async () => {
+    botonCopiar(el).click();
+  });
+  expect(escribirPortapapeles).toHaveBeenCalledExactlyOnceWith("JBSWY3DPEHPK3PXP");
   expect(nav.avisar).toHaveBeenCalledWith("Clave copiada");
 });
 
-it("el botón se activa con seis cifras y pegar las reparte", async () => {
+it("el botón se activa con seis cifras y limpia caracteres no numéricos", async () => {
   const { el } = await montar();
-  expect(boton(el).disabled).toBe(true);
-  await pegar(el, "12 34 56");
-  expect(cifras(el).map(i => i.value).join("")).toBe("123456");
-  expect(boton(el).disabled).toBe(false);
-  expect(cifras(el)[0].autocomplete).toBe("one-time-code");
-  expect(cifras(el)[2].getAttribute("aria-label")).toBe("Cifra 3 de 6");
+  expect(botonVerificar(el).disabled).toBe(true);
+  await escribirCodigo(el, "12 34 56");
+  expect(campoCodigo(el).value).toBe("123456");
+  expect(botonVerificar(el).disabled).toBe(false);
+  expect(campoCodigo(el).autocomplete).toBe("one-time-code");
 });
 
-it("un código bueno refresca la sesión, avisa y muestra Activada", async () => {
+it("un código bueno refresca la sesión, avisa y muestra Verificación activada", async () => {
   const { el, nav } = await montar();
-  await pegar(el, "123456");
-  await act(async () => { boton(el).click(); });
+  await escribirCodigo(el, "123456");
+  await act(async () => {
+    botonVerificar(el).click();
+  });
   expect(cliente.mfa.challengeAndVerify).toHaveBeenCalledWith({ factorId: "nuevo", code: "123456" });
   expect(cliente.sb.auth.refreshSession).toHaveBeenCalledOnce();
   expect(nav.avisar).toHaveBeenCalledWith("Verificación activada");
   expect(refrescarYo).toHaveBeenCalledOnce();
-  expect(el.querySelector(".cu-celda.dato .valor")?.textContent).toBe("Activada");
-  expect(el.textContent).toContain("Listo: esta sesión ya está verificada.");
+  expect(el.textContent).toContain("Verificación activada");
+  expect(el.textContent).toContain("Te pediremos un código al entrar.");
 });
 
-it("un código malo deja el pie en rojo, borra las cifras y vuelve a la primera", async () => {
+it("un código malo muestra alerta, borra el campo y devuelve el foco", async () => {
   cliente.mfa.challengeAndVerify.mockResolvedValueOnce({ error: { message: "mal" } });
   const { el, nav } = await montar();
-  await pegar(el, "000000");
-  await act(async () => { boton(el).click(); });
-  expect(el.querySelector(".cu-seis.mal")).not.toBeNull();
-  expect(el.querySelector('.cu-pie.mal[role="alert"]')?.textContent).toContain("Ese código no vale");
-  expect(cifras(el).every(i => i.value === "")).toBe(true);
-  expect(document.activeElement).toBe(cifras(el)[0]);
+  await escribirCodigo(el, "000000");
+  await act(async () => {
+    botonVerificar(el).click();
+  });
+  expect(el.querySelector(".cu-codigo-app.mal")).not.toBeNull();
+  expect(el.querySelector('.cu-error[role="alert"]')?.textContent).toContain("Ese código no vale");
+  expect(campoCodigo(el).value).toBe("");
+  expect(document.activeElement).toBe(campoCodigo(el));
   expect(nav.avisar).not.toHaveBeenCalled();
   expect(cliente.sb.auth.refreshSession).not.toHaveBeenCalled();
 });
@@ -167,8 +207,8 @@ it("si la sesión ya es aal2 sale hecho sin avisar; Seguir solo con next y en mo
   const primera = await montar();
   const { nav } = primera;
   let el = primera.el;
-  expect(el.querySelector(".cu-celda.dato .valor")?.textContent).toBe("Activada");
-  expect(el.querySelector("a.cu-boton")).toBeNull();
+  expect(el.textContent).toContain("Verificación activada");
+  expect(el.querySelector("a.cu-btn-app")).toBeNull();
   expect(nav.avisar).not.toHaveBeenCalled();
   expect(cliente.mfa.enroll).not.toHaveBeenCalled();
   desmontarCuenta();
@@ -177,10 +217,10 @@ it("si la sesión ya es aal2 sale hecho sin avisar; Seguir solo con next y en mo
   destino.valor = "/admin";
   cliente.sb = cliente.crear();
   ({ el } = await montar());
-  expect(el.querySelector<HTMLAnchorElement>("a.cu-boton")?.getAttribute("href")).toBe("/admin");
+  expect(el.querySelector<HTMLAnchorElement>("a.cu-btn-app")?.getAttribute("href")).toBe("/admin");
   desmontarCuenta();
 
   cliente.sb = cliente.crear();
   ({ el } = await montar(navFalsa({ modo: "hoja" })));
-  expect(el.querySelector("a.cu-boton")).toBeNull();
+  expect(el.querySelector("a.cu-btn-app")).toBeNull();
 });

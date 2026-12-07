@@ -11,6 +11,7 @@ export * from "./ErrorLiga";
 export * from "./Escudo";
 export * from "./FilaEquipo";
 export * from "./FilaJornada";
+export * from "./HaloAmbiental";
 export * from "./OpcionRadio";
 export * from "./OrdenLista";
 export * from "./Segmentado";

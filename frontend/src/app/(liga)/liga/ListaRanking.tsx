@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { normalizeLocale, type Locale } from "@/i18n/locale";
-import { porcentaje, signo } from "@vennett/liga-dominio";
+import { claseSigno, porcentaje, signo } from "@vennett/liga-dominio";
 import { Escudo, type EscudoValor } from "../_ui/Escudo";
 import type { ClaveCasa } from "../_ui/casa";
 import "./ranking.css";
@@ -46,18 +46,27 @@ export function claseDe(vs: number | null): "bien" | "mal" | "" {
   return vs > BANDA_EMPATE ? "bien" : vs < -BANDA_EMPATE ? "mal" : "";
 }
 
+/** Color por signo de la cifra (rentabilidad), igual que la app. */
+function clasePorSigno(valor: number | null): "bien" | "mal" | "" {
+  if (valor == null) return "";
+  const s = claseSigno(valor);
+  return s === "up" ? "bien" : s === "dn" ? "mal" : "";
+}
+
 function cifraDe(fila: FilaRanking, modo: ModoRanking, locale: Locale, t: Traduce): { texto: string; clase: string } {
-  const clase = claseDe(fila.vs);
   if (modo === "pts" && fila.puntos != null) return { texto: t("strategies_points", { count: fila.puntos }), clase: "" };
-  if (modo === "vs") return { texto: fila.vs == null ? "-" : signo(fila.vs, 1, locale), clase };
-  return { texto: fila.rentabilidad == null ? "-" : porcentaje(fila.rentabilidad, 1, locale), clase };
+  if (modo === "vs") return { texto: fila.vs == null ? "-" : signo(fila.vs, 1, locale), clase: claseDe(fila.vs) };
+  return {
+    texto: fila.rentabilidad == null ? "-" : porcentaje(fila.rentabilidad, 1, locale),
+    clase: clasePorSigno(fila.rentabilidad),
+  };
 }
 
 function GraficaSerie({ valores, vs }: { valores: number[]; vs: number | null }) {
-  const serie = valores.map(Number);
+  const serie = valores.map(Number).filter((n) => Number.isFinite(n));
   if (serie.length < 2) return <span className="lv-grafica" aria-hidden="true" />;
   const ancho = 58, alto = 28;
-  const min = Math.min(0, ...serie), max = Math.max(0, ...serie);
+  const min = Math.min(...serie), max = Math.max(...serie);
   const rango = max - min || 1;
   const x = (i: number) => (i * ancho) / (serie.length - 1);
   const y = (v: number) => alto - ((v - min) / rango) * alto;
@@ -65,14 +74,15 @@ function GraficaSerie({ valores, vs }: { valores: number[]; vs: number | null })
   const color = vs == null || Math.abs(vs) <= BANDA_EMPATE ? "var(--muted)" : vs > 0 ? "var(--good)" : "var(--bad)";
   return (
     <svg className="lv-grafica" viewBox={`0 0 ${ancho} ${alto}`} aria-hidden="true">
-      <line x1={0} x2={ancho} y1={y(0)} y2={y(0)} strokeDasharray="2 3" style={{ stroke: "var(--line2)" }} />
-      <polyline points={puntos} fill="none" strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round"
+      <polyline points={puntos} fill="none" strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round"
         style={{ stroke: color }} />
     </svg>
   );
 }
 
-function FilaRankingItem({ fila, modo, onCiclar }: { fila: FilaRanking; modo: ModoRanking; onCiclar: () => void }) {
+function FilaRankingItem({ fila, modo, onCiclar, conPuntos }: {
+  fila: FilaRanking; modo: ModoRanking; onCiclar: () => void; conPuntos: boolean;
+}) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
   const { texto, clase } = cifraDe(fila, modo, locale, (clave, valores) => t(clave, valores));
@@ -81,7 +91,7 @@ function FilaRankingItem({ fila, modo, onCiclar }: { fila: FilaRanking; modo: Mo
     <li className={`lv-fila${fila.tuya ? " tuya" : ""}`}>
       <button type="button" className="lv-fila-abre" onClick={fila.onAbrir}
         onPointerEnter={fila.alAcercar} onFocus={fila.alAcercar}>
-        <span className="lv-pos num">
+        <span className={`lv-pos num${fila.puesto === 1 ? " primero" : ""}`}>
           {fila.puesto}
           {movimiento !== 0 && (
             <small className={movimiento > 0 ? "lv-sube" : "lv-baja"}
@@ -91,7 +101,7 @@ function FilaRankingItem({ fila, modo, onCiclar }: { fila: FilaRanking; modo: Mo
             </small>
           )}
         </span>
-        <Escudo valor={fila.escudo} casa={fila.casa} baldosa tamano={32}
+        <Escudo valor={fila.escudo} casa={fila.casa} baldosa tamano={34}
           etiqueta={t("common_ranking_escudo", { name: fila.nombre })} />
         <span className="lv-nombre"><b>{fila.nombre}</b>{fila.sub && <small>{fila.sub}</small>}</span>
         <GraficaSerie valores={fila.serie} vs={fila.vs} />
@@ -100,6 +110,18 @@ function FilaRankingItem({ fila, modo, onCiclar }: { fila: FilaRanking; modo: Mo
         aria-label={`${texto}, ${t("league_cambiar_dato")}`}>
         {texto}
       </button>
+      {/* Escritorio: las tres cifras en columnas, sin botón de cambio. */}
+      <span className={`lv-celda lv-c-rent${clasePorSigno(fila.rentabilidad) ? ` ${clasePorSigno(fila.rentabilidad)}` : ""}`}>
+        {fila.rentabilidad == null ? "-" : porcentaje(fila.rentabilidad, 1, locale)}
+      </span>
+      <span className={`lv-celda lv-c-vs${claseDe(fila.vs) ? ` ${claseDe(fila.vs)}` : ""}`}>
+        {fila.vs == null ? "-" : signo(fila.vs, 1, locale)}
+      </span>
+      {conPuntos && (
+        <span className="lv-celda lv-c-pts">
+          {fila.puntos == null ? "-" : t("strategies_points", { count: fila.puntos })}
+        </span>
+      )}
     </li>
   );
 }
@@ -138,13 +160,27 @@ export function ListaRanking({
   const [indice, setIndice] = useState(0);
   const modo = modos[indice];
   const ciclar = () => setIndice((i) => (i + 1) % modos.length);
+  const conPuntos = modos.includes("pts");
   return (
     <>
-      <p className="lv-lista-cab"><span>{cabecera}</span><span><b>{etiquetas[modo]}</b></span></p>
-      <ul className="lv-lista">
+      <p className="lv-lista-cab lv-cab-movil">
+        <span>{cabecera}</span>
+        {modos.length > 1
+          ? <button type="button" className="lv-cab-ciclo" onClick={ciclar}><b>{etiquetas[modo]}</b></button>
+          : <span><b>{etiquetas[modo]}</b></span>}
+      </p>
+      {/* Sin modo de puntos (p. ej. «Este mes» de una privada), la tabla no pinta esa columna. */}
+      <div className={`lv-tabla-cab${conPuntos ? "" : " sin-pts"}`} aria-hidden="true">
+        <span className="lv-c-nombre">{cabecera}</span>
+        <span className="lv-c-rent">{etiquetas.rent}</span>
+        <span className="lv-c-vs">{etiquetas.vs}</span>
+        {conPuntos && <span className="lv-c-pts">{etiquetas.pts}</span>}
+      </div>
+      <ul className={`lv-lista lv-tabla${conPuntos ? "" : " sin-pts"}`}>
         {entradas.map((entrada, i) => ("hueco" in entrada
           ? <li key={`hueco-${i}`} className="lv-hueco">{entrada.hueco}</li>
-          : <FilaRankingItem key={entrada.clave} fila={entrada} modo={modo} onCiclar={ciclar} />))}
+          : <FilaRankingItem key={entrada.clave} fila={entrada} modo={modo} onCiclar={ciclar}
+            conPuntos={conPuntos} />))}
       </ul>
     </>
   );

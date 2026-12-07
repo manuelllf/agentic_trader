@@ -81,8 +81,14 @@ export function Semana({ semana, idioma, alAbrir }: { semana: SemanaDemo; idioma
   const maximo = Math.max(...semana.casa.map((c) => Math.abs(c.dif_sp ?? 0)), 0.0001);
   const fechas = tramo(semana.dia_inicio, semana.dia_fin, idioma);
   const num = (c: ReactNode) => <span className="num">{c}</span>;
-  const pildora = (c: SemanaDemo["casa"][number]) => modo === "rent" ? (c.rentabilidad === null ? "–" : porcentaje(c.rentabilidad, idioma))
-    : modo === "pts" ? t("portada_semana_pts", { n: c.puntos ?? 0 }) : c.dif_sp === null ? "–" : conSigno(c.dif_sp, idioma);
+  const pildora = (c: SemanaDemo["casa"][number]) => modo === "rent" ? (c.rentabilidad === null ? "-" : porcentaje(c.rentabilidad, idioma))
+    : modo === "pts" ? t("portada_semana_pts", { n: c.puntos ?? 0 }) : c.dif_sp === null ? "-" : conSigno(c.dif_sp, idioma);
+  const clasePildora = (c: SemanaDemo["casa"][number]) => {
+    if (modo === "pts") return (c.puntos ?? 0) >= 3 ? "pildora bien" : (c.puntos ?? 0) === 1 ? "pildora neutro" : "pildora";
+    const valor = modo === "rent" ? c.rentabilidad : c.dif_sp;
+    if (valor === null || valor === 0) return "pildora neutro";
+    return valor > 0 ? "pildora bien" : "pildora";
+  };
 
   return <section className="seccion semana" aria-labelledby="semana-t">
     <h2 className="tit" id="semana-t">{t("portada_semana_titulo", { n: ganan })}</h2>
@@ -96,10 +102,10 @@ export function Semana({ semana, idioma, alAbrir }: { semana: SemanaDemo; idioma
         return <li key={c.casa}><button type="button" className="fila" onClick={() => alAbrir("casa")}>
           <Escudo valor={escudoCasa(c.casa)} casa={c.casa} etiqueta={t("portada_escudo_casa", { nombre })} tamano={34} />
           <span className="centro"><span className="nom">{nombre}</span>
-            <span className="sub">{t.rich("portada_semana_rent", { rent: c.rentabilidad === null ? "–" : porcentaje(c.rentabilidad, idioma), num })}</span>
+            <span className="sub">{t.rich("portada_semana_rent", { rent: c.rentabilidad === null ? "-" : porcentaje(c.rentabilidad, idioma), num })}</span>
             <span className="distancia"><i className={gana ? "bien" : undefined}
               style={{ transform: `scaleX(${visible ? (Math.abs(c.dif_sp ?? 0) / maximo).toFixed(3) : 0})` }} /></span></span>
-          <span className={`pildora${gana ? " bien" : ""}`}>{pildora(c)}</span>
+          <span className={clasePildora(c)}>{pildora(c)}</span>
         </button></li>;
       })}
       <li><div className="fila tuya">

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { borrarMiCuenta } from "@/lib/liga/cuenta";
 import { useSupabase } from "@/lib/liga/supabase";
 import { useSesion } from "../_sesion/SesionContext";
-import { BarraCuenta, CabGrupo, CuerpoCuenta, Grupo, Pie, useDescargarDatos } from "./marco";
+import { BarraCuenta, CampoCuenta, CuerpoCuenta, useDescargarDatos } from "./marco";
 
 export function BorrarCuenta() {
   const t = useTranslations();
@@ -16,9 +16,10 @@ export function BorrarCuenta() {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const clave = t("account_palabra_baja");
+  const puede = !ocupado && palabra.trim().toUpperCase() === clave.toUpperCase();
 
   const borrar = async () => {
-    if (ocupado || !sb) return;
+    if (!puede || !sb) return;
     setOcupado(true);
     setError(null);
     const fuera = await borrarMiCuenta(palabra.trim());
@@ -31,39 +32,63 @@ export function BorrarCuenta() {
     window.location.replace("/");
   };
 
-  return <>
-    <BarraCuenta titulo={t("account_titulo_borrar")} />
-    <CuerpoCuenta>
-      <CabGrupo>{t("account_baja_se_borra")}</CabGrupo>
-      <Grupo>
-        <li><div className="cu-celda texto">{t("account_baja_perfil")}</div></li>
-        <li><div className="cu-celda texto">{t("account_baja_creditos")}</div></li>
-        <li><div className="cu-celda texto">{t("account_baja_datos")}</div></li>
-      </Grupo>
-      <Pie>{t("account_baja_no_deshacer")}</Pie>
-      {yo?.plan_pago && <Pie>{t("account_baja_cancela_suscripcion")}</Pie>}
-      <CabGrupo>{t("account_baja_se_queda")}</CabGrupo>
-      <Grupo>
-        <li><div className="cu-celda texto">{t("account_baja_estrategias")}</div></li>
-      </Grupo>
-      <Grupo>
-        <li><button type="button" className="cu-celda accion" disabled={descargando} onClick={() => void descargar()}>
-          {descargando ? t("account_preparando") : t("account_baja_descargar_antes")}
-        </button></li>
-      </Grupo>
-      {errorDescarga && <Pie mal alerta>{errorDescarga}</Pie>}
-      <CabGrupo>{t("account_baja_confirmar_cab", { palabra: clave })}</CabGrupo>
-      <Grupo>
-        <li><label className="cu-celda cu-entrada">
-          <input value={palabra} onChange={e => setPalabra(e.target.value)} placeholder={clave} autoCapitalize="characters"
-            autoCorrect="off" spellCheck={false} autoComplete="off" aria-label={t("account_confirmar_baja", { palabra: clave })} />
-        </label></li>
-      </Grupo>
-      {error && <Pie mal alerta>{error}</Pie>}
-      <button type="button" className="cu-boton peligro" onClick={() => void borrar()}
-        disabled={ocupado || palabra.trim().toUpperCase() !== clave}>
-        {ocupado ? t("account_borrando") : t("account_borrar_cuenta")}
-      </button>
-    </CuerpoCuenta>
-  </>;
+  return (
+    <>
+      <BarraCuenta titulo={t("account_titulo_borrar")} />
+      <CuerpoCuenta>
+        <div className="cu-secciones">
+          <div className="cu-bloque">
+            <h2 className="cu-h2">{t("account_baja_se_borra")}</h2>
+            <p className="cu-frase">{t("app_cuenta_borrar_que")}</p>
+            {yo?.plan_pago && <p className="cu-mini">{t("account_baja_cancela_suscripcion")}</p>}
+          </div>
+
+          <div className="cu-bloque">
+            <h2 className="cu-h2">{t("account_baja_se_queda")}</h2>
+            <p className="cu-frase">{t("app_cuenta_borrar_queda")}</p>
+          </div>
+
+          <button type="button" className="cu-enlace-app" disabled={descargando} onClick={() => void descargar()}>
+            {descargando ? t("account_preparando") : t("account_baja_descargar_antes")}
+          </button>
+          {errorDescarga && (
+            <p className="cu-error" role="alert">
+              {errorDescarga}
+            </p>
+          )}
+
+          <div className="cu-bloque">
+            <CampoCuenta
+              value={palabra}
+              onChange={(e) => {
+                setPalabra(e.target.value);
+                setError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void borrar();
+                }
+              }}
+              placeholder={t("app_cuenta_borrar_ph", { palabra: clave })}
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              autoComplete="off"
+              aria-label={t("account_confirmar_baja", { palabra: clave })}
+            />
+            {error && (
+              <p className="cu-error" role="alert">
+                {error}
+              </p>
+            )}
+            <button type="button" className="cu-btn-app peligro" onClick={() => void borrar()} disabled={!puede}>
+              {ocupado ? t("account_borrando") : t("account_borrar_cuenta")}
+            </button>
+            <p className="cu-mini">{t("account_baja_no_deshacer")}</p>
+          </div>
+        </div>
+      </CuerpoCuenta>
+    </>
+  );
 }

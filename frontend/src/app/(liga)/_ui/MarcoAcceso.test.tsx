@@ -20,13 +20,23 @@ afterEach(() => {
   contenedor.remove();
 });
 
-function montar(pestana: "entrar" | "crear" = "entrar", modo: "completo" | "codigo" | "tramite" = "completo", sinCambio = false) {
+function montar(
+  pestana: "entrar" | "crear" = "entrar",
+  modo: "completo" | "codigo" | "tramite" = "completo",
+  sinCambio = false,
+) {
   contenedor = document.createElement("div");
   document.body.append(contenedor);
   raiz = createRoot(contenedor);
-  act(() => raiz.render(<NextIntlClientProvider locale="es" messages={mensajes}>
-    <MarcoAcceso pestana={pestana} modo={modo} sinCambio={sinCambio}><form /></MarcoAcceso>
-  </NextIntlClientProvider>));
+  act(() =>
+    raiz.render(
+      <NextIntlClientProvider locale="es" messages={mensajes}>
+        <MarcoAcceso pestana={pestana} modo={modo} sinCambio={sinCambio}>
+          <form />
+        </MarcoAcceso>
+      </NextIntlClientProvider>,
+    ),
+  );
 }
 
 describe("MarcoAcceso", () => {
@@ -41,12 +51,15 @@ describe("MarcoAcceso", () => {
     expect(segundo.querySelector("form")).not.toBeNull();
     expect(tercero.tagName).toBe("FOOTER");
   });
-  it("no muestra planes, propuesta de valor ni dibujo de fondo en el acceso", () => {
+
+  it("no muestra planes, propuesta de valor, panel lateral ni dibujo de fondo en el acceso", () => {
     montar("crear");
     expect(contenedor.querySelector(".acc-arte-fondo")).toBeNull();
     expect(contenedor.querySelector(".acc-puntos")).toBeNull();
+    expect(contenedor.querySelector(".acc-lado")).toBeNull();
     expect(contenedor.textContent).not.toMatch(/Pro|4,99|49/);
   });
+
   it("marca entrar en el segmentado y enlaza con crear", () => {
     montar();
     const h1 = contenedor.querySelector("h1");
@@ -60,13 +73,15 @@ describe("MarcoAcceso", () => {
       expect(contenedor.querySelector(`footer a[href="${ruta}"]`)).not.toBeNull();
     }
   });
+
   it("marca crear como pestaña actual", () => {
     montar("crear");
     expect(contenedor.querySelector("h1")?.textContent).toBe(mensajes.auth_crear_cuenta);
     expect(contenedor.querySelector('nav a[href="/registrar"]')?.getAttribute("aria-current")).toBe("page");
     expect(contenedor.querySelector('nav a[href="/entrar"]')?.hasAttribute("aria-current")).toBe(false);
-    expect(contenedor.querySelector('nav.v3-seg')?.getAttribute("data-activo")).toBe("crear");
+    expect(contenedor.querySelector("nav.v3-seg")?.getAttribute("data-activo")).toBe("crear");
   });
+
   it("con sinCambio no muestra las pestañas", () => {
     montar("crear", "completo", true);
     expect(contenedor.querySelector("nav.v3-seg")).toBeNull();
@@ -75,6 +90,7 @@ describe("MarcoAcceso", () => {
     expect(contenedor.querySelector("h1")?.textContent).toBe(mensajes.auth_crear_cuenta);
     expect(contenedor.querySelector("form")).not.toBeNull();
   });
+
   it("el modo código omite las pestañas y muestra el título visible", () => {
     montar("entrar", "codigo");
     expect(contenedor.querySelector("nav.v3-seg")).toBeNull();
@@ -84,10 +100,11 @@ describe("MarcoAcceso", () => {
     expect(contenedor.querySelector("footer a[href='/legal/terminos']")).not.toBeNull();
     expect(contenedor.querySelector("form")).not.toBeNull();
   });
-  it("los trámites conservan su diseño anterior", () => {
+
+  it("los trámites comparten el diseño unificado de la app sin pestañas", () => {
     montar("entrar", "tramite");
-    expect(contenedor.querySelector("main")?.classList.contains("acc-solo")).toBe(true);
-    expect(contenedor.querySelector("main")?.classList.contains("acc-v3")).toBe(false);
+    expect(contenedor.querySelector("main")?.classList.contains("acc-v3")).toBe(true);
+    expect(contenedor.querySelector("main")?.classList.contains("acc-tramite")).toBe(true);
     expect(contenedor.querySelector("h1")?.classList.contains("v3-sr")).toBe(false);
     expect(contenedor.querySelector("nav.v3-seg")).toBeNull();
   });

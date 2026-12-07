@@ -1,15 +1,27 @@
 "use client";
 
-// Cuenta como página (escritorio, o al llegar por enlace): la pestaña Cuenta y, dentro, «‹ Cuenta» en cada pantalla.
+// Cuenta como página: en móvil y tablet cada pantalla ocupa la columna; en escritorio, lista y detalle lado a lado.
 
-import { useCallback, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useSesionRequerida } from "../_sesion/SesionContext";
+import { useSesion } from "../_sesion/SesionContext";
 import { BarraPestanas } from "../_ui/BarraPestanas";
 import { ErrorLiga } from "../_ui/ErrorLiga";
-import { AvisoCuenta, BarraCuenta, CuerpoCuenta, EsqueletoCuenta, ProveedorNavCuenta, RUTAS, TITULOS, type NavCuenta, type Pantalla } from "./marco";
+import {
+  AvisoCuenta,
+  BarraCuenta,
+  CuerpoCuenta,
+  EsqueletoCuenta,
+  ProveedorNavCuenta,
+  RUTAS,
+  TITULOS,
+  type NavCuenta,
+  type Pantalla,
+} from "./marco";
 import { PANTALLAS } from "./pantallas";
+import { useMedia } from "../_ui/useMedia";
 import "../liga/ranking.css";
 import "../_ui/grupos.css";
 import "./cuenta.css";
@@ -17,29 +29,107 @@ import "./cuenta.css";
 export function PaginaCuenta({ pantalla }: { pantalla: Pantalla }) {
   const t = useTranslations();
   const router = useRouter();
-  const { yo, yoFallo, refrescarYo } = useSesionRequerida(RUTAS[pantalla]);
+  const { estado, yo, yoFallo, refrescarYo } = useSesion();
   const [aviso, setAviso] = useState<string | null>(null);
-  const sinAviso = useCallback(() => setAviso(null), []);
-  const nav = useMemo<NavCuenta>(() => ({
-    modo: "pagina", hondo: pantalla !== "inicio", animacion: "",
+  const dividida = useMedia("(min-width: 1024px)");
+
+  // Las subrutas de cuenta exigen sesión; la raíz /cuenta enseña el estado sin sesión como la app.
+  useEffect(() => {
+    if (estado === "fuera" && pantalla !== "inicio") {
+      router.replace(`/entrar?next=${encodeURIComponent(RUTAS[pantalla])}`);
+    }
+  }, [estado, pantalla, router]);
+
+  const vista: Pantalla = dividida && pantalla === "inicio" ? "nombre" : pantalla;
+  const navBase: NavCuenta = {
+    modo: "pagina",
+    hondo: !dividida && vista !== "inicio",
+    actual: dividida ? vista : undefined,
+    dividida,
+    animacion: "",
     ir: (p) => router.push(RUTAS[p]),
-    volver: () => router.push(RUTAS.inicio),
+    volver: () => {
+      if (!dividida) router.push(RUTAS.inicio);
+    },
     cerrar: () => {},
     avisar: setAviso,
     marcarCambios: () => {},
-  }), [pantalla, router]);
-  const Contenido = PANTALLAS[pantalla];
-  return <main className="scroll lv-pagina cu-pagina">
-    <BarraPestanas />
-    <ProveedorNavCuenta value={nav}>
-      {yo ? <Contenido /> : <>
-        <BarraCuenta titulo={t(TITULOS[pantalla])} />
-        <CuerpoCuenta>{yoFallo
-          ? <ErrorLiga titulo={t("account_error_cargar")} mensaje={t("account_error_reintentar")}
-            accion={{ texto: t("account_reintentar"), onClick: refrescarYo }} />
-          : <EsqueletoCuenta />}</CuerpoCuenta>
-      </>}
-      <AvisoCuenta texto={aviso} onFin={sinAviso} />
-    </ProveedorNavCuenta>
-  </main>;
+  };
+  const navLateral: NavCuenta = {
+    ...navBase,
+    hondo: false,
+    enLateral: true,
+  };
+
+  const Contenido = PANTALLAS[vista];
+  const Menu = PANTALLAS.inicio;
+
+  if (estado === "fuera" && pantalla !== "inicio") return null;
+
+  if (estado === "fuera") {
+    return (
+      <main className="scroll lv-pagina cu-pagina">
+        <BarraPestanas />
+        <ProveedorNavCuenta value={navBase}>
+          <BarraCuenta
+            titulo={t("app_cuenta_titulo")}
+            derecha={
+              <Link href="/entrar" className="cu-entrar-cab">
+                {t("auth_entrar")}
+              </Link>
+            }
+          />
+          <CuerpoCuenta>
+            <div className="cu-sin-sesion">
+              <div className="cu-vacio">
+                <h2>{t("app_cuenta_sin_sesion_t")}</h2>
+                <p>{t("app_cuenta_sin_sesion_d")}</p>
+              </div>
+              <Link href="/entrar" className="cu-btn-app">
+                {t("auth_entrar")}
+              </Link>
+            </div>
+          </CuerpoCuenta>
+        </ProveedorNavCuenta>
+      </main>
+    );
+  }
+
+  return (
+    <main className={`scroll lv-pagina cu-pagina${dividida && yo ? " cu-dividida" : ""}`}>
+      <BarraPestanas />
+      <ProveedorNavCuenta value={navBase}>
+        {yo && dividida ? (
+          <div className="cu-dos">
+            <aside className="cu-menu-lateral" aria-label={t("app_cuenta_titulo")}>
+              <ProveedorNavCuenta value={navLateral}>
+                <Menu />
+              </ProveedorNavCuenta>
+            </aside>
+            <div className="cu-detalle">
+              <Contenido />
+            </div>
+          </div>
+        ) : yo ? (
+          <Contenido />
+        ) : (
+          <>
+            <BarraCuenta titulo={t(TITULOS[pantalla])} />
+            <CuerpoCuenta>
+              {yoFallo ? (
+                <ErrorLiga
+                  titulo={t("account_error_cargar")}
+                  mensaje={t("account_error_reintentar")}
+                  accion={{ texto: t("account_reintentar"), onClick: refrescarYo }}
+                />
+              ) : (
+                <EsqueletoCuenta />
+              )}
+            </CuerpoCuenta>
+          </>
+        )}
+        <AvisoCuenta texto={aviso} onFin={() => setAviso(null)} />
+      </ProveedorNavCuenta>
+    </main>
+  );
 }

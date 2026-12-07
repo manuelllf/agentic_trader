@@ -15,13 +15,12 @@ vi.mock("../_sesion/SesionContext", () => ({
 
 describe("indiceDePestana", () => {
   it.each([
-    ["liga", 0], ["privadas", 1], ["crear", 2], ["mias", 3],
+    ["liga", 0], ["privadas", 1], ["crear", 2], ["mias", 3], ["cuenta", 4],
   ])("la pastilla de %s va en la posición %i", (clave, posicion) => {
     expect(indiceDePestana(clave)).toBe(posicion);
   });
 
-  it("Cuenta vive en el menú de móvil: sin pestaña visible no hay pastilla", () => {
-    expect(indiceDePestana("cuenta")).toBeNull();
+  it("sin pestaña activa no hay pastilla", () => {
     expect(indiceDePestana(null)).toBeNull();
   });
 });

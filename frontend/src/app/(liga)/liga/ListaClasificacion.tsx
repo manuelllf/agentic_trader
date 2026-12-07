@@ -1,21 +1,19 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import type { ReactNode } from "react";
 import { normalizeLocale } from "@/i18n/locale";
 import { precargarFicha } from "@/lib/liga/ficha";
 import type { Clasificacion, FilaClasificacion } from "@/lib/liga/api";
-import { porcentaje } from "@vennett/liga-dominio";
+import { signo } from "@vennett/liga-dominio";
 import { escudoCasa } from "../_ui/Escudo";
 import { ListaRanking, type EntradaRanking, type FilaRanking } from "./ListaRanking";
 
 // La clasificación de la temporada (maqueta v12): las mismas filas que la semana, con el S&P de la
 // temporada en la cabecera, los puestos movidos y los huecos hasta la tuya. Los puntos van en la píldora.
-export function ListaClasificacion({ clasificacion, miAlias, onAbrir, premio }: {
+export function ListaClasificacion({ clasificacion, miAlias, onAbrir }: {
   clasificacion: Clasificacion;
   miAlias: string | null;
   onAbrir: (id: string | null) => void;
-  premio?: ReactNode;
 }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
@@ -53,7 +51,7 @@ export function ListaClasificacion({ clasificacion, miAlias, onAbrir, premio }: 
   ];
 
   const cabecera = sp != null
-    ? <>{t("league_lista_temporada")} · S&amp;P <b className="num">{porcentaje(Number(sp), 1, locale)}</b></>
+    ? t("app_liga_temporada_sp", { sp: signo(Number(sp), 1, locale) })
     : t("league_lista_temporada");
 
   return (
@@ -61,10 +59,9 @@ export function ListaClasificacion({ clasificacion, miAlias, onAbrir, premio }: 
       {clasificacion.jornada_provisional != null && <p className="lv-nota">
         {t("liga_clasificacion_provisional_nota", { numero: clasificacion.jornada_provisional, total: clasificacion.temporada.n_jornadas })}
       </p>}
-      <ListaRanking cabecera={cabecera} modos={["vs", "rent", "pts"]}
+      <ListaRanking cabecera={cabecera} modos={["rent", "vs", "pts"]}
         etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad"), pts: t("league_modo_puntos") }}
         entradas={entradas} />
-      {premio}
       <p className="lv-pie">{t("league_pie_orden")}</p>
     </>
   );

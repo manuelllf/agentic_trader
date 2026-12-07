@@ -2,6 +2,7 @@ import { SesionProvider } from "./_sesion/SesionContext";
 import { ProveedorHojaCuenta } from "./cuenta/HojaCuenta";
 import { RecordarOrigen } from "./_ui/CabeceraPagina";
 import { AvisoErrores } from "./_ui/AvisoErrores";
+import { HaloAmbiental } from "./_ui/HaloAmbiental";
 import IndicadorDeDesplazamiento from "@/components/IndicadorDeDesplazamiento";
 import { CierreDeTransicion } from "./_ui/BarraPestanas";
 import PwaInstall from "@/components/PwaInstall";
@@ -20,6 +21,7 @@ export function generateMetadata(): Metadata {
 export default async function LigaLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div className="lg">
+      <HaloAmbiental base />
       {/* La cabecera recibe su material al bajar (DESIGN §6) en todas las pantallas de la liga. */}
       <IndicadorDeDesplazamiento />
       <CierreDeTransicion />

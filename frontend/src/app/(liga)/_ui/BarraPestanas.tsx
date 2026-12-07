@@ -20,37 +20,41 @@ import { LanguageSelector } from "@/i18n/LanguageSelector";
 
 // `.tabbar` de la maqueta (DESIGN.md §5 y §6): Liga, Privadas, Crear y Mías, iconos de trazo
 // en línea (nada de librería de iconos).
+// Iconos de la app (SF Symbols): `relleno` se pinta lleno en la pestaña activa y `hueco` va en el color del fondo.
 const PESTANAS = [
   {
     href: "/liga", clave: "liga", texto: "Liga",
-    icono: <path d="M3 20h18M5 20v-6h4v6M10 20V8h4v12M15 20v-9h4v9" />,
+    icono: <><rect className="relleno" x="4" y="11" width="4" height="9" rx="1.2" /><rect className="relleno" x="10" y="5" width="4" height="15" rx="1.2" />
+      <rect className="relleno" x="16" y="8" width="4" height="12" rx="1.2" /></>,
   },
   {
     href: "/privadas", clave: "privadas", texto: "Privadas",
     icono: (
       <>
-        <circle cx="9" cy="8" r="3.2" />
-        <path d="M3 19.5c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5" />
-        <path d="M16 5a3.2 3.2 0 0 1 0 6.2M17.5 14.3c2 .7 3.5 2.6 3.5 5.2" />
+        <circle className="relleno" cx="9" cy="8" r="3.2" />
+        <path className="relleno" d="M3 19.5c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5z" />
+        <circle className="relleno" cx="16.5" cy="8.4" r="2.6" />
+        <path className="relleno" d="M17 14.2c2.4.4 4 2.3 4 5.3h-3.6" />
       </>
     ),
   },
   {
     href: "/crear", clave: "crear", texto: "Crear",
-    icono: <><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>,
+    icono: <><circle className="relleno" cx="12" cy="12" r="9" /><path className="hueco" d="M12 8v8M8 12h8" /></>,
   },
   {
     href: "/mias", clave: "mias", texto: "Mías",
     icono: (
       <>
-        <path d="M12 3.5l8.5 4.6L12 12.7 3.5 8.1z" />
+        <path className="relleno" d="M12 3.5l8.5 4.6L12 12.7 3.5 8.1z" />
         <path d="M3.5 12.4L12 17l8.5-4.6M3.5 16.4L12 21l8.5-4.6" />
       </>
     ),
   },
   {
     href: "/cuenta", clave: "cuenta",
-    icono: <><circle cx="12" cy="8" r="3.2" /><path d="M5 20c0-4 3.1-6 7-6s7 2 7 6" /></>,
+    icono: <><circle className="relleno" cx="12" cy="12" r="9" /><circle className="hueco" cx="12" cy="10" r="3" />
+      <path className="hueco" d="M6.6 18.2c1.2-2 3.2-3 5.4-3s4.2 1 5.4 3" /></>,
   },
 ] as const;
 
@@ -96,9 +100,9 @@ function etiquetaDe(clave: string, ruta: string | null | undefined): string {
 }
 
 // Orden de las cuatro pestañas visibles en móvil: la pastilla viaja de una a otra (maqueta v1).
-const ORDEN_BARRA = ["liga", "privadas", "crear", "mias"];
+const ORDEN_BARRA = ["liga", "privadas", "crear", "mias", "cuenta"];
 
-/** Posición de la pastilla. Cuenta vive en el menú de móvil: sin pestaña visible, no hay pastilla. */
+/** Posición de la pastilla: cinco pestañas, como la app (Cuenta incluida). */
 export function indiceDePestana(clave: string | null): number | null {
   const i = clave === null ? -1 : ORDEN_BARRA.indexOf(clave);
   return i >= 0 ? i : null;
@@ -212,7 +216,6 @@ export function BarraPestanas() {
         const activa = activaEn(p.clave, ruta, origenFicha);
         return (
           <Link key={p.clave} href={p.href} prefetch aria-current={activa ? "page" : undefined}
-            className={p.clave === "cuenta" ? "solo-escritorio" : undefined}
             onClick={(event: MouseEvent<HTMLAnchorElement>) => {
               const plano = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
               if (plano && event.currentTarget.querySelector('[aria-busy="true"]')) {

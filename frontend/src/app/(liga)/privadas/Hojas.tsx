@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { normalizeLocale } from "@/i18n/locale";
-import { crearLiga, unirseLiga, type LigaDetalle } from "@/lib/liga/api";
+import { crearLiga, unirseLiga, type LigaDetalle, type LigaResumen } from "@/lib/liga/api";
 import { invalidar } from "@/lib/liga/cache";
 import { fecha } from "@vennett/liga-dominio";
 import { Hoja } from "../_ui/Hoja";
@@ -97,14 +97,15 @@ export function HojaMetodo({ abierta, onCerrar, consultado }: {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
   return (
-    <Hoja abierta={abierta} titulo={t("private_leagues_method_title")} accion={t("private_leagues_done")} onCerrar={onCerrar}>
+    <Hoja abierta={abierta} titulo={t("app_liga_privadas_compara_t")} accion={t("private_leagues_done")} onCerrar={onCerrar}>
       <div className="pv-hoja-pad pv-texto">
-        <p>{t("private_leagues_rep_strategy_answer")}</p>
-        <p>{t("private_leagues_cumulative_note")}</p>
+        <p>{t("app_liga_privadas_compara_p1")}</p>
+        <p>{t("app_liga_privadas_compara_p2")}</p>
+        <p>{t("app_liga_privadas_compara_p3")}</p>
         {consultado && <p>{t("private_leagues_market_checked", {
           time: new Date(consultado).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }),
         })}</p>}
-        <p>{t("private_leagues_compare_note")} <Link className="pv-enlace" href="/como-funciona">{t("private_leagues_view_rules")} →</Link></p>
+        <p><Link className="pv-enlace" href="/como-funciona">{t("private_leagues_view_rules")} →</Link></p>
       </div>
     </Hoja>
   );
@@ -155,10 +156,10 @@ export function HojaMiembros({ abierta, onCerrar, liga, aviso, onExpulsar }: {
           {liga.miembros.map((m) => (
             <div className="pv-celda pv-miembro" key={m.alias}>
               <span className="lv-nombre">
-                <b>{m.alias}{m.es_yo ? ` · ${t("private_leagues_you")}` : ""}</b>
+                <b>{m.es_yo ? `${m.alias} (${t("app_liga_privadas_tu_min")})` : m.alias}</b>
                 <small>{m.es_yo && liga.es_dueno
-                  ? t("private_leagues_owner")
-                  : t("private_leagues_member_since", { date: fecha(m.unido.slice(0, 10), new Date(), locale) })}</small>
+                  ? t("app_liga_privadas_organizas")
+                  : t("app_liga_privadas_desde", { fecha: fecha(m.unido.slice(0, 10), new Date(), locale) })}</small>
               </span>
               {liga.es_dueno && !m.es_yo && (
                 <button type="button" className="pv-quitar" onClick={() => onExpulsar(m.alias)}>{t("private_leagues_remove")}</button>
@@ -167,6 +168,88 @@ export function HojaMiembros({ abierta, onCerrar, liga, aviso, onExpulsar }: {
           ))}
         </div>
         {aviso && <p className="pv-error" role="alert">{aviso}</p>}
+      </div>
+    </Hoja>
+  );
+}
+
+/** Selector de liga al tocar el título en móvil y tablet: lista de ligas más unirse y crear. */
+export function HojaElegirLiga({
+  abierta,
+  onCerrar,
+  ligas,
+  activaId,
+  puedeCrear,
+  onElegir,
+  onUnirse,
+  onCrear,
+}: {
+  abierta: boolean;
+  onCerrar: () => void;
+  ligas: LigaResumen[];
+  activaId: string | null;
+  puedeCrear: boolean;
+  onElegir: (id: string) => void;
+  onUnirse: () => void;
+  onCrear: () => void;
+}) {
+  const t = useTranslations();
+  return (
+    <Hoja abierta={abierta} titulo={t("private_leagues_switch_league")} accion={t("private_leagues_done")} onCerrar={onCerrar}>
+      <div className="pv-hoja-pad">
+        {ligas.length > 0 && (
+          <div className="pv-grupo-lista pv-hoja-ligas">
+            {ligas.map((l) => {
+              const activa = l.id === activaId;
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  className={`pv-fila${activa ? " activa" : ""}`}
+                  aria-current={activa ? "true" : undefined}
+                  onClick={() => { onElegir(l.id); onCerrar(); }}
+                >
+                  <span className="pv-inicial" aria-hidden="true">
+                    {l.nombre.trim().charAt(0).toLocaleUpperCase()}
+                  </span>
+                  <span className="pv-fila-t">
+                    <b>{l.nombre}</b>
+                    <small>
+                      {l.n_miembros === 1
+                        ? t("private_leagues_only_you")
+                        : t("private_leagues_people", { count: l.n_miembros })}
+                    </small>
+                  </span>
+                  <span className="pv-fila-p num">
+                    {l.puesto ? t("private_leagues_place", { place: l.puesto }) : ""}
+                  </span>
+                  <span className="pv-check" aria-hidden="true">
+                    {activa && (
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2"
+                        strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 8.5 6.5 12 13 4.5" />
+                      </svg>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className="pv-bloque-acciones">
+          {puedeCrear && (
+            <button type="button" className="pv-boton" onClick={() => { onCerrar(); onCrear(); }}>
+              {t("private_leagues_create_button")}
+            </button>
+          )}
+          <button
+            type="button"
+            className={`pv-boton tinte${puedeCrear ? "" : " solo"}`}
+            onClick={() => { onCerrar(); onUnirse(); }}
+          >
+            {t("private_leagues_join_button")}
+          </button>
+        </div>
       </div>
     </Hoja>
   );

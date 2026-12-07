@@ -1,185 +1,75 @@
 "use client";
 
-import Link from "next/link";
-import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
-import { CabeceraApp, BarraPestanas, ErrorLiga } from "../_ui";
-import { misLigas, type LigaResumen } from "@/lib/liga/api";
-import { useCache } from "@/lib/liga/cache";
-import { useSesionRequerida } from "../_sesion/SesionContext";
-import { HojaCrear, HojaUnirse } from "./Hojas";
-import { irConTransicion } from "./transicion";
-import "../liga/ranking.css";
-import "./privadas.css";
-
-function Chevron() {
-  return (
-    <svg className="pv-chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m1.5 1.5 5 5.5-5 5.5" />
-    </svg>
-  );
-}
-
-/** «+» de la cabecera: unirse siempre; crear, si la cuenta puede. Se ancla al botón. */
-function MenuMas({ puedeCrear, alUnirse, alCrear }: { puedeCrear: boolean; alUnirse: () => void; alCrear: () => void }) {
-  const t = useTranslations();
-  const [abierto, setAbierto] = useState(false);
-  const raiz = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!abierto) return;
-    const fuera = (e: PointerEvent) => { if (!raiz.current?.contains(e.target as Node)) setAbierto(false); };
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") setAbierto(false); };
-    document.addEventListener("pointerdown", fuera);
-    document.addEventListener("keydown", tecla);
-    return () => {
-      document.removeEventListener("pointerdown", fuera);
-      document.removeEventListener("keydown", tecla);
-    };
-  }, [abierto]);
-
-  return (
-    <div className="pv-menu-raiz" ref={raiz}>
-      <button type="button" className="pv-mas" aria-label={t("private_leagues_add_menu")}
-        aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto((a) => !a)}>
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
-          strokeLinecap="round" aria-hidden="true">
-          <path d="M12 4.5v15M4.5 12h15" />
-        </svg>
-      </button>
-      {abierto && (
-        <div className="pv-menu" role="menu">
-          <button type="button" role="menuitem" onClick={() => { setAbierto(false); alUnirse(); }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14" />
-              <path d="M9 8l4 4-4 4M13 12H3" />
-            </svg>
-            {t("private_leagues_join_button")}
-          </button>
-          {puedeCrear && (
-            <button type="button" role="menuitem" onClick={() => { setAbierto(false); alCrear(); }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                strokeLinecap="round" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-              {t("private_leagues_create_button")}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Esqueleto con la forma del grupo de ligas: baldosa, nombre, personas y puesto. */
-function EsqueletoLigas({ filas = 3 }: { filas?: number }) {
-  const t = useTranslations();
-  return (
-    <div role="status" aria-live="polite">
-      <span className="sr-only">{t("common_cargando")}</span>
-      <div className="pv-grupo-lista" aria-hidden="true">
-        {Array.from({ length: filas }, (_, i) => (
-          <div key={i} className="pv-fila">
-            <span className="esqueleto-bloque" style={{ width: 40, height: 40, borderRadius: 10 }} />
-            <span className="pv-fila-t" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span className="esqueleto-bloque" style={{ width: `${58 - i * 10}%`, height: 14 }} />
-              <span className="esqueleto-bloque" style={{ width: "30%", height: 12 }} />
-            </span>
-            <span className="esqueleto-bloque" style={{ width: 26, height: 18 }} />
-            <span />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Una liga: su inicial, nombre, personas y tu puesto de la semana. Tocarla abre el detalle empujando la pantalla. */
-function FilaLiga({ liga, alEntrar }: { liga: LigaResumen; alEntrar: (href: string, e: MouseEvent) => void }) {
-  const t = useTranslations();
-  const href = `/privadas/${liga.id}`;
-  return (
-    <Link href={href} className="pv-fila" onClick={(e: MouseEvent<HTMLAnchorElement>) => alEntrar(href, e)}>
-      <span className="pv-inicial" aria-hidden="true">{liga.nombre.trim().charAt(0).toLocaleUpperCase()}</span>
-      <span className="pv-fila-t">
-        <b>{liga.nombre}</b>
-        <small>{liga.n_miembros === 1 ? t("private_leagues_only_you") : t("private_leagues_people", { count: liga.n_miembros })}</small>
-      </span>
-      <span className="pv-fila-p num">{liga.puesto ? t("private_leagues_place", { place: liga.puesto }) : ""}</span>
-      <Chevron />
-    </Link>
-  );
-}
+import { useTranslations } from "next-intl";
+import { useEffect } from "react";
+import { ErrorLiga } from "../_ui";
+import { EsqueletoRanking } from "../liga/ListaRanking";
+import { PaginadorLigas, PaginaOtraLiga } from "./PaginadorLigas";
+import { LigaIdProvider, usePrivadas } from "./PrivadasContext";
+import PrivadaDetalle from "./[id]/page";
 
 export default function Privadas() {
   const t = useTranslations();
-  const { estado, yo } = useSesionRequerida("/privadas");
   const router = useRouter();
-  const sesionLista = estado !== "cargando";
-  const puedeCrear = !!yo?.puede_crear_liga;
+  const ctx = usePrivadas();
 
-  const { datos: ligas, cargando, fallo, refrescar: cargar } = useCache<LigaResumen[] | string>(
-    sesionLista && estado === "dentro" ? "mis-ligas" : null, misLigas,
-  );
-  const [hoja, setHoja] = useState<"unirse" | "crear" | null>(null);
+  const lista = Array.isArray(ctx?.ligas) ? ctx.ligas : null;
+  const primera = lista && lista.length > 0 ? lista[0] : null;
+  const esEscritorio = Boolean(ctx?.esEscritorio);
 
-  const irA = (id: string) => { setHoja(null); irConTransicion(`/privadas/${id}`, "empuja", router); };
-  // Un toque sin tecla ni botón central entra con la transición; lo demás sigue el enlace normal.
-  const alEntrar = (href: string, e: MouseEvent) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    irConTransicion(href, "empuja", router);
-  };
+  useEffect(() => {
+    if (esEscritorio && primera) {
+      router.replace(`/privadas/${primera.id}`);
+    }
+  }, [esEscritorio, primera, router]);
 
-  // Bloque de acciones encima de la lista (maqueta v8): dos acciones y una frase, sin público.
-  const bloque = (
-    <section className="pv-bloque" aria-labelledby="pv-bloque-titulo">
-      <h2 id="pv-bloque-titulo" className="pv-bloque-titulo">{t("private_leagues_hero_title")}</h2>
-      <p className="pv-bloque-texto">{t("private_leagues_hero_text")}</p>
-      <div className="pv-bloque-acciones">
-        {puedeCrear && (
-          <button type="button" className="pv-boton" onClick={() => setHoja("crear")}>{t("private_leagues_create_button")}</button>
-        )}
-        <button type="button" className={`pv-boton tinte${puedeCrear ? "" : " solo"}`} onClick={() => setHoja("unirse")}>
-          {t("private_leagues_join_button")}
-        </button>
-      </div>
-    </section>
-  );
+  if (!esEscritorio) {
+    return <PaginadorLigas />;
+  }
 
-  let contenido;
-  if (!sesionLista || (estado === "dentro" && !yo) || cargando) {
-    contenido = <EsqueletoLigas />;
-  } else if (fallo || typeof ligas === "string") {
-    contenido = <ErrorLiga titulo={t("private_leagues_load_error")}
-      mensaje={typeof ligas === "string" ? ligas : t("private_leagues_retry_later")}
-      accion={{ texto: t("private_leagues_retry"), onClick: cargar }} />;
-  } else if (ligas && ligas.length === 0) {
-    contenido = bloque;
-  } else {
-    contenido = (
-      <>
-        {bloque}
-        <div className="pv-grupo-lista">
-          {ligas?.map((l) => <FilaLiga key={l.id} liga={l} alEntrar={alEntrar} />)}
+  const sesionLista = ctx ? ctx.estado !== "cargando" : true;
+  const falloLista = ctx?.fallo || typeof ctx?.ligas === "string";
+  const cargando = !falloLista && (!ctx || !sesionLista || ctx.cargando || (ctx.estado === "dentro" && !ctx.yo && ctx.ligas === undefined));
+
+  if (cargando) {
+    return (
+      <div className="pv-detalle">
+        <div className="pv-dos">
+          <div className="pv-principal">
+            <EsqueletoRanking filas={5} />
+          </div>
         </div>
-      </>
+      </div>
+    );
+  }
+
+  if (ctx.fallo || typeof ctx.ligas === "string") {
+    return (
+      <ErrorLiga
+        titulo={t("private_leagues_load_error")}
+        mensaje={typeof ctx.ligas === "string" ? ctx.ligas : t("private_leagues_retry_later")}
+        accion={{ texto: t("private_leagues_retry"), onClick: ctx.recargar }}
+      />
+    );
+  }
+
+  if (primera) {
+    return (
+      <LigaIdProvider id={primera.id} resumen={primera}>
+        <PrivadaDetalle />
+      </LigaIdProvider>
     );
   }
 
   return (
-    <main className="scroll lv-pagina pv">
-      <CabeceraApp titulo={t("private_leagues_title")}
-        derecha={<MenuMas puedeCrear={puedeCrear} alUnirse={() => setHoja("unirse")} alCrear={() => setHoja("crear")} />} />
-      {contenido}
-
-      <HojaUnirse abierta={hoja === "unirse"} onCerrar={() => setHoja(null)} onUnida={irA} />
-      {puedeCrear && <HojaCrear abierta={hoja === "crear"} onCerrar={() => setHoja(null)} onCreada={irA} />}
-
-      <BarraPestanas />
-    </main>
+    <div className="pv-vacio-esc">
+      <PaginaOtraLiga
+        tieneLigas={false}
+        puedeCrear={ctx.puedeCrear}
+        alCrear={ctx.abrirCrear}
+        alUnirme={ctx.abrirUnirse}
+      />
+    </div>
   );
 }

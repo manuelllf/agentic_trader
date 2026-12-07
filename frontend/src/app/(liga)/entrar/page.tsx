@@ -38,38 +38,56 @@ export default function Entrar() {
 
   const entrarProveedor = async (provider: "google" | "apple") => {
     if (!sb || ocupado) return;
-    setOcupado(true); setError("");
+    setOcupado(true);
+    setError("");
     try {
-      const { error } = await sb.auth.signInWithOAuth({ provider, options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destino)}`,
-      } });
+      const { error } = await sb.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destino)}`,
+        },
+      });
       if (error) setError(t("auth_sin_proveedor"));
-    } catch { setError(t("auth_sin_proveedor")); }
-    finally { setOcupado(false); }
+    } catch {
+      setError(t("auth_sin_proveedor"));
+    } finally {
+      setOcupado(false);
+    }
   };
 
   const cambiarModo = (modo: Paso) => {
-    setPaso(modo); setError(""); setEnviado(false); setCorreoSinConfirmar(false); setReenviado(false);
+    setPaso(modo);
+    setError("");
+    setEnviado(false);
+    setCorreoSinConfirmar(false);
+    setReenviado(false);
   };
 
   const enviarCorreo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sb || ocupado) return;
-    setOcupado(true); setError("");
+    setOcupado(true);
+    setError("");
     try {
       if (paso === "recuperar") {
         await sb.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/cambiar-clave")}`,
         });
       } else {
-        await sb.auth.signInWithOtp({ email: email.trim(), options: {
-          shouldCreateUser: false,
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destino)}`,
-        } });
+        await sb.auth.signInWithOtp({
+          email: email.trim(),
+          options: {
+            shouldCreateUser: false,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destino)}`,
+          },
+        });
       }
     } catch {
       // La respuesta uniforme evita revelar si el correo tiene cuenta.
-    } finally { setEnviado(true); setOcupado(false); }
+    } finally {
+      setEnviado(true);
+      setOcupado(false);
+    }
   };
 
   const seguir = () => window.location.assign(destino);
@@ -79,7 +97,8 @@ export default function Entrar() {
     if (!sb || ocupado) return;
     setOcupado(true);
     setError("");
-    setCorreoSinConfirmar(false); setReenviado(false);
+    setCorreoSinConfirmar(false);
+    setReenviado(false);
     try {
       let fallo: string | null;
       if (email.includes("@")) {
@@ -94,7 +113,10 @@ export default function Entrar() {
         return;
       }
       const { data, error: falloNivel } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (falloNivel) { setError(t("system_signin_failed")); return; }
+      if (falloNivel) {
+        setError(t("system_signin_failed"));
+        return;
+      }
       if (data?.nextLevel === "aal2" && data.currentLevel !== "aal2") {
         setPaso("codigo");
         return;
@@ -120,7 +142,8 @@ export default function Entrar() {
         return;
       }
       const { error: fallo } = await sb.auth.mfa.challengeAndVerify({
-        factorId: factor.id, code: codigo.trim(),
+        factorId: factor.id,
+        code: codigo.trim(),
       });
       if (fallo) {
         setError(t("auth_codigo_incorrecto"));
@@ -134,91 +157,183 @@ export default function Entrar() {
     }
   };
 
+  const sociales = GOOGLE_ACTIVO || APPLE_ACTIVO;
+
   return (
-    <MarcoAcceso pestana="entrar" modo={paso === "codigo" ? "codigo" : "completo"}>
-        {sb === null ? (
-          <p className="v3-nota">{t("auth_cuentas_cerradas")}</p>
-        ) : paso === "credenciales" ? (
-          <div key={paso} className="v3-estado">
-            {GOOGLE_ACTIVO && <BotonGoogle texto={t("auth_continuar_google")} disabled={ocupado || !sb}
-              onClick={() => void entrarProveedor("google")} />}
-            {APPLE_ACTIVO && <Boton variante="secundario" ancho="completo" className="v3-secundario"
-              disabled={ocupado || !sb} onClick={() => void entrarProveedor("apple")}>{t("auth_continuar_apple")}</Boton>}
-            <Separador texto={t("auth_o")} />
-            <form className="v3-form" noValidate onSubmit={entrar}>
-              <div className="v3-campos">
-                <label className="v3-caja">
-                  <input type="text" autoFocus autoComplete="username" autoCapitalize="none" autoCorrect="off"
-                    spellCheck={false} required aria-label={t("auth_usuario_email")}
-                    placeholder={t("auth_campo_usuario_correo")} value={email} onChange={(e) => {
-                      setEmail(e.target.value); setCorreoSinConfirmar(false); setReenviado(false);
-                    }} />
-                </label>
-                <CampoClave caja autoComplete="current-password" required
-                  value={clave} onChange={(e) => setClave(e.target.value)} />
-              </div>
-              {error && <p className="v3-aviso" role="alert">{error}</p>}
-              {correoSinConfirmar && email.includes("@") && <>
+    <MarcoAcceso
+      pestana="entrar"
+      modo={paso === "codigo" ? "codigo" : "completo"}
+      sinCambio={paso === "recuperar" || paso === "enlace"}
+    >
+      {sb === null ? (
+        <p className="v3-nota">{t("auth_cuentas_cerradas")}</p>
+      ) : paso === "credenciales" ? (
+        <div key={paso} className="v3-estado">
+          {GOOGLE_ACTIVO && (
+            <BotonGoogle
+              texto={t("auth_continuar_google")}
+              disabled={ocupado || !sb}
+              onClick={() => void entrarProveedor("google")}
+            />
+          )}
+          {APPLE_ACTIVO && (
+            <Boton
+              variante="secundario"
+              ancho="completo"
+              className="v3-secundario"
+              disabled={ocupado || !sb}
+              onClick={() => void entrarProveedor("apple")}
+            >
+              {t("auth_continuar_apple")}
+            </Boton>
+          )}
+          {sociales && <Separador texto={t("auth_o")} />}
+          <form className="v3-form" noValidate onSubmit={entrar}>
+            <div className="v3-campos">
+              <label className="v3-caja">
+                <input
+                  type="text"
+                  autoFocus
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                  aria-label={t("auth_usuario_email")}
+                  placeholder={t("auth_usuario_email")}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setCorreoSinConfirmar(false);
+                    setReenviado(false);
+                  }}
+                />
+              </label>
+              <CampoClave caja autoComplete="current-password" required value={clave} onChange={(e) => setClave(e.target.value)} />
+            </div>
+            {error && (
+              <p className="v3-aviso" role="alert">
+                {error}
+              </p>
+            )}
+            {correoSinConfirmar && email.includes("@") && (
+              <>
                 <div className="v3-seguridad">{t("auth_comprobacion")}</div>
                 <TurnstileWidget onToken={setTurnstile} resetKey={captchaReset} />
-                {captchaPendiente && <p className="v3-nota" role="status">{t("auth_captcha_pendiente")}</p>}
-                <Boton variante="secundario" ancho="completo" className="v3-secundario v3-tinte"
-                  disabled={ocupado || captchaPendiente} onClick={async () => {
-                  if (ocupado || captchaPendiente) return;
-                  setOcupado(true); setError(""); setReenviado(false);
-                  const fallo = await solicitarCorreo("/reenviar", { email, turnstile });
-                  setTurnstile(""); setCaptchaReset(value => value + 1);
-                  setOcupado(false);
-                  if (fallo) setError(fallo);
-                  else setReenviado(true);
-                }}>{t("auth_reenviar_confirmacion")}</Boton></>}
-              {reenviado && <p className="v3-nota" role="status">{t("auth_correo_enviado_generico")}</p>}
-              <Boton type="submit" variante="principal" ancho="completo" className="v3-principal"
-                     disabled={ocupado || !sb || !email || !clave || correoSinConfirmar}>
-                {ocupado ? t("auth_entrando") : t("auth_entrar")}
-              </Boton>
-              <div className="v3-fila">
-                <button type="button" className="v3-enlace" disabled={ocupado}
-                  onClick={() => cambiarModo("recuperar")}>{t("auth_olvide_contrasena")}</button>
-                <button type="button" className="v3-enlace" disabled={ocupado}
-                  onClick={() => cambiarModo("enlace")}>{t("auth_enlace_correo")}</button>
-              </div>
-            </form>
-          </div>
-        ) : paso !== "codigo" ? (
-          <div key={paso} className="v3-estado">
-            <form className="v3-form" noValidate onSubmit={enviarCorreo}>
-              <div className="v3-campos">
-                <label className="v3-caja">
-                  <input type="email" autoFocus autoComplete="email" autoCapitalize="none" required
-                    aria-label={t("auth_campo_correo")} placeholder={t("auth_campo_correo")}
-                    value={email} onChange={e => setEmail(e.target.value)} />
-                </label>
-              </div>
-              {enviado && <p className="v3-nota" role="status">{t("auth_correo_enviado_generico")}</p>}
-              <Boton type="submit" variante="principal" ancho="completo" className="v3-principal"
-                disabled={ocupado || !sb || !email.trim()}>
-                {ocupado ? t("auth_enviando") : t("auth_enviar_enlace")}</Boton>
-              <div className="v3-fila">
-                <button type="button" className="v3-enlace" disabled={ocupado}
-                  onClick={() => cambiarModo("credenciales")}>{t("auth_volver_entrar")}</button>
-              </div>
-            </form>
-          </div>
-        ) : (
-          <div key={paso} className="v3-estado">
-            <p className="v3-nota">{t("auth_codigo_instrucciones")}</p>
-            <form className="v3-form" onSubmit={verificar}>
-              <CampoCodigo value={codigo} onChange={setCodigo} autoFocus disabled={ocupado} />
-              {error && <p className="v3-aviso" role="alert">{error}</p>}
-              <Boton type="submit" variante="principal" ancho="completo" className="v3-principal"
-                     disabled={ocupado || codigo.length !== 6}>
-                {ocupado ? t("auth_comprobando") : t("auth_seguir")}
-              </Boton>
-            </form>
-            <p className="v3-nota">{t("auth_codigo_cambia")}</p>
-          </div>
-        )}
+                {captchaPendiente && (
+                  <p className="v3-nota" role="status">
+                    {t("auth_captcha_pendiente")}
+                  </p>
+                )}
+                <Boton
+                  variante="secundario"
+                  ancho="completo"
+                  className="v3-secundario v3-tinte"
+                  disabled={ocupado || captchaPendiente}
+                  onClick={async () => {
+                    if (ocupado || captchaPendiente) return;
+                    setOcupado(true);
+                    setError("");
+                    setReenviado(false);
+                    const fallo = await solicitarCorreo("/reenviar", { email, turnstile });
+                    setTurnstile("");
+                    setCaptchaReset((value) => value + 1);
+                    setOcupado(false);
+                    if (fallo) setError(fallo);
+                    else setReenviado(true);
+                  }}
+                >
+                  {t("auth_reenviar_confirmacion")}
+                </Boton>
+              </>
+            )}
+            {reenviado && (
+              <p className="v3-nota" role="status">
+                {t("auth_correo_enviado_generico")}
+              </p>
+            )}
+            <Boton
+              type="submit"
+              variante="principal"
+              ancho="completo"
+              className="v3-principal"
+              disabled={ocupado || !sb || !email.trim() || !clave || correoSinConfirmar}
+            >
+              {ocupado ? t("auth_entrando") : t("auth_entrar")}
+            </Boton>
+            <div className="v3-fila">
+              <button type="button" className="v3-enlace" disabled={ocupado} onClick={() => cambiarModo("recuperar")}>
+                {t("auth_olvide_contrasena")}
+              </button>
+              <button type="button" className="v3-enlace" disabled={ocupado} onClick={() => cambiarModo("enlace")}>
+                {t("auth_enlace_correo")}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : paso !== "codigo" ? (
+        <div key={paso} className="v3-estado">
+          <h2 className="v3-h2">{t(paso === "recuperar" ? "auth_recuperar_contrasena" : "auth_entrar_con_enlace")}</h2>
+          <form className="v3-form" noValidate onSubmit={enviarCorreo}>
+            <div className="v3-campos">
+              <label className="v3-caja">
+                <input
+                  type="email"
+                  autoFocus
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  required
+                  aria-label={t("auth_email_cuenta")}
+                  placeholder={t("auth_email_cuenta")}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+            </div>
+            {enviado && (
+              <p className="v3-nota" role="status">
+                {t("auth_correo_enviado_generico")}
+              </p>
+            )}
+            <Boton
+              type="submit"
+              variante="principal"
+              ancho="completo"
+              className="v3-principal"
+              disabled={ocupado || !sb || !email.trim()}
+            >
+              {ocupado ? t("auth_enviando") : t("auth_enviar_enlace")}
+            </Boton>
+            <div className="v3-fila">
+              <button type="button" className="v3-enlace" disabled={ocupado} onClick={() => cambiarModo("credenciales")}>
+                {t("auth_volver_entrar")}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : (
+        <div key={paso} className="v3-estado">
+          <p className="v3-nota">{t("auth_codigo_instrucciones")}</p>
+          <form className="v3-form" onSubmit={verificar}>
+            <CampoCodigo value={codigo} onChange={setCodigo} autoFocus disabled={ocupado} />
+            {error && (
+              <p className="v3-aviso" role="alert">
+                {error}
+              </p>
+            )}
+            <Boton
+              type="submit"
+              variante="principal"
+              ancho="completo"
+              className="v3-principal"
+              disabled={ocupado || codigo.length !== 6}
+            >
+              {ocupado ? t("auth_comprobando") : t("auth_seguir")}
+            </Boton>
+          </form>
+          <p className="v3-nota">{t("auth_codigo_cambia")}</p>
+        </div>
+      )}
     </MarcoAcceso>
   );
 }

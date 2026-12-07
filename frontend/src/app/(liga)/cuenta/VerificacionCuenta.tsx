@@ -1,15 +1,14 @@
 "use client";
 
-// Verificación en dos pasos con una app (Google Authenticator, 1Password…). Sin ella activa y
-// superada en esta sesión, el Panel de control no abre.
+// Verificación en dos pasos con app de códigos (como PantallaDosPasos en la app).
 
-import { useTranslations } from "next-intl";
-import Link from "next/link";
-import { useBusquedaUrl, useMedia } from "@/lib/navegador";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useBusquedaUrl, useMedia } from "@/lib/navegador";
 import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { useSesion } from "../_sesion/SesionContext";
-import { BarraCuenta, CabGrupo, CuerpoCuenta, Grupo, Pie, useNavCuenta } from "./marco";
+import { BarraCuenta, CampoCuenta, CuerpoCuenta, Grupo, useNavCuenta } from "./marco";
 
 type Estado =
   | { paso: "cargando" }
@@ -17,46 +16,7 @@ type Estado =
   | { paso: "codigo"; factorId: string }
   | { paso: "hecho" };
 
-// Mismo comportamiento que CampoCodigo, con la cuadrícula en el propio fieldset (cu-seis).
-function SeisCifras({ value, onChange, disabled, error, enfocar }: {
-  value: string; onChange: (valor: string) => void; disabled: boolean; error: boolean; enfocar: number;
-}) {
-  const t = useTranslations();
-  const casillas = useRef<(HTMLInputElement | null)[]>([]);
-  const foco = (i: number) => casillas.current[Math.max(0, Math.min(5, i))]?.focus();
-  useEffect(() => { casillas.current[0]?.focus(); }, [enfocar]);
-  const repartir = (texto: string) => {
-    const digitos = texto.replace(/\D/g, "").slice(0, 6);
-    if (!digitos) return;
-    onChange(digitos);
-    foco(Math.min(digitos.length, 5));
-  };
-  return <fieldset className={"cu-seis" + (error ? " mal" : "")} disabled={disabled}>
-    <legend className="sr-only">{t("auth_codigo")}</legend>
-    {Array.from({ length: 6 }, (_, i) => <input key={i}
-      ref={elemento => { casillas.current[i] = elemento; }}
-      type="text" inputMode="numeric" maxLength={i === 0 ? 6 : 1}
-      autoComplete={i === 0 ? "one-time-code" : "off"}
-      aria-label={t("auth_codigo_digito", { n: i + 1, total: 6 })}
-      value={value[i] ?? ""} onFocus={e => e.target.select()}
-      onPaste={e => { e.preventDefault(); repartir(e.clipboardData.getData("text")); }}
-      onChange={e => {
-        const texto = e.target.value;
-        const digitos = texto.replace(/\D/g, "");
-        if (digitos.length > 1) { repartir(texto); return; }
-        if (texto && !digitos) return;
-        onChange((value.slice(0, i) + digitos + value.slice(i + 1)).slice(0, 6));
-        if (digitos) foco(i + 1);
-      }}
-      onKeyDown={e => {
-        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-          e.preventDefault(); foco(i + (e.key === "ArrowLeft" ? -1 : 1));
-        } else if (e.key === "Backspace" && !value[i] && i > 0) {
-          e.preventDefault(); onChange(value.slice(0, i - 1) + value.slice(i)); foco(i - 1);
-        }
-      }} />)}
-  </fieldset>;
-}
+const LONGITUD_CODIGO = 6;
 
 export function VerificacionCuenta() {
   const t = useTranslations();
@@ -64,6 +24,7 @@ export function VerificacionCuenta() {
   const { refrescarYo } = useSesion();
   const { modo, avisar } = useNavCuenta();
   const alta = useRef({ cliente: sb, iniciada: false });
+  const campoCodigo = useRef<HTMLInputElement>(null);
   const [estado, setEstado] = useState<Estado>({ paso: "cargando" });
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState("");
@@ -71,6 +32,10 @@ export function VerificacionCuenta() {
   const [verQr, setVerQr] = useState(false);
   const [enfocar, setEnfocar] = useState(0);
   const movil = useMedia("(pointer: coarse)");
+
+  useEffect(() => {
+    if (enfocar > 0) campoCodigo.current?.focus();
+  }, [enfocar]);
   const pedido = new URLSearchParams(useBusquedaUrl()).get("next");
   const next = destinoSeguro(pedido);
   const destino = pedido ? next : null;
@@ -102,7 +67,8 @@ export function VerificacionCuenta() {
         if (f.status === "unverified") await sb.auth.mfa.unenroll({ factorId: f.id });
       }
       const { data, error: fallo } = await sb.auth.mfa.enroll({
-        factorType: "totp", friendlyName: `Vennett ${crypto.randomUUID()}`,
+        factorType: "totp",
+        friendlyName: `Vennett ${crypto.randomUUID()}`,
       });
       if (fallo || !data) {
         setError("account_verificacion_preparar_fallo");
@@ -113,17 +79,18 @@ export function VerificacionCuenta() {
   }, [sb, next]);
 
   const verificar = async () => {
-    if (!sb || ocupado || codigo.length !== 6 || (estado.paso !== "alta" && estado.paso !== "codigo")) return;
+    if (!sb || ocupado || codigo.length !== LONGITUD_CODIGO || (estado.paso !== "alta" && estado.paso !== "codigo")) return;
     setOcupado(true);
     setError("");
     try {
       const { error: fallo } = await sb.auth.mfa.challengeAndVerify({
-        factorId: estado.factorId, code: codigo.trim(),
+        factorId: estado.factorId,
+        code: codigo.trim(),
       });
       if (fallo) {
         setError("account_codigo_invalido");
         setCodigo("");
-        setEnfocar(n => n + 1);
+        setEnfocar((n) => n + 1);
         return;
       }
       await sb.auth.refreshSession();
@@ -140,72 +107,135 @@ export function VerificacionCuenta() {
     avisar(t("account_clave_copiada"));
   };
 
-  const seis = (
-    <>
-      <SeisCifras value={codigo} onChange={setCodigo} disabled={ocupado}
-        error={error === "account_codigo_invalido"} enfocar={enfocar} />
-      {error && <Pie mal alerta>{t(error)}</Pie>}
-      <button type="button" className="cu-boton" disabled={codigo.length !== 6 || ocupado} onClick={verificar}>
+  const bloqueCodigo = (titulo: string, mostrarApps: boolean) => (
+    <div className="cu-bloque">
+      <h2 className="cu-h2">{titulo}</h2>
+      <CampoCuenta
+        inputRef={campoCodigo}
+        className={`cu-codigo-app${error === "account_codigo_invalido" ? " mal" : ""}`}
+        type="text"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={LONGITUD_CODIGO}
+        enterKeyHint="done"
+        aria-label={t("account_verif_codigo_cab")}
+        disabled={ocupado}
+        value={codigo}
+        onChange={(e) => {
+          setCodigo(e.target.value.replace(/\D/g, "").slice(0, LONGITUD_CODIGO));
+          setError("");
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            void verificar();
+          }
+        }}
+      />
+      {error && (
+        <p className="cu-error" role="alert">
+          {t(error)}
+        </p>
+      )}
+      <button
+        type="button"
+        className="cu-btn-app"
+        disabled={codigo.length !== LONGITUD_CODIGO || ocupado}
+        onClick={() => void verificar()}
+      >
         {ocupado ? t("account_comprobando") : t("account_verificar")}
       </button>
-    </>
+      {mostrarApps && <p className="cu-mini">{t("app_cuenta_verif_apps")}</p>}
+    </div>
   );
 
   let cuerpo;
   if (sb === null) {
-    cuerpo = <Pie>{t("auth_cuentas_cerradas")}</Pie>;
+    cuerpo = <p className="cu-mini">{t("auth_cuentas_cerradas")}</p>;
   } else if (estado.paso === "cargando") {
-    cuerpo = error ? <Pie mal alerta>{t(error)}</Pie> : (
+    cuerpo = error ? (
+      <p className="cu-error" role="alert">
+        {t(error)}
+      </p>
+    ) : (
       <Grupo>
-        {[60, 40].map(ancho => <li key={ancho}><div className="cu-celda">
-          <span className="cu-esq" style={{ width: `${ancho}%` }} />
-        </div></li>)}
+        {[60, 40].map((ancho) => (
+          <li key={ancho}>
+            <div className="cu-celda">
+              <span className="cu-esq" style={{ width: `${ancho}%` }} />
+            </div>
+          </li>
+        ))}
       </Grupo>
     );
   } else if (estado.paso === "alta") {
     const secreto = estado.secreto.replace(/\s/g, "");
-    cuerpo = <>
-      <CabGrupo>{t("account_verif_paso1")}</CabGrupo>
-      <Grupo>
-        {movil && <li><a className="cu-celda accion" href={estado.uri}>{t("account_verif_abrir_app")}</a></li>}
-        {(!movil || verQr) && <li><div className="cu-qr">
-          {/* eslint-disable-next-line @next/next/no-img-element -- QR en data URI de Supabase */}
-          <img src={estado.qr} alt={t("account_qr_alt")} />
-        </div></li>}
-        <li><div className="cu-celda cu-clave">
-          <span className="t">
-            <small>{movil ? t("account_verif_clave_movil") : t("account_verif_clave_escritorio")}</small>
-            <b>{secreto.replace(/(.{4})(?=.)/g, "$1 ")}</b>
-          </span>
-          <button type="button" className="cu-copiar" onClick={() => copiar(secreto)}>{t("account_copiar")}</button>
-        </div></li>
-        {movil && <li><button type="button" className="cu-celda accion" onClick={() => setVerQr(v => !v)}>
-          <span>{verQr ? t("account_verif_ocultar_qr") : t("account_verif_ver_qr")}</span>
-        </button></li>}
-      </Grupo>
-      <Pie>{t("account_verif_apps")}</Pie>
-      <CabGrupo>{t("account_verif_paso2")}</CabGrupo>
-      {seis}
-    </>;
+    const secretoFormateado = secreto.replace(/(.{4})(?=.)/g, "$1 ");
+    cuerpo = (
+      <div className="cu-secciones">
+        <div className="cu-bloque">
+          <h2 className="cu-h2">{t("app_cuenta_verif_paso1")}</h2>
+          {movil ? (
+            <>
+              <div className="cu-botones">
+                <a className="cu-btn-app sec" href={estado.uri}>
+                  {t("app_dos_pasos_abrir_app")}
+                </a>
+                <button type="button" className="cu-btn-app neutro" onClick={() => copiar(secreto)}>
+                  {t("app_cuenta_verif_copiar")}
+                </button>
+              </div>
+              <button type="button" className="cu-enlace-app" onClick={() => setVerQr((v) => !v)}>
+                {verQr ? t("app_cuenta_verif_ocultar_qr") : t("app_cuenta_verif_ver_qr")}
+              </button>
+              {verQr && (
+                <div className="cu-qr-bloque">
+                  <div className="cu-qr-caja">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- QR en data URI de Supabase */}
+                    <img src={estado.qr} alt={t("account_qr_alt")} />
+                  </div>
+                  <p className="cu-secreto-app">{secretoFormateado}</p>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="cu-qr-bloque">
+              <div className="cu-qr-caja">
+                {/* eslint-disable-next-line @next/next/no-img-element -- QR en data URI de Supabase */}
+                <img src={estado.qr} alt={t("account_qr_alt")} />
+              </div>
+              <p className="cu-secreto-app">{secretoFormateado}</p>
+              <button type="button" className="cu-btn-app neutro" onClick={() => copiar(secreto)}>
+                {t("app_cuenta_verif_copiar")}
+              </button>
+            </div>
+          )}
+        </div>
+        {bloqueCodigo(t("app_cuenta_verif_paso2"), true)}
+      </div>
+    );
   } else if (estado.paso === "codigo") {
-    cuerpo = <>
-      <CabGrupo>{t("account_verif_codigo_cab")}</CabGrupo>
-      {seis}
-    </>;
+    cuerpo = bloqueCodigo(t("account_verif_codigo_cab"), false);
   } else {
-    cuerpo = <>
-      <Grupo><li><div className="cu-celda dato">
-        <span>{t("account_verificacion")}</span><span className="valor">{t("account_activada")}</span>
-      </div></li></Grupo>
-      <Pie>{t("account_sesion_verificada")}</Pie>
-      {modo === "pagina" && destino && destino !== "/cuenta" && (
-        <Link className="cu-boton" href={destino}>{t("account_seguir")}</Link>
-      )}
-    </>;
+    cuerpo = (
+      <div className="cu-bloque">
+        <h2 className="cu-h2">{t("account_verif_activada")}</h2>
+        <p className="cu-frase">{t("app_cuenta_verif_activa_desc")}</p>
+        {modo === "pagina" && destino && destino !== "/cuenta" && (
+          <div className="cu-accion-bloque">
+            <Link className="cu-btn-app" href={destino}>
+              {t("account_seguir")}
+            </Link>
+          </div>
+        )}
+      </div>
+    );
   }
 
-  return <>
-    <BarraCuenta titulo={t("account_titulo_verificacion")} />
-    <CuerpoCuenta>{cuerpo}</CuerpoCuenta>
-  </>;
+  return (
+    <>
+      <BarraCuenta titulo={t("account_titulo_verificacion")} />
+      <CuerpoCuenta>{cuerpo}</CuerpoCuenta>
+    </>
+  );
 }

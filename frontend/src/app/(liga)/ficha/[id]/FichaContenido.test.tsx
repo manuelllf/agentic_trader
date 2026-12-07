@@ -10,17 +10,21 @@ vi.mock("next-intl", async (importOriginal) => ({
   useLocale: () => "es",
   useTranslations: () => (clave: string) => clave,
 }));
-vi.mock("@/components/Confirmar", () => ({ useConfirmar: () => ({ pedirTexto: vi.fn(), dialogo: null }) }));
 vi.mock("../../_sesion/SesionContext", () => ({ useSesionRequerida: () => ({ estado: "dentro" }) }));
 vi.mock("@/lib/liga/cache", () => ({
   invalidar: vi.fn(),
   useCache: (clave: string | null) => ({
     datos: clave?.startsWith("ficha:") ? estado.ficha : undefined,
-    cargando: clave?.startsWith("ficha:") ? estado.cargando : false, refrescar: vi.fn(),
+    cargando: clave?.startsWith("ficha:") ? estado.cargando : false,
+    refrescar: vi.fn(),
   }),
 }));
-vi.mock("../../_ui", () => ({ BarraPestanas: () => null }));
-// Las piezas tienen sus propias pruebas: aquí se comprueba qué reciben y en qué orden salen.
+vi.mock("../../_ui", () => ({
+  BarraPestanas: () => null,
+  escudoCasa: () => ({ color1: "#0B6E68" }),
+}));
+vi.mock("../../_ui/Hoja", () => ({ Hoja: () => null }));
+vi.mock("../../_ui/useMedia", () => ({ useMedia: () => false }));
 vi.mock("./CabeceraFicha", () => ({
   CabeceraFicha: (p: { nombre: string; esDueno: boolean; puedeCopiar: boolean; sinAcciones?: boolean }) =>
     <header data-nombre={p.nombre} data-dueno={String(p.esDueno)} data-copiar={String(p.puedeCopiar)} data-sin={String(!!p.sinAcciones)} />,
@@ -28,7 +32,11 @@ vi.mock("./CabeceraFicha", () => ({
 vi.mock("./CabezaFicha", () => ({ CabezaFicha: () => <div data-pieza="cabeza" /> }));
 vi.mock("./CarteraFicha", () => ({ CarteraFicha: () => <div data-pieza="cartera" /> }));
 vi.mock("./MetodologiaFicha", () => ({ MetodologiaFicha: () => <div data-pieza="metodo" /> }));
-vi.mock("./ResultadosFicha", () => ({ ResultadosFicha: () => <div data-pieza="resultados" /> }));
+vi.mock("./ResultadosFicha", () => ({
+  ResultadosFicha: () => <div data-pieza="resultados" />,
+  BloqueSerieFicha: () => <div data-pieza="serie" />,
+  BloqueJornadasFicha: () => <div data-pieza="jornadas" />,
+}));
 
 const base: Ficha = {
   id: "estrategia-1", nombre: "Foso ancho", casa: null, autor: "Ana", estado: "jugando",
@@ -45,8 +53,8 @@ it("pinta la barra, la cabeza, el segmentado de tres vistas y la cartera, en ese
   const salida = renderToStaticMarkup(<FichaContenido id="estrategia-1" />);
   expect(salida).toContain('class="scroll lv-pagina fi"');
   expect(salida).toContain('data-nombre="Foso ancho" data-dueno="true" data-copiar="false"');
-  for (const pestana of ["strategies_portfolio", "strategies_methodology", "strategies_results"]) expect(salida).toContain(pestana);
-  const orden = ["<header", 'data-pieza="cabeza"', 'class="lv-seg"', 'data-pieza="cartera"'].map((s) => salida.indexOf(s));
+  for (const pestana of ["app_ficha_cartera", "app_ficha_metodologia", "app_ficha_resultados"]) expect(salida).toContain(pestana);
+  const orden = ["<header", 'data-pieza="cabeza"', 'class="lv-seg fi-seg-app"', 'data-pieza="cartera"'].map((s) => salida.indexOf(s));
   expect(orden).toEqual([...orden].sort((a, b) => a - b));
   expect(salida).not.toContain('data-pieza="metodo"');
 });

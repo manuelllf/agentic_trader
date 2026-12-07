@@ -3,17 +3,26 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTranslator, NextIntlClientProvider } from "next-intl";
-import messages from "@vennett/textos/messages/es/league.json";
+import leagueEs from "@vennett/textos/messages/es/league.json";
+import appEs from "@vennett/textos/messages/es/app.json";
+import appLigaEs from "@vennett/textos/messages/es/appLiga.json";
 import type { Aviso } from "@/lib/liga/api";
 import { cuando, textoAviso } from "./textoAviso";
 import { HojaAvisos } from "./HojaAvisos";
 import { Campana } from "./Campana";
 
+const messages = { ...leagueEs, ...appEs, ...appLigaEs };
+
 vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => ({ estado: "fuera", yo: null }) }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const t = createTranslator({ locale: "es", messages }) as unknown as Parameters<typeof textoAviso>[1];
 const aviso = (tipo: string, datos: Record<string, unknown> = {}): Aviso => ({
-  id: 1, tipo, datos, creado: "2026-11-02T14:00:00Z", caduca: "2026-12-01T00:00:00Z", leido: false,
+  id: 1,
+  tipo,
+  datos,
+  creado: "2026-11-02T14:00:00Z",
+  caduca: "2026-12-01T00:00:00Z",
+  leido: false,
 });
 
 describe("textoAviso", () => {
@@ -51,12 +60,16 @@ describe("cuando", () => {
   });
   it("muestra el día corto de hace tres días", () => {
     const iso = "2026-11-19T12:00:00Z";
-    const esperado = new Intl.DateTimeFormat("es", { weekday: "short", timeZone: "Europe/Madrid" }).format(new Date(iso)).replace(/\.$/, "");
+    const esperado = new Intl.DateTimeFormat("es", { weekday: "short", timeZone: "Europe/Madrid" })
+      .format(new Date(iso))
+      .replace(/\.$/, "");
     expect(cuando(iso, ahora, "es", "Europe/Madrid")).toBe(esperado);
   });
   it("muestra día y mes de hace veinte días", () => {
     const iso = "2026-11-02T12:00:00Z";
-    const esperado = new Intl.DateTimeFormat("es", { day: "numeric", month: "short", timeZone: "Europe/Madrid" }).format(new Date(iso)).replace(/\.$/, "");
+    const esperado = new Intl.DateTimeFormat("es", { day: "numeric", month: "short", timeZone: "Europe/Madrid" })
+      .format(new Date(iso))
+      .replace(/\.$/, "");
     expect(cuando(iso, ahora, "es", "Europe/Madrid")).toBe(esperado);
   });
 });
@@ -68,68 +81,131 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); });
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
 
-it("muestra tres avisos y despliega los cinco conservando los nuevos", () => {
-  const avisos = Array.from({ length: 5 }, (_, i) => ({ ...aviso("empieza"), id: i + 1, leido: i >= 2 }));
-  act(() => root.render(<NextIntlClientProvider locale="es" messages={messages}>
-    <HojaAvisos lista={{ sin_leer: 2, avisos }} fallo={false} onCerrar={vi.fn()} />
-  </NextIntlClientProvider>));
-  expect(container.querySelectorAll(".aviso")).toHaveLength(3);
+it("muestra cuatro avisos y despliega los seis conservando los nuevos", () => {
+  const avisos = Array.from({ length: 6 }, (_, i) => ({ ...aviso("empieza"), id: i + 1, leido: i >= 2 }));
+  act(() =>
+    root.render(
+      <NextIntlClientProvider locale="es" messages={messages}>
+        <HojaAvisos lista={{ sin_leer: 2, avisos }} fallo={false} onCerrar={vi.fn()} />
+      </NextIntlClientProvider>,
+    ),
+  );
+  expect(container.querySelectorAll(".aviso")).toHaveLength(4);
   const mas = container.querySelector<HTMLButtonElement>(".avisos-mas")!;
   expect(mas.textContent).toBe("Ver 2 más");
   expect(mas.getAttribute("aria-expanded")).toBe("false");
   act(() => mas.click());
-  expect(container.querySelectorAll(".aviso")).toHaveLength(5);
-  expect(Array.from(container.querySelectorAll(".aviso"), a => a.classList.contains("nuevo"))).toEqual([true, true, false, false, false]);
+  expect(container.querySelectorAll(".aviso")).toHaveLength(6);
+  expect(Array.from(container.querySelectorAll(".aviso"), (a) => a.classList.contains("nuevo"))).toEqual([
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
 });
 
-it("abre el detalle de un aviso sin enlace y vuelve a la lista sin apilar otra hoja", () => {
+it("abre el detalle de un aviso y vuelve a la lista sin apilar otra hoja", () => {
   const avisos = [aviso("resumen_semanal", { numero: 2, rentabilidad: "1.2", sp: "0.9", puesto_general: 5 })];
-  act(() => root.render(<NextIntlClientProvider locale="es" messages={messages}>
-    <HojaAvisos lista={{ sin_leer: 1, avisos }} fallo={false} onCerrar={vi.fn()} />
-  </NextIntlClientProvider>));
+  act(() =>
+    root.render(
+      <NextIntlClientProvider locale="es" messages={messages}>
+        <HojaAvisos lista={{ sin_leer: 1, avisos }} fallo={false} onCerrar={vi.fn()} />
+      </NextIntlClientProvider>,
+    ),
+  );
   act(() => container.querySelector<HTMLButtonElement>("button.aviso")!.click());
-  expect(container.querySelector("h2")?.textContent).toBe("Jornada 2");
-  expect(container.querySelector('[role="dialog"]')?.getAttribute("aria-label")).toBe("Jornada 2");
+  expect(container.querySelector(".avisos-cabecera .titulo")?.textContent).toBe("Jornada 2, a mitad");
+  expect(container.querySelector('[role="dialog"]')?.getAttribute("aria-label")).toBe("Jornada 2, a mitad");
   expect(container.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+  expect(container.querySelector(".avisos-cta")?.textContent).toBe("Ver mi cartera");
   act(() => container.querySelector<HTMLButtonElement>(".izq")!.click());
-  expect(container.querySelector("h2")).toBeNull();
+  expect(container.querySelector(".avisos-detalle")).toBeNull();
   expect(container.querySelectorAll(".aviso")).toHaveLength(1);
 });
 
-it("cierra con Listo, con Cancelar, con Escape y tocando el velo", () => {
+it("cierra con Listo, con Escape y tocando el velo", () => {
   const onCerrar = vi.fn();
-  act(() => root.render(<NextIntlClientProvider locale="es" messages={messages}>
-    <HojaAvisos lista={{ sin_leer: 0, avisos: [aviso("empieza")] }} fallo={false} onCerrar={onCerrar} />
-  </NextIntlClientProvider>));
+  act(() =>
+    root.render(
+      <NextIntlClientProvider locale="es" messages={messages}>
+        <HojaAvisos lista={{ sin_leer: 0, avisos: [aviso("empieza")] }} fallo={false} onCerrar={onCerrar} />
+      </NextIntlClientProvider>,
+    ),
+  );
   act(() => container.querySelector<HTMLButtonElement>(".der")!.click());
-  act(() => container.querySelector<HTMLButtonElement>(".izq")!.click());
   act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
   act(() => container.querySelector<HTMLDivElement>(".avisos-velo")!.click());
-  expect(onCerrar).toHaveBeenCalledTimes(4);
+  expect(onCerrar).toHaveBeenCalledTimes(3);
 });
 
 it("sin datos todavía pinta esqueletos y ningún texto de carga", () => {
-  act(() => root.render(<NextIntlClientProvider locale="es" messages={messages}>
-    <HojaAvisos lista={undefined} fallo={false} onCerrar={vi.fn()} />
-  </NextIntlClientProvider>));
+  act(() =>
+    root.render(
+      <NextIntlClientProvider locale="es" messages={messages}>
+        <HojaAvisos lista={undefined} fallo={false} onCerrar={vi.fn()} />
+      </NextIntlClientProvider>,
+    ),
+  );
   expect(container.querySelectorAll(".aviso-esqueleto")).toHaveLength(3);
   expect(container.querySelectorAll(".aviso")).toHaveLength(0);
   expect(container.textContent).not.toMatch(/cargando/i);
 });
 
-it("sin avisos explica qué aparecerá y lleva a la clasificación", () => {
-  act(() => root.render(<NextIntlClientProvider locale="es" messages={messages}>
-    <HojaAvisos lista={{ sin_leer: 0, avisos: [] }} fallo={false} onCerrar={vi.fn()} />
-  </NextIntlClientProvider>));
-  expect(container.querySelector(".avisos-vacio h3")?.textContent).toBe("Aún no hay avisos");
-  expect(container.querySelector<HTMLAnchorElement>(".avisos-ver")?.getAttribute("href")).toBe("/liga?vista=tabla");
+it("sin avisos muestra la frase de la app y el acceso a Cómo te avisamos", () => {
+  act(() =>
+    root.render(
+      <NextIntlClientProvider locale="es" messages={messages}>
+        <HojaAvisos lista={{ sin_leer: 0, avisos: [] }} fallo={false} onCerrar={vi.fn()} />
+      </NextIntlClientProvider>,
+    ),
+  );
+  expect(container.querySelector(".avisos-vacio-frase")?.textContent).toBe(
+    "Aquí llegan las novedades de tus estrategias y de la liga.",
+  );
+  expect(container.querySelector<HTMLAnchorElement>(".avisos-como")?.getAttribute("href")).toBe("/cuenta/avisos");
+});
+
+it("en escritorio muestra lista y detalle lado a lado al abrir un aviso", () => {
+  const original = window.matchMedia;
+  window.matchMedia = ((q: string) => ({
+    matches: q === "(min-width: 1024px)",
+    media: q,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+  try {
+    const avisos = [aviso("resumen_semanal", { numero: 2, rentabilidad: "1.2", sp: "0.9", puesto_general: 5 })];
+    act(() =>
+      root.render(
+        <NextIntlClientProvider locale="es" messages={messages}>
+          <HojaAvisos lista={{ sin_leer: 1, avisos }} fallo={false} onCerrar={vi.fn()} />
+        </NextIntlClientProvider>,
+      ),
+    );
+    act(() => container.querySelector<HTMLButtonElement>("button.aviso")!.click());
+    expect(container.querySelector(".avisos-hoja.avisos-con-detalle")).not.toBeNull();
+    expect(container.querySelector(".avisos-dividida")).not.toBeNull();
+    expect(container.querySelector(".avisos-lista-col .aviso")?.getAttribute("aria-current")).toBe("true");
+    expect(container.querySelector(".avisos-detalle-col h2")?.textContent).toBe("Jornada 2, a mitad");
+  } finally {
+    window.matchMedia = original;
+  }
 });
 
 it("la campana no pinta nada sin sesión", () => {
-  act(() => root.render(<NextIntlClientProvider locale="es" messages={messages}>
-    <Campana variante="cabecera" />
-  </NextIntlClientProvider>));
+  act(() =>
+    root.render(
+      <NextIntlClientProvider locale="es" messages={messages}>
+        <Campana variante="cabecera" />
+      </NextIntlClientProvider>,
+    ),
+  );
   expect(container.innerHTML).toBe("");
 });

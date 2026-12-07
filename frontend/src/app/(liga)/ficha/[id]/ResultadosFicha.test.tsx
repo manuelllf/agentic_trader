@@ -7,10 +7,12 @@ import { ResultadosFicha } from "./ResultadosFicha";
 
 vi.mock("next-intl", async (importOriginal) => {
   const original = await importOriginal<typeof import("next-intl")>();
-  const [strategies, league] = await Promise.all([
-    import("@vennett/textos/messages/es/strategies.json"), import("@vennett/textos/messages/es/league.json"),
+  const [strategies, league, appFicha] = await Promise.all([
+    import("@vennett/textos/messages/es/strategies.json"),
+    import("@vennett/textos/messages/es/league.json"),
+    import("@vennett/textos/messages/es/appFicha.json"),
   ]);
-  const t = original.createTranslator({ locale: "es", messages: { ...league.default, ...strategies.default } });
+  const t = original.createTranslator({ locale: "es", messages: { ...league.default, ...strategies.default, ...appFicha.default } });
   return { ...original, useTranslations: () => t, useLocale: () => "es" };
 });
 vi.mock("next/link", () => ({ default: ({ href, children, ...resto }: { href: string; children: React.ReactNode }) => <a href={href} {...resto}>{children}</a> }));
@@ -44,57 +46,58 @@ beforeEach(() => { div = document.createElement("div"); document.body.appendChil
 afterEach(() => { act(() => root.unmount()); div.remove(); });
 
 const pintar = (cambios: Partial<Ficha> = {}) => act(() => root.render(<ResultadosFicha ficha={{ ...base, ...cambios }} />));
-const filas = () => Array.from(div.querySelectorAll(".lv-lista .lv-fila"));
+const filas = () => Array.from(div.querySelectorAll(".fi-lista-plana .fi-emp-fila"));
 const pildoras = () => filas().map((f) => f.querySelector(".lv-pildora") as HTMLButtonElement);
-const nbsp = " ";
+const nbsp = "\u00A0";
 
 describe("ResultadosFicha", () => {
-  it("enseña los datos clave con sus valores", () => {
+  it("enseña las 8 métricas clave con textos de la app", () => {
     pintar();
-    const datos = Array.from(div.querySelectorAll(".fi-datos > div"), (d) => [d.querySelector("span")!.textContent, d.querySelector("b")!.textContent]);
+    const datos = Array.from(div.querySelectorAll(".fi-datos > .fi-metrica"), (d) => [d.querySelector("span")!.textContent, d.querySelector("b")!.textContent]);
     expect(datos).toEqual([
-      ["Total", `+14,5${nbsp}%`], ["S&P", `+5,8${nbsp}%`], ["Volatilidad", `12,3${nbsp}%`], ["Caída máx.", `−5,0${nbsp}%`],
+      ["Total", `+14,5${nbsp}%`], ["S&P", `+5,8${nbsp}%`], ["Volatilidad", `12,3${nbsp}%`], ["Caída máxima", `−5,0${nbsp}%`],
       ["Sharpe", "1,23"], ["Sortino", "2,50"], ["Posiciones", "2"], ["Mayor peso", `40,0${nbsp}%`],
     ]);
-    expect(div.textContent).toContain("Con dividendos. Efectivo 25,0 %.");
-    expect(div.textContent).toContain("Metodología de prueba.");
+    expect(div.textContent).toContain("Dividendos incluidos. Efectivo 25,0 %.");
   });
 
-  it("avisa de las pocas observaciones y no cuando hay suficientes", () => {
+  it("avisa de las pocas observaciones y deja de avisar con suficientes", () => {
     pintar();
-    expect(div.textContent).toContain("Sharpe y Sortino con 29 cierres; son fiables desde 60.");
+    expect(div.textContent).toContain("Con menos de 60 sesiones");
     pintar({ rendimiento: { ...base.rendimiento!, metricas: { ...base.rendimiento!.metricas!, observaciones: 80 } } });
-    expect(div.textContent).not.toContain("son fiables desde");
+    expect(div.textContent).not.toContain("Con menos de 60 sesiones");
   });
 
-  it("lista las jornadas de la más reciente a la más antigua con la en juego arriba", () => {
+  it("lista las jornadas de la más reciente a la más antigua con la en curso arriba", () => {
     pintar();
     expect(filas().map((f) => f.querySelector("b")!.textContent)).toEqual(["Jornada 4", "Jornada 3", "Jornada 2", "Jornada 1"]);
-    expect(filas()[0].querySelector("small")!.textContent).toBe("En curso · cierra el viernes");
-    expect(div.querySelector(".lv-lista-cab")!.textContent).toContain("3 jornadas · 2 puntos");
+    expect(filas()[0]!.querySelector("small")!.textContent).toBe("En curso");
+    expect(div.querySelector(".fi-mini")!.textContent).toBe("3 cerradas, 2 puntos");
   });
 
-  it("cambia el dato de toda la lista al tocar una píldora, con color por la banda de 0,2", () => {
+  it("cambia el dato de toda la lista al tocar una píldora (empieza en Rentabilidad como la app)", () => {
     pintar();
+    expect(div.querySelector(".fi-cab-ciclo")!.textContent).toBe("Rentabilidad");
+    expect(pildoras().map((p) => [p.textContent, p.className])).toEqual([
+      [`+0,5${nbsp}%`, "lv-pildora bien"], [`+1,1${nbsp}%`, "lv-pildora bien"], [`−1,0${nbsp}%`, "lv-pildora mal"], [`+2,0${nbsp}%`, "lv-pildora bien"],
+    ]);
+    act(() => pildoras()[1]!.click());
+    expect(div.querySelector(".fi-cab-ciclo")!.textContent).toBe("vs S&P");
     expect(pildoras().map((p) => [p.textContent, p.className])).toEqual([
       ["+0,4", "lv-pildora bien"], ["+0,1", "lv-pildora"], ["−1,9", "lv-pildora mal"], ["+1,0", "lv-pildora bien"],
     ]);
-    act(() => pildoras()[1].click());
-    expect(div.querySelector(".lv-lista-cab b")!.textContent).toBe("Rentabilidad");
+    act(() => pildoras()[0]!.click());
+    expect(div.querySelector(".fi-cab-ciclo")!.textContent).toBe("Puntos");
     expect(pildoras().map((p) => [p.textContent, p.className])).toEqual([
-      [`+0,5${nbsp}%`, "lv-pildora bien"], [`+1,1${nbsp}%`, "lv-pildora"], [`−1,0${nbsp}%`, "lv-pildora mal"], [`+2,0${nbsp}%`, "lv-pildora bien"],
-    ]);
-    act(() => pildoras()[0].click());
-    expect(div.querySelector(".lv-lista-cab b")!.textContent).toBe("Puntos");
-    expect(pildoras().map((p) => [p.textContent, p.className])).toEqual([
-      ["–", "lv-pildora"], ["1 pts", "lv-pildora"], ["0 pts", "lv-pildora"], ["1 pts", "lv-pildora"],
+      ["-", "lv-pildora"], ["1", "lv-pildora"], ["0", "lv-pildora"], ["1", "lv-pildora"],
     ]);
   });
 
   it("sin S&P de la jornada la píldora vs no lleva color", () => {
     pintar({ jornadas: [{ numero: 1, jornada_total: 4, rentabilidad: 2, puntos: 1, sp500: null }], mercado: null });
-    expect(pildoras()[0].textContent).toBe("-");
-    expect(pildoras()[0].className).toBe("lv-pildora");
+    act(() => pildoras()[0]!.click());
+    expect(pildoras()[0]!.textContent).toBe("-");
+    expect(pildoras()[0]!.className).toBe("lv-pildora");
   });
 
   it("privado: avisa y mantiene las jornadas", () => {
@@ -112,8 +115,8 @@ describe("ResultadosFicha", () => {
 
   it("enlaza a la clasificación y avisa si no es de la casa", () => {
     pintar();
-    expect(div.querySelector("a.fi-celda")!.getAttribute("href")).toBe("/liga?vista=tabla");
-    expect(div.querySelector("p.lv-pie:last-of-type")!.textContent).toContain("No es una recomendación");
+    expect(div.querySelector("a.fi-fila-enlace")!.getAttribute("href")).toBe("/liga?vista=tabla");
+    expect(div.textContent).toContain("No es una recomendación");
     pintar({ casa: "alpha" });
     expect(div.textContent).not.toContain("No es una recomendación");
   });

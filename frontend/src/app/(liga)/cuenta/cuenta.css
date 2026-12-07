@@ -1,82 +1,235 @@
-/* Tu cuenta (maqueta v1, como Ajustes de iOS). En el móvil vive en una hoja alta (.cu-hoja); en escritorio, en la
-   pestaña Cuenta (main.cu-pagina). Tokens de la Liga vía .lv-pagina (../liga/ranking.css). Acotado a .cu. */
+/* Tu cuenta: alineada con la app nativa. En móvil y tablet calca PantallaCuenta y sus subpantallas;
+   en escritorio muestra la lista a la izquierda y el detalle a la derecha. Acotado bajo .lg y .cu. */
 
-/* Botones, enlaces y campos sin el aspecto del navegador; :where deja la especificidad en cero. */
-:where(.lg .cu-pagina, .lg .cu-hoja) button,
-:where(.lg .cu-pagina, .lg .cu-hoja) a {
+:where(.lg .cu-pagina, .lg .cu-hoja, .lg .cu-hoja-acciones) button,
+:where(.lg .cu-pagina, .lg .cu-hoja, .lg .cu-hoja-acciones) a {
   appearance: none; background: none; border: 0; border-radius: 0; box-shadow: none;
   padding: 0; margin: 0; font: inherit; color: inherit; text-decoration: none; cursor: pointer; text-align: inherit;
   -webkit-tap-highlight-color: transparent;
 }
-:where(.lg .cu-pagina, .lg .cu-hoja) input { appearance: none; margin: 0; font: inherit; color: inherit; box-shadow: none; border-radius: 0; }
+:where(.lg .cu-pagina, .lg .cu-hoja) input {
+  appearance: none; margin: 0; font: inherit; color: inherit; box-shadow: none; border-radius: 0;
+}
 
-/* La barra, los grupos, las celdas, las baldosas, el botón y el esqueleto están en ../_ui/grupos.css. */
-@media (min-width: 880px) {
-  .lg main.cu-pagina > :not(.tabbar) { max-width: 680px; }
+/* Halo superior sutil como en la app (HaloAmbiental). */
+.lg main.cu-pagina {
+  position: relative;
+  background-image: radial-gradient(68% 260px at 50% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 72%);
+  background-repeat: no-repeat;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lg main.cu-pagina {
+    background-image: radial-gradient(68% 260px at 50% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%);
+  }
+}
+html[data-theme="dark"] .lg main.cu-pagina {
+  background-image: radial-gradient(68% 260px at 50% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%);
+}
+
+/* En tablet la columna se centra a 720 px como en la app. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .lg main.cu-pagina > :not(.tabbar) { max-width: 720px; width: 100%; margin-inline: auto; }
   .lg .cu-pagina .cab.centrada { grid-template-columns: 160px minmax(0, 1fr) 160px; }
 }
 
-.lg .cu { min-width: 0; padding-bottom: 8px; }
-.lg .cu > :first-child { margin-top: 20px; }
+@media (min-width: 1024px) {
+  .lg main.cu-pagina > :not(.tabbar) { max-width: 680px; }
+  .lg .cu-pagina .cab.centrada { grid-template-columns: 160px minmax(0, 1fr) 160px; }
+  .lg .cu-aviso { bottom: 24px; }
+}
 
-/* Tú: inicial en círculo gris (el monograma de Contactos), nombre en 20 y el correo oculto debajo. */
+/* Botón Entrar en la cabecera cuando no hay sesión. */
+.lg .cu-entrar-cab {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 40px; padding: 0 15px; border-radius: 20px;
+  color: var(--accent); font-size: 15px; font-weight: 600;
+}
+.lg .cu-pagina .cab-der:empty { display: none; }
+
+/* Estado sin sesión (PantallaCuenta sin sesión). */
+.lg .cu-sin-sesion { display: flex; flex-direction: column; gap: 16px; max-width: 440px; margin: 20px auto 0; }
+.lg .cu-vacio { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px 12px; text-align: center; }
+.lg .cu-vacio h2 { font-size: 17px; line-height: 22px; font-weight: 700; color: var(--ink); }
+.lg .cu-vacio p { font-size: 15px; line-height: 22px; color: var(--muted); }
+
+.lg .cu { min-width: 0; padding-bottom: 16px; }
+.lg .cu > :first-child { margin-top: 12px; }
+
+/* Grupos de Cuenta con radio de 14 px y separación de 26 px, igual que PantallaCuenta. */
+.lg .cu .cu-grupo { border-radius: 14px; }
+.lg .cu .cu-grupo > li:first-child > .cu-celda { border-radius: 14px 14px 0 0; }
+.lg .cu .cu-grupo > li:last-child > .cu-celda { border-radius: 0 0 14px 14px; }
+.lg .cu .cu-grupo > li:only-child > .cu-celda { border-radius: 14px; }
+.lg .cu .cu-grupo + .cu-grupo,
+.lg .cu .cu-pie + .cu-grupo { margin-top: 26px; }
+.lg .cu .cu-cab { margin: 26px 16px 6px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .cu .cu-cab + .cu-grupo { margin-top: 0; }
+.lg .cu .cu-celda.con-ico { grid-template-columns: 30px minmax(0, 1fr) auto auto; gap: 12px; }
+.lg .cu .cu-grupo.iconos > li + li::before { left: 58px; }
+.lg .cu .cu-celda .valor { max-width: 180px; font-size: 16px; }
+
+/* Tú: inicial en círculo tintado de 56 px, nombre en 20 y correo oculto debajo. */
 .lg .cu-yo { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; min-height: 80px; padding: 12px 16px; }
-.lg .cu-mono { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #8E8E93; color: #fff;
-  font-size: 24px; line-height: 1; font-weight: 600; }
+.lg .cu-mono {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--accent-bg); color: var(--accent); font-size: 24px; line-height: 1; font-weight: 600;
+}
 .lg .cu-yo .t { min-width: 0; }
 .lg .cu-yo .t b { display: block; font-size: 20px; line-height: 25px; font-weight: 600; overflow-wrap: anywhere; }
-.lg .cu-yo .t small { display: block; margin-top: 2px; font-size: 15px; line-height: 20px; color: var(--muted);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg .cu-yo .t small {
+  display: block; margin-top: 2px; font-size: 15px; line-height: 20px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
-/* Campo dentro de la celda: etiqueta a la izquierda y valor a la derecha (DESIGN §7). */
-.lg .cu-campo { grid-template-columns: auto minmax(0, 1fr); }
-.lg .cu-campo input { min-width: 0; height: 48px; padding: 0; border: 0; background: none; text-align: right; }
-/* Campo a lo ancho: el valor ocupa la fila; a la derecha, borrar u ojo. */
-.lg .cu-entrada { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding-right: 6px; }
-.lg .cu-entrada input { min-width: 0; height: 48px; padding: 0; border: 0; background: none; }
-.lg .cu-campo input::placeholder, .lg .cu-entrada input::placeholder { color: var(--muted); opacity: 1; }
-.lg .cu-campo input:focus, .lg .cu-entrada input:focus { outline: none; }
-.lg .cu-campo:has(input:focus-visible), .lg .cu-entrada:has(input:focus-visible) { box-shadow: inset 0 0 0 2px var(--accent); }
-.lg .cu-x { display: grid; place-items: center; width: 40px; height: 44px; color: var(--muted); }
+/* Baldosas tintadas por bloque, igual que IconoCuenta en la app. */
+.lg .cu .cu-ico { width: 30px; height: 30px; border-radius: 8px; background: var(--accent-bg); color: var(--accent); }
+.lg .cu .cu-ico svg { width: 17px; height: 17px; }
+.lg .cu .cu-ico[data-glifo="dosPasos"] { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+.lg .cu .cu-ico[data-glifo="clave"] { background: rgba(154, 107, 22, .14); color: #9A6B16; }
+.lg .cu .cu-ico.peligro { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lg .cu .cu-ico[data-glifo="clave"] { background: rgba(218, 174, 84, .18); color: #DAAE54; }
+}
+html[data-theme="dark"] .lg .cu .cu-ico[data-glifo="clave"] { background: rgba(218, 174, 84, .18); color: #DAAE54; }
+
+/* Bloques de subpantallas (Nombre, Clave, Verificación, Avisos, Borrar). */
+.lg .cu-secciones { display: flex; flex-direction: column; gap: 22px; }
+.lg .cu-bloque { display: flex; flex-direction: column; gap: 10px; }
+.lg .cu-h2 { font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+.lg .cu-frase { font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink2); }
+.lg .cu-mini { font-size: 13px; line-height: 18px; color: var(--muted); padding-inline: 2px; }
+.lg .cu-error { font-size: 15px; line-height: 20px; color: var(--bad); padding-inline: 2px; }
+.lg .cu-etiqueta { font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .cu-correo-bloque { display: flex; flex-direction: column; gap: 6px; }
+.lg .cu-accion-bloque { margin-top: 6px; }
+.lg .cu-botones { display: flex; flex-direction: column; gap: 10px; margin-top: 2px; }
+
+/* Campo de entrada de la app (CampoCuenta): surface2, radio 14, alto 50 y borde petróleo al enfocar. */
+.lg .cu-campo-app {
+  display: flex; align-items: center; gap: 4px; min-height: 50px; padding: 0 6px 0 14px;
+  border-radius: 14px; border: 1.5px solid transparent; background: var(--surface2);
+  transition: border-color .15s;
+}
+.lg .cu-campo-app:focus-within { border-color: var(--accent); }
+.lg .cu-campo-app.mal { border-color: var(--bad); }
+.lg .cu-campo-app input {
+  flex: 1; min-width: 0; width: 100%; height: 48px; padding: 0; border: 0; outline: 0;
+  background: transparent; color: var(--ink); font-size: 17px; line-height: 22px;
+}
+.lg .cu-campo-app input::placeholder { color: var(--muted); opacity: 1; }
+.lg .cu-campo-app.cu-codigo-app { padding-inline: 14px; }
+.lg .cu-campo-app.cu-codigo-app input {
+  text-align: center; font-size: 24px; font-weight: 600; letter-spacing: .3em; font-variant-numeric: tabular-nums;
+}
+.lg .cu-x { display: grid; place-items: center; flex: none; width: 40px; height: 44px; color: var(--muted); }
 .lg .cu-x svg { width: 20px; height: 20px; }
 .lg .cu-x:active { opacity: .45; }
 
-/* Código de seis cifras (como en Entrar v3): cajas de 54, foco en petróleo. */
-.lg .cu-seis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.lg .cu-seis input { width: 100%; min-width: 0; height: 54px; padding: 0; border: 0; border-radius: 12px; background: var(--surface);
-  font-size: 24px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; caret-color: var(--accent); }
-.lg .cu-seis input:focus { outline: none; box-shadow: 0 0 0 2px var(--accent); }
-.lg .cu-seis.mal input { box-shadow: 0 0 0 1.5px var(--bad); }
+/* Botones pastilla de la app (Boton.tsx): 50 px de alto y radio 25. */
+.lg .cu-btn-app {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px;
+  padding: 0 20px; border-radius: 25px; background: var(--btn); color: var(--btn-ink);
+  font-size: 17px; line-height: 22px; font-weight: 600; text-align: center;
+  transition: transform .15s, opacity .15s;
+}
+.lg .cu-btn-app:active:not(:disabled) { transform: scale(.98); opacity: .85; }
+.lg .cu-btn-app:disabled { background: var(--surface2); color: var(--muted); opacity: 1; cursor: default; }
+.lg .cu-btn-app.sec { background: var(--accent-bg); color: var(--accent); }
+.lg .cu-btn-app.neutro { background: var(--surface2); color: var(--ink); }
+.lg .cu-btn-app.peligro { background: var(--pill-bad); color: #FFFFFF; }
+.lg .cu-btn-app.peligro:disabled { background: var(--surface2); color: var(--muted); }
+.lg .cu-btn-app:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Alta en la app de códigos: el QR siempre sobre blanco (en oscuro también, o las apps no lo leen). */
-.lg .cu-qr { display: grid; place-items: center; padding: 20px 16px; }
-.lg .cu-qr img { display: block; width: 168px; height: 168px; padding: 10px; border-radius: 10px; background: #fff; }
-.lg .cu-clave { grid-template-columns: minmax(0, 1fr) auto; min-height: 64px; padding: 10px 6px 10px 16px; }
-.lg .cu-clave .t small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
-.lg .cu-clave .t b { display: block; margin-top: 2px; font-size: 17px; line-height: 22px; font-weight: 400; letter-spacing: .04em;
-  font-variant-numeric: tabular-nums; color: var(--ink); overflow-wrap: anywhere; }
-.lg .cu-copiar { min-height: 44px; padding: 0 10px; color: var(--accent); font-size: 17px; }
-.lg .cu-copiar:active { opacity: .45; }
+.lg .cu-enlace-app {
+  display: inline-flex; align-items: center; align-self: flex-start; min-height: 40px;
+  color: var(--accent); font-size: 15px; line-height: 20px; font-weight: 600;
+}
+.lg .cu-enlace-app:disabled { opacity: .5; cursor: default; }
+.lg .cu-enlace-app:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
-/* Menú anclado a su fila (Idioma), como los de Privadas y Mías. */
-.lg .cu-menu { position: absolute; top: calc(100% - 6px); right: 8px; z-index: 20; width: 200px; padding: 6px;
-  border: 1px solid var(--line2); border-radius: 12px; background: var(--raised); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .35);
-  transform-origin: top right; animation: cu-menu .2s cubic-bezier(.32, .72, 0, 1); }
-@keyframes cu-menu { from { opacity: 0; transform: scale(.96); } }
-.lg .cu-menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 8px;
-  color: var(--ink); font-size: 15px; font-weight: 600; text-align: left; }
-.lg .cu-menu button:active { background: var(--surface2); }
-.lg .cu-menu .cu-marca { display: grid; place-items: center; width: 18px; color: var(--accent); }
-.lg .cu-menu button[aria-checked="false"] .cu-marca svg { visibility: hidden; }
+/* Lista plana con separadores (Avisos y Legal, como en la app). */
+.lg .cu-lista-plana { list-style: none; margin: 0; padding: 0; }
+.lg .cu-fila-int {
+  display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 10px 0;
+}
+.lg .cu-fila-int + .cu-fila-int { border-top: 1px solid var(--line); }
+.lg .cu-fila-int-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lg .cu-fila-int-texto b { font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink); }
+.lg .cu-fila-int-texto span { font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .cu-fila-int .interruptor { margin-right: -4px; }
 
-/* Aviso breve sobre la barra (o al pie de la hoja): cápsula neutra, unos 3,5 s. */
-.lg .cu-aviso { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 40; transform: translateX(-50%);
+.lg .cu-lista-plana > li + li { border-top: 1px solid var(--line); }
+.lg .cu-fila-plana {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 54px; padding: 10px 0; font-size: 17px; line-height: 22px; color: var(--ink);
+}
+.lg .cu-fila-plana .chev { width: 8px; height: 14px; color: var(--muted); opacity: .6; flex: none; }
+.lg .cu-fila-plana:active { opacity: .6; }
+.lg .cu-fila-plana:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* QR y clave manual en verificación en dos pasos. */
+.lg .cu-qr-bloque { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 0; }
+.lg .cu-qr-caja { background: #FFFFFF; border-radius: 16px; padding: 14px; }
+.lg .cu-qr-caja img { display: block; width: 196px; height: 196px; }
+.lg .cu-secreto-app {
+  width: 100%; padding: 14px; border-radius: 14px; background: var(--surface2); color: var(--ink);
+  font-size: 17px; line-height: 22px; font-variant-numeric: tabular-nums; text-align: center;
+  letter-spacing: .06em; overflow-wrap: anywhere; user-select: all;
+}
+
+/* Hoja de acciones (Idioma), igual que HojaAcciones en la app. */
+.lg .cu-hoja-acciones {
+  position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 520px;
+  padding: 0; border: 0; background: transparent; color: var(--ink); overflow: hidden;
+}
+.lg .cu-hoja-acciones::backdrop { background: rgba(0, 0, 0, .48); }
+.lg .cu-hoja-acc-cuerpo {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0; background: var(--surface);
+  animation: cu-hoja-sube .26s cubic-bezier(.32, .72, 0, 1);
+}
+@keyframes cu-hoja-sube { from { transform: translateY(100%); } to { transform: none; } }
+.lg .cu-hoja-acc-asa { align-self: center; width: 36px; height: 5px; border-radius: 3px; background: var(--line2); }
+.lg .cu-hoja-acc-titulo { padding-top: 4px; font-size: 14px; line-height: 18px; color: var(--muted); text-align: center; }
+.lg .cu-hoja-acc-lista { display: flex; flex-direction: column; gap: 2px; }
+.lg .cu-hoja-acc-opcion {
+  display: flex; align-items: center; justify-content: center; gap: 8px; position: relative;
+  width: 100%; min-height: 50px; padding: 0 40px; border-radius: 16px;
+  font-size: 17px; line-height: 22px; font-weight: 500; color: var(--ink); text-align: center;
+}
+.lg .cu-hoja-acc-opcion.activa { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+.lg .cu-hoja-acc-opcion:active:not(:disabled) { background: var(--surface2); }
+.lg .cu-hoja-acc-opcion:disabled { opacity: .5; cursor: default; }
+.lg .cu-hoja-acc-marca { position: absolute; right: 16px; display: grid; place-items: center; color: var(--accent); }
+.lg .cu-hoja-acc-cancelar {
+  width: 100%; min-height: 50px; margin-top: 4px; border-radius: 25px;
+  background: var(--surface2); color: var(--ink); font-size: 17px; font-weight: 600; text-align: center;
+}
+.lg .cu-hoja-acc-cancelar:active { opacity: .75; }
+.lg .cu-hoja-acciones button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (min-width: 1024px) {
+  .lg .cu-hoja-acciones { inset: 0; margin: auto; max-width: 380px; height: fit-content; }
+  .lg .cu-hoja-acc-cuerpo {
+    padding: 16px; border-radius: 20px; border: 1px solid var(--line);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .35); animation: cu-modal-entra .18s ease-out;
+  }
+  .lg .cu-hoja-acc-asa { display: none; }
+}
+@keyframes cu-modal-entra { from { opacity: 0; transform: scale(.96); } }
+
+/* Aviso breve sobre la barra: cápsula neutra, unos 3,5 s. */
+.lg .cu-aviso {
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 40; transform: translateX(-50%);
   max-width: calc(100% - 48px); padding: 11px 18px; border-radius: 999px; background: var(--raised); color: var(--ink);
-  font-size: 15px; line-height: 20px; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); animation: cu-aviso .25s cubic-bezier(.32, .72, 0, 1); }
+  font-size: 15px; line-height: 20px; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+  animation: cu-aviso .25s cubic-bezier(.32, .72, 0, 1);
+}
 @keyframes cu-aviso { from { opacity: 0; transform: translate(-50%, 8px); } }
 .lg .cu-hoja .cu-aviso { bottom: calc(24px + env(safe-area-inset-bottom)); }
 
-/* Hoja (móvil): alta, con el fondo agrupado de Ajustes; en oscuro, el gris elevado de las hojas de iOS. */
+/* Hoja de Cuenta en móvil. */
 .lg .cu-hoja { --cu-fondo: var(--bg); --cu-celda: var(--surface); --cu-linea: var(--line); }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) .lg .cu-hoja { --cu-fondo: var(--surface); --cu-celda: var(--surface2); --cu-linea: var(--line2); }
@@ -84,18 +237,50 @@
 html[data-theme="dark"] .lg .cu-hoja { --cu-fondo: var(--surface); --cu-celda: var(--surface2); --cu-linea: var(--line2); }
 .lg .cu-hoja .hoja-liga-cuerpo { height: calc(100dvh - 56px); padding-bottom: 0; background: var(--cu-fondo); }
 .lg .cu-hoja .hoja-liga-nav h2 { color: var(--ink); }
-.lg .cu-hoja .hoja-liga-contenido { flex: 1; min-height: 0; overflow-x: hidden; padding: 0 16px calc(32px + env(safe-area-inset-bottom));
-  scrollbar-width: none; }
+.lg .cu-hoja .hoja-liga-contenido {
+  flex: 1; min-height: 0; overflow-x: hidden; padding: 0 16px calc(32px + env(safe-area-inset-bottom));
+  scrollbar-width: none;
+}
 .lg .cu-hoja .hoja-liga-contenido::-webkit-scrollbar { display: none; }
 .lg .cu-hoja .cu > :first-child { margin-top: 12px; }
-.lg .cu-hoja .cu-grupo, .lg .cu-hoja .cu-seis input { background: var(--cu-celda); }
+.lg .cu-hoja .cu-grupo { background: var(--cu-celda); }
 .lg .cu-hoja .cu-grupo > li + li::before { background: var(--cu-linea); }
-/* Dentro de la hoja también se empuja: entra desde la derecha y vuelve al revés. */
 .lg .cu-entra { animation: cu-entra .35s cubic-bezier(.32, .72, 0, 1); }
 .lg .cu-vuelve { animation: cu-vuelve .3s cubic-bezier(.32, .72, 0, 1); }
 @keyframes cu-entra { from { transform: translateX(40%); opacity: 0; } }
 @keyframes cu-vuelve { from { transform: translateX(-30%); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .lg .cu-entra, .lg .cu-vuelve, .lg .cu-menu, .lg .cu-aviso { animation: none; }
+  .lg .cu-entra, .lg .cu-vuelve, .lg .cu-aviso, .lg .cu-hoja-acc-cuerpo { animation: none; }
+  .lg .cu-btn-app { transition: none; }
+}
+
+/* Escritorio: lista de secciones fija a la izquierda (320 px) y detalle a la derecha en una tarjeta limpia. */
+@media (min-width: 1024px) {
+  .lg main.cu-dividida > :not(.tabbar) { max-width: var(--ancho-app); }
+  .lg .cu-dos {
+    display: grid; grid-template-columns: 320px minmax(0, 1fr); column-gap: 40px; align-items: start;
+  }
+  .lg .cu-menu-lateral { position: sticky; top: 24px; min-width: 0; }
+  .lg .cu-detalle {
+    min-width: 0; width: 100%; max-width: 580px; padding: 28px 32px 32px;
+    border-radius: 20px; background: var(--surface); border: 1px solid var(--line);
+  }
+  .lg .cu-dos .cu-atras { display: none; }
+  .lg .cu-dos .cab.centrada { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
+  .lg .cu-dos .cab-titulo { margin: 0; }
+  .lg .cu-detalle .cab-titulo { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.02em; }
+  .lg .cu-detalle .cu > :first-child { margin-top: 20px; }
+  .lg .cu-menu-lateral .cu-celda[aria-current="page"] { background: var(--surface2); font-weight: 600; }
+  .lg .cu-sin-sesion {
+    padding: 32px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .lg .cu-menu-lateral .cu-celda:hover:not(:disabled):not([aria-current="page"]) {
+    background: color-mix(in srgb, var(--surface2) 55%, transparent);
+  }
+  .lg .cu-hoja-acc-opcion:hover:not(:disabled):not(.activa) {
+    background: color-mix(in srgb, var(--surface2) 60%, transparent);
+  }
 }

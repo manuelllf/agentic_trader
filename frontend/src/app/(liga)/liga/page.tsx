@@ -6,7 +6,6 @@
 // enseña un estado vacío honesto en vez de inventar filas.
 
 import { Suspense, useRef } from "react";
-import Link from "@/components/Enlace";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
@@ -17,9 +16,10 @@ import { useTituloEnCabecera } from "../_ui/useTituloEnCabecera";
 import { guardarVolver } from "@/lib/liga/volver";
 import { irAPagina } from "@/lib/navegar";
 import {
-  getActividad, type Actividad as DatosActividad, getClasificacion, getJornadaPublica, getPortada, getPremio,
-  type Clasificacion, type JornadaDetalle, type Portada, type PremioPublico,
+  getActividad, type Actividad as DatosActividad, getClasificacion, getJornadaPublica, getJornadasRecientes, getPortada,
+  type Clasificacion, type JornadaDetalle, type Portada, type SignosJornada,
 } from "@/lib/liga/api";
+import { TarjetaJornadas, type Signo, type VistaJornadaTarjeta } from "./TarjetaJornadas";
 import { fecha } from "@vennett/liga-dominio";
 import { useSesion } from "../_sesion/SesionContext";
 import { useCache } from "@/lib/liga/cache";
@@ -113,7 +113,6 @@ function LigaContenido() {
   // instante y se revalida en segundo plano, en vez de repetir el esqueleto (H1/M6 del informe).
   const { datos: portada, cargando: cargandoPortada, refrescar: refrescarPortada } =
     useCache<Portada | string>("portada", getPortada, 120000);
-  const { datos: premio } = useCache<PremioPublico | string>("premio", getPremio, 120000);
   const anio = anioDeLiga(typeof portada === "object" ? portada : null);
   const hayTemporada = typeof portada === "object" && !!portada && portada.temporada !== null;
   const { datos: clasificacion, refrescar: refrescarClasificacion } =
@@ -132,6 +131,29 @@ function LigaContenido() {
     () => getJornadaPublica(idEnJuego as number),
     120000,
   );
+
+  // «Cómo han ido las jornadas», como la app: las cerradas del servidor más la que está en juego.
+  const { datos: recientes } = useCache<{ jornadas: SignosJornada[] } | string>(
+    hayTemporada ? "jornadas-recientes" : null, () => getJornadasRecientes(9), 300000);
+  const { datos: jornadaTarjeta } = useCache<JornadaDetalle | string>(
+    idEnJuego != null ? `jornada:${idEnJuego}` : null, () => getJornadaPublica(idEnJuego as number), 120000);
+  const jornadasTarjeta: VistaJornadaTarjeta[] = (() => {
+    const lista: VistaJornadaTarjeta[] = (typeof recientes === "object" && recientes ? recientes.jornadas : [])
+      .filter((j) => j.id !== idEnJuego)
+      .map((j) => ({ ...j, enJuego: false, sp: j.sp == null ? null : Number(j.sp) }));
+    const enJuego = typeof portada === "object" && portada ? portada.en_juego : null;
+    if (enJuego && typeof jornadaTarjeta === "object" && jornadaTarjeta) {
+      const signos: Signo[] = jornadaTarjeta.filas.map((f) => {
+        if (f.dif_sp == null) return "0";
+        const dif = Number(f.dif_sp);
+        return dif > 0 ? "+" : dif < 0 ? "-" : "0";
+      });
+      const sp = jornadaTarjeta.jornada.sp_rentabilidad;
+      lista.push({ id: enJuego.id, numero: enJuego.numero, enJuego: true, signos,
+        ganan: signos.filter((s) => s === "+").length, total: signos.length, sp: sp == null ? null : Number(sp) });
+    }
+    return lista.slice(-10);
+  })();
 
   const abrir = (id: string | null) => {
     if (id) guardarVolver(t("ficha_volver_liga"), `/liga${vista !== "semana" ? `?vista=${vista}` : ""}`, id);
@@ -165,32 +187,11 @@ function LigaContenido() {
   if (!portada) return null;
 
   const { temporada } = portada;
-  const nombreTemporada = temporada === null ? ""
-    : temporada.clave === "pretemporada" ? t("league_pretemporada")
-      : temporada.clave === "temporada_1" ? t("league_temporada_1") : temporada.nombre;
   const opciones: OpcionSegmentoLiga<Vista>[] = [
     { valor: "semana", etiqueta: t("league_este_mes") },
     { valor: "tabla", etiqueta: t("league_clasificacion") },
     ...(admin ? [{ valor: "actividad" as const, etiqueta: t("actividad_pestana") }] : []),
   ];
-  const premioEnlace = premio && typeof premio !== "string" && premio.visible ? (
-    <ul className="cu-grupo pg-fila-premio"><li>
-      <Link className="cu-celda alta con-ico" href="/premio">
-        <span className="cu-ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round">
-            <path d="M4 13h16" /><path d="M4 13h5" strokeWidth={3.2} /><path d="M11 9v8" />
-          </svg>
-        </span>
-        <span className="t"><b>{t("premio_titulo")}</b><small>{premio.calculado
-          ? t("premio_calculado", { escalon: premio.escalon ?? 0 })
-          : t("premio_fila_resumen", { cuentas: premio.cuentas ?? 0, basico: premio.umbral_basico ?? 0 })}</small></span>
-        <span />
-        <svg className="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" strokeWidth={2}
-          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m1 1 6 6-6 6" /></svg>
-      </Link>
-    </li></ul>
-  ) : null;
-
   return (
     <main className="scroll liga-escritorio lv-pagina">
       <CabeceraApp anio={anio} tituloBarra={t("league_titulo")} />
@@ -211,43 +212,54 @@ function LigaContenido() {
         <>
           <p className="lv-sub">
             {portada.en_juego
-              ? `${t("league_jornada_de", { round: portada.en_juego.numero, total: temporada.n_jornadas })} · ${nombreTemporada}`
-              : resumenJuego(portada, (key, values) => t(key, values))}
+              ? t("league_jornada_de", { round: portada.en_juego.numero, total: temporada.n_jornadas })
+              : portada.ultima_cerrada
+                ? t("league_jornada_de", { round: portada.ultima_cerrada.jornada.numero, total: temporada.n_jornadas })
+                : resumenJuego(portada, (key, values) => t(key, values))}
           </p>
-          <SegmentoLiga etiquetaGrupo={t("league_vista_aria")} valor={vista} onChange={setVista} opciones={opciones} />
+          <div className={`lv-escritorio-grid${jornadasTarjeta.length > 0 ? " con-jornadas" : ""}`}>
+            {jornadasTarjeta.length > 0 && (
+              <aside className="lv-aside">
+                <TarjetaJornadas jornadas={jornadasTarjeta} />
+              </aside>
+            )}
+            <div className="lv-principal">
+              <SegmentoLiga etiquetaGrupo={t("league_vista_aria")} valor={vista} onChange={setVista} opciones={opciones} />
 
-          {vista === "tabla" ? (
-            clasificacion === undefined ? (
-              <div style={{ marginTop: 8 }}><EsqueletoRanking filas={6} /></div>
-            ) : typeof clasificacion === "string" ? (
-              <ErrorLiga titulo={t("league_error_clasificacion")} mensaje={clasificacion}
-                         accion={{ texto: t("league_reintentar"), onClick: refrescarClasificacion }} />
-            ) : clasificacion.filas.length === 0 ? (
-              <Vacio titulo={t("league_sin_clasificacion")}
-                     texto={textoSinClasificacion(portada, (key, values) => t(key, values), locale)}
-                     accion={yo
-                       ? { texto: t("league_crear_mia"), onClick: () => { irAPagina("/crear"); } }
-                       : { texto: t("league_entrar"), onClick: () => { irAPagina("/entrar"); } }} />
-            ) : (
-              <ListaClasificacion clasificacion={clasificacion} miAlias={yo?.alias ?? null} onAbrir={abrir} premio={premioEnlace} />
-            )
-          ) : vista === "actividad" ? (
-            actividad === undefined ? <div style={{ marginTop: 20 }}><Cargando filas={4} /></div>
-              : typeof actividad === "string" ? (
-                <ErrorLiga titulo={t("actividad_error")} mensaje={actividad}
-                           accion={{ texto: t("league_reintentar"), onClick: refrescarActividad }} />
-              ) : <Actividad items={actividad.items} />
-          ) : jornada === undefined ? (
-            portada.en_juego ? <div style={{ marginTop: 20 }}><EsqueletoRanking filas={6} /></div>
-              : (
-                <SinJornada portada={portada} />
-              )
-          ) : typeof jornada === "string" ? (
-            <ErrorLiga titulo={t("league_error_mes")} mensaje={jornada}
-                       accion={{ texto: t("league_reintentar"), onClick: refrescarJornada }} />
-          ) : (
-            <VistaJornada detalle={jornada} miAlias={yo?.alias ?? null} onAbrir={abrir} />
-          )}
+              {vista === "tabla" ? (
+                clasificacion === undefined ? (
+                  <div style={{ marginTop: 8 }}><EsqueletoRanking filas={6} /></div>
+                ) : typeof clasificacion === "string" ? (
+                  <ErrorLiga titulo={t("league_error_clasificacion")} mensaje={clasificacion}
+                             accion={{ texto: t("league_reintentar"), onClick: refrescarClasificacion }} />
+                ) : clasificacion.filas.length === 0 ? (
+                  <Vacio titulo={t("league_sin_clasificacion")}
+                         texto={textoSinClasificacion(portada, (key, values) => t(key, values), locale)}
+                         accion={yo
+                           ? { texto: t("league_crear_mia"), onClick: () => { irAPagina("/crear"); } }
+                           : { texto: t("league_entrar"), onClick: () => { irAPagina("/entrar"); } }} />
+                ) : (
+                  <ListaClasificacion clasificacion={clasificacion} miAlias={yo?.alias ?? null} onAbrir={abrir} />
+                )
+              ) : vista === "actividad" ? (
+                actividad === undefined ? <div style={{ marginTop: 20 }}><Cargando filas={4} /></div>
+                  : typeof actividad === "string" ? (
+                    <ErrorLiga titulo={t("actividad_error")} mensaje={actividad}
+                               accion={{ texto: t("league_reintentar"), onClick: refrescarActividad }} />
+                  ) : <Actividad items={actividad.items} />
+              ) : jornada === undefined ? (
+                portada.en_juego ? <div style={{ marginTop: 20 }}><EsqueletoRanking filas={6} /></div>
+                  : (
+                    <SinJornada portada={portada} />
+                  )
+              ) : typeof jornada === "string" ? (
+                <ErrorLiga titulo={t("league_error_mes")} mensaje={jornada}
+                           accion={{ texto: t("league_reintentar"), onClick: refrescarJornada }} />
+              ) : (
+                <VistaJornada detalle={jornada} miAlias={yo?.alias ?? null} onAbrir={abrir} />
+              )}
+            </div>
+          </div>
         </>
       )}
 

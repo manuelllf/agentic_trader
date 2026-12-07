@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import type { Ficha } from "@/lib/liga/api";
@@ -18,10 +18,9 @@ import {
 
 export function TarjetaResultado({ datos, tema }: { datos: DatosTarjeta; tema: TemaTarjeta }) {
   const conGrafica = datos.puntos.length >= 2;
-  const { est, sp, yCero } = useMemo(
-    () => (conGrafica ? coordenadasGrafica(datos.puntos, 280, 96) : { est: [], sp: [], yCero: 48 }),
-    [conGrafica, datos.puntos],
-  );
+  const { est, sp, yCero } = conGrafica
+    ? coordenadasGrafica(datos.puntos, 280, 96)
+    : { est: [], sp: [], yCero: 48 };
   const puntosEst = est.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
   const puntosSp = sp.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
   const ultimoEst = est[est.length - 1];
@@ -111,7 +110,7 @@ export function HojaCompartir({
 }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
-  const modos = useMemo(() => modosDisponibles(ficha), [ficha]);
+  const modos = modosDisponibles(ficha);
 
   const [tema, setTema] = useState<TemaTarjeta>("petrol");
   const [modoElegido, setModoElegido] = useState<ModoTarjeta>(modos[0] ?? "semana");
@@ -119,10 +118,7 @@ export function HojaCompartir({
   const [error, setError] = useState<string | null>(null);
 
   const modoActivo: ModoTarjeta = modos.includes(modoElegido) ? modoElegido : (modos[0] ?? "semana");
-  const datos = useMemo(
-    () => extraerDatosTarjeta(ficha, modoActivo, locale, t),
-    [ficha, modoActivo, locale, t],
-  );
+  const datos = extraerDatosTarjeta(ficha, modoActivo, locale, t);
 
   async function alDescargar() {
     if (!datos || exportando) return;
@@ -164,7 +160,7 @@ export function HojaCompartir({
       if (typeof navigator !== "undefined" && navigator.canShare?.({ files: [archivo] })) {
         await navigator.share({
           files: [archivo],
-          title: `${ficha.nombre} · Vennett`,
+          title: `${ficha.nombre}, Vennett`,
         });
       } else {
         await alDescargar();
@@ -223,7 +219,7 @@ export function HojaCompartir({
             {exportando ? t("ficha_compartir_generando") : t("ficha_compartir_descargar")}
           </button>
           {soportaCompartirArchivo && (
-            <button type="button" className="fi-boton tintado" disabled={!datos || exportando} onClick={alCompartirNativo}>
+            <button type="button" className="fi-boton neu" disabled={!datos || exportando} onClick={alCompartirNativo}>
               {t("ficha_compartir_enviar")}
             </button>
           )}

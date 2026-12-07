@@ -116,8 +116,8 @@ export class Globo {
     this.cx = this.lado / 2; this.cy = this.lado / 2; this.R = this.lado * 0.4;
     if (this.ctx) {
       const luz = this.ctx.createRadialGradient(this.cx - this.R * 0.35, this.cy - this.R * 0.45, this.R * 0.1, this.cx, this.cy, this.R * 1.05);
-      luz.addColorStop(0, "rgba(143,227,214,.16)");
-      luz.addColorStop(0.55, "rgba(143,227,214,.06)");
+      luz.addColorStop(0, "rgba(127,208,201,.16)");
+      luz.addColorStop(0.55, "rgba(127,208,201,.06)");
       luz.addColorStop(1, "rgba(0,0,0,.18)");
       this.luz = luz;
     }
@@ -148,7 +148,7 @@ export class Globo {
     if (this.luz) {
       ctx.fillStyle = this.luz; ctx.beginPath(); ctx.arc(cx, cy, R * 1.02, 0, DOS); ctx.fill();
     }
-    ctx.strokeStyle = "rgba(143,227,214,.32)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R * 1.02, 0, DOS); ctx.stroke();
+    ctx.strokeStyle = "rgba(127,208,201,.32)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R * 1.02, 0, DOS); ctx.stroke();
 
     // Paralelos de tamaño: cortes reales de la foto.
     for (const an of this.op.anillos) {
@@ -184,8 +184,8 @@ export class Globo {
     for (let d = 0; d < NIV; d++) {
       const a0 = 0.05 + d * 0.05, a1 = 0.25 + d * 0.17;
       ctx.fillStyle = "rgba(255,255,255," + a0.toFixed(3) + ")"; ctx.fill(tandas[d]);
-      ctx.fillStyle = "rgba(143,227,214," + a1.toFixed(3) + ")"; ctx.fill(tandas[NIV + d]);
-      ctx.fillStyle = "rgba(220,255,248," + Math.min(1, a1 + 0.3).toFixed(3) + ")"; ctx.fill(tandas[2 * NIV + d]);
+      ctx.fillStyle = "rgba(127,208,201," + a1.toFixed(3) + ")"; ctx.fill(tandas[NIV + d]);
+      ctx.fillStyle = "rgba(214,248,244," + Math.min(1, a1 + 0.3).toFixed(3) + ")"; ctx.fill(tandas[2 * NIV + d]);
     }
     return fallosVistos;
   }
@@ -236,7 +236,7 @@ export class Globo {
 
     // El meridiano de escaneo: solo cuando hay trabajo que hacer.
     if (escaneando && frente < DOS) {
-      ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(143,227,214,.9)"; ctx.shadowColor = "rgba(143,227,214,.8)"; ctx.shadowBlur = 10;
+      ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(127,208,201,.9)"; ctx.shadowColor = "rgba(127,208,201,.8)"; ctx.shadowBlur = 10;
       ctx.beginPath(); let em = false;
       for (let s2 = 0; s2 <= 48; s2++) {
         const yy2 = 1 - 2 * s2 / 48, rr3 = Math.sqrt(Math.max(0, 1 - yy2 * yy2));
@@ -287,11 +287,11 @@ export class Globo {
         ctx.globalAlpha = vis * (delante ? 1 : 0.35);
         ctx.fillStyle = "#052522"; ctx.beginPath(); ctx.arc(sx[ix], sy[ix], foco ? 7 : 5.5, 0, DOS); ctx.fill();
         ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.arc(sx[ix], sy[ix], foco ? 4.5 : 3.5, 0, DOS); ctx.fill();
-        ctx.strokeStyle = "rgba(143,227,214,.95)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx[ix], sy[ix], foco ? 8.5 : 7, 0, DOS); ctx.stroke();
+        ctx.strokeStyle = "rgba(127,208,201,.95)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx[ix], sy[ix], foco ? 8.5 : 7, 0, DOS); ctx.stroke();
         // Señal de vida de las 5: un eco cada pocos segundos, de una en una.
         if (!quieto && delante && pc >= 1) {
           const fase = ((t / 3600) + m * 0.14) % 1;
-          if (fase < 0.3) { const fe = fase / 0.3; ctx.strokeStyle = "rgba(143,227,214," + (0.6 * (1 - fe)).toFixed(3) + ")"; ctx.beginPath(); ctx.arc(sx[ix], sy[ix], 8 + fe * 14, 0, DOS); ctx.stroke(); }
+          if (fase < 0.3) { const fe = fase / 0.3; ctx.strokeStyle = "rgba(127,208,201," + (0.6 * (1 - fe)).toFixed(3) + ")"; ctx.beginPath(); ctx.arc(sx[ix], sy[ix], 8 + fe * 14, 0, DOS); ctx.stroke(); }
         }
         if (delante) {
           let ux = sx[ix] - cx, uy = sy[ix] - cy; const dd = Math.hypot(ux, uy) || 1; ux /= dd; uy /= dd;
@@ -308,7 +308,7 @@ export class Globo {
           }
           ocupados.push([x0(), ty, an]);
           ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(5,37,34,.92)"; ctx.strokeText(txt, tx, ty);
-          ctx.fillStyle = foco ? "#8FE3D6" : "#FFFFFF"; ctx.fillText(txt, tx, ty);
+          ctx.fillStyle = foco ? "#7FD0C9" : "#F3F4F4"; ctx.fillText(txt, tx, ty);
         }
       }
       ctx.restore();

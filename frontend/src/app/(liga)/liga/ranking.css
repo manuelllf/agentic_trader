@@ -1,32 +1,41 @@
-/* Liga y clasificación (maqueta v12): lista a sangre al estilo de la app Bolsa de iOS. Los colores
-   salen de los tokens de .lg (liga.css); las píldoras, de --pill-good, --pill-bad y --pill-ink. */
+/* Liga y clasificación: paleta de la app (useTema.ts), lista a sangre en móvil y tabla con tarjeta lateral en escritorio. */
 
-/* Tokens y letra de la maqueta v12 (DESIGN v2 §3 y §4) solo para esta pantalla: negro puro de fondo en
-   oscuro, celdas de iOS y la pila del sistema. El resto de la liguilla sigue con sus tokens hasta rediseñarse. */
 .lg .lv-pagina {
-  --bg: #F2F2F7; --surface: #FFFFFF; --surface2: #E9E9EF; --raised: #FFFFFF;
-  --line: #D8D8DC; --line2: #C7C7CC; --ink: #000000; --ink2: #3C3C43; --muted: #6E6E73;
-  --good: #12804A; --bad: #C0392B; --accent: #0B6E68; --accent-bg: rgba(11, 110, 104, .12);
+  --bg: #F5F6F4; --surface: #FFFFFF; --surface2: #E6EAE8; --raised: #FFFFFF;
+  --line: rgba(20, 40, 38, .13); --line2: #C3CBC9; --ink: #111315; --ink2: #41464C; --muted: #606A72;
+  --good: #12804A; --bad: #B93427; --accent: #0B6E68; --accent-bg: #DDEEEC;
+  --btn: #0B6E68; --btn-ink: #FFFFFF;
   --pill-good: #12804A; --pill-bad: #C0392B; --pill-ink: #FFFFFF;
+  --brass: #8E6127;
+  --punto-gris: #AEB8B7;
+  --seg-pulgar: #FFFFFF;
   font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) .lg .lv-pagina {
-    --bg: #000000; --surface: #1C1C1E; --surface2: #2C2C2E; --raised: #3A3A3C;
-    --line: #38383A; --line2: #48484A; --ink: #FFFFFF; --ink2: #C7C7CC; --muted: #8E8E93;
-    --good: #5CC98A; --bad: #F08A7E; --accent: #4FA39D; --accent-bg: rgba(79, 163, 157, .16);
-    --pill-good: #1F9D45; --pill-bad: #E5372C;
+    --bg: #000000; --surface: #121617; --surface2: #1B2123; --raised: #262E31;
+    --line: rgba(180, 210, 208, .12); --line2: #3A4346; --ink: #F3F4F4; --ink2: #C9CDD1; --muted: #9AA1A8;
+    --good: #5CC98A; --bad: #F08A7E; --accent: #4FA39D; --accent-bg: rgba(79, 163, 157, .17);
+    --btn: #4FA39D; --btn-ink: #03110F;
+    --pill-good: #1F9D45; --pill-bad: #D8372D;
+    --brass: #D4A359;
+    --punto-gris: #59646A;
+    --seg-pulgar: #4C5356;
   }
 }
 html[data-theme="dark"] .lg .lv-pagina {
-  --bg: #000000; --surface: #1C1C1E; --surface2: #2C2C2E; --raised: #3A3A3C;
-  --line: #38383A; --line2: #48484A; --ink: #FFFFFF; --ink2: #C7C7CC; --muted: #8E8E93;
-  --good: #5CC98A; --bad: #F08A7E; --accent: #4FA39D; --accent-bg: rgba(79, 163, 157, .16);
-  --pill-good: #1F9D45; --pill-bad: #E5372C;
+  --bg: #000000; --surface: #121617; --surface2: #1B2123; --raised: #262E31;
+  --line: rgba(180, 210, 208, .12); --line2: #3A4346; --ink: #F3F4F4; --ink2: #C9CDD1; --muted: #9AA1A8;
+  --good: #5CC98A; --bad: #F08A7E; --accent: #4FA39D; --accent-bg: rgba(79, 163, 157, .17);
+  --btn: #4FA39D; --btn-ink: #03110F;
+  --pill-good: #1F9D45; --pill-bad: #D8372D;
+  --brass: #D4A359;
+  --punto-gris: #59646A;
+  --seg-pulgar: #4C5356;
 }
 .lg .lv-pagina .crest text { font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif; }
 /* El fondo lo pinta la raíz .lg, que no hereda los tokens de la página: se fija aquí, solo con esta pantalla. */
-.lg:has(.lv-pagina) { --bg: #F2F2F7; background: var(--bg); }
+.lg:has(.lv-pagina) { --bg: #F5F6F4; background: var(--bg); }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) .lg:has(.lv-pagina) { --bg: #000000; }
 }
@@ -34,19 +43,21 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
 
 .lg .lv-titulo { margin: 4px 0 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
 .lg .lv-sub { margin-top: 2px; font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .lv-escritorio-grid { display: block; }
+.lg .lv-principal, .lg .lv-aside { min-width: 0; }
 
-/* Segmentado de DESIGN §7: pulgar blanco sobre pista gris que se desliza a la opción activa. */
+/* Segmentado en cápsula como la app: pulgar redondeado que se desliza sobre pista surface2. */
 .lg .lv-seg {
   position: relative; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
-  height: 44px; margin-top: 16px; padding: 2px; border-radius: 12px; background: var(--surface2);
+  height: 34px; margin-top: 16px; padding: 2px; border-radius: 999px; background: var(--surface2);
 }
 /* Los botones llevan el reset de la maqueta: sin bisel del navegador, sin fondo ni sombra propios. */
-.lg .lv-seg button { position: relative; z-index: 1; appearance: none; border: 0; border-radius: 10px; background: none; box-shadow: none;
-  padding: 0; font-family: inherit; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer; }
-.lg .lv-seg button[aria-pressed="true"] { color: var(--ink); }
+.lg .lv-seg button { position: relative; z-index: 1; appearance: none; border: 0; border-radius: 999px; background: none; box-shadow: none;
+  padding: 0 8px; font-family: inherit; color: var(--ink2); font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.lg .lv-seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
 .lg .lv-pulgar {
   position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n, 3));
-  border-radius: 10px; background: var(--raised); box-shadow: 0 3px 8px rgba(0, 0, 0, .12);
+  border-radius: 999px; background: var(--seg-pulgar); box-shadow: 0 2px 6px rgba(0, 0, 0, .14);
   transition: transform .3s cubic-bezier(.32, .72, 0, 1);
 }
 .lg .lv-seg[data-activo="1"] .lv-pulgar { transform: translateX(100%); }
@@ -55,26 +66,59 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
 .lg .lv-seg[data-activo="4"] .lv-pulgar { transform: translateX(400%); }
 @media (prefers-reduced-motion: reduce) { .lg .lv-pulgar { transition: none; } }
 
-/* Cabecera de la lista: qué mide la columna de píldoras ahora. */
-.lg .lv-lista-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 24px 0 6px; font-size: 13px; line-height: 18px; color: var(--muted); }
-.lg .lv-lista-cab b { font-weight: 600; color: var(--ink2); }
-.lg .lv-lista-cab > span:last-child { width: 74px; text-align: center; }
+/* «Cómo han ido las jornadas» (app, TarjetaJornadas): columnas de puntos por jornada y la marca del S&P. */
+.lg .lv-jornadas { margin-top: 16px; padding: 6px 14px 14px; border-radius: 14px; background: var(--surface); }
+.lg .lv-jornadas-cab { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px;
+  padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 17px; line-height: 22px; font-weight: 700; cursor: pointer; }
+.lg .lv-jornadas-cab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.lg .lv-jornadas-cols { display: flex; gap: 2px; margin-top: 8px; }
+.lg .lv-jornada-col { flex: 1; min-width: 0; min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  gap: 5px; padding: 6px 0 5px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; cursor: pointer;
+  appearance: none; box-shadow: none; }
+.lg .lv-jornadas-cab { appearance: none; box-shadow: none; }
+.lg .lv-jornada-col:disabled { cursor: default; }
+.lg .lv-jornada-col.elegida { background: var(--surface2); color: var(--ink); }
+.lg .lv-jornada-col .lv-col-puntos { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.lg .lv-jornada-col .lv-col-puntos i { display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--punto-gris); }
+.lg .lv-jornada-col .lv-col-puntos i.gana { background: var(--accent); }
+.lg .lv-jornada-col .marca { width: 16px; height: 3px; border-radius: 2px; background: var(--line2); }
+.lg .lv-jornada-col .marca.bien { background: var(--good); }
+.lg .lv-jornada-col .marca.mal { background: var(--bad); }
+.lg .lv-jornada-col .num { font-size: 13px; line-height: 16px; font-weight: 500; }
+.lg .lv-jornada-col.elegida .num { font-weight: 700; }
+.lg .lv-jornadas-resumen { margin: 12px 0 0; font-size: 17px; line-height: 22px; font-weight: 700; color: var(--ink); }
+.lg .lv-jornadas-ganan { margin: 2px 0 0; font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .lv-jornadas-leyenda { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0 0; font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .lv-jornadas-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.lg .lv-jornadas-leyenda .punto { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.lg .lv-jornadas-leyenda .raya { width: 14px; height: 3px; border-radius: 2px; background: var(--muted); }
 
-/* Filas sin cajas, con separador que arranca tras el escudo; la de la estrategia propia va enmarcada. */
-/* El margen de página ya da 16 px: la lista lo cancela para ir a sangre, como en la maqueta. */
+/* Cabecera de la lista: qué mide la columna de píldoras ahora; tocarla cambia el dato. */
+.lg .lv-lista-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 16px 0 4px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .lv-lista-cab b { font-weight: 600; color: var(--ink2); }
+.lg .lv-lista-cab .lv-cab-ciclo {
+  flex: none; min-height: 32px; padding: 0 0 0 8px; border: 0; background: none; appearance: none;
+  font: inherit; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--accent); cursor: pointer;
+}
+.lg .lv-lista-cab .lv-cab-ciclo b { font-weight: 600; color: inherit; }
+.lg .lv-lista-cab .lv-cab-ciclo:active { opacity: .6; }
+.lg .lv-lista-cab > span:last-child:not(:first-child) { width: 74px; text-align: center; }
+
+/* Filas sin cajas, con separador ancho como FilaLiga en la app; la estrategia propia va tintada. */
 .lg .lv-lista { list-style: none; margin: 0 calc(-1 * var(--page-gutter)); padding: 0; }
 .lg .lv-fila {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 74px; align-items: center; gap: 10px;
-  min-height: 64px; padding: 8px 16px;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  min-height: 62px; padding: 8px 16px;
 }
-.lg .lv-fila + .lv-fila::before { content: ""; position: absolute; top: 0; left: 80px; right: 0; height: 1px; background: var(--line); }
+.lg .lv-fila + .lv-fila::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--line); }
 .lg .lv-fila:active { background: var(--surface2); }
 .lg .lv-fila-abre {
-  display: grid; grid-template-columns: 22px 32px minmax(0, 1fr) 52px; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: 20px 34px minmax(0, 1fr) 58px; align-items: center; gap: 12px;
   min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer;
   appearance: none; box-shadow: none; font-family: inherit;
 }
-.lg .lv-pos { text-align: right; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lg .lv-pos { text-align: right; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lg .lv-pos.primero { color: var(--brass); }
 .lg .lv-pos small { display: block; font-size: 12px; line-height: 14px; }
 .lg .lv-pos .lv-sube { color: var(--good); }
 .lg .lv-pos .lv-baja { color: var(--bad); }
@@ -83,21 +127,20 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
 .lg .lv-nombre small { display: block; font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lg .lv-grafica { display: block; width: 58px; height: 28px; overflow: visible; }
 
-/* Píldora: verde si bate al S&P, roja si no; gris en puntos. Tocarla cambia el dato de toda la lista. */
+/* Píldora: verde, roja o neutra según la cifra mostrada; tocarla cambia el dato de toda la lista. */
 .lg .lv-pildora {
-  justify-self: end; min-width: 70px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px;
+  justify-self: end; min-width: 68px; height: 34px; padding: 0 9px; border: 0; border-radius: 9px;
   appearance: none; box-shadow: none; font-family: inherit;
   background: var(--surface2); color: var(--ink); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
-  text-align: center; transition: transform .15s;
+  text-align: center; white-space: nowrap; transition: transform .15s;
 }
 .lg .lv-pildora:active { transform: scale(.97); }
 .lg .lv-pildora.bien { background: var(--pill-good); color: var(--pill-ink); }
 .lg .lv-pildora.mal { background: var(--pill-bad); color: var(--pill-ink); }
 
-/* Tu estrategia: borde petróleo y fondo suave, en su puesto. */
-.lg .lv-fila.tuya { margin: 4px 8px; padding: 8px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-bg); }
+/* Tu estrategia: fondo tintado y esquinas de 14 sin borde, igual que FilaLiga en la app. */
+.lg .lv-fila.tuya { margin: 2px 6px; padding: 8px 10px; border-radius: 14px; background: var(--accent-bg); }
 .lg .lv-fila.tuya::before, .lg .lv-fila.tuya + .lv-fila::before { display: none; }
-.lg .lv-fila.tuya .lv-nombre b { color: var(--accent); }
 
 .lg .lv-hueco { padding: 10px 16px; font-size: 15px; color: var(--muted); text-align: center; }
 .lg .lv-pie { margin: 14px 0 0; font-size: 13px; line-height: 18px; color: var(--muted); text-align: center; }
@@ -110,11 +153,59 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
 .lg .lv-actividad b { font-weight: 600; }
 .lg .lv-actividad time { font-size: 15px; color: var(--muted); white-space: nowrap; }
 
-/* En móvil la cabecera ya trae su propio aire arriba: la página no añade el suyo, como en la maqueta. */
-@media (max-width: 879px) {
+/* En móvil y tablet la cabecera ya trae su propio aire arriba: la página no añade el suyo. */
+@media (max-width: 1023px) {
   .lg main.scroll.lv-pagina { padding-top: 0; }
+  .lg .lv-tabla-cab, .lg .lv-celda { display: none; }
 }
 
-@media (min-width: 880px) {
-  .lg .lv-titulo { margin-top: 8px; font-size: 26px; line-height: normal; }
+@media (min-width: 1024px) {
+  .lg .lv-titulo { margin-top: 4px; font-size: 34px; line-height: 40px; letter-spacing: -.02em; }
+  .lg .lv-sub { margin-top: 4px; font-size: 15px; }
+  /* Dos columnas en escritorio: tabla de ranking a la izquierda y tarjeta de jornadas fija a la derecha. */
+  .lg .lv-escritorio-grid.con-jornadas {
+    display: grid; grid-template-columns: minmax(0, 1fr) 332px; column-gap: 32px; align-items: start; margin-top: 20px;
+  }
+  .lg .lv-escritorio-grid.con-jornadas > .lv-principal { grid-column: 1; grid-row: 1; }
+  .lg .lv-escritorio-grid.con-jornadas > .lv-aside { grid-column: 2; grid-row: 1; position: sticky; top: 24px; }
+  .lg .lv-escritorio-grid.con-jornadas .lv-seg { margin-top: 0; }
+  .lg .lv-escritorio-grid.con-jornadas .lv-jornadas { margin-top: 0; padding: 8px 16px 16px; border-radius: 16px; border: 1px solid var(--line); }
+  .lg .lv-seg { max-width: 360px; }
+  /* El margen de escritorio no es el de móvil: la lista sangra solo su relleno y el texto cuadra con el título. */
+  .lg .lv-lista, .lg .lv-actividad { margin-left: -14px; margin-right: -14px; }
+  /* Tabla de escritorio: puesto, escudo, nombre, gráfica y cifras en columnas alineadas con pastilla vs S&P. */
+  .lg .lv-cab-movil, .lg .lv-tabla .lv-pildora { display: none; }
+  .lg .lv-tabla-cab, .lg .lv-tabla .lv-fila {
+    display: grid; grid-template-columns: minmax(0, 1fr) 112px 100px 84px; align-items: center; column-gap: 16px;
+  }
+  .lg .lv-tabla-cab.sin-pts, .lg .lv-tabla.sin-pts .lv-fila { grid-template-columns: minmax(0, 1fr) 112px 100px; }
+  .lg .lv-tabla-cab {
+    margin: 18px -14px 4px; padding: 0 14px 10px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--muted);
+    text-align: right; border-bottom: 1px solid var(--line);
+  }
+  .lg .lv-tabla-cab .lv-c-nombre { text-align: left; font-weight: 500; }
+  .lg .lv-tabla-cab .lv-c-nombre b { font-weight: 600; color: var(--ink2); }
+  .lg .lv-tabla .lv-fila { min-height: 60px; padding: 8px 14px; border-radius: 12px; transition: background-color 140ms; }
+  .lg .lv-tabla .lv-fila + .lv-fila::before { left: 14px; right: 14px; }
+  .lg .lv-tabla .lv-fila.tuya { margin: 2px 0; padding: 8px 14px; border-radius: 14px; }
+  .lg .lv-tabla .lv-fila-abre { grid-template-columns: 24px 34px minmax(0, 1fr) 64px; gap: 12px; min-width: 0; }
+  .lg .lv-celda { font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); white-space: nowrap; }
+  .lg .lv-c-rent { font-weight: 600; }
+  .lg .lv-c-rent.bien { color: var(--good); }
+  .lg .lv-c-rent.mal { color: var(--bad); }
+  .lg .lv-c-vs {
+    justify-self: end; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 68px; height: 32px; padding: 0 9px; border-radius: 9px;
+    background: var(--surface2); color: var(--ink); font-size: 15px; font-weight: 600;
+  }
+  .lg .lv-c-vs.bien { background: var(--pill-good); color: var(--pill-ink); }
+  .lg .lv-c-vs.mal { background: var(--pill-bad); color: var(--pill-ink); }
+  .lg .lv-c-pts { color: var(--ink2); font-weight: 600; }
+  .lg .lv-pie { text-align: left; }
+}
+@media (min-width: 1280px) {
+  .lg .lv-escritorio-grid.con-jornadas { grid-template-columns: minmax(0, 1fr) 360px; column-gap: 36px; }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .lg .lv-tabla .lv-fila:not(.tuya):hover { background: var(--surface); }
 }

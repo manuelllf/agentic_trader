@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { escudoCasa } from "../_ui/Escudo";
 import type { JornadaDetalle } from "@/lib/liga/api";
-import { fecha, porcentaje } from "@vennett/liga-dominio";
+import { fecha, signo } from "@vennett/liga-dominio";
 import { ListaRanking, type EntradaRanking } from "./ListaRanking";
 
 // «Esta semana» (maqueta v12): las estrategias con cifra, numeradas de mejor a peor, con su gráfica de
@@ -40,20 +40,18 @@ export function VistaJornada({
     onAbrir: () => onAbrir(f.equipo.id),
   }));
   const sp = detalle.jornada.sp_rentabilidad;
+  // Como la app: el S&P en la cabecera de la lista y el estado de las cotizaciones al pie.
+  const pie = detalle.en_vivo
+    ? (detalle.actualizado ? t("app_liga_pie_vivo_hora", { hora: formatTime(detalle.actualizado) }) : t("app_liga_pie_vivo"))
+    : detalle.hasta ? t("app_liga_pie_cierre", { fecha: formatDate(detalle.hasta) }) : null;
   return (
     <>
-      {detalle.provisional && detalle.hasta && (
-        <p className="lv-nota">
-          {detalle.en_vivo ? t("league_cotizaciones_provisionales") : t("league_ultimo_cierre", { date: formatDate(detalle.hasta) })}
-          {detalle.actualizado && t("league_consultado_a", { time: formatTime(detalle.actualizado) })}
-          {t("league_actualiza_y_cierre")}
-        </p>
-      )}
       <ListaRanking
-        cabecera={<>{t("league_este_mes")} · S&amp;P <b className="num">{sp == null ? "-" : porcentaje(Number(sp), 1, locale)}</b></>}
-        modos={["vs", "rent"]}
+        cabecera={sp == null ? t("league_este_mes") : t("app_liga_semana_sp", { sp: signo(Number(sp), 1, locale) })}
+        modos={["rent", "vs"]}
         etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad"), pts: t("league_modo_puntos") }}
         entradas={entradas} />
+      {pie && <p className="lv-pie">{pie}</p>}
     </>
   );
 }

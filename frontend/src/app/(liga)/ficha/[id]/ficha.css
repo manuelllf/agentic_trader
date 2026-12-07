@@ -1,9 +1,10 @@
-/* Ficha de estrategia (maqueta v1, estilo de la app Bolsa): cabeza con la cifra de la semana, un segmentado y
-   las piezas de la Liga (lv-pagina, lv-lista, lv-fila, lv-seg, lv-pildora; ver ../../liga/ranking.css). Acotado a .lg .fi. */
+/* Ficha de estrategia: en móvil y tablet calca PantallaFicha de la app (halo del escudo,
+   cabecera con botón atrás circular y cápsula, filas planas, barras de notas y gráfica sin rejilla).
+   En escritorio reparte resumen y gráfico a la izquierda, y cartera y resultados en tablas a la derecha. */
 
-.lg .fi { min-width: 0; }
+.lg .fi { position: relative; min-width: 0; }
 
-/* Botones y enlaces sin el aspecto del navegador; :where deja la especificidad en cero. */
+/* Botones y enlaces sin aspecto nativo del navegador; :where deja la especificidad en cero. */
 :where(.lg .fi) button,
 :where(.lg .fi) a {
   appearance: none; background: none; border: 0; border-radius: 0; box-shadow: none;
@@ -11,134 +12,253 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Barra: chevron en tinte con el título de donde vienes (Apple, Toolbars); a la derecha, «Editar» o «⋯». */
-.lg .fi .fi-atras { display: inline-flex; align-items: center; gap: 2px; justify-self: start; max-width: 100%; min-height: 44px;
-  margin-left: -8px; padding: 0 4px 0 0; color: var(--accent); font-size: 17px; line-height: 22px; }
-.lg .fi .fi-atras span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lg .fi .fi-atras svg { flex: none; width: 24px; height: 24px; }
-.lg .fi .fi-atras:active, .lg .fi .fi-accion:active, .lg .fi .fi-mas:active, .lg .fi .fi-compartir:active { opacity: .45; }
-.lg .fi .cab-der { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; }
-.lg .fi .fi-compartir { display: grid; place-items: center; width: 40px; height: 44px; color: var(--accent); }
-.lg .fi .fi-accion { display: inline-flex; align-items: center; min-height: 44px; padding-left: 8px; color: var(--accent); font-size: 17px; font-weight: 600; }
-.lg .fi .fi-mas { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; color: var(--accent); }
-.lg .fi .fi-mas svg { width: 24px; height: 24px; }
-.lg .fi .fi-menu-raiz { position: relative; }
-/* El nombre aparece en la barra cuando el grande pasa por debajo. */
-.lg .fi .cab-titulo { opacity: 0; transition: opacity .2s; }
+/* Halo ambiental superior en móvil y tablet con el color del escudo. */
+.lg .fi .fi-halo {
+  position: fixed; top: 0; left: 0; right: 0; height: 300px; pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse 68% 82% at 50% 0%, color-mix(in srgb, var(--fi-halo, var(--accent)) 18%, transparent), transparent 72%);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lg .fi .fi-halo {
+    background: radial-gradient(ellipse 68% 82% at 50% 0%, color-mix(in srgb, var(--fi-halo, var(--accent)) 26%, transparent), transparent 72%);
+  }
+}
+html[data-theme="dark"] .lg .fi .fi-halo {
+  background: radial-gradient(ellipse 68% 82% at 50% 0%, color-mix(in srgb, var(--fi-halo, var(--accent)) 26%, transparent), transparent 72%);
+}
+.lg .fi > :not(.fi-halo, .tabbar) { position: relative; z-index: 1; }
+/* En la app la ficha se abre encima de las pestañas: en móvil y tablet va sin barra, solo con Volver. */
+@media (max-width: 1023px) { .lg .fi .tabbar { display: none; } }
+
+/* Cabecera: botón atrás circular a la izquierda, título al bajar, cápsula de iconos a la derecha. */
+.lg .fi .fi-atras {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; justify-self: start;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  color: var(--ink);
+}
+.lg .fi .fi-atras svg { flex: none; width: 22px; height: 22px; }
+.lg .fi .fi-atras-txt { display: none; }
+.lg .fi .fi-atras:active, .lg .fi .fi-cab-btn:active { opacity: 0.55; }
+
+.lg .fi .fi-capsula { display: inline-flex; align-items: center; gap: 0; }
+.lg .fi .fi-cab-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: 42px; height: 40px; color: var(--ink);
+}
+.lg .fi .fi-cab-btn + .fi-cab-btn::before {
+  content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 1px; background: var(--line);
+}
+.lg .fi .fi-cab-btn:disabled { opacity: 0.4; cursor: default; }
+.lg .fi .fi-cab-etiq { display: none; }
+
+/* El nombre aparece en la barra cuando el grande sale por arriba. */
+.lg .fi .cab-titulo { opacity: 0; transition: opacity 0.2s; }
 html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
 
-/* Menú de «⋯»: el menú anclado de Privadas. */
-.lg .fi .fi-menu {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: min(240px, calc(100vw - 32px));
-  padding: 6px; border: 1px solid var(--line2); border-radius: 12px; background: var(--surface);
-  box-shadow: 0 18px 40px -12px var(--shadow); transform-origin: top right; animation: fi-menu .2s cubic-bezier(.32, .72, 0, 1);
+/* Cabeza: escudo 58, nombre y cifra horizontal frente al S&P. */
+.lg .fi .fi-movil { display: flex; flex-direction: column; gap: 16px; }
+.lg .fi .fi-cabeza-bloque { display: flex; flex-direction: column; gap: 14px; margin-top: 6px; }
+.lg .fi .fi-cabeza { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 14px; }
+.lg .fi .fi-cabeza-txt { min-width: 0; }
+.lg .fi .fi-cabeza h1 {
+  margin: 0; font-size: 28px; line-height: 33px; font-weight: 700; letter-spacing: -0.02em;
+  color: var(--ink); overflow-wrap: anywhere;
 }
-@keyframes fi-menu { from { opacity: 0; transform: scale(.96); } }
-.lg .fi .fi-menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px;
-  border-radius: 8px; color: var(--ink); font-size: 15px; font-weight: 600; text-align: left; }
-.lg .fi .fi-menu button:active { background: var(--surface2); }
-.lg .fi .fi-menu button svg { flex: none; color: var(--muted); }
+.lg .fi .fi-autor { margin-top: 2px; font-size: 14px; line-height: 18px; color: var(--muted); }
 
-/* Cabeza: escudo y nombre; debajo, la cifra de la semana. */
-.lg .fi .fi-cabeza { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 14px; margin-top: 8px; }
-.lg .fi .fi-cabeza h1 { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); overflow-wrap: anywhere; }
-.lg .fi .fi-cabeza p { margin-top: 2px; font-size: 15px; line-height: 20px; color: var(--muted); }
-.lg .fi .fi-cifra { margin-top: 20px; }
-.lg .fi .fi-cifra small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
-.lg .fi .fi-cifra b { display: block; margin-top: 2px; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -.02em;
-  font-variant-numeric: tabular-nums; color: var(--ink); }
-.lg .fi .fi-cifra p { margin-top: 2px; font-size: 15px; line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lg .fi .fi-cifra { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-top: -2px; }
+.lg .fi .fi-cifra b {
+  font-size: 48px; line-height: 50px; font-weight: 700; letter-spacing: -0.035em; color: var(--ink);
+}
+.lg .fi .fi-cifra.compacta b { font-size: 44px; line-height: 46px; letter-spacing: -0.03em; }
+.lg .fi .fi-cifra-meta { display: flex; flex-direction: column; gap: 1px; padding-bottom: 5px; }
+.lg .fi .fi-cifra-sub { font-size: 15px; line-height: 19px; color: var(--muted); }
+.lg .fi .fi-cifra-dif { font-size: 15px; line-height: 19px; font-weight: 600; }
+.lg .fi .fi-frase { font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink2); }
+
 .lg .fi .bien-t { color: var(--good); font-weight: 600; }
 .lg .fi .mal-t { color: var(--bad); font-weight: 600; }
 .lg .fi .igual-t { color: var(--ink2); font-weight: 600; }
-.lg .fi .lv-seg { margin-top: 20px; }
-.lg .fi .lv-seg button { text-align: center; }
+.lg .fi .muted-t { color: var(--muted); }
 
-/* Grupos de celdas (Crear y Privadas): fondo surface, radio 10, separador desde el texto. */
-.lg .fi .fi-grupo { margin: 0; padding: 0; list-style: none; border-radius: 10px; background: var(--surface); overflow: hidden; }
-.lg .fi .fi-celda { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
-  min-height: 50px; padding: 10px 16px; font-size: 17px; line-height: 22px; color: var(--ink); }
-.lg .fi .fi-grupo > li { position: relative; }
-.lg .fi .fi-grupo > li + li::before, .lg .fi .fi-grupo > .fi-celda + .fi-celda::before {
-  content: ""; position: absolute; z-index: 1; top: 0; left: 16px; right: 0; height: 1px; background: var(--line); }
-.lg .fi .fi-celda .valor { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lg .fi .fi-celda.apilada { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
-.lg .fi .fi-celda.apilada .valor { white-space: normal; font-size: 15px; line-height: 20px; }
-.lg .fi .fi-celda .t small { display: block; margin-top: 1px; font-size: 15px; line-height: 20px; color: var(--muted); }
-.lg .fi .fi-celda.texto { display: block; font-size: 17px; line-height: 24px; color: var(--ink2); }
-.lg .fi button.fi-celda { width: 100%; text-align: left; }
-.lg .fi button.fi-celda:active { background: var(--surface2); }
-.lg .fi .fi-celda .chev { width: 8px; height: 14px; color: var(--muted); opacity: .6; }
-.lg .fi .fi-celda.enlace { color: var(--accent); }
-.lg .fi .fi-cab-grupo { margin: 28px 16px 6px; font-size: 13px; line-height: 18px; color: var(--muted); }
-.lg .fi .fi-pie-grupo { margin: 8px 16px 0; font-size: 13px; line-height: 18px; color: var(--muted); }
-.lg .hoja-liga .fi-grupo { background: var(--surface2); }
-.lg .hoja-liga .fi-grupo > li + li::before, .lg .hoja-liga .fi-grupo > .fi-celda + .fi-celda::before { background: var(--line2); }
+/* Segmentado como el nativo de iOS de la app: el de `lv-seg`, con su pulgar gris. */
+.lg .fi .fi-seg-app { margin-top: 2px; }
+.lg .fi .fi-seg-app button { text-align: center; }
 
-/* Cartera: la fila de la Liga con el ticker, su peso y precio, y la píldora del dato elegido. */
-.lg .fi .fi-emp .lv-fila-abre { grid-template-columns: minmax(0, 1fr); }
-.lg .fi .fi-emp + .fi-emp::before { left: 16px; }
-.lg .fi .lv-nombre small.nuevo { color: var(--accent); font-weight: 600; }
+/* Tipografía y filas planas sin cajas de ajustes. */
+.lg .fi .fi-h2 { font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); }
+.lg .fi .fi-h3 { font-size: 18px; line-height: 23px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); }
+.lg .fi .fi-mini { font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .fi .fi-pie { margin: 0; font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .fi .fi-sub-vacio { font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .fi .fi-lista-plana { list-style: none; margin: 0; padding: 0; }
+.lg .fi .sep { border-top: 1px solid var(--line); }
 
-/* Notas de la empresa (0 a 9): nueve marcas, petróleo hasta la nota. */
-.lg .fi .fi-nota { row-gap: 6px; }
-.lg .fi .fi-nota .barra { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--surface2); overflow: hidden; }
-.lg .fi .fi-nota .barra i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
-.lg .fi .fi-nota .valor b { color: var(--ink); font-weight: 600; }
+/* Cabecera de lista con ciclo de dato en acento. */
+.lg .fi .fi-lista-cab,
+.lg .fi .fi-sec-cab {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 32px; padding-bottom: 4px;
+}
+.lg .fi .fi-lista-cab { font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .fi .fi-cab-ciclo {
+  flex: none; min-height: 36px; padding-left: 8px; font-size: 15px; font-weight: 600; color: var(--accent);
+}
+.lg .fi .fi-cab-ciclo:active { opacity: 0.6; }
+.lg .fi .fi-cab-fijo { font-size: 15px; font-weight: 600; color: var(--ink2); }
 
-/* Qué pesa al elegir: nombre, porcentaje y una barra fina (Crear, paso Criterios). */
-.lg .fi .fi-peso { row-gap: 6px; }
-.lg .fi .fi-peso .barra { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--surface2); overflow: hidden; }
-.lg .fi .fi-peso .barra i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+/* Cartera y filas de empresa o jornada. */
+.lg .fi .fi-cartera,
+.lg .fi .fi-metodo,
+.lg .fi .fi-resultados,
+.lg .fi .fi-jornadas-bloque { display: flex; flex-direction: column; gap: 16px; }
 
-/* Pasos de la casa: es una secuencia real, por eso van numerados. */
-.lg .fi .fi-paso { grid-template-columns: 22px minmax(0, 1fr); gap: 2px 8px; align-items: start; }
-.lg .fi .fi-paso > span:first-child { color: var(--muted); font-variant-numeric: tabular-nums; }
-.lg .fi .fi-paso small { grid-column: 2; font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .fi .fi-emp-fila {
+  display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 8px 0;
+}
+.lg .fi .fi-emp-abre,
+.lg .fi .fi-emp-izq {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px;
+}
+.lg .fi .fi-emp-abre:active { opacity: 0.7; }
+.lg .fi .fi-emp-abre b,
+.lg .fi .fi-emp-izq b {
+  font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg .fi .fi-emp-abre small,
+.lg .fi .fi-emp-izq small {
+  font-size: 15px; line-height: 20px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg .fi .fi-emp-abre small.nuevo,
+.lg .fi .fi-emp-izq small.nuevo { color: var(--accent); font-weight: 600; }
 
-/* Gráfica: estrategia en tinta, S&P discontinuo, cursor al arrastrar (DESIGN §9). */
-.lg .fi .fi-graf-cab { margin-top: 20px; min-height: 42px; }
-.lg .fi .fi-graf-cab small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
-.lg .fi .fi-graf-cab p { font-size: 15px; line-height: 20px; color: var(--ink2); font-variant-numeric: tabular-nums; }
-.lg .fi .fi-graf-cab p b { color: var(--ink); font-weight: 600; }
-.lg .fi .fi-graf { position: relative; margin: 8px 0 0; touch-action: pan-y; }
-.lg .fi .fi-graf svg { display: block; width: 100%; height: 200px; overflow: visible; font-family: inherit; }
-.lg .fi .fi-seg-peq { height: 32px; margin-top: 12px; border-radius: 9px; }
-.lg .fi .fi-seg-peq button { font-size: 13px; }
-.lg .fi .fi-seg-peq .lv-pulgar { border-radius: 7px; }
+/* Fila plana de enlace con chevron (cambiar cartera, método histórico, ver clasificación). */
+.lg .fi .fi-fila-enlace {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 56px; padding: 10px 0; font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink);
+}
+.lg .fi .fi-fila-enlace.acento { color: var(--accent); }
+.lg .fi .fi-fila-enlace:active { opacity: 0.65; }
+.lg .fi .fi-fila-enlace .chev { width: 8px; height: 14px; color: var(--muted); opacity: 0.65; flex: none; }
 
-/* Datos clave en dos columnas, como debajo de la gráfica de Bolsa. */
-.lg .fi .fi-datos { display: grid; grid-template-columns: 1fr 1fr; margin-top: 20px; border-radius: 10px; background: var(--surface); }
-.lg .fi .fi-datos > div { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-height: 44px; padding: 11px 16px; }
-.lg .fi .fi-datos > div:nth-child(n+3)::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--line); }
-.lg .fi .fi-datos > div:nth-child(odd) { padding-right: 12px; }
-.lg .fi .fi-datos > div:nth-child(even) { padding-left: 12px; }
-.lg .fi .fi-datos span { font-size: 15px; line-height: 20px; color: var(--muted); }
-.lg .fi .fi-datos b { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lg .fi .fi-cambios { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 
-/* Estado vacío dentro de una pestaña o de toda la ficha. */
-.lg .fi .fi-vacio { display: flex; flex-direction: column; align-items: center; padding: 48px 16px 8px; text-align: center; }
-.lg .fi .fi-vacio svg { width: 48px; height: 48px; color: var(--muted); }
-.lg .fi .fi-vacio h2 { margin-top: 16px; font-size: 20px; line-height: 25px; font-weight: 600; color: var(--ink); }
-.lg .fi .fi-vacio p { margin-top: 6px; max-width: 32ch; font-size: 15px; line-height: 20px; color: var(--muted); }
-.lg .fi .fi-boton { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; margin-top: 24px;
-  border-radius: 14px; background: var(--accent); color: #fff; font-size: 17px; font-weight: 600; text-align: center; transition: transform .15s; }
-.lg .fi .fi-boton.tintado { background: var(--accent-bg); color: var(--accent); }
-.lg .fi .fi-boton:active { transform: scale(.98); }
-.lg .fi .fi-boton:disabled { opacity: .4; }
+/* Filas planas etiqueta / valor (reglas, cartera de metodología, datos de empresa). */
+.lg .fi .fi-sec { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.lg .fi .fi-plana {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 48px; padding: 10px 0;
+}
+.lg .fi .fi-plana.apilada { flex-direction: column; align-items: flex-start; gap: 2px; }
+.lg .fi .fi-plana-titulo { font-size: 17px; line-height: 22px; color: var(--ink); flex: 1; min-width: 0; }
+.lg .fi .fi-plana-valor { font-size: 16px; line-height: 21px; color: var(--muted); text-align: right; flex-shrink: 1; }
+.lg .fi .fi-plana-etiq { font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .fi .fi-plana-val { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--ink); text-align: right; }
 
-/* Esqueleto con la forma de la ficha; el contenido llega entero y se funde. */
+/* Manifiesto de Metodología (TextoEstrategia) y pasos de la casa. */
+.lg .fi .fi-manifiesto { margin-top: 4px; }
+.lg .fi .tx-manif .tx-reglas { font-size: 20px; line-height: 28px; font-weight: 500; color: var(--ink2); }
+.lg .fi .tx-manif .tx-reglas b { color: var(--ink); font-weight: 700; }
+.lg .fi .tx-manif .tx-cartera { margin-top: 12px; font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink2); }
+.lg .fi .tx-manif .tx-cartera b { color: var(--ink); font-weight: 600; }
+
+.lg .fi .fi-frase-casa { font-size: 19px; line-height: 26px; font-weight: 500; color: var(--ink2); }
+.lg .fi .fi-pasos { list-style: none; margin: 0; padding: 0; }
+.lg .fi .fi-paso-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; }
+.lg .fi .fi-paso-num { width: 22px; text-align: right; font-size: 20px; line-height: 24px; font-weight: 700; color: var(--accent); flex: none; }
+.lg .fi .fi-paso-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.lg .fi .fi-paso-txt b { font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink); }
+.lg .fi .fi-paso-txt p { font-size: 15px; line-height: 20px; color: var(--muted); }
+
+/* Barras horizontales de Qué pesa más y Sus notas (como en la app). */
+.lg .fi .fi-barras { display: flex; flex-direction: column; gap: 9px; margin-top: 4px; }
+.lg .fi .fi-barra-fila { display: flex; align-items: center; gap: 12px; }
+.lg .fi .fi-barra-num { width: 58px; text-align: right; font-size: 17px; line-height: 22px; font-weight: 700; color: var(--ink); flex: none; }
+.lg .fi .fi-barra-num.corto { width: 42px; }
+.lg .fi .fi-barra-pista {
+  position: relative; flex: 1; min-width: 0; display: flex; align-items: center;
+  min-height: 34px; border-radius: 7px; overflow: hidden;
+}
+.lg .fi .fi-barra-relleno {
+  position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: var(--surface2);
+}
+.lg .fi .fi-barra-txt {
+  position: relative; z-index: 1; padding: 7px 10px; font-size: 15px; line-height: 20px; color: var(--ink2);
+}
+
+/* Gráfica limpia de Resultados y selector de periodo en pastillas. */
+.lg .fi .fi-serie-bloque { display: flex; flex-direction: column; gap: 14px; }
+.lg .fi .fi-graf-bloque { display: flex; flex-direction: column; gap: 8px; }
+.lg .fi .fi-graf-cab { display: flex; flex-direction: column; gap: 2px; min-height: 22px; }
+.lg .fi .fi-graf-cab small { font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .fi .fi-graf-cab p { font-size: 15px; line-height: 20px; color: var(--ink2); }
+.lg .fi .fi-graf-cab p b { color: var(--ink); font-weight: 700; }
+.lg .fi .fi-graf { position: relative; margin: 4px 0; touch-action: pan-y; }
+.lg .fi .fi-graf svg { display: block; width: 100%; height: 196px; overflow: visible; }
+.lg .fi .fi-periodos { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.lg .fi .fi-periodo-btn {
+  min-width: 52px; min-height: 36px; padding: 0 12px; border-radius: 18px;
+  font-size: 14px; font-weight: 600; color: var(--muted); text-align: center;
+}
+.lg .fi .fi-periodo-btn.activo { background: var(--surface2); color: var(--ink); }
+
+/* 8 métricas en cuadrícula plana de 2 columnas con divisores horizontales finos. */
+.lg .fi .fi-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; margin-top: 4px; }
+.lg .fi .fi-metrica {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 11px 0;
+}
+.lg .fi .fi-metrica:nth-child(n+3) { border-top: 1px solid var(--line); }
+.lg .fi .fi-metrica span { font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .fi .fi-metrica b { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--ink); }
+
+/* Estados privados o vacíos: sin icono decorativo, alineados a la izquierda. */
+.lg .fi .fi-privado { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+.lg .fi .fi-privado p { font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink2); max-width: 46ch; }
+.lg .fi .fi-error-bloque { padding-top: 32px; gap: 12px; }
+
+/* Botón píldora de la app (altura 50, radio 25). */
+.lg .fi .fi-boton {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; padding: 0 22px;
+  border-radius: 25px; background: var(--btn, var(--accent)); color: var(--btn-ink, #fff);
+  font-size: 17px; font-weight: 600; text-align: center; transition: transform 0.15s, opacity 0.15s;
+}
+.lg .fi .fi-boton.neu { background: var(--surface2); color: var(--ink); }
+.lg .fi .fi-boton:active { transform: scale(0.98); opacity: 0.85; }
+.lg .fi .fi-boton:disabled { opacity: 0.4; }
+
+/* Esqueleto y avisos. */
 .lg .fi .fi-esq { display: block; border-radius: 6px; background: var(--surface2); }
-.lg .fi .fi-llega { animation: fi-funde .2s ease-out; }
+.lg .fi .fi-esq-lista { margin-top: 16px; }
+.lg .fi .fi-llega { animation: fi-funde 0.2s ease-out; }
 @keyframes fi-funde { from { opacity: 0; } }
-.lg .fi .lv-pie { margin-top: 24px; }
-.lg .fi .fi-aviso { margin-top: 16px; font-size: 15px; line-height: 20px; color: var(--bad); text-align: center; }
+.lg .fi .fi-aviso { margin-top: 12px; font-size: 15px; line-height: 20px; color: var(--accent); text-align: center; }
+.lg .fi .fi-aviso.error { color: var(--bad); }
 
-/* Hoja de empresa: misma letra y grupos, con la cifra centrada arriba. */
-.lg .hoja-liga .fi-hoja-pad { padding: 4px 16px 24px; }
-.lg .hoja-liga .fi-cifra { margin-top: 4px; text-align: center; }
+/* Hojas: empresa, método histórico, motivos de reporte y tarjeta compartir. */
+.lg .hoja-liga .fi-hoja-pad { display: flex; flex-direction: column; gap: 16px; padding: 8px 16px 24px; }
+.lg .hoja-liga .fi-emp-hero { display: flex; flex-direction: column; gap: 10px; }
+.lg .hoja-liga .fi-emp-impacto { font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink2); }
+.lg .hoja-liga .fi-emp-impacto b { color: var(--ink); font-weight: 700; }
+.lg .hoja-liga .fi-emp-tabla { display: flex; flex-direction: column; }
+.lg .hoja-liga .fi-emp-sec { display: flex; flex-direction: column; gap: 8px; }
+.lg .hoja-liga .fi-regla-est { font-size: 15px; line-height: 20px; font-weight: 600; flex: none; }
+.lg .hoja-liga .fi-enlace-plano {
+  display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--accent);
+}
+.lg .hoja-liga .fi-hist-texto { font-size: 15px; line-height: 21px; color: var(--ink2); }
 
-/* Tarjeta compartible de resultado (fiel al mockup: petróleo #052522 y papel #F5F6F4, cero ruido). */
+.lg .fi .fi-hoja-lista { display: flex; flex-direction: column; padding: 4px 16px 8px; }
+.lg .fi .fi-hoja-opcion {
+  display: flex; align-items: center; width: 100%; min-height: 52px; padding: 10px 4px;
+  border-top: 1px solid var(--line); font-size: 17px; font-weight: 500; color: var(--ink); text-align: left;
+}
+.lg .fi .fi-hoja-opcion:first-child { border-top: 0; }
+.lg .fi .fi-hoja-opcion:active { opacity: 0.6; }
+
+/* Tarjeta compartible de resultado (petróleo #052522 y papel #F5F6F4). */
 .lg .hoja-liga .fi-compartir-hoja { display: flex; flex-direction: column; gap: 14px; }
 .lg .hoja-liga .fi-tarj {
   border-radius: 14px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between;
@@ -147,35 +267,30 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
 .lg .hoja-liga .fi-tarj.sin-graf { min-height: 292px; }
 .lg .hoja-liga .fi-tarj.petrol { background: #052522; color: #FFFFFF; }
 .lg .hoja-liga .fi-tarj.paper { background: #F5F6F4; color: #000000; border: 1px solid #DFDFDA; }
-
 .lg .hoja-liga .fi-tarj-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lg .hoja-liga .fi-tarj-marca { width: 82px; height: 17px; display: block; flex: none; }
 .lg .hoja-liga .fi-tarj-marca svg { width: 100%; height: 100%; display: block; }
-.lg .hoja-liga .fi-tarj-periodo { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; text-align: right; }
+.lg .hoja-liga .fi-tarj-periodo { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-periodo { color: rgba(255, 255, 255, 0.56); }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-periodo { color: #6E6E73; }
-
 .lg .hoja-liga .fi-tarj-cab { display: flex; flex-direction: column; gap: 6px; }
-.lg .hoja-liga .fi-tarj-nombre { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.lg .hoja-liga .fi-tarj-nombre { margin: 0; font-size: 15px; font-weight: 600; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-nombre { color: rgba(255, 255, 255, 0.85); }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-nombre { color: #3C3C43; }
-
 .lg .hoja-liga .fi-tarj-hero { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 2px; }
 .lg .hoja-liga .fi-tarj-num { font-size: 44px; line-height: 1; font-weight: 700; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-num { color: #8FE3D6; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-num.neg { color: #FFFFFF; }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-num { color: #0B6E68; }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-num.neg { color: #000000; }
-
 .lg .hoja-liga .fi-tarj-delta { text-align: right; font-variant-numeric: tabular-nums; }
-.lg .hoja-liga .fi-tarj-delta b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.lg .hoja-liga .fi-tarj-delta b { display: block; font-size: 16px; font-weight: 700; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-delta b { color: #FFFFFF; }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-delta b { color: #000000; }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-delta.pos b { color: #0B6E68; }
 .lg .hoja-liga .fi-tarj-delta span { display: block; font-size: 12px; margin-top: 2px; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-delta span { color: rgba(255, 255, 255, 0.56); }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-delta span { color: #6E6E73; }
-
 .lg .hoja-liga .fi-tarj-graf { width: 100%; height: 104px; }
 .lg .hoja-liga .fi-tarj-graf svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-base { stroke: rgba(255, 255, 255, 0.14); }
@@ -186,14 +301,12 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-mia { stroke: #0B6E68; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-punto { fill: #8FE3D6; }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-punto { fill: #0B6E68; }
-
 .lg .hoja-liga .fi-tarj-ley { display: flex; justify-content: space-between; font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 6px; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-ley { color: rgba(255, 255, 255, 0.62); }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-ley { color: #6E6E73; }
 .lg .hoja-liga .fi-tarj-ley .mia { font-weight: 600; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-ley .mia { color: #8FE3D6; }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-ley .mia { color: #0B6E68; }
-
 .lg .hoja-liga .fi-tarj-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding-top: 14px; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-stats { border-top: 1px solid rgba(255, 255, 255, 0.12); }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-stats { border-top: 1px solid #DFDFDA; }
@@ -201,27 +314,120 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-stat small { color: rgba(255, 255, 255, 0.52); }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-stat small { color: #6E6E73; }
 .lg .hoja-liga .fi-tarj-stat b { display: block; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-
 .lg .hoja-liga .fi-tarj-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-pie { border-top: 1px solid rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.56); }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-pie { border-top: 1px solid #DFDFDA; color: #6E6E73; }
-.lg .hoja-liga .fi-tarj-tickers { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg .hoja-liga .fi-tarj-tickers { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lg .hoja-liga .fi-tarj-dom { font-weight: 600; flex: none; }
 .lg .hoja-liga .fi-tarj.petrol .fi-tarj-dom { color: rgba(255, 255, 255, 0.82); }
 .lg .hoja-liga .fi-tarj.paper .fi-tarj-dom { color: #000000; }
-
 .lg .hoja-liga .fi-compartir-controles { display: flex; flex-direction: column; gap: 8px; }
 .lg .hoja-liga .fi-compartir-controles .lv-seg { margin-top: 0; }
-.lg .hoja-liga .fi-compartir-acciones { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
-.lg .hoja-liga .fi-compartir-acciones .fi-boton { margin-top: 0; }
+.lg .hoja-liga .fi-compartir-acciones { display: flex; flex-direction: column; gap: 8px; }
+.lg .hoja-liga .fi-seg-peq { height: 34px; border-radius: 17px; padding: 3px; }
+.lg .hoja-liga .fi-seg-peq button { font-size: 13px; border-radius: 14px; }
+.lg .hoja-liga .fi-seg-peq .lv-pulgar { border-radius: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lg .fi .fi-llega, .lg .fi .fi-menu { animation: none; }
+  .lg .fi .fi-llega { animation: none; }
   .lg .fi .cab-titulo { transition: none; }
 }
 
-/* Escritorio (D6): una columna centrada de 680 px; el main ya centra a sus hijos junto al riel. */
-@media (min-width: 880px) {
-  .lg main.fi > :not(.tabbar) { max-width: 680px; }
-  .lg .fi .cab.centrada { grid-template-columns: 160px minmax(0, 1fr) 160px; }
+/* Escritorio (>= 1024 px): resumen y gráfico a la izquierda; cartera y resultados en tablas a la derecha. */
+@media (min-width: 1024px) {
+  .lg main.fi > :not(.tabbar) { max-width: var(--ancho-app); }
+  .lg .fi .fi-cab {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; margin-bottom: 18px;
+  }
+  .lg .fi .fi-cab .cab-titulo { display: none; }
+  .lg .fi .fi-atras {
+    width: auto; height: 40px; padding: 0 14px 0 10px; border-radius: 20px;
+    background: var(--surface); border: 1px solid var(--line); backdrop-filter: none;
+    font-size: 14px; font-weight: 600; color: var(--ink2);
+  }
+  .lg .fi .fi-atras:hover { background: var(--surface2); color: var(--ink); }
+  .lg .fi .fi-atras-txt { display: inline; }
+
+  .lg .fi .fi-capsula { gap: 8px; }
+  .lg .fi .fi-cab-btn {
+    width: auto; height: 40px; padding: 0 16px; border-radius: 20px;
+    background: var(--surface); border: 1px solid var(--line);
+    font-size: 14px; font-weight: 600; color: var(--ink);
+  }
+  .lg .fi .fi-cab-btn:hover:not(:disabled) { background: var(--surface2); }
+  .lg .fi .fi-cab-btn + .fi-cab-btn::before { display: none; }
+  .lg .fi .fi-cab-etiq { display: inline; }
+  .lg .fi .fi-accion { background: var(--btn, var(--accent)); border-color: transparent; color: var(--btn-ink, #fff); }
+  .lg .fi .fi-accion:hover { opacity: 0.9; background: var(--btn, var(--accent)); }
+
+  .lg .fi .fi-desk {
+    display: grid; grid-template-columns: minmax(360px, 460px) minmax(0, 1fr); gap: 32px; align-items: start;
+  }
+  .lg .fi .fi-desk-izq {
+    position: sticky; top: 24px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line);
+    padding: 24px; overflow: hidden;
+  }
+  .lg .fi .fi-desk-halo {
+    position: absolute; top: 0; left: 0; right: 0; height: 220px; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse 90% 80% at 50% 0%, color-mix(in srgb, var(--fi-halo, var(--accent)) 22%, transparent), transparent 76%);
+  }
+  .lg .fi .fi-desk-izq-contenido { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 20px; }
+  .lg .fi .fi-desk-izq .fi-cabeza-bloque { margin-top: 0; }
+
+  .lg .fi .fi-desk-der { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .lg .fi .fi-seg-desk { max-width: 420px; margin-top: 0; }
+  .lg .fi .fi-desk-pila { display: flex; flex-direction: column; gap: 28px; }
+  .lg .fi .fi-desk-bloque { display: flex; flex-direction: column; gap: 10px; }
+  .lg .fi .fi-desk-sec-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .lg .fi .der { text-align: right; justify-self: end; }
+
+  /* Tabla alineada de Cartera en escritorio. */
+  .lg .fi .fi-tabla-cartera {
+    border-radius: 16px; background: var(--surface); border: 1px solid var(--line); overflow: hidden;
+  }
+  .lg .fi .fi-tc-cab,
+  .lg .fi .fi-tc-fila {
+    display: grid; grid-template-columns: minmax(180px, 1fr) 118px 82px 96px 96px;
+    align-items: center; column-gap: 14px; padding: 0 18px; width: 100%;
+  }
+  .lg .fi .fi-tabla-cartera.sin-extra .fi-tc-cab,
+  .lg .fi .fi-tabla-cartera.sin-extra .fi-tc-fila {
+    grid-template-columns: minmax(180px, 1fr) 118px 82px 96px;
+  }
+  .lg .fi .fi-tc-cab {
+    min-height: 40px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--muted);
+  }
+  .lg .fi .fi-tc-fila {
+    min-height: 60px; border-top: 1px solid var(--line); text-align: left; transition: background 0.12s;
+  }
+  .lg .fi .fi-tc-cab + .fi-tc-fila { border-top: 0; }
+  .lg .fi .fi-tc-fila:hover { background: var(--surface2); }
+  .lg .fi .fi-tc-emp { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .lg .fi .fi-tc-emp b {
+    font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lg .fi .fi-tc-emp small { font-size: 13px; color: var(--muted); }
+  .lg .fi .fi-tc-emp small.nuevo { color: var(--accent); font-weight: 600; }
+  .lg .fi .fi-tc-num { font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+
+  /* Tabla alineada de Jornadas en escritorio. */
+  .lg .fi .fi-tabla-jornadas {
+    border-radius: 16px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; margin-top: 4px;
+  }
+  .lg .fi .fi-tj-cab,
+  .lg .fi .fi-tj-fila {
+    display: grid; grid-template-columns: minmax(140px, 1fr) 108px 96px 96px 76px;
+    align-items: center; column-gap: 14px; padding: 0 18px;
+  }
+  .lg .fi .fi-tj-cab {
+    min-height: 40px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--muted);
+  }
+  .lg .fi .fi-tj-fila { min-height: 54px; border-top: 1px solid var(--line); }
+  .lg .fi .fi-tj-cab + .fi-tj-fila { border-top: 0; }
+  .lg .fi .fi-tj-nom { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .lg .fi .fi-tj-nom b { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .lg .fi .fi-tj-nom small { font-size: 13px; color: var(--muted); }
+  .lg .fi .fi-tj-num { font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+
+  .lg .fi .fi-boton { width: auto; min-width: 220px; align-self: flex-start; padding: 0 28px; }
 }

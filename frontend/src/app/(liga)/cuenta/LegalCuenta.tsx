@@ -1,20 +1,35 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { BarraCuenta, CeldaEnlace, CuerpoCuenta, Grupo } from "./marco";
+import { BarraCuenta, Chevron, CuerpoCuenta } from "./marco";
 
 export function LegalCuenta() {
   const t = useTranslations();
-  return <>
-    <BarraCuenta titulo={t("account_legal")} />
-    <CuerpoCuenta>
-      <Grupo>
-        <CeldaEnlace href="/legal/aviso" texto={t("account_aviso_legal")} />
-        <CeldaEnlace href="/legal/privacidad" texto={t("account_privacidad")} />
-        <CeldaEnlace href="/legal/terminos" texto={t("account_terminos")} />
-        <CeldaEnlace href="/legal/cookies" texto={t("account_cookies")} />
-        <CeldaEnlace href="/legal/bases-premio" texto={t("legal_bases_title")} />
-      </Grupo>
-    </CuerpoCuenta>
-  </>;
+  const entradas = [
+    { href: "/legal/aviso", texto: t("legal_notice_title") },
+    { href: "/legal/terminos", texto: t("legal_terms_short") },
+    { href: "/legal/privacidad", texto: t("legal_privacy_title") },
+    { href: "/quienes-somos", texto: t("about_title") },
+    { href: "/politica-editorial", texto: t("editorial_title") },
+    { href: "/legal/cookies", texto: t("legal_cookies_title") },
+  ];
+
+  return (
+    <>
+      <BarraCuenta titulo={t("account_legal")} />
+      <CuerpoCuenta>
+        <ul className="cu-lista-plana">
+          {entradas.map((item) => (
+            <li key={item.href}>
+              <Link href={item.href} className="cu-fila-plana">
+                <span>{item.texto}</span>
+                <Chevron />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </CuerpoCuenta>
+    </>
+  );
 }

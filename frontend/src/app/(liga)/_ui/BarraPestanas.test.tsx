@@ -77,10 +77,11 @@ describe("BarraPestanas", () => {
     expect(enlaces).toHaveLength(5);
     const cuenta = enlaces.find((enlace) => enlace.includes('href="/cuenta"'));
     expect(cuenta).toContain("Cuenta");
-    expect(cuenta).toContain('class="solo-escritorio"');
+    // Cuenta es la quinta pestaña también en móvil, como en la app.
+    expect(cuenta).not.toContain('class="solo-escritorio"');
     expect(cuenta).toContain('aria-current="page"');
     expect(enlaces.filter((enlace) => enlace.includes('aria-current="page"'))).toHaveLength(1);
-    expect(enlaces.filter((enlace) => !enlace.includes('class="solo-escritorio"'))).toHaveLength(4);
+    expect(enlaces.filter((enlace) => !enlace.includes('class="solo-escritorio"'))).toHaveLength(5);
   });
   it("recupera la barra contraída y conserva sus etiquetas al alternar", () => {
     sesion.estado = "dentro";

@@ -6,10 +6,10 @@ vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => createEle
 vi.mock("next-intl", async (importOriginal) => {
   const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;
   const legal = (await import("@vennett/textos/messages/es/legal.json")).default as Record<string, string>;
-  const es = { ...legal, ...cuenta };
-  return { ...await importOriginal<object>(), useTranslations: () => (key: string) => es[key] ?? key };
+  const editorial = (await import("@vennett/textos/messages/es/editorial.json")).default as Record<string, string>;
+  const es = { ...legal, ...editorial, ...cuenta };
+  return { ...(await importOriginal<object>()), useTranslations: () => (key: string) => es[key] ?? key };
 });
-vi.mock("../_sesion/Sesion", () => ({ Sesion: () => null }));
 vi.mock("../_avisos/Campana", () => ({ Campana: () => null }));
 import { LegalCuenta } from "./LegalCuenta";
 import { desmontarCuenta, montarEnCuenta } from "./pruebas";
@@ -17,12 +17,16 @@ import { desmontarCuenta, montarEnCuenta } from "./pruebas";
 afterEach(desmontarCuenta);
 
 describe("LegalCuenta", () => {
-  it("lista los cinco enlaces legales con su destino", () => {
+  it("lista los enlaces legales y editoriales con su destino igual que la app", () => {
     const { el } = montarEnCuenta(createElement(LegalCuenta));
-    const enlaces = [...el.querySelectorAll("a")].map(a => [a.textContent, a.getAttribute("href")]);
+    const enlaces = [...el.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
     expect(enlaces).toEqual([
-      ["Aviso legal", "/legal/aviso"], ["Privacidad", "/legal/privacidad"], ["Términos", "/legal/terminos"],
-      ["Cookies", "/legal/cookies"], ["Bases del premio anual", "/legal/bases-premio"],
+      ["Aviso legal", "/legal/aviso"],
+      ["Términos", "/legal/terminos"],
+      ["Privacidad", "/legal/privacidad"],
+      ["Quiénes somos", "/quienes-somos"],
+      ["Política editorial", "/politica-editorial"],
+      ["Cookies", "/legal/cookies"],
     ]);
     expect(el.querySelector("h1")?.textContent).toBe("Legal");
   });

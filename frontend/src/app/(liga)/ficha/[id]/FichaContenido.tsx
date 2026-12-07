@@ -1,15 +1,26 @@
 "use client";
 
 // La API proyecta la ficha según permisos; la interfaz nunca reconstruye una receta privada.
-// Estructura de la maqueta v1: barra, cabeza con la semana, un segmentado y tres vistas.
+// En móvil y tablet calca PantallaFicha de la app; en escritorio reparte resumen y gráfico a la izquierda y tablas a la derecha.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useConfirmar } from "@/components/Confirmar";
-import { BarraPestanas } from "../../_ui";
+import { BarraPestanas, escudoCasa } from "../../_ui";
+import { Hoja } from "../../_ui/Hoja";
+import { useMedia } from "../../_ui/useMedia";
 import { SegmentoLiga } from "../../liga/SegmentoLiga";
-import { copiarEstrategia, getCatalogo, getFicha, reportar, type Catalogo, type Ficha } from "@/lib/liga/api";
+import { tinteEscudo } from "../../_crear/cartera";
+import {
+  copiarEstrategia,
+  getCatalogoAmpliado,
+  getFicha,
+  miVentana,
+  reportar,
+  type Catalogo,
+  type Ficha,
+  type Ventana,
+} from "@/lib/liga/api";
 import { invalidar, useCache } from "@/lib/liga/cache";
 import { useSesionRequerida } from "../../_sesion/SesionContext";
 import { getSeguimiento, marcarSeguimientos, type SeguimientoEstrategia } from "@/lib/liga/seguimiento";
@@ -17,81 +28,95 @@ import { CabeceraFicha } from "./CabeceraFicha";
 import { CabezaFicha } from "./CabezaFicha";
 import { CarteraFicha } from "./CarteraFicha";
 import { MetodologiaFicha } from "./MetodologiaFicha";
-import { ResultadosFicha } from "./ResultadosFicha";
+import { BloqueJornadasFicha, BloqueSerieFicha, ResultadosFicha } from "./ResultadosFicha";
 import { HojaCompartir } from "./HojaCompartir";
 import { puedeCompartirFicha } from "./tarjetaDatos";
+import "../../liga/ranking.css";
 import "./ficha.css";
 
-type Vista = "cartera" | "metodo" | "resultados";
+type VistaMovil = "cartera" | "metodo" | "resultados";
+type VistaEscritorio = "resumen" | "metodo";
+
+const MOTIVOS_REPORTE = [
+  "app_ficha_motivo_ofensivo",
+  "app_ficha_motivo_suplantacion",
+  "app_ficha_motivo_spam",
+  "app_ficha_motivo_otro",
+] as const;
 
 /** Esqueleto con la forma de la ficha: cabeza, cifra, segmentado y cuatro filas. */
 function EsqueletoFicha() {
   const t = useTranslations();
   return (
-    <div role="status" aria-label={t("common_cargando")}>
+    <div role="status" aria-label={t("common_cargando")} className="fi-esq-bloque">
       <div className="fi-cabeza">
-        <span className="fi-esq" style={{ width: 56, height: 56, borderRadius: 13 }} />
+        <span className="fi-esq" style={{ width: 58, height: 58, borderRadius: 14 }} />
         <div>
-          <span className="fi-esq" style={{ width: "72%", height: 26 }} />
-          <span className="fi-esq" style={{ width: "40%", height: 15, marginTop: 9 }} />
+          <span className="fi-esq" style={{ width: "68%", height: 28 }} />
+          <span className="fi-esq" style={{ width: "36%", height: 14, marginTop: 8 }} />
         </div>
       </div>
-      <div className="fi-cifra">
-        <span className="fi-esq" style={{ width: 170, height: 13 }} />
-        <span className="fi-esq" style={{ width: 120, height: 34, marginTop: 8 }} />
-        <span className="fi-esq" style={{ width: 230, height: 15, marginTop: 8 }} />
-      </div>
-      <span className="fi-esq" style={{ height: 44, marginTop: 20, borderRadius: 12 }} />
-      <p className="lv-lista-cab"><span className="fi-esq" style={{ width: 160, height: 12 }} /></p>
-      <ul className="lv-lista" aria-hidden="true">
-        {[56, 48, 64, 40].map((ancho) => (
-          <li className="lv-fila fi-emp" key={ancho}>
-            <span className="lv-nombre">
-              <span className="fi-esq" style={{ width: ancho, height: 17 }} />
-              <span className="fi-esq" style={{ width: 120, height: 13, marginTop: 7 }} />
-            </span>
-            <span className="fi-esq" style={{ width: 70, height: 32, borderRadius: 8, justifySelf: "end" }} />
-          </li>
+      <span className="fi-esq" style={{ width: "54%", height: 48, marginTop: 14, borderRadius: 10 }} />
+      <span className="fi-esq" style={{ height: 40, marginTop: 18, borderRadius: 20 }} />
+      <div className="fi-esq-lista" aria-hidden="true">
+        {[56, 48, 64, 42].map((ancho) => (
+          <div className="fi-emp-fila sep" key={ancho}>
+            <div className="fi-emp-izq">
+              <span className="fi-esq" style={{ width: `${ancho}%`, height: 17 }} />
+              <span className="fi-esq" style={{ width: 130, height: 13, marginTop: 7 }} />
+            </div>
+            <span className="fi-esq" style={{ width: 70, height: 34, borderRadius: 9 }} />
+          </div>
         ))}
-      </ul>
+      </div>
     </div>
   );
 }
 
+function leerParamInicial(clave: string): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get(clave);
+}
+
 export function FichaContenido({ id }: { id: string }) {
   const t = useTranslations();
-  const { pedirTexto, dialogo } = useConfirmar();
   const router = useRouter();
+  const escritorio = useMedia("(min-width: 1024px)");
   const { estado } = useSesionRequerida(`/ficha/${id}`);
   const sesionLista = estado !== "cargando";
-  const { datos: catalogo } = useCache<Catalogo | string>("catalogo", getCatalogo);
 
+  const { datos: catalogo } = useCache<Catalogo | string>("catalogo-ampliado", getCatalogoAmpliado, 300_000);
   // La caché por estrategia impide que una respuesta anterior sustituya la ficha actual.
   const { datos: ficha, cargando: cargandoFicha, refrescar: refrescarFicha } = useCache<Ficha | string>(
-    sesionLista && estado === "dentro" ? `ficha:${id}` : null, () => getFicha(id), 120000,
+    sesionLista && estado === "dentro" ? `ficha:${id}` : null,
+    () => getFicha(id),
+    120_000,
   );
-  const { datos: seguimientos } = useCache<SeguimientoEstrategia[] | string>(
-    typeof ficha !== "string" && ficha?.es_dueno ? `seguimiento:${id}` : null, getSeguimiento,
-  );
-  const seguimiento = Array.isArray(seguimientos)
-    ? seguimientos.find((s) => s.estrategia_id === id) : undefined;
+  const lista = typeof ficha === "object" && ficha ? ficha : null;
 
-  // Lo que entró desde tu última revisión se lee antes de marcarla: luego se pinta en petróleo.
+  const { datos: seguimientos } = useCache<SeguimientoEstrategia[] | string>(
+    lista?.es_dueno ? `seguimiento:${id}` : null,
+    getSeguimiento,
+  );
+  const { datos: ventanas } = useCache<Ventana[] | string>(
+    lista?.es_dueno ? "ventana" : null,
+    miVentana,
+  );
+
+  const seguimiento = Array.isArray(seguimientos)
+    ? seguimientos.find((s) => s.estrategia_id === id)
+    : undefined;
+  const ventanaActiva = Array.isArray(ventanas)
+    ? ventanas.find((v) => v.estrategia_id === id)
+    : undefined;
+  const cierreVentana = ventanaActiva?.fase === "cambios" ? ventanaActiva.cierra : null;
+
+  // Lo que entró desde tu última revisión se fija una vez por revisión, durante el render.
   const [nuevas, setNuevas] = useState<string[]>([]);
   const revisada = useRef("");
-  const marcarRevision = useCallback((s: SeguimientoEstrategia) => {
-    void marcarSeguimientos([{
-      estrategia_id: s.estrategia_id,
-      inscripcion_id: s.ultima_inscripcion_id,
-      resultado_inscripcion_id: s.ultimo_resultado_inscripcion_id,
-    }]).then((r) => {
-      // Mías recoge la revisión al volver.
-      if (typeof r !== "string") invalidar("seguimiento");
-    });
-  }, []);
-  // Abrir la ficha ya es revisarla: el aviso «N cambios en cartera» de Mías deja de salir al volver.
-  // Las novedades se fijan una vez por revisión, durante el render (no en el efecto que marca la revisión).
-  const claveRevision = seguimiento ? `${seguimiento.ultima_inscripcion_id}:${seguimiento.ultimo_resultado_inscripcion_id}` : null;
+  const claveRevision = seguimiento
+    ? `${seguimiento.ultima_inscripcion_id}:${seguimiento.ultimo_resultado_inscripcion_id}`
+    : null;
   const [revisionVista, setRevisionVista] = useState<string | null>(null);
   if (seguimiento && claveRevision !== revisionVista) {
     setRevisionVista(claveRevision);
@@ -101,86 +126,215 @@ export function FichaContenido({ id }: { id: string }) {
     if (!seguimiento || !claveRevision) return;
     if (revisada.current === claveRevision) return;
     revisada.current = claveRevision;
-    marcarRevision(seguimiento);
-  }, [seguimiento, claveRevision, marcarRevision]);
+    void marcarSeguimientos([{
+      estrategia_id: seguimiento.estrategia_id,
+      inscripcion_id: seguimiento.ultima_inscripcion_id,
+      resultado_inscripcion_id: seguimiento.ultimo_resultado_inscripcion_id,
+    }]).then((r) => {
+      if (typeof r !== "string") invalidar("seguimiento");
+    });
+  }, [seguimiento, claveRevision]);
 
   const [ocupado, setOcupado] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [vista, setVista] = useState<Vista>("cartera");
-  const [compartirAbierto, setCompartirAbierto] = useState(false);
+  const [aviso, setAviso] = useState<{ texto: string; error: boolean } | null>(null);
+  const [vista, setVista] = useState<VistaMovil>("cartera");
+  const [vistaEscritorio, setVistaEscritorio] = useState<VistaEscritorio>("resumen");
+  const [compartirAbierto, setCompartirAbierto] = useState(() => leerParamInicial("compartir") === "1");
+  const [motivosAbiertos, setMotivosAbiertos] = useState(false);
+  const [empresaInicial] = useState<string | null>(() => leerParamInicial("empresa"));
 
   async function alCopiar() {
     setOcupado(true);
     setAviso(null);
     const r = await copiarEstrategia(id);
     setOcupado(false);
-    if (typeof r === "string") { setAviso(r); return; }
+    if (typeof r === "string") {
+      setAviso({ texto: r, error: true });
+      return;
+    }
     router.push(`/crear/${r.id}`);
   }
 
-  async function alReportar(nombre: string) {
-    const motivo = await pedirTexto({
-      titulo: t("ficha_reportar_titulo", { name: nombre }), texto: t("ficha_reportar_texto"),
-      aceptar: t("common_enviar"), etiqueta: t("strategies_report_reason"),
-    });
-    if (!motivo) return;
+  async function enviarReporte(motivo: string) {
+    setMotivosAbiertos(false);
     setOcupado(true);
-    const r = await reportar("estrategia", id, motivo.trim());
+    const r = await reportar("estrategia", id, motivo);
     setOcupado(false);
-    setAviso(typeof r === "string" ? r : t("strategies_report_thanks"));
+    setAviso(
+      typeof r === "string"
+        ? { texto: r, error: true }
+        : { texto: t("app_ficha_reportada_gracias"), error: false },
+    );
   }
 
-  const lista = typeof ficha === "object" && ficha ? ficha : null;
   const puedeCopiar = !!lista && !lista.es_dueno && !lista.casa && !!lista.receta
     && ["apuntada", "jugando"].includes(lista.estado);
   const puedeCompartir = !!lista && puedeCompartirFicha(lista);
+  const catalogoObj = typeof catalogo === "object" && catalogo ? catalogo : null;
+  const colorHalo = lista
+    ? (lista.casa ? escudoCasa(lista.casa).color1 : tinteEscudo(lista.escudo))
+    : null;
 
   return (
     <main className="scroll lv-pagina fi">
+      {colorHalo && !escritorio && (
+        <div className="fi-halo" style={{ "--fi-halo": colorHalo } as React.CSSProperties} aria-hidden="true" />
+      )}
+
       {lista ? (
-        <CabeceraFicha nombre={lista.nombre} idEstrategia={lista.id} esDueno={lista.es_dueno}
-          puedeCopiar={puedeCopiar} ocupado={ocupado} onCopiar={alCopiar} onReportar={() => alReportar(lista.nombre)}
-          onCompartir={puedeCompartir ? () => setCompartirAbierto(true) : undefined} />
+        <CabeceraFicha
+          nombre={lista.nombre}
+          idEstrategia={lista.id}
+          esDueno={lista.es_dueno}
+          puedeCopiar={puedeCopiar}
+          ocupado={ocupado}
+          onCopiar={alCopiar}
+          onReportar={() => setMotivosAbiertos(true)}
+          onCompartir={puedeCompartir ? () => setCompartirAbierto(true) : undefined}
+        />
       ) : (
-        <CabeceraFicha nombre="" idEstrategia={id} esDueno={false} puedeCopiar={false} ocupado sinAcciones
-          onCopiar={() => undefined} onReportar={() => undefined} />
+        <CabeceraFicha
+          nombre=""
+          idEstrategia={id}
+          esDueno={false}
+          puedeCopiar={false}
+          ocupado
+          sinAcciones
+          onCopiar={() => undefined}
+          onReportar={() => undefined}
+        />
       )}
 
       {cargandoFicha || (!ficha && sesionLista && estado === "dentro") ? (
         <EsqueletoFicha />
       ) : typeof ficha === "string" ? (
-        <div className="fi-vacio" style={{ paddingTop: 96 }} role="alert">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" />
-          </svg>
-          <h2>{t("ficha_error_t")}</h2>
+        <div className="fi-privado fi-error-bloque" role="alert">
+          <h2 className="fi-h2">{t("ficha_error_t")}</h2>
           <p>{ficha || t("ficha_error")}</p>
-          <button type="button" className="fi-boton" onClick={refrescarFicha}>{t("strategies_retry")}</button>
+          <button type="button" className="fi-boton pri" onClick={refrescarFicha}>
+            {t("strategies_retry")}
+          </button>
         </div>
       ) : lista ? (
-        <div className="fi-llega">
-          <CabezaFicha ficha={lista} />
-          <SegmentoLiga etiquetaGrupo={t("strategies_detail_tabs")} valor={vista} onChange={setVista}
-            opciones={[
-              { valor: "cartera", etiqueta: t("strategies_portfolio") },
-              { valor: "metodo", etiqueta: t("strategies_methodology") },
-              { valor: "resultados", etiqueta: t("strategies_results") },
-            ]} />
-          {vista === "cartera" && <CarteraFicha ficha={lista} nuevas={nuevas} />}
-          {vista === "metodo" && (
-            <MetodologiaFicha ficha={lista} catalogo={typeof catalogo === "object" ? catalogo : null}
-              puedeCopiar={puedeCopiar} ocupado={ocupado} onCopiar={alCopiar} />
-          )}
-          {vista === "resultados" && <ResultadosFicha ficha={lista} />}
-          {aviso && <p className="fi-aviso" role="alert">{aviso}</p>}
-        </div>
+        escritorio ? (
+          <div className="fi-llega fi-desk">
+            <aside
+              className="fi-desk-izq"
+              style={colorHalo ? ({ "--fi-halo": colorHalo } as React.CSSProperties) : undefined}
+            >
+              <div className="fi-desk-halo" aria-hidden="true" />
+              <div className="fi-desk-izq-contenido">
+                <CabezaFicha ficha={lista} />
+                <BloqueSerieFicha ficha={lista} />
+              </div>
+            </aside>
+
+            <section className="fi-desk-der">
+              <SegmentoLiga
+                className="fi-seg-app fi-seg-desk"
+                etiquetaGrupo={t("strategies_detail_tabs")}
+                valor={vistaEscritorio}
+                onChange={setVistaEscritorio}
+                opciones={[
+                  { valor: "resumen", etiqueta: t("app_ficha_cartera_y_resultados") },
+                  { valor: "metodo", etiqueta: t("app_ficha_metodologia") },
+                ]}
+              />
+
+              {vistaEscritorio === "resumen" ? (
+                <div className="fi-desk-pila">
+                  <CarteraFicha
+                    ficha={lista}
+                    nuevas={nuevas}
+                    cierreVentana={cierreVentana}
+                    escritorio
+                    tickerInicial={empresaInicial}
+                  />
+                  <BloqueJornadasFicha ficha={lista} escritorio />
+                </div>
+              ) : (
+                <MetodologiaFicha
+                  ficha={lista}
+                  catalogo={catalogoObj}
+                  puedeCopiar={puedeCopiar}
+                  ocupado={ocupado}
+                  onCopiar={alCopiar}
+                />
+              )}
+              {aviso && (
+                <p className={`fi-aviso${aviso.error ? " error" : ""}`} role={aviso.error ? "alert" : "status"}>
+                  {aviso.texto}
+                </p>
+              )}
+            </section>
+          </div>
+        ) : (
+          <div className="fi-llega fi-movil">
+            <CabezaFicha ficha={lista} />
+            <SegmentoLiga
+              className="fi-seg-app"
+              etiquetaGrupo={t("strategies_detail_tabs")}
+              valor={vista}
+              onChange={setVista}
+              opciones={[
+                { valor: "cartera", etiqueta: t("app_ficha_cartera") },
+                { valor: "metodo", etiqueta: t("app_ficha_metodologia") },
+                { valor: "resultados", etiqueta: t("app_ficha_resultados") },
+              ]}
+            />
+            {vista === "cartera" && (
+              <CarteraFicha
+                ficha={lista}
+                nuevas={nuevas}
+                cierreVentana={cierreVentana}
+                tickerInicial={empresaInicial}
+              />
+            )}
+            {vista === "metodo" && (
+              <MetodologiaFicha
+                ficha={lista}
+                catalogo={catalogoObj}
+                puedeCopiar={puedeCopiar}
+                ocupado={ocupado}
+                onCopiar={alCopiar}
+              />
+            )}
+            {vista === "resultados" && <ResultadosFicha ficha={lista} />}
+            {aviso && (
+              <p className={`fi-aviso${aviso.error ? " error" : ""}`} role={aviso.error ? "alert" : "status"}>
+                {aviso.texto}
+              </p>
+            )}
+          </div>
+        )
       ) : null}
 
       <BarraPestanas />
+
       {lista && puedeCompartir && (
         <HojaCompartir ficha={lista} abierta={compartirAbierto} onCerrar={() => setCompartirAbierto(false)} />
       )}
-      {dialogo}
+
+      <Hoja
+        abierta={motivosAbiertos}
+        titulo={t("app_ficha_reportar_pregunta")}
+        accion={t("app_mias_menu_cancelar")}
+        onCerrar={() => setMotivosAbiertos(false)}
+      >
+        <div className="fi-hoja-lista">
+          {MOTIVOS_REPORTE.map((clave) => (
+            <button
+              key={clave}
+              type="button"
+              className="fi-hoja-opcion"
+              disabled={ocupado}
+              onClick={() => void enviarReporte(t(clave))}
+            >
+              {t(clave)}
+            </button>
+          ))}
+        </div>
+      </Hoja>
     </main>
   );
 }

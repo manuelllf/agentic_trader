@@ -16,7 +16,6 @@ export type AccionesFila = {
   alApuntar: () => void;
   alEditar: () => void;
   alCadaMes: (opcion: "revisar" | "mantener") => void;
-  alPremio: () => void;
   alQuitar: () => void;
   alBorrar: () => void;
 };
@@ -41,7 +40,6 @@ export function FilaEstrategia({ estrategia: e, sub, nuevo, pildora, ocupada, ac
   const [abierto, setAbierto] = useState(false);
   const [arriba, setArriba] = useState(false);
   const raiz = useRef<HTMLLIElement>(null);
-  const enJuego = e.estado === "apuntada" || e.estado === "jugando";
 
   useEffect(() => {
     if (!abierto) return;
@@ -96,11 +94,6 @@ export function FilaEstrategia({ estrategia: e, sub, nuevo, pildora, ocupada, ac
                 <Marca />{t(v === "revisar" ? "builder_review_strategy" : "builder_keep_strategy")}
               </button>
             ))}
-          </>}
-          {enJuego && <>
-            <hr />
-            <button type="button" role="menuitemcheckbox" aria-checked={e.opta_premio} disabled={ocupada || e.opta_premio}
-              onClick={elegir(acciones.alPremio)}><Marca />{t("mias_opta_premio")}</button>
           </>}
           {e.estado === "apuntada" && <>
             <hr />

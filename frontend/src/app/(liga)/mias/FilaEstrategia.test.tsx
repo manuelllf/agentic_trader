@@ -31,7 +31,7 @@ afterEach(() => { act(() => root.unmount()); div.remove(); });
 
 function pintar(cambios: Partial<Estrategia> = {}, pildora: Pildora | null = null) {
   const acciones: AccionesFila = { alCiclar: vi.fn(), alApuntar: vi.fn(), alEditar: vi.fn(), alCadaMes: vi.fn(),
-    alPremio: vi.fn(), alQuitar: vi.fn(), alBorrar: vi.fn() };
+    alQuitar: vi.fn(), alBorrar: vi.fn() };
   act(() => root.render(<ul><FilaEstrategia estrategia={{ ...base, ...cambios }} sub="3.º de 48 · 15 pts" nuevo={false}
     pildora={pildora} ocupada={false} acciones={acciones} /></ul>));
   return acciones;
@@ -53,22 +53,9 @@ describe("FilaEstrategia", () => {
   it("una que juega: editar, cada mes y el premio, sin acciones de peligro", () => {
     pintar({ estado: "jugando", cada_dia_1: "mantener" });
     abrirMenu();
-    expect(opciones()).toEqual(["Editar", "Revisarla", "Mantenerla", "Opta al premio"]);
+    expect(opciones()).toEqual(["Editar", "Revisarla", "Mantenerla"]);
     expect(opcion("Mantenerla").getAttribute("aria-checked")).toBe("true");
     expect(div.querySelector(".mi-menu .peligro")).toBeNull();
-  });
-
-  it("elegir el premio llama a la acción, cierra el menú y la que ya opta no se puede volver a elegir", () => {
-    const acciones = pintar({ estado: "apuntada" });
-    abrirMenu();
-    act(() => opcion("Opta al premio").click());
-    expect(acciones.alPremio).toHaveBeenCalledOnce();
-    expect(div.querySelector(".mi-menu")).toBeNull();
-
-    pintar({ estado: "apuntada", opta_premio: true });
-    abrirMenu();
-    expect(opcion("Opta al premio").disabled).toBe(true);
-    expect(opcion("Opta al premio").getAttribute("aria-checked")).toBe("true");
   });
 
   it("una apuntada se puede quitar de la jornada, en rojo", () => {

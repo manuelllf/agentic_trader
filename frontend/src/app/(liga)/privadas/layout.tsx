@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { metadataSinIndexar } from "@/lib/sitio";
+import { MarcoPrivadas } from "./MarcoPrivadas";
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -7,5 +8,5 @@ export async function generateMetadata() {
 }
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return <MarcoPrivadas>{children}</MarcoPrivadas>;
 }

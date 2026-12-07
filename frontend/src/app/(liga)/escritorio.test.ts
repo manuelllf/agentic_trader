@@ -18,3 +18,11 @@ it("conserva toda la gesti?n privada: copiar, cambiar código, expulsar y salir"
   }
   expect(pagina).toContain("ListaRanking");
 });
+
+it("usa el corte de escritorio en 1024 px en la base, Liga, Ficha y páginas públicas", () => {
+  for (const hoja of ["./liga.css", "./_ui/acceso-v3.css", "./_ui/paginas.css", "./liga/ranking.css", "./ficha/[id]/ficha.css"]) {
+    const css = leer(hoja);
+    expect(css).not.toMatch(/880px|879px/);
+    expect(css).toContain("min-width: 1024px");
+  }
+});

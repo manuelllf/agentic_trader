@@ -159,7 +159,23 @@ export type ParametroRegla = {
   valores?: number[];
 };
 
-export type ReglaCatalogo = { clave: string; titulo: string; grupo?: string; ofrecida?: boolean; parametros: ParametroRegla[] };
+export type EmpresaCatalogo = { ticker: string; nombre: string; disponible: boolean };
+
+export type ReglaCatalogo = {
+  clave: string;
+  titulo: string;
+  grupo?: string;
+  ofrecida?: boolean;
+  frase?: string;
+  frase_parcial?: string;
+  ayuda?: string;
+  forma?: "numero" | "fija" | "tamano" | "sectores" | "empresas" | "lista";
+  unidad?: string;
+  tope?: boolean;
+  suma?: boolean;
+  empresas?: EmpresaCatalogo[];
+  parametros: ParametroRegla[];
+};
 
 export type EstiloCatalogo = {
   clave: string; reglas: ReglaElegida[]; pesos: Record<string, number>;
@@ -216,6 +232,7 @@ export type RecetaEntrada = {
 export type EmpresaElegida = {
   ticker: string;
   nombre: string | null;
+  corto?: string | null;
   sector: string | null;
   peso: number;
   porque: string;
@@ -224,6 +241,8 @@ export type EmpresaElegida = {
   /** Las cuatro notas de 0 a 100 que forman `nota` (negocio, precio, deuda y pronto). */
   notas?: Record<string, number> | null;
 };
+
+export type EmpresaMuro = { ticker: string; nombre: string; estado: "entra" | "cumple" | "no" };
 
 export type Prueba = {
   id: string;
@@ -275,15 +294,16 @@ export type PreviewSeleccion = {
   saltadas_por_sector: number | null;
   caja_pct: number | null;
   elegidas: EmpresaElegida[];
+  conocidas?: EmpresaMuro[];
 };
 
 export type PorQue = { ticker: string; motivo: string };
-export type EmpresaBusqueda = { ticker: string; nombre: string | null; sector: string | null };
+export type EmpresaBusqueda = { ticker: string; nombre: string | null; corto?: string | null; sector: string | null };
 
 export type JornadaFicha = { numero: number; jornada_total: number; rentabilidad: number | null; puntos: number | null; sp500: number | null };
 // Omega: sus cinco huecos pesan igual y llevan precio y rentabilidad desde la entrada.
 export type Posicion = {
-  ticker: string; peso: number | null; entrada_dia?: string | null;
+  ticker: string; nombre?: string | null; peso: number | null; entrada_dia?: string | null;
   numero?: number | null; entrada_precio?: number | null; salida_dia?: string | null;
   salida_precio?: number | null; precio?: number | null; retorno?: number | null;
 };
@@ -384,7 +404,7 @@ export async function llamar<T>(
   }
   if (res.status === 204) return undefined as T;
   if (ruta === "/liga/yo" && res.status === 404) return null as T;
-  if (ruta === "/liga/catalogo/mercado" && [404, 409].includes(res.status)) return null as T;
+  if (ruta.startsWith("/liga/catalogo/mercado") && [404, 409].includes(res.status)) return null as T;
   const cuerpo = await res.json();
   if (res.ok) return cuerpo as T;
   const detalle = (cuerpo as { detail?: unknown } | null)?.detail;
@@ -406,10 +426,23 @@ export async function getCatalogo(): Promise<Catalogo | string> {
   return llamar<Catalogo>("/liga/catalogo", {}, false);
 }
 
+/** Catálogo ampliado con frases, listas cerradas y reglas de la BD (Mías y Crear). */
+export async function getCatalogoAmpliado(): Promise<Catalogo | string> {
+  return llamar<Catalogo>("/liga/catalogo?ampliado=true", {}, false);
+}
+
 export function getMercado(): Promise<Mercado | null | string> {
   return obtener("mercado", async () => {
     // La ruta exige jugador: sin la sesión devuelve 401 y el constructor se queda sin recuentos.
     const resultado = await llamar<Mercado | null>("/liga/catalogo/mercado");
+    if (typeof resultado === "string") throw new Error(resultado);
+    return resultado;
+  }).catch((error: Error) => error.message);
+}
+
+export function getMercadoAmpliado(): Promise<Mercado | null | string> {
+  return obtener("mercado-ampliado", async () => {
+    const resultado = await llamar<Mercado | null>("/liga/catalogo/mercado?ampliado=true");
     if (typeof resultado === "string") throw new Error(resultado);
     return resultado;
   }).catch((error: Error) => error.message);
@@ -468,11 +501,6 @@ export async function apuntar(id: string): Promise<Estrategia | string> {
   return llamar<Estrategia>(`/liga/estrategias/${id}/apuntar`, { method: "POST" });
 }
 
-/** La estrategia que compite por el premio; cuenta desde la próxima jornada que se forme. */
-export async function optarAlPremio(id: string): Promise<Estrategia[] | string> {
-  return llamar<Estrategia[]>(`/liga/estrategias/${id}/premio`, { method: "POST" });
-}
-
 export async function desapuntar(id: string): Promise<Estrategia | string> {
   return llamar<Estrategia>(`/liga/estrategias/${id}/desapuntar`, { method: "POST" });
 }
@@ -498,7 +526,7 @@ export async function quitarExclusion(id: string, ticker: string): Promise<Recet
 }
 
 /** Una estrategia en la ventana de cambios: desde el corte hasta que abre la jornada. */
-export interface EmpresaVentana { ticker: string; nombre: string | null; sector: string | null; peso: number | string }
+export interface EmpresaVentana { ticker: string; nombre: string | null; corto?: string | null; sector: string | null; peso: number | string }
 export interface Ventana {
   estrategia_id: string;
   fase: "formando" | "cambios" | "siguiente";
@@ -506,6 +534,7 @@ export interface Ventana {
   cierra: string;
   cartera: EmpresaVentana[];
   proxima?: EmpresaVentana[] | null;
+  motivos?: Record<string, string>;
   quitadas: { ticker: string; nombre: string | null }[];
   quitadas_formacion: string[];
 }
@@ -529,7 +558,7 @@ export async function probarEstrategia(
 
 /** Read-only preview of a draft recipe against saved data; the abort signal drops stale edits. */
 export async function previsualizarSeleccion(
-  receta: RecetaEntrada & { ticker?: string; usar_frescas?: boolean }, signal?: AbortSignal,
+  receta: RecetaEntrada & { ticker?: string; usar_frescas?: boolean; muro?: boolean }, signal?: AbortSignal,
 ): Promise<PreviewSeleccion | string> {
   return llamar<PreviewSeleccion>("/liga/seleccion/preview", {
     method: "POST", body: JSON.stringify(receta), signal,
@@ -629,19 +658,36 @@ export type InterpretacionIdea = {
   motivo: string;
 };
 
+export type ReglaPropuestaApi = {
+  clave: string;
+  params: Record<string, unknown>;
+  fragmento: string | null;
+  detalle: string;
+};
+
 export type ConvertirResultado = {
   reglas: ReglaElegida[];
   interpretacion: InterpretacionIdea[];
   pesos: Record<string, number> | null;
   pregunta: string | null;
   quedan: number;
+  propuesta?: ReglaPropuestaApi[];
+  sin_aplicar?: string[];
+  cumplen?: number | null;
+  nombres?: Record<string, string>;
 };
 
 export async function convertirFrase(
-  frase: string, estrategiaId?: string,
+  frase: string, estrategiaId?: string, opciones?: { ampliado?: boolean; signal?: AbortSignal },
 ): Promise<ConvertirResultado | string> {
   return llamar<ConvertirResultado>("/liga/convertir", {
-    method: "POST", body: JSON.stringify({ frase, estrategia_id: estrategiaId ?? null }),
+    method: "POST",
+    signal: opciones?.signal,
+    body: JSON.stringify({
+      frase,
+      estrategia_id: estrategiaId ?? null,
+      ...(opciones?.ampliado ? { ampliado: true } : {}),
+    }),
   }, true, 60000);
 }
 
@@ -747,30 +793,6 @@ export type Clasificacion = {
   sp_temporada?: number | null;
 };
 
-export type PremioPublico = {
-  visible: boolean;
-  temporada?: { id: number; nombre: string; clave: string | null; n_jornadas: number; n_meses: number } | null;
-  calculado?: boolean;
-  cuentas?: number;
-  escalon?: number | null;
-  umbral_basico?: number;
-  umbral_completo?: number;
-  importes?: Record<string, number[]>;
-};
-
-export type PremioYo = {
-  temporada_id: number | null;
-  edad: "sin_declarar" | "menor" | "mayor";
-  estrategia: { id: string; nombre: string } | null;
-  jornadas_jugadas: number;
-  minimo_jornadas: number;
-  optas: boolean;
-};
-
-export async function getPremioYo(): Promise<PremioYo | string> {
-  return llamar<PremioYo>("/liga/yo/premio");
-}
-
 export type ActividadItem = {
   tipo: "cambio" | "puesto";
   dia: string;
@@ -790,10 +812,6 @@ export async function getActividad(
   if (opciones.temporada !== undefined) query.set("temporada", String(opciones.temporada));
   if (opciones.limite !== undefined) query.set("limite", String(opciones.limite));
   return llamar<Actividad>(`/liga/publico/actividad${query.size ? `?${query}` : ""}`, {}, "opcional");
-}
-
-export async function getPremio(): Promise<PremioPublico | string> {
-  return llamar<PremioPublico>("/liga/publico/premio", {}, "opcional");
 }
 
 export const declararEdad = (edad: number) =>
@@ -819,6 +837,16 @@ export async function getJornadaPublica(id: number): Promise<JornadaDetalle | st
   return llamar<JornadaDetalle>(`/liga/publico/jornada/${id}`, {}, "opcional");
 }
 
+/** Una jornada cerrada en la tarjeta «Cómo han ido las jornadas»: un signo por estrategia frente al S&P. */
+export type SignosJornada = {
+  id: number; numero: number; signos: ("+" | "-" | "0")[]; ganan: number; total: number; sp: string | number | null;
+};
+
+/** Las últimas jornadas cerradas de la temporada, de la más antigua a la más reciente (la misma consulta que la app). */
+export async function getJornadasRecientes(cuantas = 9): Promise<{ jornadas: SignosJornada[] } | string> {
+  return llamar<{ jornadas: SignosJornada[] }>(`/liga/publico/jornadas-recientes?cuantas=${cuantas}`, {}, "opcional");
+}
+
 // ---- Ligas privadas (Pro), créditos y reportes ---------------------------------------------------
 
 export type LigaResumen = {
@@ -837,6 +865,21 @@ export type LigaResumen = {
   lider?: string | null;
 };
 
+export type ResultadoJornadaLiga = {
+  numero: number;
+  rentabilidad: number | string;
+  diferencia: number | string | null;
+  puntos: number;
+};
+
+export type JornadaLiga = {
+  numero: number;
+  estado: string;
+  sp_rentabilidad: number | string | null;
+  dia_inicio: string;
+  dia_fin: string;
+};
+
 export type MiembroLiga = {
   provisional?: boolean;
   alias: string;
@@ -848,15 +891,27 @@ export type MiembroLiga = {
   acumulado: RentabilidadAcumulada | null;
   movimiento: number | null;
   estrategia: { id: string; nombre: string; visibilidad: string; escudo: Escudo } | null;
+  estrategia_fija?: boolean;
   rentabilidad_mes: number | null;
   diferencia_mes: number | null;
   /** Vacías si no las puede ver quien mira: solo la persona o una estrategia publicada. */
   serie_semana: number[];
   serie_temporada: number[];
+  /** Resultado del miembro en cada jornada cerrada de la temporada. */
+  por_jornada?: ResultadoJornadaLiga[];
 };
 
-export type LigaDetalle = LigaResumen & { miembros: MiembroLiga[]; jornada_numero: number | null; jornada_total: number | null;
-  datos_hasta: string | null; sp500_mes: number | null; en_vivo: boolean; consultado: string | null };
+export type LigaDetalle = LigaResumen & {
+  miembros: MiembroLiga[];
+  /** Jornadas formadas y cerradas de la temporada para navegar por ellas. */
+  jornadas?: JornadaLiga[];
+  jornada_numero: number | null;
+  jornada_total: number | null;
+  datos_hasta: string | null;
+  sp500_mes: number | null;
+  en_vivo: boolean;
+  consultado: string | null;
+};
 
 export async function misLigas(): Promise<LigaResumen[] | string> {
   return llamar<LigaResumen[]>("/liga/ligas");

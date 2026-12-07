@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Ficha } from "@/lib/liga/api";
+import appFicha from "@vennett/textos/messages/es/appFicha.json";
 import builder from "@vennett/textos/messages/es/builder.json";
 import league from "@vennett/textos/messages/es/league.json";
 import strategies from "@vennett/textos/messages/es/strategies.json";
@@ -20,7 +21,7 @@ vi.mock("@/lib/liga/api", async (importOriginal) => ({ ...(await importOriginal<
 HTMLDialogElement.prototype.showModal = function () { this.open = true; };
 HTMLDialogElement.prototype.close = function () { this.open = false; };
 
-const mensajes = { ...strategies, ...league, ...builder };
+const mensajes = { ...strategies, ...league, ...builder, ...appFicha };
 let raiz: Root | undefined;
 let contenedor: HTMLDivElement | undefined;
 afterEach(() => {
@@ -32,7 +33,11 @@ function pintar(ficha: Ficha, ticker: string | null = "AAA", onCerrar = vi.fn())
   contenedor = document.createElement("div");
   document.body.append(contenedor);
   raiz = createRoot(contenedor);
-  act(() => raiz!.render(<NextIntlClientProvider locale="es" messages={mensajes}><HojaEmpresa ficha={ficha} ticker={ticker} onCerrar={onCerrar} /></NextIntlClientProvider>));
+  act(() => raiz!.render(
+    <NextIntlClientProvider locale="es" messages={mensajes}>
+      <HojaEmpresa ficha={ficha} ticker={ticker} onCerrar={onCerrar} />
+    </NextIntlClientProvider>,
+  ));
   return contenedor;
 }
 
@@ -46,7 +51,7 @@ function base(extra: Partial<Ficha> = {}): Ficha {
   return {
     id: "e1", nombre: "Foso", escudo: { forma: "escudo", dibujo: "liso", color1: "#0B6E68", color2: null, iniciales: null },
     casa: null, autor: "Ana", estado: "jugando", visibilidad: "publicada", es_dueno: false, jornadas: [], receta: null,
-    posiciones: [{ ticker: "AAA", peso: 22 }],
+    posiciones: [{ ticker: "AAA", nombre: "Alpha Corp", peso: 22 }],
     rendimiento: {
       estado: "disponible", metodologia: "x", oficial_hasta: null, provisional_hasta: null, serie: [], metricas: null,
       evidencia: {
@@ -70,24 +75,29 @@ function base(extra: Partial<Ficha> = {}): Ficha {
   };
 }
 
-it("enseña la semana, la fila Entró, las notas y las reglas de la posición", () => {
+it("enseña la semana, impacto, filas planas, notas en barras y reglas con color", () => {
   estado.notas = { ticker: "AAA", jornada: 7, jornada_total: 12, dia: "2026-10-31", notas: { negocio: 89, precio: 56, deuda: 78, pronto: 44 } };
   const c = pintar(base());
-  expect(c.querySelector("h2")?.textContent).toBe("AAA");
-  expect(c.querySelector(".fi-cifra b")?.textContent).toBe("+3,0 %");
-  expect(c.querySelector(".fi-cifra .bien-t")?.textContent).toBe("+2,0 pp");
-  const celdas = Array.from(c.querySelectorAll(".fi-grupo")[0].querySelectorAll(".fi-celda")).map((x) => x.textContent);
-  expect(celdas).toEqual(["Precio498,12 $", "Peso22,0 %", "Desde la formación+4,0 % · S&P +2,0 %", "EntróAntes de la jornada 7"]);
-  const nota = c.querySelector(".fi-nota")!;
-  expect(nota.textContent).toContain("El negocio");
-  expect(nota.querySelector(".valor")?.textContent).toBe("89");
-  expect((nota.querySelector(".barra i") as HTMLElement).style.width).toBe("89%");
-  expect(c.querySelector("a.fi-celda.enlace")?.getAttribute("href")).toBe("/como-funciona");
+  expect(c.querySelector("h2")?.textContent).toBe("Alpha Corp");
+  expect(c.querySelector(".fi-cifra b")?.textContent).toBe("+3,0\u00A0%");
+  expect(c.querySelector(".fi-cifra-dif")?.textContent).toBe("+2,0 frente al S&P");
+  expect(c.querySelector(".fi-emp-impacto")?.textContent).toBe("Pesa un 22,0\u00A0% y suma 0,44 puntos.");
+  const filas = Array.from(c.querySelectorAll(".fi-emp-tabla .fi-plana")).map((x) => x.textContent);
+  expect(filas).toEqual([
+    "Precio498,12\u00A0$",
+    "Peso22,0\u00A0%",
+    "Desde la formación+4,0\u00A0%, S&P +2,0\u00A0%",
+    "EntróAntes de la jornada 7",
+  ]);
+  const barra = c.querySelector(".fi-barra-fila")!;
+  expect(barra.querySelector(".fi-barra-num")?.textContent).toBe("89");
+  expect(barra.querySelector(".fi-barra-txt")?.textContent).toBe("Calidad del negocio");
+  expect((barra.querySelector(".fi-barra-relleno") as HTMLElement).style.width).toBe("89%");
+  expect(c.querySelector("a.fi-enlace-plano")?.getAttribute("href")).toBe("/como-funciona");
   expect(c.textContent).toContain("Foto del 31 oct, jornada 7 de 12.");
-  const textos = Array.from(c.querySelectorAll(".fi-grupo")).pop()!.textContent;
-  expect(textos).toContain("Deuda bajaCumple");
-  expect(textos).toContain("ROE altoNo cumple");
-  expect(textos).toContain("BetaSin dato");
+  expect(c.textContent).toContain("Deuda bajaCumple");
+  expect(c.textContent).toContain("ROE altoNo cumple");
+  expect(c.textContent).toContain("BetaSin dato");
   expect(c.textContent).toContain("Se mantuvo de la cartera anterior. Cumple 1 de 3 reglas en la foto.");
   expect(c.textContent).toContain("Hay cierres intermedios ausentes");
 });
@@ -95,7 +105,7 @@ it("enseña la semana, la fila Entró, las notas y las reglas de la posición", 
 it("sin notas guardadas dice que esa jornada no las guardó", () => {
   estado.notas = { ticker: "AAA", jornada: 7, jornada_total: 12, dia: "2026-10-31", notas: null };
   const c = pintar(base());
-  expect(c.querySelector(".fi-nota")).toBeNull();
+  expect(c.querySelector(".fi-barra-fila")).toBeNull();
   expect(c.textContent).toContain("Esa jornada no guardó las notas de las empresas.");
 });
 
@@ -103,13 +113,14 @@ it("en Omega muestra la entrada y la salida, sin notas ni reglas", () => {
   estado.notas = { ticker: "AAA", jornada: 7, jornada_total: 12, dia: "2026-10-31", notas: { negocio: "8" } };
   const c = pintar(base({
     casa: "omega", rendimiento: null,
-    posiciones: [{ ticker: "AAA", peso: 20, precio: 11, retorno: 12.5, entrada_dia: "2026-11-04", entrada_precio: 9.8, salida_dia: "2026-11-10", salida_precio: 11.2 }],
+    posiciones: [{ ticker: "AAA", nombre: "Alpha Corp", peso: 20, precio: 11, retorno: 12.5, entrada_dia: "2026-11-04", entrada_precio: 9.8, salida_dia: "2026-11-10", salida_precio: 11.2 }],
   }));
-  const celdas = Array.from(c.querySelectorAll(".fi-grupo")[0].querySelectorAll(".fi-celda")).map((x) => x.textContent);
-  expect(celdas).toContain("Desde la entrada+12,5 %");
-  expect(celdas).toContain("Entró4 nov a 9,80 $");
-  expect(c.textContent).toContain("Salió el 10 nov a 11,20 $");
-  expect(c.querySelector(".fi-nota")).toBeNull();
+  const filas = Array.from(c.querySelectorAll(".fi-emp-tabla .fi-plana")).map((x) => x.textContent);
+  expect(filas).toContain("Compra media9,80\u00A0$");
+  expect(filas).toContain("Desde la compra+12,5\u00A0%");
+  expect(filas).toContain("Entró4 nov a 9,80\u00A0$");
+  expect(c.textContent).toContain("Salió el 10 nov a 11,20\u00A0$");
+  expect(c.querySelector(".fi-barra-fila")).toBeNull();
   expect(c.textContent).not.toContain("Reglas");
 });
 
