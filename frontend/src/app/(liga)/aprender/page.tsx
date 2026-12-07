@@ -1,7 +1,9 @@
 import Link from "@/components/Enlace";
 import { getLocale, getTranslations } from "next-intl/server";
+import { normalizeLocale } from "@/i18n/locale";
 import { leerCiclo } from "@/lib/aprender";
-import { metadataCompartir } from "@/lib/sitio";
+import { escaparJsonLd } from "@/lib/blog/publico";
+import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { CabeceraPagina } from "../_ui/CabeceraPagina";
 import { guiasVisibles } from "./guias";
 import { Hora } from "./_ui/Hora";
@@ -17,11 +19,21 @@ export async function generateMetadata() {
 }
 
 export default async function Aprender() {
-  const [t, ciclo] = await Promise.all([getTranslations(), leerCiclo()]);
+  const [t, idioma, ciclo] = await Promise.all([getTranslations(), getLocale(), leerCiclo()]);
+  const locale = normalizeLocale(idioma) ?? "es";
+  const prefijo = locale === "en" ? "/en" : "";
   const guias = guiasVisibles(ciclo?.premio.visible === true);
+  const migas = {
+    "@context": "https://schema.org", "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
+      { "@type": "ListItem", position: 2, name: t("learn_title"), item: `${URL_PUBLICA}${prefijo}/aprender` },
+    ],
+  };
   return <main className="scroll lv-pagina pg-pagina">
     <CabeceraPagina titulo={t("learn_title")} />
     <div className="pg">
+      <script type="application/ld+json">{escaparJsonLd(migas)}</script>
       <h1>{t("learn_heading")}</h1>
       <p className="pg-lead">{t.rich("learn_lead", { link: c => <Link href="/como-funciona">{c}</Link> })}</p>
       <PrimerosPasos ciclo={ciclo} />

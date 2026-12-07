@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next, Plus_Jakarta_Sans } from "next/font/google";
-import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { LanguageProvider } from "@/i18n/Provider";
 import { normalizeLocale } from "@/i18n/locale";
+import { loadMessages } from "@/i18n/messages";
 import { PANTALLAS_ARRANQUE } from "@/lib/pantallasArranque";
 import { URL_PUBLICA } from "@/lib/sitio";
 import AnaliticaPublica from "@/components/AnaliticaPublica";
@@ -11,22 +11,7 @@ import AnaliticaPublica from "@/components/AnaliticaPublica";
 import "@vennett/tokens/css/liga-tokens.css";
 import "./(liga)/liga.css";
 
-// La letra de la liguilla (DESIGN.md §3). Las salas cargan la suya en su layout, bajo /admin.
-// next/font no tiene las métricas de esta letra para ajustar la de reserva: sin el ajuste,
-// avisa en cada build.
-const atkinson = Atkinson_Hyperlegible_Next({
-  subsets: ["latin", "latin-ext"], weight: "variable", display: "swap", variable: "--font-lg",
-  adjustFontFallback: false,
-});
-// Las de la portada: titulares (la letra del logotipo) y cifras. Sin precarga, porque solo las usa
-// la portada; el navegador las pide cuando hacen falta.
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin", "latin-ext"], weight: ["700", "800"], display: "swap", variable: "--font-display", preload: false,
-});
-const mono = Atkinson_Hyperlegible_Mono({
-  subsets: ["latin", "latin-ext"], weight: ["400", "600", "700"], display: "swap", variable: "--font-data",
-  preload: false, adjustFontFallback: false,
-});
+// Tipografía pública: fuente del sistema + serif editorial (definidas en CSS). Sin descarga de Google Fonts en el arranque público.
 
 const baseMetadata: Metadata = {
   metadataBase: new URL(URL_PUBLICA),
@@ -63,10 +48,12 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [language, messages] = await Promise.all([getLocale(), getMessages()]);
+  const language = await getLocale();
   const locale = normalizeLocale(language) ?? "es";
+  // Solo los dominios públicos llegan al cliente desde el layout raíz; /admin añade los suyos en su propio layout.
+  const messages = await loadMessages(locale, "public");
   return (
-    <html lang={locale} className={`${atkinson.variable} ${jakarta.variable} ${mono.variable}`}>
+    <html lang={locale}>
       <head>
         {PANTALLAS_ARRANQUE.map(({ ancho, alto, dpr }) => <link key={`${ancho}x${alto}`} rel="apple-touch-startup-image"
           href={`/apple-splash-${ancho}x${alto}.png`}

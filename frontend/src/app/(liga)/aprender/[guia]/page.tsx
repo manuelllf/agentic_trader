@@ -6,7 +6,7 @@ import { normalizeLocale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { enlacesFirma } from "@/components/FirmaAutor";
-import { AUTOR_PUBLICO, URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
+import { AUTOR_PUBLICO, PERFILES_PUBLICOS, URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { CabeceraPagina } from "../../_ui/CabeceraPagina";
 import { Contacto } from "../../legal/datos";
 import { GUIAS, guiasVisibles } from "../guias";
@@ -37,13 +37,26 @@ export default async function PaginaGuia({ params }: Props) {
   if (indice < 0) notFound();
   const g = visibles[indice];
   const siguiente = visibles[indice + 1];
-  const datos = {
-    "@context": "https://schema.org", "@type": "Article",
-    headline: t(`learn_${g.clave}_t`), description: t(`learn_${g.clave}_lead`),
-    inLanguage: locale, mainEntityOfPage: urlsDeIdiomas(URL_PUBLICA, `/aprender/${g.slug}`)[normalizeLocale(locale) ?? "es"],
-    author: { "@type": "Person", name: AUTOR_PUBLICO },
-    publisher: { "@type": "Organization", name: "Vennett" },
-  };
+  const idioma = normalizeLocale(locale) ?? "es";
+  const prefijo = idioma === "en" ? "/en" : "";
+  const urlGuia = urlsDeIdiomas(URL_PUBLICA, `/aprender/${g.slug}`)[idioma];
+  const datos = [
+    {
+      "@context": "https://schema.org", "@type": "Article",
+      headline: t(`learn_${g.clave}_t`), description: t(`learn_${g.clave}_lead`),
+      inLanguage: locale, mainEntityOfPage: urlGuia,
+      author: { "@type": "Person", name: AUTOR_PUBLICO, url: `${URL_PUBLICA}${prefijo}/quienes-somos`, sameAs: PERFILES_PUBLICOS },
+      publisher: { "@type": "Organization", name: "Vennett", url: URL_PUBLICA, logo: { "@type": "ImageObject", url: `${URL_PUBLICA}/icon-512.png` } },
+    },
+    {
+      "@context": "https://schema.org", "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
+        { "@type": "ListItem", position: 2, name: t("learn_title"), item: `${URL_PUBLICA}${prefijo}/aprender` },
+        { "@type": "ListItem", position: 3, name: t(`learn_${g.clave}_t`), item: urlGuia },
+      ],
+    },
+  ];
   return <main className="scroll lv-pagina pg-pagina">
     <CabeceraPagina titulo={t("learn_guia_n", { n: indice + 1, total: visibles.length })} />
     <div className="pg con-indice">

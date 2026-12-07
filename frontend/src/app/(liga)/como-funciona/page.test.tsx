@@ -11,7 +11,7 @@ const mercado = vi.hoisted(() => ({ valor: null as unknown }));
 const cifras = vi.hoisted(() => ({ valor: null as unknown }));
 
 vi.mock("@/lib/aprender", () => ({ leerMercado: async () => mercado.valor, cifrasDelMetodo: () => cifras.valor }));
-vi.mock("@/lib/sitio", () => ({ metadataCompartir: () => ({}) }));
+vi.mock("@/lib/sitio", () => ({ metadataCompartir: () => ({}), URL_PUBLICA: "https://vennett.app" }));
 vi.mock("next-intl", async (importOriginal) => ({ ...(await importOriginal<object>()), useLocale: () => "es" }));
 vi.mock("next-intl/server", () => ({
   getTranslations: async () => createTranslator({ locale: "es", messages }),

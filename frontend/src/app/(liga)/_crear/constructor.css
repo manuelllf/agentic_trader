@@ -15,8 +15,20 @@
 @media (min-width: 880px) { .lg .cr .cr-etapas { top: 0; } }
 
 /* Ritmo: pregunta del paso en Title 2, cabeceras de grupo en Footnote y grupos con fondo de celda. */
+.lg .cr .cr-pregunta-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 24px 0 0; }
+.lg .cr .cr-pregunta-cab .cr-pregunta { margin: 0; }
+.lg .cr .cr-pregunta-info { flex: none; width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 16px; color: var(--accent); }
+.lg .cr .cr-pregunta-info svg { width: 20px; height: 20px; }
+.lg .cr .cr-pregunta-info:hover { background: var(--surface2); }
 .lg .cr .cr-pregunta { margin: 24px 0 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); text-wrap: balance; }
 .lg .cr .cr-pregunta:focus { outline: none; }
+.lg .hoja-liga .cr-ayuda-paso { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
+.lg .hoja-liga .cr-ayuda-lead { margin: 0; font-size: 14px; line-height: 20px; color: var(--muted); }
+.lg .hoja-liga .cr-ayuda-paso .cr-grupo { margin-top: 0; }
+.lg .hoja-liga .cr-ayuda-fila { padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; }
+.lg .hoja-liga .cr-ayuda-fila + .cr-ayuda-fila { border-top: 1px solid var(--line2); }
+.lg .hoja-liga .cr-ayuda-fila b { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); }
+.lg .hoja-liga .cr-ayuda-fila p { margin: 0; font-size: 13px; line-height: 18px; color: var(--muted); }
 .lg .cr .cr-bajada { margin: 4px 0 0; font-size: 15px; line-height: 20px; color: var(--muted); }
 .lg .cr .cr-cab-grupo { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 28px 16px 6px; font-size: 13px; line-height: 18px; color: var(--muted); }
 .lg .cr .cr-cab-grupo b { font-weight: 600; color: var(--ink2); font-variant-numeric: tabular-nums; }

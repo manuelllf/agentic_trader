@@ -29,5 +29,5 @@ it("muestra la nota de la jornada provisional sin etiquetar cada fila", () => {
     </Clasificacion>,
   );
   expect(salida).not.toContain(">Provisional</span>");
-  expect(salida).toContain("La jornada 7 de 52 sigue en juego: los puestos son provisionales.");
+  expect(salida).toContain("La jornada 7 de 52 sigue en curso: los puestos son provisionales.");
 });

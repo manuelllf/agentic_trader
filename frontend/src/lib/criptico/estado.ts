@@ -1,4 +1,4 @@
-import { leerPublicado, listarPublicados, proximaFecha } from "./publico";
+import { leerPublicado, proximaFecha } from "./publico";
 import type { Acertijo, Idioma } from "./tipos";
 
 export type EstadoCriptico =
@@ -9,9 +9,8 @@ export type EstadoCriptico =
 /** El de hoy si ya hay; si no, el próximo publicado. Si la API falla, no sale nada. */
 export async function estadoCriptico(idioma: Idioma): Promise<EstadoCriptico> {
   try {
-    if ((await listarPublicados(idioma)).length > 0) {
-      const entrega = await leerPublicado(idioma);
-      if (!entrega) return null;
+    const entrega = await leerPublicado(idioma);
+    if (entrega) {
       const { acertijo } = entrega;
       return { tipo: "hoy", id: acertijo.id, longitud: acertijo.longitud, pista: acertijo.pista.map((s) => s.texto).join(""), numero: acertijo.numero, nivel: acertijo.nivel };
     }

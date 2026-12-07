@@ -14,8 +14,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     listarPublicados("es").catch(() => []), listarPublicados("en").catch(() => []), leerCiclo().catch(() => null),
     Promise.all([listarCripticos("es"), listarCripticos("en")]).catch(() => [[], []]),
   ]);
-  const fijas = ["/", "/como-funciona", "/aprender", ...guiasVisibles(ciclo?.premio.visible === true).map(g => `/aprender/${g.slug}`),
-    "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga", "/premio", "/legal/bases-premio",
+  const premioVisible = ciclo?.premio.visible === true;
+  const fijas = ["/", "/como-funciona", "/aprender", ...guiasVisibles(premioVisible).map(g => `/aprender/${g.slug}`),
+    "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga",
+    ...(premioVisible ? ["/premio", "/legal/bases-premio"] : []),
     "/quienes-somos", "/politica-editorial"]
     .flatMap(ruta => {
       // Cada página se lista en sus dos idiomas, y las dos entradas se anuncian entre sí.
@@ -23,10 +25,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const alternates = { languages: { es: urls.es, en: urls.en, "x-default": urls.es } };
       return [{ url: urls.es, lastModified: FECHA_SITIO, alternates }, { url: urls.en, lastModified: FECHA_SITIO, alternates }];
     });
+  const slugsEs = new Set(es.map(a => a.slug));
+  const slugsEn = new Set(en.map(a => a.slug));
   const entrada = (idioma: "es" | "en", slug?: string, fecha: string = FECHA_SITIO): MetadataRoute.Sitemap[number] => {
     const sufijo = slug ? `/${encodeURIComponent(slug)}` : "";
-    return { url: `${URL_PUBLICA}${idioma === "en" ? "/en" : ""}/blog${sufijo}`, lastModified: fecha,
-      alternates: { languages: { es: `${URL_PUBLICA}/blog${sufijo}`, en: `${URL_PUBLICA}/en/blog${sufijo}` } } };
+    // Google ignora el conjunto hreflang si apunta a un 404: solo se anuncia la pareja cuando existe en ambos idiomas.
+    const tieneAmbos = !slug || (slugsEs.has(slug) && slugsEn.has(slug));
+    return {
+      url: `${URL_PUBLICA}${idioma === "en" ? "/en" : ""}/blog${sufijo}`,
+      lastModified: fecha,
+      ...(tieneAmbos && {
+        alternates: {
+          languages: {
+            es: `${URL_PUBLICA}/blog${sufijo}`,
+            en: `${URL_PUBLICA}/en/blog${sufijo}`,
+            "x-default": `${URL_PUBLICA}/blog${sufijo}`,
+          },
+        },
+      }),
+    };
   };
   const archivo = cripticos.flatMap((indice, i) => indice.map(a => ({
     url: `${URL_PUBLICA}${i === 0 ? "" : "/en"}/criptico/${a.numero}`, lastModified: a.fecha,

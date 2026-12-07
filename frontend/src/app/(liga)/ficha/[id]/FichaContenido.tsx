@@ -18,6 +18,8 @@ import { CabezaFicha } from "./CabezaFicha";
 import { CarteraFicha } from "./CarteraFicha";
 import { MetodologiaFicha } from "./MetodologiaFicha";
 import { ResultadosFicha } from "./ResultadosFicha";
+import { HojaCompartir } from "./HojaCompartir";
+import { puedeCompartirFicha } from "./tarjetaDatos";
 import "./ficha.css";
 
 type Vista = "cartera" | "metodo" | "resultados";
@@ -105,6 +107,7 @@ export function FichaContenido({ id }: { id: string }) {
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista>("cartera");
+  const [compartirAbierto, setCompartirAbierto] = useState(false);
 
   async function alCopiar() {
     setOcupado(true);
@@ -130,12 +133,14 @@ export function FichaContenido({ id }: { id: string }) {
   const lista = typeof ficha === "object" && ficha ? ficha : null;
   const puedeCopiar = !!lista && !lista.es_dueno && !lista.casa && !!lista.receta
     && ["apuntada", "jugando"].includes(lista.estado);
+  const puedeCompartir = !!lista && puedeCompartirFicha(lista);
 
   return (
     <main className="scroll lv-pagina fi">
       {lista ? (
         <CabeceraFicha nombre={lista.nombre} idEstrategia={lista.id} esDueno={lista.es_dueno}
-          puedeCopiar={puedeCopiar} ocupado={ocupado} onCopiar={alCopiar} onReportar={() => alReportar(lista.nombre)} />
+          puedeCopiar={puedeCopiar} ocupado={ocupado} onCopiar={alCopiar} onReportar={() => alReportar(lista.nombre)}
+          onCompartir={puedeCompartir ? () => setCompartirAbierto(true) : undefined} />
       ) : (
         <CabeceraFicha nombre="" idEstrategia={id} esDueno={false} puedeCopiar={false} ocupado sinAcciones
           onCopiar={() => undefined} onReportar={() => undefined} />
@@ -172,6 +177,9 @@ export function FichaContenido({ id }: { id: string }) {
       ) : null}
 
       <BarraPestanas />
+      {lista && puedeCompartir && (
+        <HojaCompartir ficha={lista} abierta={compartirAbierto} onCerrar={() => setCompartirAbierto(false)} />
+      )}
       {dialogo}
     </main>
   );

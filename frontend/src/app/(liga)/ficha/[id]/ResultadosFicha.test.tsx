@@ -70,7 +70,7 @@ describe("ResultadosFicha", () => {
   it("lista las jornadas de la más reciente a la más antigua con la en juego arriba", () => {
     pintar();
     expect(filas().map((f) => f.querySelector("b")!.textContent)).toEqual(["Jornada 4", "Jornada 3", "Jornada 2", "Jornada 1"]);
-    expect(filas()[0].querySelector("small")!.textContent).toBe("En juego · cierra el viernes");
+    expect(filas()[0].querySelector("small")!.textContent).toBe("En curso · cierra el viernes");
     expect(div.querySelector(".lv-lista-cab")!.textContent).toContain("3 jornadas · 2 puntos");
   });
 

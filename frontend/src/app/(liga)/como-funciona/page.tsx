@@ -1,8 +1,10 @@
 import Link from "@/components/Enlace";
 import { Fragment } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
+import { normalizeLocale } from "@/i18n/locale";
 import { cifrasDelMetodo, leerMercado } from "@/lib/aprender";
-import { metadataCompartir } from "@/lib/sitio";
+import { escaparJsonLd } from "@/lib/blog/publico";
+import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { CabeceraPagina } from "../_ui/CabeceraPagina";
 import "../liga/ranking.css";
 import "../_ui/grupos.css";
@@ -53,10 +55,20 @@ export default async function ComoFunciona() {
     return { clave, nombre, peso, nota };
   });
   const negrita = (chunks: React.ReactNode) => <b>{chunks}</b>;
+  const locale = normalizeLocale(idioma) ?? "es";
+  const prefijo = locale === "en" ? "/en" : "";
+  const migas = {
+    "@context": "https://schema.org", "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
+      { "@type": "ListItem", position: 2, name: t("help_title"), item: `${URL_PUBLICA}${prefijo}/como-funciona` },
+    ],
+  };
   return (
     <main className="scroll lv-pagina pg-pagina">
       <CabeceraPagina titulo={t("help_title")} />
       <div className="pg">
+        <script type="application/ld+json">{escaparJsonLd(migas)}</script>
         <h1>{t("help_heading")}</h1>
         <p className="pg-lead">{t("help_intro")}</p>
         <ul className="cu-grupo numerado">

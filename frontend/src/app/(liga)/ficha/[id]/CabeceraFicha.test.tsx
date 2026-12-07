@@ -101,4 +101,14 @@ describe("CabeceraFicha", () => {
     act(() => boton.click());
     expect(empujarMock).toHaveBeenCalledWith("/mias");
   });
+
+  it("enseña el botón de compartir si recibe onCompartir y lo dispara al pulsar", () => {
+    const onCompartir = vi.fn();
+    pintar({ esDueno: true, onCompartir });
+    const boton = div.querySelector(".fi-compartir") as HTMLButtonElement;
+    expect(boton).not.toBeNull();
+    expect(boton.getAttribute("aria-label")).toBe("Compartir resultado de Dividendo");
+    act(() => boton.click());
+    expect(onCompartir).toHaveBeenCalledTimes(1);
+  });
 });

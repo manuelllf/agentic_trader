@@ -50,11 +50,21 @@ export function Portada({ demo, criptico, boletin = null }: Props) {
 
   // Cabecera blanca sobre el globo; con el material del tema al salir de él (DESIGN §6).
   useEffect(() => {
-    const mirar = () => setFuera((hondo.current?.getBoundingClientRect().bottom ?? 0) < 60);
+    const raiz = document.documentElement;
+    raiz.classList.add("portada-activa");
+    const mirar = () => {
+      const f = (hondo.current?.getBoundingClientRect().bottom ?? 0) < 60;
+      setFuera(f);
+      raiz.classList.toggle("portada-fuera", f);
+    };
     mirar();
     addEventListener("scroll", mirar, { passive: true });
     addEventListener("resize", mirar);
-    return () => { removeEventListener("scroll", mirar); removeEventListener("resize", mirar); };
+    return () => {
+      raiz.classList.remove("portada-activa", "portada-fuera");
+      removeEventListener("scroll", mirar);
+      removeEventListener("resize", mirar);
+    };
   }, []);
 
   if (sesion === "dentro") return null;

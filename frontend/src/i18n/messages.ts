@@ -1,12 +1,19 @@
 import type { AbstractIntlMessages } from "next-intl";
 import type { Locale } from "./locale";
 
-export const DOMAINS = ["common", "landing", "auth", "league", "strategies", "builder",
-  "privateLeagues", "account", "planes", "legal", "help", "admin", "blogAdmin", "blog", "criptico", "alpha", "alphaOperations", "beta", "omega", "system", "meta", "learn",
-  "panelLiga", "panelPersonas", "panelContenido", "panelSistema", "panelOmega", "panelDatos", "panelAgente", "editorial"] as const;
+export const PUBLIC_DOMAINS = ["common", "landing", "auth", "league", "strategies", "builder",
+  "privateLeagues", "account", "planes", "legal", "help", "blog", "criptico", "system", "meta", "learn", "editorial"] as const;
 
-export async function loadMessages(locale: Locale): Promise<AbstractIntlMessages> {
-  const catalogs = await Promise.all(DOMAINS.map(async (domain) => {
+export const ADMIN_DOMAINS = ["admin", "blogAdmin", "alpha", "alphaOperations", "beta", "omega",
+  "panelLiga", "panelPersonas", "panelContenido", "panelSistema", "panelOmega", "panelDatos", "panelAgente"] as const;
+
+export const DOMAINS = [...PUBLIC_DOMAINS, ...ADMIN_DOMAINS] as const;
+
+export type MessageScope = "all" | "public";
+
+export async function loadMessages(locale: Locale, scope: MessageScope = "all"): Promise<AbstractIntlMessages> {
+  const domains = scope === "public" ? PUBLIC_DOMAINS : DOMAINS;
+  const catalogs = await Promise.all(domains.map(async (domain) => {
     // Ruta relativa y no el nombre del paquete: la importación dinámica por carpeta no encaja con "exports".
     const catalogModule = await import(`../../../packages/textos/messages/${locale}/${domain}.json`);
     return catalogModule.default as Record<string, string>;

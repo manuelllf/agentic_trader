@@ -58,7 +58,7 @@ it("pide la actualización con la receta y la estrategia, y comienza el sondeo",
 it("dice que la pregunta es gratis solo en la estrategia en juego, si la hay", async () => {
   vi.mocked(getActualizacion).mockResolvedValue(null);
   const { div } = await montar(undefined, { ...receta, pregunta: "¿Crece?" });
-  expect(div.textContent).toContain("Con tu pregunta: gratis en tu estrategia en juego si tu cuenta es gratuita; en las demás, con créditos.");
+  expect(div.textContent).toContain("Con tu pregunta: gratis en tu estrategia activa si tu cuenta es gratuita; en las demás, con créditos.");
 });
 it("no menciona créditos cuando la actualización no lleva pregunta", async () => {
   vi.mocked(getActualizacion).mockResolvedValue(null);

@@ -15,15 +15,13 @@
 .criptico-publico .cr-terminado .cr-scroll { padding-bottom: 28px; }
 .criptico-publico .cr-cab, .criptico-publico .cr-cab nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .criptico-publico .sello { text-decoration: none; }
-/* Cabecera fija: el borde se difumina solo cuando el contenido pasa por debajo (efecto de borde de scroll). */
-.criptico-publico .cr-cab { position: sticky; top: 10px; z-index: 5; margin: 0 -4px; padding: 0; background: none; pointer-events: none; }
-.lg.criptico-publico .cr-cab > .sello, .criptico-publico .cr-cab nav { pointer-events: auto; border-radius: 999px; background: color-mix(in srgb, var(--surface) 78%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
-.lg.criptico-publico .cr-cab > .sello { min-height: 44px; padding: 0 16px; }
-.criptico-publico .cr-cab nav { padding: 4px; }
+/* Cabecera sin cápsulas: transparente al inicio; el material aparece cuando el contenido pasa por debajo. */
+.criptico-publico .cr-cab { position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: 8px 16px; min-height: 52px; background: transparent; transition: background-color .25s cubic-bezier(.32, .72, 0, 1); }
+html[data-superado] .criptico-publico .cr-cab { background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
 .criptico-publico .cr-cab a, .criptico-publico .cr-cab button { transition: transform .15s cubic-bezier(.32, .72, 0, 1), background-color .25s cubic-bezier(.32, .72, 0, 1); }
 .criptico-publico .cr-cab a:active, .criptico-publico .cr-cab button:active { transform: scale(.97); }
-@media (prefers-reduced-transparency: reduce) { .lg.criptico-publico .cr-cab > .sello, .criptico-publico .cr-cab nav { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .lg.criptico-publico .cr-cab > .sello, .criptico-publico .cr-cab nav { background: var(--surface); } }
+@media (prefers-reduced-transparency: reduce) { html[data-superado] .criptico-publico .cr-cab { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html[data-superado] .criptico-publico .cr-cab { background: var(--bg); } }
 .criptico-publico .cr-icono { position: relative; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface); color: var(--accent); text-decoration: none; font-size: 15px; font-weight: 700; }
 .criptico-publico .cr-icono::after { content: ""; position: absolute; inset: -4px; }
 .criptico-publico .cr-cuerpo, .criptico-publico .cr-principal, .criptico-publico .cr-lateral, .criptico-publico .cr-contexto { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
@@ -214,13 +212,6 @@ html:has(.criptico-publico)::-webkit-scrollbar-track { background: transparent; 
 html:has(.criptico-publico)[data-desplazando] { scrollbar-color: rgba(128, 128, 128, .45) transparent; }
 html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, .45); }
 .criptico-publico * { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transparent; }
-
-/* Cabecera sin cápsulas: transparente al inicio; el material aparece cuando el contenido pasa por debajo. */
-.criptico-publico .cr-cab{top:0;margin:0 -16px;padding:8px 16px;min-height:52px;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transition:background-color .25s cubic-bezier(.32,.72,0,1)}
-html[data-superado] .criptico-publico .cr-cab{background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6)}
-.lg.criptico-publico .cr-cab > .sello{padding:0;min-height:0;background:none;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-.criptico-publico .cr-cab nav{padding:0;background:none;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-@media (prefers-reduced-transparency: reduce) { html[data-superado] .criptico-publico .cr-cab { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
 /* Escala tipográfica de Apple (tabla por defecto de iOS): tamaño e interlínea de cada texto. */
 .criptico-publico p { font-size: 17px; line-height: 22px; }

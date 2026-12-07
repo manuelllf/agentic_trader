@@ -39,6 +39,12 @@ export class Globo {
   private readonly N: number;
   private readonly quieto: boolean;
   private lado = 0; private R = 0; private cx = 0; private cy = 0; private dpr = 1;
+  private luz: CanvasGradient | null = null;
+  private cyw = 1; private syw = 0; private cxp = 1; private sxp = 0;
+  private fondo: HTMLCanvasElement | null = null;
+  private fondoCtx: CanvasRenderingContext2D | null = null;
+  private fondoClave = "";
+  private ultimoConteo = 0;
   private readonly px: Float32Array; private readonly py: Float32Array;
   private readonly pz: Float32Array; private readonly lon: Float32Array;
   private readonly sx: Float32Array; private readonly sy: Float32Array; private readonly sz: Float32Array;
@@ -95,7 +101,7 @@ export class Globo {
     }
     this.medir();
     if (typeof ResizeObserver !== "undefined") {
-      this.ro = new ResizeObserver(() => { clearTimeout(this.tm); this.tm = setTimeout(() => this.medir(), 120); });
+      this.ro = new ResizeObserver(() => this.medir());
       this.ro.observe(caja);
     }
   }
@@ -103,12 +109,19 @@ export class Globo {
   private medir(): void {
     if (this.destruido) return;
     const r = this.caja.getBoundingClientRect();
-    const movil = typeof matchMedia === "function" && matchMedia("(max-width: 899px)").matches;
-    this.lado = Math.floor(Math.max(220, Math.min(r.width + (movil ? 8 : 0), r.height)));
+    this.lado = Math.floor(Math.max(220, Math.min(r.width, r.height)));
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.lienzo.style.width = this.lado + "px"; this.lienzo.style.height = this.lado + "px";
     this.lienzo.width = Math.round(this.lado * this.dpr); this.lienzo.height = Math.round(this.lado * this.dpr);
     this.cx = this.lado / 2; this.cy = this.lado / 2; this.R = this.lado * 0.4;
+    if (this.ctx) {
+      const luz = this.ctx.createRadialGradient(this.cx - this.R * 0.35, this.cy - this.R * 0.45, this.R * 0.1, this.cx, this.cy, this.R * 1.05);
+      luz.addColorStop(0, "rgba(143,227,214,.16)");
+      luz.addColorStop(0.55, "rgba(143,227,214,.06)");
+      luz.addColorStop(1, "rgba(0,0,0,.18)");
+      this.luz = luz;
+    }
+    this.fondoClave = "";
     this.pedir();
   }
 
@@ -118,10 +131,9 @@ export class Globo {
     this.raf = requestAnimationFrame(this.dibujar);
   }
 
-  // Rotación (giro en y, inclinación en x) y perspectiva suave.
+  // Rotación (giro en y, inclinación en x) y perspectiva suave usando sin/cos cacheados por frame.
   private proyectar(x: number, y: number, z: number, out: number[]): number[] {
-    const { giro, cx, cy, R } = this;
-    const cyw = Math.cos(giro.y), syw = Math.sin(giro.y), cxp = Math.cos(giro.x), sxp = Math.sin(giro.x);
+    const { cyw, syw, cxp, sxp, cx, cy, R } = this;
     const x1 = x * cyw + z * syw, z1 = -x * syw + z * cyw;
     const y2 = y * cxp - z1 * sxp, z2 = y * sxp + z1 * cxp;
     const k = F / (F - z2);
@@ -129,27 +141,13 @@ export class Globo {
     return out;
   }
 
-  private readonly dibujar = (t: number): void => {
-    this.pendiente = false;
-    const ctx = this.ctx;
-    if (!ctx || this.destruido) return;
-    const { giro, estado, arrastre, tmp, N, quieto, px, py, pz, sx, sy, sz, v, desde, hasta, cambio, cx, cy, R, lado } = this;
-    const dt = this.ultimo ? Math.min(50, t - this.ultimo) : 16; this.ultimo = t;
-    if (giro.auto && this.visible && !arrastre.activo) giro.y += dt * 0.00006;
-    if (!arrastre.activo && Math.abs(giro.vy) > 0.00001) { giro.y += giro.vy * dt; giro.vy *= Math.pow(0.92, dt / 16); }
-    // Al elegir una idea, el globo se gira solo hasta dejar sus 5 de cara.
-    if (giro.yObj !== null && !arrastre.activo) {
-      const kg = quieto ? 1 : Math.min(1, Math.max(0, (t - giro.tg) / GIRO)), eg = kg < 0.5 ? 4 * kg * kg * kg : 1 - Math.pow(-2 * kg + 2, 3) / 2;
-      giro.y = giro.y0 + (giro.yObj - giro.y0) * eg; giro.x = giro.x0 + (giro.xObj - giro.x0) * eg;
-      if (kg >= 1) giro.yObj = null;
-    }
-    const escaneando = t - estado.t0 < ESCANEO + 400, frente = (t - estado.t0) / ESCANEO * DOS;
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, lado, lado);
-
+  private pintarBase(ctx: CanvasRenderingContext2D, t: number, escaneando: boolean): number {
+    const { estado, tmp, N, px, py, pz, sx, sy, sz, v, desde, hasta, cambio, cx, cy, R, lado } = this;
+    const b = estado.b;
     // El cuerpo del globo: un disco con luz de un lado y un borde fino.
-    const luz = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.45, R * 0.1, cx, cy, R * 1.05);
-    luz.addColorStop(0, "rgba(143,227,214,.16)"); luz.addColorStop(0.55, "rgba(143,227,214,.06)"); luz.addColorStop(1, "rgba(0,0,0,.18)");
-    ctx.fillStyle = luz; ctx.beginPath(); ctx.arc(cx, cy, R * 1.02, 0, DOS); ctx.fill();
+    if (this.luz) {
+      ctx.fillStyle = this.luz; ctx.beginPath(); ctx.arc(cx, cy, R * 1.02, 0, DOS); ctx.fill();
+    }
     ctx.strokeStyle = "rgba(143,227,214,.32)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R * 1.02, 0, DOS); ctx.stroke();
 
     // Paralelos de tamaño: cortes reales de la foto.
@@ -169,14 +167,14 @@ export class Globo {
     ctx.setLineDash([]);
 
     // Empresas: por tandas de profundidad y estado, para pintar rápido.
-    const NIV = 5, tandas: Path2D[] = [], b = estado.b;
+    const NIV = 5, tandas: Path2D[] = [];
     let fallosVistos = 0;
     for (let l = 0; l < NIV * 3; l++) tandas.push(new Path2D());
     for (let i = 0; i < N; i++) {
       this.proyectar(px[i], py[i], pz[i], tmp); sx[i] = tmp[0]; sy[i] = tmp[1]; sz[i] = tmp[2];
       const k = cambio[i] < 0 ? 1 : Math.min(1, Math.max(0, (t - cambio[i]) / 260));
       v[i] = desde[i] + (hasta[i] - desde[i]) * k;
-      if (b && cambio[i] >= 0 && t >= cambio[i] && !b[i]) fallosVistos++;
+      if (escaneando && b && cambio[i] >= 0 && t >= cambio[i] && !b[i]) fallosVistos++;
       const prof = Math.min(NIV - 1, Math.max(0, Math.floor((tmp[2] + 1) / 2 * NIV)));
       const flash = b && b[i] && k < 1 && cambio[i] >= 0 && t >= cambio[i];
       const tipo = flash ? 2 : v[i] >= 0.5 ? 1 : 0;
@@ -188,6 +186,52 @@ export class Globo {
       ctx.fillStyle = "rgba(255,255,255," + a0.toFixed(3) + ")"; ctx.fill(tandas[d]);
       ctx.fillStyle = "rgba(143,227,214," + a1.toFixed(3) + ")"; ctx.fill(tandas[NIV + d]);
       ctx.fillStyle = "rgba(220,255,248," + Math.min(1, a1 + 0.3).toFixed(3) + ")"; ctx.fill(tandas[2 * NIV + d]);
+    }
+    return fallosVistos;
+  }
+
+  private readonly dibujar = (t: number): void => {
+    this.pendiente = false;
+    const ctx = this.ctx;
+    if (!ctx || this.destruido) return;
+    const { giro, estado, arrastre, tmp, N, quieto, px, py, pz, sx, sy, sz, cx, cy, lado } = this;
+    const dt = this.ultimo ? Math.min(50, t - this.ultimo) : 16; this.ultimo = t;
+    if (giro.auto && this.visible && !arrastre.activo) giro.y += dt * 0.00006;
+    if (!arrastre.activo && Math.abs(giro.vy) > 0.00001) { giro.y += giro.vy * dt; giro.vy *= Math.pow(0.92, dt / 16); }
+    // Al elegir una idea, el globo se gira solo hasta dejar sus 5 de cara.
+    if (giro.yObj !== null && !arrastre.activo) {
+      const kg = quieto ? 1 : Math.min(1, Math.max(0, (t - giro.tg) / GIRO)), eg = kg < 0.5 ? 4 * kg * kg * kg : 1 - Math.pow(-2 * kg + 2, 3) / 2;
+      giro.y = giro.y0 + (giro.yObj - giro.y0) * eg; giro.x = giro.x0 + (giro.xObj - giro.x0) * eg;
+      if (kg >= 1) giro.yObj = null;
+    }
+    this.cyw = Math.cos(giro.y); this.syw = Math.sin(giro.y);
+    this.cxp = Math.cos(giro.x); this.sxp = Math.sin(giro.x);
+
+    const escaneando = t - estado.t0 < ESCANEO + 400, frente = (t - estado.t0) / ESCANEO * DOS;
+    const girando = arrastre.activo || giro.yObj !== null || Math.abs(giro.vy) > 0.00001 || (giro.auto && this.visible);
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, lado, lado);
+
+    let fallosVistos = 0;
+    const b = estado.b;
+    // En reposo, la esfera y los 5.723 puntos se cachean en un lienzo auxiliar: el pulso de los 5 cuesta casi 0 CPU.
+    if (!escaneando && !girando && typeof document !== "undefined") {
+      const clave = `${lado}|${this.dpr}|${giro.y.toFixed(4)}|${giro.x.toFixed(4)}|${estado.t0}`;
+      if (!this.fondo) {
+        this.fondo = document.createElement("canvas");
+        this.fondoCtx = this.fondo.getContext("2d");
+      }
+      if (this.fondoCtx && this.fondoClave !== clave) {
+        const pw = Math.round(lado * this.dpr);
+        if (this.fondo.width !== pw || this.fondo.height !== pw) { this.fondo.width = pw; this.fondo.height = pw; }
+        this.fondoCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        this.fondoCtx.clearRect(0, 0, lado, lado);
+        this.pintarBase(this.fondoCtx, t, false);
+        this.fondoClave = clave;
+      }
+      if (this.fondo && this.fondoClave === clave) ctx.drawImage(this.fondo, 0, 0, lado, lado);
+      else fallosVistos = this.pintarBase(ctx, t, false);
+    } else {
+      fallosVistos = this.pintarBase(ctx, t, escaneando);
     }
 
     // El meridiano de escaneo: solo cuando hay trabajo que hacer.
@@ -203,10 +247,14 @@ export class Globo {
       ctx.stroke(); ctx.restore();
     }
 
-    // Número del titular sincronizado con el escaneo.
+    // Número del titular sincronizado con el escaneo (limitado a ~20 Hz para no saturar React).
     if (b) {
       const n = escaneando ? N - fallosVistos : estado.n;
-      if (n !== estado.cuenta) { estado.cuenta = n; this.op.alContar(n); }
+      if (n !== estado.cuenta && (!escaneando || t - this.ultimoConteo >= 50)) {
+        estado.cuenta = n;
+        this.ultimoConteo = t;
+        this.op.alContar(n);
+      }
     }
 
     // Las 5: arcos que salen del globo, en su orden, cuando acaba el escaneo.
@@ -265,22 +313,6 @@ export class Globo {
       }
       ctx.restore();
     }
-
-    // Rótulos de los paralelos, en el borde derecho del globo.
-    ctx.save(); ctx.font = "600 10.5px " + FUENTE; ctx.textAlign = "left"; ctx.lineWidth = 3.5;
-    for (const an of this.op.anillos) {
-      const y0 = 1 - 2 * an.rango / N; let best: number[] | null = null;
-      for (let s4 = 0; s4 < 72; s4++) {
-        const a4 = s4 / 72 * DOS;
-        this.proyectar(Math.sqrt(1 - y0 * y0) * Math.cos(a4), y0, Math.sqrt(1 - y0 * y0) * Math.sin(a4), tmp);
-        if (tmp[2] >= 0 && (!best || tmp[0] > best[0])) best = [tmp[0], tmp[1]];
-      }
-      if (!best) continue;
-      ctx.textAlign = "right";
-      ctx.strokeStyle = "rgba(5,37,34,.9)"; ctx.strokeText(an.etiqueta, best[0] - 8, best[1] - 5);
-      ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.fillText(an.etiqueta, best[0] - 8, best[1] - 5);
-    }
-    ctx.restore();
 
     // Empresa señalada.
     [estado.encima, estado.sel].forEach((idx, n2) => {

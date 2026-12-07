@@ -2,10 +2,9 @@ import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
-// Cabeceras de seguridad para TODAS las rutas (aplican igual en Vercel).
-// Sin CSP completa a propósito: Next usa inline scripts y una CSP estricta exigiría
-// fontanería de nonces para no romper la app — sobrediseño hoy. `frame-ancestors` sí,
-// que es lo que corta el clickjacking (nadie puede meter /alpha en un iframe).
+// Cabeceras base de seguridad para TODAS las rutas (aplican igual en Vercel).
+// La política completa `Content-Security-Policy-Report-Only` con nonce por petición la añade
+// `src/proxy.ts`; aquí fijamos `frame-ancestors 'none'` para cortar el clickjacking en cualquier ruta.
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },

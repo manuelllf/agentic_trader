@@ -107,7 +107,7 @@ describe("lista de Privadas (maqueta v6)", () => {
     datosCache = [liga("Oficina", 2, 3)];
     act(() => root.render(<PrivadasLista />));
     const bloque = container.querySelector(".pv-bloque");
-    expect(bloque?.querySelector("h2")?.textContent).toBe("Juega con tu grupo");
+    expect(bloque?.querySelector("h2")?.textContent).toBe("Compite con tu grupo");
     expect(boton("Crear liga")?.parentElement).toBe(bloque?.querySelector(".pv-bloque-acciones"));
     expect(boton("Unirme con código")?.classList.contains("tinte")).toBe(true);
     expect(bloque?.nextElementSibling?.classList.contains("pv-grupo-lista")).toBe(true);

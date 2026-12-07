@@ -16,8 +16,10 @@
   margin-left: -8px; padding: 0 4px 0 0; color: var(--accent); font-size: 17px; line-height: 22px; }
 .lg .fi .fi-atras span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lg .fi .fi-atras svg { flex: none; width: 24px; height: 24px; }
-.lg .fi .fi-atras:active, .lg .fi .fi-accion:active, .lg .fi .fi-mas:active { opacity: .45; }
-.lg .fi .fi-accion { min-height: 44px; padding-left: 8px; color: var(--accent); font-size: 17px; font-weight: 600; }
+.lg .fi .fi-atras:active, .lg .fi .fi-accion:active, .lg .fi .fi-mas:active, .lg .fi .fi-compartir:active { opacity: .45; }
+.lg .fi .cab-der { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.lg .fi .fi-compartir { display: grid; place-items: center; width: 40px; height: 44px; color: var(--accent); }
+.lg .fi .fi-accion { display: inline-flex; align-items: center; min-height: 44px; padding-left: 8px; color: var(--accent); font-size: 17px; font-weight: 600; }
 .lg .fi .fi-mas { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; color: var(--accent); }
 .lg .fi .fi-mas svg { width: 24px; height: 24px; }
 .lg .fi .fi-menu-raiz { position: relative; }
@@ -135,6 +137,83 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
 /* Hoja de empresa: misma letra y grupos, con la cifra centrada arriba. */
 .lg .hoja-liga .fi-hoja-pad { padding: 4px 16px 24px; }
 .lg .hoja-liga .fi-cifra { margin-top: 4px; text-align: center; }
+
+/* Tarjeta compartible de resultado (fiel al mockup: petróleo #052522 y papel #F5F6F4, cero ruido). */
+.lg .hoja-liga .fi-compartir-hoja { display: flex; flex-direction: column; gap: 14px; }
+.lg .hoja-liga .fi-tarj {
+  border-radius: 14px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between;
+  gap: 20px; min-height: 396px;
+}
+.lg .hoja-liga .fi-tarj.sin-graf { min-height: 292px; }
+.lg .hoja-liga .fi-tarj.petrol { background: #052522; color: #FFFFFF; }
+.lg .hoja-liga .fi-tarj.paper { background: #F5F6F4; color: #000000; border: 1px solid #DFDFDA; }
+
+.lg .hoja-liga .fi-tarj-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lg .hoja-liga .fi-tarj-marca { width: 82px; height: 17px; display: block; flex: none; }
+.lg .hoja-liga .fi-tarj-marca svg { width: 100%; height: 100%; display: block; }
+.lg .hoja-liga .fi-tarj-periodo { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; text-align: right; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-periodo { color: rgba(255, 255, 255, 0.56); }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-periodo { color: #6E6E73; }
+
+.lg .hoja-liga .fi-tarj-cab { display: flex; flex-direction: column; gap: 6px; }
+.lg .hoja-liga .fi-tarj-nombre { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-nombre { color: rgba(255, 255, 255, 0.85); }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-nombre { color: #3C3C43; }
+
+.lg .hoja-liga .fi-tarj-hero { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 2px; }
+.lg .hoja-liga .fi-tarj-num { font-size: 44px; line-height: 1; font-weight: 700; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-num { color: #8FE3D6; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-num.neg { color: #FFFFFF; }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-num { color: #0B6E68; }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-num.neg { color: #000000; }
+
+.lg .hoja-liga .fi-tarj-delta { text-align: right; font-variant-numeric: tabular-nums; }
+.lg .hoja-liga .fi-tarj-delta b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-delta b { color: #FFFFFF; }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-delta b { color: #000000; }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-delta.pos b { color: #0B6E68; }
+.lg .hoja-liga .fi-tarj-delta span { display: block; font-size: 12px; margin-top: 2px; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-delta span { color: rgba(255, 255, 255, 0.56); }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-delta span { color: #6E6E73; }
+
+.lg .hoja-liga .fi-tarj-graf { width: 100%; height: 104px; }
+.lg .hoja-liga .fi-tarj-graf svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-base { stroke: rgba(255, 255, 255, 0.14); }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-base { stroke: #D8D8DC; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-sp { stroke: rgba(255, 255, 255, 0.34); }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-sp { stroke: #9A9AA0; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-mia { stroke: #8FE3D6; }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-mia { stroke: #0B6E68; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-punto { fill: #8FE3D6; }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-punto { fill: #0B6E68; }
+
+.lg .hoja-liga .fi-tarj-ley { display: flex; justify-content: space-between; font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-ley { color: rgba(255, 255, 255, 0.62); }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-ley { color: #6E6E73; }
+.lg .hoja-liga .fi-tarj-ley .mia { font-weight: 600; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-ley .mia { color: #8FE3D6; }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-ley .mia { color: #0B6E68; }
+
+.lg .hoja-liga .fi-tarj-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding-top: 14px; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-stats { border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-stats { border-top: 1px solid #DFDFDA; }
+.lg .hoja-liga .fi-tarj-stat small { display: block; font-size: 11px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-stat small { color: rgba(255, 255, 255, 0.52); }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-stat small { color: #6E6E73; }
+.lg .hoja-liga .fi-tarj-stat b { display: block; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.lg .hoja-liga .fi-tarj-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-pie { border-top: 1px solid rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.56); }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-pie { border-top: 1px solid #DFDFDA; color: #6E6E73; }
+.lg .hoja-liga .fi-tarj-tickers { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg .hoja-liga .fi-tarj-dom { font-weight: 600; flex: none; }
+.lg .hoja-liga .fi-tarj.petrol .fi-tarj-dom { color: rgba(255, 255, 255, 0.82); }
+.lg .hoja-liga .fi-tarj.paper .fi-tarj-dom { color: #000000; }
+
+.lg .hoja-liga .fi-compartir-controles { display: flex; flex-direction: column; gap: 8px; }
+.lg .hoja-liga .fi-compartir-controles .lv-seg { margin-top: 0; }
+.lg .hoja-liga .fi-compartir-acciones { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+.lg .hoja-liga .fi-compartir-acciones .fi-boton { margin-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .lg .fi .fi-llega, .lg .fi .fi-menu { animation: none; }

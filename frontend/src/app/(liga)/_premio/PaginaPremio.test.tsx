@@ -66,7 +66,7 @@ it("una cuenta muestra la cifra y la meta de activación de 100", () => {
 it("140 cuentas muestran las 110 que faltan para el completo", () => {
   estado.premio = { ...estado.premio!, cuentas: 140, escalon: 1 };
   render();
-  expect(container.textContent).toContain("Primer escalón en juego. Con 110 cuentas más, los importes se doblan.");
+  expect(container.textContent).toContain("Primer escalón activo. Con 110 cuentas más, los importes se doblan.");
 });
 it("la barra marca el umbral básico y el progreso", () => {
   render();

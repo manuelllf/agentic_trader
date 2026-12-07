@@ -12,16 +12,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const FIJAS = ["/", "/como-funciona", "/aprender", "/aprender/que-es-la-liga", "/aprender/crear-tu-estrategia", "/aprender/que-pasa-al-cierre", "/aprender/leer-la-clasificacion", "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga", "/premio", "/legal/bases-premio", "/quienes-somos", "/politica-editorial"];
+const FIJAS = ["/", "/como-funciona", "/aprender", "/aprender/que-es-la-liga", "/aprender/crear-tu-estrategia", "/aprender/que-pasa-al-cierre", "/aprender/leer-la-clasificacion", "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga", "/quienes-somos", "/politica-editorial"];
 const enIngles = (ruta: string) => `https://vennett.app${ruta === "/" ? "/en" : `/en${ruta}`}`;
 
-it("lista las dieciséis páginas públicas sin premio en español y en inglés, y no anuncia el críptico sin acertijos publicados", async () => {
+it("lista las catorce páginas públicas sin premio en español y en inglés, y no anuncia el críptico sin acertijos publicados", async () => {
   vi.mocked(listarPublicados).mockResolvedValue([]);
   const urls = await sitemap();
-  expect(urls).toHaveLength(34);
-  expect(urls.slice(0, 32).map(item => item.url)).toEqual(FIJAS.flatMap(ruta => [`https://vennett.app${ruta}`, enIngles(ruta)]));
-  expect(urls.slice(32).map(item => item.url)).toEqual(["https://vennett.app/blog", "https://vennett.app/en/blog"]);
-  expect(urls[32].alternates?.languages).toEqual({ es: "https://vennett.app/blog", en: "https://vennett.app/en/blog" });
+  expect(urls).toHaveLength(30);
+  expect(urls.slice(0, 28).map(item => item.url)).toEqual(FIJAS.flatMap(ruta => [`https://vennett.app${ruta}`, enIngles(ruta)]));
+  expect(urls.slice(28).map(item => item.url)).toEqual(["https://vennett.app/blog", "https://vennett.app/en/blog"]);
+  expect(urls[28].alternates?.languages).toEqual({ es: "https://vennett.app/blog", en: "https://vennett.app/en/blog", "x-default": "https://vennett.app/blog" });
 });
 
 it("Quiénes somos y la política editorial salen en los dos idiomas, con sus alternativas", async () => {
@@ -46,29 +46,35 @@ it("cada página pública anuncia sus dos versiones en las dos entradas", async 
   expect(urls[1].alternates?.languages).toEqual({ es: "https://vennett.app/", en: "https://vennett.app/en", "x-default": "https://vennett.app/" });
 });
 
-it("publica artículos por idioma con alternates y consulta ambos idiomas", async () => {
-  vi.mocked(listarPublicados).mockImplementation(async idioma => [{ slug: idioma === "es" ? "uno" : "two", titulo: "Lesson", resumen: "Summary", palabras: 200, publicado_en: "2026-01-01T00:00:00Z" }]);
+it("publica artículos por idioma y solo anuncia alternates cuando el slug existe en ambos idiomas", async () => {
+  vi.mocked(listarPublicados).mockImplementation(async idioma => [
+    { slug: "comun", titulo: "Shared", resumen: "Summary", palabras: 200, publicado_en: "2026-01-01T00:00:00Z" },
+    { slug: idioma === "es" ? "uno" : "two", titulo: "Lesson", resumen: "Summary", palabras: 200, publicado_en: "2026-01-01T00:00:00Z" },
+  ]);
   const urls = await sitemap();
-  expect(urls).toHaveLength(36);
+  expect(urls).toHaveLength(34);
   expect(listarPublicados).toHaveBeenCalledWith("es");
   expect(listarPublicados).toHaveBeenCalledWith("en");
-  expect(urls[34]).toEqual({ url: "https://vennett.app/blog/uno", lastModified: "2026-01-01T00:00:00Z",
-    alternates: { languages: { es: "https://vennett.app/blog/uno", en: "https://vennett.app/en/blog/uno" } } });
-  expect(urls[35].url).toBe("https://vennett.app/en/blog/two");
+  expect(urls[30]).toEqual({ url: "https://vennett.app/blog/comun", lastModified: "2026-01-01T00:00:00Z",
+    alternates: { languages: { es: "https://vennett.app/blog/comun", en: "https://vennett.app/en/blog/comun", "x-default": "https://vennett.app/blog/comun" } } });
+  expect(urls[31]).toEqual({ url: "https://vennett.app/blog/uno", lastModified: "2026-01-01T00:00:00Z" });
+  expect(urls[33]).toEqual({ url: "https://vennett.app/en/blog/two", lastModified: "2026-01-01T00:00:00Z" });
 });
 
-it("incluye la guía del premio cuando es visible", async () => {
+it("incluye la guía y páginas del premio solo cuando es visible", async () => {
   vi.mocked(listarPublicados).mockResolvedValue([]);
   vi.mocked(leerCiclo).mockResolvedValue({ premio: { visible: true } } as never);
   const urls = await sitemap();
   expect(urls.map(item => item.url)).toContain("https://vennett.app/aprender/el-premio");
+  expect(urls.map(item => item.url)).toContain("https://vennett.app/premio");
+  expect(urls.map(item => item.url)).toContain("https://vennett.app/legal/bases-premio");
 });
 
 it("conserva las páginas fijas aunque la API esté caída", async () => {
   vi.mocked(fetch).mockRejectedValue(new Error("offline"));
   vi.mocked(listarPublicados).mockImplementation(async idioma => { if (idioma === "es") throw new Error("offline"); return []; });
   const urls = await sitemap();
-  expect(urls).toHaveLength(34);
+  expect(urls).toHaveLength(30);
   expect(urls.map(item => item.url)).not.toContain("https://vennett.app/en/criptico");
 });
 
@@ -79,7 +85,7 @@ it("añade los archivos publicados por idioma con su fecha y excluye futuros y u
     { numero: 3, fecha: "9999-01-01" },
   ] }) as Response);
   const urls = await sitemap();
-  expect(urls).toHaveLength(40);
+  expect(urls).toHaveLength(36);
   expect(urls.slice(-2)).toEqual([
     { url: "https://vennett.app/criptico/1", lastModified: "2020-01-01" },
     { url: "https://vennett.app/en/criptico/2", lastModified: "2020-01-01" },
@@ -97,5 +103,5 @@ it("añade los archivos publicados por idioma con su fecha y excluye futuros y u
 it("si el índice devuelve un error HTTP conserva solo las rutas fijas", async () => {
   vi.mocked(listarPublicados).mockResolvedValue([]);
   vi.mocked(fetch).mockResolvedValue({ ok: false, status: 503 } as Response);
-  await expect(sitemap()).resolves.toHaveLength(34);
+  await expect(sitemap()).resolves.toHaveLength(30);
 });

@@ -50,7 +50,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   const publica = event.request.mode === "navigate"
-    && (url.pathname === "/" || url.pathname === "/como-funciona" || url.pathname === "/aprender" || url.pathname.startsWith("/aprender/") || url.pathname.startsWith("/legal/"));
+    && (url.pathname === "/" || url.pathname === "/en"
+      || url.pathname === "/como-funciona" || url.pathname === "/en/como-funciona"
+      || url.pathname === "/aprender" || url.pathname.startsWith("/aprender/")
+      || url.pathname === "/en/aprender" || url.pathname.startsWith("/en/aprender/")
+      || url.pathname === "/blog" || url.pathname.startsWith("/blog/")
+      || url.pathname === "/en/blog" || url.pathname.startsWith("/en/blog/")
+      || url.pathname === "/criptico" || url.pathname.startsWith("/criptico/")
+      || url.pathname === "/en/criptico" || url.pathname.startsWith("/en/criptico/")
+      || url.pathname.startsWith("/legal/") || url.pathname.startsWith("/en/legal/"))
+    && !/\/(?:boletin|confirmar|baja)(?:\/|$)/.test(url.pathname);
   const marca = /^\/(?:favicon\.(?:svg|ico)|marca\.svg|icon-[\w-]+\.png|apple-touch-icon\.png|apple-splash-[\dx]+\.png|manifest\.webmanifest|admin\/manifest\.json)$/.test(url.pathname);
   if (!publica && !marca) return;
   event.respondWith(

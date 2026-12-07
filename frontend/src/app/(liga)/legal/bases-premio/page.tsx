@@ -1,10 +1,14 @@
 import { PlantillaLegal } from "../PlantillaLegal";
 import { getLocale, getTranslations } from "next-intl/server";
+import { leerCiclo } from "@/lib/aprender";
 import { metadataCompartir } from "@/lib/sitio";
 
 export async function generateMetadata() {
-  const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
-  return metadataCompartir({ titulo: `${t("legal_bases_title")} · Vennett`, descripcion: t("meta_legal_bases_descripcion"), idioma, ruta: "/legal/bases-premio" });
+  const [t, idioma, ciclo] = await Promise.all([getTranslations(), getLocale(), leerCiclo()]);
+  return metadataCompartir({
+    titulo: `${t("legal_bases_title")} · Vennett`, descripcion: t("meta_legal_bases_descripcion"), idioma, ruta: "/legal/bases-premio",
+    indexar: ciclo?.premio.visible === true,
+  });
 }
 
 // Bases del premio anual: cifras de `motor/premio.py` y `procesos/premio.py`. Si cambian, cambia aquí.

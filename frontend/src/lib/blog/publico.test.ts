@@ -44,8 +44,12 @@ it("incluye al autor público y conserva los datos del artículo sin fecha de mo
   expect(datosArticulo({ articulo, idioma: "en", url: "https://vennett.app/en/blog/leccion" })).toEqual({
     "@context": "https://schema.org", "@type": "BlogPosting", headline: "Lesson", description: "Summary",
     datePublished: articulo.publicado_en, inLanguage: "en", mainEntityOfPage: "https://vennett.app/en/blog/leccion",
+    wordCount: 401,
     image: "https://vennett.app/en/blog/leccion/imagen",
-    author: { "@type": "Person", name: "Manuel" }, publisher: { "@type": "Organization", name: "Vennett" },
+    author: { "@type": "Person", name: "Manuel", url: "https://vennett.app/en/quienes-somos",
+      sameAs: ["https://x.com/maanufr_", "https://www.linkedin.com/in/manuel-llao-freire-a10b69278"] },
+    publisher: { "@type": "Organization", name: "Vennett", url: "https://vennett.app",
+      logo: { "@type": "ImageObject", url: "https://vennett.app/icon-512.png" } },
   });
 });
 

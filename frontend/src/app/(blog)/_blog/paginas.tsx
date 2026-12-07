@@ -48,19 +48,37 @@ async function Formulario({ idioma, titulo }: { idioma: Locale; titulo: "blog_ne
 export async function metadataBlog(idioma: Locale, slug?: string): Promise<Metadata> {
   const textos = await textosBlog(idioma);
   let articulo: Articulo | null = null;
+  let tieneAlternativo = true;
   if (slug) {
-    try { articulo = await leerPublicado(slug, idioma); }
-    catch { return { title: textos.seo, description: textos.error, robots: { index: false } }; }
+    const otro: Locale = idioma === "es" ? "en" : "es";
+    try {
+      const [actual, alterno] = await Promise.all([leerPublicado(slug, idioma), leerPublicado(slug, otro).catch(() => null)]);
+      articulo = actual;
+      tieneAlternativo = alterno !== null;
+    } catch { return { title: textos.seo, description: textos.error, robots: { index: false } }; }
     if (!articulo) notFound();
   }
   const title = articulo?.titulo ?? textos.seo;
   const description = articulo?.resumen ?? textos.intro;
   const url = `${URL_PUBLICA}${rutaBlog(idioma, slug)}`;
-  return { title, description, alternates: { canonical: url, languages: {
-    es: `${URL_PUBLICA}${rutaBlog("es", slug)}`, en: `${URL_PUBLICA}${rutaBlog("en", slug)}`,
-  } }, openGraph: { type: "article", title, description, url, locale: idioma === "es" ? "es_ES" : "en_GB",
-    ...(articulo ? { publishedTime: articulo.publicado_en, images: [{ url: `${url}/imagen`, width: 1200, height: 630 }] } : {}) },
-  twitter: { card: "summary_large_image", title, description, ...(articulo ? { images: [`${url}/imagen`] } : {}) } };
+  const urlEs = `${URL_PUBLICA}${rutaBlog("es", slug)}`;
+  const urlEn = `${URL_PUBLICA}${rutaBlog("en", slug)}`;
+  const imagen = articulo ? `${url}/imagen` : `${URL_PUBLICA}/og-vennett.png`;
+  return {
+    title, description,
+    alternates: {
+      canonical: url,
+      ...(tieneAlternativo && { languages: { es: urlEs, en: urlEn, "x-default": urlEs } }),
+    },
+    openGraph: {
+      type: articulo ? "article" : "website",
+      title, description, url, siteName: "Vennett",
+      locale: idioma === "es" ? "es_ES" : "en_GB",
+      ...(articulo ? { publishedTime: articulo.publicado_en } : {}),
+      images: [{ url: imagen, width: 1200, height: 630 }],
+    },
+    twitter: { card: "summary_large_image", title, description, images: [imagen] },
+  };
 }
 
 export async function Listado({ idioma }: { idioma: Locale }) {
@@ -93,7 +111,18 @@ export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }
   const indice = articulos?.findIndex(item => item.slug === slug) ?? -1;
   const anterior = indice >= 0 ? articulos?.[indice + 1] : undefined;
   const siguiente = indice > 0 ? articulos?.[indice - 1] : undefined;
-  const datos = datosArticulo({ articulo, idioma, url: `${URL_PUBLICA}${rutaBlog(idioma, slug)}` });
+  const urlArticulo = `${URL_PUBLICA}${rutaBlog(idioma, slug)}`;
+  const datos = [
+    datosArticulo({ articulo, idioma, url: urlArticulo }),
+    {
+      "@context": "https://schema.org", "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${idioma === "en" ? "/en" : "/"}` },
+        { "@type": "ListItem", position: 2, name: textos.title, item: `${URL_PUBLICA}${rutaBlog(idioma)}` },
+        { "@type": "ListItem", position: 3, name: articulo.titulo, item: urlArticulo },
+      ],
+    },
+  ];
   return <main lang={idioma}><Cabecera idioma={idioma} hrefEs={hrefEs} hrefEn={hrefEn} textos={textos} atras />
     <article className="blog-articulo">
       <h1>{articulo.titulo}</h1><Fecha articulo={articulo} idioma={idioma} textos={textos} />

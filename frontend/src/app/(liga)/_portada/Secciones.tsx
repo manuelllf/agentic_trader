@@ -222,7 +222,9 @@ export function Pie({ idioma }: { idioma: Idioma }) {
       <div className="pie-col pie-letra"><p className="pie-tit">{t("portada_pie_letra")}</p>
         <ul>{[1, 2, 3, 4].map((i) => <li key={i}>{t(`portada_pie_letra_${i}`)}</li>)}</ul></div>
       <nav className="pie-col" aria-label={t("portada_pie_vennett")}><p className="pie-tit">{t("portada_pie_vennett")}</p><ul>
+        <li><Link href="/liga">{t("landing_ver_liga")}</Link></li>
         <li><Link href="/como-funciona">{t("landing_como_funciona")}</Link></li>
+        <li><Link href="/aprender">{t("portada_pie_aprender")}</Link></li>
         <li><Link href="/quienes-somos">{t("landing_quienes")}</Link></li>
         <li><Link href="/politica-editorial">{t("landing_politica_editorial")}</Link></li>
         <li><Link href={`${idioma === "en" ? "/en" : ""}/blog`}>{t("portada_pie_boletin")}</Link></li>

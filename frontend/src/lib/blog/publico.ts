@@ -1,4 +1,4 @@
-import { AUTOR_PUBLICO } from "@/lib/sitio";
+import { AUTOR_PUBLICO, PERFILES_PUBLICOS, URL_PUBLICA } from "@/lib/sitio";
 import type { Locale } from "@/i18n/locale";
 
 export type ArticuloResumen = { slug: string; titulo: string; resumen: string; publicado_en: string; palabras: number };
@@ -21,13 +21,16 @@ export async function leerPublicado(slug: string, idioma: Locale): Promise<Artic
 export function datosArticulo({ articulo, idioma, url }: {
   articulo: ArticuloResumen; idioma: Locale; url: string;
 }) {
+  const prefijo = idioma === "en" ? "/en" : "";
   return {
     "@context": "https://schema.org", "@type": "BlogPosting",
     headline: articulo.titulo, description: articulo.resumen,
-    datePublished: articulo.publicado_en, inLanguage: idioma, mainEntityOfPage: url,
+    datePublished: articulo.publicado_en,
+    inLanguage: idioma, mainEntityOfPage: url,
+    wordCount: articulo.palabras,
     image: `${url}/imagen`,
-    author: { "@type": "Person", name: AUTOR_PUBLICO },
-    publisher: { "@type": "Organization", name: "Vennett" },
+    author: { "@type": "Person", name: AUTOR_PUBLICO, url: `${URL_PUBLICA}${prefijo}/quienes-somos`, sameAs: PERFILES_PUBLICOS },
+    publisher: { "@type": "Organization", name: "Vennett", url: URL_PUBLICA, logo: { "@type": "ImageObject", url: `${URL_PUBLICA}/icon-512.png` } },
   };
 }
 

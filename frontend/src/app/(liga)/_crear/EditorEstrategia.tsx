@@ -32,9 +32,10 @@ import { PasoIdea } from "./PasoIdea";
 import { PasoCartera } from "./PasoCartera";
 import { PasoCriterios } from "./PasoCriterios";
 import { CarteraHoja } from "./CarteraHoja";
+import { HojaAyudaPaso } from "./HojaAyudaPaso";
 import { diferenciaCartera } from "./diferencias";
 import { useDeshacer } from "./useDeshacer";
-import { AvisoCrear, IconoAtras } from "./piezas";
+import { AvisoCrear, IconoAtras, IconoInfo } from "./piezas";
 import "../liga/ranking.css";
 import "./constructor.css";
 const RUTA_ACTUAL = (id?: string) => (id ? `/crear/${id}` : "/crear");
@@ -126,6 +127,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
   const [b, setB] = useState<Borrador | null>(null);
   const deshacer = useDeshacer();
   const [hojaAbierta, setHojaAbierta] = useState(false);
+  const [ayudaAbierta, setAyudaAbierta] = useState(false);
   const cerrarHoja = useCallback(() => setHojaAbierta(false), []);
   const ultimaCartera = useRef<EmpresaViva[] | null>(null);
   const [movimientos, setMovimientos] = useState<{ entran: string[]; salen: EmpresaViva[] }>({ entran: [], salen: [] });
@@ -747,7 +749,18 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
         onKeyDownCapture={e => { if (e.target instanceof HTMLInputElement && e.target.type === "range" && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key)) deshacer.iniciar(b); }}
         onPointerUpCapture={() => deshacer.terminar(b)} onPointerCancelCapture={() => deshacer.terminar(b)}
         onKeyUpCapture={() => deshacer.terminar(b)} onBlurCapture={() => deshacer.terminar(b)}>
-        <h2 ref={etapaRef} tabIndex={-1} className="cr-pregunta constructor-pregunta">{t(PREGUNTAS[etapa])}</h2>
+        <div className="cr-pregunta-cab">
+          <h2 ref={etapaRef} tabIndex={-1} className="cr-pregunta constructor-pregunta">{t(PREGUNTAS[etapa])}</h2>
+          <button
+            type="button"
+            className="cr-info cr-pregunta-info"
+            aria-label={t("builder_ayuda_paso_aria")}
+            aria-haspopup="dialog"
+            onClick={() => setAyudaAbierta(true)}
+          >
+            <IconoInfo />
+          </button>
+        </div>
         <div key={etapa} className="cr-fundido">
           {etapa === 0 && <PasoIdea catalogo={catalogo} mercado={mercado} idea={convFrase} reglas={b.reglas}
             estrategiaId={id} quedan={convQuedan} alCambiarQuedan={setConvQuedan}
@@ -810,6 +823,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
         onDeshacer={() => { const copia = deshacer.recuperar(); if (copia) actualizarB(copia, false); setAvisoCartera(null); }} />}
       <CarteraHoja abierta={hojaAbierta} onCerrar={cerrarHoja}><CarteraViva {...carteraProps} />
         {ACTUALIZACION_VISIBLE && usarFrescas && <p className="cr-pie">{t("builder_actualizar_hecha")}</p>}</CarteraHoja>
+      <HojaAyudaPaso etapa={etapa} abierta={ayudaAbierta} onCerrar={() => setAyudaAbierta(false)} />
       <BarraPestanas />
       {LECTURA_VISIBLE && <LecturasModal abierto={modalLecturas} tickers={tickersLecturas} activo={tickerLectura}
         lecturas={lecturas} leyendo={leyendo} error={errorLectura}

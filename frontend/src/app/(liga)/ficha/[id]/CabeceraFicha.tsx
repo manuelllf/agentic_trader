@@ -12,10 +12,18 @@ import { useMontado } from "@/lib/montado";
 
 type Props = {
   nombre: string; idEstrategia: string; esDueno: boolean; puedeCopiar: boolean; ocupado: boolean;
-  onCopiar: () => void; onReportar: () => void;
+  onCopiar: () => void; onReportar: () => void; onCompartir?: () => void;
   /** Mientras carga la ficha: solo el chevron de volver. */
   sinAcciones?: boolean;
 };
+
+const ICONO_COMPARTIR = (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 3v12" />
+    <path d="M7.5 7.5 12 3l4.5 4.5" />
+    <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+  </svg>
+);
 
 const ICONO_COPIAR = (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -29,7 +37,7 @@ const ICONO_REPORTAR = (
   </svg>
 );
 
-export function CabeceraFicha({ nombre, idEstrategia, esDueno, puedeCopiar, ocupado, onCopiar, onReportar, sinAcciones = false }: Props) {
+export function CabeceraFicha({ nombre, idEstrategia, esDueno, puedeCopiar, ocupado, onCopiar, onReportar, onCompartir, sinAcciones = false }: Props) {
   const t = useTranslations();
   const router = useRouter();
   const [volver, setVolver] = useState<{ texto: string; ruta: string } | null>(null);
@@ -68,6 +76,16 @@ export function CabeceraFicha({ nombre, idEstrategia, esDueno, puedeCopiar, ocup
       </button>
       <h1 className="cab-titulo">{nombre}</h1>
       <div className="cab-der">
+        {!sinAcciones && onCompartir && (
+          <button
+            type="button"
+            className="fi-compartir"
+            aria-label={t("ficha_compartir_aria", { name: nombre })}
+            onClick={onCompartir}
+          >
+            {ICONO_COMPARTIR}
+          </button>
+        )}
         {sinAcciones ? null : esDueno ? (
           <Link className="fi-accion" href={`/crear/${idEstrategia}`}>{t("strategies_edit")}</Link>
         ) : (

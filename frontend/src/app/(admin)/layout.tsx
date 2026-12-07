@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Geist } from "next/font/google";
+import { normalizeLocale } from "@/i18n/locale";
+import { loadMessages } from "@/i18n/messages";
 import PwaInstall from "@/components/PwaInstall";
 import { textosInstalar } from "@/components/pwaTextos";
 import "./admin.css";
@@ -29,11 +32,15 @@ const FRAUNCES = "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wg
   + "0,9..144,500;0,9..144,600;1,9..144,500&display=swap";
 
 export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const locale = normalizeLocale(await getLocale()) ?? "es";
+  const [messages, textos] = await Promise.all([loadMessages(locale, "all"), textosInstalar()]);
   return (
     <div className={`${geistSans.variable} salas`}>
       <link rel="stylesheet" href={FRAUNCES} precedence="default" />
-      {children}
-      <PwaInstall textos={await textosInstalar()} />
+      <NextIntlClientProvider locale={locale} messages={messages} timeZone="America/New_York">
+        {children}
+        <PwaInstall textos={textos} />
+      </NextIntlClientProvider>
     </div>
   );
 }
