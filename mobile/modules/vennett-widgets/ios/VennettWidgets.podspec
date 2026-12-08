@@ -7,7 +7,7 @@ Pod::Spec.new do |s|
   s.description    = 'Guarda la instantánea que leen los widgets de iPhone y repinta.'
   s.author         = ''
   s.homepage       = 'https://vennett.app'
-  s.platforms      = { :ios => '17.0' }
+  s.platforms      = { :ios => '16.4' }
   s.source         = { git: '' }
   s.static_framework = true
 
