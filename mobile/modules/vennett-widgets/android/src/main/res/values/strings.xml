@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vennett_widget_mi_semana">Mi semana</string>
+    <string name="vennett_widget_mi_semana_desc">Tu estrategia esta semana frente al S&amp;P 500.</string>
+    <string name="vennett_widget_mis_estrategias">Mis estrategias</string>
+    <string name="vennett_widget_mis_estrategias_desc">Tus estrategias apuntadas y cómo van.</string>
+    <string name="vennett_widget_sin_sesion">Entra en Vennett para ver tu semana.</string>
+    <string name="vennett_widget_sin_estrategias">Aún no tienes estrategias apuntadas.</string>
+    <string name="vennett_widget_sp">S&amp;P</string>
+    <string name="vennett_widget_puesto">Puesto %1$s</string>
+    <string name="vennett_widget_dato">Datos del %1$s</string>
+    <string name="vennett_widget_cambios_abiertos">Cambios abiertos</string>
+    <string name="vennett_widget_cartera_fijada">Cartera fijada</string>
+    <string name="vennett_widget_vs_sp">vs S&amp;P esta semana</string>
+    <string name="vennett_widget_cierran">Cierran %1$s</string>
+</resources>

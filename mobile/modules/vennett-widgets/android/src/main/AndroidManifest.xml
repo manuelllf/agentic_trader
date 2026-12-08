@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <receiver
+        android:name="expo.modules.vennettwidgets.MiSemanaWidgetReceiver"
+        android:exported="false"
+        android:label="@string/vennett_widget_mi_semana">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/vennett_mi_semana" />
+    </receiver>
+    <receiver
+        android:name="expo.modules.vennettwidgets.MisEstrategiasWidgetReceiver"
+        android:exported="false"
+        android:label="@string/vennett_widget_mis_estrategias">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/vennett_mis_estrategias" />
+    </receiver>
+  </application>
+</manifest>

@@ -9,11 +9,13 @@
     },
     "prueba": {
       "distribution": "internal",
+      "environment": "production",
       "android": { "buildType": "apk" },
       "env": { "EXPO_PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAFY4UhtN6kF5T8sj" }
     },
     "tiendas": {
       "autoIncrement": true,
+      "environment": "production",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://agentictrader-production.up.railway.app",
         "EXPO_PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAFY4UhtN6kF5T8sj"
