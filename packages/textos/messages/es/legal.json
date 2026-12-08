@@ -190,5 +190,20 @@
   "legal_privacy_summaries_basis": "enviarte resúmenes de tus estrategias y tu posición en las ligas como parte del servicio. Puedes desactivarlos en Tu cuenta, Avisos.",
   "legal_privacy_antibot": "Verificación anti-bots",
   "legal_privacy_antibot_data": "IP y datos del navegador que trata Cloudflare Turnstile en el alta, la recuperación y el boletín para prevenir abusos.",
-  "legal_privacy_retention_newsletter": "El boletín sin confirmar se borra a los 7 días; los suscriptores confirmados se conservan hasta que se den de baja."
+  "legal_privacy_retention_newsletter": "El boletín sin confirmar se borra a los 7 días; los suscriptores confirmados se conservan hasta que se den de baja.",
+  "legal_delete_short": "Borrar cuenta",
+  "legal_delete_title": "Borrar tu cuenta de Vennett",
+  "legal_delete_summary_1": "Puedes borrar tu cuenta cuando quieras.",
+  "legal_delete_summary_2": "Se borra al momento y no se puede deshacer.",
+  "legal_delete_summary_3": "Si no puedes entrar, escribe a legal@vennett.app.",
+  "legal_delete_steps_title": "Desde la app o la web",
+  "legal_delete_step_1": "Entra en tu cuenta.",
+  "legal_delete_step_2": "Ve a Tu cuenta y pulsa Borrar cuenta.",
+  "legal_delete_step_3": "Escribe {palabra} y confirma.",
+  "legal_delete_no_access_title": "Si no puedes entrar",
+  "legal_delete_no_access_text": "Escribe a legal@vennett.app desde el correo de tu cuenta, con el asunto «Borrar mi cuenta».",
+  "legal_delete_erased_title": "Qué se borra",
+  "legal_delete_erased_text": "Al borrar la cuenta se eliminan al momento tu correo, perfil, límites de uso, pruebas, consentimientos, estrategias, borradores, resultados y las ligas privadas que hayas creado.",
+  "legal_delete_kept_title": "Qué se conserva",
+  "legal_delete_subscription": "Si tienes un plan de pago activo, cancela la suscripción antes de borrar la cuenta."
 }

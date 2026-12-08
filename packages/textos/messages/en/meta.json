@@ -31,5 +31,6 @@
   "meta_cuenta_avisos_titulo": "Notifications",
   "meta_cuenta_legal_titulo": "Legal",
   "meta_cuenta_borrar_titulo": "Delete account",
-  "meta_cuenta_verificacion_titulo": "Verification"
+  "meta_cuenta_verificacion_titulo": "Verification",
+  "meta_legal_borrar_descripcion": "How to request deletion of your Vennett account and data."
 }

@@ -9,7 +9,7 @@ import "../liga/ranking.css";
 import "../_ui/grupos.css";
 import "../_ui/paginas.css";
 
-export type DocumentoLegal = "aviso" | "privacidad" | "terminos" | "cookies";
+export type DocumentoLegal = "aviso" | "privacidad" | "terminos" | "cookies" | "borrar";
 
 const DOCUMENTOS: [DocumentoLegal, string][] = [
   ["aviso", "legal_notice_title"],

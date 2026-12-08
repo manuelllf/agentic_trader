@@ -190,5 +190,20 @@
   "legal_privacy_summaries_basis": "sending summaries of your strategies and league position as part of the service. You can turn them off in Your account, Notifications.",
   "legal_privacy_antibot": "Anti-bot verification",
   "legal_privacy_antibot_data": "IP and browser data processed by Cloudflare Turnstile during sign-up, recovery and newsletter registration to prevent abuse.",
-  "legal_privacy_retention_newsletter": "Unconfirmed newsletter registrations are deleted after 7 days; confirmed subscribers are retained until they unsubscribe."
+  "legal_privacy_retention_newsletter": "Unconfirmed newsletter registrations are deleted after 7 days; confirmed subscribers are retained until they unsubscribe.",
+  "legal_delete_short": "Delete account",
+  "legal_delete_title": "Delete your Vennett account",
+  "legal_delete_summary_1": "You can delete your account at any time.",
+  "legal_delete_summary_2": "It is deleted immediately and cannot be undone.",
+  "legal_delete_summary_3": "If you cannot sign in, write to legal@vennett.app.",
+  "legal_delete_steps_title": "From the app or the web",
+  "legal_delete_step_1": "Sign in to your account.",
+  "legal_delete_step_2": "Go to Your account and tap Delete account.",
+  "legal_delete_step_3": "Type {palabra} and confirm.",
+  "legal_delete_no_access_title": "If you cannot sign in",
+  "legal_delete_no_access_text": "Write to legal@vennett.app from the email address on your account, with the subject “Delete my account”.",
+  "legal_delete_erased_title": "What is deleted",
+  "legal_delete_erased_text": "When you delete your account, your email, profile, usage limits, trials, consents, strategies, drafts, results and the private leagues you created are deleted immediately.",
+  "legal_delete_kept_title": "What is kept",
+  "legal_delete_subscription": "If you have an active paid plan, cancel your subscription before deleting your account."
 }
