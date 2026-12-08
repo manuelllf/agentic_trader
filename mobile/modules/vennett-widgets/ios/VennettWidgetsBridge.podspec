@@ -1,7 +1,7 @@
 require 'json'
 
 Pod::Spec.new do |s|
-  s.name           = 'VennettWidgets'
+  s.name           = 'VennettWidgetsBridge'
   s.version        = '1.0.0'
   s.summary        = 'Puente de los widgets de Vennett'
   s.description    = 'Guarda la instantánea que leen los widgets de iPhone y repinta.'
