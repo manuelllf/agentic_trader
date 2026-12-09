@@ -13,6 +13,7 @@ export function LegalCuenta() {
     { href: "/quienes-somos", texto: t("about_title") },
     { href: "/politica-editorial", texto: t("editorial_title") },
     { href: "/legal/cookies", texto: t("legal_cookies_title") },
+    { href: "/legal/borrar-cuenta", texto: t("legal_delete_short") },
   ];
 
   return (

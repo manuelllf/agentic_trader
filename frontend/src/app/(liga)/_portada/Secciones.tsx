@@ -239,6 +239,7 @@ export function Pie({ idioma }: { idioma: Idioma }) {
         <li><Link href="/legal/aviso">{t("landing_aviso_legal")}</Link></li>
         <li><Link href="/legal/privacidad">{t("landing_privacidad")}</Link></li>
         <li><Link href="/legal/cookies">{t("landing_cookies")}</Link></li>
+        <li><Link href="/legal/borrar-cuenta">{t("legal_delete_short")}</Link></li>
       </ul></nav>
     </div>
     <div className="dentro"><p className="pie-legal">{t("portada_pie_aviso")}</p></div>

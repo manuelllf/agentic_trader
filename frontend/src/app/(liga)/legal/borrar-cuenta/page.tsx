@@ -7,7 +7,8 @@ export async function generateMetadata() {
   return metadataCompartir({ titulo: `${t("legal_delete_short")} · Vennett`, descripcion: t("meta_legal_borrar_descripcion"), idioma: "es", ruta: "/legal/borrar-cuenta" });
 }
 
-// Página pública para pedir el borrado de la cuenta sin tener la app (requisito de Google Play). Sin enlaces desde la web.
+// Página pública para pedir el borrado de la cuenta sin tener la app (requisito de Google Play).
+// Enlazada desde el pie de la portada y desde la sección Legal de la cuenta.
 export default async function BorrarCuenta() {
   const t = await getTranslations();
   return (

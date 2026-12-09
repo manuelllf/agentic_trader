@@ -27,6 +27,7 @@ describe("LegalCuenta", () => {
       ["Quiénes somos", "/quienes-somos"],
       ["Política editorial", "/politica-editorial"],
       ["Cookies", "/legal/cookies"],
+      ["Borrar cuenta", "/legal/borrar-cuenta"],
     ]);
     expect(el.querySelector("h1")?.textContent).toBe("Legal");
   });
