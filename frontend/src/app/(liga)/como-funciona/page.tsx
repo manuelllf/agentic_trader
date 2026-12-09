@@ -12,7 +12,7 @@ import "../_ui/paginas.css";
 
 export async function generateMetadata() {
   const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
-  return metadataCompartir({ titulo: `${t("help_title")} · Vennett`, descripcion: t("meta_como_funciona_descripcion"), idioma, ruta: "/como-funciona" });
+  return metadataCompartir({ titulo: t("meta_como_funciona_titulo"), descripcion: t("meta_como_funciona_descripcion"), idioma, ruta: "/como-funciona" });
 }
 
 function Chevron() {
