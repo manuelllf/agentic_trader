@@ -6,7 +6,6 @@ import type { Locale } from "@/i18n/locale";
 import { medioPropio } from "@/lib/blog/imagenes";
 import type { ArticuloResumen } from "@/lib/blog/publico";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
-import { AvisoIdioma } from "@/components/AvisoIdioma";
 
 export type Textos = Record<string, string>;
 export const rutaBlog = (idioma: Locale, slug?: string) => `${idioma === "en" ? "/en" : ""}/blog${slug ? `/${encodeURIComponent(slug)}` : ""}`;
@@ -22,7 +21,6 @@ export function Cabecera({ idioma, hrefEs, hrefEn, textos, atras = false }: { id
         : <Link href="/" className="wordmark"><Marca /></Link>}
       <SelectorIdioma actual={idioma} enlaces={{ es: hrefEs, en: hrefEn }} etiqueta={textos.language_label} />
     </header>
-    <AvisoIdioma />
   </>;
 }
 

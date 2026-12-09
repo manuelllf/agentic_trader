@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import * as api from "@/lib/criptico/api";
 import type { Idioma, Textos } from "@/lib/criptico/tipos";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
-import { AvisoIdioma } from "@/components/AvisoIdioma";
 import { Marca } from "../../(liga)/_ui/Marca";
 import { ruta, traductor } from "./textos";
 import { Esqueleto } from "./Esqueleto";
@@ -35,7 +34,6 @@ export default function Token({ idioma, textos, token, accion }: {
       <nav><SelectorIdioma actual={idioma} etiqueta={t("cr_idioma_selector")}
         enlaces={{ es: `${ruta("es")}/${accion}${consulta}`, en: `${ruta("en")}/${accion}${consulta}` }} /></nav>
     </header>
-    <AvisoIdioma />
     <main className="cr-estado" lang={idioma}>
       <h1>{t(`cr_${accion}_titulo`)}</h1>{estado === "cr_cargando" ? <Esqueleto variante="lista" etiqueta={t(estado)} /> : <p role="status">{t(estado)}</p>}
       {estado === "cr_error" && <button type="button" className="btn pri" onClick={() => setIntento(n => n + 1)}>{t("cr_reintentar")}</button>}

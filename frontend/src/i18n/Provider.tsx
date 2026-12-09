@@ -161,7 +161,7 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
     });
   }, [applyLocale]);
 
-  // En las páginas públicas el idioma del dispositivo solo sale en el aviso; cambiarlo aquí dejaría el texto en español con `lang="en"`.
+  // En las páginas públicas el idioma del dispositivo no cambia la página; cambiarlo aquí dejaría el texto en español con `lang="en"`.
   useEffect(() => {
     if (idiomaDeRuta(window.location.pathname) || paginaPublicaIdioma(window.location.pathname)) return;
     if (account.current || normalizeLocale(readCookie(LOCALE_COOKIE, document.cookie))) return;

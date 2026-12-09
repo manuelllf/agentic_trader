@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-vi.mock("@/components/AvisoIdioma", () => ({ AvisoIdioma: () => null }));
 vi.mock("@/lib/criptico/api", () => ({ confirmar: () => new Promise(() => {}), baja: () => new Promise(() => {}) }));
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";

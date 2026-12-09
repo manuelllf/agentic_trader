@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-vi.mock("@/components/AvisoIdioma", () => ({ AvisoIdioma: () => null }));
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";

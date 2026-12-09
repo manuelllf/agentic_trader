@@ -8,7 +8,6 @@ import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
-import { AvisoIdioma } from "@/components/AvisoIdioma";
 import { enlacesDeIdioma, paginaPublicaIdioma } from "@/i18n/locale";
 import { anotarTitulo, cambioDeRuta, origenEn, pilaGuardada } from "@/lib/liga/origen";
 import { Sesion } from "../_sesion/Sesion";
@@ -54,5 +53,5 @@ export function CabeceraPagina({ titulo, derecha }: { titulo: string; derecha?: 
       <p className="cab-titulo">{titulo}</p>
       <div className="cab-der">{derecha ?? conIdioma ?? <Sesion />}</div>
     </header>;
-  return <>{cabecera}<AvisoIdioma /></>;
+  return cabecera;
 }

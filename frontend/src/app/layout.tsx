@@ -51,7 +51,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const language = await getLocale();
   const locale = normalizeLocale(language) ?? "es";
-  // El idioma del dispositivo solo lo usa el aviso de las páginas públicas (AvisoIdioma); no cambia la página.
+  // El idioma del dispositivo no cambia la página: en las públicas se elige con el selector EN | ES.
   const dispositivo = acceptLanguage((await headers()).get("accept-language"));
   // Solo los dominios públicos llegan al cliente desde el layout raíz; /admin añade los suyos en su propio layout.
   const messages = await loadMessages(locale, "public");

@@ -12,7 +12,6 @@ import { AUTOR_PUBLICO, URL_PUBLICA } from "@/lib/sitio";
 import Boletin from "./Boletin";
 import { CabeceraDeLista } from "./CabeceraDeLista";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
-import { AvisoIdioma } from "@/components/AvisoIdioma";
 import { Cabecera, Cuerpo, Destacado, Fecha, Fila, Pie, rutaBlog, type Textos } from "./componentes";
 
 type Traductor = (clave: string, valores?: Record<string, string | number>) => string;
@@ -91,7 +90,6 @@ export async function Listado({ idioma }: { idioma: Locale }) {
     <CabeceraDeLista titulo={textos.title}
       izquierda={<Link href="/" className="wordmark"><Marca /></Link>}
       derecha={<SelectorIdioma actual={idioma} enlaces={{ es: rutaBlog("es"), en: rutaBlog("en") }} etiqueta={textos.language_label} />} />
-    <AvisoIdioma />
     <Formulario idioma={idioma} titulo="blog_newsletter_title" />
     {articulos === null ? <p role="alert">{textos.error}</p> : articulos.length === 0 ? <p>{textos.empty}</p> : <>
       {destacado && <Destacado articulo={destacado} idioma={idioma} textos={textos} />}

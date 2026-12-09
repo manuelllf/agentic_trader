@@ -3,7 +3,6 @@
 import Link from "next/link";
 import type { Ref } from "react";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
-import { AvisoIdioma } from "@/components/AvisoIdioma";
 import type { Idioma, Traducir } from "@/lib/criptico/tipos";
 import { Marca } from "../../(liga)/_ui/Marca";
 import { ruta } from "./textos";
@@ -22,6 +21,5 @@ export default function Cabecera({ idioma, t, enlaces, actual, alAyuda, refAyuda
         <button type="button" ref={refAyuda} className="cr-icono" onClick={alAyuda} aria-label={t("cr_leer")}>?</button>
       </nav>
     </header>
-    <AvisoIdioma />
   </>;
 }
