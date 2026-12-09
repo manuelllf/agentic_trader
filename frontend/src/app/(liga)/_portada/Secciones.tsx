@@ -226,7 +226,7 @@ export function Pie({ idioma }: { idioma: Idioma }) {
     <div className="dentro pie-rejilla">
       <div className="pie-col pie-marca"><Marca className="nombre" /><p>{t("portada_pie_lema")}</p></div>
       <div className="pie-col pie-letra"><p className="pie-tit">{t("portada_pie_letra")}</p>
-        <ul>{[1, 2, 3, 4].map((i) => <li key={i}>{t(`portada_pie_letra_${i}`)}</li>)}</ul></div>
+        <ul>{[1, 2, 3, 4, 5].map((i) => <li key={i}>{t(`portada_pie_letra_${i}`)}</li>)}</ul></div>
       <nav className="pie-col" aria-label={t("portada_pie_vennett")}><p className="pie-tit">{t("portada_pie_vennett")}</p><ul>
         <li><Link href="/liga">{t("landing_ver_liga")}</Link></li>
         <li><Link href="/como-funciona">{t("landing_como_funciona")}</Link></li>

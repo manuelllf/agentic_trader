@@ -2,6 +2,7 @@
   "help_title": "How it works",
   "help_heading": "How companies make it into your strategy",
   "help_intro": "You set the rules. Each month, we apply them to the same companies and the same scores for everyone.",
+  "help_sin_banco": "The league asks for no bank details or broker logins. Everything is on paper.",
   "help_step_1_title": "The same snapshot for everyone",
   "help_step_1_text": "On the last trading day of each month, we take a snapshot of {total} U.S. companies and their data. Every strategy starts from that same snapshot.",
   "help_step_1_text_sin_cifra": "On the last trading day of each month, we take a snapshot of U.S. companies and their data. Every strategy starts from that same snapshot.",

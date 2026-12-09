@@ -58,6 +58,7 @@ it("con datos: cifras en los pasos y bloques en el orden de la maqueta", async (
   expect(orden).toEqual(["H1.", "H2.pg-sec", "H2.pg-sec", "H2.pg-sec", "A.cu-boton", "P.pg-pie"]);
   expect(container.querySelectorAll(".cu-cab")).toHaveLength(2);
   expect(container.querySelectorAll(".cu-celda.texto").length).toBe(4 + 4 + 5);
+  expect(container.querySelector(".pg-txt")?.textContent).toBe(help.help_sin_banco);
 });
 
 it("sin datos: el texto del paso 1 va sin cifra y no hay cifras", async () => {

@@ -84,6 +84,7 @@ export default async function ComoFunciona() {
             </li>
           ))}
         </ul>
+        <p className="pg-txt">{t("help_sin_banco")}</p>
 
         <h2 className="pg-sec">{t("help_ai_or_code_heading")}</h2>
         {listas.map((l) => (

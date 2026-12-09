@@ -124,7 +124,7 @@ describe("Portada", () => {
     const p = idioma === "en" ? "/en" : "";
     expect(enlaces).toEqual([`${p}/liga`, `${p}/como-funciona`, `${p}/aprender`, `${p}/quienes-somos`, `${p}/politica-editorial`, `${p}/blog`,
       `${p}/legal/aviso`, `${p}/legal/privacidad`, `${p}/legal/cookies`, `${p}/legal/borrar-cuenta`]);
-    expect(el.querySelectorAll(".pie-letra li")).toHaveLength(4);
+    expect(el.querySelectorAll(".pie-letra li")).toHaveLength(5);
   });
 
   it("sin datos de la demo no hay globo ni ideas, pero sí titular y acción", () => {

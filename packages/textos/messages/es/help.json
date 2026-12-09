@@ -2,6 +2,7 @@
   "help_title": "Cómo funciona",
   "help_heading": "Cómo entran las empresas en tu estrategia",
   "help_intro": "Tú pones las reglas. Cada mes las aplicamos a las mismas empresas y con las mismas notas para todo el mundo.",
+  "help_sin_banco": "La liga no pide datos bancarios ni claves de bróker. Todo es papel.",
   "help_step_1_title": "Una foto igual para todos",
   "help_step_1_text": "El último día de bolsa del mes fotografiamos {total} empresas de EE. UU. con sus datos. Todas las estrategias parten de esa misma foto.",
   "help_step_1_text_sin_cifra": "El último día de bolsa del mes fotografiamos las empresas de EE. UU. con sus datos. Todas las estrategias parten de esa misma foto.",
