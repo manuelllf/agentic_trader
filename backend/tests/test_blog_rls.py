@@ -150,8 +150,9 @@ def test_boletin_alta_confirmacion_y_baja(cx):
     assert _filas(cx, "select blog.confirmar(%s)", (h1,)) == [(False,)]
     assert _filas(cx, "select blog.confirmar(%s)", (h2,)) == [(True,)]
     _sistema(cx)
+    # El hash se conserva al confirmar (liga_077): así repetir la confirmación no falla.
     assert _filas(cx, "select estado, hash_alta, alta_expira, confirmado_en is not null "
-                  "from blog.suscriptores where correo = 'persona@prueba.local'") == [('confirmado', None, None, True)]
+                  "from blog.suscriptores where correo = 'persona@prueba.local'") == [('confirmado', h2, None, True)]
     antes = _filas(cx, consulta)
     _como(cx, None)
     assert _filas(cx, "select blog.suscribir('persona@prueba.local', 'en', %s, %s)", (h1, t1)) == [(False,)]
