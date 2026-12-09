@@ -59,5 +59,36 @@ export function CuerpoGuia({ clave, ciclo, mercado, t, locale }: {
       <ul className="cu-grupo"><li><Link className="cu-celda" href="/liga"><span>{t("learn_ir_clasificacion").replace(/\s*›$/, "")}</span><span /><Chevron /></Link></li></ul>
     </>;
   }
+  if (clave === "g6") return <>
+    <h2 className="pg-sec">{t("learn_g6_que_t")}</h2>
+    <p className="pg-txt">{t("learn_g6_que_d1")}</p>
+    <p className="pg-txt">{t("learn_g6_que_d2")}</p>
+    <p className="pg-txt">{t("learn_g6_que_d3")}</p>
+    <Seccion t={t} titulo="learn_g6_donde_t" texto="learn_g6_donde_d" />
+    <h2 className="pg-sec">{t("learn_g6_mirar_t")}</h2>
+    <p className="pg-txt">{t("learn_g6_mirar_d")}</p>
+    <ul className="cu-grupo numerado">{[1, 2, 3, 4, 5].map(i => <li key={i}>
+      <div className="pg-paso"><span className="n">{i}</span><b>{t(`learn_g6_m${i}_t`)}</b><p>{t(`learn_g6_m${i}_d`)}</p></div>
+    </li>)}</ul>
+    <Seccion t={t} titulo="learn_g6_no_t" texto="learn_g6_no_d" />
+    <h2 className="pg-sec">{t("learn_g6_ej_t")}</h2>
+    <p className="pg-txt">{t("learn_g6_ej_d1")}</p>
+    <p className="pg-txt">{t("learn_g6_ej_d2")}</p>
+    <Seccion t={t} titulo="learn_g6_prac_t" texto="learn_g6_prac_d" />
+    <p className="cu-pie">{t("learn_g6_aviso")}</p>
+    <h2 className="pg-sec">{t("learn_g6_fuentes_t")}</h2>
+    <ul className="cu-grupo">{FUENTES_10Q.map(f => <li key={f.url}><a className="cu-celda alta" href={f.url} target="_blank" rel="noopener noreferrer">
+      <span className="t"><b>{t(f.clave)}</b></span><span />
+    </a></li>)}</ul>
+  </>;
   return null;
 }
+
+// Fuentes de la guía del 10-Q, en el mismo orden que sus textos. Comprobadas el 9-dic-2026.
+const FUENTES_10Q = [
+  { clave: "learn_g6_f1", url: "https://www.sec.gov/divisions/corpfin/forms/10q.htm" },
+  { clave: "learn_g6_f2", url: "https://www.investor.gov/introduction-investing/investing-basics/glossary/form-10-q" },
+  { clave: "learn_g6_f3", url: "https://www.sec.gov/about/reports-publications/beginners-guide-financial-statements" },
+  { clave: "learn_g6_f4", url: "https://www.sec.gov/edgar/search/" },
+  { clave: "learn_g6_f5", url: "https://investor.nvidia.com" },
+] as const;

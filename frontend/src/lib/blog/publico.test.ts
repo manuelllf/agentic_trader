@@ -46,7 +46,7 @@ it("incluye al autor público y conserva los datos del artículo sin fecha de mo
     datePublished: articulo.publicado_en, inLanguage: "en", mainEntityOfPage: "https://vennett.app/en/blog/leccion",
     wordCount: 401,
     image: "https://vennett.app/en/blog/leccion/imagen",
-    author: { "@type": "Person", name: "Manuel", url: "https://vennett.app/en/quienes-somos",
+    author: { "@type": "Person", name: "Manuel Llao", url: "https://vennett.app/en/quienes-somos",
       sameAs: ["https://x.com/maanufr_", "https://www.linkedin.com/in/manuel-llao-freire-a10b69278"] },
     publisher: { "@type": "Organization", name: "Vennett", url: "https://vennett.app",
       logo: { "@type": "ImageObject", url: "https://vennett.app/icon-512.png" } },

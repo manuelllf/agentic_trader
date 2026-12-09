@@ -76,7 +76,7 @@ async function pintarGuia(slug: string, c: unknown = ciclo) {
 }
 
 it("no hay guía del premio", () => {
-  expect(guiasVisibles()).toHaveLength(4);
+  expect(guiasVisibles()).toHaveLength(5);
   expect(guiasVisibles().map(g => g.slug)).not.toContain("el-premio");
 });
 it("actualiza el recuento y el relleno al mover el umbral", async () => {
@@ -137,7 +137,7 @@ it("el índice sin sesión lista las guías y el próximo cierre, sin pasos", as
   await pintarIndice(ciclo);
   expect(container.querySelector("h1")?.textContent).toBe("Tu primer mes en Vennett");
   expect(container.querySelector('.pg-lead a[href="/como-funciona"]')).not.toBeNull();
-  expect(container.querySelectorAll("ul.numerado > li a.cu-celda.con-n")).toHaveLength(4);
+  expect(container.querySelectorAll("ul.numerado > li a.cu-celda.con-n")).toHaveLength(5);
   expect(container.querySelector("ul.reqs")).toBeNull();
   expect(container.querySelector(".valor.fuerte time")?.textContent).toMatch(/^\d{2}:00$/);
   expect(container.querySelector("[data-testid=cab]")?.textContent).toBe("Aprender");
@@ -150,27 +150,27 @@ it("el índice con sesión añade los primeros pasos", async () => {
 });
 it("el índice no incluye la guía del premio aunque el premio se vea", async () => {
   await pintarIndice({ ...ciclo, premio: { visible: true } });
-  expect(container.querySelectorAll("ul.numerado > li")).toHaveLength(4);
+  expect(container.querySelectorAll("ul.numerado > li")).toHaveLength(5);
   expect(container.querySelector('a[href="/aprender/el-premio"]')).toBeNull();
 });
 
 it("la guía lleva barra, índice lateral, firma, siguiente y ayuda", async () => {
   await pintarGuia("que-es-la-liga");
-  expect(container.querySelector("[data-testid=cab]")?.textContent).toBe("Guía 1 de 4");
+  expect(container.querySelector("[data-testid=cab]")?.textContent).toBe("Guía 1 de 5");
   expect(container.querySelector(".pg.con-indice > nav.pg-indice")).not.toBeNull();
-  expect(container.querySelectorAll("nav.pg-indice a")).toHaveLength(4);
+  expect(container.querySelectorAll("nav.pg-indice a")).toHaveLength(5);
   expect(container.querySelector("nav.pg-indice a[aria-current]")?.getAttribute("href")).toBe("/aprender/que-es-la-liga");
   expect(container.querySelector(".pg-de")?.textContent).toBe("2 min");
   expect(container.querySelector('script[type="application/ld+json"]')).not.toBeNull();
-  expect(container.querySelector(".pg-firma")?.textContent).toContain("Lo escribe Manuel");
+  expect(container.querySelector(".pg-firma")?.textContent).toContain("Lo escribe Manuel Llao");
   expect([...container.querySelectorAll(".pg-firma a")].map(a => [a.textContent, a.getAttribute("href")]))
-    .toEqual([["quiénes somos", "/quienes-somos"], ["política editorial", "/politica-editorial"]]);
+    .toEqual([["Manuel Llao", "https://www.linkedin.com/in/manuel-llao-freire-a10b69278"], ["quiénes somos", "/quienes-somos"], ["política editorial", "/politica-editorial"]]);
   expect(container.querySelector('a.cu-celda.alta[href="/aprender/crear-tu-estrategia"]')).not.toBeNull();
   expect(container.querySelector(".cu-pie a")).not.toBeNull();
   expect(container.querySelectorAll(".casas svg[role=img]")).toHaveLength(3);
 });
 it("la última guía visible termina en crear", async () => {
-  await pintarGuia("leer-la-clasificacion");
+  await pintarGuia("leer-un-10-q");
   expect(container.querySelector('a.cu-celda.alta[href="/crear"]')).not.toBeNull();
 });
 it("la guía 2 pinta los pasos y el deslizador", async () => {
@@ -192,11 +192,21 @@ it("la guía del premio da 404", async () => {
   await expect(PaginaGuia({ params: Promise.resolve({ guia: "el-premio" }) })).rejects.toThrow();
 });
 it("cada guía pinta su cuerpo", () => {
-  for (const clave of ["g1", "g2", "g3", "g4"] as const) {
+  for (const clave of ["g1", "g2", "g3", "g4", "g6"] as const) {
     const div = document.createElement("div");
     const r = createRoot(div);
     act(() => { r.render(<NextIntlClientProvider locale="es" messages={messages}><CuerpoGuia clave={clave} ciclo={ciclo} mercado={mercado} t={tes as never} locale="es" /></NextIntlClientProvider>); });
     expect(div.querySelector(".pg-sec, .pg-paso")).not.toBeNull();
     act(() => r.unmount());
   }
+});
+it("la guía del 10-Q lista sus fuentes en enlaces externos que se abren aparte", () => {
+  const div = document.createElement("div");
+  const r = createRoot(div);
+  act(() => { r.render(<NextIntlClientProvider locale="es" messages={messages}><CuerpoGuia clave="g6" ciclo={ciclo} mercado={mercado} t={tes as never} locale="es" /></NextIntlClientProvider>); });
+  const fuentes = [...div.querySelectorAll("ul.cu-grupo a.cu-celda")];
+  expect(fuentes).toHaveLength(5);
+  expect(fuentes.every(a => a.getAttribute("target") === "_blank" && a.getAttribute("rel")?.includes("noopener"))).toBe(true);
+  expect(fuentes[0].getAttribute("href")).toBe("https://www.sec.gov/divisions/corpfin/forms/10q.htm");
+  act(() => r.unmount());
 });

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 260" role="img" aria-labelledby="titulo descripcion">
+  <title id="titulo">Nvidia 10-Q deadline: quarter end, late-filing notice and filing</title>
+  <desc id="descripcion">The quarter ended on October 25. The 40-day deadline fell on December 4, when Nvidia filed a late-filing notice. The five-day extension moved the filing to December 9, at 4:41 p.m. New York time. The scale is proportional to time.</desc>
+  <style>
+    .fondo { fill: #ffffff; }
+    .texto { fill: #191919; font: 600 15px system-ui, -apple-system, sans-serif; }
+    .secundario { fill: #666666; font: 400 14px system-ui, -apple-system, sans-serif; }
+    .linea { stroke: #8a8a8a; stroke-width: 3; fill: none; }
+    .prorroga { stroke: #1b64be; stroke-width: 3; fill: none; stroke-dasharray: 7 6; }
+    .punto { fill: #1b64be; stroke: #ffffff; stroke-width: 2; }
+    @media (prefers-color-scheme: dark) {
+      .fondo { fill: #191919; }
+      .texto { fill: #efefef; }
+      .secundario { fill: #9c9c9c; }
+      .linea { stroke: #6a6a6a; }
+      .prorroga { stroke: #338ced; }
+      .punto { fill: #338ced; stroke: #191919; }
+    }
+  </style>
+  <rect class="fondo" x="0" y="0" width="720" height="260"/>
+
+  <line class="linea" x1="100" y1="130" x2="562" y2="130"/>
+  <line class="prorroga" x1="562" y1="130" x2="620" y2="130"/>
+
+  <circle class="punto" cx="100" cy="130" r="7"/>
+  <circle class="punto" cx="562" cy="130" r="7"/>
+  <circle class="punto" cx="620" cy="130" r="7"/>
+
+  <text class="texto" x="100" y="96" text-anchor="middle">October 25</text>
+  <text class="secundario" x="100" y="114" text-anchor="middle">end of the quarter</text>
+
+  <text class="texto" x="562" y="162" text-anchor="middle">December 4</text>
+  <text class="secundario" x="562" y="180" text-anchor="middle">40-day deadline and late-filing notice</text>
+
+  <text class="texto" x="660" y="96" text-anchor="end">December 9</text>
+  <text class="secundario" x="660" y="114" text-anchor="end">filed at 4:41 p.m. (New York)</text>
+
+  <text class="secundario" x="80" y="236">Dashed line: five-day extension. Scale proportional to time.</text>
+</svg>

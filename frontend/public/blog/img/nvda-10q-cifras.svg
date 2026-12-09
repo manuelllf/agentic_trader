@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" role="img" aria-labelledby="titulo descripcion">
+  <title id="titulo">Ingresos y beneficio neto del trimestre frente al mismo trimestre del año pasado</title>
+  <desc id="descripcion">Ingresos: 57,0 y 115,8 miles de millones de dólares. Beneficio neto: 31,9 y 65,3 miles de millones de dólares.</desc>
+  <style>
+    .fondo { fill: #ffffff; }
+    .texto { fill: #191919; font: 600 15px system-ui, -apple-system, sans-serif; }
+    .secundario { fill: #666666; font: 400 14px system-ui, -apple-system, sans-serif; }
+    .eje { stroke: #c8c8c8; stroke-width: 1; }
+    .previo { fill: #84b9f3; }
+    .ahora { fill: #1b64be; }
+    @media (prefers-color-scheme: dark) {
+      .fondo { fill: #191919; }
+      .texto { fill: #efefef; }
+      .secundario { fill: #9c9c9c; }
+      .eje { stroke: #444444; }
+      .previo { fill: #1757ac; }
+      .ahora { fill: #338ced; }
+    }
+  </style>
+  <rect class="fondo" x="0" y="0" width="720" height="400"/>
+  <rect class="previo" x="60" y="22" width="14" height="14" rx="2"/>
+  <text class="secundario" x="82" y="34">Mismo trimestre del año pasado</text>
+  <rect class="ahora" x="340" y="22" width="14" height="14" rx="2"/>
+  <text class="secundario" x="362" y="34">Trimestre terminado el 25 de octubre de 2026</text>
+
+  <line class="eje" x1="60" y1="340" x2="680" y2="340"/>
+
+  <rect class="previo" x="140" y="207" width="60" height="133" rx="4"/>
+  <rect class="ahora" x="220" y="70" width="60" height="270" rx="4"/>
+  <text class="texto" x="170" y="197" text-anchor="middle">57,0</text>
+  <text class="texto" x="250" y="60" text-anchor="middle">115,8</text>
+  <text class="secundario" x="210" y="372" text-anchor="middle">Ingresos</text>
+
+  <rect class="previo" x="420" y="266" width="60" height="74" rx="4"/>
+  <rect class="ahora" x="500" y="188" width="60" height="152" rx="4"/>
+  <text class="texto" x="450" y="256" text-anchor="middle">31,9</text>
+  <text class="texto" x="530" y="178" text-anchor="middle">65,3</text>
+  <text class="secundario" x="490" y="372" text-anchor="middle">Beneficio neto</text>
+  <text class="secundario" x="60" y="392">Miles de millones de dólares</text>
+</svg>

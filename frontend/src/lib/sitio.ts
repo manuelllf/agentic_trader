@@ -4,9 +4,11 @@ import { esRutaTraducible, urlsDeIdiomas } from "@/i18n/rutas";
 import es from "@vennett/textos/messages/es/system.json";
 import en from "@vennett/textos/messages/en/system.json";
 
-export const AUTOR_PUBLICO = "Manuel";
+export const AUTOR_PUBLICO = "Manuel Llao";
+// Perfil de LinkedIn del autor: es el único que se enseña en la firma de los artículos y guías.
+export const LINKEDIN_AUTOR = "https://www.linkedin.com/in/manuel-llao-freire-a10b69278";
 // Perfiles públicos del proyecto y de su autor (cuentas personales): van en los datos estructurados como `sameAs`.
-export const PERFILES_PUBLICOS = ["https://x.com/maanufr_", "https://www.linkedin.com/in/manuel-llao-freire-a10b69278"];
+export const PERFILES_PUBLICOS = ["https://x.com/maanufr_", LINKEDIN_AUTOR];
 export const URL_PUBLICA = "https://vennett.app";
 // Día de la última revisión de la política editorial: se cambia al tocar su contenido.
 export const FECHA_EDITORIAL = "2026-11-17";

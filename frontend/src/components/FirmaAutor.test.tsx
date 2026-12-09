@@ -16,11 +16,13 @@ function firma(idioma: "es" | "en") {
   return host;
 }
 
+const LINKEDIN = "https://www.linkedin.com/in/manuel-llao-freire-a10b69278";
+
 it.each([
   ["es", "Lo escribe Manuel.", ["quiénes somos", "/quienes-somos"], ["política editorial", "/politica-editorial"]],
   ["en", "Written by Manuel.", ["about page", "/en/quienes-somos"], ["editorial policy", "/en/politica-editorial"]],
-] as const)("la firma en %s lleva a Quiénes somos y a la política editorial", (idioma, inicio, uno, dos) => {
+] as const)("la firma en %s lleva el nombre a LinkedIn, y a Quiénes somos y a la política editorial", (idioma, inicio, uno, dos) => {
   const host = firma(idioma);
   expect(host.querySelector("p.firma-autor")?.textContent).toContain(inicio);
-  expect([...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([[...uno], [...dos]]);
+  expect([...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Manuel", LINKEDIN], [...uno], [...dos]]);
 });
