@@ -149,7 +149,8 @@ export function Crucigrama({ criptico, idioma }: { criptico: Exclude<EstadoCript
     return <section className="seccion" aria-labelledby="cruci-t">
       <h2 className="tit" id="cruci-t">{t("portada_cruci_titulo")}</h2>
       <p className="bajada">{t("portada_cruci_proximo", { fecha })}</p>
-      <ul className="grupo"><li><Link className="enlace" href={`${prefijo}/criptico`}>{t("portada_ir_crucigrama")}<Chevron /></Link></li></ul>
+      <ul className="grupo"><li><Link className="enlace" href={`${prefijo}/criptico`}>{t("portada_ir_crucigrama")}<Chevron /></Link></li>
+        <li><Link className="enlace" href={`${prefijo}/criptico/archivo`}>{t("portada_archivo_cruci")}<Chevron /></Link></li></ul>
     </section>;
   }
 
@@ -196,6 +197,7 @@ export function Crucigrama({ criptico, idioma }: { criptico: Exclude<EstadoCript
         <p className="estado" role="status">{mensaje}</p>
       </li>
       <li><Link className="enlace" href={`${prefijo}/criptico`}>{t("portada_mas_crucigramas")}<Chevron /></Link></li>
+      <li><Link className="enlace" href={`${prefijo}/criptico/archivo`}>{t("portada_archivo_cruci")}<Chevron /></Link></li>
     </ul>
   </section>;
 }

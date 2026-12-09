@@ -104,6 +104,8 @@ describe("Portada", () => {
     const el = pintar({ idioma });
     expect(el.querySelectorAll(".casillas span")).toHaveLength(4);
     expect(el.querySelector('a.enlace')!.getAttribute("href")).toBe(idioma === "en" ? "/en/criptico" : "/criptico");
+    const archivo = [...el.querySelectorAll("a.enlace")].find((a) => a.getAttribute("href")?.endsWith("/criptico/archivo"));
+    expect(archivo?.getAttribute("href")).toBe(idioma === "en" ? "/en/criptico/archivo" : "/criptico/archivo");
   });
 
   it("anuncia el próximo crucigrama si hoy no hay", () => {
