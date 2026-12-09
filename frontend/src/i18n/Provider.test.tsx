@@ -113,6 +113,16 @@ describe("LanguageProvider en las páginas públicas con una URL por idioma", ()
     expect(router.refresh).toHaveBeenCalled();
   });
 
+  it("en una página pública el dispositivo en inglés no cambia el idioma: lo decide el aviso", async () => {
+    catalogoEs();
+    window.history.replaceState({}, "", "/criptico");
+    await montar("es");
+    await act(async () => {});
+    expect(contexto?.locale).toBe("es");
+    expect(document.documentElement.lang).toBe("es");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("si el servidor entrega otro idioma, por ejemplo al pasar de /liga a /en/liga, el proveedor lo sigue", async () => {
     await montar("es");
     expect(contexto?.locale).toBe("es");

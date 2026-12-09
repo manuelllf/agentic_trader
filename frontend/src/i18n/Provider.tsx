@@ -4,7 +4,7 @@ import { NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition } from "react";
 import { LOCALE_CHANGED, LOCALE_COOKIE, normalizeLocale, idiomaAlEntrar, idiomaDeRuta,
-  deviceLocale, readCookie, VISITOR_COOKIE, type Locale } from "./locale";
+  deviceLocale, paginaPublicaIdioma, readCookie, VISITOR_COOKIE, type Locale } from "./locale";
 import { esRutaTraducible, rutaEnIdioma } from "./rutas";
 import { cargarDocumento } from "./documento";
 
@@ -161,8 +161,9 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
     });
   }, [applyLocale]);
 
+  // En las páginas públicas el idioma del dispositivo solo sale en el aviso; cambiarlo aquí dejaría el texto en español con `lang="en"`.
   useEffect(() => {
-    if (idiomaDeRuta(window.location.pathname)) return;
+    if (idiomaDeRuta(window.location.pathname) || paginaPublicaIdioma(window.location.pathname)) return;
     if (account.current || normalizeLocale(readCookie(LOCALE_COOKIE, document.cookie))) return;
     const detected = deviceLocale(navigator.languages, navigator.language);
     if (detected !== defaultLocale.current) void applyLocale(detected, { visitor: false, persist: false });
