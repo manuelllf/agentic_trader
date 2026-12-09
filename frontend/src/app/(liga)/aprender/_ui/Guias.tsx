@@ -74,7 +74,8 @@ export function CuerpoGuia({ clave, ciclo, mercado, t, locale }: {
     <h2 className="pg-sec">{t("learn_g6_ej_t")}</h2>
     <p className="pg-txt">{t("learn_g6_ej_d1")}</p>
     <p className="pg-txt">{t("learn_g6_ej_d2")}</p>
-    <Seccion t={t} titulo="learn_g6_prac_t" texto="learn_g6_prac_d" />
+    <h2 className="pg-sec">{t("learn_g6_prac_t")}</h2>
+    <p className="pg-txt">{t.rich("learn_g6_prac_d", { articulo: c => <Link href={locale === "en" ? "/en/blog/nvda-10q-retraso" : "/blog/nvda-10q-retraso"}>{c}</Link> })}</p>
     <p className="cu-pie">{t("learn_g6_aviso")}</p>
     <h2 className="pg-sec">{t("learn_g6_fuentes_t")}</h2>
     <ul className="cu-grupo">{FUENTES_10Q.map(f => <li key={f.url}><a className="cu-celda alta" href={f.url} target="_blank" rel="noopener noreferrer">

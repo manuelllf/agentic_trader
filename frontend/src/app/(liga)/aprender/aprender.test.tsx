@@ -208,5 +208,6 @@ it("la guía del 10-Q lista sus fuentes en enlaces externos que se abren aparte"
   expect(fuentes).toHaveLength(5);
   expect(fuentes.every(a => a.getAttribute("target") === "_blank" && a.getAttribute("rel")?.includes("noopener"))).toBe(true);
   expect(fuentes[0].getAttribute("href")).toBe("https://www.sec.gov/divisions/corpfin/forms/10q.htm");
+  expect(div.querySelector('a[href="/blog/nvda-10q-retraso"]')?.textContent).toBe("nuestro artículo");
   act(() => r.unmount());
 });
