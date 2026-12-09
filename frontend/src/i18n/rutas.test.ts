@@ -13,7 +13,7 @@ describe("quitarIdioma", () => {
 describe("esRutaTraducible", () => {
   it.each([
     "/", "/en", "/liga", "/en/liga", "/liga/", "/como-funciona", "/planes", "/entrar", "/registrar",
-    "/recuperar", "/aprender", "/aprender/crear-tu-estrategia", "/legal/aviso",
+    "/recuperar", "/aprender", "/aprender/crear-tu-estrategia", "/aprender/leer-un-10-q", "/legal/aviso",
     "/en/legal/cookies", "/quienes-somos", "/en/quienes-somos", "/politica-editorial",
     "/en/politica-editorial",
   ])("%s tiene versión en cada idioma", (ruta) => {
