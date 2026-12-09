@@ -1,4 +1,4 @@
-import { esRutaTraducible, rutaEnIdioma } from "./rutas";
+import { esRutaTraducible, quitarIdioma } from "./rutas";
 
 export const LOCALES = ["es", "en"] as const;
 export type Locale = typeof LOCALES[number];
@@ -71,12 +71,24 @@ export function recordarIdioma(idioma: Locale): void {
   document.cookie = `${LOCALE_COOKIE}=${idioma}; path=/; max-age=31536000; samesite=lax`;
 }
 
-// Sin elección guardada y con el dispositivo en inglés, las páginas públicas abren su versión en inglés.
-// Sin cabecera de idioma (buscadores, por ejemplo) no se redirige: se queda en español.
-const RUTAS_CON_IDIOMA = ["/blog", "/criptico"];
-export function rutaDeIdioma(ruta: string, cookie: string | null | undefined, cabecera: string | null | undefined): string | null {
-  if (idiomaDeRuta(ruta) || normalizeLocale(cookie)) return null;
-  if (acceptLanguage(cabecera) !== "en") return null;
-  if (esRutaTraducible(ruta)) return rutaEnIdioma(ruta.length > 1 ? ruta.replace(/\/+$/, "") : ruta, "en");
-  return RUTAS_CON_IDIOMA.some(base => ruta === base || ruta.startsWith(`${base}/`)) ? `/en${ruta}` : null;
+// Páginas públicas con idioma fijo: sin /en son español, aunque el dispositivo esté en inglés.
+// Sin redirección: el dispositivo solo sale en el aviso. /liga es una pantalla de la app y /planes queda fuera del plan.
+const FUERA_DEL_IDIOMA_PUBLICO = ["/liga", "/planes"];
+const BLOG_Y_CRIPTICO = /^\/(blog|criptico)(\/|$)/;
+
+function rutaSinIdioma(ruta: string): string {
+  const sinBarra = ruta.length > 1 ? ruta.replace(/\/+$/, "") : ruta;
+  return quitarIdioma(sinBarra) || "/";
+}
+
+export function paginaPublicaIdioma(ruta: string): boolean {
+  const base = rutaSinIdioma(ruta);
+  if (FUERA_DEL_IDIOMA_PUBLICO.includes(base)) return false;
+  return BLOG_Y_CRIPTICO.test(base) || esRutaTraducible(base);
+}
+
+// Las dos versiones de la página actual, para el selector EN|ES.
+export function enlacesDeIdioma(ruta: string): Record<Locale, string> {
+  const base = rutaSinIdioma(ruta);
+  return { es: base, en: base === "/" ? "/en" : `/en${base}` };
 }

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { acceptLanguage, CABECERA_IDIOMA_RUTA, idiomaDeRuta, LOCALE_COOKIE, normalizeLocale, rutaDeIdioma } from "./i18n/locale";
+import { acceptLanguage, CABECERA_IDIOMA_RUTA, idiomaDeRuta, LOCALE_COOKIE, normalizeLocale, paginaPublicaIdioma } from "./i18n/locale";
 import { esRutaTraducible, quitarIdioma } from "./i18n/rutas";
 
 // CSP con nonce (plan §14/§15, tarea 8.1). Por ahora en modo "solo informe": el navegador no
@@ -37,14 +37,6 @@ function comoWebSocket(httpsUrl: string): string | null {
 }
 
 export function proxy(request: NextRequest) {
-  const destino = rutaDeIdioma(request.nextUrl.pathname, request.cookies.get(LOCALE_COOKIE)?.value, request.headers.get("accept-language"));
-  if (destino) {
-    const url = request.nextUrl.clone();
-    url.pathname = destino;
-    const redireccion = NextResponse.redirect(url, 307);
-    redireccion.headers.append("Vary", "Accept-Language, Cookie");
-    return redireccion;
-  }
   const nonce = generarNonce();
 
   // Orígenes propios de este despliegue (no se puede fijar un solo dominio: local, PRE y PROD
@@ -78,6 +70,7 @@ export function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   const idiomaRuta = idiomaDeRuta(request.nextUrl.pathname);
   if (idiomaRuta) requestHeaders.set(CABECERA_IDIOMA_RUTA, "en");
+  else if (paginaPublicaIdioma(request.nextUrl.pathname)) requestHeaders.set(CABECERA_IDIOMA_RUTA, "es");
   else requestHeaders.delete(CABECERA_IDIOMA_RUTA);
   requestHeaders.set("x-nonce", nonce);
   // En petición: de aquí lo lee Next para firmar sus propios scripts inline con este nonce.
@@ -95,7 +88,8 @@ export function proxy(request: NextRequest) {
   } else {
     response = NextResponse.next({ request: { headers: requestHeaders } });
   }
-  const locale = idiomaRuta ?? normalizeLocale(request.cookies.get(LOCALE_COOKIE)?.value)
+  const locale = normalizeLocale(requestHeaders.get(CABECERA_IDIOMA_RUTA))
+    ?? normalizeLocale(request.cookies.get(LOCALE_COOKIE)?.value)
     ?? acceptLanguage(request.headers.get("accept-language"));
   response.headers.set("Content-Language", locale);
   response.headers.append("Vary", "Accept-Language, Cookie");

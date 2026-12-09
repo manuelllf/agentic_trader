@@ -6,18 +6,24 @@ import type { Locale } from "@/i18n/locale";
 import { medioPropio } from "@/lib/blog/imagenes";
 import type { ArticuloResumen } from "@/lib/blog/publico";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
+import { AvisoIdioma } from "@/components/AvisoIdioma";
 
 export type Textos = Record<string, string>;
 export const rutaBlog = (idioma: Locale, slug?: string) => `${idioma === "en" ? "/en" : ""}/blog${slug ? `/${encodeURIComponent(slug)}` : ""}`;
+// El enlace de idioma conserva el token del correo: cambiar de idioma no lo pierde.
+export const consultaToken = (token: string | string[] | undefined) => typeof token === "string" && token ? `?token=${encodeURIComponent(token)}` : "";
 
 // Cabecera de un artículo: volver a la lista o, en la lista, el logotipo.
 export function Cabecera({ idioma, hrefEs, hrefEn, textos, atras = false }: { idioma: Locale; hrefEs: string; hrefEn: string; textos: Textos; atras?: boolean }) {
-  return <header className="blog-header">
-    {atras
-      ? <Link href={rutaBlog(idioma)} className="blog-atras"><span aria-hidden="true">‹</span> {textos.title}</Link>
-      : <Link href="/" className="wordmark"><Marca /></Link>}
-    <SelectorIdioma actual={idioma} enlaces={{ es: hrefEs, en: hrefEn }} etiqueta={textos.language_label} />
-  </header>;
+  return <>
+    <header className="blog-header">
+      {atras
+        ? <Link href={rutaBlog(idioma)} className="blog-atras"><span aria-hidden="true">‹</span> {textos.title}</Link>
+        : <Link href="/" className="wordmark"><Marca /></Link>}
+      <SelectorIdioma actual={idioma} enlaces={{ es: hrefEs, en: hrefEn }} etiqueta={textos.language_label} />
+    </header>
+    <AvisoIdioma />
+  </>;
 }
 
 // En las listas, solo la fecha corta; en el artículo, la fecha completa y el tiempo de lectura.

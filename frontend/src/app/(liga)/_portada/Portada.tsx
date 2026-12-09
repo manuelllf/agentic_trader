@@ -9,6 +9,7 @@ import Link from "@/components/Enlace";
 import { useLocale, useTranslations } from "next-intl";
 import { useLanguage } from "@/i18n/Provider";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
+import { AvisoIdioma } from "@/components/AvisoIdioma";
 import type { EstadoCriptico } from "@/lib/criptico/estado";
 import { ORDEN_ESTILOS, type PortadaDemo } from "@/lib/liga/portada";
 import { guardarIdeaPortada } from "@/lib/liga/ideaPortada";
@@ -89,6 +90,7 @@ export function Portada({ demo, criptico, boletin = null }: Props) {
         </nav>
       </div>
     </header>
+    <AvisoIdioma />
 
     <main>
       <div ref={hondo}><Demo datos={demo} idioma={idioma} k={k} alElegir={setK} alAbrir={setHoja} /></div>

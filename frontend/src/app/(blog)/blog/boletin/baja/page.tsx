@@ -3,6 +3,7 @@ import { createTranslator } from "next-intl";
 import Link from "next/link";
 import { loadMessages } from "@/i18n/messages";
 import DarseDeBaja from "../../../_blog/DarseDeBaja";
+import { Cabecera, consultaToken, rutaBlog } from "../../../_blog/componentes";
 
 async function traductor() {
   const messages = await loadMessages("es");
@@ -14,9 +15,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("blog_unsubscribe_title"), robots: { index: false, follow: false } };
 }
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) {
   const t = await traductor();
+  const consulta = consultaToken((await searchParams).token);
   return <main lang="es">
+    <Cabecera idioma="es" hrefEs={`${rutaBlog("es")}/boletin/baja${consulta}`} hrefEn={`${rutaBlog("en")}/boletin/baja${consulta}`}
+      textos={{ language_label: t("blog_language_label") }} />
     <h1>{t("blog_unsubscribe_title")}</h1><p>{t("blog_unsubscribe_intro")}</p>
     <DarseDeBaja textos={{ boton: t("blog_unsubscribe_button"), espera: t("blog_unsubscribe_wait"), exito: t("blog_unsubscribe_success"),
       invalido: t("blog_unsubscribe_invalid"), error: t("blog_newsletter_error") }} />

@@ -228,6 +228,9 @@ def test_suscripcion_confirmacion_baja(api):
         "ok": True}
     assert c.get("/criptico/suscripcion/confirmar", params={"token": "inventado"}).json() == {
         "ok": False}
+    # Repetir la confirmación no es un error: cambiar de idioma en la página la vuelve a pedir.
+    assert c.get("/criptico/suscripcion/confirmar", params={"token": tokens["alta"]}).json() == {
+        "ok": True}
     repetida = c.post("/criptico/suscripcion", json=body)
     assert (repetida.status_code, repetida.json()) == (r.status_code, r.json())
     assert len(mensajes) == 1

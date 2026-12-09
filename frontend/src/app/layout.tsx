@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import { LanguageProvider } from "@/i18n/Provider";
-import { normalizeLocale } from "@/i18n/locale";
+import { acceptLanguage, normalizeLocale } from "@/i18n/locale";
 import { loadMessages } from "@/i18n/messages";
 import { PANTALLAS_ARRANQUE } from "@/lib/pantallasArranque";
 import { URL_PUBLICA } from "@/lib/sitio";
@@ -50,6 +51,8 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const language = await getLocale();
   const locale = normalizeLocale(language) ?? "es";
+  // El idioma del dispositivo solo lo usa el aviso de las páginas públicas (AvisoIdioma); no cambia la página.
+  const dispositivo = acceptLanguage((await headers()).get("accept-language"));
   // Solo los dominios públicos llegan al cliente desde el layout raíz; /admin añade los suyos en su propio layout.
   const messages = await loadMessages(locale, "public");
   return (
@@ -59,7 +62,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           href={`/apple-splash-${ancho}x${alto}.png`}
           media={`(device-width: ${ancho / dpr}px) and (device-height: ${alto / dpr}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait)`} />)}
       </head>
-      <body><LanguageProvider locale={locale} messages={messages}>{children}</LanguageProvider><AnaliticaPublica /></body>
+      <body data-idioma-dispositivo={dispositivo}><LanguageProvider locale={locale} messages={messages}>{children}</LanguageProvider><AnaliticaPublica /></body>
     </html>
   );
 }

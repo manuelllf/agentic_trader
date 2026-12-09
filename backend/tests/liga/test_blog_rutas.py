@@ -145,6 +145,8 @@ def test_alta_confirmacion_repeticion_y_baja(api, mensajes):
     assert tokens["alta"] in mensajes[0][0][3]
     assert c.post("/blog/boletin/confirmar", json={"token": tokens["alta"]}).json() == {"ok": True}
     assert c.post("/blog/boletin/confirmar", json={"token": "inventado"}).json() == {"ok": False}
+    # Repetir la confirmación no es un error: cambiar de idioma en la página la vuelve a pedir.
+    assert c.post("/blog/boletin/confirmar", json={"token": tokens["alta"]}).json() == {"ok": True}
     assert _alta(api).status_code == 202
     assert len(mensajes) == 1
     for _ in range(2):

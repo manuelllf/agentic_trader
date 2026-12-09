@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptLanguage, deviceLocale, idiomaAlEntrar, idiomaDeRuta, normalizeLocale, preferredLocale, readCookie, rutaDeIdioma } from "./locale";
+import { acceptLanguage, deviceLocale, enlacesDeIdioma, idiomaAlEntrar, idiomaDeRuta, normalizeLocale, paginaPublicaIdioma, preferredLocale, readCookie } from "./locale";
 import { porcentaje, fecha, miles } from "@vennett/liga-dominio";
 
 describe("language resolution", () => {
@@ -62,51 +62,15 @@ describe("idioma al entrar en la cuenta", () => {
   });
 });
 
-describe("idioma del dispositivo en el boletín y el críptico", () => {
-  it("un dispositivo en inglés abre la versión en inglés sin elección guardada", () => {
-    expect(rutaDeIdioma("/blog", null, "en-US,en;q=0.9")).toBe("/en/blog");
-    expect(rutaDeIdioma("/blog/nuestra-historia", null, "en")).toBe("/en/blog/nuestra-historia");
-    expect(rutaDeIdioma("/criptico/12", undefined, "en-GB")).toBe("/en/criptico/12");
-  });
-  it("la elección guardada gana al dispositivo", () => {
-    expect(rutaDeIdioma("/blog", "es", "en-US")).toBeNull();
-    expect(rutaDeIdioma("/criptico", "en", "es-ES")).toBeNull();
-  });
-  it("un dispositivo en español o sin cabecera se queda en español", () => {
-    expect(rutaDeIdioma("/blog", null, "es-ES,en;q=0.5")).toBeNull();
-    expect(rutaDeIdioma("/blog", null, null)).toBeNull();
-  });
-  it("las rutas en inglés y las privadas no cambian", () => {
-    expect(rutaDeIdioma("/en/blog", null, "en")).toBeNull();
-    expect(rutaDeIdioma("/en/liga", null, "en")).toBeNull();
-    expect(rutaDeIdioma("/cuenta", null, "en")).toBeNull();
-    expect(rutaDeIdioma("/mias", null, "en")).toBeNull();
-    expect(rutaDeIdioma("/auth/callback", null, "en")).toBeNull();
+describe("páginas públicas con idioma fijo", () => {
+  it.each(["/", "/como-funciona", "/aprender/que-pasa-al-cierre", "/legal/terminos", "/entrar", "/blog", "/blog/nuestra-historia", "/criptico", "/criptico/12", "/en/blog"])(
+    "%s es pública con idioma fijo", (ruta) => { expect(paginaPublicaIdioma(ruta)).toBe(true); });
+  it.each(["/liga", "/planes", "/cuenta", "/mias", "/auth/callback"])(
+    "%s no es pública con idioma fijo", (ruta) => { expect(paginaPublicaIdioma(ruta)).toBe(false); });
+  it("las dos versiones de la página actual para el selector", () => {
+    expect(enlacesDeIdioma("/")).toEqual({ es: "/", en: "/en" });
+    expect(enlacesDeIdioma("/como-funciona/")).toEqual({ es: "/como-funciona", en: "/en/como-funciona" });
+    expect(enlacesDeIdioma("/en/blog/un-articulo")).toEqual({ es: "/blog/un-articulo", en: "/en/blog/un-articulo" });
   });
 });
 
-describe("idioma del dispositivo en las páginas públicas", () => {
-  it.each([
-    ["/", "/en"],
-    ["/liga", "/en/liga"],
-    ["/como-funciona", "/en/como-funciona"],
-    ["/aprender", "/en/aprender"],
-    ["/aprender/que-pasa-al-cierre", "/en/aprender/que-pasa-al-cierre"],
-    ["/legal/terminos", "/en/legal/terminos"],
-    ["/entrar", "/en/entrar"],
-    ["/registrar", "/en/registrar"],
-    ["/recuperar", "/en/recuperar"],
-    ["/liga/", "/en/liga"],
-    ["/quienes-somos", "/en/quienes-somos"],
-    ["/politica-editorial", "/en/politica-editorial"],
-    ["/criptico/archivo", "/en/criptico/archivo"],
-  ])("%s pasa a %s con el dispositivo en inglés y sin elección", (ruta, destino) => {
-    expect(rutaDeIdioma(ruta, null, "en-US,en;q=0.9")).toBe(destino);
-  });
-  it("con elección guardada, con dispositivo en español o sin cabecera no se redirige", () => {
-    expect(rutaDeIdioma("/liga", "es", "en-US")).toBeNull();
-    expect(rutaDeIdioma("/", "en", "en-US")).toBeNull();
-    expect(rutaDeIdioma("/liga", null, "es-ES")).toBeNull();
-    expect(rutaDeIdioma("/", null, null)).toBeNull();
-  });
-});

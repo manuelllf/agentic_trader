@@ -7,11 +7,20 @@ const pedir = (ruta: string, cabeceras: Record<string, string> = {}) =>
 const EN = { "accept-language": "en-US,en;q=0.9" };
 
 describe("proxy: idioma en las páginas públicas", () => {
-  it("un dispositivo en inglés sin elección pasa a la versión /en, con su query", () => {
+  it("un dispositivo en inglés no se redirige: la página pública se queda en español", () => {
+    for (const ruta of ["/", "/como-funciona", "/blog", "/criptico/12"]) {
+      const r = pedir(ruta, EN);
+      expect(r.status).toBe(200);
+      expect(r.headers.get("location")).toBeNull();
+      expect(r.headers.get("content-language")).toBe("es");
+    }
+  });
+
+  it("la pantalla de la app sigue al idioma del dispositivo, sin redirección", () => {
     const r = pedir("/liga?vista=tabla", EN);
-    expect(r.status).toBe(307);
-    expect(r.headers.get("location")).toBe("https://vennett.app/en/liga?vista=tabla");
-    expect(pedir("/", EN).headers.get("location")).toBe("https://vennett.app/en");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("location")).toBeNull();
+    expect(r.headers.get("content-language")).toBe("en");
   });
 
   it("la elección guardada, un dispositivo en español o un buscador sin cabecera no se redirigen", () => {

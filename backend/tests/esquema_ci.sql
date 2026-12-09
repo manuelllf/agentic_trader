@@ -1,4 +1,4 @@
--- migraciones-liga: 076
+-- migraciones-liga: 077
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -312,9 +312,10 @@ CREATE FUNCTION blog.confirmar(p_hash text) RETURNS boolean
     AS $$
 begin
   update blog.suscriptores
-    set estado = 'confirmado', confirmado_en = now(), hash_alta = null, alta_expira = null
+    set estado = 'confirmado', confirmado_en = now(), alta_expira = null
     where hash_alta = p_hash and estado = 'pendiente' and alta_expira > now();
-  return found;
+  if found then return true; end if;
+  return exists (select 1 from blog.suscriptores where hash_alta = p_hash and estado = 'confirmado');
 end;
 $$;
 
@@ -366,9 +367,10 @@ CREATE FUNCTION criptico.confirmar(p_hash text) RETURNS boolean
     AS $$
 begin
   update criptico.suscriptores
-    set estado = 'confirmado', confirmado_en = now(), hash_alta = null, alta_expira = null
+    set estado = 'confirmado', confirmado_en = now(), alta_expira = null
     where hash_alta = p_hash and estado = 'pendiente' and alta_expira > now();
-  return found;
+  if found then return true; end if;
+  return exists (select 1 from criptico.suscriptores where hash_alta = p_hash and estado = 'confirmado');
 end;
 $$;
 

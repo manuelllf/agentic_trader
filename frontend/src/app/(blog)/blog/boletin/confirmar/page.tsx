@@ -3,6 +3,7 @@ import { createTranslator } from "next-intl";
 import Link from "next/link";
 import { loadMessages } from "@/i18n/messages";
 import ConfirmarBoletin from "../../../_blog/ConfirmarBoletin";
+import { Cabecera, consultaToken, rutaBlog } from "../../../_blog/componentes";
 
 async function traductor() {
   const messages = await loadMessages("es");
@@ -14,9 +15,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("blog_confirm_title"), robots: { index: false, follow: false } };
 }
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) {
   const t = await traductor();
+  const consulta = consultaToken((await searchParams).token);
   return <main lang="es">
+    <Cabecera idioma="es" hrefEs={`${rutaBlog("es")}/boletin/confirmar${consulta}`} hrefEn={`${rutaBlog("en")}/boletin/confirmar${consulta}`}
+      textos={{ language_label: t("blog_language_label") }} />
     <h1>{t("blog_confirm_title")}</h1><p>{t("blog_confirm_intro")}</p>
     <ConfirmarBoletin textos={{ boton: t("blog_confirm_button"), espera: t("blog_confirm_wait"), exito: t("blog_confirm_success"),
       invalido: t("blog_confirm_invalid"), error: t("blog_newsletter_error") }} />
