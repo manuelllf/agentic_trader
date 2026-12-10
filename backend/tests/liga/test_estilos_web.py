@@ -1,4 +1,7 @@
-"""Los estilos de las páginas públicas (estilos.json) son los del constructor: si cambia uno, cambia la web."""
+"""Los estilos de las páginas públicas (estilos.json) son los del constructor.
+
+Si cambia un estilo en el backend, la web lo muestra igual, o esta prueba falla.
+"""
 
 import json
 from pathlib import Path
