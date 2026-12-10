@@ -5,7 +5,7 @@ import { leerCiclo } from "@/lib/aprender";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { CabeceraPagina } from "../_ui/CabeceraPagina";
-import { guiasVisibles } from "./guias";
+import { GUIAS_GENERALES, guiasVisibles } from "./guias";
 import { Hora } from "./_ui/Hora";
 import { Chevron } from "./_ui/Guias";
 import { PrimerosPasos } from "./_ui/PrimerosPasos";
@@ -41,6 +41,14 @@ export default async function Aprender() {
       <ul className="cu-grupo numerado">{guias.map((g, i) => <li key={g.slug}>
         <Link className="cu-celda con-n alta" href={`/aprender/${g.slug}`}>
           <span className="n">{i + 1}</span>
+          <span className="t"><b>{t(`learn_${g.clave}_t`)}</b><small>{t(`learn_${g.clave}_desc`)}</small></span>
+          <span className="valor">{t("learn_minutos", { n: g.minutos })}</span>
+          <Chevron />
+        </Link>
+      </li>)}</ul>
+      <p className="cu-cab">{t("learn_generales_titulo")}</p>
+      <ul className="cu-grupo">{GUIAS_GENERALES.map(g => <li key={g.slug}>
+        <Link className="cu-celda alta" href={`/aprender/${g.slug}`}>
           <span className="t"><b>{t(`learn_${g.clave}_t`)}</b><small>{t(`learn_${g.clave}_desc`)}</small></span>
           <span className="valor">{t("learn_minutos", { n: g.minutos })}</span>
           <Chevron />

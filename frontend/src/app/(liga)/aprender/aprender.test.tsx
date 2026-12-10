@@ -9,7 +9,7 @@ import help from "@vennett/textos/messages/es/help.json";
 import legal from "@vennett/textos/messages/es/legal.json";
 import strategies from "@vennett/textos/messages/es/strategies.json";
 import type { CicloAprender, MercadoAprender } from "@/lib/aprender";
-import { guiasVisibles } from "./guias";
+import { guiasVisibles, todasLasGuias } from "./guias";
 import { DeslizadorRoe } from "./_ui/DeslizadorRoe";
 import { Hora } from "./_ui/Hora";
 import { RelojCierre } from "./_ui/RelojCierre";
@@ -76,7 +76,7 @@ async function pintarGuia(slug: string, c: unknown = ciclo) {
 }
 
 it("no hay guía del premio", () => {
-  expect(guiasVisibles()).toHaveLength(5);
+  expect(guiasVisibles()).toHaveLength(4);
   expect(guiasVisibles().map(g => g.slug)).not.toContain("el-premio");
 });
 it("actualiza el recuento y el relleno al mover el umbral", async () => {
@@ -137,7 +137,7 @@ it("el índice sin sesión lista las guías y el próximo cierre, sin pasos", as
   await pintarIndice(ciclo);
   expect(container.querySelector("h1")?.textContent).toBe("Tu primer mes en Vennett");
   expect(container.querySelector('.pg-lead a[href="/como-funciona"]')).not.toBeNull();
-  expect(container.querySelectorAll("ul.numerado > li a.cu-celda.con-n")).toHaveLength(5);
+  expect(container.querySelectorAll("ul.numerado > li a.cu-celda.con-n")).toHaveLength(4);
   expect(container.querySelector("ul.reqs")).toBeNull();
   expect(container.querySelector(".valor.fuerte time")?.textContent).toMatch(/^\d{2}:00$/);
   expect(container.querySelector("[data-testid=cab]")?.textContent).toBe("Aprender");
@@ -150,15 +150,15 @@ it("el índice con sesión añade los primeros pasos", async () => {
 });
 it("el índice no incluye la guía del premio aunque el premio se vea", async () => {
   await pintarIndice({ ...ciclo, premio: { visible: true } });
-  expect(container.querySelectorAll("ul.numerado > li")).toHaveLength(5);
+  expect(container.querySelectorAll("ul.numerado > li")).toHaveLength(4);
   expect(container.querySelector('a[href="/aprender/el-premio"]')).toBeNull();
 });
 
 it("la guía lleva barra, índice lateral, firma, siguiente y ayuda", async () => {
   await pintarGuia("que-es-la-liga");
-  expect(container.querySelector("[data-testid=cab]")?.textContent).toBe("Guía 1 de 5");
+  expect(container.querySelector("[data-testid=cab]")?.textContent).toBe("Guía 1 de 4");
   expect(container.querySelector(".pg.con-indice > nav.pg-indice")).not.toBeNull();
-  expect(container.querySelectorAll("nav.pg-indice a")).toHaveLength(5);
+  expect(container.querySelectorAll("nav.pg-indice a")).toHaveLength(4);
   expect(container.querySelector("nav.pg-indice a[aria-current]")?.getAttribute("href")).toBe("/aprender/que-es-la-liga");
   expect(container.querySelector(".pg-de")?.textContent).toBe("2 min");
   expect(container.querySelector('script[type="application/ld+json"]')).not.toBeNull();
@@ -170,7 +170,7 @@ it("la guía lleva barra, índice lateral, firma, siguiente y ayuda", async () =
   expect(container.querySelectorAll(".casas svg[role=img]")).toHaveLength(3);
 });
 it("la última guía visible termina en crear", async () => {
-  await pintarGuia("leer-un-10-q");
+  await pintarGuia("leer-la-clasificacion");
   expect(container.querySelector('a.cu-celda.alta[href="/crear"]')).not.toBeNull();
 });
 it("la guía 2 pinta los pasos y el deslizador", async () => {
@@ -191,8 +191,26 @@ it("la guía del premio da 404", async () => {
   datos.ciclo = { ...ciclo, premio: { visible: true } };
   await expect(PaginaGuia({ params: Promise.resolve({ guia: "el-premio" }) })).rejects.toThrow();
 });
+it("las guías generales no entran en la secuencia del primer mes", () => {
+  expect(guiasVisibles().map(g => g.slug)).not.toContain("que-es-el-paper-trading");
+  expect(todasLasGuias().map(g => g.slug)).toContain("comparar-cartera-con-el-sp-500");
+});
+it("el índice enlaza las guías generales fuera de la lista numerada", async () => {
+  await pintarIndice(ciclo);
+  expect(container.querySelectorAll("ul.numerado > li")).toHaveLength(4);
+  expect(container.querySelector('a.cu-celda.alta[href="/aprender/que-es-el-paper-trading"]')?.textContent).toContain("Qué es el paper trading");
+  expect(container.querySelector('a.cu-celda.alta[href="/aprender/comparar-cartera-con-el-sp-500"]')).not.toBeNull();
+});
+it("una guía general no tiene índice lateral ni siguiente, y vuelve a la lista", async () => {
+  await pintarGuia("comparar-cartera-con-el-sp-500");
+  expect(container.querySelector("[data-testid=cab]")?.textContent).toBe("Aprender");
+  expect(container.querySelector("nav.pg-indice")).toBeNull();
+  expect(container.querySelectorAll(".pg-sec")).toHaveLength(4);
+  expect(container.querySelector('a.cu-celda.alta[href="/aprender"]')?.textContent).toBe("Todas las guías");
+  expect(container.querySelector('a[href="/crear"]')).toBeNull();
+});
 it("cada guía pinta su cuerpo", () => {
-  for (const clave of ["g1", "g2", "g3", "g4", "g6"] as const) {
+  for (const clave of ["g1", "g2", "g3", "g4", "g6", "g7", "g8"] as const) {
     const div = document.createElement("div");
     const r = createRoot(div);
     act(() => { r.render(<NextIntlClientProvider locale="es" messages={messages}><CuerpoGuia clave={clave} ciclo={ciclo} mercado={mercado} t={tes as never} locale="es" /></NextIntlClientProvider>); });

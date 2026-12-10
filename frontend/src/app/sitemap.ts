@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { FECHA_SITIO, URL_PUBLICA } from "@/lib/sitio";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { listarPublicados } from "@/lib/blog/publico";
-import { guiasVisibles } from "@/app/(liga)/aprender/guias";
+import { todasLasGuias } from "@/app/(liga)/aprender/guias";
 import { listarPublicados as listarCripticos } from "@/lib/criptico/publico";
 
 // Se genera por petición: la compilación no tiene API. La caché de las llamadas dura cinco minutos.
@@ -13,7 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     listarPublicados("es").catch(() => []), listarPublicados("en").catch(() => []),
     Promise.all([listarCripticos("es"), listarCripticos("en")]).catch(() => [[], []]),
   ]);
-  const fijas = ["/", "/como-funciona", "/aprender", ...guiasVisibles().map(g => `/aprender/${g.slug}`),
+  const fijas = ["/", "/como-funciona", "/aprender", ...todasLasGuias().map(g => `/aprender/${g.slug}`),
     "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga",
     "/quienes-somos", "/politica-editorial"]
     .flatMap(ruta => {

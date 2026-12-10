@@ -9,7 +9,7 @@ import { enlacesFirma } from "@/components/FirmaAutor";
 import { AUTOR_PUBLICO, PERFILES_PUBLICOS, URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { CabeceraPagina } from "../../_ui/CabeceraPagina";
 import { Contacto } from "../../legal/datos";
-import { GUIAS, guiasVisibles } from "../guias";
+import { GUIAS, GUIAS_GENERALES, guiasVisibles, todasLasGuias } from "../guias";
 import { Chevron, CuerpoGuia } from "../_ui/Guias";
 import "../../liga/ranking.css";
 import "../../_ui/grupos.css";
@@ -20,23 +20,24 @@ type Props = { params: Promise<{ guia: string }> };
 export async function generateMetadata({ params }: Props) {
   const { guia } = await params;
   const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
-  const g = guiasVisibles().find(g => g.slug === guia);
+  const g = todasLasGuias().find(g => g.slug === guia);
   if (!g) notFound();
   return metadataCompartir({ titulo: `${t(`learn_${g.clave}_t`)} · Vennett`, descripcion: t(`learn_${g.clave}_desc`), idioma, ruta: `/aprender/${g.slug}` });
 }
 
 export default async function PaginaGuia({ params }: Props) {
   const { guia } = await params;
-  const candidata = GUIAS.find(g => g.slug === guia);
+  const general = GUIAS_GENERALES.find(g => g.slug === guia);
+  const candidata = general ?? GUIAS.find(g => g.slug === guia);
   if (!candidata) notFound();
   const [ciclo, mercado, t, locale] = await Promise.all([
-    leerCiclo(), candidata.clave === "g2" ? leerMercado() : Promise.resolve(null), getTranslations(), getLocale(),
+    general ? null : leerCiclo(), candidata.clave === "g2" ? leerMercado() : Promise.resolve(null), getTranslations(), getLocale(),
   ]);
+  // Las guías generales no forman parte de la secuencia: no tienen índice ni «siguiente».
   const visibles = guiasVisibles();
   const indice = visibles.findIndex(g => g.slug === guia);
-  if (indice < 0) notFound();
-  const g = visibles[indice];
-  const siguiente = visibles[indice + 1];
+  const g = candidata;
+  const siguiente = indice >= 0 ? visibles[indice + 1] : undefined;
   const idioma = normalizeLocale(locale) ?? "es";
   const prefijo = idioma === "en" ? "/en" : "";
   const urlGuia = urlsDeIdiomas(URL_PUBLICA, `/aprender/${g.slug}`)[idioma];
@@ -58,11 +59,11 @@ export default async function PaginaGuia({ params }: Props) {
     },
   ];
   return <main className="scroll lv-pagina pg-pagina">
-    <CabeceraPagina titulo={t("learn_guia_n", { n: indice + 1, total: visibles.length })} />
-    <div className="pg con-indice">
-      <nav className="pg-indice" aria-label={t("learn_guias_titulo")}>
+    <CabeceraPagina titulo={general ? t("learn_title") : t("learn_guia_n", { n: indice + 1, total: visibles.length })} />
+    <div className={general ? "pg" : "pg con-indice"}>
+      {!general && <nav className="pg-indice" aria-label={t("learn_guias_titulo")}>
         {visibles.map((x, j) => <Link key={x.slug} href={`/aprender/${x.slug}`} aria-current={j === indice ? "page" : undefined}><span>{j + 1}</span>{t(`learn_${x.clave}_t`)}</Link>)}
-      </nav>
+      </nav>}
       <script type="application/ld+json">{escaparJsonLd(datos)}</script>
       <p className="pg-de">{t("learn_minutos", { n: g.minutos })}</p>
       <h1>{t(`learn_${g.clave}_t`)}</h1>
@@ -70,9 +71,11 @@ export default async function PaginaGuia({ params }: Props) {
       <CuerpoGuia clave={g.clave} ciclo={ciclo} mercado={mercado} t={t} locale={locale} />
       <p className="pg-firma">{t.rich("firma_articulo", { autor: AUTOR_PUBLICO, ...enlacesFirma(normalizeLocale(locale) ?? "es") })}</p>
       <ul className="cu-grupo"><li>
-        {siguiente
-          ? <Link className="cu-celda alta" href={`/aprender/${siguiente.slug}`}><span className="t"><small>{t("learn_siguiente")}</small><b>{t(`learn_${siguiente.clave}_t`)}</b></span><span /><Chevron /></Link>
-          : <Link className="cu-celda alta" href="/crear"><span className="t"><small>{t("learn_fin_t")}</small><b>{t("learn_fin_accion")}</b></span><span /><Chevron /></Link>}
+        {general
+          ? <Link className="cu-celda alta" href="/aprender"><span className="t"><b>{t("learn_gen_volver")}</b></span><span /><Chevron /></Link>
+          : siguiente
+            ? <Link className="cu-celda alta" href={`/aprender/${siguiente.slug}`}><span className="t"><small>{t("learn_siguiente")}</small><b>{t(`learn_${siguiente.clave}_t`)}</b></span><span /><Chevron /></Link>
+            : <Link className="cu-celda alta" href="/crear"><span className="t"><small>{t("learn_fin_t")}</small><b>{t("learn_fin_accion")}</b></span><span /><Chevron /></Link>}
       </li></ul>
       <p className="cu-pie">{t.rich("learn_ayuda", { correo: () => <Contacto uso="general" /> })}</p>
     </div>

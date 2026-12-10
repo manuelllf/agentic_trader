@@ -59,6 +59,9 @@ export function CuerpoGuia({ clave, ciclo, mercado, t, locale }: {
       <ul className="cu-grupo"><li><Link className="cu-celda" href="/liga"><span>{t("learn_ir_clasificacion").replace(/\s*›$/, "")}</span><span /><Chevron /></Link></li></ul>
     </>;
   }
+  if (clave === "g7" || clave === "g8") return <>
+    {[1, 2, 3, 4].map(i => <Seccion key={i} t={t} titulo={`learn_${clave}_s${i}_t`} texto={`learn_${clave}_s${i}_d`} />)}
+  </>;
   if (clave === "g6") return <>
     <h2 className="pg-sec">{t("learn_g6_que_t")}</h2>
     <p className="pg-txt">{t("learn_g6_que_d1")}</p>
