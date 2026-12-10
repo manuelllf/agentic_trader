@@ -5,10 +5,6 @@ import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./selector-idioma.css", () => ({}));
-vi.mock("next/link", async () => {
-  const React = await import("react");
-  return { default: (p: Record<string, unknown>) => React.createElement("a", p) };
-});
 import { SelectorIdioma } from "./SelectorIdioma";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
