@@ -24,7 +24,7 @@ export function HojaAyudaEstudio({ abierta, alCerrar }: Props) {
             <p>{t(`app_crear_ayuda_${n}_d`)}</p>
           </div>
         ))}
-        <Link href="/aprender/crear-estrategia" className="cr-enlace cr-ayuda-enlace" onClick={alCerrar}>
+        <Link href="/aprender/crear-tu-estrategia" className="cr-enlace cr-ayuda-enlace" onClick={alCerrar}>
           {t("app_crear_ayuda_guia")}
         </Link>
       </div>

@@ -208,6 +208,8 @@ it("una guía general no tiene índice lateral ni siguiente, y vuelve a la lista
   expect(container.querySelectorAll(".pg-sec")).toHaveLength(4);
   expect(container.querySelector('a.cu-celda.alta[href="/aprender"]')?.textContent).toBe("Todas las guías");
   expect(container.querySelector('a[href="/crear"]')).toBeNull();
+  const relacionadas = [...container.querySelectorAll(".cu-cab + ul.cu-grupo a.cu-celda")].map(a => a.getAttribute("href"));
+  expect(relacionadas).toEqual(["/aprender/que-es-el-paper-trading", "/aprender/leer-un-10-q"]);
 });
 it("cada guía pinta su cuerpo", () => {
   for (const clave of ["g1", "g2", "g3", "g4", "g6", "g7", "g8"] as const) {

@@ -70,6 +70,12 @@ export default async function PaginaGuia({ params }: Props) {
       <p className="pg-lead">{t(`learn_${g.clave}_lead`)}</p>
       <CuerpoGuia clave={g.clave} ciclo={ciclo} mercado={mercado} t={t} locale={locale} />
       <p className="pg-firma">{t.rich("firma_articulo", { autor: AUTOR_PUBLICO, ...enlacesFirma(normalizeLocale(locale) ?? "es") })}</p>
+      {general && <>
+        <p className="cu-cab">{t("learn_gen_leer_mas")}</p>
+        <ul className="cu-grupo">{GUIAS_GENERALES.filter(x => x.slug !== guia).map(x => <li key={x.slug}>
+          <Link className="cu-celda alta" href={`/aprender/${x.slug}`}><span className="t"><b>{t(`learn_${x.clave}_t`)}</b></span><span /><Chevron /></Link>
+        </li>)}</ul>
+      </>}
       <ul className="cu-grupo"><li>
         {general
           ? <Link className="cu-celda alta" href="/aprender"><span className="t"><b>{t("learn_gen_volver")}</b></span><span /><Chevron /></Link>

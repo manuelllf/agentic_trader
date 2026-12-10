@@ -85,7 +85,7 @@ export function HojaAyudaPaso({
           ))}
         </div>
         <div className="cr-grupo">
-          <Link className="cr-celda accion" href="/aprender/crear-estrategia" onClick={onCerrar}>
+          <Link className="cr-celda accion" href="/aprender/crear-tu-estrategia" onClick={onCerrar}>
             <span>{t("builder_ayuda_aprender")}</span>
             <Chevron />
           </Link>

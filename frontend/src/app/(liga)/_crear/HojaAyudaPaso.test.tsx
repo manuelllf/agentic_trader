@@ -25,7 +25,7 @@ describe("HojaAyudaPaso", () => {
     titulos.forEach((titulo, etapa) => {
       const html = renderToStaticMarkup(<HojaAyudaPaso etapa={etapa} abierta onCerrar={() => undefined} />);
       expect(html).toContain(titulo);
-      expect(html).toContain('href="/aprender/crear-estrategia"');
+      expect(html).toContain('href="/aprender/crear-tu-estrategia"');
       expect(html).toContain("Ver guía completa en Aprender");
     });
   });
