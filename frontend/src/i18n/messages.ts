@@ -3,7 +3,7 @@ import type { Locale } from "./locale";
 
 export const PUBLIC_DOMAINS = ["common", "landing", "auth", "league", "strategies", "builder",
   "app", "appBase", "appCuenta", "appFicha", "appMias", "appCrear", "appLiga",
-  "privateLeagues", "account", "planes", "legal", "help", "blog", "criptico", "system", "meta", "learn", "editorial"] as const;
+  "privateLeagues", "account", "planes", "legal", "help", "blog", "criptico", "system", "meta", "learn", "editorial", "estrategias"] as const;
 
 export const ADMIN_DOMAINS = ["admin", "blogAdmin", "alpha", "alphaOperations", "beta", "omega",
   "panelLiga", "panelPersonas", "panelContenido", "panelSistema", "panelOmega", "panelDatos", "panelAgente"] as const;

@@ -54,6 +54,14 @@ export default async function Aprender() {
           <Chevron />
         </Link>
       </li>)}</ul>
+      <p className="cu-cab">{t("estr_aprender_titulo")}</p>
+      <ul className="cu-grupo"><li>
+        <Link className="cu-celda alta" href="/estrategias">
+          <span className="t"><b>{t("estr_aprender_nombre")}</b><small>{t("estr_aprender_desc")}</small></span>
+          <span />
+          <Chevron />
+        </Link>
+      </li></ul>
       {ciclo && <ul className="cu-grupo"><li><div className="cu-celda alta">
         <span className="t"><b>{t("learn_proximo")}</b><small><Hora iso={ciclo.corte} formato="dia" /></small></span>
         <span className="valor fuerte"><Hora iso={ciclo.corte} formato="hora" /></span>

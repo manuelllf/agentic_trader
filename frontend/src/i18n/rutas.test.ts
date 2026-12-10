@@ -15,7 +15,8 @@ describe("esRutaTraducible", () => {
     "/", "/en", "/liga", "/en/liga", "/liga/", "/como-funciona", "/planes", "/entrar", "/registrar",
     "/recuperar", "/aprender", "/aprender/crear-tu-estrategia", "/aprender/leer-un-10-q", "/legal/aviso",
     "/en/legal/cookies", "/quienes-somos", "/en/quienes-somos", "/politica-editorial",
-    "/en/politica-editorial",
+    "/en/politica-editorial", "/estrategias", "/en/estrategias", "/estrategias/alpha-agente-ia",
+    "/en/estrategias/omega-caidas-fuertes",
   ])("%s tiene versión en cada idioma", (ruta) => {
     expect(esRutaTraducible(ruta)).toBe(true);
   });
@@ -24,6 +25,7 @@ describe("esRutaTraducible", () => {
     "/cuenta", "/en/cuenta", "/mias", "/crear", "/crear/1", "/privadas/2", "/ficha/abc", "/admin", "/en/admin",
     "/auth/callback", "/confirmar", "/restablecer", "/completar", "/muestrario", "/legal", "/aprender/uno/dos",
     "/blog", "/en/blog", "/criptico", "/criptico/archivo", "/en/criptico/archivo", "/premio/estrategia", "/api/x", "/en/en/liga",
+    "/estrategias/alpha-agente-ia/dos",
   ])("%s no la tiene", (ruta) => {
     expect(esRutaTraducible(ruta)).toBe(false);
   });

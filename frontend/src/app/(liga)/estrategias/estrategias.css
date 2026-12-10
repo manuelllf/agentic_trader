@@ -1,0 +1,32 @@
+/* Figuras de las estrategias. El movimiento enseña un recorrido (un hueco) o una elección (Lambda); con movimiento
+   reducido, todo queda en su posición final. Solo viven dentro de .lg, como el resto de páginas públicas. */
+.lg .est-fig { margin: 16px 0 0; padding: 16px; border-radius: 10px; background: var(--surface); }
+.lg .est-fig figcaption { margin-top: 12px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .est-fig svg { display: block; width: 100%; height: auto; }
+
+.lg .est-barra { display: grid; grid-template-columns: 96px minmax(0, 1fr) 40px; gap: 10px; align-items: center;
+  margin-top: 12px; font-size: 15px; line-height: 20px; color: var(--ink2); }
+.lg .est-barra em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.lg .est-pista { position: relative; height: 14px; border-radius: 4px; background: var(--surface2); }
+.lg .est-pista i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.lg .est-pista.caja i { background: var(--line2); }
+.lg .est-pista::after { content: ""; position: absolute; left: 30%; top: -4px; bottom: -4px; border-left: 1px dashed var(--ink2); }
+
+.lg .est-fig .t { font-size: 26px; fill: var(--ink2); }
+.lg .est-fig .ax { stroke: var(--line2); stroke-width: 1; }
+.lg .est-fig .ax.d { stroke-dasharray: 4 4; }
+.lg .est-fig .obj { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.lg .est-fig .linea { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.lg .est-fig .linea.trazo { stroke-dasharray: 1; stroke-dashoffset: 1; animation: est-trazo 2.6s ease-out forwards; }
+.lg .est-fig .pto { fill: var(--accent); }
+.lg .est-fig .pt { fill: var(--surface2); }
+.lg .est-fig .pt.sel { fill: var(--accent); animation: est-aparece .45s ease-out both; animation-delay: var(--d); }
+@keyframes est-trazo { to { stroke-dashoffset: 0; } }
+@keyframes est-aparece { from { opacity: .2; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .lg .est-fig .linea.trazo { stroke-dashoffset: 0; animation: none; }
+  .lg .est-fig .pt.sel { animation: none; }
+}
+
+.lg .est-pesos { display: flex; gap: 2px; margin-top: 12px; }
+.lg .est-pesos i { flex: 1; height: 12px; border-radius: 3px; background: var(--accent); }

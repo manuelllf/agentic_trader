@@ -262,6 +262,7 @@ const GLIFOS = {
   aprender: (
     <path d="M4.5 6h5.5a2 2 0 0 1 2 2v11a2 2 0 0 0-2-2H4.5zM19.5 6H14a2 2 0 0 0-2 2v11a2 2 0 0 1 2-2h5.5z" />
   ),
+  estrategias: <path d="M3.5 19.5h17M6.5 19V13M12 19V6.5M17.5 19v-8" />,
   legal: (
     <>
       <path d="M7 4h6.5L17.5 8v12H7z" />

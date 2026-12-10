@@ -92,7 +92,7 @@ it("enlaces, pie legal y barra de pestañas", async () => {
   await pintar();
   expect(container.querySelector("a.cu-boton")?.getAttribute("href")).toBe("/entrar?next=/crear");
   const filas = Array.from(container.querySelectorAll("a.cu-celda"));
-  expect(filas.map((a) => a.getAttribute("href"))).toEqual(["/liga", "/aprender"]);
+  expect(filas.map((a) => a.getAttribute("href"))).toEqual(["/liga", "/aprender", "/estrategias"]);
   expect(filas.every((a) => a.querySelector("svg.chev"))).toBe(true);
   const pie = container.querySelector(".pg-pie")!;
   expect(pie.textContent).toContain(help.help_disclaimer);

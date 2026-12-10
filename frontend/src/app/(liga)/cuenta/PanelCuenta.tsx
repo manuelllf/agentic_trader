@@ -181,6 +181,7 @@ export function PanelCuenta() {
         <Grupo iconos>
           <CeldaEnlace href="/como-funciona" icono="metodo" texto={t("app_cuenta_como_funciona")} />
           <CeldaEnlace href="/aprender" icono="aprender" texto={t("app_cuenta_aprender")} />
+          <CeldaEnlace href="/estrategias" icono="estrategias" texto={t("app_cuenta_estrategias")} />
           <CeldaNav a="legal" icono="legal" texto={t("account_legal")} />
         </Grupo>
 

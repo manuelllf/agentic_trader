@@ -97,13 +97,14 @@ describe("PanelCuenta", () => {
       ["Verificación en dos pasos", "Contraseña"],
       ["AvisosDesactivados", "IdiomaEspañol"],
       ["Descargar mis datos", "Borrar mi cuenta"],
-      ["Cómo funciona", "Aprender", "Legal"],
+      ["Cómo funciona", "Aprender", "Estrategias de la casa", "Legal"],
       ["Web", "El blog", "El críptico del día"],
       ["Salir"],
     ]);
     expect([...el.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
       "/como-funciona",
       "/aprender",
+      "/estrategias",
       "/",
       "/blog",
       "/criptico",

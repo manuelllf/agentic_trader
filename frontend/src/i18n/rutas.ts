@@ -7,6 +7,7 @@ const TRADUCIBLES = [
   /^\/$/,
   /^\/(liga|como-funciona|planes|entrar|registrar|recuperar|quienes-somos|politica-editorial)$/,
   /^\/aprender(?:\/[a-z0-9-]+)?$/,
+  /^\/estrategias(?:\/[a-z0-9-]+)?$/,
   /^\/legal\/[a-z-]+$/,
 ];
 

@@ -3,6 +3,7 @@ import { FECHA_SITIO, URL_PUBLICA } from "@/lib/sitio";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { listarPublicados } from "@/lib/blog/publico";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
+import { ESTRATEGIAS_CASA } from "@/app/(liga)/estrategias/casas";
 import { listarPublicados as listarCripticos } from "@/lib/criptico/publico";
 
 // Se genera por petición: la compilación no tiene API. La caché de las llamadas dura cinco minutos.
@@ -14,6 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     Promise.all([listarCripticos("es"), listarCripticos("en")]).catch(() => [[], []]),
   ]);
   const fijas = ["/", "/como-funciona", "/aprender", ...todasLasGuias().map(g => `/aprender/${g.slug}`),
+    "/estrategias", ...ESTRATEGIAS_CASA.map(e => `/estrategias/${e.slug}`),
     "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga",
     "/quienes-somos", "/politica-editorial"]
     .flatMap(ruta => {

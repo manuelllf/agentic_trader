@@ -133,6 +133,7 @@ export default async function ComoFunciona() {
         <ul className="cu-grupo">
           <li><Link className="cu-celda" href="/liga"><span>{t("help_view_standings")}</span><span /><Chevron /></Link></li>
           <li><Link className="cu-celda" href="/aprender"><span>{t("help_aprender")}</span><span /><Chevron /></Link></li>
+          <li><Link className="cu-celda" href="/estrategias"><span>{t("help_estrategias")}</span><span /><Chevron /></Link></li>
         </ul>
         <p className="pg-pie">{t("help_disclaimer")} <Link className="pg-a" href="/legal/terminos">{t("legal_terms_short")}</Link></p>
       </div>

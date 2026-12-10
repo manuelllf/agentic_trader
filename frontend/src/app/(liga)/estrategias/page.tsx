@@ -1,0 +1,77 @@
+import Link from "@/components/Enlace";
+import { getLocale, getTranslations } from "next-intl/server";
+import { normalizeLocale } from "@/i18n/locale";
+import { escaparJsonLd } from "@/lib/blog/publico";
+import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
+import { CabeceraPagina } from "../_ui/CabeceraPagina";
+import { CASA } from "../_ui/casa";
+import { Escudo, escudoCasa } from "../_ui/Escudo";
+import { Chevron } from "../aprender/_ui/Guias";
+import { GUIAS_GENERALES } from "../aprender/guias";
+import { ESTRATEGIAS_CASA } from "./casas";
+import "../liga/ranking.css";
+import "../_ui/grupos.css";
+import "../_ui/paginas.css";
+import "./estrategias.css";
+
+export async function generateMetadata() {
+  const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
+  return metadataCompartir({ titulo: t("estr_hub_titulo"), descripcion: t("estr_hub_descripcion"), idioma, ruta: "/estrategias" });
+}
+
+export default async function Estrategias() {
+  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
+  const idioma = normalizeLocale(locale) ?? "es";
+  const prefijo = idioma === "en" ? "/en" : "";
+  const datos = [
+    {
+      "@context": "https://schema.org", "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
+        { "@type": "ListItem", position: 2, name: t("estr_cabecera"), item: `${URL_PUBLICA}${prefijo}/estrategias` },
+      ],
+    },
+    {
+      "@context": "https://schema.org", "@type": "ItemList",
+      name: t("estr_hub_h1"), inLanguage: idioma,
+      itemListElement: ESTRATEGIAS_CASA.map((e, i) => ({
+        "@type": "ListItem", position: i + 1, name: CASA[e.clave].nombre,
+        url: `${URL_PUBLICA}${prefijo}/estrategias/${e.slug}`,
+      })),
+    },
+  ];
+  return (
+    <main className="scroll lv-pagina pg-pagina">
+      <CabeceraPagina titulo={t("estr_cabecera")} />
+      <div className="pg">
+        <script type="application/ld+json">{escaparJsonLd(datos)}</script>
+        <h1>{t("estr_hub_h1")}</h1>
+        <p className="pg-lead">{t("estr_hub_lead")}</p>
+        <h2 className="pg-sec">{t("estr_hub_lista")}</h2>
+        <ul className="cu-grupo">
+          {ESTRATEGIAS_CASA.map(e => (
+            <li key={e.slug}>
+              <Link className="cu-celda alta" href={`/estrategias/${e.slug}`}>
+                <span className="t" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <Escudo valor={escudoCasa(e.clave)} casa={e.clave} etiqueta={t("portada_escudo_casa", { nombre: CASA[e.clave].nombre })} tamano={34} />
+                  <span><b>{CASA[e.clave].nombre}</b><small>{t(`estr_hub_${e.clave}`)}</small></span>
+                </span>
+                <span />
+                <Chevron />
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="cu-cab">{t("estr_otras_guias")}</p>
+        <ul className="cu-grupo">
+          {GUIAS_GENERALES.map(g => (
+            <li key={g.slug}>
+              <Link className="cu-celda" href={`/aprender/${g.slug}`}><span>{t(`learn_${g.clave}_t`)}</span><span /><Chevron /></Link>
+            </li>
+          ))}
+        </ul>
+        <p className="pg-pie">{t("estr_pie")}</p>
+      </div>
+    </main>
+  );
+}
