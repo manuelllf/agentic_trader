@@ -1,6 +1,7 @@
 import { SesionProvider } from "./_sesion/SesionContext";
 import { ProveedorHojaCuenta } from "./cuenta/HojaCuenta";
 import { RecordarOrigen } from "./_ui/CabeceraPagina";
+import { PieIdiomaPublico } from "./_ui/PieIdiomaPublico";
 import { AvisoErrores } from "./_ui/AvisoErrores";
 import { HaloAmbiental } from "./_ui/HaloAmbiental";
 import IndicadorDeDesplazamiento from "@/components/IndicadorDeDesplazamiento";
@@ -29,6 +30,7 @@ export default async function LigaLayout({ children }: Readonly<{ children: Reac
         <ProveedorHojaCuenta>
           <RecordarOrigen />
           {children}
+          <PieIdiomaPublico />
           <AvisoErrores />
           <PwaInstall textos={await textosInstalar()} />
         </ProveedorHojaCuenta>

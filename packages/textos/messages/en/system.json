@@ -49,5 +49,10 @@
   "app_actualizar_texto": "This version no longer works. Update the app to keep going.",
   "app_actualizar_boton": "Update",
   "app_deshacer": "Undo",
-  "app_sin_conexion": "No connection"
+  "app_sin_conexion": "No connection",
+  "idioma_aviso_pregunta": "You're reading this page in {pagina}. Switch to {destino}?",
+  "idioma_aviso_si": "Yes, switch to {destino}",
+  "idioma_aviso_no": "No, thanks",
+  "idioma_nombre_es": "Spanish",
+  "idioma_nombre_en": "English"
 }

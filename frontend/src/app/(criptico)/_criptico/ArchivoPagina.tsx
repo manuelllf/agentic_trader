@@ -93,8 +93,7 @@ export default function ArchivoPagina({ idioma, textos, indice }: { idioma: Idio
 
   return <main className="cr-app" lang={idioma}>
     <div className="cr-scroll" inert={ayuda}>
-      <Cabecera idioma={idioma} t={t} actual="archivo" alAyuda={() => setAyuda(true)} refAyuda={cabAyuda}
-        enlaces={{ es: `${ruta("es")}/archivo`, en: `${ruta("en")}/archivo` }} />
+      <Cabecera idioma={idioma} t={t} actual="archivo" alAyuda={() => setAyuda(true)} refAyuda={cabAyuda} />
       <div className="cr-cuerpo">
         <div className="cr-principal">
           <div className="cr-titulo-pagina">
@@ -155,7 +154,7 @@ export default function ArchivoPagina({ idioma, textos, indice }: { idioma: Idio
         </div>
         <aside className="cr-lateral"><Suscripcion idioma={idioma} t={t} /></aside>
       </div>
-      <Pie idioma={idioma} t={t} />
+      <Pie idioma={idioma} t={t} enlaces={{ es: `${ruta("es")}/archivo`, en: `${ruta("en")}/archivo` }} />
     </div>
     {ayuda && <HojaBienvenida t={t} cerrar={() => setAyuda(false)} empezar={empezar} />}
   </main>;

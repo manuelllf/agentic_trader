@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import Link from "@/components/Enlace";
 import { useLocale, useTranslations } from "next-intl";
 import { useLanguage } from "@/i18n/Provider";
-import { SelectorIdioma } from "@/components/SelectorIdioma";
 import type { EstadoCriptico } from "@/lib/criptico/estado";
 import { ORDEN_ESTILOS, type PortadaDemo } from "@/lib/liga/portada";
 import { guardarIdeaPortada } from "@/lib/liga/ideaPortada";
@@ -83,8 +82,6 @@ export function Portada({ demo, criptico, boletin = null }: Props) {
       <div className="dentro">
         <Link className="marca" href="/" aria-label={t("portada_inicio")}><Icono /><Marca className="nombre" /></Link>
         <nav>
-          <SelectorIdioma actual={idioma} etiqueta={t("common_idioma")} deshabilitado={changing}
-            onElegir={(codigo) => { void selectLocale(codigo); }} />
           <Link className="entrar" href="/entrar">{t("landing_entrar")}</Link>
         </nav>
       </div>
@@ -98,7 +95,7 @@ export function Portada({ demo, criptico, boletin = null }: Props) {
         {criptico && <div className="derecha"><Crucigrama criptico={criptico} idioma={idioma} /></div>}
         {boletin && <Boletin boletin={boletin} idioma={idioma} />}
       </div>
-      <Pie idioma={idioma} />
+      <Pie idioma={idioma} deshabilitado={changing} alElegir={(codigo) => { void selectLocale(codigo); }} />
     </main>
 
     <Hoja abierta={hoja === "idea"} titulo={t("portada_hoja_idea")} cancelar={t("portada_cancelar")} accion={t("portada_seguir")}

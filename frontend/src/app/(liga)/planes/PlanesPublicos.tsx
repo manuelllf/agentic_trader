@@ -2,7 +2,9 @@
 
 import Link from "@/components/Enlace";
 import { useTranslations } from "next-intl";
-import { LanguageSelector } from "@/i18n/LanguageSelector";
+import { AvisoIdioma } from "@/components/AvisoIdioma";
+import { SelectorIdioma } from "@/components/SelectorIdioma";
+import { useLanguage } from "@/i18n/Provider";
 import { useSesion } from "../_sesion/SesionContext";
 import { CLAVE_PLAN, ListaPlanes } from "../_ui/ListaPlanes";
 import { Marca } from "../_ui/Marca";
@@ -14,12 +16,13 @@ const PLAN_EN_CUENTA = "/cuenta/plan";
 export function PlanesPublicos() {
   const t = useTranslations();
   const { estado } = useSesion();
+  const { locale, changing, selectLocale } = useLanguage();
   // Mientras no se sabe si hay sesión se deja el enlace de alta, que es el que ve quien rastrea la página.
   const destino = estado === "dentro" ? PLAN_EN_CUENTA : `/registrar?next=${PLAN_EN_CUENTA}`;
   return (
     <main className="sencilla">
       <header className="sencilla-top">
-        <Link href="/" className="wordmark"><Marca /></Link><LanguageSelector />
+        <Link href="/" className="wordmark"><Marca /></Link>
       </header>
       <section className="sencilla-cuerpo arriba" aria-labelledby="titular">
         <div className="ajustes">
@@ -37,6 +40,10 @@ export function PlanesPublicos() {
           </div>
         </div>
       </section>
+      <footer className="pie-idioma-publico">
+        <SelectorIdioma actual={locale} etiqueta={t("common_idioma")} deshabilitado={changing} onElegir={selectLocale} />
+        <AvisoIdioma idioma={locale} onElegir={selectLocale} />
+      </footer>
     </main>
   );
 }

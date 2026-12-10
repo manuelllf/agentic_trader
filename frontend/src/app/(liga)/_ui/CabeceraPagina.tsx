@@ -2,14 +2,13 @@
 
 // Cabecera de las páginas de lectura y producto (maqueta Páginas v1): chevron con el título de donde vienes; si se llega
 // por un enlace de fuera, la cabecera de las pestañas («⋯» o Entrar, y la campana). `RecordarOrigen` va en el layout.
-// En las páginas públicas añade el selector EN|ES y el aviso de idioma; en la app no cambia nada.
+// En las páginas públicas la sesión va a la derecha; el idioma va en el pie (PieIdiomaPublico), no aquí.
 
 import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import Enlace from "@/components/Enlace";
-import { SelectorIdioma } from "@/components/SelectorIdioma";
-import { enlacesDeIdioma, paginaPublicaIdioma } from "@/i18n/locale";
+import { paginaPublicaIdioma } from "@/i18n/locale";
 import { anotarTitulo, cambioDeRuta, origenEn, pilaGuardada } from "@/lib/liga/origen";
 import { Sesion } from "../_sesion/Sesion";
 import { CabeceraApp } from "./CabeceraApp";
@@ -32,17 +31,13 @@ export function RecordarOrigen() {
 
 export function CabeceraPagina({ titulo, derecha }: { titulo: string; derecha?: ReactNode }) {
   const t = useTranslations();
-  const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   // sessionStorage solo existe en el navegador: en el servidor y en la hidratación la pila es null (sin chevron).
   const pila = useSyncExternalStore(sinSuscripcion, pilaGuardada, () => null);
   const origen = useMemo(() => (pathname ? origenEn(pila, pathname) : null), [pila, pathname]);
   const publica = pathname ? paginaPublicaIdioma(pathname) : false;
-  const conIdioma = publica && pathname ? <>
-    <SelectorIdioma actual={locale === "en" ? "en" : "es"} etiqueta={t("common_idioma")} enlaces={enlacesDeIdioma(pathname)} />
-    <Sesion />
-  </> : undefined;
+  const conIdioma = publica ? <Sesion /> : undefined;
   // En las públicas, como la portada: marca (o «‹» de donde vienes) a la izquierda y selector con Entrar a la derecha.
   // El título ya es el h1 de la página, así que no se repite en la barra (sin título centrado, no se pisa con el selector).
   if (publica) return <header className="cab cab-publica">

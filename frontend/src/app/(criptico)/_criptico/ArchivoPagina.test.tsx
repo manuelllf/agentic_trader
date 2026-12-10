@@ -129,11 +129,13 @@ describe("Archivo del críptico", () => {
 
   it("el pie lleva quiénes somos, la política editorial y lo legal", async () => {
     await montar();
-    const enlaces = [...nodo.querySelectorAll("footer a")].map(a => [a.textContent, a.getAttribute("href")]);
+    const enlaces = [...nodo.querySelectorAll("footer a")].filter(a => !a.closest(".selector-idioma"))
+      .map(a => [a.textContent, a.getAttribute("href")]);
     expect(enlaces).toEqual([
       ["Quiénes somos", "/quienes-somos"], ["Política editorial", "/politica-editorial"],
       ["Aviso legal", "/legal/aviso"], ["Privacidad", "/legal/privacidad"], ["Cookies", "/legal/cookies"],
     ]);
+    expect(nodo.querySelector("footer .selector-idioma")).not.toBeNull();
   });
 
   it("en inglés, todo en inglés y con rutas /en", async () => {
@@ -141,7 +143,7 @@ describe("Archivo del críptico", () => {
     expect(nodo.querySelector("h1")?.textContent).toBe("Cryptic archive");
     expect(nodo.querySelector(".cr-meta")?.textContent).toBe("3 puzzles since October 31, 2026");
     expect(hrefs()).toEqual(["/en/criptico", "/en/criptico/2", "/en/criptico/1"]);
-    expect([...nodo.querySelectorAll("footer a")].map(a => a.getAttribute("href")))
+    expect([...nodo.querySelectorAll("footer a")].filter(a => !a.closest(".selector-idioma")).map(a => a.getAttribute("href")))
       .toEqual(["/en/quienes-somos", "/en/politica-editorial", "/en/legal/aviso", "/en/legal/privacidad", "/en/legal/cookies"]);
     expect(nodo.querySelector('a.cr-icono')?.getAttribute("href")).toBe("/en/criptico/archivo");
   });

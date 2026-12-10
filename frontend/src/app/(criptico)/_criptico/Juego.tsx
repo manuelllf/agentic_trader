@@ -159,12 +159,13 @@ export default function Juego({ acertijo: a, textos, ultimoNumero = a.numero, de
   }, [bienvenida, cerrarBienvenida, comprobar, editar, retroceso]);
 
   const terminado = partida.resultado !== "jugando";
+  const enlacesIdioma = {
+    es: `${ruta("es")}${a.numero === ultimoNumero ? "" : `/${a.numero}`}`,
+    en: `${ruta("en")}${a.numero === ultimoNumero ? "" : `/${a.numero}`}`,
+  };
   return <main className={`cr-app${terminado ? " cr-terminado" : ""}${teclado && !terminado ? " cr-con-teclado" : ""}`} lang={a.idioma}>
     <div className="cr-scroll" inert={bienvenida}>
-      <Cabecera idioma={a.idioma} t={t} actual="juego" alAyuda={() => setBienvenida(true)} refAyuda={cabAyuda} enlaces={{
-        es: `${ruta("es")}${a.numero === ultimoNumero ? "" : `/${a.numero}`}`,
-        en: `${ruta("en")}${a.numero === ultimoNumero ? "" : `/${a.numero}`}`,
-      }} />
+      <Cabecera idioma={a.idioma} t={t} actual="juego" alAyuda={() => setBienvenida(true)} refAyuda={cabAyuda} />
       <h1 className="cr-sr">{t("cr_titulo")}</h1>
       <div className="cr-cuerpo">
         <div className="cr-principal">
@@ -191,7 +192,7 @@ export default function Juego({ acertijo: a, textos, ultimoNumero = a.numero, de
           <p className="cr-proximo">{t("cr_proximo")} <span className="cr-cuenta">{cuenta}</span></p>
         </aside>
       </div>
-      <Pie idioma={a.idioma} t={t} />
+      <Pie idioma={a.idioma} t={t} enlaces={enlacesIdioma} />
     </div>
     {!terminado && teclado && <div inert={bienvenida}><Teclado idioma={a.idioma} escribir={editar} borrar={retroceso} comprobar={() => void comprobar()} ocultar={() => setTeclado(false)} ocupado={!listo || ocupado} t={t} /></div>}
     {bienvenida && <HojaBienvenida t={t} cerrar={cerrarBienvenida} empezar={empezar} />}

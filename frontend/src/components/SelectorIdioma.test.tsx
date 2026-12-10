@@ -5,6 +5,8 @@ import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./selector-idioma.css", () => ({}));
+vi.mock("@/i18n/documento", () => ({ cargarDocumento: vi.fn() }));
+import { cargarDocumento } from "@/i18n/documento";
 import { SelectorIdioma } from "./SelectorIdioma";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -34,5 +36,26 @@ describe("SelectorIdioma", () => {
     expect(onElegir).not.toHaveBeenCalled();
     act(() => { en.click(); });
     expect(onElegir).toHaveBeenCalledWith("en");
+  });
+
+  // Con enlace normal, el clic no apila historial: la versión nueva reemplaza la actual y atrás vuelve a la página de antes.
+  it("con enlaces: un clic normal carga la otra versión reemplazando la entrada", () => {
+    vi.mocked(cargarDocumento).mockClear();
+    const host = montar({ actual: "es", etiqueta: "Idioma", enlaces: { es: "/como-funciona", en: "/en/como-funciona" } });
+    const en = host.querySelectorAll("a")[0];
+    const evento = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+    act(() => { en.dispatchEvent(evento); });
+    expect(evento.defaultPrevented).toBe(true);
+    expect(cargarDocumento).toHaveBeenCalledExactlyOnceWith("/en/como-funciona");
+  });
+
+  it("con enlaces: Ctrl+clic deja que el navegador abra la pestaña", () => {
+    vi.mocked(cargarDocumento).mockClear();
+    const host = montar({ actual: "es", etiqueta: "Idioma", enlaces: { es: "/blog", en: "/en/blog" } });
+    const en = host.querySelectorAll("a")[0];
+    const evento = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ctrlKey: true });
+    act(() => { en.dispatchEvent(evento); });
+    expect(evento.defaultPrevented).toBe(false);
+    expect(cargarDocumento).not.toHaveBeenCalled();
   });
 });

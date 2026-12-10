@@ -9,6 +9,8 @@ import Link from "@/components/Enlace";
 import { useTranslations } from "next-intl";
 import type { EstadoCriptico } from "@/lib/criptico/estado";
 import * as api from "@/lib/criptico/api";
+import { AvisoIdioma } from "@/components/AvisoIdioma";
+import { SelectorIdioma } from "@/components/SelectorIdioma";
 import { cargarPartida, guardarPartida } from "@/lib/criptico/partida";
 import { normalizar, validarLetra } from "@/lib/criptico/letras";
 import { ORDEN_ESTILOS, idRegla, type PortadaDemo, type SemanaDemo } from "@/lib/liga/portada";
@@ -222,7 +224,9 @@ export function Boletin({ boletin, idioma }: { boletin: NonNullable<BoletinPorta
   </section>;
 }
 
-export function Pie({ idioma }: { idioma: Idioma }) {
+export function Pie({ idioma, deshabilitado, alElegir }: {
+  idioma: Idioma; deshabilitado: boolean; alElegir: (codigo: Idioma) => void;
+}) {
   const t = useTranslations();
   return <footer className="pie">
     <div className="dentro pie-rejilla">
@@ -245,6 +249,9 @@ export function Pie({ idioma }: { idioma: Idioma }) {
         <li><Link href="/legal/borrar-cuenta">{t("legal_delete_short")}</Link></li>
       </ul></nav>
     </div>
-    <div className="dentro"><p className="pie-legal">{t("portada_pie_aviso")}</p></div>
+    <div className="dentro"><p className="pie-legal">{t("portada_pie_aviso")}</p>
+      <SelectorIdioma actual={idioma} etiqueta={t("common_idioma")} deshabilitado={deshabilitado} onElegir={alElegir} />
+      <AvisoIdioma idioma={idioma} onElegir={alElegir} />
+    </div>
   </footer>;
 }

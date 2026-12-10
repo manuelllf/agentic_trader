@@ -11,7 +11,6 @@ import FirmaAutor, { enlacesFirma } from "@/components/FirmaAutor";
 import { AUTOR_PUBLICO, URL_PUBLICA } from "@/lib/sitio";
 import Boletin from "./Boletin";
 import { CabeceraDeLista } from "./CabeceraDeLista";
-import { SelectorIdioma } from "@/components/SelectorIdioma";
 import { Cabecera, Cuerpo, Destacado, Fecha, Fila, Pie, rutaBlog, type Textos } from "./componentes";
 
 type Traductor = (clave: string, valores?: Record<string, string | number>) => string;
@@ -88,14 +87,13 @@ export async function Listado({ idioma }: { idioma: Locale }) {
   const [destacado, ...resto] = articulos ?? [];
   return <main lang={idioma}>
     <CabeceraDeLista titulo={textos.title}
-      izquierda={<Link href="/" className="wordmark"><Marca /></Link>}
-      derecha={<SelectorIdioma actual={idioma} enlaces={{ es: rutaBlog("es"), en: rutaBlog("en") }} etiqueta={textos.language_label} />} />
+      izquierda={<Link href="/" className="wordmark"><Marca /></Link>} />
     <Formulario idioma={idioma} titulo="blog_newsletter_title" />
     {articulos === null ? <p role="alert">{textos.error}</p> : articulos.length === 0 ? <p>{textos.empty}</p> : <>
       {destacado && <Destacado articulo={destacado} idioma={idioma} textos={textos} />}
       {resto.length > 0 && <ul className="blog-lista">{resto.map(articulo => <Fila key={articulo.slug} articulo={articulo} idioma={idioma} textos={textos} />)}</ul>}
     </>}
-    <Pie textos={textos} /></main>;
+    <Pie textos={textos} idioma={idioma} enlaces={{ es: rutaBlog("es"), en: rutaBlog("en") }} /></main>;
 }
 
 export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }) {
@@ -104,7 +102,7 @@ export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }
   const hrefEn = rutaBlog("en", slug);
   let articulo;
   try { articulo = await leerPublicado(slug, idioma); }
-  catch { return <main lang={idioma}><Cabecera idioma={idioma} hrefEs={hrefEs} hrefEn={hrefEn} textos={textos} atras /><p role="alert">{textos.error}</p><Pie textos={textos} articulo /></main>; }
+  catch { return <main lang={idioma}><Cabecera idioma={idioma} textos={textos} atras /><p role="alert">{textos.error}</p><Pie textos={textos} idioma={idioma} enlaces={{ es: hrefEs, en: hrefEn }} articulo /></main>; }
   if (!articulo) notFound();
   let articulos;
   try { articulos = await listarPublicados(idioma); } catch { articulos = null; }
@@ -123,7 +121,7 @@ export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }
       ],
     },
   ];
-  return <main lang={idioma}><Cabecera idioma={idioma} hrefEs={hrefEs} hrefEn={hrefEn} textos={textos} atras />
+  return <main lang={idioma}><Cabecera idioma={idioma} textos={textos} atras />
     <article className="blog-articulo">
       <h1>{articulo.titulo}</h1><Fecha articulo={articulo} idioma={idioma} textos={textos} />
       <p className="blog-entradilla">{articulo.resumen}</p><Cuerpo cuerpo={articulo.cuerpo} />
@@ -135,5 +133,5 @@ export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }
         {siguiente && <Link href={rutaBlog(idioma, siguiente.slug)}><span className="blog-etiqueta">{textos.next}</span><span className="blog-vecino-titulo">{siguiente.titulo}</span></Link>}
       </nav>
       <script type="application/ld+json">{escaparJsonLd(datos)}</script>
-    </article><Pie textos={textos} articulo /></main>;
+    </article><Pie textos={textos} idioma={idioma} enlaces={{ es: hrefEs, en: hrefEn }} articulo /></main>;
 }

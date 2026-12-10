@@ -1,4 +1,4 @@
-/** Carga la página desde el servidor, sin la navegación interna de Next. Aparte para poder probarlo. */
+/** Carga la página desde el servidor, sin la navegación interna de Next. Reemplaza la entrada actual: si no, atrás vuelve a la otra versión del idioma. */
 export function cargarDocumento(url: string): void {
-  window.location.assign(url);
+  window.location.replace(url);
 }

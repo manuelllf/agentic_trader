@@ -16,7 +16,6 @@ import { precargar } from "@/lib/liga/cache";
 import { leerVolver } from "@/lib/liga/volver";
 import { EstadoEnlace } from "./EstadoEnlace";
 import { Marca } from "./Marca";
-import { LanguageSelector } from "@/i18n/LanguageSelector";
 
 // `.tabbar` de la maqueta (DESIGN.md §5 y §6): Liga, Privadas, Crear y Mías, iconos de trazo
 // en línea (nada de librería de iconos).
@@ -233,7 +232,6 @@ export function BarraPestanas() {
         );
       })}
       <div className="barra-pie solo-escritorio">
-        <LanguageSelector />
         {estado === "dentro" && <>
           <Campana variante="barra" contraida={contraida} />
           {yo?.admin && <Link className="barra-accion" href={panel}>

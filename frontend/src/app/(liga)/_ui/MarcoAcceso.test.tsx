@@ -46,10 +46,11 @@ describe("MarcoAcceso", () => {
     const [primero, segundo, tercero] = Array.from(main?.children ?? []);
     expect(primero.tagName).toBe("HEADER");
     expect(primero.querySelector(".wordmark")).not.toBeNull();
-    expect(primero.querySelector(".selector-idioma")).not.toBeNull();
+    expect(primero.querySelector(".selector-idioma")).toBeNull();
     expect(segundo.classList.contains("acc-centro")).toBe(true);
     expect(segundo.querySelector("form")).not.toBeNull();
     expect(tercero.tagName).toBe("FOOTER");
+    expect(tercero.querySelector(".selector-idioma")).not.toBeNull();
   });
 
   it("no muestra planes, propuesta de valor, panel lateral ni dibujo de fondo en el acceso", () => {

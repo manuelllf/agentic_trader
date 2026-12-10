@@ -1,0 +1,43 @@
+/* Aviso de idioma: tarjeta pequeña abajo, sin cabecera ni título. Colores propios porque sale en todas las páginas públicas. */
+.aviso-idioma {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  box-sizing: border-box;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 16px 18px;
+  border: 1px solid #E4E6E9;
+  border-radius: 16px;
+  background: #FFFFFF;
+  color: #41464C;
+  box-shadow: 0 8px 24px rgba(17, 19, 21, 0.12);
+  font: 400 15px/1.4 "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+}
+.aviso-idioma-texto { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.35; color: #111315; }
+.aviso-idioma-acciones { display: flex; gap: 8px; margin-top: 14px; }
+.aviso-idioma-si,
+.aviso-idioma-no {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.aviso-idioma-si { flex: 1 1 auto; background: #0B6E68; color: #FFFFFF; }
+.aviso-idioma-no { flex: 0 0 auto; background: transparent; color: #646D76; font-weight: 600; }
+.aviso-idioma-si:focus-visible,
+.aviso-idioma-no:focus-visible { outline: 3px solid #0B6E68; outline-offset: 2px; }
+@media (min-width: 640px) {
+  .aviso-idioma { left: auto; right: 24px; bottom: 24px; margin: 0; width: 380px; }
+}
+@media (prefers-color-scheme: dark) {
+  .aviso-idioma { border-color: #26292C; background: #18191B; color: #C9CDD1; }
+  .aviso-idioma-texto { color: #F3F4F4; }
+  .aviso-idioma-si { background: #4FA39D; color: #0E0F10; }
+  .aviso-idioma-no { color: #9AA1A8; }
+}

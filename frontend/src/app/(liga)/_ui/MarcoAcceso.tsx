@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import Link from "@/components/Enlace";
 import type { ReactNode } from "react";
+import { AvisoIdioma } from "@/components/AvisoIdioma";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
 import { useLanguage } from "@/i18n/Provider";
 import { Marca } from "./Marca";
@@ -34,7 +35,6 @@ export function MarcoAcceso({
         <Link href="/" className="wordmark">
           <Marca />
         </Link>
-        <SelectorIdioma actual={locale} etiqueta={t("auth_idioma")} deshabilitado={changing} onElegir={selectLocale} />
       </header>
       <div className="acc-centro">
         <h1 id="acc-titular" className={claseTitulo}>
@@ -60,6 +60,8 @@ export function MarcoAcceso({
           <Link href="/legal/cookies">{t("auth_cookies")}</Link>
         </nav>
         <p>{t("auth_pie_papel")}</p>
+        <SelectorIdioma actual={locale} etiqueta={t("auth_idioma")} deshabilitado={changing} onElegir={selectLocale} />
+        <AvisoIdioma idioma={locale} onElegir={selectLocale} />
       </footer>
     </main>
   );

@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { indiceDePestana, navegarConTransicion, terminarTransicion } from "./BarraPestanas";
 
 vi.mock("../_avisos/Campana", () => ({ Campana: () => null }));
-vi.mock("@/i18n/LanguageSelector", () => ({ LanguageSelector: () => null }));
 vi.mock("@/lib/liga/cache", () => ({ precargar: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/liga",

@@ -5,6 +5,7 @@ import { Marca } from "@/app/(liga)/_ui/Marca";
 import type { Locale } from "@/i18n/locale";
 import { medioPropio } from "@/lib/blog/imagenes";
 import type { ArticuloResumen } from "@/lib/blog/publico";
+import { AvisoIdioma } from "@/components/AvisoIdioma";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
 
 export type Textos = Record<string, string>;
@@ -12,14 +13,13 @@ export const rutaBlog = (idioma: Locale, slug?: string) => `${idioma === "en" ? 
 // El enlace de idioma conserva el token del correo: cambiar de idioma no lo pierde.
 export const consultaToken = (token: string | string[] | undefined) => typeof token === "string" && token ? `?token=${encodeURIComponent(token)}` : "";
 
-// Cabecera de un artículo: volver a la lista o, en la lista, el logotipo.
-export function Cabecera({ idioma, hrefEs, hrefEn, textos, atras = false }: { idioma: Locale; hrefEs: string; hrefEn: string; textos: Textos; atras?: boolean }) {
+// Cabecera de un artículo: volver a la lista o, en la lista, el logotipo. El idioma va en el pie.
+export function Cabecera({ idioma, textos, atras = false }: { idioma: Locale; textos: Textos; atras?: boolean }) {
   return <>
     <header className="blog-header">
       {atras
         ? <Link href={rutaBlog(idioma)} className="blog-atras"><span aria-hidden="true">‹</span> {textos.title}</Link>
         : <Link href="/" className="wordmark"><Marca /></Link>}
-      <SelectorIdioma actual={idioma} enlaces={{ es: hrefEs, en: hrefEn }} etiqueta={textos.language_label} />
     </header>
   </>;
 }
@@ -82,9 +82,13 @@ export function Cuerpo({ cuerpo }: { cuerpo: string }) {
   >{cuerpo}</ReactMarkdown></div>;
 }
 
-// Pie con lo legal; el enlace a la liga va en el artículo, no en cada página.
-export function Pie({ textos, articulo = false }: { textos: Textos; articulo?: boolean }) {
+// Pie con lo legal y el idioma; el enlace a la liga va en el artículo, no en cada página.
+export function Pie({ textos, idioma, enlaces, articulo = false }: {
+  textos: Textos; idioma: Locale; enlaces: Record<Locale, string>; articulo?: boolean;
+}) {
   return <footer className="blog-pie"><nav><Link href="/legal/terminos">{textos.terms}</Link><Link href="/legal/privacidad">{textos.privacy}</Link><Link href="/legal/aviso">{textos.legal}</Link></nav>
     <p>{articulo ? textos.article_disclaimer : textos.disclaimer}</p>
+    <SelectorIdioma actual={idioma} enlaces={enlaces} etiqueta={textos.language_label} />
+    <AvisoIdioma idioma={idioma} enlaces={enlaces} />
   </footer>;
 }

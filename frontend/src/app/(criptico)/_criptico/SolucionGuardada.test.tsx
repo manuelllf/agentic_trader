@@ -62,7 +62,7 @@ describe("Solución guardada de un día pasado", () => {
       await act(async () => { root.render(<Juego acertijo={a} textos={es} ultimoNumero={16} />); });
       expect(nodo.querySelector('a.cr-icono')?.getAttribute("href")).toBe("/criptico/archivo");
       expect(nodo.querySelector('a.cr-icono')?.hasAttribute("aria-current")).toBe(false);
-      expect([...nodo.querySelectorAll("footer a")].map(x => x.getAttribute("href")))
+      expect([...nodo.querySelectorAll("footer a")].filter(x => !x.closest(".selector-idioma")).map(x => x.getAttribute("href")))
         .toEqual(["/quienes-somos", "/politica-editorial", "/legal/aviso", "/legal/privacidad", "/legal/cookies"]);
     });
   });

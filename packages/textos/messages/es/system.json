@@ -49,5 +49,10 @@
   "app_actualizar_texto": "Esta versión ya no funciona. Actualiza la app para seguir.",
   "app_actualizar_boton": "Actualizar",
   "app_deshacer": "Deshacer",
-  "app_sin_conexion": "Sin conexión"
+  "app_sin_conexion": "Sin conexión",
+  "idioma_aviso_pregunta": "Estás viendo esta página en {pagina}. ¿Quieres cambiar a {destino}?",
+  "idioma_aviso_si": "Sí, cambiar a {destino}",
+  "idioma_aviso_no": "No, gracias",
+  "idioma_nombre_es": "español",
+  "idioma_nombre_en": "inglés"
 }

@@ -7,8 +7,9 @@ const sesion = vi.hoisted(() => ({ estado: "fuera" as "cargando" | "fuera" | "de
 const pagos = vi.hoisted(() => ({ abrirPago: vi.fn(), leerSuscripcion: vi.fn() }));
 vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => sesion }));
 vi.mock("@/lib/liga/pagos", () => pagos);
-vi.mock("@/i18n/LanguageSelector", () => ({ LanguageSelector: () => null }));
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => createElement("a", props) }));
+vi.mock("@/components/AvisoIdioma", () => ({ AvisoIdioma: () => null }));
+vi.mock("@/i18n/Provider", () => ({ useLanguage: () => ({ locale: "es", changing: false, selectLocale: () => {} }) }));
 vi.mock("next-intl", async () => {
   const es = (await import("@vennett/textos/messages/es/planes.json")).default as Record<string, string>;
   const t = (key: string, values?: Record<string, string | number>) =>
@@ -92,7 +93,8 @@ describe("PlanesPublicos", () => {
     const fetchFalso = vi.fn();
     vi.stubGlobal("fetch", fetchFalso);
     const el = montar("fuera");
-    expect(el.querySelectorAll("button")).toHaveLength(0);
+    // Los botones de idioma van en el pie; el contenido de los planes no lleva ninguno.
+    expect(el.querySelectorAll(".ajustes button")).toHaveLength(0);
     expect(fetchFalso).not.toHaveBeenCalled();
     expect(pagos.abrirPago).not.toHaveBeenCalled();
     expect(pagos.leerSuscripcion).not.toHaveBeenCalled();

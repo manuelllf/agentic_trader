@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import * as api from "@/lib/criptico/api";
 import type { Idioma, Textos } from "@/lib/criptico/tipos";
+import { AvisoIdioma } from "@/components/AvisoIdioma";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
 import { Marca } from "../../(liga)/_ui/Marca";
 import { ruta, traductor } from "./textos";
@@ -31,13 +32,16 @@ export default function Token({ idioma, textos, token, accion }: {
   return <>
     <header className="cr-cab">
       <a className="sello" href={ruta(idioma)}><Marca className="marca" /><i aria-hidden="true" /><b>{t("cr_nombre")}</b></a>
-      <nav><SelectorIdioma actual={idioma} etiqueta={t("cr_idioma_selector")}
-        enlaces={{ es: `${ruta("es")}/${accion}${consulta}`, en: `${ruta("en")}/${accion}${consulta}` }} /></nav>
     </header>
     <main className="cr-estado" lang={idioma}>
       <h1>{t(`cr_${accion}_titulo`)}</h1>{estado === "cr_cargando" ? <Esqueleto variante="lista" etiqueta={t(estado)} /> : <p role="status">{t(estado)}</p>}
       {estado === "cr_error" && <button type="button" className="btn pri" onClick={() => setIntento(n => n + 1)}>{t("cr_reintentar")}</button>}
       <a className="cr-enlace" href={ruta(idioma)}>{t("cr_volver")}</a>
     </main>
+    <footer className="cr-aviso">
+      <SelectorIdioma actual={idioma} etiqueta={t("cr_idioma_selector")}
+        enlaces={{ es: `${ruta("es")}/${accion}${consulta}`, en: `${ruta("en")}/${accion}${consulta}` }} />
+      <AvisoIdioma idioma={idioma} enlaces={{ es: `${ruta("es")}/${accion}${consulta}`, en: `${ruta("en")}/${accion}${consulta}` }} />
+    </footer>
   </>;
 }

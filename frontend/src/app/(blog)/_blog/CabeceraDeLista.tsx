@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 // Título grande que se contrae en la barra al hacer scroll (DESIGN §6). Sin JS la barra se queda igual.
-export function CabeceraDeLista({ titulo, izquierda, derecha }: { titulo: string; izquierda: ReactNode; derecha: ReactNode }) {
+export function CabeceraDeLista({ titulo, izquierda, derecha }: { titulo: string; izquierda: ReactNode; derecha?: ReactNode }) {
   const [contraida, setContraida] = useState(false);
   const grande = useRef<HTMLHeadingElement>(null);
   useEffect(() => {

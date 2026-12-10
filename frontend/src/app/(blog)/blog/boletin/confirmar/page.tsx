@@ -3,6 +3,8 @@ import { createTranslator } from "next-intl";
 import Link from "next/link";
 import { loadMessages } from "@/i18n/messages";
 import ConfirmarBoletin from "../../../_blog/ConfirmarBoletin";
+import { AvisoIdioma } from "@/components/AvisoIdioma";
+import { SelectorIdioma } from "@/components/SelectorIdioma";
 import { Cabecera, consultaToken, rutaBlog } from "../../../_blog/componentes";
 
 async function traductor() {
@@ -19,11 +21,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const t = await traductor();
   const consulta = consultaToken((await searchParams).token);
   return <main lang="es">
-    <Cabecera idioma="es" hrefEs={`${rutaBlog("es")}/boletin/confirmar${consulta}`} hrefEn={`${rutaBlog("en")}/boletin/confirmar${consulta}`}
-      textos={{ language_label: t("blog_language_label") }} />
+    <Cabecera idioma="es" textos={{ language_label: t("blog_language_label") }} />
     <h1>{t("blog_confirm_title")}</h1><p>{t("blog_confirm_intro")}</p>
     <ConfirmarBoletin textos={{ boton: t("blog_confirm_button"), espera: t("blog_confirm_wait"), exito: t("blog_confirm_success"),
       invalido: t("blog_confirm_invalid"), error: t("blog_newsletter_error") }} />
-    <footer><Link href="/legal/privacidad" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>{t("blog_privacy")}</Link></footer>
+    <footer><Link href="/legal/privacidad" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>{t("blog_privacy")}</Link>
+      <SelectorIdioma actual="es" etiqueta={t("blog_language_label")} enlaces={{ es: `${rutaBlog("es")}/boletin/confirmar${consulta}`, en: `${rutaBlog("en")}/boletin/confirmar${consulta}` }} />
+      <AvisoIdioma idioma="es" enlaces={{ es: `${rutaBlog("es")}/boletin/confirmar${consulta}`, en: `${rutaBlog("en")}/boletin/confirmar${consulta}` }} /></footer>
   </main>;
 }

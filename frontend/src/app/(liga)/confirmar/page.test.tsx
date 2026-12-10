@@ -9,9 +9,9 @@ const avisos = vi.hoisted(() => ({ destinoConAvisos: vi.fn() }));
 vi.mock("@/lib/liga/supabase", () => ({ useSupabase: () => supabase.cliente }));
 vi.mock("@/lib/liga/registro", () => registro);
 vi.mock("@/lib/liga/avisos", () => avisos);
-vi.mock("@/i18n/LanguageSelector", () => ({ LanguageSelector: () => null }));
 vi.mock("@/i18n/Provider", () => ({ useLanguage: () => ({ locale: "es", changing: false, selectLocale: () => {} }) }));
 vi.mock("next/link", () => ({ default: (props: ComponentProps<"a">) => createElement("a", props) }));
+vi.mock("@/components/AvisoIdioma", () => ({ AvisoIdioma: () => null }));
 vi.mock("next-intl", async () => {
   const es = (await import("@vennett/textos/messages/es/auth.json")).default as Record<string, string>;
   const t = (key: string) => es[key] ?? key;
