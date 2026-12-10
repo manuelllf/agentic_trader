@@ -31,6 +31,15 @@
 .lg .pg-firma a { color: var(--accent); text-decoration: none; }
 .lg .pg-pie { margin-top: 28px; font-size: 13px; line-height: 18px; color: var(--muted); text-align: center; text-wrap: balance; }
 
+/* Cabecera de las públicas (como la portada): marca o «‹» a la izquierda, selector EN|ES y Entrar a la derecha.
+   El título va en el h1 de la página, no aquí, para que nada se pise en móvil. */
+.lg .pg-pagina .cab.cab-publica { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: auto; min-height: 52px; }
+.lg .pg-pagina .cab-publica .cab-marca { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); flex: none; }
+.lg .pg-pagina .cab-publica .cab-marca svg { display: block; width: 104px; height: 22px; }
+.lg .pg-pagina .cab-publica .cu-atras { min-width: 0; flex: 0 1 auto; }
+.lg .pg-pagina .cab-publica .cu-atras span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg .pg-pagina .cab-publica .cab-der { display: flex; align-items: center; gap: 12px; flex: none; margin-left: auto; height: auto; padding: 0; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
 /* Pasos numerados: es una secuencia real; el dato de la última foto, debajo en gris. */
 .lg .pg-paso { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 10px; padding: 12px 16px; }
 .lg .pg-paso .n { grid-row: span 4; font-size: 17px; line-height: 22px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }

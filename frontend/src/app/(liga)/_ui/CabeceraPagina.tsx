@@ -7,11 +7,13 @@
 import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import Enlace from "@/components/Enlace";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
 import { enlacesDeIdioma, paginaPublicaIdioma } from "@/i18n/locale";
 import { anotarTitulo, cambioDeRuta, origenEn, pilaGuardada } from "@/lib/liga/origen";
 import { Sesion } from "../_sesion/Sesion";
 import { CabeceraApp } from "./CabeceraApp";
+import { Marca } from "./Marca";
 
 // La pila de sesión no avisa de sus cambios: se lee en cada render, que es cuando hace falta.
 const sinSuscripcion = () => () => {};
@@ -41,6 +43,19 @@ export function CabeceraPagina({ titulo, derecha }: { titulo: string; derecha?: 
     <SelectorIdioma actual={locale === "en" ? "en" : "es"} etiqueta={t("common_idioma")} enlaces={enlacesDeIdioma(pathname)} />
     <Sesion />
   </> : undefined;
+  // En las públicas, como la portada: marca (o «‹» de donde vienes) a la izquierda y selector con Entrar a la derecha.
+  // El título ya es el h1 de la página, así que no se repite en la barra (sin título centrado, no se pisa con el selector).
+  if (publica) return <header className="cab cab-publica">
+    {origen
+      ? <button type="button" className="cu-atras" aria-label={t("account_volver_aria", { destino: origen.titulo })}
+        onClick={() => router.back()}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+          aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        <span>{origen.titulo}</span>
+      </button>
+      : <Enlace className="cab-marca" href="/" aria-label={t("portada_inicio")}><Marca /></Enlace>}
+    <div className="cab-der">{derecha ?? conIdioma}</div>
+  </header>;
   const cabecera = !origen
     ? <CabeceraApp titulo={titulo} derecha={derecha ?? conIdioma} comoTitulo="p" />
     : <header className="cab centrada">
