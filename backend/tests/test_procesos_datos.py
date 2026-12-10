@@ -150,7 +150,7 @@ def test_el_horario_sale_de_los_trabajos_registrados(client, monkeypatch) -> Non
     assert set(por_id) == {"foto", "global", "fund", "fx", "analitica", "poda", "escaneo"}
 
     foto = por_id["foto"]
-    assert (foto["dias_semana"], foto["horas"], foto["minuto"]) == ("mon-fri", "16,18,20,22", "30")
+    assert (foto["dia_mes"], foto["horas"], foto["minuto"]) == ("15", "3", "0")
     assert foto["zona"] == settings.scan_timezone
     assert (por_id["global"]["dia_mes"], por_id["global"]["horas"]) == ("1", "3")
     assert (por_id["fx"]["horas"], por_id["fx"]["zona"]) == ("5", "Europe/Madrid")

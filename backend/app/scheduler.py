@@ -75,12 +75,10 @@ def _snapshot_job() -> None:
 
 @recursos.medido("foto del universo")
 def _universe_job() -> None:
-    """Fotografía el universo tras el cierre US, y REINTENTA cada 2h esa misma noche.
+    """Fotografía el universo NASDAQ. Corre el día 15 de cada mes.
 
-    Va aparte de la curva porque depende de una fuente ajena y frágil: NASDAQ responde 200 con
-    el cuerpo vacío cuando le da la gana. Si a las 16:30 ET no hay suerte, a las 18:30, 20:30 y
-    22:30 se vuelve a intentar; en cuanto una funciona, las siguientes no hacen nada. Sin foto
-    del día, el escaneo de la mañana siguiente vería el mercado a medio negociar."""
+    Depende de una fuente ajena (NASDAQ), que puede rechazar la petición: un fallo queda en el log
+    y no se reintenta hasta el mes siguiente."""
     from app.screener import universe as universe_mod
 
     db = SessionLocal()
@@ -92,7 +90,7 @@ def _universe_job() -> None:
             total = universe_mod.refresh_snapshot(db)
         logger.info("Foto del universo actualizada: %s nombres elegibles.", total)
     except Exception:
-        logger.exception("No se pudo fotografiar el universo (se reintenta en 2h)")
+        logger.exception("No se pudo fotografiar el universo")
     finally:
         db.close()
 
@@ -449,12 +447,11 @@ def start_scheduler() -> None:
         CronTrigger(day_of_week="mon-fri", hour=16, minute=30, timezone=settings.scan_timezone),
         id="equity_snapshot", replace_existing=True,
     )
-    # Foto del universo: 16:30 ET (recién cerrado) y reintentos hasta las 22:30 si NASDAQ falla.
+    # Foto del universo NASDAQ: día 15 de cada mes, a las 03:00 NY.
     scheduler.add_job(
         _universe_job,
-        CronTrigger(day_of_week="mon-fri", hour="16,18,20,22", minute=30,
-                    timezone=settings.scan_timezone),
-        id="universe_snapshot", replace_existing=True, misfire_grace_time=3600, coalesce=True,
+        CronTrigger(day=15, hour=3, minute=0, timezone=settings.scan_timezone),
+        id="universe_snapshot", replace_existing=True, misfire_grace_time=86400, coalesce=True,
     )
     # Universo global (HuggingFace): día 1 de cada mes, de madrugada y fuera de horas de mercado.
     scheduler.add_job(
@@ -485,13 +482,12 @@ def start_scheduler() -> None:
         CronTrigger(day_of_week="mon-fri", hour=16, minute=5, timezone=settings.scan_timezone),
         id="momentum_scan", replace_existing=True, misfire_grace_time=3600, coalesce=True,
     )
-    # ApeWisdom: captura diaria de menciones sociales (fase 1, solo guardar -- ver
-    # momentum/apewisdom.py). Mismo horario que el escaneo por simplicidad, sin cron propio.
-    scheduler.add_job(
-        _apewisdom_job,
-        CronTrigger(day_of_week="mon-fri", hour=16, minute=10, timezone=settings.scan_timezone),
-        id="apewisdom_capture", replace_existing=True, misfire_grace_time=3600, coalesce=True,
-    )
+    # ApeWisdom (desactivado a mano; ver momentum/apewisdom.py para reactivarlo):
+    # scheduler.add_job(
+    #     _apewisdom_job,
+    #     CronTrigger(day_of_week="mon-fri", hour=16, minute=10, timezone=settings.scan_timezone),
+    #     id="apewisdom_capture", replace_existing=True, misfire_grace_time=3600, coalesce=True,
+    # )
     # Liga: formar la jornada que ya puede formarse (pasado su corte de las 18:00 ET del día base).
     # Cada 5 minutos: si falta algo o el proceso se reinicia, vuelve a intentarlo solo.
     scheduler.add_job(_liga_formar_job, "interval", minutes=5, id="liga_formar",
@@ -512,8 +508,9 @@ def start_scheduler() -> None:
                       replace_existing=True, coalesce=True)
     scheduler.add_job(_liga_precios_job, "interval", minutes=2, id="liga_precios_lote",
                       replace_existing=True, coalesce=True)
-    scheduler.add_job(_liga_premio_job, "interval", minutes=30, id="liga_premio",
-                      replace_existing=True, coalesce=True)
+    # Premio de temporada apagado a mano: sin esto, cada 30 min calcularía premios pendientes.
+    # scheduler.add_job(_liga_premio_job, "interval", minutes=30, id="liga_premio",
+    #                   replace_existing=True, coalesce=True)
     from app import indexnow
     from app.criptico import envio
     from app.liga import blog_procesos, resumenes
@@ -548,8 +545,9 @@ def start_scheduler() -> None:
                       CronTrigger(day_of_week="sat", hour=12, minute=0,
                                   timezone="Europe/Madrid"),
                       id="liga_resumen_mensual", replace_existing=True, coalesce=True)
-    scheduler.add_job(_reservas_huerfanas_job, "interval", minutes=10,
-                      id="reservas_huerfanas", replace_existing=True, coalesce=True)
+    # Reservas huérfanas apagado a mano: devolvía créditos de pruebas que murieron a medias.
+    # scheduler.add_job(_reservas_huerfanas_job, "interval", minutes=10,
+    #                   id="reservas_huerfanas", replace_existing=True, coalesce=True)
     scheduler.add_job(recursos.registrar_estado, "interval", minutes=10,
                       id="memoria_proceso", replace_existing=True, coalesce=True)
     scheduler.start()
