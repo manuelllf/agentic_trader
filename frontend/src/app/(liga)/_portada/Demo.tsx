@@ -57,7 +57,7 @@ export function Demo({ datos, idioma, k, alElegir, alAbrir }: Props) {
   const hoy = useHoy(idioma);
   const n = (x: number) => miles(x, idioma);
   const estilos = ORDEN_ESTILOS.map((clave) => ({
-    clave, nombre: t(`portada_estilo_${clave}_nombre`), desc: t(`portada_estilo_${clave}_desc`), datos: datos?.estilos[clave],
+    clave, nombre: t(`builder_style_${clave}_titulo`), desc: t(`builder_style_${clave}_descripcion`), datos: datos?.estilos[clave],
   }));
   const bits = useMemo(() => datos ? ORDEN_ESTILOS.map((c) => decodificarMapa(datos.estilos[c].mapa, datos.total)) : [], [datos]);
 

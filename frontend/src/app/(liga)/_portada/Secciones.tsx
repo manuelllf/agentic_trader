@@ -26,7 +26,7 @@ function Chevron() {
 
 export function PorDentro({ datos, k, idioma }: { datos: PortadaDemo; k: number; idioma: Idioma }) {
   const t = useTranslations();
-  const clave = ORDEN_ESTILOS[k], estilo = datos.estilos[clave], nombre = t(`portada_estilo_${clave}_nombre`);
+  const clave = ORDEN_ESTILOS[k], estilo = datos.estilos[clave], nombre = t(`builder_style_${clave}_titulo`);
   return <section className="dentro seccion" aria-labelledby="dentro-t">
     <h2 className="tit" id="dentro-t">{t.rich("portada_dentro_titulo", { estilo: nombre, q: (c) => <q>{c}</q> })}</h2>
     <p className="bajada">{t("portada_dentro_bajada", { pasan: miles(estilo.pasan, idioma), total: miles(datos.total, idioma) })}</p>

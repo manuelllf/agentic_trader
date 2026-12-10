@@ -1,9 +1,11 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import Link from "@/components/Enlace";
 import { normalizeLocale } from "@/i18n/locale";
 import type { Catalogo, EstiloCatalogo, Mercado } from "@/lib/liga/api";
 import { Hoja } from "../_ui/Hoja";
+import { slugDeEstilo } from "../estrategias/estilos";
 import { cifra, valorRegla } from "./reglaTexto";
 
 type Props = {
@@ -75,6 +77,10 @@ export function HojaEstilo({ estilo, catalogo, mercado, alEmpezar, alCerrar }: P
           >
             {t("app_crear_empezar")}
           </button>
+
+          <Link className="cr-ver-estilo" href={`/estrategias/${slugDeEstilo(estilo.clave)}`}>
+            {t("app_crear_ver_estilo")}
+          </Link>
         </div>
       )}
     </Hoja>

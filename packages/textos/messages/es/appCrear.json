@@ -152,5 +152,6 @@
   "app_crear_regla_sumada": "Regla añadida",
   "app_crear_regla_borrada": "Regla quitada",
   "app_crear_guardada_ok": "Cambios guardados",
-  "app_crear_apuntada_ok": "Estrategia apuntada. Entra en la próxima jornada."
+  "app_crear_apuntada_ok": "Estrategia apuntada. Entra en la próxima jornada.",
+  "app_crear_ver_estilo": "Ver la página de este estilo"
 }

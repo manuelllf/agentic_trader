@@ -70,7 +70,7 @@ export function Portada({ demo, criptico, boletin = null }: Props) {
   if (sesion === "dentro") return null;
 
   const sugerencias = ORDEN_ESTILOS.slice(0, 4).map((c) => ({
-    nombre: t(`portada_estilo_${c}_nombre`), desc: t(`portada_estilo_${c}_desc`),
+    nombre: t(`builder_style_${c}_titulo`), desc: t(`builder_style_${c}_descripcion`),
   }));
   const seguir = () => {
     guardarIdeaPortada(idea);

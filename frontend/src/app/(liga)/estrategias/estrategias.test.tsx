@@ -7,14 +7,20 @@ import learnEs from "@vennett/textos/messages/es/learn.json";
 import learnEn from "@vennett/textos/messages/en/learn.json";
 import landingEs from "@vennett/textos/messages/es/landing.json";
 import landingEn from "@vennett/textos/messages/en/landing.json";
+import builderEs from "@vennett/textos/messages/es/builder.json";
+import builderEn from "@vennett/textos/messages/en/builder.json";
+import appCrearEs from "@vennett/textos/messages/es/appCrear.json";
+import appCrearEn from "@vennett/textos/messages/en/appCrear.json";
 import { ESTRATEGIAS_CASA, estrategiaPorSlug, otrasEstrategias } from "./casas";
 import { CuerpoEstrategia } from "./Cuerpos";
+import { EstiloPagina } from "./EstiloPagina";
 import PaginaEstrategia, { generateMetadata } from "./[estrategia]/page";
+import { ESTILOS, estiloPorSlug, slugDeEstilo, valorRegla } from "./estilos";
 import Estrategias from "./page";
 
 const catalogos = vi.hoisted(() => ({ es: {} as Record<string, string>, en: {} as Record<string, string> }));
-Object.assign(catalogos.es, estrategiasEs, learnEs, landingEs);
-Object.assign(catalogos.en, estrategiasEn, learnEn, landingEn);
+Object.assign(catalogos.es, estrategiasEs, learnEs, landingEs, builderEs, appCrearEs);
+Object.assign(catalogos.en, estrategiasEn, learnEn, landingEn, builderEn, appCrearEn);
 const idioma = vi.hoisted(() => ({ valor: "es" as "es" | "en" }));
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
@@ -96,5 +102,56 @@ describe("hub de estrategias", () => {
     expect(html).toContain(`<h1>${estrategiasEs.estr_hub_h1}</h1>`);
     for (const e of ESTRATEGIAS_CASA) expect(html).toContain(`href="/estrategias/${e.slug}"`);
     expect(html).toContain('href="/aprender/leer-un-10-q"');
+  });
+});
+
+describe("estilos", () => {
+  it("cada estilo tiene su ruta y se encuentra por ella", () => {
+    expect(new Set(ESTILOS.map(e => slugDeEstilo(e.clave))).size).toBe(7);
+    for (const e of ESTILOS) expect(estiloPorSlug(slugDeEstilo(e.clave))?.clave).toBe(e.clave);
+    expect(estiloPorSlug("estrategia-no-existe")).toBeUndefined();
+  });
+
+  it("los valores de las reglas se escriben como en la hoja de Crear", () => {
+    const t = traducir() as never;
+    const regla = (clave: string) => ESTILOS.flatMap(e => e.reglas).find(r => r.clave === clave)!;
+    expect(valorRegla(regla("rentables"), t, "es")).toBe("mín. 15 %");
+    expect(valorRegla(regla("barata"), t, "es")).toBe("máx. 25");
+    expect(valorRegla(regla("payout"), t, "es")).toBe("máx. 80 %");
+    expect(valorRegla(regla("caja_neta"), t, "es")).toBe("Sí");
+    expect(valorRegla(ESTILOS[1].reglas[0], t, "es")).toBe("mín. 10000 M$");
+    expect(valorRegla(ESTILOS[6].reglas[0], t, "es")).toBe("300 a 2000 M$");
+  });
+
+  it.each(ESTILOS.map(e => [e.clave] as const))("%s tiene título y descripción propios en la metadata", async (clave) => {
+    idioma.valor = "es";
+    const meta = await generateMetadata({ params: Promise.resolve({ estrategia: slugDeEstilo(clave) }) });
+    expect(meta.title).toBe(catalogos.es[`estr_estilo_${clave}_titulo`]);
+    expect(meta.description).toBe(catalogos.es[`estr_estilo_${clave}_descripcion`]);
+    expect((meta as { ruta?: string }).ruta).toBe(`/estrategias/${slugDeEstilo(clave)}`);
+  });
+
+  it.each(ESTILOS.map(e => [e.clave] as const))("%s se pinta con su título, sus reglas, sus pesos y el botón de Crear", async (clave) => {
+    idioma.valor = "es";
+    const estilo = estiloPorSlug(slugDeEstilo(clave))!;
+    const html = renderToStaticMarkup(await EstiloPagina({ estilo }));
+    expect(html).toContain(`<h1>${catalogos.es[`builder_style_${clave}_titulo`]}</h1>`);
+    expect(html).toContain('href="/crear"');
+    expect(html).toContain('href="/estrategias/estrategia-');
+    expect(html).not.toMatch(/estr_|builder_|app_crear_/);
+  });
+
+  it("en inglés la página de un estilo sale sin claves sin traducir", async () => {
+    idioma.valor = "en";
+    const html = renderToStaticMarkup(await EstiloPagina({ estilo: estiloPorSlug("estrategia-pequenas")! }));
+    expect(html).toContain("<h1>Small with margins</h1>");
+    expect(html).not.toMatch(/estr_|builder_|app_crear_/);
+  });
+
+  it("el hub enlaza los siete estilos además de las casas", async () => {
+    idioma.valor = "es";
+    const html = renderToStaticMarkup(await Estrategias());
+    for (const e of ESTILOS) expect(html).toContain(`href="/estrategias/${slugDeEstilo(e.clave)}"`);
+    expect(html).toContain(`<h2 class="pg-sec">${estrategiasEs.estr_hub_grupo_estilos}</h2>`);
   });
 });

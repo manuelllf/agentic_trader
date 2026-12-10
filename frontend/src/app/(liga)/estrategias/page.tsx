@@ -9,6 +9,7 @@ import { Escudo, escudoCasa } from "../_ui/Escudo";
 import { Chevron } from "../aprender/_ui/Guias";
 import { GUIAS_GENERALES } from "../aprender/guias";
 import { ESTRATEGIAS_CASA } from "./casas";
+import { ESTILOS, slugDeEstilo } from "./estilos";
 import "../liga/ranking.css";
 import "../_ui/grupos.css";
 import "../_ui/paginas.css";
@@ -34,10 +35,10 @@ export default async function Estrategias() {
     {
       "@context": "https://schema.org", "@type": "ItemList",
       name: t("estr_hub_h1"), inLanguage: idioma,
-      itemListElement: ESTRATEGIAS_CASA.map((e, i) => ({
-        "@type": "ListItem", position: i + 1, name: CASA[e.clave].nombre,
-        url: `${URL_PUBLICA}${prefijo}/estrategias/${e.slug}`,
-      })),
+      itemListElement: [
+        ...ESTRATEGIAS_CASA.map(e => ({ nombre: CASA[e.clave].nombre, url: `${URL_PUBLICA}${prefijo}/estrategias/${e.slug}` })),
+        ...ESTILOS.map(e => ({ nombre: t(`builder_style_${e.clave}_titulo`), url: `${URL_PUBLICA}${prefijo}/estrategias/${slugDeEstilo(e.clave)}` })),
+      ].map((e, i) => ({ "@type": "ListItem", position: i + 1, name: e.nombre, url: e.url })),
     },
   ];
   return (
@@ -47,7 +48,8 @@ export default async function Estrategias() {
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
         <h1>{t("estr_hub_h1")}</h1>
         <p className="pg-lead">{t("estr_hub_lead")}</p>
-        <h2 className="pg-sec">{t("estr_hub_lista")}</h2>
+
+        <h2 className="pg-sec">{t("estr_hub_grupo_casa")}</h2>
         <ul className="cu-grupo">
           {ESTRATEGIAS_CASA.map(e => (
             <li key={e.slug}>
@@ -62,6 +64,20 @@ export default async function Estrategias() {
             </li>
           ))}
         </ul>
+
+        <h2 className="pg-sec">{t("estr_hub_grupo_estilos")}</h2>
+        <ul className="cu-grupo">
+          {ESTILOS.map(e => (
+            <li key={e.clave}>
+              <Link className="cu-celda alta" href={`/estrategias/${slugDeEstilo(e.clave)}`}>
+                <span className="t"><b>{t(`builder_style_${e.clave}_titulo`)}</b><small>{t(`builder_style_${e.clave}_descripcion`)}</small></span>
+                <span />
+                <Chevron />
+              </Link>
+            </li>
+          ))}
+        </ul>
+
         <p className="cu-cab">{t("estr_otras_guias")}</p>
         <ul className="cu-grupo">
           {GUIAS_GENERALES.map(g => (

@@ -17,14 +17,16 @@ vi.mock("next/link", async () => {
 });
 import esLanding from "@vennett/textos/messages/es/landing.json";
 import esCommon from "@vennett/textos/messages/es/common.json";
+import esBuilder from "@vennett/textos/messages/es/builder.json";
 import enLanding from "@vennett/textos/messages/en/landing.json";
 import enCommon from "@vennett/textos/messages/en/common.json";
+import enBuilder from "@vennett/textos/messages/en/builder.json";
 import type { EstadoCriptico } from "@/lib/criptico/estado";
 import type { PortadaDemo } from "@/lib/liga/portada";
 import { Portada } from "./Portada";
 import type { BoletinPortada } from "./Secciones";
 
-const MENSAJES = { es: { ...esLanding, ...esCommon }, en: { ...enLanding, ...enCommon } };
+const MENSAJES = { es: { ...esLanding, ...esCommon, ...esBuilder }, en: { ...enLanding, ...enCommon, ...enBuilder } };
 const N = 5723, VACIO = "0".repeat(Math.ceil(N / 4));
 const estilo = (pasan: number) => ({
   pasan, mapa: VACIO,

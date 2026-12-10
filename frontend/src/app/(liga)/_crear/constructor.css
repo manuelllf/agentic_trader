@@ -633,6 +633,8 @@ html[data-theme="dark"] .lg .cr { --btn-ink: #000000; }
   .lg .cr .cr-toast { left: var(--rail-ancho); bottom: 28px; }
 }
 
+.lg .cr .cr-ver-estilo { display: block; margin-top: 14px; min-height: 44px; line-height: 44px; text-align: center; color: var(--accent); font-size: 17px; }
+
 @media (prefers-reduced-motion: reduce) {
   .lg .cr .cr-toast, .lg .cr .cr-fundido, .lg .cr .cr-paso-circulo.girando, .lg .cr .cr-mini-spinner {
     animation: none;

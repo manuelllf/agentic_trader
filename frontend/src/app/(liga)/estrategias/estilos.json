@@ -1,0 +1,85 @@
+[
+  {
+    "clave": "calidad",
+    "reglas": [
+      { "clave": "rentables", "params": { "roe_pct": 15 } },
+      { "clave": "margen", "params": { "margen_pct": 15 } },
+      { "clave": "barata", "params": { "per": 25 } }
+    ],
+    "pesos": { "negocio": 40, "precio": 20, "deuda": 20, "pronto": 20, "pregunta": 0 },
+    "n_empresas": 5,
+    "reparto": "igual",
+    "max_por_sector": 0
+  },
+  {
+    "clave": "maduros",
+    "reglas": [
+      { "clave": "tamano", "params": { "desde": 10000, "hasta": 5000000 } },
+      { "clave": "fcf", "params": { "p": 4 } },
+      { "clave": "payout", "params": { "p": 80 } },
+      { "clave": "beta", "params": { "p": 1 } },
+      { "clave": "margen", "params": { "margen_pct": 15 } }
+    ],
+    "pesos": { "negocio": 20, "precio": 20, "deuda": 40, "pronto": 20, "pregunta": 0 },
+    "n_empresas": 5,
+    "reparto": "igual",
+    "max_por_sector": 0
+  },
+  {
+    "clave": "dividendo",
+    "reglas": [
+      { "clave": "dividendo", "params": { "dividendo_pct": 3 } },
+      { "clave": "payout", "params": { "p": 70 } },
+      { "clave": "deuda", "params": { "anios": 2 } }
+    ],
+    "pesos": { "negocio": 20, "precio": 20, "deuda": 40, "pronto": 20, "pregunta": 0 },
+    "n_empresas": 5,
+    "reparto": "igual",
+    "max_por_sector": 0
+  },
+  {
+    "clave": "crecimiento",
+    "reglas": [
+      { "clave": "crecen", "params": { "crecimiento_pct": 15 } },
+      { "clave": "margen", "params": { "margen_pct": 10 } }
+    ],
+    "pesos": { "negocio": 40, "precio": 20, "deuda": 20, "pronto": 20, "pregunta": 0 },
+    "n_empresas": 5,
+    "reparto": "igual",
+    "max_por_sector": 0
+  },
+  {
+    "clave": "balance",
+    "reglas": [
+      { "clave": "caja_neta", "params": {} },
+      { "clave": "rentables", "params": { "roe_pct": 10 } }
+    ],
+    "pesos": { "negocio": 20, "precio": 20, "deuda": 40, "pronto": 20, "pregunta": 0 },
+    "n_empresas": 5,
+    "reparto": "igual",
+    "max_por_sector": 0
+  },
+  {
+    "clave": "castigadas",
+    "reglas": [
+      { "clave": "castigadas_pct", "params": { "p": 30 } },
+      { "clave": "barata", "params": { "per": 15 } }
+    ],
+    "pesos": { "negocio": 20, "precio": 40, "deuda": 20, "pronto": 20, "pregunta": 0 },
+    "n_empresas": 5,
+    "reparto": "igual",
+    "max_por_sector": 0
+  },
+  {
+    "clave": "pequenas",
+    "reglas": [
+      { "clave": "tamano", "params": { "desde": 300, "hasta": 2000 } },
+      { "clave": "margen", "params": { "margen_pct": 15 } },
+      { "clave": "deuda", "params": { "anios": 2 } }
+    ],
+    "pesos": { "negocio": 40, "precio": 20, "deuda": 20, "pronto": 20, "pregunta": 0 },
+    "n_empresas": 5,
+    "reparto": "igual",
+    "max_por_sector": 0
+  }
+]

@@ -11,6 +11,8 @@ import { Chevron } from "../../aprender/_ui/Guias";
 import { GUIAS_GENERALES } from "../../aprender/guias";
 import { CuerpoEstrategia } from "../Cuerpos";
 import { estrategiaPorSlug, otrasEstrategias } from "../casas";
+import { EstiloPagina } from "../EstiloPagina";
+import { estiloPorSlug, slugDeEstilo } from "../estilos";
 import "../../liga/ranking.css";
 import "../../_ui/grupos.css";
 import "../../_ui/paginas.css";
@@ -20,6 +22,14 @@ type Props = { params: Promise<{ estrategia: string }> };
 
 export async function generateMetadata({ params }: Props) {
   const { estrategia } = await params;
+  const estilo = estiloPorSlug(estrategia);
+  if (estilo) {
+    const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
+    return metadataCompartir({
+      titulo: t(`estr_estilo_${estilo.clave}_titulo`), descripcion: t(`estr_estilo_${estilo.clave}_descripcion`),
+      idioma, ruta: `/estrategias/${slugDeEstilo(estilo.clave)}`,
+    });
+  }
   const e = estrategiaPorSlug(estrategia);
   if (!e) notFound();
   const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
@@ -31,6 +41,8 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function PaginaEstrategia({ params }: Props) {
   const { estrategia } = await params;
+  const estilo = estiloPorSlug(estrategia);
+  if (estilo) return <EstiloPagina estilo={estilo} />;
   const e = estrategiaPorSlug(estrategia);
   if (!e) notFound();
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);

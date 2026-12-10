@@ -152,5 +152,6 @@
   "app_crear_regla_sumada": "Rule added",
   "app_crear_regla_borrada": "Rule removed",
   "app_crear_guardada_ok": "Changes saved",
-  "app_crear_apuntada_ok": "Strategy entered. It joins the next round."
+  "app_crear_apuntada_ok": "Strategy entered. It joins the next round.",
+  "app_crear_ver_estilo": "See this style's page"
 }
