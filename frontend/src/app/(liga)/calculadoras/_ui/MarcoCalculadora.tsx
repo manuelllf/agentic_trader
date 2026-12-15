@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "@/components/Enlace";
 import type { Locale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
-import { escaparJsonLd } from "@/lib/blog/publico";
+import { JsonLd, migasJsonLd } from "@/lib/jsonLd";
 import { URL_PUBLICA } from "@/lib/sitio";
 import type { Calculadora } from "../catalogo";
 import type { TraductorCalc } from "./formato";
@@ -22,7 +22,6 @@ export interface MarcoCalculadoraProps {
 }
 
 export function jsonLdCalculadora(calculadora: Calculadora, idioma: Locale, t: TraductorCalc) {
-  const prefijo = idioma === "en" ? "/en" : "";
   const url = urlsDeIdiomas(URL_PUBLICA, calculadora.ruta)[idioma];
   return [
     {
@@ -38,15 +37,10 @@ export function jsonLdCalculadora(calculadora: Calculadora, idioma: Locale, t: T
       offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
       publisher: { "@type": "Organization", name: "Vennett", url: URL_PUBLICA },
     },
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
-        { "@type": "ListItem", position: 2, name: t("calc_indice_titulo"), item: `${URL_PUBLICA}${prefijo}/calculadoras` },
-        { "@type": "ListItem", position: 3, name: t(calculadora.claveMiga), item: url },
-      ],
-    },
+    migasJsonLd(idioma, [
+      { nombre: t("calc_indice_titulo"), ruta: "/calculadoras" },
+      { nombre: t(calculadora.claveMiga), ruta: calculadora.ruta },
+    ]),
   ];
 }
 
@@ -64,7 +58,7 @@ export function MarcoCalculadora({
   return (
     <main className="calc-pagina">
       <div className="calc-contenedor">
-        <script type="application/ld+json">{escaparJsonLd(datos)}</script>
+        <JsonLd datos={datos} />
         <nav className="calc-migas" aria-label={t("calc_migas_aria")}>
           <Link href="/calculadoras">{t("calc_indice_titulo")}</Link>
           <span aria-hidden="true">/</span>

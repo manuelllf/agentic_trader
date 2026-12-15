@@ -227,3 +227,43 @@ it("la guía del 10-Q lista sus fuentes en enlaces externos que se abren aparte"
   expect(div.querySelector('a[href="/blog/nvda-10q-retraso"]')?.textContent).toBe("nuestro artículo");
   act(() => r.unmount());
 });
+
+it("el índice de Aprender enlaza de forma discreta al índice de calculadoras y lleva BreadcrumbList y un único h1", async () => {
+  await pintarIndice(ciclo);
+  expect(container.querySelectorAll("h1")).toHaveLength(1);
+  const enlaceCalc = container.querySelector('a.cu-celda.alta[href="/calculadoras"]');
+  expect(enlaceCalc?.textContent).toContain("Seis calculadoras gratis");
+  const script = container.querySelector('script[type="application/ld+json"]');
+  expect(script).not.toBeNull();
+  const json = JSON.parse(script!.textContent ?? "{}");
+  expect(json["@type"]).toBe("BreadcrumbList");
+  expect(json.itemListElement).toEqual([
+    { "@type": "ListItem", position: 1, name: "Vennett", item: "https://vennett.app/" },
+    { "@type": "ListItem", position: 2, name: "Aprender", item: "https://vennett.app/aprender" },
+  ]);
+});
+
+it("la guía de comparar cartera con el S&P 500 enlaza a la calculadora de activos y lleva BreadcrumbList y un único h1", async () => {
+  await pintarGuia("comparar-cartera-con-el-sp-500");
+  expect(container.querySelectorAll("h1")).toHaveLength(1);
+  const enlaceActivos = container.querySelector('a.cu-celda.alta[href="/calculadoras/activos"]');
+  expect(enlaceActivos?.textContent).toContain("Probar con datos reales");
+  const script = container.querySelector('script[type="application/ld+json"]');
+  const json = JSON.parse(script!.textContent ?? "[]") as Array<{ "@type": string; itemListElement?: unknown[] }>;
+  const migas = json.find(item => item["@type"] === "BreadcrumbList");
+  expect(migas?.itemListElement).toEqual([
+    { "@type": "ListItem", position: 1, name: "Vennett", item: "https://vennett.app/" },
+    { "@type": "ListItem", position: 2, name: "Aprender", item: "https://vennett.app/aprender" },
+    { "@type": "ListItem", position: 3, name: "Cómo comparar tu cartera con el S&P 500", item: "https://vennett.app/aprender/comparar-cartera-con-el-sp-500" },
+  ]);
+});
+
+it("todas las guías publicadas tienen un único h1 y BreadcrumbList", async () => {
+  for (const guia of todasLasGuias()) {
+    await pintarGuia(guia.slug);
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+    const script = container.querySelector('script[type="application/ld+json"]');
+    const json = JSON.parse(script!.textContent ?? "[]") as Array<{ "@type": string }>;
+    expect(json.some(item => item["@type"] === "BreadcrumbList")).toBe(true);
+  }
+});

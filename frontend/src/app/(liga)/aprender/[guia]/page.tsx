@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { leerCiclo, leerMercado } from "@/lib/aprender";
 import { normalizeLocale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
-import { escaparJsonLd } from "@/lib/blog/publico";
+import { JsonLd, migasJsonLd } from "@/lib/jsonLd";
 import { enlacesFirma } from "@/components/FirmaAutor";
 import { AUTOR_PUBLICO, PERFILES_PUBLICOS, URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { Contacto } from "../../legal/datos";
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props) {
   const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
   const g = todasLasGuias().find(g => g.slug === guia);
   if (!g) notFound();
-  return metadataCompartir({ titulo: `${t(`learn_${g.clave}_t`)} · Vennett`, descripcion: t(`learn_${g.clave}_desc`), idioma, ruta: `/aprender/${g.slug}` });
+  return metadataCompartir({ titulo: `${t(`learn_${g.clave}_t`)} · Vennett`, descripcion: t(`learn_${g.clave}_desc`), idioma, ruta: `/aprender/${g.slug}`, markdown: true });
 }
 
 export default async function PaginaGuia({ params }: Props) {
@@ -48,21 +48,17 @@ export default async function PaginaGuia({ params }: Props) {
       author: { "@type": "Person", name: AUTOR_PUBLICO, url: `${URL_PUBLICA}${prefijo}/quienes-somos`, sameAs: PERFILES_PUBLICOS },
       publisher: { "@type": "Organization", name: "Vennett", url: URL_PUBLICA, logo: { "@type": "ImageObject", url: `${URL_PUBLICA}/icon-512.png` } },
     },
-    {
-      "@context": "https://schema.org", "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
-        { "@type": "ListItem", position: 2, name: t("learn_title"), item: `${URL_PUBLICA}${prefijo}/aprender` },
-        { "@type": "ListItem", position: 3, name: t(`learn_${g.clave}_t`), item: urlGuia },
-      ],
-    },
+    migasJsonLd(idioma, [
+      { nombre: t("learn_title"), ruta: "/aprender" },
+      { nombre: t(`learn_${g.clave}_t`), ruta: `/aprender/${g.slug}` },
+    ]),
   ];
   return <main className="scroll lv-pagina pg-pagina">
     <div className={general ? "pg" : "pg con-indice"}>
       {!general && <nav className="pg-indice" aria-label={t("learn_guias_titulo")}>
         {visibles.map((x, j) => <Link key={x.slug} href={`/aprender/${x.slug}`} aria-current={j === indice ? "page" : undefined}><span>{j + 1}</span>{t(`learn_${x.clave}_t`)}</Link>)}
       </nav>}
-      <script type="application/ld+json">{escaparJsonLd(datos)}</script>
+      <JsonLd datos={datos} />
       <p className="pg-de">{t("learn_minutos", { n: g.minutos })}</p>
       <h1>{t(`learn_${g.clave}_t`)}</h1>
       <p className="pg-lead">{t(`learn_${g.clave}_lead`)}</p>

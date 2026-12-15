@@ -2,8 +2,8 @@ import Link from "@/components/Enlace";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { leerCiclo } from "@/lib/aprender";
-import { escaparJsonLd } from "@/lib/blog/publico";
-import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
+import { JsonLd, migasJsonLd } from "@/lib/jsonLd";
+import { metadataCompartir } from "@/lib/sitio";
 import { GUIAS_GENERALES, guiasVisibles } from "./guias";
 import { Hora } from "./_ui/Hora";
 import { Chevron } from "./_ui/Guias";
@@ -20,18 +20,11 @@ export async function generateMetadata() {
 export default async function Aprender() {
   const [t, idioma, ciclo] = await Promise.all([getTranslations(), getLocale(), leerCiclo()]);
   const locale = normalizeLocale(idioma) ?? "es";
-  const prefijo = locale === "en" ? "/en" : "";
   const guias = guiasVisibles();
-  const migas = {
-    "@context": "https://schema.org", "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
-      { "@type": "ListItem", position: 2, name: t("learn_title"), item: `${URL_PUBLICA}${prefijo}/aprender` },
-    ],
-  };
+  const migas = migasJsonLd(locale, [{ nombre: t("learn_title"), ruta: "/aprender" }]);
   return <main className="scroll lv-pagina pg-pagina">
     <div className="pg">
-      <script type="application/ld+json">{escaparJsonLd(migas)}</script>
+      <JsonLd datos={migas} />
       <h1>{t("learn_heading")}</h1>
       <p className="pg-lead">{t.rich("learn_lead", { link: c => <Link href="/como-funciona">{c}</Link> })}</p>
       <PrimerosPasos ciclo={ciclo} />
@@ -64,6 +57,14 @@ export default async function Aprender() {
       <ul className="cu-grupo"><li>
         <Link className="cu-celda alta" href="/estrategias">
           <span className="t"><b>{t("estr_aprender_estilos_nombre")}</b><small>{t("estr_aprender_estilos_desc")}</small></span>
+          <span />
+          <Chevron />
+        </Link>
+      </li></ul>
+      <p className="cu-cab">{t("learn_calc_titulo")}</p>
+      <ul className="cu-grupo"><li>
+        <Link className="cu-celda alta" href="/calculadoras">
+          <span className="t"><b>{t("learn_calc_nombre")}</b><small>{t("learn_calc_desc")}</small></span>
           <span />
           <Chevron />
         </Link>

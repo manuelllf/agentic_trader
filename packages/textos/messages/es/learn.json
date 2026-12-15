@@ -146,5 +146,10 @@
   "learn_g8_s3_d": "Si cuentas los dividendos de tu cartera, cuéntalos también en el índice. Si solo los sumas de un lado, la comparación se inclina hacia donde te conviene, y es fácil no darse cuenta. En la liga las dos cifras llevan dividendos.",
   "learn_g8_s4_t": "El riesgo también cuenta",
   "learn_g8_s4_d": "Una cartera puede ganar más que el índice y haber caído mucho más por el camino. Mira cuánto bajó en su peor momento, no solo dónde terminó. Ganar un 10 % después de caer un 30 % no se parece a ganar un 8 % sin sobresaltos. Y compara en plazos largos: una semana dice muy poco.",
+  "learn_g8_calc_t": "Probar con datos reales",
+  "learn_g8_calc_d": "Compara una empresa contra el S&P 500 en las mismas fechas y con dividendos incluidos.",
+  "learn_calc_titulo": "Calculadoras",
+  "learn_calc_nombre": "Seis calculadoras gratis",
+  "learn_calc_desc": "Interés compuesto, ahorro mensual, FIRE, comisiones, rentabilidad anualizada y activos frente al S&P 500.",
   "learn_guia_n": "Guía {n} de {total}"
 }

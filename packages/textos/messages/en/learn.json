@@ -146,5 +146,10 @@
   "learn_g8_s3_d": "If you count your portfolio's dividends, count the index's too. If you only add them on one side, the comparison tilts toward whichever side suits you, and it's easy not to notice. In the league, both figures include dividends.",
   "learn_g8_s4_t": "Risk counts too",
   "learn_g8_s4_d": "A portfolio can beat the index and still have fallen much further along the way. Look at how far it dropped at its worst point, not only where it ended. Gaining 10 % after a 30 % fall in between is not the same as gaining 8 % without a scare. And compare over long periods: one week says very little.",
+  "learn_g8_calc_t": "Try it with real data",
+  "learn_g8_calc_d": "Compare a company against the S&P 500 over the same dates, with dividends included.",
+  "learn_calc_titulo": "Calculators",
+  "learn_calc_nombre": "Six free calculators",
+  "learn_calc_desc": "Compound interest, monthly savings, FIRE, fund fees, annualized return and stocks against the S&P 500.",
   "learn_guia_n": "Guide {n} of {total}"
 }
