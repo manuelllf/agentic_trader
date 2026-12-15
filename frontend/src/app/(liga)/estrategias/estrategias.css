@@ -12,19 +12,10 @@
 .lg .est-pista.caja i { background: var(--line2); }
 .lg .est-pista::after { content: ""; position: absolute; left: 30%; top: -4px; bottom: -4px; border-left: 1px dashed var(--ink2); }
 
-.lg .est-fig .t { font-size: 26px; fill: var(--ink2); }
-.lg .est-fig .ax { stroke: var(--line2); stroke-width: 1; }
-.lg .est-fig .ax.d { stroke-dasharray: 4 4; }
-.lg .est-fig .obj { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 5; }
-.lg .est-fig .linea { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.lg .est-fig .linea.trazo { stroke-dasharray: 1; stroke-dashoffset: 1; animation: est-trazo 2.6s ease-out forwards; }
-.lg .est-fig .pto { fill: var(--accent); }
 .lg .est-fig .pt { fill: var(--surface2); }
 .lg .est-fig .pt.sel { fill: var(--accent); animation: est-aparece .45s ease-out both; animation-delay: var(--d); }
-@keyframes est-trazo { to { stroke-dashoffset: 0; } }
 @keyframes est-aparece { from { opacity: .2; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .lg .est-fig .linea.trazo { stroke-dashoffset: 0; animation: none; }
   .lg .est-fig .pt.sel { animation: none; }
 }
 
