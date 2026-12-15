@@ -4,10 +4,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createTranslator } from "next-intl";
 import legal from "@vennett/textos/messages/es/legal.json";
+import meta from "@vennett/textos/messages/es/meta.json";
 
 vi.mock("next-intl", async (importOriginal) => ({ ...(await importOriginal<object>()), useLocale: () => "es" }));
 vi.mock("next-intl/server", () => ({
-  getTranslations: async () => createTranslator({ locale: "es", messages: legal }),
+  getTranslations: async () => createTranslator({ locale: "es", messages: { ...legal, ...meta } }),
   getLocale: async () => "es",
 }));
 vi.mock("../_ui/BarraPestanas", () => ({ BarraPestanas: () => <nav data-testid="barra" /> }));

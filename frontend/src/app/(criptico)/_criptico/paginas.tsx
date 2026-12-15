@@ -15,6 +15,8 @@ async function catalogo(idioma: Idioma): Promise<Textos> {
   return Object.fromEntries(Object.entries(mensajes).filter(([clave]) => clave.startsWith("cr_"))) as Textos;
 }
 
+const IMAGEN_MARCA = { url: `${URL_PUBLICA}/og-vennett.png`, width: 1200, height: 630 };
+
 export async function metadataCriptico(idioma: Idioma, numero?: string, accion?: "confirmar" | "baja"): Promise<Metadata> {
   const mensajes = await loadMessages(idioma);
   const t = traductor(idioma, mensajes as Textos);
@@ -24,7 +26,7 @@ export async function metadataCriptico(idioma: Idioma, numero?: string, accion?:
   const url = `${URL_PUBLICA}${ruta(idioma)}${accion ? `/${accion}` : numero === undefined ? "" : `/${numero}`}`;
   const indexar = !accion;
   // Cada acertijo tiene su imagen para compartir (número y pista); la de hoy usa la de la marca.
-  const imagen = numero !== undefined && !accion ? [{ url: `${url}/imagen`, width: 1200, height: 630 }] : undefined;
+  const imagen = numero !== undefined && !accion ? [{ url: `${url}/imagen`, width: 1200, height: 630 }] : [IMAGEN_MARCA];
   // Sin hreflang: los juegos de palabras de ambos idiomas no son contenido equivalente.
   return { title, description, alternates: { canonical: url }, robots: { index: indexar, follow: indexar },
     openGraph: { title, description, url, locale: idioma === "es" ? "es_ES" : "en_GB", images: imagen },
@@ -38,7 +40,8 @@ export async function metadataArchivoLista(idioma: Idioma): Promise<Metadata> {
   const description = t("seo_criptico_lista_descripcion");
   const url = `${URL_PUBLICA}${ruta(idioma)}/archivo`;
   return { title, description, alternates: { canonical: url }, robots: { index: true, follow: true },
-    openGraph: { title, description, url, locale: idioma === "es" ? "es_ES" : "en_GB" } };
+    openGraph: { title, description, url, locale: idioma === "es" ? "es_ES" : "en_GB", images: [IMAGEN_MARCA] },
+    twitter: { card: "summary_large_image", title, description, images: [IMAGEN_MARCA] } };
 }
 
 // La lista llega del servidor con las pistas: así está en el HTML. Si la API falla, la página lo dice y deja reintentar.

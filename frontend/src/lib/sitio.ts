@@ -15,6 +15,16 @@ export const FECHA_EDITORIAL = "2026-11-17";
 // Fecha de la última tanda de cambios en las páginas fijas: la que indica el sitemap.
 export const FECHA_SITIO = "2026-12-15";
 
+const MAX_TITULO_SEO = 60;
+
+/** Título para la etiqueta `<title>`: si pasa de 60 caracteres se corta en una palabra y termina en «…». */
+export function tituloSeo(titulo: string): string {
+  if (titulo.length <= MAX_TITULO_SEO) return titulo;
+  const corte = titulo.slice(0, MAX_TITULO_SEO - 1);
+  const ultimoEspacio = corte.lastIndexOf(" ");
+  return `${(ultimoEspacio > 30 ? corte.slice(0, ultimoEspacio) : corte).replace(/[\s,;:.\-]+$/, "")}…`;
+}
+
 export function metadataCompartir({ titulo, descripcion, idioma, ruta, indexar = true, markdown = false }: {
   titulo: string; descripcion: string; idioma: string; ruta: string; indexar?: boolean; markdown?: boolean;
 }): Metadata {

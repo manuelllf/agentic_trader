@@ -4,6 +4,8 @@ import { VERSION_LEGAL, fechaLegal } from "./datos";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { Chevron } from "../cuenta/marco";
+import { JsonLd } from "@/lib/jsonLd";
+import { URL_PUBLICA } from "@/lib/sitio";
 import "../liga/ranking.css";
 import "../_ui/grupos.css";
 import "../_ui/paginas.css";
@@ -23,8 +25,24 @@ export async function PlantillaLegal({
 }: { titulo: string; tituloCorto?: string; actual: DocumentoLegal; resumen?: ReactNode[]; children: ReactNode }) {
   const t = await getTranslations();
   const locale = normalizeLocale(await getLocale()) ?? "es";
+  const url = `${URL_PUBLICA}${locale === "en" ? "/en" : ""}/legal/${actual === "borrar" ? "borrar-cuenta" : actual}`;
+  const datos = [
+    {
+      "@context": "https://schema.org", "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${locale === "en" ? "/en" : "/"}` },
+        { "@type": "ListItem", position: 2, name: titulo, item: url },
+      ],
+    },
+    {
+      "@context": "https://schema.org", "@type": "WebPage", name: titulo,
+      description: t(`meta_legal_${actual}_descripcion`), url, inLanguage: locale,
+      isPartOf: { "@type": "WebSite", name: "Vennett", url: URL_PUBLICA },
+    },
+  ];
   return (
     <main className="scroll lv-pagina pg-pagina">
+      <JsonLd datos={datos} />
       <div className="pg pg-legal">
         <h1>{titulo}</h1>
         <p className="legal-fecha">{t("legal_last_updated", { date: fechaLegal(locale), version: VERSION_LEGAL })}</p>

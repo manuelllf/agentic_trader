@@ -7,7 +7,7 @@ import type { Locale } from "@/i18n/locale";
 import { listarPublicados, leerPublicado, datosArticulo, escaparJsonLd, type Articulo } from "@/lib/blog/publico";
 import type { ReactNode } from "react";
 import FirmaAutor, { enlacesFirma } from "@/components/FirmaAutor";
-import { AUTOR_PUBLICO, URL_PUBLICA } from "@/lib/sitio";
+import { AUTOR_PUBLICO, URL_PUBLICA, tituloSeo } from "@/lib/sitio";
 import Boletin from "./Boletin";
 import { Cuerpo, Destacado, Fecha, Fila, VolverALista, rutaBlog, type Textos } from "./componentes";
 
@@ -62,7 +62,7 @@ export async function metadataBlog(idioma: Locale, slug?: string): Promise<Metad
   const urlEn = `${URL_PUBLICA}${rutaBlog("en", slug)}`;
   const imagen = articulo ? `${url}/imagen` : `${URL_PUBLICA}/og-vennett.png`;
   return {
-    title, description,
+    title: tituloSeo(title), description,
     alternates: {
       canonical: url,
       ...(tieneAlternativo && { languages: { es: urlEs, en: urlEn, "x-default": urlEs } }),
@@ -84,7 +84,10 @@ export async function Listado({ idioma }: { idioma: Locale }) {
   let articulos;
   try { articulos = await listarPublicados(idioma); } catch { articulos = null; }
   const [destacado, ...resto] = articulos ?? [];
+  const datos = { "@context": "https://schema.org", "@type": "Blog", name: textos.title, url: `${URL_PUBLICA}${rutaBlog(idioma)}`,
+    inLanguage: idioma, publisher: { "@type": "Organization", name: "Vennett", url: URL_PUBLICA } };
   return <main lang={idioma}>
+    <script type="application/ld+json">{escaparJsonLd(datos)}</script>
     <h1 className="blog-titulo-grande">{textos.title}</h1>
     <Formulario idioma={idioma} titulo="blog_newsletter_title" />
     {articulos === null ? <p role="alert">{textos.error}</p> : articulos.length === 0 ? <p>{textos.empty}</p> : <>

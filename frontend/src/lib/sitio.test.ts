@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { metadataCompartir, metadataSinIndexar } from "./sitio";
+import { metadataCompartir, metadataSinIndexar, tituloSeo } from "./sitio";
 
 describe("indexación", () => {
   it("indexa lo público por defecto y deja fuera lo que se pida", () => {
@@ -67,5 +67,20 @@ describe("metadataCompartir", () => {
         images: [{ url: "https://vennett.app/og-vennett.png", width: 1200, height: 630, alt }],
       },
     });
+  });
+});
+
+describe("tituloSeo", () => {
+  it("deja intacto un título de hasta 60 caracteres", () => {
+    expect(tituloSeo("Qué es Vennett")).toBe("Qué es Vennett");
+  });
+
+  it("corta en una palabra y no pasa de 60 caracteres", () => {
+    const largo = "Nvidia presentó su 10-Q con cinco días de prórroga y reconoce debilidades de control";
+    const corto = tituloSeo(largo);
+    expect(corto.length).toBeLessThanOrEqual(60);
+    expect(corto.endsWith("…")).toBe(true);
+    expect(largo.startsWith(corto.slice(0, -1))).toBe(true);
+    expect(corto).not.toMatch(/[\s,;:.\-]…$/);
   });
 });
