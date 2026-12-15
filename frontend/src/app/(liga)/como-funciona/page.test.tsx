@@ -50,14 +50,14 @@ it("con datos: cifras en los pasos y bloques en el orden de la maqueta", async (
   expect(pasos[0].querySelector("p")?.textContent).toContain("5.738");
   expect(pasos[0].querySelector("small")?.textContent).toContain("5.738");
   expect(pasos[1].querySelector("small")?.textContent).toContain("537");
-  expect(pasos[2].querySelector(".extra")).not.toBeNull();
+  expect(pasos[2].querySelector(".extra")).toBeNull();
   expect(pasos[3].querySelector("small")).toBeNull();
 
   const orden = Array.from(container.querySelectorAll(".pg > h1, .pg > h2, .pg > .cu-boton, .pg > .pg-pie"))
     .map((e) => e.tagName + "." + e.className);
   expect(orden).toEqual(["H1.", "H2.pg-sec", "H2.pg-sec", "H2.pg-sec", "A.cu-boton", "P.pg-pie"]);
   expect(container.querySelectorAll(".cu-cab")).toHaveLength(2);
-  expect(container.querySelectorAll(".cu-celda.texto").length).toBe(4 + 4 + 5);
+  expect(container.querySelectorAll(".cu-celda.texto").length).toBe(3 + 4 + 5);
   expect(container.querySelector(".pg-txt")?.textContent).toBe(help.help_sin_banco);
 });
 
@@ -79,7 +79,7 @@ it("el ejemplo lleva las notas sobre 100 y la nota final", async () => {
   expect(filas).toHaveLength(5);
   expect(filas[0].querySelector("b")?.textContent).toBe(help.help_example_company);
   expect(filas.slice(1).map((f) => f.querySelector(".valor.fuerte")?.textContent)).toEqual(["70", "50", "80", "60"]);
-  expect(filas[1].querySelector("b")?.textContent).toBe("Fundamentales");
+  expect(filas[1].querySelector("b")?.textContent).toBe("Que el negocio vaya bien");
   expect(filas[1].querySelector("small")?.textContent).toBe("peso 30 %");
   const total = Array.from(container.querySelectorAll(".valor.fuerte")).pop();
   expect(total?.textContent).toBe(`64 ${help.help_out_of_100}`);

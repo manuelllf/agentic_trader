@@ -25,7 +25,7 @@ function Chevron() {
 export default async function ComoFunciona() {
   const [t, idioma, mercado] = await Promise.all([getTranslations(), getLocale(), leerMercado()]);
   const cifras = cifrasDelMetodo(mercado, idioma === "en" ? "en" : "es");
-  const pasos: { titulo: string; texto: string; cifra?: string | null; extra?: string }[] = [
+  const pasos: { titulo: string; texto: string; cifra?: string | null }[] = [
     {
       titulo: t("help_step_1_title"),
       texto: cifras ? t("help_step_1_text", { total: cifras.total }) : t("help_step_1_text_sin_cifra"),
@@ -36,12 +36,12 @@ export default async function ComoFunciona() {
       texto: t("help_step_2_text"),
       cifra: cifras?.pasan ? t("help_step_2_stat", { umbral: cifras.umbral, pasan: cifras.pasan }) : null,
     },
-    { titulo: t("help_step_3_title"), texto: t("help_step_3_text"), extra: t("help_step_3_extra") },
+    { titulo: t("help_step_3_title"), texto: t("help_step_3_text") },
     { titulo: t("help_step_4_title"), texto: t("help_step_4_text") },
     { titulo: t("help_step_5_title"), texto: t("help_step_5_text") },
   ];
   const listas = [
-    { cab: t("help_model_title"), items: [1, 2, 3, 4].map((i) => t(`help_model_item_${i}`)) },
+    { cab: t("help_model_title"), items: [1, 2, 3].map((i) => t(`help_model_item_${i}`)) },
     { cab: t("help_code_title"), items: [1, 2, 3, 4].map((i) => t(`help_code_item_${i}`)) },
   ];
   // Notas sobre 100, como la final: 70·30 % + 50·30 % + 80·20 % + 60·20 % = 64.
@@ -79,7 +79,6 @@ export default async function ComoFunciona() {
                 <b>{p.titulo}</b>
                 <p>{p.texto}</p>
                 {p.cifra && <small>{p.cifra}</small>}
-                {p.extra && <p className="extra">{p.extra}</p>}
               </div>
             </li>
           ))}

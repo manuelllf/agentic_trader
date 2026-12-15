@@ -64,7 +64,7 @@ it("la IA se presenta como el corazón del producto y enlaza a Cómo funciona", 
   await pintar();
   expect(container.textContent).toContain(editorial.about_ia);
   const hrefs = Array.from(container.querySelectorAll("a.cu-celda")).map((a) => a.getAttribute("href"));
-  expect(hrefs).toEqual(["/legal/aviso", "/liga", "/criptico", "/blog", "/como-funciona", "/politica-editorial"]);
+  expect(hrefs).toEqual(["/legal/aviso", "/estrategias", "/criptico", "/blog", "/como-funciona", "/politica-editorial"]);
 });
 
 it("en inglés los enlaces públicos llevan /en y el texto sale del catálogo inglés", async () => {

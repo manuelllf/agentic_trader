@@ -46,7 +46,7 @@ export default async function QuienesSomos() {
 
         <h2 className="pg-sec">{t("about_hacemos_titulo")}</h2>
         <ul className="cu-grupo">
-          <Fila href="/liga" titulo={t("about_liga")} sub={t("about_liga_sub")} />
+          <Fila href="/estrategias" titulo={t("about_liga")} sub={t("about_liga_sub")} />
           <Fila href={`${prefijo}/criptico`} titulo={t("about_criptico")} sub={t("about_criptico_sub")} />
           <Fila href={`${prefijo}/blog`} titulo={t("about_blog")} sub={t("about_blog_sub")} />
         </ul>
