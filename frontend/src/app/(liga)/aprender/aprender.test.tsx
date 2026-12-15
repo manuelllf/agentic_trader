@@ -210,6 +210,9 @@ it("una guía general no tiene índice lateral ni siguiente, y vuelve a la lista
   expect(relacionadas).toEqual([
     "/aprender/que-es-el-paper-trading", "/aprender/leer-un-10-q", "/aprender/que-es-el-interes-compuesto",
     "/aprender/que-son-las-comisiones-de-un-fondo", "/aprender/rentabilidad-anualizada-que-es", "/aprender/que-es-la-regla-del-4",
+    "/aprender/que-es-la-capitalizacion-bursatil", "/aprender/etf-o-fondo-de-inversion", "/aprender/que-es-la-diversificacion",
+    "/aprender/que-es-el-per", "/aprender/per-trailing-y-forward", "/aprender/dividendos-o-recompras-de-acciones",
+    "/aprender/que-es-el-drawdown", "/aprender/que-es-un-stop-loss",
   ]);
 });
 it("las guías de consulta con calculadora enlazan a la suya y tienen cinco secciones", async () => {
@@ -218,6 +221,7 @@ it("las guías de consulta con calculadora enlazan a la suya y tienen cinco secc
     ["que-son-las-comisiones-de-un-fondo", "/calculadoras/comisiones-fondos"],
     ["rentabilidad-anualizada-que-es", "/calculadoras/rentabilidad-anualizada"],
     ["que-es-la-regla-del-4", "/calculadoras/fire"],
+    ["etf-o-fondo-de-inversion", "/calculadoras/comisiones-fondos"],
   ];
   for (const [guia, calc] of pares) {
     await pintarGuia(guia);
@@ -225,8 +229,14 @@ it("las guías de consulta con calculadora enlazan a la suya y tienen cinco secc
     expect(container.querySelector(`a.cu-celda.alta[href="${calc}"]`)).not.toBeNull();
   }
 });
+it("las guías del PER se enlazan entre sí", async () => {
+  await pintarGuia("que-es-el-per");
+  expect(container.querySelector('a.cu-celda.alta[href="/aprender/per-trailing-y-forward"]')).not.toBeNull();
+  await pintarGuia("per-trailing-y-forward");
+  expect(container.querySelector('a.cu-celda.alta[href="/aprender/que-es-el-per"]')).not.toBeNull();
+});
 it("cada guía pinta su cuerpo", () => {
-  for (const clave of ["g1", "g2", "g3", "g4", "g6", "g7", "g8", "g9", "g10", "g11", "g12"] as const) {
+  for (const clave of ["g1", "g2", "g3", "g4", "g6", "g7", "g8", "g9", "g10", "g11", "g12", "g13", "g14", "g15", "g16", "g17", "g18", "g19", "g20"] as const) {
     const div = document.createElement("div");
     const r = createRoot(div);
     act(() => { r.render(<NextIntlClientProvider locale="es" messages={messages}><CuerpoGuia clave={clave} ciclo={ciclo} mercado={mercado} t={tes as never} locale="es" /></NextIntlClientProvider>); });

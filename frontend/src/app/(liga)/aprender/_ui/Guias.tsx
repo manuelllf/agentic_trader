@@ -2,7 +2,7 @@ import Link from "@/components/Enlace";
 import type { getTranslations } from "next-intl/server";
 import type { CicloAprender, MercadoAprender } from "@/lib/aprender";
 import { Escudo, escudoCasa } from "../../_ui/Escudo";
-import { CALCULADORA_GUIA, SECCIONES_GUIA, type Guia } from "../guias";
+import { CALCULADORA_GUIA, GUIAS_GENERALES, GUIA_RELACIONADA, SECCIONES_GUIA, type Guia } from "../guias";
 import { DeslizadorRoe } from "./DeslizadorRoe";
 import { RelojCierre } from "./RelojCierre";
 
@@ -62,8 +62,16 @@ export function CuerpoGuia({ clave, ciclo, mercado, t, locale, conActivos = true
   const secciones = SECCIONES_GUIA[clave];
   if (secciones) {
     const calc = CALCULADORA_GUIA[clave];
+    const hermana = GUIAS_GENERALES.find(g => g.clave === GUIA_RELACIONADA[clave]);
     return <>
       {Array.from({ length: secciones }, (_, i) => i + 1).map(i => <Seccion key={i} t={t} titulo={`learn_${clave}_s${i}_t`} texto={`learn_${clave}_s${i}_d`} />)}
+      {hermana && <ul className="cu-grupo"><li>
+        <Link className="cu-celda alta" href={`/aprender/${hermana.slug}`}>
+          <span className="t"><b>{t(`learn_${hermana.clave}_t`)}</b><small>{t(`learn_${clave}_rel_d`)}</small></span>
+          <span />
+          <Chevron />
+        </Link>
+      </li></ul>}
       {calc && (calc !== "activos" || conActivos) && <ul className="cu-grupo"><li>
         <Link className="cu-celda alta" href={`/calculadoras/${calc}`}>
           <span className="t"><b>{t(`learn_${clave}_calc_t`)}</b><small>{t(`learn_${clave}_calc_d`)}</small></span>
