@@ -2,7 +2,7 @@ import Link from "@/components/Enlace";
 import type { getTranslations } from "next-intl/server";
 import type { CicloAprender, MercadoAprender } from "@/lib/aprender";
 import { Escudo, escudoCasa } from "../../_ui/Escudo";
-import type { Guia } from "../guias";
+import { CALCULADORA_GUIA, SECCIONES_GUIA, type Guia } from "../guias";
 import { DeslizadorRoe } from "./DeslizadorRoe";
 import { RelojCierre } from "./RelojCierre";
 
@@ -59,16 +59,20 @@ export function CuerpoGuia({ clave, ciclo, mercado, t, locale, conActivos = true
       <ul className="cu-grupo"><li><Link className="cu-celda" href="/liga"><span>{t("learn_ir_clasificacion").replace(/\s*›$/, "")}</span><span /><Chevron /></Link></li></ul>
     </>;
   }
-  if (clave === "g7" || clave === "g8") return <>
-    {[1, 2, 3, 4].map(i => <Seccion key={i} t={t} titulo={`learn_${clave}_s${i}_t`} texto={`learn_${clave}_s${i}_d`} />)}
-    {clave === "g8" && conActivos && <ul className="cu-grupo"><li>
-      <Link className="cu-celda alta" href="/calculadoras/activos">
-        <span className="t"><b>{t("learn_g8_calc_t")}</b><small>{t("learn_g8_calc_d")}</small></span>
-        <span />
-        <Chevron />
-      </Link>
-    </li></ul>}
-  </>;
+  const secciones = SECCIONES_GUIA[clave];
+  if (secciones) {
+    const calc = CALCULADORA_GUIA[clave];
+    return <>
+      {Array.from({ length: secciones }, (_, i) => i + 1).map(i => <Seccion key={i} t={t} titulo={`learn_${clave}_s${i}_t`} texto={`learn_${clave}_s${i}_d`} />)}
+      {calc && (calc !== "activos" || conActivos) && <ul className="cu-grupo"><li>
+        <Link className="cu-celda alta" href={`/calculadoras/${calc}`}>
+          <span className="t"><b>{t(`learn_${clave}_calc_t`)}</b><small>{t(`learn_${clave}_calc_d`)}</small></span>
+          <span />
+          <Chevron />
+        </Link>
+      </li></ul>}
+    </>;
+  }
   if (clave === "g6") return <>
     <h2 className="pg-sec">{t("learn_g6_que_t")}</h2>
     <p className="pg-txt">{t("learn_g6_que_d1")}</p>

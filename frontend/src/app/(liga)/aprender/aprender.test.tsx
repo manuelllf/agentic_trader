@@ -207,10 +207,26 @@ it("una guía general no tiene índice lateral ni siguiente, y vuelve a la lista
   expect(container.querySelector('a.cu-celda.alta[href="/aprender"]')?.textContent).toBe("Todas las guías");
   expect(container.querySelector('a[href="/crear"]')).toBeNull();
   const relacionadas = [...container.querySelectorAll(".cu-cab + ul.cu-grupo a.cu-celda")].map(a => a.getAttribute("href"));
-  expect(relacionadas).toEqual(["/aprender/que-es-el-paper-trading", "/aprender/leer-un-10-q"]);
+  expect(relacionadas).toEqual([
+    "/aprender/que-es-el-paper-trading", "/aprender/leer-un-10-q", "/aprender/que-es-el-interes-compuesto",
+    "/aprender/que-son-las-comisiones-de-un-fondo", "/aprender/rentabilidad-anualizada-que-es", "/aprender/que-es-la-regla-del-4",
+  ]);
+});
+it("las guías de consulta con calculadora enlazan a la suya y tienen cinco secciones", async () => {
+  const pares = [
+    ["que-es-el-interes-compuesto", "/calculadoras/interes-compuesto"],
+    ["que-son-las-comisiones-de-un-fondo", "/calculadoras/comisiones-fondos"],
+    ["rentabilidad-anualizada-que-es", "/calculadoras/rentabilidad-anualizada"],
+    ["que-es-la-regla-del-4", "/calculadoras/fire"],
+  ];
+  for (const [guia, calc] of pares) {
+    await pintarGuia(guia);
+    expect(container.querySelectorAll(".pg-sec")).toHaveLength(5);
+    expect(container.querySelector(`a.cu-celda.alta[href="${calc}"]`)).not.toBeNull();
+  }
 });
 it("cada guía pinta su cuerpo", () => {
-  for (const clave of ["g1", "g2", "g3", "g4", "g6", "g7", "g8"] as const) {
+  for (const clave of ["g1", "g2", "g3", "g4", "g6", "g7", "g8", "g9", "g10", "g11", "g12"] as const) {
     const div = document.createElement("div");
     const r = createRoot(div);
     act(() => { r.render(<NextIntlClientProvider locale="es" messages={messages}><CuerpoGuia clave={clave} ciclo={ciclo} mercado={mercado} t={tes as never} locale="es" /></NextIntlClientProvider>); });

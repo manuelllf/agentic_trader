@@ -3,7 +3,7 @@ import type { Locale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { pasanConRoe, type CicloAprender, type MercadoAprender } from "@/lib/aprender";
 import { AUTOR_PUBLICO, LINKEDIN_AUTOR, URL_PUBLICA } from "@/lib/sitio";
-import { GUIAS_GENERALES, guiasVisibles, todasLasGuias, type Guia } from "@/app/(liga)/aprender/guias";
+import { CALCULADORA_GUIA, GUIAS_GENERALES, SECCIONES_GUIA, guiasVisibles, todasLasGuias, type Guia } from "@/app/(liga)/aprender/guias";
 import type { TraductorMd } from "./traductor";
 
 // Mismas fuentes que `CuerpoGuia` en aprender/_ui/Guias.tsx.
@@ -131,8 +131,17 @@ function cuerpoGuia({
     return bloques;
   }
 
-  if (clave === "g7" || clave === "g8") {
-    return [1, 2, 3, 4].flatMap((i) => seccion(t.t(`learn_${clave}_s${i}_t`), t.t(`learn_${clave}_s${i}_d`)));
+  const secciones = SECCIONES_GUIA[clave];
+  if (secciones) {
+    const cuerpo = Array.from({ length: secciones }, (_, i) => i + 1).flatMap((i) =>
+      seccion(t.t(`learn_${clave}_s${i}_t`), t.t(`learn_${clave}_s${i}_d`)),
+    );
+    const calc = CALCULADORA_GUIA[clave];
+    // La de activos depende de que haya datos y la sirve su propia página.
+    if (calc && calc !== "activos") {
+      cuerpo.push(`- [${t.t(`learn_${clave}_calc_t`)}](${urlHtml(`/calculadoras/${calc}`, idioma)}): ${t.t(`learn_${clave}_calc_d`)}`, "");
+    }
+    return cuerpo;
   }
 
   if (clave === "g6") {
