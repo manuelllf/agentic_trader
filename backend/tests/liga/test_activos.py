@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from app import precios
 from app.liga import activos, activos_catalogo
 from app.liga.activos import CacheTTL, ConsultaActivos, ErrorActivos
+from app.models import Foto, FundamentalsSnapshot
 from app.precios import Cierre
 
 # Los días de los cierres fabricados de `conftest.py` (viernes y los tres días de bolsa siguientes).
@@ -54,6 +55,39 @@ def test_la_divisa_no_se_puede_elegir_como_activo() -> None:
 
 def test_el_catalogo_trae_100_empresas_por_defecto() -> None:
     assert activos_catalogo.N_EMPRESAS == 100
+
+
+def test_el_catalogo_descarta_capitalizaciones_incoherentes_y_rellena_el_cupo(
+        activos_datos) -> None:
+    with activos_datos.fabrica() as db:
+        foto = Foto(alcance="nasdaq", estado="completa",
+                    fin=datetime(2026, 11, 30, 22, 0, tzinfo=UTC))
+        db.add(foto)
+        db.flush()
+        db.add_all([
+            # Tipo QH: cap inflada frente a precio * acciones.
+            FundamentalsSnapshot(
+                ticker="QH", name="Quhuo Limited", market_cap_usd=283e9, currency="USD",
+                price=3.45, metricas={"sharesOutstanding": 2.75e6, "averageVolume": 100_000},
+                foto_id=foto.id),
+            # Cap y acciones igual de infladas, pero volumen diario en dólares irreal.
+            FundamentalsSnapshot(
+                ticker="FAKE", name="Fake Mega Corp", market_cap_usd=250e9, currency="USD",
+                price=5.0, metricas={"sharesOutstanding": 50e9, "averageVolume": 50_000},
+                foto_id=foto.id),
+            # Doble clase legítima (cap ~2,2x acciones de una clase) y volumen normal.
+            FundamentalsSnapshot(
+                ticker="GOOGL", name="Alphabet Inc.", market_cap_usd=2200e9, currency="USD",
+                price=180.0, metricas={"sharesOutstanding": 5.6e9, "averageVolume": 20e6},
+                foto_id=foto.id),
+            # Sin métricas extra: no se descarta.
+            FundamentalsSnapshot(
+                ticker="MSFT", name="Microsoft Corporation", market_cap_usd=3000e9, currency="USD",
+                foto_id=foto.id),
+        ])
+        db.commit()
+    with activos_datos.fabrica() as db:
+        assert [e.ticker for e in activos_catalogo.empresas(db, 2)] == ["MSFT", "GOOGL"]
 
 
 # --- Cálculo ------------------------------------------------------------------------------------
