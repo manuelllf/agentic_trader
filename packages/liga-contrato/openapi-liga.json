@@ -117,6 +117,57 @@
         "title": "ActividadPanel",
         "type": "object"
       },
+      "ActivosOut": {
+        "properties": {
+          "activo": {
+            "$ref": "#/components/schemas/TramoOut"
+          },
+          "cambio": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CambioDivisaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diferencia": {
+            "title": "Diferencia",
+            "type": "number"
+          },
+          "importe": {
+            "title": "Importe",
+            "type": "number"
+          },
+          "moneda": {
+            "enum": [
+              "EUR",
+              "USD"
+            ],
+            "title": "Moneda",
+            "type": "string"
+          },
+          "referencia": {
+            "$ref": "#/components/schemas/TramoOut"
+          },
+          "ultimo_dato": {
+            "format": "date",
+            "title": "Ultimo Dato",
+            "type": "string"
+          }
+        },
+        "required": [
+          "moneda",
+          "importe",
+          "activo",
+          "referencia",
+          "diferencia",
+          "ultimo_dato"
+        ],
+        "title": "ActivosOut",
+        "type": "object"
+      },
       "ActualizarIn": {
         "description": "La receta de la vista previa y de qué estrategia sale: su pregunta puede ser gratis.",
         "properties": {
@@ -880,6 +931,32 @@
         "title": "CambioCartera",
         "type": "object"
       },
+      "CambioDivisaOut": {
+        "properties": {
+          "compra": {
+            "$ref": "#/components/schemas/TasaOut"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "variacion": {
+            "title": "Variacion",
+            "type": "number"
+          },
+          "venta": {
+            "$ref": "#/components/schemas/TasaOut"
+          }
+        },
+        "required": [
+          "ticker",
+          "compra",
+          "venta",
+          "variacion"
+        ],
+        "title": "CambioDivisaOut",
+        "type": "object"
+      },
       "CambioIdioma": {
         "additionalProperties": false,
         "properties": {
@@ -1022,6 +1099,75 @@
           "puntos"
         ],
         "title": "CasaSemana",
+        "type": "object"
+      },
+      "CatalogoItemOut": {
+        "properties": {
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "primer_dia": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primer Dia"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "tipo": {
+            "enum": [
+              "empresa",
+              "referencia"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "nombre",
+          "tipo",
+          "primer_dia"
+        ],
+        "title": "CatalogoItemOut",
+        "type": "object"
+      },
+      "CatalogoOut": {
+        "properties": {
+          "activos": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogoItemOut"
+            },
+            "title": "Activos",
+            "type": "array"
+          },
+          "ultimo_dato": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultimo Dato"
+          }
+        },
+        "required": [
+          "activos",
+          "ultimo_dato"
+        ],
+        "title": "CatalogoOut",
         "type": "object"
       },
       "CerrarIn": {
@@ -1872,6 +2018,38 @@
           "edad"
         ],
         "title": "EdadDeclarada",
+        "type": "object"
+      },
+      "EjemploOut": {
+        "properties": {
+          "anios": {
+            "default": 5,
+            "title": "Anios",
+            "type": "integer"
+          },
+          "estado": {
+            "enum": [
+              "ok",
+              "sin_datos"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivosOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "estado"
+        ],
+        "title": "EjemploOut",
         "type": "object"
       },
       "EmbudoOut": {
@@ -4889,6 +5067,31 @@
         "title": "OcultarIn",
         "type": "object"
       },
+      "OperacionOut": {
+        "properties": {
+          "dia": {
+            "format": "date",
+            "title": "Dia",
+            "type": "string"
+          },
+          "fecha_pedida": {
+            "format": "date",
+            "title": "Fecha Pedida",
+            "type": "string"
+          },
+          "precio": {
+            "title": "Precio",
+            "type": "number"
+          }
+        },
+        "required": [
+          "fecha_pedida",
+          "dia",
+          "precio"
+        ],
+        "title": "OperacionOut",
+        "type": "object"
+      },
       "ParteCosteIA": {
         "properties": {
           "detalle": {
@@ -7160,6 +7363,25 @@
         "title": "SuspenderIn",
         "type": "object"
       },
+      "TasaOut": {
+        "properties": {
+          "dia": {
+            "format": "date",
+            "title": "Dia",
+            "type": "string"
+          },
+          "tasa": {
+            "title": "Tasa",
+            "type": "number"
+          }
+        },
+        "required": [
+          "dia",
+          "tasa"
+        ],
+        "title": "TasaOut",
+        "type": "object"
+      },
       "TemporadaIn": {
         "properties": {
           "temporada_id": {
@@ -7286,6 +7508,74 @@
           "aceptado_en"
         ],
         "title": "TerminosPanel",
+        "type": "object"
+      },
+      "TramoOut": {
+        "properties": {
+          "compra": {
+            "$ref": "#/components/schemas/OperacionOut"
+          },
+          "dividendos_importe": {
+            "title": "Dividendos Importe",
+            "type": "number"
+          },
+          "ganancia": {
+            "title": "Ganancia",
+            "type": "number"
+          },
+          "importe_final": {
+            "title": "Importe Final",
+            "type": "number"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "primer_dia": {
+            "format": "date",
+            "title": "Primer Dia",
+            "type": "string"
+          },
+          "rentabilidad": {
+            "title": "Rentabilidad",
+            "type": "number"
+          },
+          "rentabilidad_sin_dividendos": {
+            "title": "Rentabilidad Sin Dividendos",
+            "type": "number"
+          },
+          "rentabilidad_usd": {
+            "title": "Rentabilidad Usd",
+            "type": "number"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "ultimo_dato": {
+            "format": "date",
+            "title": "Ultimo Dato",
+            "type": "string"
+          },
+          "venta": {
+            "$ref": "#/components/schemas/OperacionOut"
+          }
+        },
+        "required": [
+          "ticker",
+          "nombre",
+          "primer_dia",
+          "ultimo_dato",
+          "compra",
+          "venta",
+          "importe_final",
+          "ganancia",
+          "rentabilidad",
+          "rentabilidad_sin_dividendos",
+          "rentabilidad_usd",
+          "dividendos_importe"
+        ],
+        "title": "TramoOut",
         "type": "object"
       },
       "UnirseIn": {
@@ -15002,6 +15292,198 @@
         "summary": "Actividad De La Liga",
         "tags": [
           "liga"
+        ]
+      }
+    },
+    "/liga/publico/activos/calculo": {
+      "get": {
+        "description": "Resultado de comprar `importe` del `ticker` en `compra` y venderlo en `venta`.",
+        "operationId": "calculo_liga_publico_activos_calculo_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ticker",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ticker"
+            }
+          },
+          {
+            "in": "query",
+            "name": "compra",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Compra"
+            }
+          },
+          {
+            "in": "query",
+            "name": "venta",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Venta"
+            }
+          },
+          {
+            "in": "query",
+            "name": "importe",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 24,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Importe"
+            }
+          },
+          {
+            "in": "query",
+            "name": "moneda",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Moneda"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivosOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Calculo",
+        "tags": [
+          "liga",
+          "liga-activos"
+        ]
+      }
+    },
+    "/liga/publico/activos/catalogo": {
+      "get": {
+        "description": "Lo que se puede elegir: las mayores empresas y el S&P 500, con su primer día con datos.",
+        "operationId": "catalogo_liga_publico_activos_catalogo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Catalogo",
+        "tags": [
+          "liga",
+          "liga-activos"
+        ]
+      }
+    },
+    "/liga/publico/activos/ejemplo": {
+      "get": {
+        "description": "El ejemplo fijo con el que la web arranca: con datos reales o `estado: sin_datos`.",
+        "operationId": "ejemplo_liga_publico_activos_ejemplo_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "moneda",
+            "required": false,
+            "schema": {
+              "default": "EUR",
+              "enum": [
+                "EUR",
+                "USD"
+              ],
+              "title": "Moneda",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EjemploOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ejemplo",
+        "tags": [
+          "liga",
+          "liga-activos"
         ]
       }
     },

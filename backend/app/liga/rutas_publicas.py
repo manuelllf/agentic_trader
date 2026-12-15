@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.liga import estrategias, gestion
+from app.liga import estrategias, gestion, rutas_activos
 from app.liga.actividad import ActividadOut, actividad
 from app.liga.auth import Identidad, identidad_opcional
 from app.liga.comparativa import (
@@ -48,6 +48,7 @@ def exigir_visible() -> None:
 
 
 router = APIRouter(prefix="/publico", dependencies=[Depends(exigir_visible)])
+router.include_router(rutas_activos.router)
 
 
 class EscudoOut(BaseModel):

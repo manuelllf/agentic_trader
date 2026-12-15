@@ -163,6 +163,13 @@ CATALOGO["procesos.indexnow.auto"] = AjusteMeta(
           "buscadores que usan IndexNow para que lo lean al momento. Google no lo usa. Apagado: "
           "no avisa y se enteran solos, más despacio.",
     tipo="interruptor", unidad=None, minimo=None, maximo=None, defecto=True)
+CATALOGO["calculadora.activos.activa"] = AjusteMeta(
+    grupo="Procesos", titulo="Calculadora de activos",
+    ayuda="Deja usar la calculadora pública de activos y recarga cada día los cierres de su "
+          "catálogo (las 100 mayores empresas, el S&P 500 y EUR/USD) junto con los cierres de la "
+          "liga. Apagado: la calculadora responde que no está disponible y el catálogo deja de "
+          "recargarse; los cierres de la liga no se ven afectados.",
+    tipo="interruptor", unidad=None, minimo=None, maximo=None, defecto=True)
 # Umbrales del resumen del panel de admin: así ningún número del panel queda escrito en el código.
 CATALOGO["panel.dias_sin_estrategia"] = AjusteMeta(
     grupo="Panel", titulo="Avisar de altas sin estrategia",
@@ -183,6 +190,7 @@ AJUSTES_CONOCIDOS = frozenset(CATALOGO)
 CLAVE_REGISTRO_ABIERTO = "liga.registro.abierto"
 CLAVE_LIGA_VISIBLE = "liga.visible"
 CLAVE_FOTO_AUTO = "procesos.foto.auto"
+CLAVE_ACTIVOS = "calculadora.activos.activa"
 
 
 def fijar_ajuste(clave: str, valor: object, actor: str) -> dict:

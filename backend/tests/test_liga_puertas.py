@@ -23,6 +23,11 @@ SIN_PUERTA = {
     # Avisar de un error tiene que poder hacerse también sin sesión (un fallo al entrar): solo
     # deja una nota pequeña y con límite por persona o IP; con sesión apunta quién avisó.
     "/liga/errores",
+    # Calculadora de activos: solo lee cierres públicos del catálogo con una sesión de sistema
+    # propia y acotada a un SELECT (anon no tiene GRANT sobre `precio_cierre`); límite por IP.
+    "/liga/publico/activos/catalogo",
+    "/liga/publico/activos/calculo",
+    "/liga/publico/activos/ejemplo",
 }
 
 
@@ -33,11 +38,19 @@ def _rutas(*routers: APIRouter) -> list:
     vistas = []
     for r in routers:
         for ruta in r.routes:
-            if isinstance(ruta, APIRoute):
-                vistas.append(ruta)
-            else:
-                vistas.extend(ruta.effective_candidates())
+            vistas.extend(_candidatas(ruta))
     return vistas
+
+
+def _candidatas(ruta) -> list:  # noqa: ANN001
+    """Las rutas finales de una entrada del router, también si hay routers dentro de routers."""
+    if isinstance(ruta, APIRoute):
+        return [ruta]
+    salida = []
+    for candidata in ruta.effective_candidates():
+        salida.extend(_candidatas(candidata) if hasattr(candidata, "effective_candidates")
+                      else [candidata])
+    return salida
 
 
 def _llamadas(dependant) -> set:  # noqa: ANN001

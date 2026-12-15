@@ -9,7 +9,7 @@ import re
 import threading
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import httpx
 from fastapi import Depends, HTTPException, Request
@@ -142,6 +142,20 @@ def ip_cliente(request: Request) -> str:
     if partes:
         return partes[-min(max(settings.proxies_confiables, 1), len(partes))]
     return request.client.host if request.client else "?"
+
+
+def limite_por_ip(tope: int, ventana_s: int = 60) -> Callable[[Request], None]:
+    """Dependencia de FastAPI para rutas públicas: como mucho `tope` peticiones por IP real y
+    `ventana_s` segundos (memoria del proceso, un solo proceso en Railway); pasado el tope, 429.
+    Cada llamada crea su propio contador: se declara una vez por ruta con el tope que toque."""
+    contador = LimiteFrecuencia(tope, ventana_s)
+
+    def dependencia(request: Request) -> None:
+        if not contador.permitido(ip_cliente(request)):
+            raise HTTPException(429, detail={"codigo": "demasiadas_peticiones"},
+                                headers={"Retry-After": str(ventana_s)})
+
+    return dependencia
 
 
 def _email_de(alias: str) -> str | None:

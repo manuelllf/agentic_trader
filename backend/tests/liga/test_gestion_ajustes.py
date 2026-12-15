@@ -18,8 +18,19 @@ def test_catalogo_cubre_las_mismas_claves_que_antes() -> None:
         "liga.registro.abierto", "liga.visible", "liga.clasificacion_viva",
         "procesos.foto.auto", "procesos.formar.auto", "procesos.cerrar.auto",
         "procesos.indexnow.auto", "premio.visible", "premio.umbral_basico",
-        "premio.umbral_completo",
+        "premio.umbral_completo", "calculadora.activos.activa",
     })
+
+
+def test_la_calculadora_de_activos_tiene_su_interruptor_encendido_por_defecto() -> None:
+    from app.liga import activos_catalogo
+
+    meta = gestion.CATALOGO["calculadora.activos.activa"]
+    assert activos_catalogo.AJUSTE == gestion.CLAVE_ACTIVOS == "calculadora.activos.activa"
+    assert (meta.grupo, meta.tipo, meta.defecto) == ("Procesos", "interruptor", True)
+    assert meta.titulo and meta.ayuda
+    assert gestion.valor_efectivo(gestion.CLAVE_ACTIVOS, None) is True
+    assert gestion.validar_ajuste(gestion.CLAVE_ACTIVOS, False) is False
 
 
 def test_valor_efectivo_usa_el_defecto_solo_si_no_hay_valor() -> None:

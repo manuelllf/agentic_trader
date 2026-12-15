@@ -1958,6 +1958,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/publico/activos/calculo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calculo
+         * @description Resultado de comprar `importe` del `ticker` en `compra` y venderlo en `venta`.
+         */
+        get: operations["calculo_liga_publico_activos_calculo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/publico/activos/catalogo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catalogo
+         * @description Lo que se puede elegir: las mayores empresas y el S&P 500, con su primer día con datos.
+         */
+        get: operations["catalogo_liga_publico_activos_catalogo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/publico/activos/ejemplo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ejemplo
+         * @description El ejemplo fijo con el que la web arranca: con datos reales o `estado: sin_datos`.
+         */
+        get: operations["ejemplo_liga_publico_activos_ejemplo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/publico/clasificacion": {
         parameters: {
             query?: never;
@@ -2495,6 +2555,26 @@ export interface components {
             /** Visitas Total */
             visitas_total: number;
         };
+        /** ActivosOut */
+        ActivosOut: {
+            activo: components["schemas"]["TramoOut"];
+            cambio?: components["schemas"]["CambioDivisaOut"] | null;
+            /** Diferencia */
+            diferencia: number;
+            /** Importe */
+            importe: number;
+            /**
+             * Moneda
+             * @enum {string}
+             */
+            moneda: "EUR" | "USD";
+            referencia: components["schemas"]["TramoOut"];
+            /**
+             * Ultimo Dato
+             * Format: date
+             */
+            ultimo_dato: string;
+        };
         /**
          * ActualizarIn
          * @description La receta de la vista previa y de qué estrategia sale: su pregunta puede ser gratis.
@@ -2740,6 +2820,15 @@ export interface components {
             /** Tickers Anteriores */
             tickers_anteriores: string[];
         };
+        /** CambioDivisaOut */
+        CambioDivisaOut: {
+            compra: components["schemas"]["TasaOut"];
+            /** Ticker */
+            ticker: string;
+            /** Variacion */
+            variacion: number;
+            venta: components["schemas"]["TasaOut"];
+        };
         /** CambioIdioma */
         CambioIdioma: {
             /**
@@ -2782,6 +2871,27 @@ export interface components {
             puntos: number | null;
             /** Rentabilidad */
             rentabilidad: string | null;
+        };
+        /** CatalogoItemOut */
+        CatalogoItemOut: {
+            /** Nombre */
+            nombre: string;
+            /** Primer Dia */
+            primer_dia: string | null;
+            /** Ticker */
+            ticker: string;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "empresa" | "referencia";
+        };
+        /** CatalogoOut */
+        CatalogoOut: {
+            /** Activos */
+            activos: components["schemas"]["CatalogoItemOut"][];
+            /** Ultimo Dato */
+            ultimo_dato: string | null;
         };
         /** CerrarIn */
         CerrarIn: {
@@ -3106,6 +3216,20 @@ export interface components {
         EdadDeclarada: {
             /** Edad */
             edad: number;
+        };
+        /** EjemploOut */
+        EjemploOut: {
+            /**
+             * Anios
+             * @default 5
+             */
+            anios: number;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "ok" | "sin_datos";
+            resultado?: components["schemas"]["ActivosOut"] | null;
         };
         /** EmbudoOut */
         EmbudoOut: {
@@ -4088,6 +4212,21 @@ export interface components {
             /** Reporte Id */
             reporte_id: number;
         };
+        /** OperacionOut */
+        OperacionOut: {
+            /**
+             * Dia
+             * Format: date
+             */
+            dia: string;
+            /**
+             * Fecha Pedida
+             * Format: date
+             */
+            fecha_pedida: string;
+            /** Precio */
+            precio: number;
+        };
         /** ParteCosteIA */
         ParteCosteIA: {
             /** Detalle */
@@ -4820,6 +4959,16 @@ export interface components {
             /** Suspendido */
             suspendido: boolean;
         };
+        /** TasaOut */
+        TasaOut: {
+            /**
+             * Dia
+             * Format: date
+             */
+            dia: string;
+            /** Tasa */
+            tasa: number;
+        };
         /** TemporadaIn */
         TemporadaIn: {
             /** Temporada Id */
@@ -4867,6 +5016,37 @@ export interface components {
             aceptado_en: string | null;
             /** Version */
             version: string;
+        };
+        /** TramoOut */
+        TramoOut: {
+            compra: components["schemas"]["OperacionOut"];
+            /** Dividendos Importe */
+            dividendos_importe: number;
+            /** Ganancia */
+            ganancia: number;
+            /** Importe Final */
+            importe_final: number;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Primer Dia
+             * Format: date
+             */
+            primer_dia: string;
+            /** Rentabilidad */
+            rentabilidad: number;
+            /** Rentabilidad Sin Dividendos */
+            rentabilidad_sin_dividendos: number;
+            /** Rentabilidad Usd */
+            rentabilidad_usd: number;
+            /** Ticker */
+            ticker: string;
+            /**
+             * Ultimo Dato
+             * Format: date
+             */
+            ultimo_dato: string;
+            venta: components["schemas"]["OperacionOut"];
         };
         /** UnirseIn */
         UnirseIn: {
@@ -9339,6 +9519,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["app__liga__actividad__ActividadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calculo_liga_publico_activos_calculo_get: {
+        parameters: {
+            query?: {
+                ticker?: string | null;
+                compra?: string | null;
+                venta?: string | null;
+                importe?: string | null;
+                moneda?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivosOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalogo_liga_publico_activos_catalogo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogoOut"];
+                };
+            };
+        };
+    };
+    ejemplo_liga_publico_activos_ejemplo_get: {
+        parameters: {
+            query?: {
+                moneda?: "EUR" | "USD";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EjemploOut"];
                 };
             };
             /** @description Validation Error */
