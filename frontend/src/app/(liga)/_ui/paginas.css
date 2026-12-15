@@ -158,3 +158,91 @@
   .lg .pg-indice a[aria-current] { color: var(--accent); font-weight: 600; }
   .lg .pg-indice a span { color: var(--muted); font-variant-numeric: tabular-nums; }
 }
+
+/* Escritorio de documentos públicos (desde 1024 px): rejilla de 1216 px con columna de lectura a la izquierda e índice pegajoso a la derecha. */
+@media (min-width: 1024px) {
+  .lg main.pg-pagina:has(> .pg-doc) { padding-top: 40px; padding-left: 0; padding-right: 0; }
+  .lg main.pg-pagina > .pg.pg-doc {
+    width: 100%; max-width: 1280px; margin: 0 auto;
+    padding-inline: max(48px, env(safe-area-inset-left, 0px)) max(48px, env(safe-area-inset-right, 0px));
+    display: grid; grid-template-columns: minmax(0, 740px) 240px; column-gap: 40px; justify-content: space-between; align-items: start;
+  }
+  .lg .pg-doc > :not(.pg-indice):not(.legal-fecha) { grid-column: 1; }
+  .lg .pg-doc > :first-child { margin-top: 0; }
+  .lg .pg-doc > h1 { grid-column: 1; grid-row: 1; margin: 0; font-size: 42px; line-height: 48px; font-weight: 700; letter-spacing: -.025em; }
+  .lg .pg-doc.pg-legal > .legal-fecha {
+    grid-column: 2; grid-row: 1; align-self: end; justify-self: end; text-align: right;
+    margin: 0 0 6px; font-size: 14px; line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+  .lg .pg-doc > .pg-indice {
+    display: block; grid-column: 2; grid-row: 2 / span 80; position: sticky; top: 88px; align-self: start;
+    margin-top: 28px; padding-left: 20px; border-left: 1px solid var(--line);
+  }
+  .lg .pg-doc-indice .pg-indice-titulo { margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted); }
+  .lg .pg-doc-indice a {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: center;
+    min-height: 44px; padding: 8px 0; font-size: 14px; line-height: 20px; color: var(--ink2);
+  }
+  .lg .pg-doc-indice a:hover { color: var(--ink); }
+  .lg .pg-doc-indice a[aria-current] { color: var(--accent); font-weight: 600; }
+  .lg .pg-doc-indice a span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .lg .pg-doc-indice a[aria-current] span { color: var(--accent); }
+
+  .lg .pg-doc .pg-lead { margin-top: 12px; font-size: 18px; line-height: 28px; color: var(--ink2); }
+  .lg .pg-doc > h2.pg-sec, .lg .pg-doc.pg-legal > h2 {
+    margin: 44px 0 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.015em; scroll-margin-top: 88px;
+  }
+  .lg .pg-doc.pg-legal h3 { margin: 24px 0 0; font-size: 19px; line-height: 26px; font-weight: 600; }
+  .lg .pg-doc .pg-txt, .lg .pg-doc.pg-legal > p, .lg .pg-doc.pg-legal > ul, .lg .pg-doc.pg-legal > ol {
+    margin-top: 14px; font-size: 17px; line-height: 28px; color: var(--ink2);
+  }
+  .lg .pg-doc.pg-legal > ul li + li, .lg .pg-doc.pg-legal > ol li + li { margin-top: 10px; }
+
+  /* Cajas de resumen y listas agrupadas como tarjetas de escritorio sin sombras nuevas. */
+  .lg .pg-doc .cu-grupo { margin-top: 20px; border-radius: 16px; border: 1px solid var(--line); overflow: hidden; }
+  .lg .pg-doc h2.pg-sec + .cu-grupo { margin-top: 16px; }
+  .lg .pg-doc .cu-grupo > li + li::before { left: 24px; right: 24px; }
+  .lg .pg-doc .cu-grupo.numerado > li + li::before { left: 66px; right: 24px; }
+  .lg .pg-doc .cu-celda { min-height: 54px; padding: 14px 24px; font-size: 17px; line-height: 26px; }
+  .lg .pg-doc .cu-celda.texto { padding: 18px 24px; font-size: 17px; line-height: 28px; color: var(--ink2); }
+  .lg .pg-doc .cu-celda.texto b { color: var(--ink); }
+  .lg .pg-doc .cu-celda.alta { min-height: 68px; padding: 16px 24px; }
+  .lg .pg-doc .cu-celda .t b { font-size: 18px; line-height: 24px; font-weight: 600; }
+  .lg .pg-doc .cu-celda .t small { margin-top: 4px; font-size: 15px; line-height: 22px; }
+  .lg .pg-doc a.cu-celda:hover { background: var(--surface2); }
+
+  .lg .pg-doc .pg-paso { grid-template-columns: 28px minmax(0, 1fr); gap: 4px 14px; padding: 20px 24px; }
+  .lg .pg-doc .pg-paso .n, .lg .pg-doc .pg-paso b { font-size: 18px; line-height: 24px; }
+  .lg .pg-doc .pg-paso p { font-size: 17px; line-height: 27px; }
+  .lg .pg-doc .pg-paso small { margin-top: 4px; font-size: 14px; line-height: 20px; }
+
+  .lg .pg-doc.pg-legal .legal-resumen {
+    margin-top: 28px; padding: 22px 24px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
+  }
+  .lg .pg-doc.pg-legal .legal-resumen h2 { margin: 0 0 12px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted); }
+  .lg .pg-doc.pg-legal .legal-resumen li { padding: 12px 0; font-size: 17px; line-height: 26px; }
+  .lg .pg-doc.pg-legal .legal-resumen li:last-child { padding-bottom: 0; }
+  .lg .pg-doc.pg-legal table { margin-top: 16px; font-size: 15px; line-height: 22px; }
+  .lg .pg-doc.pg-legal th, .lg .pg-doc.pg-legal td { padding: 12px 10px; }
+  .lg .pg-doc.pg-legal th { font-size: 14px; font-weight: 600; color: var(--ink); }
+
+  .lg .pg-doc .cu-cab { margin: 32px 0 10px; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .lg .pg-doc .cu-pie { margin: 10px 0 0; font-size: 14px; line-height: 20px; }
+  .lg .pg-doc .pg-firma { margin-top: 32px; font-size: 14px; line-height: 20px; }
+  .lg .pg-doc .pg-pie { margin-top: 36px; font-size: 14px; line-height: 20px; text-align: left; }
+  .lg .pg-doc .cu-boton { width: auto; justify-self: start; min-height: 48px; margin-top: 28px; padding: 0 28px; border-radius: 999px; }
+
+  /* 404 y error en escritorio: proporciones acordes a la escala de escritorio. */
+  .lg .pg-vacio { padding: 16vh 24px 48px; }
+  .lg .pg-vacio svg.ico { width: 56px; height: 56px; }
+  .lg .pg-vacio h1 { margin-top: 20px; font-size: 32px; line-height: 38px; font-weight: 700; letter-spacing: -.02em; }
+  .lg .pg-vacio p { margin-top: 10px; max-width: 44ch; font-size: 17px; line-height: 26px; }
+  .lg .pg-vacio .acciones { margin-top: 28px; max-width: 280px; }
+  .lg .pg-vacio .acciones .cu-boton { border-radius: 999px; }
+}
+@media (min-width: 1280px) {
+  .lg main.pg-pagina > .pg.pg-doc {
+    padding-inline: max(32px, env(safe-area-inset-left, 0px)) max(32px, env(safe-area-inset-right, 0px));
+    grid-template-columns: minmax(0, 740px) 260px; column-gap: 64px;
+  }
+}

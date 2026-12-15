@@ -332,30 +332,49 @@ export function SuscripcionBoletin({ idioma }: { idioma: Idioma }) {
 export function Crucigrama({ criptico, idioma }: { criptico: Exclude<EstadoCriptico, null>; idioma: Idioma }) {
   const t = useTranslations();
   const hoy = criptico.tipo === "hoy" ? criptico : null;
+  // Cada clave va literal para que la comprobación de mensajes por ruta la vea.
+  const ayudasPrevia = [t("cr_def"), t("cr_ind"), t("cr_mat"), t("cr_letra")];
   const bajada = hoy
     ? t("portada_cruci_bajada", { numero: hoy.numero, nivel: t(`hoy_nivel_${hoy.nivel}`) })
     : t("portada_cruci_proximo", { fecha: criptico.tipo === "proximo" ? diaMes(criptico.fecha, idioma) : "" });
 
   return (
     <section className="seccion" id="crucigrama" aria-labelledby="cruci-t">
-      <div className="contenedor columna-texto">
-        <div className="cab-seccion">
-          <span className="ceja">{t("portada_cruci_ceja")}</span>
-          <h2 id="cruci-t">{t("portada_cruci_titulo")}<span className="punto">.</span></h2>
+      <div className="contenedor columna-texto cruci-grid">
+        <div className="cruci-col">
+          <div className="cab-seccion">
+            <span className="ceja">{t("portada_cruci_ceja")}</span>
+            <h2 id="cruci-t">{t("portada_cruci_titulo")}<span className="punto">.</span></h2>
+          </div>
+          <p className="bajada">{bajada}</p>
+          {hoy && (
+            <>
+              <p className="pista">{hoy.pista} <span className="enum">({hoy.longitud})</span></p>
+              <div className="casillas" role="img" style={{ "--n": hoy.longitud } as React.CSSProperties}
+                aria-label={t("portada_cruci_respuesta", { n: hoy.longitud })}>
+                {Array.from({ length: hoy.longitud }, (_, i) => <span key={i} className="casilla" />)}
+              </div>
+            </>
+          )}
+          <div className="acciones">
+            <Link className="btn pri" href={hrefPublico("/criptico", idioma)}>{t("portada_ir_crucigrama")}</Link>
+            <Link className="btn" href={hrefPublico("/criptico/archivo", idioma)}>{t("portada_mas_crucigramas")}</Link>
+          </div>
         </div>
-        <p className="bajada">{bajada}</p>
-        {hoy && (
-          <>
-            <p className="pista">{hoy.pista} <span className="enum">({hoy.longitud})</span></p>
-            <div className="casillas" role="img" style={{ "--n": hoy.longitud } as React.CSSProperties}
-              aria-label={t("portada_cruci_respuesta", { n: hoy.longitud })}>
-              {Array.from({ length: hoy.longitud }, (_, i) => <span key={i} className="casilla" />)}
-            </div>
-          </>
-        )}
-        <div className="acciones">
-          <Link className="btn pri" href={hrefPublico("/criptico", idioma)}>{t("portada_ir_crucigrama")}</Link>
-          <Link className="btn" href={hrefPublico("/criptico/archivo", idioma)}>{t("portada_mas_crucigramas")}</Link>
+
+        <div className="cruci-previa" aria-hidden="true">
+          <div className="cruci-previa-cab">
+            <b>{t("cr_pistas")}</b>
+            <p>{t("cr_paso_dos")}</p>
+          </div>
+          <ul className="cruci-previa-filas">
+            {ayudasPrevia.map((texto) => (
+              <li key={texto} className="cruci-previa-fila">
+                <span>{texto}</span>
+                <span className="cruci-previa-pedir">{t("cr_pedir")}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>

@@ -5,6 +5,7 @@ import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { FECHA_EDITORIAL, URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { Chevron } from "../aprender/_ui/Guias";
+import { IndiceDocumento } from "../_ui/IndiceDocumento";
 import { Contacto } from "../legal/datos";
 import "../liga/ranking.css";
 import "../_ui/grupos.css";
@@ -33,10 +34,11 @@ export default async function PoliticaEditorial() {
   };
   return (
     <main className="scroll lv-pagina pg-pagina">
-      <div className="pg">
+      <div className="pg pg-doc">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
         <h1>{t("editorial_title")}</h1>
         <p className="pg-lead">{t("editorial_lead")}</p>
+        <IndiceDocumento etiqueta={t("doc_toc_titulo")} />
 
         <h2 className="pg-sec">{t("editorial_publicamos_titulo")}</h2>
         <ul className="cu-grupo">

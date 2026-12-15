@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useMontado } from "@/lib/montado";
 import * as api from "@/lib/criptico/api";
+import { fechaDeNumero, resueltoLocal } from "@/lib/criptico/archivo";
 import { normalizar } from "@/lib/criptico/letras";
+import { textoDePista } from "@/lib/criptico/pista";
 import { bienvenidaVista, borrar, cargarPartida, escribir, guardarBienvenida, guardarPartida, nuevaPartida } from "@/lib/criptico/partida";
 import type { Partida } from "@/lib/criptico/partida";
 import { reloj, segundosHastaMedianoche } from "@/lib/criptico/reloj";
@@ -20,7 +23,7 @@ import HojaBienvenida from "./HojaBienvenida";
 import { useHojaAtras } from "./hoja-atras";
 import SolucionGuardada from "./SolucionGuardada";
 import Suscripcion from "./Suscripcion";
-import { traductor } from "./textos";
+import { ruta, traductor } from "./textos";
 
 export const MOVIL_QUERY = "(max-width: 767px), (pointer: coarse)";
 
@@ -157,11 +160,21 @@ export default function Juego({ acertijo: a, textos, ultimoNumero = a.numero, de
     return () => document.removeEventListener("keydown", pulsar);
   }, [bienvenida, cerrarBienvenida, comprobar, editar, retroceso]);
 
+  const recientes = useMemo(() => {
+    if (indice && indice.length > 0) return [...indice].sort((x, y) => y.numero - x.numero).slice(0, 5);
+    return Array.from({ length: Math.min(5, ultimoNumero) }, (_, i) => ultimoNumero - i);
+  }, [indice, ultimoNumero]);
+  const hacia = (numero: number) => (numero === ultimoNumero ? ruta(a.idioma) : `${ruta(a.idioma)}/${numero}`);
+  const fechaCorta = (dia: string) => new Intl.DateTimeFormat(a.idioma, { day: "numeric", month: "short", timeZone: "Europe/Madrid" })
+    .format(new Date(`${dia.slice(0, 10)}T12:00:00Z`));
+
   const terminado = partida.resultado !== "jugando";
   return <main className={`cr-app${terminado ? " cr-terminado" : ""}${teclado && !terminado ? " cr-con-teclado" : ""}`} lang={a.idioma}>
     <div className="cr-scroll" inert={bienvenida}>
-      <Cabecera idioma={a.idioma} t={t} actual="juego" alAyuda={() => setBienvenida(true)} refAyuda={cabAyuda} />
-      <h1 className="cr-sr">{t("cr_titulo")}</h1>
+      <div className="cr-cab-pagina">
+        <h1 className="cr-h1-juego">{t("cr_titulo")}</h1>
+        <Cabecera idioma={a.idioma} t={t} actual="juego" alAyuda={() => setBienvenida(true)} refAyuda={cabAyuda} />
+      </div>
       <div className="cr-cuerpo">
         <div className="cr-principal">
           <Archivo idioma={a.idioma} actual={a.numero} ultimo={ultimoNumero} fecha={a.fecha} indice={indice} t={t} />
@@ -177,14 +190,36 @@ export default function Juego({ acertijo: a, textos, ultimoNumero = a.numero, de
           <p role="status" className="cr-mensaje">{mensaje}</p>
           {terminado && partida.detalle ? <Resultado acertijo={a} partida={partida} detalle={partida.detalle} t={t} /> : <>
             <div className="cr-acciones-esc"><button type="button" className="btn pri" disabled={!listo || ocupado} onClick={() => void comprobar()}>{t("cr_comprobar")}</button><p>{t("cr_fisico")}</p></div>
-            <Ayudas acertijo={a} usadas={partida.ayudas} pedir={tipo => void pedir(tipo)} verSolucion={() => void verSolucion()} ocupado={!listo || ocupado} t={t} />
             {detalle && <SolucionGuardada acertijo={a} detalle={detalle} t={t} />}
           </>}
         </div>
         <aside className="cr-lateral">
+          {terminado ? <div className="cr-solo-esc">
+            <Ayudas acertijo={a} usadas={partida.ayudas} pedir={() => {}} verSolucion={() => {}} ocupado mostrarSolucion={false} t={t} />
+          </div> : <Ayudas acertijo={a} usadas={partida.ayudas} pedir={tipo => void pedir(tipo)} verSolucion={() => void verSolucion()} ocupado={!listo || ocupado} t={t} />}
           <Suscripcion idioma={a.idioma} t={t} />
           {terminado && partida.detalle && <Gancho detalle={partida.detalle} t={t} />}
           <p className="cr-proximo">{t("cr_proximo")} <span className="cr-cuenta">{cuenta}</span></p>
+          {recientes.length > 0 && <section className="cr-bloque cr-recientes" aria-label={t("cr_archivo")}>
+            <div className="cr-encabezado">
+              <h2>{t("cr_archivo")}</h2>
+              <Link className="cr-enlace" href={`${ruta(a.idioma)}/archivo`}>{t("cr_archivo_titulo")}</Link>
+            </div>
+            <ul className="cr-lista-recientes">
+              {recientes.map(item => {
+                const numero = typeof item === "number" ? item : item.numero;
+                const dia = typeof item === "number" ? fechaDeNumero(a.fecha, a.numero, numero) : item.fecha;
+                const hecho = montado && resueltoLocal(a.idioma, numero);
+                return <li key={numero}>
+                  <Link href={hacia(numero)} aria-current={numero === a.numero ? "page" : undefined}>
+                    <span className="cr-rec-num">{t("cr_numero", { n: numero })}</span>
+                    <span className="cr-rec-pista">{typeof item === "number" ? fechaCorta(dia) : textoDePista(item.pista)}</span>
+                    {hecho && <span className="cr-rec-hecho" aria-label={t("cr_hecho")} />}
+                  </Link>
+                </li>;
+              })}
+            </ul>
+          </section>}
         </aside>
       </div>
     </div>

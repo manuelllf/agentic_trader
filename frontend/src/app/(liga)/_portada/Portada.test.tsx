@@ -38,12 +38,14 @@ import esAccount from "@vennett/textos/messages/es/account.json";
 import esBlog from "@vennett/textos/messages/es/blog.json";
 import esBuilder from "@vennett/textos/messages/es/builder.json";
 import esCommon from "@vennett/textos/messages/es/common.json";
+import esCriptico from "@vennett/textos/messages/es/criptico.json";
 import esEstrategias from "@vennett/textos/messages/es/estrategias.json";
 import esLanding from "@vennett/textos/messages/es/landing.json";
 import enAccount from "@vennett/textos/messages/en/account.json";
 import enBlog from "@vennett/textos/messages/en/blog.json";
 import enBuilder from "@vennett/textos/messages/en/builder.json";
 import enCommon from "@vennett/textos/messages/en/common.json";
+import enCriptico from "@vennett/textos/messages/en/criptico.json";
 import enEstrategias from "@vennett/textos/messages/en/estrategias.json";
 import enLanding from "@vennett/textos/messages/en/landing.json";
 import type { EstadoCriptico } from "@/lib/criptico/estado";
@@ -52,8 +54,8 @@ import { Portada } from "./Portada";
 import type { ArticuloPortada } from "./Secciones";
 
 const MENSAJES = {
-  es: { ...esAccount, ...esBlog, ...esBuilder, ...esCommon, ...esEstrategias, ...esLanding },
-  en: { ...enAccount, ...enBlog, ...enBuilder, ...enCommon, ...enEstrategias, ...enLanding },
+  es: { ...esAccount, ...esBlog, ...esBuilder, ...esCommon, ...esCriptico, ...esEstrategias, ...esLanding },
+  en: { ...enAccount, ...enBlog, ...enBuilder, ...enCommon, ...enCriptico, ...enEstrategias, ...enLanding },
 };
 
 const N = 5692;
@@ -335,6 +337,19 @@ describe("Portada", () => {
       `${prefijo}/criptico`,
       `${prefijo}/criptico/archivo`,
     ]);
+    const previa = el.querySelector("#crucigrama .cruci-previa");
+    expect(previa?.getAttribute("aria-hidden")).toBe("true");
+    expect(previa?.querySelectorAll(".cruci-previa-fila")).toHaveLength(4);
+    expect(previa?.querySelectorAll("a, button")).toHaveLength(0);
+  });
+
+  it("en estado proximo el crucigrama omite pista y casillas pero mantiene botones y muestra decorativa", () => {
+    const el = pintarSsr({ criptico: { tipo: "proximo", fecha: "2026-12-16" } });
+    expect(el.querySelector("#crucigrama .pista")).toBeNull();
+    expect(el.querySelectorAll("#crucigrama .casilla")).toHaveLength(0);
+    expect(el.querySelector("#crucigrama .bajada")?.textContent).toContain("16 de diciembre");
+    expect(el.querySelectorAll("#crucigrama .acciones a")).toHaveLength(2);
+    expect(el.querySelectorAll("#crucigrama .cruci-previa-fila")).toHaveLength(4);
   });
 
   it("sin datos de la demo no pinta canvas ni empresas ficticias pero sí hero, estilos y semana ilustrativa", () => {

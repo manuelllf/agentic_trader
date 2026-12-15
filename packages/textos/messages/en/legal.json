@@ -205,5 +205,6 @@
   "legal_delete_erased_title": "What is deleted",
   "legal_delete_erased_text": "When you delete your account, your email, profile, usage limits, trials, consents, strategies, drafts, results and the private leagues you created are deleted immediately.",
   "legal_delete_kept_title": "What is kept",
-  "legal_delete_subscription": "If you have an active paid plan, cancel your subscription before deleting your account."
+  "legal_delete_subscription": "If you have an active paid plan, cancel your subscription before deleting your account.",
+  "doc_toc_titulo": "On this page"
 }

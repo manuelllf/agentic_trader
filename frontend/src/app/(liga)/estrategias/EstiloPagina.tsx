@@ -44,69 +44,87 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
   const otros = ESTILOS.filter((e) => e.clave !== estilo.clave);
   return (
     <div className="bloque-pub">
-    <main className="scroll lv-pagina pg-pagina">
+    <main className="scroll lv-pagina pg-pagina est-pagina est-detalle est-detalle-estilo">
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
         <Migas t={t} actual={t("estr_migas_estilo")} />
-        <h1>{titulo}</h1>
-        <p className="pg-lead">{t(`builder_style_${estilo.clave}_descripcion`)}</p>
+        <div className="est-rejilla">
+          <div className="est-columna">
+            <h1>{titulo}</h1>
+            <p className="pg-lead">{t(`builder_style_${estilo.clave}_descripcion`)}</p>
 
-        <div className="lo-esencial">
-          <p><b>{t("app_crear_se_fija_en")}</b> {t(`builder_style_${estilo.clave}_mira`)}</p>
-          <p><b>{t("app_crear_suele_costar")}</b> {t(`builder_style_${estilo.clave}_cuesta`)}</p>
-        </div>
+            <div className="lo-esencial">
+              <p><b>{t("app_crear_se_fija_en")}</b> {t(`builder_style_${estilo.clave}_mira`)}</p>
+              <p><b>{t("app_crear_suele_costar")}</b> {t(`builder_style_${estilo.clave}_cuesta`)}</p>
+            </div>
 
-        <EjemploResultado clave={estilo.clave} t={t} idioma={idioma} />
+            <EjemploResultado clave={estilo.clave} t={t} idioma={idioma} />
 
-        <Criba estilo={estilo} datos={datosCriba} idioma={idioma} />
+            <Criba estilo={estilo} datos={datosCriba} idioma={idioma} />
+          </div>
 
-        <div className="acciones" style={{ marginTop: 32, display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <Link className="btn pri" href="/#tu-idea">{t("estr_estilo_crear")}</Link>
-          <Link className="btn" href="/liga">{t("estr_sig_clasificacion")}</Link>
-        </div>
-
-        <details className="todo">
-        <summary>{t("estr_estilo_todos")}</summary>
-        <h2 className="pg-sec">{t("estr_estilo_reglas")}</h2>
-        <ul className="cu-grupo">
-          {estilo.reglas.map((r) => (
-            <li key={r.clave}>
-              <div className="cu-celda">
-                <span>{t(`estr_regla_titulo_${r.clave}`)}</span>
-                <span className="valor">{valorRegla(r, t, idioma)}</span>
+          <aside className="est-lado">
+            <div className="est-ficha-clave">
+              <h2>{t("estr_estilo_cartera")}</h2>
+              <dl>
+                <div><dt>{t("estr_estilo_empresas")}</dt><dd>{estilo.n_empresas}</dd></div>
+                <div><dt>{t("estr_estilo_reparto")}</dt><dd>{estilo.reparto === "igual" ? t("estr_estilo_reparto_igual") : estilo.reparto}</dd></div>
+                <div><dt>{t("estr_estilo_tope")}</dt><dd>{estilo.max_por_sector > 0 ? estilo.max_por_sector : t("estr_estilo_sin_tope")}</dd></div>
+              </dl>
+            </div>
+            <div className="est-cta-caja">
+              <span className="ceja est-solo-desk">{t("estr_sig_ceja")}</span>
+              <h2 className="est-solo-desk">{t("estr_sig_titulo")}</h2>
+              <div className="acciones est-acciones-estilo">
+                <Link className="btn pri" href="/#tu-idea">{t("estr_estilo_crear")}</Link>
+                <Link className="btn" href="/liga">{t("estr_sig_clasificacion")}</Link>
               </div>
-            </li>
-          ))}
-        </ul>
+            </div>
+          </aside>
 
-        <h2 className="pg-sec">{t("estr_estilo_pesos")}</h2>
-        <ul className="cu-grupo">
-          {CLAVES_PESO.map((clave) => {
-            const valor = estilo.pesos[clave] ?? 0;
-            return (
-              <li key={clave}>
-                <div className="est-peso">
-                  <div className="est-peso-fila">
-                    <span>{t(`estr_peso_${clave}`)}</span>
-                    <b>{t("estr_estilo_valor_peso", { valor, maximo: PESO_MAXIMO })}</b>
-                  </div>
-                  <div className="est-peso-pista" aria-hidden="true">
-                    <i style={{ width: `${(valor / PESO_MAXIMO) * 100}%` }} />
-                  </div>
+          <details className="todo">
+          <summary>{t("estr_estilo_todos")}</summary>
+          <h2 className="pg-sec">{t("estr_estilo_reglas")}</h2>
+          <ul className="cu-grupo">
+            {estilo.reglas.map((r) => (
+              <li key={r.clave}>
+                <div className="cu-celda">
+                  <span>{t(`estr_regla_titulo_${r.clave}`)}</span>
+                  <span className="valor">{valorRegla(r, t, idioma)}</span>
                 </div>
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
 
-        <h2 className="pg-sec">{t("estr_estilo_cartera")}</h2>
-        <ul className="cu-grupo">
-          <li><div className="cu-celda"><span>{t("estr_estilo_empresas")}</span><span className="valor">{estilo.n_empresas}</span></div></li>
-          <li><div className="cu-celda"><span>{t("estr_estilo_reparto")}</span><span className="valor">{estilo.reparto === "igual" ? t("estr_estilo_reparto_igual") : estilo.reparto}</span></div></li>
-          <li><div className="cu-celda"><span>{t("estr_estilo_tope")}</span><span className="valor">{estilo.max_por_sector > 0 ? estilo.max_por_sector : t("estr_estilo_sin_tope")}</span></div></li>
-        </ul>
+          <h2 className="pg-sec">{t("estr_estilo_pesos")}</h2>
+          <ul className="cu-grupo">
+            {CLAVES_PESO.map((clave) => {
+              const valor = estilo.pesos[clave] ?? 0;
+              return (
+                <li key={clave}>
+                  <div className="est-peso">
+                    <div className="est-peso-fila">
+                      <span>{t(`estr_peso_${clave}`)}</span>
+                      <b>{t("estr_estilo_valor_peso", { valor, maximo: PESO_MAXIMO })}</b>
+                    </div>
+                    <div className="est-peso-pista" aria-hidden="true">
+                      <i style={{ width: `${(valor / PESO_MAXIMO) * 100}%` }} />
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
 
-        </details>
+          <h2 className="pg-sec">{t("estr_estilo_cartera")}</h2>
+          <ul className="cu-grupo">
+            <li><div className="cu-celda"><span>{t("estr_estilo_empresas")}</span><span className="valor">{estilo.n_empresas}</span></div></li>
+            <li><div className="cu-celda"><span>{t("estr_estilo_reparto")}</span><span className="valor">{estilo.reparto === "igual" ? t("estr_estilo_reparto_igual") : estilo.reparto}</span></div></li>
+            <li><div className="cu-celda"><span>{t("estr_estilo_tope")}</span><span className="valor">{estilo.max_por_sector > 0 ? estilo.max_por_sector : t("estr_estilo_sin_tope")}</span></div></li>
+          </ul>
+
+          </details>
+        </div>
 
         <h2 className="pg-sec">{t("estr_estilo_otros")}</h2>
         <div className="grid-tarjetas t3">

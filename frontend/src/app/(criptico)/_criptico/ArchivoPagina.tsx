@@ -74,7 +74,11 @@ export default function ArchivoPagina({ idioma, textos, indice }: { idioma: Idio
     return <li key={entrada.numero}>
       <Link href={hacia(entrada.numero)}>
         <span className="cr-fa-texto">
-          <small>{t("cr_numero", { n: entrada.numero })} · {fecha(idioma, entrada.fecha, { weekday: "long", day: "numeric", month: "short" })}</small>
+          <small>
+            <span className="cr-fa-num">{t("cr_numero", { n: entrada.numero })}</span>
+            <span className="cr-fa-sep" aria-hidden="true"> · </span>
+            <span className="cr-fa-fecha">{fecha(idioma, entrada.fecha, { weekday: "long", day: "numeric", month: "short" })}</span>
+          </small>
           <b>{textoDePista(entrada.pista)} ({entrada.longitud})</b>
         </span>
         <span className="cr-fa-lado"><span>{t(`cr_${entrada.nivel}`)}</span><em className={estados?.[entrada.numero] ? "hecho" : undefined}>{etiqueta(entrada.numero)}</em></span>
@@ -90,15 +94,17 @@ export default function ArchivoPagina({ idioma, textos, indice }: { idioma: Idio
     .format(new Date(Date.UTC(2024, 0, 1 + i)))); // 1 de enero de 2024 fue lunes.
   const primera = lista.reduce<string | null>((m, e) => (m === null || e.fecha < m ? e.fecha : m), null);
 
-  return <main className="cr-app" lang={idioma}>
+  return <main className="cr-app cr-archivo-app" lang={idioma}>
     <div className="cr-scroll" inert={ayuda}>
-      <Cabecera idioma={idioma} t={t} actual="archivo" alAyuda={() => setAyuda(true)} refAyuda={cabAyuda} />
+      <div className="cr-cab-pagina cr-cab-archivo">
+        <Cabecera idioma={idioma} t={t} actual="archivo" alAyuda={() => setAyuda(true)} refAyuda={cabAyuda} />
+        <div className="cr-titulo-pagina">
+          <h1 className="cr-h1">{t("cr_archivo_h1")}</h1>
+          {primera && <p className="cr-meta">{t("cr_archivo_meta", { n: lista.length, fecha: fecha(idioma, primera, { day: "numeric", month: "long", year: "numeric" }) })}</p>}
+        </div>
+      </div>
       <div className="cr-cuerpo">
         <div className="cr-principal">
-          <div className="cr-titulo-pagina">
-            <h1 className="cr-h1">{t("cr_archivo_h1")}</h1>
-            {primera && <p className="cr-meta">{t("cr_archivo_meta", { n: lista.length, fecha: fecha(idioma, primera, { day: "numeric", month: "long", year: "numeric" }) })}</p>}
-          </div>
           {indice === null ? <>
             <p role="status" className="cr-nota">{t("cr_error")}</p>
             <button type="button" className="btn pri cr-reintento" onClick={() => router.refresh()}>{t("cr_reintentar")}</button>

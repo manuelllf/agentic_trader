@@ -5,6 +5,7 @@ import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { AUTOR_PUBLICO, PERFILES_PUBLICOS, URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { Chevron } from "../aprender/_ui/Guias";
+import { IndiceDocumento } from "../_ui/IndiceDocumento";
 import { Contacto, TITULAR } from "../legal/datos";
 import "../liga/ranking.css";
 import "../_ui/grupos.css";
@@ -31,10 +32,11 @@ export default async function QuienesSomos() {
   };
   return (
     <main className="scroll lv-pagina pg-pagina">
-      <div className="pg">
+      <div className="pg pg-doc">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
         <h1>{t("about_title")}</h1>
         <p className="pg-lead">{t("about_lead")}</p>
+        <IndiceDocumento etiqueta={t("doc_toc_titulo")} />
 
         <h2 className="pg-sec">{t("about_quien_titulo")}</h2>
         <ul className="cu-grupo">

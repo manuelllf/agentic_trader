@@ -1,0 +1,226 @@
+/* Índice de Aprender en escritorio: rejilla de 1216 px alineada con la cabecera y el pie. */
+.lg .pg-aprender .ap-extras,
+.lg .pg-aprender .ap-extra { display: contents; }
+
+@media (min-width: 1024px) {
+  .lg main.pg-pagina.pg-aprender { padding-left: 0; padding-right: 0; }
+  .lg main.pg-pagina.pg-aprender > .pg {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px max(48px, env(safe-area-inset-right, 0px)) 56px max(48px, env(safe-area-inset-left, 0px));
+  }
+  .lg .pg-aprender .pg > :first-child { margin-top: 0; }
+  .lg .pg-aprender .pg h1 {
+    margin: 0;
+    font-size: 42px;
+    line-height: 48px;
+    font-weight: 700;
+    letter-spacing: -.02em;
+    text-align: left;
+  }
+  .lg .pg-aprender .pg-lead {
+    max-width: 720px;
+    margin-top: 12px;
+    font-size: 17px;
+    line-height: 27px;
+  }
+  .lg .pg-aprender .cu-cab {
+    margin: 40px 0 16px;
+    font-size: 24px;
+    line-height: 30px;
+    font-weight: 700;
+    letter-spacing: -.015em;
+    color: var(--ink);
+  }
+
+  /* Primeros pasos (con sesión): cuatro tarjetas en fila. */
+  .lg .pg-aprender ul.cu-grupo.reqs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    background: transparent;
+    border-radius: 0;
+  }
+  .lg .pg-aprender ul.cu-grupo.reqs > li { display: flex; }
+  .lg .pg-aprender ul.cu-grupo.reqs > li + li::before { display: none; }
+  .lg .pg-aprender ul.cu-grupo.reqs > li > .cu-celda.req {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 20px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .lg .pg-aprender ul.cu-grupo.reqs .t b { font-size: 18px; line-height: 24px; font-weight: 600; }
+  .lg .pg-aprender ul.cu-grupo.reqs .t small { margin-top: 4px; font-size: 15px; line-height: 22px; color: var(--ink2); }
+  .lg .pg-aprender ul.cu-grupo.reqs .pg-mini { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; }
+
+  /* Guías del primer mes: fila ordenada de 4 tarjetas numeradas. */
+  .lg .pg-aprender ul.ap-guias {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    background: transparent;
+    border-radius: 0;
+  }
+  .lg .pg-aprender ul.ap-guias > li { display: flex; }
+  .lg .pg-aprender ul.ap-guias > li + li::before { display: none; }
+  .lg .pg-aprender ul.ap-guias > li > .cu-celda.con-n {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr auto;
+    align-items: start;
+    gap: 12px 8px;
+    width: 100%;
+    height: 100%;
+    min-height: 44px;
+    padding: 22px 24px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    transition: border-color .18s ease, background-color .18s ease;
+  }
+  .lg .pg-aprender ul.ap-guias .n {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 700;
+  }
+  .lg .pg-aprender ul.ap-guias .t { grid-column: 1 / -1; grid-row: 2; }
+  .lg .pg-aprender ul.ap-guias .t b { font-size: 18px; line-height: 24px; font-weight: 600; color: var(--ink); }
+  .lg .pg-aprender ul.ap-guias .t small { margin-top: 6px; font-size: 15px; line-height: 22px; color: var(--ink2); }
+  .lg .pg-aprender ul.ap-guias .valor { grid-column: 1; grid-row: 3; align-self: center; font-size: 14px; line-height: 20px; color: var(--muted); }
+  .lg .pg-aprender ul.ap-guias .chev { grid-column: 2; grid-row: 3; align-self: center; justify-self: end; }
+
+  /* Más guías: rejilla de 3 columnas de tarjetas. */
+  .lg .pg-aprender ul.ap-mas-guias {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    background: transparent;
+    border-radius: 0;
+  }
+  .lg .pg-aprender ul.ap-mas-guias > li { display: flex; }
+  .lg .pg-aprender ul.ap-mas-guias > li + li::before { display: none; }
+  .lg .pg-aprender ul.ap-mas-guias > li > .cu-celda.alta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 1fr auto;
+    align-items: start;
+    gap: 14px 8px;
+    width: 100%;
+    height: 100%;
+    min-height: 44px;
+    padding: 22px 24px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    transition: border-color .18s ease, background-color .18s ease;
+  }
+  .lg .pg-aprender ul.ap-mas-guias .t { grid-column: 1 / -1; grid-row: 1; }
+  .lg .pg-aprender ul.ap-mas-guias .t b { font-size: 18px; line-height: 24px; font-weight: 600; color: var(--ink); }
+  .lg .pg-aprender ul.ap-mas-guias .t small { margin-top: 6px; font-size: 15px; line-height: 22px; color: var(--ink2); }
+  .lg .pg-aprender ul.ap-mas-guias .valor { grid-column: 1; grid-row: 2; align-self: center; font-size: 14px; line-height: 20px; color: var(--muted); }
+  .lg .pg-aprender ul.ap-mas-guias .chev { grid-column: 2; grid-row: 2; align-self: center; justify-self: end; }
+
+  /* Estados de ratón y foco en todas las tarjetas enlazadas. */
+  .lg .pg-aprender ul.ap-guias a.cu-celda:hover,
+  .lg .pg-aprender ul.ap-mas-guias a.cu-celda:hover,
+  .lg .pg-aprender .ap-extra a.cu-celda:hover { border-color: var(--accent); }
+  .lg .pg-aprender ul.ap-guias a.cu-celda:hover .t b,
+  .lg .pg-aprender ul.ap-mas-guias a.cu-celda:hover .t b,
+  .lg .pg-aprender .ap-extra a.cu-celda:hover .t b { color: var(--accent); }
+  .lg .pg-aprender ul.ap-guias a.cu-celda:focus-visible,
+  .lg .pg-aprender ul.ap-mas-guias a.cu-celda:focus-visible,
+  .lg .pg-aprender .ap-extra a.cu-celda:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
+
+  /* Enlaces de cierre a estrategias, estilos y calculadoras en 3 columnas. */
+  .lg .pg-aprender .ap-extras {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 40px;
+    align-items: stretch;
+  }
+  .lg .pg-aprender .ap-extra { display: flex; flex-direction: column; }
+  .lg .pg-aprender .ap-extra .cu-cab {
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--muted);
+  }
+  .lg .pg-aprender .ap-extra .cu-grupo {
+    flex: 1;
+    display: flex;
+    background: transparent;
+    border-radius: 0;
+  }
+  .lg .pg-aprender .ap-extra .cu-grupo > li { flex: 1; display: flex; }
+  .lg .pg-aprender .ap-extra a.cu-celda.alta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: 100%;
+    min-height: 44px;
+    padding: 20px 24px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    transition: border-color .18s ease, background-color .18s ease;
+  }
+  .lg .pg-aprender .ap-extra .cu-celda > span:empty { display: none; }
+  .lg .pg-aprender .ap-extra .t b { font-size: 18px; line-height: 24px; font-weight: 600; color: var(--ink); }
+  .lg .pg-aprender .ap-extra .t small { margin-top: 4px; font-size: 15px; line-height: 22px; color: var(--ink2); }
+
+  /* Próximo corte y nota legal: ancho del contenedor y mínimo 14 px. */
+  .lg .pg-aprender ul.ap-proximo {
+    margin-top: 24px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .lg .pg-aprender ul.ap-proximo .cu-celda.alta {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 18px 24px;
+    border-radius: 16px;
+  }
+  .lg .pg-aprender ul.ap-proximo .t b { font-size: 18px; line-height: 24px; font-weight: 600; }
+  .lg .pg-aprender ul.ap-proximo .t small { margin-top: 2px; font-size: 15px; line-height: 22px; color: var(--ink2); }
+  .lg .pg-aprender ul.ap-proximo .valor.fuerte { font-size: 20px; line-height: 26px; }
+  .lg .pg-aprender .pg-pie {
+    margin-top: 28px;
+    font-size: 14px;
+    line-height: 20px;
+    text-align: left;
+  }
+}
+
+@media (min-width: 1280px) {
+  .lg main.pg-pagina.pg-aprender > .pg {
+    padding-inline: max(32px, env(safe-area-inset-left, 0px)) max(32px, env(safe-area-inset-right, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg .pg-aprender ul.ap-guias > li > .cu-celda.con-n,
+  .lg .pg-aprender ul.ap-mas-guias > li > .cu-celda.alta,
+  .lg .pg-aprender .ap-extra a.cu-celda.alta { transition: none; }
+}

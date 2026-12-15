@@ -394,6 +394,7 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .criba-num span { color: 
 .lg :is(.portada, .bloque-pub) .casilla {
   aspect-ratio: 1; border: 1.5px solid var(--line2); border-radius: 12px; background: var(--surface);
 }
+.lg :is(.portada, .bloque-pub) .cruci-previa { display: none; }
 
 /* Breakpoints progresivos */
 @media (min-width: 421px) {
@@ -463,6 +464,59 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .criba-num span { color: 
   .lg :is(.portada, .bloque-pub) #semana .bajada { grid-column: 1; grid-row: 2; }
   .lg :is(.portada, .bloque-pub) #semana .filas-dato { grid-column: 2; grid-row: 1; margin-top: 0; }
   .lg :is(.portada, .bloque-pub) #semana .nota { grid-column: 2; grid-row: 2; }
+}
+
+@media (min-width: 1024px) {
+  .lg :is(.portada, .bloque-pub) #crucigrama { padding-bottom: 48px; }
+  .lg :is(.portada, .bloque-pub) #crucigrama .cruci-grid {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 48px; align-items: center;
+  }
+  .lg :is(.portada, .bloque-pub) #crucigrama .cruci-grid > * { max-width: none; }
+  .lg :is(.portada, .bloque-pub) #crucigrama .cab-seccion { margin-bottom: 16px; }
+  .lg :is(.portada, .bloque-pub) #crucigrama .cab-seccion .ceja { font-size: 14px; }
+  .lg :is(.portada, .bloque-pub) #crucigrama .bajada { margin-top: 0; }
+  .lg :is(.portada, .bloque-pub) #crucigrama .pista {
+    font-size: 30px; line-height: 38px; margin-top: 24px; max-width: 24ch;
+  }
+  .lg :is(.portada, .bloque-pub) #crucigrama .casillas {
+    grid-template-columns: repeat(var(--n), minmax(0, 64px));
+    gap: 10px; margin-top: 24px;
+  }
+  .lg :is(.portada, .bloque-pub) #crucigrama .casilla { border-radius: 14px; }
+  .lg :is(.portada, .bloque-pub) #crucigrama .acciones { margin: 32px 0 0; }
+
+  /* Tarjeta estática de ayudas en el mismo estilo que las referencias de la casa. */
+  .lg :is(.portada, .bloque-pub) .cruci-previa {
+    display: grid; gap: 0;
+    border: 1px solid var(--line); border-radius: 24px;
+    background: var(--surface); box-shadow: var(--p-sombra); overflow: hidden;
+  }
+  .lg :is(.portada, .bloque-pub) .cruci-previa-cab {
+    display: grid; gap: 6px; padding: 20px 24px;
+  }
+  .lg :is(.portada, .bloque-pub) .cruci-previa-cab b {
+    font-size: 18px; line-height: 24px; font-weight: 600; color: var(--ink);
+  }
+  .lg :is(.portada, .bloque-pub) .cruci-previa-cab p {
+    font-size: 15px; line-height: 22px; color: var(--muted);
+  }
+  .lg :is(.portada, .bloque-pub) .cruci-previa-filas {
+    list-style: none; margin: 0; padding: 0;
+  }
+  .lg :is(.portada, .bloque-pub) .cruci-previa-fila {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 18px 24px; border-top: 1px solid var(--line);
+    font-size: 17px; line-height: 24px; font-weight: 600; color: var(--ink);
+  }
+  .lg :is(.portada, .bloque-pub) .cruci-previa-pedir {
+    font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted);
+    padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line);
+  }
+}
+
+@media (min-width: 1280px) {
+  .lg :is(.portada, .bloque-pub) #crucigrama .cruci-grid { gap: 64px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

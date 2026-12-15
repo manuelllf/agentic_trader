@@ -10,8 +10,11 @@ export default function Suscripcion({ idioma, t }: { idioma: Idioma; t: Traducir
   const [enviado, setEnviado] = useState(false);
   const [error, setError] = useState("");
   const bloqueo = useRef(false);
-  return <section id="suscripcion" className="cr-bloque cr-suscripcion"><h2>{t("cr_suscripcion")}</h2>
-    <p className="cr-sr">{t("cr_suscripcion_texto")}</p>
+  return <section id="suscripcion" className="cr-bloque cr-suscripcion">
+    <div className="cr-suscripcion-cab">
+      <h2>{t("cr_suscripcion")}</h2>
+      <p className="cr-sr cr-suscripcion-desc">{t("cr_suscripcion_texto")}</p>
+    </div>
     {enviado ? <p role="status">{t("cr_suscrito")}</p> : <form noValidate onSubmit={async e => {
       e.preventDefault(); if (bloqueo.current) return;
       const correo = email.trim();

@@ -49,6 +49,7 @@ export const MESSAGE_SCOPES = {
     domains: ["landing", "blog"],
     keys: {
       builder: ["builder_regla_minimo", "builder_regla_maximo", "builder_regla_rango", "builder_yes"],
+      criptico: ["cr_pistas", "cr_paso_dos", "cr_def", "cr_ind", "cr_mat", "cr_letra", "cr_pedir"],
     },
     patterns: {
       estrategias: [/^estr_regla_titulo_/, /^estr_peso_/],

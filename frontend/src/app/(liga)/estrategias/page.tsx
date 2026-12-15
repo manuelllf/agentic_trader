@@ -41,22 +41,22 @@ export default async function Estrategias() {
     },
   ];
   return (
-    <main className="scroll lv-pagina pg-pagina">
+    <main className="scroll lv-pagina pg-pagina est-pagina est-indice">
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
         <h1>{t("estr_hub_h1")}</h1>
         <p className="pg-lead">{t("estr_hub_lead")}</p>
 
         <h2 className="pg-sec">{t("estr_hub_grupo_casa")}</h2>
-        <ul className="cu-grupo">
+        <ul className="cu-grupo est-casas">
           {ESTRATEGIAS_CASA.map(e => (
             <li key={e.slug}>
               <Link className="cu-celda alta" href={`/estrategias/${e.slug}`}>
-                <span className="t" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <span className="t est-casa-cuerpo">
                   <Escudo valor={escudoCasa(e.clave)} casa={e.clave} etiqueta={t("portada_escudo_casa", { nombre: CASA[e.clave].nombre })} tamano={34} />
                   <span><b>{CASA[e.clave].nombre}</b><small>{t(`estr_hub_${e.clave}`)}</small></span>
                 </span>
-                <span />
+                <span className="est-ver-reglas">{t("estr_estilo_ver_reglas")}</span>
                 <Chevron />
               </Link>
             </li>
@@ -64,12 +64,12 @@ export default async function Estrategias() {
         </ul>
 
         <h2 className="pg-sec">{t("estr_hub_grupo_estilos")}</h2>
-        <ul className="cu-grupo">
+        <ul className="cu-grupo est-estilos">
           {ESTILOS.map(e => (
             <li key={e.clave}>
               <Link className="cu-celda alta" href={`/estrategias/${slugDeEstilo(e.clave)}`}>
                 <span className="t"><b>{t(`builder_style_${e.clave}_titulo`)}</b><small>{t(`builder_style_${e.clave}_descripcion`)}</small></span>
-                <span />
+                <span className="est-ver-reglas">{t("estr_estilo_ver_reglas")}</span>
                 <Chevron />
               </Link>
             </li>
@@ -77,7 +77,7 @@ export default async function Estrategias() {
         </ul>
 
         <p className="cu-cab">{t("estr_otras_guias")}</p>
-        <ul className="cu-grupo">
+        <ul className="cu-grupo est-guias">
           {GUIAS_GENERALES.map(g => (
             <li key={g.slug}>
               <Link className="cu-celda" href={`/aprender/${g.slug}`}><span>{t(`learn_${g.clave}_t`)}</span><span /><Chevron /></Link>

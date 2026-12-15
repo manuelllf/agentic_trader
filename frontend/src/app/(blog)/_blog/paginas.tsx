@@ -86,7 +86,7 @@ export async function Listado({ idioma }: { idioma: Locale }) {
   const [destacado, ...resto] = articulos ?? [];
   const datos = { "@context": "https://schema.org", "@type": "Blog", name: textos.title, url: `${URL_PUBLICA}${rutaBlog(idioma)}`,
     inLanguage: idioma, publisher: { "@type": "Organization", name: "Vennett", url: URL_PUBLICA } };
-  return <main lang={idioma}>
+  return <main lang={idioma} className="blog-listado">
     <script type="application/ld+json">{escaparJsonLd(datos)}</script>
     <h1 className="blog-titulo-grande">{textos.title}</h1>
     <Formulario idioma={idioma} titulo="blog_newsletter_title" />

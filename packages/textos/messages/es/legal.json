@@ -205,5 +205,6 @@
   "legal_delete_erased_title": "Qué se borra",
   "legal_delete_erased_text": "Al borrar la cuenta se eliminan al momento tu correo, perfil, límites de uso, pruebas, consentimientos, estrategias, borradores, resultados y las ligas privadas que hayas creado.",
   "legal_delete_kept_title": "Qué se conserva",
-  "legal_delete_subscription": "Si tienes un plan de pago activo, cancela la suscripción antes de borrar la cuenta."
+  "legal_delete_subscription": "Si tienes un plan de pago activo, cancela la suscripción antes de borrar la cuenta.",
+  "doc_toc_titulo": "En esta página"
 }

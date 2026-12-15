@@ -6,6 +6,7 @@ import { normalizeLocale } from "@/i18n/locale";
 import { Chevron } from "../cuenta/marco";
 import { JsonLd } from "@/lib/jsonLd";
 import { URL_PUBLICA } from "@/lib/sitio";
+import { IndiceDocumento } from "../_ui/IndiceDocumento";
 import "../liga/ranking.css";
 import "../_ui/grupos.css";
 import "../_ui/paginas.css";
@@ -43,9 +44,10 @@ export async function PlantillaLegal({
   return (
     <main className="scroll lv-pagina pg-pagina">
       <JsonLd datos={datos} />
-      <div className="pg pg-legal">
+      <div className="pg pg-legal pg-doc">
         <h1>{titulo}</h1>
         <p className="legal-fecha">{t("legal_last_updated", { date: fechaLegal(locale), version: VERSION_LEGAL })}</p>
+        <IndiceDocumento etiqueta={t("doc_toc_titulo")} />
         {resumen && (
           <section className="legal-resumen" aria-label={t("legal_summary_aria")}>
             <h2>{t("legal_summary_heading")}</h2>

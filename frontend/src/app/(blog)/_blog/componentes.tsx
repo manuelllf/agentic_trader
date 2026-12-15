@@ -23,10 +23,20 @@ export function Fecha({ articulo, idioma, textos, corta = false }: { articulo: A
 }
 
 export function Destacado({ articulo, idioma, textos }: { articulo: ArticuloResumen; idioma: Locale; textos: Textos }) {
+  const minutos = String(Math.max(1, Math.round(articulo.palabras / 200)));
   return <Link className="blog-destacado" href={rutaBlog(idioma, articulo.slug)}>
-    <h2 className="blog-titulo">{articulo.titulo}</h2>
-    <p className="blog-resumen">{articulo.resumen}</p>
-    <Fecha articulo={articulo} idioma={idioma} textos={textos} corta />
+    <div className="blog-destacado-cuerpo">
+      <h2 className="blog-titulo">{articulo.titulo}</h2>
+      <p className="blog-resumen">{articulo.resumen}</p>
+      <span className="blog-destacado-meta">
+        <Fecha articulo={articulo} idioma={idioma} textos={textos} corta />
+        <span className="blog-lectura"> · {textos.minutes.replace("{count}", minutos)}</span>
+      </span>
+    </div>
+    <span className="blog-destacado-media" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element -- imagen servida por la ruta /imagen del propio artículo */}
+      <img src={`${rutaBlog(idioma, articulo.slug)}/imagen`} alt="" width={1200} height={630} decoding="async" />
+    </span>
   </Link>;
 }
 

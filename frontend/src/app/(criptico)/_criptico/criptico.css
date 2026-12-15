@@ -222,6 +222,222 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
 .criptico-publico .btn { font-size: 17px; line-height: 22px; font-weight: 600; }
 .criptico-publico .cr-ayudas button { font-size: 17px; line-height: 22px; }
 .criptico-publico .cr-encabezado h2 { font-size: 20px; line-height: 25px; font-weight: 600; }
+.criptico-publico .cr-cab-pagina { display: flex; flex-direction: column; gap: 18px; }
+.criptico-publico .cr-h1-juego { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.criptico-publico .cr-suscripcion-cab { display: flex; flex-direction: column; gap: 6px; }
+.criptico-publico .cr-solo-esc, .criptico-publico .cr-recientes { display: none; }
+
+/* Escritorio (desde 1024 px): contenedor alineado a la cabecera y pie publicos, dos columnas en juego y tabla en archivo. */
+@media (min-width: 1024px) {
+  .criptico-publico .cr-app, .criptico-publico .cr-estado { max-width: 1280px; width: 100%; margin: 0 auto; }
+  .criptico-publico .cr-scroll, .criptico-publico .cr-estado {
+    padding: 32px max(48px, env(safe-area-inset-right, 0px)) 56px max(48px, env(safe-area-inset-left, 0px));
+    gap: 28px;
+  }
+  .criptico-publico .cr-terminado .cr-scroll, .criptico-publico .cr-con-teclado .cr-scroll { padding-bottom: 56px; }
+  .criptico-publico .cr-pie-teclado { display: none; }
+  .lg.criptico-publico:has(.cr-con-teclado) .pp { padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
+
+  .criptico-publico p { font-size: 17px; line-height: 27px; }
+  .criptico-publico .cr-nota, .criptico-publico .cr-media, .criptico-publico .cr-bloque .cr-titulo-seccion { font-size: 14px; line-height: 20px; }
+  .criptico-publico .cr-m-letra { font-size: 14px; }
+
+  .criptico-publico .cr-cab-pagina { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; }
+  .criptico-publico .cr-cab-pagina.cr-cab-archivo { flex-direction: row-reverse; align-items: flex-start; }
+  .criptico-publico .cr-h1-juego {
+    position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal;
+    margin: 0; font-family: var(--font-display), sans-serif; font-size: 40px; line-height: 48px; font-weight: 700;
+    letter-spacing: -.02em; color: var(--ink);
+  }
+  .criptico-publico .cr-h1, .criptico-publico .cr-estado h1 { font-size: 40px; line-height: 48px; font-weight: 700; letter-spacing: -.02em; }
+  .criptico-publico .cr-cab { flex: none; min-height: 44px; }
+  .criptico-publico .cr-cab nav { gap: 10px; }
+  .criptico-publico .cr-icono { width: 44px; height: 44px; font-size: 17px; border: 1px solid var(--line); }
+  .criptico-publico .cr-icono:hover, .criptico-publico .cr-icono[aria-current] { border-color: var(--accent); }
+
+  .criptico-publico .cr-cuerpo { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 36px; align-items: start; }
+  .criptico-publico .cr-principal { gap: 24px; }
+  .criptico-publico .cr-lateral { position: sticky; top: 96px; align-self: start; gap: 20px; }
+  .criptico-publico .cr-solo-esc { display: block; }
+
+  .criptico-publico .cr-dias { gap: 10px; }
+  .criptico-publico .cr-dia { min-height: 68px; padding: 10px 8px; border-radius: 14px; border: 1px solid var(--line); gap: 2px; }
+  .criptico-publico .cr-dia:hover, .criptico-publico .cr-dia[aria-current] { border-color: var(--accent); }
+  .criptico-publico .cr-dia span { font-size: 14px; line-height: 18px; }
+  .criptico-publico .cr-dia b { font-size: 20px; line-height: 24px; }
+
+  .criptico-publico .cr-meta { font-size: 16px; line-height: 22px; font-weight: 600; }
+  .criptico-publico .cr-nivel { font-size: 14px; line-height: 20px; padding: 4px 12px; }
+  .criptico-publico .cr-pista { font-size: 28px; line-height: 38px; letter-spacing: -.015em; }
+  .criptico-publico .cr-pista span { line-height: inherit; }
+  .criptico-publico .cr-enum { font-size: .72em; }
+
+  .criptico-publico .cr-casillas { gap: 10px; }
+  .criptico-publico .cr-casilla {
+    width: min(68px, calc((100% - (var(--casillas, 6) - 1) * 10px) / var(--casillas, 6)));
+    height: auto; aspect-ratio: 1 / 1; border: 1px solid var(--line2); border-radius: 14px; font-size: 28px;
+  }
+  .criptico-publico .cr-casilla.activa { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .criptico-publico .cr-casilla.fija, .criptico-publico .cr-casilla.bien { border-color: transparent; }
+
+  .criptico-publico .cr-acciones-esc { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .criptico-publico .cr-acciones-esc .btn { min-width: 190px; min-height: 50px; padding: 0 24px; border-radius: 14px; }
+  .criptico-publico .cr-acciones-esc p { font-size: 14px; line-height: 20px; color: var(--muted); }
+
+  .criptico-publico .cr-resultado {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px;
+  }
+  .criptico-publico .cr-resultado p { font-size: 22px; line-height: 28px; font-weight: 700; }
+  .criptico-publico .cr-resultado small { margin-top: 4px; font-size: 15px; line-height: 22px; }
+  .criptico-publico .cr-principal > .cr-bloque {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; gap: 12px;
+  }
+  .criptico-publico .cr-principal > .cr-bloque h2 { font-size: 20px; line-height: 26px; font-weight: 600; }
+  .criptico-publico .cr-desmontada { font-size: 22px; line-height: 32px; }
+  .criptico-publico .cr-dato { font-size: 16px; line-height: 26px; padding: 4px 0 4px 14px; }
+  .criptico-publico .cr-principal > .cr-bloque .btn.wide {
+    width: auto; min-width: 220px; min-height: 50px; padding: 0 24px; align-self: flex-start;
+    border-radius: 14px; background: var(--btn); color: var(--btn-ink);
+  }
+  .criptico-publico .cr-solucion { border-top: 0; padding-top: 0; }
+  .criptico-publico .cr-solucion > summary { min-height: 44px; }
+  .criptico-publico .cr-solucion > summary small { font-size: 14px; line-height: 20px; }
+
+  .criptico-publico .cr-lateral .cr-bloque-ayudas,
+  .criptico-publico .cr-lateral .cr-suscripcion,
+  .criptico-publico .cr-lateral .cr-gancho,
+  .criptico-publico .cr-lateral .cr-recientes {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; gap: 14px;
+  }
+  .criptico-publico .cr-lateral .cr-bloque-ayudas h2,
+  .criptico-publico .cr-lateral .cr-suscripcion h2,
+  .criptico-publico .cr-lateral .cr-recientes h2,
+  .criptico-publico .cr-lateral .cr-gancho h2 { font-size: 20px; line-height: 26px; font-weight: 600; }
+  .criptico-publico .cr-lateral .cr-ayudas { background: transparent; border-radius: 0; }
+  .criptico-publico .cr-lateral .cr-ayudas button { padding: 12px 0; min-height: 48px; font-size: 17px; line-height: 24px; }
+  .criptico-publico .cr-lateral .cr-ayudas button:hover:not(:disabled) { color: var(--accent); }
+  .criptico-publico .cr-lateral .cr-explicaciones li { font-size: 15px; line-height: 22px; }
+  .criptico-publico .cr-suscripcion-desc {
+    position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal;
+    font-size: 15px; line-height: 22px; color: var(--muted);
+  }
+  .criptico-publico .cr-lateral .cr-suscripcion input,
+  .criptico-publico .cr-estado .cr-suscripcion input {
+    background: var(--bg); border: 1px solid var(--line2); min-height: 46px; font-size: 16px;
+  }
+  .criptico-publico .cr-lateral .cr-suscripcion .btn,
+  .criptico-publico .cr-estado .cr-suscripcion .btn { min-height: 46px; border-radius: 12px; }
+  .criptico-publico .cr-lateral .cr-proximo {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    font-size: 15px; line-height: 22px;
+  }
+  .criptico-publico .cr-lateral .cr-cuenta { font-size: 16px; line-height: 22px; }
+  .criptico-publico .cr-lateral .cr-gancho p { font-size: 15px; line-height: 23px; }
+
+  .criptico-publico .cr-recientes { display: flex; flex-direction: column; }
+  .criptico-publico .cr-recientes .cr-encabezado { align-items: center; }
+  .criptico-publico .cr-recientes .cr-enlace { min-height: 44px; font-size: 14px; }
+  .criptico-publico .cr-lista-recientes { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+  .criptico-publico .cr-lista-recientes li { border-top: 1px solid var(--line); }
+  .criptico-publico .cr-lista-recientes a {
+    min-height: 44px; padding: 8px 6px; display: flex; align-items: center; gap: 10px;
+    text-decoration: none; border-radius: 8px; color: var(--ink); font-size: 14px; line-height: 20px;
+  }
+  .criptico-publico .cr-lista-recientes a:hover { background: var(--surface2); }
+  .criptico-publico .cr-lista-recientes a[aria-current="page"] { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+  .criptico-publico .cr-rec-num {
+    flex: none; min-width: 48px; font-family: var(--font-data), monospace;
+    font-variant-numeric: tabular-nums; font-weight: 600; color: var(--muted);
+  }
+  .criptico-publico .cr-lista-recientes a[aria-current="page"] .cr-rec-num { color: var(--accent); }
+  .criptico-publico .cr-rec-pista { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .criptico-publico .cr-rec-hecho { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+  /* Archivo en escritorio: filtros en fila, tabla con cabeceras de mes pegajosas y suscripcion a ancho completo. */
+  .criptico-publico .cr-archivo-app .cr-cuerpo { display: flex; flex-direction: column; gap: 28px; }
+  .criptico-publico .cr-archivo-app .cr-lateral { position: static; }
+  .criptico-publico .cr-archivo-app .cr-titulo-pagina { gap: 8px; }
+  .criptico-publico .cr-archivo-app .cr-titulo-pagina .cr-meta { font-size: 15px; line-height: 22px; font-weight: 400; }
+  .criptico-publico .cr-archivo-app .cr-filtros { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .criptico-publico .cr-archivo-app .cr-filtros > input[type="search"] { flex: 1 1 300px; min-height: 46px; border: 1px solid var(--line); font-size: 16px; }
+  .criptico-publico .cr-archivo-app .cr-ir { flex: 0 0 260px; }
+  .criptico-publico .cr-archivo-app .cr-ir input { min-height: 46px; border: 1px solid var(--line); font-size: 16px; }
+  .criptico-publico .cr-archivo-app .cr-ir button { min-height: 46px; border-radius: 12px; }
+  .criptico-publico .cr-archivo-app .cr-segmentos { flex: none; align-self: center; min-height: 46px; padding: 3px; }
+  .criptico-publico .cr-archivo-app .cr-segmentos button { min-height: 40px; padding: 0 18px; font-size: 15px; }
+  .criptico-publico .cr-archivo-app .cr-filtros > .cr-nota { flex-basis: 100%; font-size: 14px; }
+
+  .criptico-publico .cr-archivo-app details.cr-mes { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; gap: 0; }
+  .criptico-publico .cr-archivo-app details.cr-mes > summary.cr-mes-cab {
+    position: sticky; top: 64px; z-index: 5; min-height: 54px; padding: 12px 20px;
+    background: var(--surface); border-radius: 16px; font-size: 18px;
+  }
+  .criptico-publico .cr-archivo-app details.cr-mes[open] > summary.cr-mes-cab { border-radius: 16px 16px 0 0; border-bottom: 1px solid var(--line); }
+  .criptico-publico .cr-archivo-app details.cr-mes > summary small { font-size: 14px; }
+  .criptico-publico .cr-archivo-app .cr-lista-archivo { background: var(--surface); border-radius: 0 0 16px 16px; }
+  .criptico-publico .cr-archivo-app .cr-principal > .cr-lista-archivo { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .criptico-publico .cr-archivo-app .cr-lista-archivo li:last-child { border-bottom: 0; }
+  .criptico-publico .cr-archivo-app .cr-lista-archivo a {
+    display: grid; grid-template-columns: 76px 175px minmax(0, 1fr) 96px 156px;
+    align-items: center; gap: 16px; min-height: 56px; padding: 12px 20px;
+  }
+  .criptico-publico .cr-archivo-app .cr-lista-archivo a:hover { background: var(--surface2); }
+  .criptico-publico .cr-archivo-app .cr-fa-texto,
+  .criptico-publico .cr-archivo-app .cr-fa-texto small,
+  .criptico-publico .cr-archivo-app .cr-fa-lado { display: contents; }
+  .criptico-publico .cr-archivo-app .cr-fa-sep { display: none; }
+  .criptico-publico .cr-archivo-app .cr-fa-num {
+    font-family: var(--font-data), monospace; font-variant-numeric: tabular-nums;
+    font-size: 15px; line-height: 22px; font-weight: 600; color: var(--muted); white-space: nowrap;
+  }
+  .criptico-publico .cr-archivo-app .cr-fa-fecha { font-size: 14px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .criptico-publico .cr-archivo-app .cr-fa-texto b { font-size: 17px; line-height: 24px; -webkit-line-clamp: 1; }
+  .criptico-publico .cr-archivo-app .cr-fa-lado > span { font-size: 14px; line-height: 20px; color: var(--muted); white-space: nowrap; }
+  .criptico-publico .cr-archivo-app .cr-fa-lado > em { font-size: 14px; line-height: 20px; text-align: right; white-space: nowrap; }
+  .criptico-publico .cr-archivo-app .cr-sin-resultados { padding: 20px; font-size: 15px; }
+
+  .criptico-publico .cr-archivo-app section.cr-mes { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; gap: 16px; }
+  .criptico-publico .cr-archivo-app .cr-mes-nav b { font-size: 20px; line-height: 26px; }
+  .criptico-publico .cr-archivo-app .cr-cuadricula { gap: 8px; }
+  .criptico-publico .cr-archivo-app .cr-cab-dia { font-size: 14px; line-height: 20px; padding: 6px 0; }
+  .criptico-publico .cr-archivo-app .cr-celda { aspect-ratio: auto; min-height: 76px; border-radius: 12px; font-size: 17px; font-weight: 600; background: var(--bg); }
+  .criptico-publico .cr-archivo-app a.cr-celda:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+  .criptico-publico .cr-archivo-app .cr-celda.sin { background: transparent; }
+  .criptico-publico .cr-archivo-app .cr-celda.hecho { background: var(--accent-bg); }
+
+  .criptico-publico .cr-archivo-app .cr-suscripcion { flex-direction: row; align-items: center; justify-content: space-between; gap: 32px; padding: 24px 28px; }
+  .criptico-publico .cr-archivo-app .cr-suscripcion-cab { flex: 1 1 360px; }
+  .criptico-publico .cr-archivo-app .cr-suscripcion form,
+  .criptico-publico .cr-archivo-app .cr-suscripcion > [role="status"] { flex: 0 1 460px; }
+
+  /* Hojas y dialogos centrados en escritorio. */
+  .criptico-publico .cr-bienvenida { z-index: 40; align-items: center; justify-content: center; padding: 24px; }
+  .criptico-publico .cr-hoja {
+    max-width: 560px; border-radius: 16px; border: 1px solid var(--line);
+    background: var(--surface); padding: 28px; gap: 18px; margin: 0;
+  }
+  .criptico-publico .cr-grabber { display: none; }
+  .criptico-publico .cr-hoja h2 { font-size: 24px; line-height: 30px; }
+  .criptico-publico .cr-hoja ol, .criptico-publico .cr-hoja .cr-leyenda li { font-size: 17px; line-height: 26px; }
+
+  /* Estados vacio, carga, error y confirmacion de correo. */
+  .criptico-publico .cr-estado > p { max-width: 680px; }
+  .criptico-publico .cr-estado .cr-suscripcion,
+  .criptico-publico .cr-estado .cr-bloque {
+    max-width: 680px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px;
+  }
+  .criptico-publico .cr-estado .cr-esq { max-width: 680px; }
+  .criptico-publico .cr-estado .cr-esq-fila i { height: 68px; }
+  .criptico-publico .cr-estado .cr-esq .cr-esq-caja { width: 68px; height: 68px; border-radius: 14px; }
+}
+
+@media (min-width: 1280px) {
+  .criptico-publico .cr-scroll, .criptico-publico .cr-estado {
+    padding-inline: max(32px, env(safe-area-inset-left, 0px)) max(32px, env(safe-area-inset-right, 0px));
+  }
+  .criptico-publico .cr-pista { font-size: 32px; line-height: 42px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .criptico-publico *, .criptico-publico *::before, .criptico-publico *::after { animation: none !important; transition: none !important; }

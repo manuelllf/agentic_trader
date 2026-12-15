@@ -71,39 +71,57 @@ export default async function PaginaEstrategia({ params }: Props) {
   ];
   return (
     <div className="bloque-pub">
-    <main className="scroll lv-pagina pg-pagina">
+    <main className="scroll lv-pagina pg-pagina est-pagina est-detalle">
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
         <Migas t={t} actual={t("estr_migas_casa")} />
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16 }}>
-          <Escudo valor={escudoCasa(e.clave)} casa={e.clave} etiqueta={t("portada_escudo_casa", { nombre })} tamano={34} />
-          <p className="pg-de" style={{ margin: 0 }}>{t("estr_casa")} · {t("estr_minutos", { n: e.minutos })}</p>
+        <div className="est-rejilla">
+          <div className="est-columna">
+            <div className="est-meta-casa">
+              <Escudo valor={escudoCasa(e.clave)} casa={e.clave} etiqueta={t("portada_escudo_casa", { nombre })} tamano={34} />
+              <p className="pg-de">{t("estr_casa")} · {t("estr_minutos", { n: e.minutos })}</p>
+            </div>
+            <h1>{t(`estr_${e.clave}_h1`)}</h1>
+            <p className="pg-lead">{t(`estr_${e.clave}_lead`)}</p>
+            {e.clave === "alpha" && <EjemploResultado clave="alpha" t={t} idioma={idioma} />}
+            <CuerpoEstrategia clave={e.clave} t={t} />
+          </div>
+          <aside className="est-lado">
+            <div className="est-ficha-clave est-ficha-casa">
+              <div className="est-ficha-cab">
+                <Escudo valor={escudoCasa(e.clave)} casa={e.clave} etiqueta={t("portada_escudo_casa", { nombre })} tamano={40} />
+                <div>
+                  <strong>{nombre}</strong>
+                  <span>{t("estr_casa")}</span>
+                </div>
+              </div>
+              <p>{t(`estr_hub_${e.clave}`)}</p>
+            </div>
+            <SiguientePaso t={t} />
+          </aside>
         </div>
-        <h1>{t(`estr_${e.clave}_h1`)}</h1>
-        <p className="pg-lead">{t(`estr_${e.clave}_lead`)}</p>
-        {e.clave === "alpha" && <EjemploResultado clave="alpha" t={t} idioma={idioma} />}
-        <CuerpoEstrategia clave={e.clave} t={t} />
-        <SiguientePaso t={t} />
-        <p className="cu-cab">{t("estr_lee_tambien")}</p>
-        <ul className="cu-grupo">
-          {otrasEstrategias(e.slug).map(o => (
-            <li key={o.slug}>
-              <Link className="cu-celda alta" href={`/estrategias/${o.slug}`}>
-                <span className="t"><b>{CASA[o.clave].nombre}</b><small>{t(`estr_hub_${o.clave}`)}</small></span>
-                <span />
-                <Chevron />
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <p className="cu-cab">{t("estr_otras_guias")}</p>
-        <ul className="cu-grupo">
-          {GUIAS_GENERALES.map(g => (
-            <li key={g.slug}>
-              <Link className="cu-celda" href={`/aprender/${g.slug}`}><span>{t(`learn_${g.clave}_t`)}</span><span /><Chevron /></Link>
-            </li>
-          ))}
-        </ul>
+        <div className="est-relacionado">
+          <p className="cu-cab">{t("estr_lee_tambien")}</p>
+          <ul className="cu-grupo est-otras">
+            {otrasEstrategias(e.slug).map(o => (
+              <li key={o.slug}>
+                <Link className="cu-celda alta" href={`/estrategias/${o.slug}`}>
+                  <span className="t"><b>{CASA[o.clave].nombre}</b><small>{t(`estr_hub_${o.clave}`)}</small></span>
+                  <span className="est-ver-reglas">{t("estr_estilo_ver_reglas")}</span>
+                  <Chevron />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="cu-cab">{t("estr_otras_guias")}</p>
+          <ul className="cu-grupo est-guias">
+            {GUIAS_GENERALES.map(g => (
+              <li key={g.slug}>
+                <Link className="cu-celda" href={`/aprender/${g.slug}`}><span>{t(`learn_${g.clave}_t`)}</span><span /><Chevron /></Link>
+              </li>
+            ))}
+          </ul>
+        </div>
         <p className="pg-pie">{t("estr_pie")}</p>
       </div>
     </main>
