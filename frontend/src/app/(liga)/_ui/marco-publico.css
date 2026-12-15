@@ -1,0 +1,94 @@
+/* Cabecera (.cp-*) y pie (.pp-*) de todas las páginas públicas, de la maqueta v31. Todo acotado a .lg: la hoja queda
+   cargada durante la sesión y no debe tocar otras pantallas. Los colores salen de los tokens de la página. */
+
+/* Cabecera */
+.lg .cp-cab {
+  position: sticky; top: 0; z-index: 30; padding-top: env(safe-area-inset-top, 0px);
+  background: color-mix(in srgb, var(--bg) 85%, transparent); border-bottom: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+@supports not (backdrop-filter: blur(1px)) { .lg .cp-cab { background: var(--bg); } }
+@media (prefers-reduced-transparency: reduce) {
+  .lg .cp-cab { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.lg .cp-dentro, .lg .pp-dentro {
+  max-width: 1280px; margin: 0 auto;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+}
+.lg .cp-dentro { height: 64px; display: flex; align-items: center; gap: 16px; }
+/* El Boletín anula min-width en todo su árbol: sin esto las piezas de la barra se encogen y parten las palabras. */
+.lg .cp-dentro > *, .lg .cp-nav a, .lg .cp-der > *, .lg .cp-der .selector-idioma > * { flex-shrink: 0; }
+.lg .cp-marca { gap: 10px; min-height: 44px; }
+.lg .cp-marca svg { height: 22px; width: auto; }
+
+.lg .cp-nav { display: none; align-items: center; margin-left: 8px; }
+.lg .cp-nav a {
+  padding: 8px 10px; border-radius: 10px; color: var(--ink2); font-size: 15px; font-weight: 600; line-height: 1.5; text-decoration: none;
+}
+.lg .cp-nav a:hover, .lg .cp-nav a[aria-current="page"] { background: var(--accent-bg); color: var(--ink); }
+
+.lg .cp-der { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.lg .cp-idioma, .lg .cp-acceso, .lg .cp-crear { display: none; }
+.lg .cp-cab .btn {
+  min-height: 40px; padding: 0 14px; border: 1px solid transparent; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.lg .cp-cab .btn:not(.pri) { border-color: var(--line2); background: var(--surface); color: var(--ink); }
+.lg .cp-cab .btn:not(.pri):hover { border-color: var(--accent); }
+.lg .cp-menu-btn {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; cursor: pointer;
+  border: 1px solid var(--line2); border-radius: 12px; background: var(--surface); color: var(--ink);
+}
+
+/* Hoja del menú: bajo la cabecera, hasta 1180 px. */
+.lg .cp-hoja {
+  position: fixed; inset: calc(64px + env(safe-area-inset-top, 0px)) 0 0 0; z-index: 29; overflow-y: auto; overscroll-behavior: contain;
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(32px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: var(--bg);
+}
+.lg .cp-hoja[hidden] { display: none; }
+.lg .cp-fila { display: block; padding: 14px 4px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.lg .cp-fila strong { display: block; font-size: 17px; font-weight: 600; }
+.lg .cp-fila[aria-current="page"] strong { color: var(--accent); }
+.lg .cp-hoja-pie { margin-top: 20px; display: grid; gap: 12px; justify-items: start; }
+.lg .cp-hoja-pie .btn { justify-self: stretch; min-height: 52px; padding: 0 22px; border-radius: 999px; font-size: 16px; }
+body.cp-sin-scroll { overflow: hidden; }
+
+@media (min-width: 640px) { .lg .cp-crear { display: inline-flex; } }
+@media (min-width: 720px) { .lg .cp-dentro, .lg .pp-dentro { padding-inline: max(32px, env(safe-area-inset-left, 0px)) max(32px, env(safe-area-inset-right, 0px)); } }
+@media (min-width: 960px) { .lg .cp-dentro, .lg .pp-dentro { padding-inline: max(48px, env(safe-area-inset-left, 0px)) max(48px, env(safe-area-inset-right, 0px)); } }
+@media (min-width: 1180px) {
+  .lg .cp-nav { display: flex; }
+  .lg .cp-idioma { display: inline-flex; }
+  .lg .cp-acceso { display: inline-flex; }
+  .lg .cp-menu-btn { display: none; }
+  .lg .cp-hoja { display: none !important; }
+  /* Con la letra del sistema las siete entradas no caben a 1180 con el aire de la maqueta: más prieto hasta 1280. */
+  .lg .cp-dentro { gap: 12px; padding-inline: max(24px, env(safe-area-inset-left, 0px)) max(24px, env(safe-area-inset-right, 0px)); }
+  .lg .cp-nav { margin-left: 0; }
+  .lg .cp-nav a { padding: 8px; }
+}
+@media (min-width: 1280px) {
+  .lg .cp-dentro, .lg .pp-dentro { padding-inline: max(32px, env(safe-area-inset-left, 0px)) max(32px, env(safe-area-inset-right, 0px)); }
+  .lg .cp-dentro { gap: 16px; }
+  .lg .cp-nav { margin-left: 8px; }
+  .lg .cp-nav a { padding: 8px 10px; }
+}
+
+/* Pie */
+.lg .pp { margin-top: 48px; padding: 40px 0 calc(48px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; line-height: 20px; }
+.lg .pp-lema { max-width: 560px; margin-bottom: 28px; color: var(--ink); font-size: 20px; line-height: 28px; font-weight: 600; }
+.lg .pp-grupos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 20px; }
+.lg .pp-titulo { margin: 0 0 12px; color: var(--ink); font-size: 14px; font-weight: 600; }
+.lg .pp-grupos ul { display: grid; padding: 0; list-style: none; }
+.lg .pp-grupos a { display: inline-block; padding: 6px 0; color: var(--muted); text-decoration: none; }
+.lg .pp-grupos a:hover, .lg .pp-legal-enlaces a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.lg .pp-fila-legal {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+  margin-top: 32px; padding-bottom: 20px; border-bottom: 1px solid var(--line);
+}
+.lg .pp-legal-enlaces { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.lg .pp-legal-enlaces a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
+.lg .pp-aviso { display: grid; gap: 6px; padding-top: 20px; }
+.lg .pp-aviso p { margin: 0; }
+@media (min-width: 720px) { .lg .pp-grupos { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1100px) { .lg .pp-grupos { grid-template-columns: repeat(7, auto); justify-content: space-between; } }

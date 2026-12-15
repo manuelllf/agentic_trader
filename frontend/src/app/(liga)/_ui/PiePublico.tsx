@@ -1,0 +1,37 @@
+"use client";
+
+// Pie de todas las páginas públicas (maqueta v31): lema, siete grupos de enlaces, lo legal con el idioma y el aviso.
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { ENLACES_LEGALES, GRUPOS_PIE, hrefPublico, type EnlacePublico } from "./enlacesPublicos";
+import { PieIdiomaPublico } from "./PieIdiomaPublico";
+import "./marco-publico.css";
+
+export function PiePublico() {
+  const t = useTranslations();
+  const idioma = normalizeLocale(useLocale()) ?? "es";
+  const etiqueta = (e: EnlacePublico) => e.traducir ? t(e.etiqueta) : e.etiqueta;
+  const enlace = (e: EnlacePublico) => <Link href={hrefPublico(e.ruta, idioma)}>{etiqueta(e)}</Link>;
+  return <footer className="pp">
+    <div className="pp-dentro">
+      <p className="pp-lema">{t("publico_pie_lema")}</p>
+      <div className="pp-grupos">
+        {GRUPOS_PIE.map((g) => <nav key={g.clave} aria-labelledby={g.clave}>
+          <p className="pp-titulo" id={g.clave}>{t(g.clave)}</p>
+          <ul>{g.enlaces.map((e) => <li key={e.ruta}>{enlace(e)}</li>)}</ul>
+        </nav>)}
+      </div>
+      <div className="pp-fila-legal">
+        <nav className="pp-legal-enlaces" aria-label={t("publico_legal_aria")}>
+          {ENLACES_LEGALES.map((e) => <Link key={e.ruta} href={hrefPublico(e.ruta, idioma)}>{etiqueta(e)}</Link>)}
+        </nav>
+        <PieIdiomaPublico />
+      </div>
+      <div className="pp-aviso">
+        <p>{t("publico_pie_aviso")}</p>
+        <p>{t("publico_pie_copyright", { anio: new Date().getFullYear() })}</p>
+      </div>
+    </div>
+  </footer>;
+}

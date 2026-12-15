@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import account from "@vennett/textos/messages/es/account.json";
+import accountEn from "@vennett/textos/messages/en/account.json";
+import builder from "@vennett/textos/messages/es/builder.json";
+import builderEn from "@vennett/textos/messages/en/builder.json";
+import common from "@vennett/textos/messages/es/common.json";
+import commonEn from "@vennett/textos/messages/en/common.json";
+
+const ruta = vi.hoisted(() => ({ valor: "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => ruta.valor }));
+vi.mock("next/link", async () => {
+  const React = await import("react");
+  return { default: ({ href, children, ...resto }: { href: string; children?: unknown }) =>
+    React.createElement("a", { href, ...resto }, children as never) };
+});
+vi.mock("./marco-publico.css", () => ({}));
+vi.mock("@/components/selector-idioma.css", () => ({}));
+vi.mock("@/components/aviso-idioma.css", () => ({}));
+
+import { CabeceraPublica } from "./CabeceraPublica";
+import { PiePublico } from "./PiePublico";
+
+const MENSAJES = { es: { ...account, ...builder, ...common }, en: { ...accountEn, ...builderEn, ...commonEn } };
+let root: Root;
+let contenedor: HTMLDivElement;
+
+function pintar(idioma: "es" | "en", pagina: string, elemento: React.ReactElement) {
+  ruta.valor = pagina;
+  act(() => root.render(<NextIntlClientProvider locale={idioma} messages={MENSAJES[idioma]}>{elemento}</NextIntlClientProvider>));
+}
+const textos = (selector: string) => [...contenedor.querySelectorAll(selector)].map((n) => n.textContent);
+
+beforeEach(() => {
+  contenedor = document.createElement("div");
+  document.body.append(contenedor);
+  root = createRoot(contenedor);
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+});
+afterEach(() => {
+  act(() => root.unmount());
+  contenedor.remove();
+  document.body.classList.remove("cp-sin-scroll");
+  vi.unstubAllGlobals();
+});
+
+describe("CabeceraPublica", () => {
+  it("lleva icono y nombre de Vennett y el menú de la maqueta en su orden", () => {
+    pintar("es", "/", <CabeceraPublica />);
+    const marca = contenedor.querySelector("a.wordmark");
+    expect(marca?.getAttribute("href")).toBe("/");
+    expect(marca?.querySelector('svg[aria-label="Vennett"]')).not.toBeNull();
+    expect(textos("nav.cp-nav a")).toEqual(["Inicio", "Estrategias", "Clasificación", "Aprender", "Boletín", "Críptico", "Calculadoras"]);
+    expect(contenedor.querySelector('nav.cp-nav a[href="/blog"]')?.textContent).toBe("Boletín");
+    expect(contenedor.querySelector('nav.cp-nav a[href="/calculadoras"]')).not.toBeNull();
+  });
+
+  it("marca la sección actual y no repite Sistema de diseño ni Iconos", () => {
+    pintar("es", "/blog/mi-articulo", <CabeceraPublica />);
+    expect(contenedor.querySelector('nav.cp-nav a[aria-current="page"]')?.textContent).toBe("Boletín");
+    expect(contenedor.textContent).not.toMatch(/Sistema de dise|Iconos/);
+  });
+
+  it("ofrece Entrar, Crear una estrategia y el selector de idioma a la derecha", () => {
+    pintar("es", "/aprender", <CabeceraPublica />);
+    expect(contenedor.querySelector("a.cp-acceso")?.getAttribute("href")).toBe("/entrar");
+    expect(contenedor.querySelector("a.cp-acceso")?.textContent).toBe("Entrar");
+    expect(contenedor.querySelector("a.cp-crear")?.textContent).toBe("Crear una estrategia");
+    expect(contenedor.querySelector("a.cp-crear")?.getAttribute("href")).toBe("/entrar?next=/crear");
+    const idiomas = [...contenedor.querySelectorAll(".cp-idioma .selector-idioma a")];
+    expect(idiomas.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["EN", "/en/aprender"], ["ES", "/aprender"]]);
+  });
+
+  it("con sesión cambia Entrar por Cuenta", () => {
+    pintar("es", "/aprender", <CabeceraPublica conSesion />);
+    expect(contenedor.querySelector("a.cp-acceso")?.textContent).toBe("Cuenta");
+    expect(contenedor.querySelector("a.cp-acceso")?.getAttribute("href")).toBe("/cuenta");
+  });
+
+  it("en inglés traduce el menú y lleva todo a /en, salvo lo que no tiene versión inglesa", () => {
+    pintar("en", "/en/criptico", <CabeceraPublica conSesion />);
+    expect(textos("nav.cp-nav a")).toEqual(["Home", "Strategies", "Leaderboard", "Learn", "Newsletter", "Cryptic", "Calculators"]);
+    expect(contenedor.querySelector('nav.cp-nav a[href="/en/blog"]')).not.toBeNull();
+    expect(contenedor.querySelector('nav.cp-nav a[aria-current="page"]')?.textContent).toBe("Cryptic");
+    expect(contenedor.querySelector("a.wordmark")?.getAttribute("href")).toBe("/en");
+    expect(contenedor.querySelector("a.cp-crear")?.getAttribute("href")).toBe("/en/entrar?next=/crear");
+    expect(contenedor.querySelector("a.cp-acceso")?.getAttribute("href")).toBe("/cuenta");
+  });
+
+  it("abre la hoja del menú, bloquea el scroll y la cierra con Escape o al pulsar un enlace", () => {
+    pintar("es", "/", <CabeceraPublica />);
+    const boton = contenedor.querySelector<HTMLButtonElement>("button.cp-menu-btn")!;
+    const hoja = contenedor.querySelector<HTMLElement>("#cp-hoja")!;
+    expect(hoja.hidden).toBe(true);
+    expect(boton.getAttribute("aria-expanded")).toBe("false");
+    act(() => boton.click());
+    expect(hoja.hidden).toBe(false);
+    expect(boton.getAttribute("aria-expanded")).toBe("true");
+    expect(boton.getAttribute("aria-label")).toBe("Cerrar menú");
+    expect(document.body.classList.contains("cp-sin-scroll")).toBe(true);
+    expect([...hoja.querySelectorAll("a.cp-fila")].map((a) => a.textContent)).toEqual(
+      ["Inicio", "Estrategias", "Clasificación", "Aprender", "Boletín", "Críptico", "Calculadoras"]);
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(hoja.hidden).toBe(true);
+    expect(document.body.classList.contains("cp-sin-scroll")).toBe(false);
+    act(() => boton.click());
+    act(() => hoja.querySelector<HTMLAnchorElement>('a[href="/blog"]')!.click());
+    expect(hoja.hidden).toBe(true);
+  });
+});
+
+describe("PiePublico", () => {
+  it("tiene siete grupos con los enlaces de la maqueta", () => {
+    pintar("es", "/", <PiePublico />);
+    expect(textos(".pp-grupos .pp-titulo")).toEqual(["Vennett", "Estrategias de la casa", "Estilos propios", "Aprender",
+      "Publicaciones", "Calculadoras", "Proyecto"]);
+    const grupo = (n: number) => [...contenedor.querySelectorAll(".pp-grupos nav")[n].querySelectorAll("a")];
+    expect(grupo(1).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Alpha", "/estrategias/alpha-agente-ia"], ["Omega", "/estrategias/omega-caidas-fuertes"], ["Lambda", "/estrategias/lambda-puntuacion"]]);
+    expect(grupo(2).map((a) => a.textContent)).toEqual(["Calidad a precio razonable", "Dividendo sostenible",
+      "Crecimiento rentable", "Negocios maduros", "Balance sin deuda", "Castigadas y baratas", "Pequeñas con margen"]);
+    expect(grupo(4).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Boletín", "/blog"], ["Críptico", "/criptico"], ["Archivo del críptico", "/criptico/archivo"]]);
+    expect(grupo(5).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Interés compuesto", "/calculadoras/interes-compuesto"], ["Ahorro mensual", "/calculadoras/ahorro-mensual-objetivo"],
+      ["FIRE", "/calculadoras/fire"], ["Comisiones de fondos", "/calculadoras/comisiones-fondos"],
+      ["Rentabilidad anualizada", "/calculadoras/rentabilidad-anualizada"], ["Activos", "/calculadoras/activos"]]);
+  });
+
+  it("lleva lo legal, el selector de idioma, el aviso y no la línea de Sistema de diseño", () => {
+    pintar("es", "/", <PiePublico />);
+    expect(textos(".pp-legal-enlaces a")).toEqual(["Términos", "Privacidad", "Cookies", "Aviso legal"]);
+    expect(contenedor.querySelectorAll(".pp .selector-idioma a")).toHaveLength(2);
+    const aviso = contenedor.querySelector(".pp-aviso")?.textContent ?? "";
+    expect(aviso).toContain("Sin conectar banco ni bróker y sin dinero real. Vennett no es asesoramiento financiero.");
+    expect(aviso).toContain(`© ${new Date().getFullYear()} Vennett`);
+    expect(contenedor.textContent).not.toMatch(/Sistema de dise|Iconos/);
+  });
+
+  it("en inglés traduce los textos y apunta a /en", () => {
+    pintar("en", "/en/blog", <PiePublico />);
+    expect(contenedor.querySelector(".pp-aviso")?.textContent).toContain(
+      "No bank or broker connection and no real money. Vennett is not financial advice.");
+    expect(contenedor.querySelector('.pp-grupos a[href="/en/blog"]')?.textContent).toBe("Newsletter");
+    expect(contenedor.querySelector('.pp-grupos a[href="/en/calculadoras/fire"]')?.textContent).toBe("FIRE");
+    expect(contenedor.querySelector('.pp-legal-enlaces a[href="/en/legal/terminos"]')?.textContent).toBe("Terms");
+  });
+});

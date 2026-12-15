@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { ENLACES_LEGALES, GRUPOS_PIE, MENU_PUBLICO, conMarcoPublico, hrefPublico, seccionActiva } from "./enlacesPublicos";
+
+describe("menú público", () => {
+  it("tiene las siete entradas de la maqueta, en su orden, y el Boletín sigue en /blog", () => {
+    expect(MENU_PUBLICO.map((m) => m.id)).toEqual(
+      ["inicio", "estrategias", "clasificacion", "aprender", "boletin", "criptico", "calculadoras"]);
+    expect(MENU_PUBLICO.map((m) => m.ruta)).toEqual(
+      ["/", "/estrategias", "/liga", "/aprender", "/blog", "/criptico", "/calculadoras"]);
+  });
+
+  it("pone /en delante de cualquier ruta en inglés sin duplicarlo", () => {
+    expect(hrefPublico("/", "es")).toBe("/");
+    expect(hrefPublico("/", "en")).toBe("/en");
+    expect(hrefPublico("/blog", "en")).toBe("/en/blog");
+    expect(hrefPublico("/en/blog", "en")).toBe("/en/blog");
+    expect(hrefPublico("/en/blog", "es")).toBe("/blog");
+    expect(hrefPublico("/calculadoras/fire", "en")).toBe("/en/calculadoras/fire");
+  });
+
+  it("marca la sección de la página, con o sin idioma, y ninguna en las demás", () => {
+    expect(seccionActiva("/")).toBe("inicio");
+    expect(seccionActiva("/en")).toBe("inicio");
+    expect(seccionActiva("/estrategias/alpha-agente-ia")).toBe("estrategias");
+    expect(seccionActiva("/en/blog/mi-articulo")).toBe("boletin");
+    expect(seccionActiva("/criptico/archivo/")).toBe("criptico");
+    expect(seccionActiva("/calculadoras/fire")).toBe("calculadoras");
+    expect(seccionActiva("/liga")).toBe("clasificacion");
+    expect(seccionActiva("/quienes-somos")).toBeNull();
+    expect(seccionActiva("/legal/aviso")).toBeNull();
+  });
+});
+
+describe("pie público", () => {
+  it("tiene los siete grupos de la maqueta", () => {
+    expect(GRUPOS_PIE.map((g) => g.clave)).toEqual([
+      "publico_pie_grupo_vennett", "publico_pie_grupo_casa", "publico_pie_grupo_estilos", "publico_pie_grupo_aprender",
+      "publico_pie_grupo_publicaciones", "publico_pie_grupo_calculadoras", "publico_pie_grupo_proyecto",
+    ]);
+  });
+
+  it("enlaza las seis calculadoras a sus rutas", () => {
+    const calculadoras = GRUPOS_PIE.find((g) => g.clave === "publico_pie_grupo_calculadoras");
+    expect(calculadoras?.enlaces.map((e) => e.ruta)).toEqual([
+      "/calculadoras/interes-compuesto", "/calculadoras/ahorro-mensual-objetivo", "/calculadoras/fire",
+      "/calculadoras/comisiones-fondos", "/calculadoras/rentabilidad-anualizada", "/calculadoras/activos",
+    ]);
+  });
+
+  it("enlaza las tres de la casa por su nombre y los siete estilos por su título", () => {
+    const casa = GRUPOS_PIE.find((g) => g.clave === "publico_pie_grupo_casa");
+    expect(casa?.enlaces.map((e) => e.etiqueta)).toEqual(["Alpha", "Omega", "Lambda"]);
+    expect(casa?.enlaces.every((e) => !e.traducir && e.ruta.startsWith("/estrategias/"))).toBe(true);
+    const estilos = GRUPOS_PIE.find((g) => g.clave === "publico_pie_grupo_estilos");
+    expect(estilos?.enlaces).toHaveLength(7);
+    expect(estilos?.enlaces[0]).toMatchObject({ ruta: "/estrategias/estrategia-calidad", etiqueta: "builder_style_calidad_titulo" });
+  });
+
+  it("lleva lo legal aparte", () => {
+    expect(ENLACES_LEGALES.map((e) => e.ruta)).toEqual(["/legal/terminos", "/legal/privacidad", "/legal/cookies", "/legal/aviso"]);
+  });
+});
+
+describe("páginas de la liga con cabecera y pie públicos", () => {
+  it("incluye lo público y las calculadoras, en los dos idiomas, y deja fuera la app", () => {
+    for (const ruta of ["/estrategias", "/en/estrategias/alpha-agente-ia", "/aprender/crear-tu-estrategia", "/legal/terminos",
+      "/como-funciona", "/quienes-somos", "/politica-editorial", "/calculadoras", "/en/calculadoras/fire"]) {
+      expect(conMarcoPublico(ruta), ruta).toBe(true);
+    }
+    for (const ruta of ["/", "/liga", "/mias", "/cuenta", "/entrar", "/crear", "/privadas"]) {
+      expect(conMarcoPublico(ruta), ruta).toBe(false);
+    }
+  });
+});

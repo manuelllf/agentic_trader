@@ -1,0 +1,97 @@
+"use client";
+
+// Cabecera de todas las páginas públicas (maqueta v31): icono y nombre, siete entradas, selector de idioma, Entrar y
+// «Crear una estrategia». Hasta 1180 px el menú es una hoja; el botón de crear aparece desde 640 px.
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { SelectorIdioma } from "@/components/SelectorIdioma";
+import { normalizeLocale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
+import { Marca } from "./Marca";
+import { MENU_PUBLICO, hrefPublico, seccionActiva } from "./enlacesPublicos";
+import { useEnlacesDeIdioma } from "./useEnlacesDeIdioma";
+import "./marco-publico.css";
+
+const ANCHO_ESCRITORIO = "(min-width: 1180px)";
+
+function IconoMenu({ cerrar }: { cerrar: boolean }) {
+  return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={cerrar ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"} />
+  </svg>;
+}
+
+/** La hoja del menú: se cierra con Escape, al pulsar un enlace o al pasar a escritorio, y bloquea el scroll del fondo. */
+function useHojaDelMenu(boton: RefObject<HTMLButtonElement | null>) {
+  const [abierta, setAbierta] = useState(false);
+  useEffect(() => {
+    document.body.classList.toggle("cp-sin-scroll", abierta);
+    if (!abierta) return;
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setAbierta(false);
+      boton.current?.focus();
+    };
+    const escritorio = window.matchMedia(ANCHO_ESCRITORIO);
+    const alCambiar = (e: MediaQueryListEvent) => { if (e.matches) setAbierta(false); };
+    document.addEventListener("keydown", escape);
+    escritorio.addEventListener("change", alCambiar);
+    return () => {
+      document.body.classList.remove("cp-sin-scroll");
+      document.removeEventListener("keydown", escape);
+      escritorio.removeEventListener("change", alCambiar);
+    };
+  }, [abierta, boton]);
+  const alternar = useCallback(() => setAbierta((a) => !a), []);
+  const cerrar = useCallback(() => setAbierta(false), []);
+  return { abierta, alternar, cerrar };
+}
+
+/** `conSesion` cambia Entrar por el enlace a la cuenta; fuera de la liga no hay sesión que leer. */
+export function CabeceraPublica({ conSesion = false }: { conSesion?: boolean }) {
+  const t = useTranslations();
+  const idioma = normalizeLocale(useLocale()) ?? "es";
+  const pathname = usePathname() ?? "/";
+  const enlacesIdioma = useEnlacesDeIdioma();
+  const boton = useRef<HTMLButtonElement>(null);
+  const hoja = useHojaDelMenu(boton);
+  const activa = seccionActiva(pathname);
+  // Cuenta y Entrar no son del menú: solo van a `/en` si esa página tiene versión inglesa.
+  const acceso = conSesion
+    ? { href: rutaEnIdioma("/cuenta", idioma), etiqueta: t("common_cuenta") }
+    : { href: rutaEnIdioma("/entrar", idioma), etiqueta: t("account_entrar") };
+  const crear = { href: rutaEnIdioma("/entrar?next=/crear", idioma), etiqueta: t("publico_crear") };
+  const enlace = (m: (typeof MENU_PUBLICO)[number], clase?: string) =>
+    <Link key={m.id} className={clase} href={hrefPublico(m.ruta, idioma)}
+      aria-current={m.id === activa ? "page" : undefined}>{clase ? <strong>{t(m.etiqueta)}</strong> : t(m.etiqueta)}</Link>;
+
+  return <>
+    <header className="cp-cab">
+      <div className="cp-dentro">
+        <Link className="wordmark cp-marca" href={hrefPublico("/", idioma)} aria-label={t("publico_inicio_aria")}><Marca /></Link>
+        <nav className="cp-nav" aria-label={t("publico_nav_aria")}>{MENU_PUBLICO.map((m) => enlace(m))}</nav>
+        <div className="cp-der">
+          <span className="cp-idioma"><SelectorIdioma actual={idioma} etiqueta={t("common_idioma")} enlaces={enlacesIdioma} /></span>
+          <Link className="btn small cp-acceso" href={acceso.href}>{acceso.etiqueta}</Link>
+          <Link className="btn pri small cp-crear" href={crear.href}>{crear.etiqueta}</Link>
+          <button ref={boton} type="button" className="cp-menu-btn" aria-expanded={hoja.abierta} aria-controls="cp-hoja"
+            aria-label={t(hoja.abierta ? "publico_menu_cerrar" : "publico_menu_abrir")} onClick={hoja.alternar}>
+            <IconoMenu cerrar={hoja.abierta} />
+          </button>
+        </div>
+      </div>
+    </header>
+    {/* La hoja va fuera de la cabecera: el desenfoque de esta encierra a los hijos fijos en sus 64 px. */}
+    <div className="cp-hoja" id="cp-hoja" role="dialog" aria-label={t("publico_menu_titulo")} hidden={!hoja.abierta}
+      onClick={(e) => { if ((e.target as HTMLElement).closest("a")) hoja.cerrar(); }}>
+      {MENU_PUBLICO.map((m) => enlace(m, "cp-fila"))}
+      <div className="cp-hoja-pie">
+        <Link className="btn pri wide" href={crear.href}>{crear.etiqueta}</Link>
+        <Link className="btn wide" href={acceso.href}>{acceso.etiqueta}</Link>
+        <SelectorIdioma actual={idioma} etiqueta={t("common_idioma")} enlaces={enlacesIdioma} />
+      </div>
+    </div>
+  </>;
+}
