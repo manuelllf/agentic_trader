@@ -2,6 +2,7 @@ import Link from "@/components/Enlace";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
+import { MensajesCliente } from "@/i18n/MensajesCliente";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { CASA } from "../../_ui/casa";
@@ -12,6 +13,7 @@ import { CuerpoEstrategia } from "../Cuerpos";
 import { estrategiaPorSlug, otrasEstrategias } from "../casas";
 import { EjemploResultado } from "../EjemploResultado";
 import { EstiloPagina } from "../EstiloPagina";
+import { Migas } from "../Migas";
 import { SiguientePaso } from "../SiguientePaso";
 import { estiloPorSlug, slugDeEstilo } from "../estilos";
 import "../../liga/ranking.css";
@@ -44,7 +46,7 @@ export async function generateMetadata({ params }: Props) {
 export default async function PaginaEstrategia({ params }: Props) {
   const { estrategia } = await params;
   const estilo = estiloPorSlug(estrategia);
-  if (estilo) return <EstiloPagina estilo={estilo} />;
+  if (estilo) return <MensajesCliente ambito="estilo"><EstiloPagina estilo={estilo} /></MensajesCliente>;
   const e = estrategiaPorSlug(estrategia);
   if (!e) notFound();
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
@@ -72,6 +74,7 @@ export default async function PaginaEstrategia({ params }: Props) {
     <main className="scroll lv-pagina pg-pagina">
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
+        <Migas t={t} actual={t("estr_migas_casa")} />
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16 }}>
           <Escudo valor={escudoCasa(e.clave)} casa={e.clave} etiqueta={t("portada_escudo_casa", { nombre })} tamano={34} />
           <p className="pg-de" style={{ margin: 0 }}>{t("estr_casa")} · {t("estr_minutos", { n: e.minutos })}</p>

@@ -427,7 +427,6 @@ describe("Segmentación y cobertura estática de mensajes i18n en cliente", () =
   it("las páginas SSR puras no añaden ningún ámbito extra sobre shell", () => {
     const puras = [
       "app/(liga)/estrategias/page.tsx",
-      "app/(liga)/estrategias/[estrategia]/page.tsx",
       "app/(liga)/como-funciona/page.tsx",
       "app/(liga)/quienes-somos/page.tsx",
       "app/(liga)/politica-editorial/page.tsx",

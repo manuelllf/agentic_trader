@@ -343,7 +343,7 @@ describe("Portada", () => {
     expect(el.querySelector("canvas")).toBeNull();
     expect(el.querySelectorAll('.estilos [role="radio"]')).toHaveLength(7);
     expect(el.querySelectorAll(".cinco li")).toHaveLength(0);
-    expect(el.querySelector(".criba .nota")).toBeNull();
+    expect(el.querySelector(".criba .nota")?.textContent).toContain("Ejemplo ilustrativo");
     expect(el.querySelector("#semana .nota")?.textContent).toContain("Ejemplo ilustrativo");
   });
 });

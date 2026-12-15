@@ -259,6 +259,7 @@ export function Demo({ datos, idioma }: Props) {
                     {t("portada_criba_nota_real", { fecha: diaMes(datos.notas_del, idioma), total: miles(datos.total, idioma) })}
                   </p>
                 )}
+                {!datos && <p className="nota">{t("portada_criba_nota_ejemplo")}</p>}
               </div>
             </div>
             <p>

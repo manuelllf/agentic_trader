@@ -3,15 +3,25 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA } from "@/lib/sitio";
-import { Chevron } from "../aprender/_ui/Guias";
+import { leerPortadaDemo } from "@/lib/liga/portada";
 import "../_portada/portada.css";
+import { Criba, type DatosCriba } from "./Criba";
 import { EjemploResultado } from "./EjemploResultado";
+import { Migas } from "./Migas";
 import { CLAVES_PESO, ESTILOS, PESO_MAXIMO, type Estilo, slugDeEstilo, valorRegla } from "./estilos";
 
 /** Página pública de un estilo: lo que mira, lo que cuesta, sus reglas con los valores de la hoja de Crear. */
 export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const idioma = normalizeLocale(locale) ?? "es";
+  const demo = await leerPortadaDemo(idioma);
+  const delEstilo = demo?.estilos[estilo.clave];
+  const datosCriba: DatosCriba | null = demo && delEstilo
+    ? {
+      total: demo.total, pasan: delEstilo.pasan, fecha: demo.notas_del,
+      elegidas: (delEstilo.elegidas ?? delEstilo.cinco).map((c) => ({ nombre: c.nombre, nota: Number(c.nota) })),
+    }
+    : null;
   const prefijo = idioma === "en" ? "/en" : "";
   const slug = slugDeEstilo(estilo.clave);
   const url = `${URL_PUBLICA}${prefijo}/estrategias/${slug}`;
@@ -37,16 +47,18 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
     <main className="scroll lv-pagina pg-pagina">
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
-        <p className="pg-de">{t("estr_aprender_estilos_titulo")}</p>
+        <Migas t={t} actual={t("estr_migas_estilo")} />
         <h1>{titulo}</h1>
         <p className="pg-lead">{t(`builder_style_${estilo.clave}_descripcion`)}</p>
 
-        <div className="pg-txt">
+        <div className="lo-esencial">
           <p><b>{t("app_crear_se_fija_en")}</b> {t(`builder_style_${estilo.clave}_mira`)}</p>
           <p><b>{t("app_crear_suele_costar")}</b> {t(`builder_style_${estilo.clave}_cuesta`)}</p>
         </div>
 
         <EjemploResultado clave={estilo.clave} t={t} idioma={idioma} />
+
+        <Criba estilo={estilo} datos={datosCriba} idioma={idioma} />
 
         <div className="acciones" style={{ marginTop: 32, display: "flex", gap: 12, flexWrap: "wrap" }}>
           <Link className="btn pri" href="/#tu-idea">{t("estr_estilo_crear")}</Link>
@@ -97,17 +109,15 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
         </details>
 
         <h2 className="pg-sec">{t("estr_estilo_otros")}</h2>
-        <ul className="cu-grupo">
+        <div className="grid-tarjetas t3">
           {otros.map((o) => (
-            <li key={o.clave}>
-              <Link className="cu-celda alta" href={`/estrategias/${slugDeEstilo(o.clave)}`}>
-                <span className="t"><b>{t(`builder_style_${o.clave}_titulo`)}</b><small>{t(`builder_style_${o.clave}_descripcion`)}</small></span>
-                <span />
-                <Chevron />
-              </Link>
-            </li>
+            <Link key={o.clave} className="tarjeta enlace-tarjeta" href={`/estrategias/${slugDeEstilo(o.clave)}`}>
+              <h3>{t(`builder_style_${o.clave}_titulo`)}</h3>
+              <p>{t(`builder_style_${o.clave}_descripcion`)}</p>
+              <span className="enlace-texto">{t("estr_estilo_ver_reglas")}</span>
+            </Link>
           ))}
-        </ul>
+        </div>
         <p className="pg-pie">{t("estr_pie")}</p>
       </div>
     </main>

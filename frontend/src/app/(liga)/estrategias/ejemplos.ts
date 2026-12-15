@@ -1,6 +1,13 @@
 // Ejemplos ilustrativos de "Cómo le iría" (maqueta v31): cifras inventadas, no salen de la liga.
 // Cada serie es la rentabilidad acumulada (%) y el S&P 500 termina siempre en el mismo 9,3 %.
 
+// Criba de ejemplo, solo si la API de la portada no responde: recuentos y nombres inventados, con su etiqueta visible.
+export const CRIBA_TOTAL_EJEMPLO = 5692;
+export const CRIBA_PASAN_EJEMPLO: Record<string, number> = {
+  calidad: 412, dividendo: 298, crecimiento: 533, maduros: 611, balance: 357, castigadas: 128, pequenas: 741,
+};
+export const CRIBA_NOTAS_EJEMPLO: readonly number[] = [90, 87, 84, 81, 78, 75, 72, 69, 66, 63];
+
 export type EjemploResultado = {
   rentabilidad: number;
   riesgo: number;

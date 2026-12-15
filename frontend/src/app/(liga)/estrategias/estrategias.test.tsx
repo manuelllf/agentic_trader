@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
 import { createTranslator } from "use-intl/core";
 import { describe, expect, it, vi } from "vitest";
 import estrategiasEs from "@vennett/textos/messages/es/estrategias.json";
@@ -22,6 +23,7 @@ const catalogos = vi.hoisted(() => ({ es: {} as Record<string, string>, en: {} a
 Object.assign(catalogos.es, estrategiasEs, learnEs, landingEs, builderEs, appCrearEs);
 Object.assign(catalogos.en, estrategiasEn, learnEn, landingEn, builderEn, appCrearEn);
 const idioma = vi.hoisted(() => ({ valor: "es" as "es" | "en" }));
+const portada = vi.hoisted(() => ({ valor: null as unknown }));
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
 vi.mock("@/lib/sitio", () => ({
@@ -34,7 +36,27 @@ vi.mock("next-intl/server", () => ({
   getLocale: async () => idioma.valor,
 }));
 
+vi.mock("@/lib/liga/portada", () => ({ leerPortadaDemo: async () => portada.valor }));
+
 const traducir = () => createTranslator({ locale: "es", messages: catalogos.es });
+
+// La criba es un componente de cliente: necesita el proveedor que en producción pone el layout.
+const pintarEstilo = async (clave: string, lang: "es" | "en" = "es") => {
+  idioma.valor = lang;
+  const pagina = await EstiloPagina({ estilo: estiloPorSlug(slugDeEstilo(clave))! });
+  return renderToStaticMarkup(
+    <NextIntlClientProvider locale={lang} messages={catalogos[lang]}>{pagina}</NextIntlClientProvider>,
+  );
+};
+
+const demoReal = (clave: string) => ({
+  foto_id: 1, notas_del: "2026-11-30", total: 5692, anillos: [], semana: null,
+  estilos: { [clave]: {
+    pasan: 412, mapa: "", reglas: [],
+    cinco: [],
+    elegidas: ["Alfa SA", "Beta SA", "Gamma SA", "Delta SA", "Epsilon SA", "Zeta SA"].map((nombre, i) => ({ ticker: `T${i}`, nombre, rango: i, nota: 90 - i })),
+  } },
+});
 
 describe("casas de estrategias", () => {
   it("cada estrategia tiene un slug distinto, una clave de casa y se busca por slug", () => {
@@ -131,21 +153,63 @@ describe("estilos", () => {
   });
 
   it.each(ESTILOS.map(e => [e.clave] as const))("%s se pinta con su título, sus reglas, sus pesos y el cuadro de ejemplo y el botón de Crear", async (clave) => {
-    idioma.valor = "es";
-    const estilo = estiloPorSlug(slugDeEstilo(clave))!;
-    const html = renderToStaticMarkup(await EstiloPagina({ estilo }));
+    portada.valor = null;
+    const html = await pintarEstilo(clave);
     expect(html).toContain(`<h1>${catalogos.es[`builder_style_${clave}_titulo`]}</h1>`);
     expect(html).toContain('href="/#tu-idea"');
     expect(html).toContain('class="cuadro-resultado"');
     expect(html).toContain('href="/estrategias/estrategia-');
-    expect(html).not.toMatch(/estr_|builder_|app_crear_/);
+    expect(html).not.toMatch(/estr_|builder_|app_crear_|portada_criba/);
   });
 
   it("en inglés la página de un estilo sale sin claves sin traducir", async () => {
-    idioma.valor = "en";
-    const html = renderToStaticMarkup(await EstiloPagina({ estilo: estiloPorSlug("estrategia-pequenas")! }));
+    portada.valor = null;
+    const html = await pintarEstilo("pequenas", "en");
     expect(html).toContain("<h1>Small with margins</h1>");
-    expect(html).not.toMatch(/estr_|builder_|app_crear_/);
+    expect(html).toContain("From 5,692 companies to 5");
+    expect(html).not.toMatch(/estr_|builder_|app_crear_|portada_criba/);
+  });
+
+  it("lleva migas, el cuadro «Lo esencial» y los otros estilos como tarjetas", async () => {
+    portada.valor = null;
+    const html = await pintarEstilo("calidad");
+    expect(html).toContain('<nav class="migas" aria-label="Migas"><a href="/estrategias">Estrategias</a>');
+    expect(html).toContain("<span>Estilo</span>");
+    expect(html).toContain('class="lo-esencial"');
+    expect(html.match(/class="tarjeta enlace-tarjeta"/g)).toHaveLength(6);
+    expect(html).not.toContain(`href="/estrategias/${slugDeEstilo("calidad")}" class="tarjeta`);
+    expect(html).toContain(estrategiasEs.estr_estilo_ver_reglas);
+  });
+
+  it("la criba usa los datos reales de la foto y no lleva etiqueta de ejemplo", async () => {
+    portada.valor = demoReal("calidad");
+    const html = await pintarEstilo("calidad");
+    expect(html).toContain("De 5.692 empresas a 5");
+    expect(html).toContain(">412<");
+    expect(html).toContain("Alfa SA");
+    expect(html).not.toContain("Zeta SA");
+    expect(html).toContain("Foto del 30 de noviembre");
+    expect(html).not.toContain('</span></div><p class="criba-bajada"');
+    expect(html).not.toContain("Empresa de ejemplo");
+  });
+
+  it("sin datos de la API la criba sale con ejemplo y su etiqueta visible", async () => {
+    portada.valor = null;
+    const html = await pintarEstilo("calidad");
+    expect(html).toContain("Empresa de ejemplo 1");
+    expect(html).toContain(`<span class="etiqueta-ej">${estrategiasEs.estr_ej_etiqueta}</span></div><p class="criba-bajada"`);
+    expect(html).toContain("Ejemplo ilustrativo: los recuentos");
+  });
+
+  it("Omega ya no muestra «Un hueco, paso a paso» ni «Cómo se mide», que no están en la maqueta", async () => {
+    idioma.valor = "es";
+    const html = renderToStaticMarkup(await PaginaEstrategia({ params: Promise.resolve({ estrategia: "omega-caidas-fuertes" }) }));
+    expect(html).not.toContain("Un hueco, paso a paso");
+    expect(html).not.toContain("Cómo se mide");
+    expect(html).toContain("<span>De la casa</span>");
+    expect(html).toContain("Ejemplo inventado. Entra a 100 $");
+    expect(estrategiasEs).not.toHaveProperty("estr_omega_hueco");
+    expect(estrategiasEn).not.toHaveProperty("estr_omega_mide_t");
   });
 
   it("el hub enlaza los siete estilos además de las casas", async () => {

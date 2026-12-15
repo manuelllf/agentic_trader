@@ -491,3 +491,32 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .criba-num span { color: 
 @media (min-width: 720px) {
   .lg .bloque-pub .cuadro-resultado { padding: 32px; }
 }
+
+/* Migas, lo esencial, criba y tarjetas de otros estilos en las páginas de estrategia (maqueta v31) */
+.lg :is(.portada, .bloque-pub) .migas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 14px; color: var(--muted); }
+.lg :is(.portada, .bloque-pub) .migas a { color: var(--p-petroleo-700); font-weight: 600; text-decoration: none; }
+html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .migas a { color: var(--p-petroleo-400); }
+.lg :is(.portada, .bloque-pub) .lo-esencial {
+  margin-top: 20px; padding: 20px; display: grid; gap: 12px; font-size: 16px; line-height: 24px; color: var(--ink2);
+  background: var(--p-petroleo-50); border: 1px solid var(--p-petroleo-100); border-radius: 20px;
+}
+.lg :is(.portada, .bloque-pub) .lo-esencial b { color: var(--ink); font-weight: 600; }
+.lg :is(.portada, .bloque-pub) .criba-seccion { margin-top: 40px; }
+.lg :is(.portada, .bloque-pub) .criba-bajada { margin: 8px 0 24px; color: var(--ink2); font-size: 16px; line-height: 24px; }
+.lg :is(.portada, .bloque-pub) a.tarjeta.enlace-tarjeta {
+  display: grid; gap: 6px; align-content: start; padding: 20px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--p-sombra);
+  color: inherit; text-decoration: none; transition: transform .18s ease;
+}
+.lg :is(.portada, .bloque-pub) a.tarjeta.enlace-tarjeta:hover { transform: translateY(-2px); }
+.lg :is(.portada, .bloque-pub) a.tarjeta.enlace-tarjeta h3 { font-size: 17px; line-height: 24px; font-weight: 600; }
+.lg :is(.portada, .bloque-pub) a.tarjeta.enlace-tarjeta p { font-size: 15px; line-height: 22px; color: var(--ink2); }
+.lg .bloque-pub .pg > .grid-tarjetas { margin-top: 16px; }
+@media (min-width: 720px) {
+  .lg .bloque-pub .pg > .grid-tarjetas.t3 { grid-template-columns: repeat(2, 1fr); }
+  .lg :is(.portada, .bloque-pub) .lo-esencial { padding: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg :is(.portada, .bloque-pub) a.tarjeta.enlace-tarjeta { transition: none; }
+  .lg :is(.portada, .bloque-pub) a.tarjeta.enlace-tarjeta:hover { transform: none; }
+}

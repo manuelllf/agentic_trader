@@ -54,6 +54,16 @@ export const MESSAGE_SCOPES = {
       estrategias: [/^estr_regla_titulo_/, /^estr_peso_/],
     },
   },
+  estilo: {
+    domains: [],
+    keys: {
+      builder: ["builder_regla_minimo", "builder_regla_maximo", "builder_regla_rango", "builder_yes"],
+    },
+    patterns: {
+      landing: [/^portada_criba_/],
+      estrategias: [/^estr_criba_/, /^estr_ej_etiqueta$/, /^estr_regla_titulo_/, /^estr_peso_/],
+    },
+  },
   aprender: { domains: ["learn"] },
   calculadoras: { domains: ["calculadoras"] },
   activos: { domains: ["activos"] },
