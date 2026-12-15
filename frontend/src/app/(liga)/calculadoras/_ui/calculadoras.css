@@ -320,8 +320,13 @@ html[data-theme="dark"] .lg .calc-pagina {
   text-align: right;
   color: #EEF6F5;
 }
-.lg .calc-pagina .calc-resultado .calc-desglose .calc-bueno {
+.lg .calc-pagina .calc-resultado .calc-cifra-xl.calc-bueno,
+.lg .calc-pagina .calc-resultado .calc-desglose dd.calc-bueno {
   color: #5CC98A;
+}
+.lg .calc-pagina .calc-resultado .calc-cifra-xl.calc-malo,
+.lg .calc-pagina .calc-resultado .calc-desglose dd.calc-malo {
+  color: #F08A7E;
 }
 .lg .calc-pagina .calc-resultado .calc-aviso {
   margin: 0;

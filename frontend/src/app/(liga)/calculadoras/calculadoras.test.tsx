@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import calcEs from "@vennett/textos/messages/es/calculadoras.json";
 import calcEn from "@vennett/textos/messages/en/calculadoras.json";
-import { aporteNecesario, interesCompuesto, objetivoFire } from "@/lib/calculos";
+import { aporteNecesario, comisionesFondos, interesCompuesto, objetivoFire, rentabilidadAnualizada, tasaReal } from "@/lib/calculos";
 import { CALCULADORAS, calculadoraPorSlug, otrasCalculadoras } from "./catalogo";
 import { crearFormateadores } from "./_ui/formato";
 import IndiceCalculadoras, { generateMetadata as metaIndice } from "./page";
@@ -18,6 +18,10 @@ import PaginaAhorroObjetivo, { generateMetadata as metaObjetivo } from "./ahorro
 import { CalculadoraObjetivo, INICIO_OBJETIVO } from "./ahorro-mensual-objetivo/CalculadoraObjetivo";
 import PaginaFire, { generateMetadata as metaFire } from "./fire/page";
 import { CalculadoraFire, INICIO_FIRE } from "./fire/CalculadoraFire";
+import PaginaComisionesFondos, { generateMetadata as metaComisiones } from "./comisiones-fondos/page";
+import { CalculadoraComisiones, INICIO_COMISIONES } from "./comisiones-fondos/CalculadoraComisiones";
+import PaginaRentabilidadAnualizada, { generateMetadata as metaRentabilidad } from "./rentabilidad-anualizada/page";
+import { CalculadoraRentabilidad, INICIO_RENTABILIDAD } from "./rentabilidad-anualizada/CalculadoraRentabilidad";
 
 const idioma = vi.hoisted(() => ({ valor: "es" as "es" | "en" }));
 const catalogos = vi.hoisted(() => ({ es: {} as Record<string, string>, en: {} as Record<string, string> }));
@@ -127,6 +131,65 @@ describe("render de servidor (sin JavaScript)", () => {
     expect(html).toContain('"@type":"WebApplication"');
     expect(html).not.toMatch(/calc_[a-z_]+/);
   });
+
+  it("comisiones de fondos pinta la diferencia de 65.552 €, la fórmula y JSON-LD en es y en", async () => {
+    const esperado = comisionesFondos({
+      capital: INICIO_COMISIONES.capital,
+      aporte: INICIO_COMISIONES.aporte,
+      tasaAnual: INICIO_COMISIONES.tasa / 100,
+      anios: INICIO_COMISIONES.anios,
+      comisionA: INICIO_COMISIONES.comA / 100,
+      comisionB: INICIO_COMISIONES.comB / 100,
+    });
+    expect(Math.round(esperado.coste)).toBe(65552);
+
+    idioma.valor = "es";
+    const htmlEs = renderServidor(await PaginaComisionesFondos(), "es");
+    expect(htmlEs).toContain(`<h1>${calcEs.calc_comisiones_h1}</h1>`);
+    expect(htmlEs).toContain(crearFormateadores("es").eur.format(esperado.coste));
+    expect(htmlEs).toContain(calcEs.calc_como_titulo);
+    expect(htmlEs).toContain(calcEs.calc_comisiones_nota);
+    expect(htmlEs).toContain('"@type":"WebApplication"');
+    expect(htmlEs).toContain('"@type":"BreadcrumbList"');
+    expect(htmlEs).not.toMatch(/calc_[a-z_]+/);
+
+    idioma.valor = "en";
+    const htmlEn = renderServidor(await PaginaComisionesFondos(), "en");
+    expect(htmlEn).toContain(`<h1>${calcEn.calc_comisiones_h1}</h1>`);
+    expect(htmlEn).toContain(crearFormateadores("en").eur.format(esperado.coste));
+    expect(htmlEn).not.toMatch(/calc_[a-z_]+/);
+  });
+
+  it("rentabilidad anualizada pinta +8,76 % anual, +6,11 % real, fórmula y JSON-LD en es y en", async () => {
+    const anual = rentabilidadAnualizada({
+      inicial: INICIO_RENTABILIDAD.inicial,
+      final: INICIO_RENTABILIDAD.final,
+      anios: INICIO_RENTABILIDAD.anios,
+    });
+    const real = tasaReal(anual, INICIO_RENTABILIDAD.inflacion / 100);
+
+    idioma.valor = "es";
+    const htmlEs = renderServidor(await PaginaRentabilidadAnualizada(), "es");
+    const fmtEs = crearFormateadores("es");
+    expect(fmtEs.pct(anual * 100)).toBe("8,76 %");
+    expect(fmtEs.pct(real * 100)).toBe("6,11 %");
+    expect(htmlEs).toContain(`<h1>${calcEs.calc_rentabilidad_h1}</h1>`);
+    expect(htmlEs).toContain("+8,76 %");
+    expect(htmlEs).toContain("+6,11 %");
+    expect(htmlEs).toContain("<sup>1/años</sup>");
+    expect(htmlEs).toContain(calcEs.calc_rentabilidad_nota);
+    expect(htmlEs).toContain('"@type":"WebApplication"');
+    expect(htmlEs).toContain('"@type":"BreadcrumbList"');
+    expect(htmlEs).not.toMatch(/calc_[a-z_]+/);
+
+    idioma.valor = "en";
+    const htmlEn = renderServidor(await PaginaRentabilidadAnualizada(), "en");
+    expect(htmlEn).toContain(`<h1>${calcEn.calc_rentabilidad_h1}</h1>`);
+    expect(htmlEn).toContain("+8.76 %");
+    expect(htmlEn).toContain("+6.11 %");
+    expect(htmlEn).toContain("<sup>1/years</sup>");
+    expect(htmlEn).not.toMatch(/calc_[a-z_]+/);
+  });
 });
 
 describe("metadatos", () => {
@@ -135,6 +198,8 @@ describe("metadatos", () => {
     ["interes-compuesto", metaInteres, "interes-compuesto"],
     ["ahorro-mensual-objetivo", metaObjetivo, "ahorro-mensual-objetivo"],
     ["fire", metaFire, "fire"],
+    ["comisiones-fondos", metaComisiones, "comisiones-fondos"],
+    ["rentabilidad-anualizada", metaRentabilidad, "rentabilidad-anualizada"],
   ] as const;
 
   it.each(casos)("%s cumple longitudes SEO y canonical/imagen en es y en", async (_nombre, fn, slug) => {
@@ -228,5 +293,32 @@ describe("islas de cliente", () => {
     const gastoInput = container.querySelector<HTMLInputElement>("#gasto")!;
     await act(async () => cambiarCampo(gastoInput, "3000"));
     expect(container.querySelector(".calc-cifra-xl")?.textContent).toBe(fmt.eur.format(900000));
+  });
+
+  it("comisiones de fondos muestra 65.552 €, invierte el texto si A es más barato y avisa si comisión > tasa", async () => {
+    await montar(<CalculadoraComisiones />, "es");
+    const fmt = crearFormateadores("es");
+    expect(container.querySelector(".calc-cifra-xl")?.textContent).toBe(fmt.eur.format(65552));
+    expect(container.querySelector(".calc-etiqueta")?.textContent).toBe(calcEs.calc_comisiones_etiqueta_coste);
+
+    const comAInput = container.querySelector<HTMLInputElement>("#comA")!;
+    await act(async () => cambiarCampo(comAInput, "0,1"));
+    expect(container.querySelector(".calc-etiqueta")?.textContent).toBe(calcEs.calc_comisiones_etiqueta_ganancia);
+
+    await act(async () => cambiarCampo(comAInput, "8"));
+    expect(container.querySelector(".calc-aviso")?.textContent).toBe(calcEs.calc_comisiones_aviso_mayor);
+  });
+
+  it("rentabilidad anualizada muestra +8,76 % y +6,11 % real y marca pérdidas con calc-malo", async () => {
+    await montar(<CalculadoraRentabilidad />, "es");
+    const cifra = () => container.querySelector(".calc-cifra-xl");
+    expect(cifra()?.textContent).toBe("+8,76 %");
+    expect(cifra()?.className).toContain("calc-bueno");
+    expect(container.querySelector(".calc-equivale")?.textContent).toContain("+6,11 %");
+
+    const finalInput = container.querySelector<HTMLInputElement>("#final")!;
+    await act(async () => cambiarCampo(finalInput, "8000"));
+    expect(cifra()?.textContent).toMatch(/^-/);
+    expect(cifra()?.className).toContain("calc-malo");
   });
 });
