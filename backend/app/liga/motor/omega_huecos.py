@@ -131,8 +131,9 @@ def simular(carry_over: Sequence[Operacion], alertas: Sequence[Alerta],
 
 
 def valor_hueco(numero: int, operaciones: Sequence[Operacion],
-               cierres: Mapping[str, Sequence[Cierre]], dia: date) -> Decimal:
-    """Producto de los retornos del hueco; un hueco en caja vale 1."""
+               cierres: Mapping[str, Sequence[Cierre]], dia: date,
+               desde: date | None = None) -> Decimal:
+    """Producto de los retornos del hueco desde `desde` (o desde su entrada); en caja vale 1."""
     ordenadas = sorted((o for o in operaciones if o.numero == numero), key=lambda o: o.entrada_dia)
     for anterior, siguiente in zip(ordenadas, ordenadas[1:], strict=False):
         if anterior.salida_dia is None or anterior.salida_dia > siguiente.entrada_dia:
@@ -158,13 +159,16 @@ def valor_hueco(numero: int, operaciones: Sequence[Operacion],
                                  cierre=op.salida_precio))
         niveles = indice(serie, dividendos=1.0)
         nivel_fin = niveles[max(d for d in niveles if d <= fin)]
-        factor *= Decimal(repr(nivel_fin))
+        # Un hueco arrastrado de la jornada anterior empieza el mes en el cierre del día base.
+        previos = [d for d in niveles if d <= desde] if desde is not None else []
+        nivel_base = niveles[max(previos)] if previos and op.entrada_dia < desde else 1.0
+        factor *= Decimal(repr(nivel_fin / nivel_base))
     return factor
 
 
 def rentabilidad_mes(operaciones: Sequence[Operacion], cierres: Mapping[str, Sequence[Cierre]],
                      dia_inicio: date, dia_fin: date, n_huecos: int = N_HUECOS) -> Decimal:
     """Media de los cinco huecos en dia_fin, menos uno."""
-    fin = sum((valor_hueco(n, operaciones, cierres, dia_fin) for n in range(1, n_huecos + 1)),
-              Decimal(0))
+    fin = sum((valor_hueco(n, operaciones, cierres, dia_fin, dia_inicio)
+               for n in range(1, n_huecos + 1)), Decimal(0))
     return redondear((fin / n_huecos - 1) * 100, 4)

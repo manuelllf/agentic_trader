@@ -187,6 +187,18 @@ def test_rentabilidad_del_mes_con_los_cinco_huecos():
     assert r == Decimal("0.2000")
 
 
+def test_el_mes_solo_cuenta_lo_que_rinde_un_hueco_arrastrado_desde_el_dia_base():
+    """Un hueco abierto en la jornada anterior empieza el mes en 1: su ganancia previa no cuenta."""
+    base = D0 + timedelta(days=10)
+    fin = base + timedelta(days=10)
+    ops = [Operacion(1, "AAA", D0, 100)]
+    # +50% antes del día base y +10% dentro del mes
+    cierres = {"AAA": [Cierre(D0, 100), Cierre(base, 150), Cierre(fin, 165)]}
+    r = rentabilidad_mes(ops, cierres, base, fin)
+    # (1.10 + 4 cajas) / 5 - 1 = 2%
+    assert r == Decimal("2.0000")
+
+
 def test_falta_el_cierre_de_entrada_es_un_error():
     ops = [Operacion(1, "AAA", D0 + timedelta(days=4), 100)]
     with pytest.raises(ValueError):
