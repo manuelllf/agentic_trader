@@ -6,6 +6,11 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sesion = vi.hoisted(() => ({ valor: "fuera" as "cargando" | "fuera" | "dentro" }));
+const globoMock = vi.hoisted(() => ({
+  encender: vi.fn(),
+  senalar: vi.fn(),
+  destruir: vi.fn(),
+}));
 vi.mock("../_sesion/SesionContext", () => ({ useRedirigirSiHaySesion: () => sesion.valor }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("./portada.css", () => ({}));
@@ -15,8 +20,9 @@ vi.mock("@/components/aviso-idioma.css", () => ({}));
 vi.mock("./globo/motor", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./globo/motor")>();
   class GloboMock {
-    encender = vi.fn();
-    destruir = vi.fn();
+    encender = globoMock.encender;
+    senalar = globoMock.senalar;
+    destruir = globoMock.destruir;
   }
   return { ...actual, Globo: GloboMock };
 });
@@ -52,23 +58,34 @@ const MENSAJES = {
 
 const N = 5692;
 const VACIO = "0".repeat(Math.ceil(N / 4));
-const estilo = (pasan: number) => ({
-  pasan,
-  mapa: VACIO,
-  cinco: [
-    ["MU", "Micron Technology", 14, 82.7],
-    ["SKHY", "SK hynix", 13, 81.8],
-    ["FSM", "Fortuna Mining", 1800, 79.8],
-    ["AU", "AngloGold Ashanti", 372, 79],
-    ["SQM", "Sociedad Química y Minera", 680, 78.6],
-  ].map(([ticker, nombre, rango, nota]) => ({
-    ticker: ticker as string,
-    nombre: nombre as string,
-    rango: rango as number,
-    nota: nota as number,
-  })),
-  reglas: [{ clave: "rentables", params: { roe_pct: 15 }, detalle: "ROE de al menos 15 %" }],
-});
+const DIEZ_EMPRESAS = [
+  ["MU", "Micron Technology", 14, 82.7],
+  ["SKHY", "SK hynix", 13, 81.8],
+  ["FSM", "Fortuna Mining", 1800, 79.8],
+  ["AU", "AngloGold Ashanti", 372, 79],
+  ["SQM", "Sociedad Química y Minera", 680, 78.6],
+  ["NEM", "Newmont", 210, 78.1],
+  ["KGC", "Kinross Gold", 490, 77.4],
+  ["GFI", "Gold Fields", 520, 76.9],
+  ["AEM", "Agnico Eagle Mines", 155, 76.3],
+  ["WPM", "Wheaton Precious Metals", 230, 75.8],
+].map(([ticker, nombre, rango, nota]) => ({
+  ticker: ticker as string,
+  nombre: nombre as string,
+  rango: rango as number,
+  nota: nota as number,
+}));
+
+const estilo = (pasan: number, cuantas = DIEZ_EMPRESAS.length) => {
+  const elegidas = DIEZ_EMPRESAS.slice(0, cuantas);
+  return {
+    pasan,
+    mapa: VACIO,
+    cinco: elegidas.slice(0, 5),
+    elegidas,
+    reglas: [{ clave: "rentables", params: { roe_pct: 15 }, detalle: "ROE de al menos 15 %" }],
+  };
+};
 
 const DEMO: PortadaDemo = {
   foto_id: 2,
@@ -114,6 +131,9 @@ describe("Portada", () => {
 
   beforeEach(() => {
     sesion.valor = "fuera";
+    globoMock.encender.mockClear();
+    globoMock.senalar.mockClear();
+    globoMock.destruir.mockClear();
     contenedor = document.createElement("div");
     document.body.append(contenedor);
     root = createRoot(contenedor);
@@ -187,23 +207,96 @@ describe("Portada", () => {
     expect(verEstilo()).toBe("/estrategias/estrategia-pequenas");
   });
 
-  it("la criba cambia N entre 3, 5, 7 y 10 con avisos en 3 y 10", () => {
+  it("la criba cambia N entre 3, 5, 7 y 10 con empresas reales y actualiza el globo", () => {
     montar();
     const botonesN = [...contenedor.querySelectorAll<HTMLButtonElement>('.criba-n[role="group"] button')];
+    const nombresFilas = () => [...contenedor.querySelectorAll(".cinco li span")].map((s) => s.textContent);
+
     expect(botonesN.map((b) => b.textContent)).toEqual(["3", "5", "7", "10"]);
+    expect(botonesN.every((b) => b.getAttribute("aria-disabled") === null)).toBe(true);
     expect(botonesN[1].getAttribute("aria-pressed")).toBe("true");
-    expect(contenedor.querySelectorAll(".cinco li")).toHaveLength(5);
+    expect(nombresFilas()).toEqual(DIEZ_EMPRESAS.slice(0, 5).map((e) => e.nombre));
     expect(contenedor.querySelector(".criba-aviso")).toBeNull();
+    expect(globoMock.encender).toHaveBeenLastCalledWith(
+      expect.any(Uint8Array),
+      DIEZ_EMPRESAS.slice(0, 5).map(({ ticker, rango }) => ({ ticker, rango })),
+      412,
+    );
 
     act(() => botonesN[0].click());
     expect(botonesN[0].getAttribute("aria-pressed")).toBe("true");
-    expect(contenedor.querySelectorAll(".cinco li")).toHaveLength(3);
+    expect(nombresFilas()).toEqual(DIEZ_EMPRESAS.slice(0, 3).map((e) => e.nombre));
     expect(contenedor.querySelector(".criba-aviso")?.textContent).toContain("Con 3 empresas");
+    expect(globoMock.encender).toHaveBeenLastCalledWith(
+      expect.any(Uint8Array),
+      DIEZ_EMPRESAS.slice(0, 3).map(({ ticker, rango }) => ({ ticker, rango })),
+      412,
+    );
+
+    act(() => botonesN[2].click());
+    expect(botonesN[2].getAttribute("aria-pressed")).toBe("true");
+    expect(nombresFilas()).toEqual(DIEZ_EMPRESAS.slice(0, 7).map((e) => e.nombre));
+    expect(contenedor.querySelector(".criba-aviso")).toBeNull();
+    expect(globoMock.encender).toHaveBeenLastCalledWith(
+      expect.any(Uint8Array),
+      DIEZ_EMPRESAS.slice(0, 7).map(({ ticker, rango }) => ({ ticker, rango })),
+      412,
+    );
 
     act(() => botonesN[3].click());
     expect(botonesN[3].getAttribute("aria-pressed")).toBe("true");
-    expect(contenedor.querySelectorAll(".cinco li")).toHaveLength(10);
+    expect(nombresFilas()).toEqual(DIEZ_EMPRESAS.map((e) => e.nombre));
     expect(contenedor.querySelector(".criba-aviso")?.textContent).toContain("Con 10 empresas");
+    expect(contenedor.querySelector(".criba .nota")?.textContent).toContain("30 de noviembre");
+    expect(globoMock.encender).toHaveBeenLastCalledWith(
+      expect.any(Uint8Array),
+      DIEZ_EMPRESAS.map(({ ticker, rango }) => ({ ticker, rango })),
+      412,
+    );
+
+    const septimaFila = contenedor.querySelectorAll<HTMLLIElement>(".cinco li")[6];
+    act(() => septimaFila.click());
+    expect(globoMock.senalar).toHaveBeenCalledWith(6, -1);
+  });
+
+  it("si un estilo trae menos empresas que las opciones de N, muestra solo las reales y deshabilita las opciones imposibles", () => {
+    const demoCorta: PortadaDemo = {
+      ...DEMO,
+      estilos: { ...DEMO.estilos, calidad: estilo(4, 4) },
+    };
+    montar({ demo: demoCorta });
+
+    const botonesN = [...contenedor.querySelectorAll<HTMLButtonElement>('.criba-n[role="group"] button')];
+    expect(botonesN[0].getAttribute("aria-disabled")).toBeNull();
+    expect(botonesN[1].getAttribute("aria-disabled")).toBe("true");
+    expect(botonesN[2].getAttribute("aria-disabled")).toBe("true");
+    expect(botonesN[3].getAttribute("aria-disabled")).toBe("true");
+
+    const avisoId = botonesN[1].getAttribute("aria-describedby");
+    expect(avisoId).toBeTruthy();
+    expect(document.getElementById(avisoId!)?.textContent).toContain("4 empresas disponibles");
+    expect([...contenedor.querySelectorAll(".cinco li span")].map((s) => s.textContent)).toEqual(
+      DIEZ_EMPRESAS.slice(0, 4).map((e) => e.nombre),
+    );
+    expect(globoMock.encender).toHaveBeenLastCalledWith(
+      expect.any(Uint8Array),
+      DIEZ_EMPRESAS.slice(0, 4).map(({ ticker, rango }) => ({ ticker, rango })),
+      4,
+    );
+
+    // Pulsar una opción deshabilitada no cambia la selección ni inventa filas.
+    act(() => botonesN[3].click());
+    expect(contenedor.querySelectorAll(".cinco li")).toHaveLength(4);
+
+    // Pulsar una opción válida (3) sí recorta a 3 y actualiza el globo.
+    act(() => botonesN[0].click());
+    expect(botonesN[0].getAttribute("aria-pressed")).toBe("true");
+    expect(contenedor.querySelectorAll(".cinco li")).toHaveLength(3);
+    expect(globoMock.encender).toHaveBeenLastCalledWith(
+      expect.any(Uint8Array),
+      DIEZ_EMPRESAS.slice(0, 3).map(({ ticker, rango }) => ({ ticker, rango })),
+      4,
+    );
   });
 
   it.each(["es", "en"] as const)("las filas de la casa enlazan sin descripción y enlazan a la clasificación en %s", (idioma) => {
@@ -244,11 +337,13 @@ describe("Portada", () => {
     ]);
   });
 
-  it("sin datos de la demo no pinta canvas pero sí hero, estilos, criba ilustrativa y semana ilustrativa", () => {
+  it("sin datos de la demo no pinta canvas ni empresas ficticias pero sí hero, estilos y semana ilustrativa", () => {
     const el = pintarSsr({ demo: null });
     expect(el.querySelector("h1")?.textContent).toBe("Escribe tu idea. Vennett la pone a prueba contra el S&P 500.");
     expect(el.querySelector("canvas")).toBeNull();
     expect(el.querySelectorAll('.estilos [role="radio"]')).toHaveLength(7);
-    expect(el.querySelector(".criba .nota")?.textContent).toContain("Ejemplo ilustrativo");
+    expect(el.querySelectorAll(".cinco li")).toHaveLength(0);
+    expect(el.querySelector(".criba .nota")).toBeNull();
+    expect(el.querySelector("#semana .nota")?.textContent).toContain("Ejemplo ilustrativo");
   });
 });

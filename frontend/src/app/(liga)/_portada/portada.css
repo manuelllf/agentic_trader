@@ -293,6 +293,7 @@ html[data-theme="dark"] .lg .portada .criba-num span { color: #A9C2BF; }
   border: 1px solid var(--line2); background: var(--surface); color: var(--ink);
   font: inherit; font-weight: 600; cursor: pointer;
 }
+.lg .portada .criba-n button[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 .lg .portada .criba-n button[aria-pressed="true"] {
   background: var(--p-petroleo-500); border-color: var(--p-petroleo-500); color: #FFFFFF;
 }

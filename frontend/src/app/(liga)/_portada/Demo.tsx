@@ -3,7 +3,7 @@
 // Sección «Tu idea» de la portada (maqueta v31): globo compacto, selector de los 7 estilos como radiogroup
 // y criba en tres pasos con selector de tamaño de cartera (3, 5, 7 o 10 empresas).
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ORDEN_ESTILOS, type PortadaDemo } from "@/lib/liga/portada";
@@ -28,6 +28,7 @@ export function Demo({ datos, idioma }: Props) {
   const claveActual = ORDEN_ESTILOS[k];
   const estiloDemo = datos?.estilos[claveActual];
   const [cuentaGlobo, setCuentaGlobo] = useState<number | null>(null);
+  const idLimiteN = useId();
 
   const lienzo = useRef<HTMLCanvasElement>(null);
   const caja = useRef<HTMLDivElement>(null);
@@ -38,6 +39,11 @@ export function Demo({ datos, idioma }: Props) {
     () => (datos ? ORDEN_ESTILOS.map((c) => decodificarMapa(datos.estilos[c].mapa, datos.total)) : []),
     [datos],
   );
+  const elegidas = useMemo(
+    () => (estiloDemo ? (estiloDemo.elegidas ?? estiloDemo.cinco) : []),
+    [estiloDemo],
+  );
+  const elegidasVisibles = useMemo(() => elegidas.slice(0, nEmpresas), [elegidas, nEmpresas]);
 
   // El globo vive fuera de React: se monta con los datos y se destruye al desmontar o cambiar de idioma.
   useEffect(() => {
@@ -55,36 +61,30 @@ export function Demo({ datos, idioma }: Props) {
 
   // Al cambiar estilo o tamaño de cartera, actualiza el globo.
   useEffect(() => {
-    if (!datos || !globo.current) return;
-    const e = datos.estilos[claveActual];
-    globo.current.encender(bits[k], e.cinco.slice(0, nEmpresas).map((c) => ({ ticker: c.ticker, rango: c.rango })), e.pasan);
-  }, [datos, bits, claveActual, k, nEmpresas]);
+    if (!datos || !globo.current || !estiloDemo) return;
+    globo.current.encender(
+      bits[k],
+      elegidasVisibles.map((c) => ({ ticker: c.ticker, rango: c.rango })),
+      estiloDemo.pasan,
+    );
+  }, [datos, bits, estiloDemo, elegidasVisibles, k]);
 
   const estiloCatalogo = ESTILOS.find((e) => e.clave === claveActual) ?? ESTILOS[0];
   const total = datos?.total ?? TOTAL_DEFECTO;
   const pasan = estiloDemo?.pasan ?? PASAN_EJEMPLO[claveActual];
   const cuenta = datos && cuentaGlobo !== null ? cuentaGlobo : pasan;
+  const nMostradas = datos ? elegidasVisibles.length : nEmpresas;
+  const hayOpcionesDeshabilitadas = Boolean(datos && elegidas.length < OPCIONES_N[OPCIONES_N.length - 1]);
   const descartadas = Math.max(total - pasan, 0);
-  const resto = Math.max(pasan - nEmpresas, 0);
+  const resto = Math.max(pasan - nMostradas, 0);
   const anchoFiltro = Math.max((pasan / Math.max(total, 1)) * 100, 2).toFixed(1);
-  const anchoCorte = Math.max((nEmpresas / Math.max(pasan, 1)) * 100, 2).toFixed(1);
-  const cincoReales = estiloDemo?.cinco ?? [];
-  const usaEjemplos = !datos || nEmpresas > cincoReales.length;
+  const anchoCorte = Math.max((nMostradas / Math.max(pasan, 1)) * 100, 2).toFixed(1);
   const nombreEstilo = t(`builder_style_${claveActual}_titulo`);
-  const avisoN = nEmpresas === 3 ? t("portada_criba_aviso_3") : nEmpresas === 10 ? t("portada_criba_aviso_10") : "";
+  const avisoN = nMostradas === 3 ? t("portada_criba_aviso_3") : nMostradas === 10 ? t("portada_criba_aviso_10") : "";
   const pct = (valor: number) => `${valor}${idioma === "es" ? " %" : "%"}`;
-
-  const filasCandidatas = Array.from({ length: nEmpresas }, (_, i) => {
-    const real = cincoReales[i];
-    if (real) {
-      return { clave: real.ticker, nombre: real.nombre, nota: t("portada_criba_nota", { nota: decimal(real.nota, idioma) }) };
-    }
-    return {
-      clave: `ej-${i + 1}`,
-      nombre: t("portada_criba_ejemplo_empresa", { i: i + 1 }),
-      nota: t("portada_criba_nota", { nota: String(90 - i * 3) }),
-    };
-  });
+  const senalarEmpresa = (indice: number) => {
+    globo.current?.senalar(indice, -1);
+  };
 
   const moverEstilo = (indice: number, tecla: string) => {
     const paso = tecla === "ArrowDown" || tecla === "ArrowRight" ? 1 : tecla === "ArrowUp" || tecla === "ArrowLeft" ? -1 : 0;
@@ -102,7 +102,7 @@ export function Demo({ datos, idioma }: Props) {
           <span className="ceja">{t("portada_tu_idea_ceja")}</span>
           <h2 id="titular">
             {datos
-              ? t.rich("portada_titular", { pasan: miles(cuenta, idioma), n: nEmpresas, num: (c) => <span className="num-d">{c}</span> })
+              ? t.rich("portada_titular", { pasan: miles(cuenta, idioma), n: nMostradas, num: (c) => <span className="num-d">{c}</span> })
               : t("portada_titular_sin_datos")}
           </h2>
         </div>
@@ -114,7 +114,7 @@ export function Demo({ datos, idioma }: Props) {
                 <div className="globo-lienzo" ref={caja}>
                   <canvas ref={lienzo} role="img" aria-label={t("portada_globo_estado", {
                     pasan: miles(pasan, idioma), total: miles(datos.total, idioma),
-                    estilo: nombreEstilo, nombres: cincoReales.slice(0, nEmpresas).map((c) => c.nombre).join(", "),
+                    estilo: nombreEstilo, nombres: elegidasVisibles.map((c) => c.nombre).join(", "),
                   })} />
                 </div>
                 <p className="nota ayuda">{t("portada_globo_ayuda")}</p>
@@ -189,28 +189,40 @@ export function Demo({ datos, idioma }: Props) {
 
                   <li className="criba-paso">
                     <div className="criba-num">
-                      <b className="cifra">{nEmpresas}</b>
+                      <b className="cifra">{nMostradas}</b>
                       <span>{t("portada_criba_entran")}</span>
                     </div>
                     <div className="criba-cuerpo">
-                      <h3>{t("portada_criba_paso3_t", { n: nEmpresas })}</h3>
+                      <h3>{t("portada_criba_paso3_t", { n: nMostradas })}</h3>
                       <div className="criba-n" role="group" aria-label={t("portada_criba_n_label")}>
                         <span>{t("portada_criba_n_label")}</span>
-                        {OPCIONES_N.map((opcion) => (
-                          <button
-                            key={opcion}
-                            type="button"
-                            aria-pressed={nEmpresas === opcion}
-                            onClick={() => setNEmpresas(opcion)}
-                          >
-                            {opcion}
-                          </button>
-                        ))}
+                        {OPCIONES_N.map((opcion) => {
+                          const deshabilitada = Boolean(datos && opcion > elegidas.length);
+                          return (
+                            <button
+                              key={opcion}
+                              type="button"
+                              aria-pressed={!deshabilitada && nEmpresas === opcion}
+                              aria-disabled={deshabilitada || undefined}
+                              aria-describedby={deshabilitada ? idLimiteN : undefined}
+                              onClick={() => {
+                                if (!deshabilitada) setNEmpresas(opcion);
+                              }}
+                            >
+                              {opcion}
+                            </button>
+                          );
+                        })}
                       </div>
+                      {hayOpcionesDeshabilitadas && (
+                        <p className="criba-aviso" id={idLimiteN}>
+                          {t("portada_criba_limite_n", { disponibles: elegidas.length })}
+                        </p>
+                      )}
                       <p>
                         {datos
-                          ? t("portada_criba_paso3_p", { pasan: miles(pasan, idioma), n: nEmpresas, resto: miles(resto, idioma) })
-                          : t("portada_criba_paso3_p_sin_datos", { n: nEmpresas })}
+                          ? t("portada_criba_paso3_p", { pasan: miles(pasan, idioma), n: nMostradas, resto: miles(resto, idioma) })
+                          : t("portada_criba_paso3_p_sin_datos", { n: nMostradas })}
                       </p>
                       {avisoN && <p className="criba-aviso">{avisoN}</p>}
                       <ul className="criba-filas criba-pesos">
@@ -221,24 +233,32 @@ export function Demo({ datos, idioma }: Props) {
                           </li>
                         ))}
                       </ul>
-                      <p className="criba-sub">{t("portada_criba_entrarian", { n: nEmpresas })}</p>
-                      <ol className="cinco">
-                        {filasCandidatas.map((c) => (
-                          <li key={c.clave}>
-                            <span>{c.nombre}</span>
-                            <b className="cifra">{c.nota}</b>
-                          </li>
-                        ))}
-                      </ol>
+                      {elegidasVisibles.length > 0 && (
+                        <>
+                          <p className="criba-sub">{t("portada_criba_entrarian", { n: nMostradas })}</p>
+                          <ol className="cinco">
+                            {elegidasVisibles.map((c, i) => (
+                              <li
+                                key={c.ticker}
+                                onMouseEnter={() => senalarEmpresa(i)}
+                                onClick={() => senalarEmpresa(i)}
+                              >
+                                <span>{c.nombre}</span>
+                                <b className="cifra">{t("portada_criba_nota", { nota: decimal(c.nota, idioma) })}</b>
+                              </li>
+                            ))}
+                          </ol>
+                        </>
+                      )}
                       <div className="criba-barra"><span style={{ width: `${anchoCorte}%` }} /></div>
                     </div>
                   </li>
                 </ol>
-                <p className="nota">
-                  {!usaEjemplos && datos?.notas_del
-                    ? t("portada_criba_nota_real", { fecha: diaMes(datos.notas_del, idioma), total: miles(datos.total, idioma) })
-                    : t("portada_criba_nota_ejemplo")}
-                </p>
+                {datos?.notas_del && (
+                  <p className="nota">
+                    {t("portada_criba_nota_real", { fecha: diaMes(datos.notas_del, idioma), total: miles(datos.total, idioma) })}
+                  </p>
+                )}
               </div>
             </div>
             <p>
