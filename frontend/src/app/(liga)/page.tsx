@@ -1,6 +1,6 @@
 import type { Viewport } from "next";
 import { Portada } from "./_portada/Portada";
-import type { BoletinPortada } from "./_portada/Secciones";
+import type { ArticuloPortada } from "./_portada/Secciones";
 import { getLocale, getTranslations } from "next-intl/server";
 import { estadoCriptico } from "@/lib/criptico/estado";
 import type { Idioma } from "@/lib/criptico/tipos";
@@ -13,23 +13,21 @@ export async function generateMetadata() {
   return metadataCompartir({ titulo: t("portada_meta_titulo"), descripcion: t("portada_meta_descripcion"), idioma, ruta: "/" });
 }
 
-// La barra del sistema va del petróleo hondo de la demo, igual en claro y en oscuro.
 // Se repite el viewport raíz porque esta exportación lo sustituye.
 export const viewport: Viewport = {
   width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#052522" },
-    { media: "(prefers-color-scheme: dark)", color: "#021614" },
+    { media: "(prefers-color-scheme: light)", color: "#F5F9F8" },
+    { media: "(prefers-color-scheme: dark)", color: "#061110" },
   ],
 };
 
-// El último artículo del boletín; si la API falla o no hay ninguno, la pieza no sale.
-async function ultimoArticulo(idioma: Idioma): Promise<BoletinPortada> {
+// Los últimos tres artículos del boletín; si la API falla o no hay ninguno, la sección no sale.
+async function ultimosArticulos(idioma: Idioma): Promise<ArticuloPortada[]> {
   try {
-    const [articulo] = await listarPublicados(idioma);
-    if (!articulo) return null;
-    return { slug: articulo.slug, titulo: articulo.titulo, resumen: articulo.resumen, minutos: Math.max(1, Math.round(articulo.palabras / 200)) };
+    const lista = await listarPublicados(idioma);
+    return lista.slice(0, 3).map((a) => ({ slug: a.slug, titulo: a.titulo, publicado_en: a.publicado_en }));
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -39,7 +37,7 @@ const AVISO_SESION = `try{if(localStorage.getItem("liguilla-sesion"))document.do
 export default async function Page() {
   const locale = await getLocale();
   const idioma: Idioma = locale === "en" ? "en" : "es";
-  const [demo, criptico, boletin] = await Promise.all([leerPortadaDemo(idioma), estadoCriptico(idioma), ultimoArticulo(idioma)]);
+  const [demo, criptico, articulos] = await Promise.all([leerPortadaDemo(idioma), estadoCriptico(idioma), ultimosArticulos(idioma)]);
   const datos = [
     { "@context": "https://schema.org", "@type": "WebSite", name: "Vennett", url: URL_PUBLICA, inLanguage: locale },
     { "@context": "https://schema.org", "@type": "Organization", name: "Vennett", url: URL_PUBLICA, sameAs: PERFILES_PUBLICOS },
@@ -47,6 +45,6 @@ export default async function Page() {
   return <>
     <script>{AVISO_SESION}</script>
     <script type="application/ld+json">{escaparJsonLd(datos)}</script>
-    <Portada demo={demo} criptico={criptico} boletin={boletin} />
+    <Portada demo={demo} criptico={criptico} articulos={articulos} />
   </>;
 }

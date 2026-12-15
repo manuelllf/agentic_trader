@@ -1,249 +1,254 @@
 "use client";
 
-// La demo de la portada (maqueta v15): el globo de la foto activa y las 7 ideas fijas.
-// Elegir una idea escanea el globo; el número del titular baja a la vez que el escaneo.
+// Sección «Tu idea» de la portada (maqueta v31): globo compacto, selector de los 7 estilos como radiogroup
+// y criba en tres pasos con selector de tamaño de cartera (3, 5, 7 o 10 empresas).
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ORDEN_ESTILOS, empresaPorRango, type EmpresaRango, type PortadaDemo } from "@/lib/liga/portada";
-import { Globo, decodificarMapa, type Senal } from "./globo/motor";
-import { decimal, miles, type Idioma } from "./formato";
+import { ORDEN_ESTILOS, type PortadaDemo } from "@/lib/liga/portada";
+import { CLAVES_PESO, ESTILOS, slugDeEstilo, valorRegla } from "../estrategias/estilos";
+import { hrefPublico } from "../_ui/enlacesPublicos";
+import { Globo, decodificarMapa } from "./globo/motor";
+import { decimal, diaMes, miles, type Idioma } from "./formato";
 
-type Origen = "inicio" | "carrusel" | "toque" | "lista";
-const ABRE = 570, CIERRA = 960; // minutos desde medianoche en Nueva York
-
-function Comprobado() {
-  return <svg className="ok" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.5l3.6 3.6L14.5 5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-}
-
-/** «grande», «mediana» o «pequeña» según los cortes de 10.000 y 1.000 M$ de la foto. */
-export function tamanoDe(rango: number, datos: PortadaDemo): "grande" | "mediana" | "pequena" {
-  const corte = (musd: number) => datos.anillos.find((a) => a.musd === musd)?.rango ?? 0;
-  return rango < corte(10000) ? "grande" : rango < corte(1000) ? "mediana" : "pequena";
-}
-
-function useHoy(idioma: Idioma) {
-  const t = useTranslations();
-  const [texto, setTexto] = useState<string | null>(null);
-  useEffect(() => {
-    const pintar = () => {
-      const ahora = new Date(), o: Record<string, string> = {};
-      new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", hour12: false, weekday: "short", hour: "2-digit", minute: "2-digit" })
-        .formatToParts(ahora).forEach((x) => { o[x.type] = x.value; });
-      const min = (Number(o.hour) % 24) * 60 + Number(o.minute), finde = o.weekday === "Sat" || o.weekday === "Sun";
-      const dur = (m: number) => m >= 60 ? t("hoy_horas", { h: Math.floor(m / 60), m: m % 60 }) : t("hoy_minutos", { m });
-      const f = new Intl.DateTimeFormat(idioma === "es" ? "es-ES" : "en-US", { weekday: "long", day: "numeric", month: "long" }).format(ahora);
-      const bolsa = finde ? t("portada_bolsa_lunes") : min < ABRE ? t("portada_bolsa_abre_en", { dur: dur(ABRE - min) })
-        : min < CIERRA ? t("portada_bolsa_cierra_en", { dur: dur(CIERRA - min) }) : t("portada_bolsa_cerrada");
-      setTexto(`${f.charAt(0).toUpperCase()}${f.slice(1)}. ${bolsa}`);
-    };
-    pintar();
-    const id = setInterval(pintar, 20000);
-    return () => clearInterval(id);
-  }, [idioma, t]);
-  return texto;
-}
-
-type Props = {
-  datos: PortadaDemo | null;
-  idioma: Idioma;
-  k: number;
-  alElegir: (k: number) => void;
-  alAbrir: (hoja: "idea" | "quien") => void;
+const OPCIONES_N = [3, 5, 7, 10] as const;
+type TamanoCartera = (typeof OPCIONES_N)[number];
+const TOTAL_DEFECTO = 5692;
+const PASAN_EJEMPLO: Record<string, number> = {
+  calidad: 412, dividendo: 298, crecimiento: 533, maduros: 611, balance: 357, castigadas: 128, pequenas: 741,
 };
 
-export function Demo({ datos, idioma, k, alElegir, alAbrir }: Props) {
+type Props = { datos: PortadaDemo | null; idioma: Idioma };
+
+export function Demo({ datos, idioma }: Props) {
   const t = useTranslations();
-  const hoy = useHoy(idioma);
-  const n = (x: number) => miles(x, idioma);
-  const estilos = ORDEN_ESTILOS.map((clave) => ({
-    clave, nombre: t(`builder_style_${clave}_titulo`), desc: t(`builder_style_${clave}_descripcion`), datos: datos?.estilos[clave],
-  }));
-  const bits = useMemo(() => datos ? ORDEN_ESTILOS.map((c) => decodificarMapa(datos.estilos[c].mapa, datos.total)) : [], [datos]);
+  const [k, setK] = useState(0);
+  const [nEmpresas, setNEmpresas] = useState<TamanoCartera>(5);
+  const claveActual = ORDEN_ESTILOS[k];
+  const estiloDemo = datos?.estilos[claveActual];
+  const [cuentaGlobo, setCuentaGlobo] = useState<number | null>(null);
 
-  const [cuenta, setCuenta] = useState(() => datos?.estilos[ORDEN_ESTILOS[0]].pasan ?? 0);
-  const [senal, setSenal] = useState<Senal>({ tipo: "cinco", indice: 0 });
-  const [empresas, setEmpresas] = useState<Record<number, EmpresaRango>>({});
-  const [ayudaFuera, setAyudaFuera] = useState(false);
+  const lienzo = useRef<HTMLCanvasElement>(null);
+  const caja = useRef<HTMLDivElement>(null);
+  const globo = useRef<Globo | null>(null);
+  const botones = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const lienzo = useRef<HTMLCanvasElement>(null), caja = useRef<HTMLDivElement>(null), carrusel = useRef<HTMLDivElement>(null);
-  const tarjetas = useRef<(HTMLButtonElement | null)[]>([]), botones = useRef<(HTMLButtonElement | null)[]>([]);
-  const globo = useRef<Globo | null>(null), actualK = useRef(-1), quieto = useRef(false), pedidas = useRef(new Set<number>());
-  const raton = useRef<{ x: number; l: number; dx: number; k: number } | null>(null), sinClic = useRef(false);
+  const bits = useMemo(
+    () => (datos ? ORDEN_ESTILOS.map((c) => decodificarMapa(datos.estilos[c].mapa, datos.total)) : []),
+    [datos],
+  );
 
-  const centrar = (j: number, suave: boolean) => {
-    const c = carrusel.current, tj = tarjetas.current[j];
-    if (c && tj) c.scrollTo({ left: tj.offsetLeft - (c.clientWidth - tj.offsetWidth) / 2, behavior: suave ? "smooth" : "auto" });
-  };
-  const masCentrada = () => {
-    const c = carrusel.current;
-    if (!c) return 0;
-    const centro = c.scrollLeft + c.clientWidth / 2;
-    let mejor = 0, dmin = Infinity;
-    tarjetas.current.forEach((tj, j) => { if (!tj) return; const d = Math.abs(tj.offsetLeft + tj.offsetWidth / 2 - centro); if (d < dmin) { dmin = d; mejor = j; } });
-    return mejor;
-  };
-
-  // `elegir` se lee desde manejadores nativos y temporizadores: siempre la última versión.
-  const elegirRef = useRef<(j: number, origen: Origen) => void>(() => {});
-  useLayoutEffect(() => { elegirRef.current = (j, origen) => {
-    if (!datos || j === actualK.current) return;
-    actualK.current = j;
-    const e = datos.estilos[ORDEN_ESTILOS[j]];
-    alElegir(j);
-    setSenal({ tipo: "cinco", indice: 0 });
-    globo.current?.encender(bits[j], e.cinco.map((c) => ({ ticker: c.ticker, rango: c.rango })), e.pasan);
-    if (origen !== "carrusel") centrar(j, !quieto.current && origen !== "inicio");
-  }; });
-  const elegir = (j: number, origen: Origen) => elegirRef.current(j, origen);
-
-  // El globo vive fuera de React: se crea una vez con los datos y se destruye al salir.
+  // El globo vive fuera de React: se monta con los datos y se destruye al desmontar o cambiar de idioma.
   useEffect(() => {
     if (!datos || !lienzo.current || !caja.current) return;
-    quieto.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const g = new Globo(lienzo.current, caja.current, {
       total: datos.total,
       anillos: datos.anillos.map((a) => ({ rango: a.rango, etiqueta: t("portada_anillo", { musd: miles(a.musd, idioma) }) })),
-      alContar: setCuenta,
-      alTocar: (s) => {
-        setSenal(s);
-        // El nombre se pide al tocar, una vez por empresa: la página no carga las 5.723.
-        if (s.tipo !== "empresa" || pedidas.current.has(s.rango)) return;
-        pedidas.current.add(s.rango);
-        void empresaPorRango(s.rango).then((emp) => {
-          if (emp) setEmpresas((p) => ({ ...p, [s.rango]: emp }));
-          else pedidas.current.delete(s.rango);
-        });
-      },
-      alPrimerToque: () => setAyudaFuera(true),
+      alContar: setCuentaGlobo,
+      alTocar: () => {},
     });
     globo.current = g;
-    actualK.current = -1;
-    // El único movimiento sin tocar nada: de todas las empresas a la primera idea.
-    if (!quieto.current) setCuenta(datos.total);
-    const id = setTimeout(() => elegir(0, "inicio"), quieto.current ? 0 : 600);
-    return () => { clearTimeout(id); g.destruir(); globo.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- el globo se crea solo al cambiar los datos o el idioma
+    return () => { g.destruir(); globo.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- el globo solo se recrea si cambian los datos o el idioma
   }, [datos, idioma]);
 
-  // Carrusel: la tarjeta que queda en el centro al soltar es la elegida; con ratón también se arrastra.
+  // Al cambiar estilo o tamaño de cartera, actualiza el globo.
   useEffect(() => {
-    const c = carrusel.current;
-    if (!c) return;
-    let tScroll: ReturnType<typeof setTimeout> | undefined;
-    const alDesplazar = () => {
-      if (raton.current) return;
-      clearTimeout(tScroll);
-      tScroll = setTimeout(() => elegirRef.current(masCentrada(), "carrusel"), 90);
-    };
-    const bajar = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || e.button !== 0) return;
-      raton.current = { x: e.clientX, l: c.scrollLeft, dx: 0, k: masCentrada() };
-      c.classList.add("arrastrando");
-    };
-    const mover = (e: PointerEvent) => {
-      const r = raton.current;
-      if (!r) return;
-      r.dx = e.clientX - r.x;
-      c.scrollLeft = r.l - r.dx;
-    };
-    const soltar = () => {
-      const r = raton.current;
-      if (!r) return;
-      const total = tarjetas.current.length;
-      const j = Math.abs(r.dx) > 40 ? Math.max(0, Math.min(total - 1, r.k + (r.dx < 0 ? 1 : -1))) : masCentrada();
-      raton.current = null;
-      if (Math.abs(r.dx) > 5) { sinClic.current = true; setTimeout(() => { sinClic.current = false; }, 0); }
-      centrar(j, !quieto.current);
-      setTimeout(() => c.classList.remove("arrastrando"), quieto.current ? 0 : 450);
-      elegirRef.current(j, "carrusel");
-    };
-    c.addEventListener("scroll", alDesplazar, { passive: true });
-    c.addEventListener("pointerdown", bajar);
-    window.addEventListener("pointermove", mover);
-    window.addEventListener("pointerup", soltar);
-    return () => {
-      clearTimeout(tScroll);
-      c.removeEventListener("scroll", alDesplazar);
-      c.removeEventListener("pointerdown", bajar);
-      window.removeEventListener("pointermove", mover);
-      window.removeEventListener("pointerup", soltar);
-    };
-  }, []);
+    if (!datos || !globo.current) return;
+    const e = datos.estilos[claveActual];
+    globo.current.encender(bits[k], e.cinco.slice(0, nEmpresas).map((c) => ({ ticker: c.ticker, rango: c.rango })), e.pasan);
+  }, [datos, bits, claveActual, k, nEmpresas]);
 
-  const actual = estilos[k];
-  const cinco = actual.datos?.cinco ?? [];
-  const tamano = (rango: number) => datos ? t(`portada_tamano_${tamanoDe(rango, datos)}`) : "";
-  const negrita = (c: ReactNode) => <b>{c}</b>;
+  const estiloCatalogo = ESTILOS.find((e) => e.clave === claveActual) ?? ESTILOS[0];
+  const total = datos?.total ?? TOTAL_DEFECTO;
+  const pasan = estiloDemo?.pasan ?? PASAN_EJEMPLO[claveActual];
+  const cuenta = datos && cuentaGlobo !== null ? cuentaGlobo : pasan;
+  const descartadas = Math.max(total - pasan, 0);
+  const resto = Math.max(pasan - nEmpresas, 0);
+  const anchoFiltro = Math.max((pasan / Math.max(total, 1)) * 100, 2).toFixed(1);
+  const anchoCorte = Math.max((nEmpresas / Math.max(pasan, 1)) * 100, 2).toFixed(1);
+  const cincoReales = estiloDemo?.cinco ?? [];
+  const usaEjemplos = !datos || nEmpresas > cincoReales.length;
+  const nombreEstilo = t(`builder_style_${claveActual}_titulo`);
+  const avisoN = nEmpresas === 3 ? t("portada_criba_aviso_3") : nEmpresas === 10 ? t("portada_criba_aviso_10") : "";
+  const pct = (valor: number) => `${valor}${idioma === "es" ? " %" : "%"}`;
 
-  let estrella: ReactNode = null;
-  if (datos && senal.tipo === "cinco" && cinco[senal.indice]) {
-    const c = cinco[senal.indice];
-    estrella = t.rich("portada_estrella_cinco", { b: negrita, pos: senal.indice + 1, nombre: c.nombre, ticker: c.ticker, tamano: tamano(c.rango), nota: decimal(c.nota, idioma) });
-  } else if (datos && senal.tipo === "empresa") {
-    const pasa = bits[k]?.[senal.rango] === 1, emp = empresas[senal.rango];
-    const valores = { b: negrita, puesto: n(senal.rango + 1), total: n(datos.total), tamano: tamano(senal.rango) };
-    estrella = <>
-      {emp ? t.rich("portada_estrella_empresa", { ...valores, nombre: emp.nombre ?? emp.ticker, ticker: emp.ticker }) : t.rich("portada_estrella_puesto", valores)}
-      {" "}{t(pasa ? "portada_estrella_pasa" : "portada_estrella_no_pasa")}
-    </>;
-  }
+  const filasCandidatas = Array.from({ length: nEmpresas }, (_, i) => {
+    const real = cincoReales[i];
+    if (real) {
+      return { clave: real.ticker, nombre: real.nombre, nota: t("portada_criba_nota", { nota: decimal(real.nota, idioma) }) };
+    }
+    return {
+      clave: `ej-${i + 1}`,
+      nombre: t("portada_criba_ejemplo_empresa", { i: i + 1 }),
+      nota: t("portada_criba_nota", { nota: String(90 - i * 3) }),
+    };
+  });
 
-  return <section className="hondo" id="hondo" aria-labelledby="titular">
-    <div className="dentro">
-      <div className="h-texto">
-        <p className="ceja">{t("portada_ceja")}</p>
-        <p className="hoy">{hoy ?? " "}</p>
-        <h1 className="titular" id="titular">{t("portada_promesa")}</h1>
-        <p className="promesa-sub">{datos ? t("portada_promesa_sub", { total: n(datos.total) }) : t("portada_promesa_sub_sin_datos")}</p>
-      </div>
+  const moverEstilo = (indice: number, tecla: string) => {
+    const paso = tecla === "ArrowDown" || tecla === "ArrowRight" ? 1 : tecla === "ArrowUp" || tecla === "ArrowLeft" ? -1 : 0;
+    if (!paso) return null;
+    const siguiente = (indice + paso + ORDEN_ESTILOS.length) % ORDEN_ESTILOS.length;
+    setK(siguiente);
+    botones.current[siguiente]?.focus();
+    return siguiente;
+  };
 
-      {datos && <>
-        {/* La cifra que baja con el escaneo es el título de la demo, no la promesa. */}
-        <h2 className="cifra-demo">{t.rich("portada_titular", { pasan: n(cuenta), num: (c) => <span className="num">{c}</span> })}</h2>
-        <div className="lista">
-          <ul role="radiogroup" aria-label={t("portada_ideas_elige")}>
-            {estilos.map((e, j) => <li key={e.clave}>
-              <button ref={(b) => { botones.current[j] = b; }} type="button" className="opcion" role="radio" aria-checked={j === k} tabIndex={j === k ? 0 : -1}
-                onClick={() => elegir(j, "lista")}
-                onKeyDown={(ev) => {
-                  const d = ev.key === "ArrowDown" || ev.key === "ArrowRight" ? 1 : ev.key === "ArrowUp" || ev.key === "ArrowLeft" ? -1 : 0;
-                  if (!d) return;
-                  ev.preventDefault();
-                  const m = (j + d + estilos.length) % estilos.length;
-                  elegir(m, "lista"); botones.current[m]?.focus();
-                }}>
-                <span className="n">{e.nombre}</span><span className="c">{n(e.datos?.pasan ?? 0)}</span><Comprobado />
-              </button>
-            </li>)}
-          </ul>
-          <p className="desc">{actual.desc}</p>
+  return (
+    <section className="seccion sand" id="tu-idea" aria-labelledby="titular">
+      <div className="contenedor">
+        <div className="cab-seccion">
+          <span className="ceja">{t("portada_tu_idea_ceja")}</span>
+          <h2 id="titular">
+            {datos
+              ? t.rich("portada_titular", { pasan: miles(cuenta, idioma), n: nEmpresas, num: (c) => <span className="num-d">{c}</span> })
+              : t("portada_titular_sin_datos")}
+          </h2>
         </div>
 
-        <div className="mapa" ref={caja}>
-          <canvas ref={lienzo} role="img" aria-label={t("portada_globo_estado", {
-            pasan: n(actual.datos?.pasan ?? 0), total: n(datos.total), estilo: actual.nombre, nombres: cinco.map((c) => c.nombre).join(", "),
-          })} />
-          <p className={`ayuda-globo${ayudaFuera ? " fuera" : ""}`}>{t("portada_globo_ayuda")}</p>
-        </div>
-        <p className="estrella" aria-live="polite"><span>{estrella}</span></p>
+        <div className="demo">
+          <div className="demo-lado">
+            {datos && (
+              <div className="globo-caja" aria-label={t("portada_globo_aria", { total: miles(datos.total, idioma) })}>
+                <div className="globo-lienzo" ref={caja}>
+                  <canvas ref={lienzo} role="img" aria-label={t("portada_globo_estado", {
+                    pasan: miles(pasan, idioma), total: miles(datos.total, idioma),
+                    estilo: nombreEstilo, nombres: cincoReales.slice(0, nEmpresas).map((c) => c.nombre).join(", "),
+                  })} />
+                </div>
+                <p className="nota ayuda">{t("portada_globo_ayuda")}</p>
+              </div>
+            )}
 
-        <div className="mandos">
-          <div className="carrusel" ref={carrusel} aria-label={t("portada_ideas_aria")}>
-            {estilos.map((e, j) => <button key={e.clave} ref={(b) => { tarjetas.current[j] = b; }} type="button" className="tarjeta"
-              aria-current={j === k} aria-label={t("portada_idea_aria", { nombre: e.nombre, n: n(e.datos?.pasan ?? 0) })}
-              onClick={() => { if (!sinClic.current) elegir(j, "toque"); }}>
-              <span className="tn">{e.nombre}</span><span className="tc">{n(e.datos?.pasan ?? 0)}</span><span className="td">{e.desc}</span>
-            </button>)}
+            <p className="nota estilos-pista" id="estilos-pista">{t("portada_estilos_pista")}</p>
+            <div className="estilos" role="radiogroup" aria-labelledby="estilos-pista">
+              {ORDEN_ESTILOS.map((clave, j) => (
+                <button
+                  key={clave}
+                  ref={(b) => { botones.current[j] = b; }}
+                  type="button"
+                  className="estilo-tarjeta"
+                  role="radio"
+                  aria-checked={j === k}
+                  tabIndex={j === k ? 0 : -1}
+                  onClick={() => setK(j)}
+                  onKeyDown={(ev) => {
+                    if (moverEstilo(j, ev.key) !== null) ev.preventDefault();
+                  }}
+                >
+                  {t(`builder_style_${clave}_titulo`)}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="paginas" aria-hidden="true">{estilos.map((e, j) => <i key={e.clave} className={j === k ? "on" : undefined} />)}</div>
-        </div>
-      </>}
 
-      <div className="accion">
-        <button type="button" className="boton-h" onClick={() => alAbrir("idea")}>{t("portada_escribir_idea")}</button>
-        <p className="gratis">{t("portada_gratis")} <button type="button" onClick={() => alAbrir("quien")}>{t("portada_quien_detras")}</button></p>
+          <div className="demo-panel">
+            <div className="criba-caja">
+              <div className="criba">
+                <ol className="criba-pasos">
+                  <li className="criba-paso">
+                    <div className="criba-num">
+                      <b className="cifra">{miles(total, idioma)}</b>
+                      <span>{t("portada_criba_empresas")}</span>
+                    </div>
+                    <div className="criba-cuerpo">
+                      <h3>{t("portada_criba_paso1_t")}</h3>
+                      <p>
+                        {datos?.notas_del
+                          ? t("portada_criba_paso1_p", { fecha: diaMes(datos.notas_del, idioma) })
+                          : t("portada_criba_paso1_p_sin_fecha")}
+                      </p>
+                      <div className="criba-barra"><span style={{ width: "100%" }} /></div>
+                    </div>
+                  </li>
+
+                  <li className="criba-paso">
+                    <div className="criba-num">
+                      <b className="cifra">{miles(pasan, idioma)}</b>
+                      <span>{t("portada_criba_pasan")}</span>
+                    </div>
+                    <div className="criba-cuerpo">
+                      <h3>{t("portada_criba_paso2_t")}</h3>
+                      <p>
+                        {datos
+                          ? t("portada_criba_paso2_p", { descartadas: miles(descartadas, idioma) })
+                          : t("portada_criba_paso2_p_sin_datos")}
+                      </p>
+                      <ul className="criba-filas">
+                        {estiloCatalogo.reglas.map((r) => (
+                          <li key={r.clave}>
+                            <span>{t(`estr_regla_titulo_${r.clave}`)}</span>
+                            <b className="cifra">{valorRegla(r, t, idioma)}</b>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="criba-barra"><span style={{ width: `${anchoFiltro}%` }} /></div>
+                    </div>
+                  </li>
+
+                  <li className="criba-paso">
+                    <div className="criba-num">
+                      <b className="cifra">{nEmpresas}</b>
+                      <span>{t("portada_criba_entran")}</span>
+                    </div>
+                    <div className="criba-cuerpo">
+                      <h3>{t("portada_criba_paso3_t", { n: nEmpresas })}</h3>
+                      <div className="criba-n" role="group" aria-label={t("portada_criba_n_label")}>
+                        <span>{t("portada_criba_n_label")}</span>
+                        {OPCIONES_N.map((opcion) => (
+                          <button
+                            key={opcion}
+                            type="button"
+                            aria-pressed={nEmpresas === opcion}
+                            onClick={() => setNEmpresas(opcion)}
+                          >
+                            {opcion}
+                          </button>
+                        ))}
+                      </div>
+                      <p>
+                        {datos
+                          ? t("portada_criba_paso3_p", { pasan: miles(pasan, idioma), n: nEmpresas, resto: miles(resto, idioma) })
+                          : t("portada_criba_paso3_p_sin_datos", { n: nEmpresas })}
+                      </p>
+                      {avisoN && <p className="criba-aviso">{avisoN}</p>}
+                      <ul className="criba-filas criba-pesos">
+                        {CLAVES_PESO.map((clavePeso) => (
+                          <li key={clavePeso}>
+                            <span>{t(`estr_peso_${clavePeso}`)}</span>
+                            <b className="cifra">{pct(estiloCatalogo.pesos[clavePeso] ?? 0)}</b>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="criba-sub">{t("portada_criba_entrarian", { n: nEmpresas })}</p>
+                      <ol className="cinco">
+                        {filasCandidatas.map((c) => (
+                          <li key={c.clave}>
+                            <span>{c.nombre}</span>
+                            <b className="cifra">{c.nota}</b>
+                          </li>
+                        ))}
+                      </ol>
+                      <div className="criba-barra"><span style={{ width: `${anchoCorte}%` }} /></div>
+                    </div>
+                  </li>
+                </ol>
+                <p className="nota">
+                  {!usaEjemplos && datos?.notas_del
+                    ? t("portada_criba_nota_real", { fecha: diaMes(datos.notas_del, idioma), total: miles(datos.total, idioma) })
+                    : t("portada_criba_nota_ejemplo")}
+                </p>
+              </div>
+            </div>
+            <p>
+              <Link className="btn" href={hrefPublico(`/estrategias/${slugDeEstilo(claveActual)}`, idioma)}>
+                {t("portada_criba_ver_estilo")}
+              </Link>
+            </p>
+          </div>
+        </div>
       </div>
-    </div>
-  </section>;
+    </section>
+  );
 }
