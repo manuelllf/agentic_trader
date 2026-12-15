@@ -205,4 +205,13 @@ describe("generarLlmsTxt", () => {
     expect(sin).toContain("https://vennett.app/calculadoras/fire.md");
     expect(sin).toContain("https://vennett.app/en/calculadoras/fire.md");
   });
+
+  it("anuncia el MCP solo cuando está encendido", async () => {
+    const [tEs, tEn] = await Promise.all([traductorMarkdown("es"), traductorMarkdown("en")]);
+    expect(generarLlmsTxt({ articulosEs: [], articulosEn: [], tEs, tEn })).not.toContain("/api/mcp");
+    const con = generarLlmsTxt({ articulosEs: [], articulosEn: [], tEs, tEn, conMcp: true });
+    expect(con).toContain("## MCP");
+    expect(con).toContain("https://vennett.app/api/mcp");
+    expect(con).not.toContain("/api/mcp/me");
+  });
 });

@@ -1,0 +1,208 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reiniciarLimites } from "@/lib/mcp/guardas";
+import { GET, POST } from "./route";
+
+const VERSION = "2026-07-28";
+const META = {
+  "io.modelcontextprotocol/protocolVersion": VERSION,
+  "io.modelcontextprotocol/clientInfo": { name: "prueba", version: "1" },
+  "io.modelcontextprotocol/clientCapabilities": {},
+};
+const CABECERAS = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+
+/** Petición de la época 2026-07-28: sin handshake, cada mensaje lleva su versión y cabeceras de enrutado. */
+const moderna = (method: string, params: Record<string, unknown> = {}, extra: Record<string, string> = {}) =>
+  POST(
+    new Request("https://vennett.app/api/mcp", {
+      method: "POST",
+      headers: { ...CABECERAS, "mcp-protocol-version": VERSION, "mcp-method": method, ...(typeof params.name === "string" ? { "mcp-name": params.name } : {}), ...extra },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: { ...params, _meta: META } }),
+    }),
+  );
+
+const llamar = async (name: string, args: Record<string, unknown> = {}) => {
+  const r = await moderna("tools/call", { name, arguments: args });
+  return { status: r.status, cuerpo: (await r.json()) as { result?: { structuredContent: Record<string, unknown>; isError?: boolean; content: { text: string }[] }; error?: { code: number; message: string } } };
+};
+
+/** Cliente de la época anterior (2025): arranca con `initialize` y no manda cabeceras de enrutado. */
+const antigua = (method: string, params: Record<string, unknown> = {}) =>
+  POST(new Request("https://vennett.app/api/mcp", { method: "POST", headers: { ...CABECERAS, "mcp-protocol-version": "2025-06-18" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }));
+
+describe("MCP público", () => {
+  beforeEach(() => {
+    reiniciarLimites();
+    vi.stubEnv("MCP_PUBLIC_ENABLED", "true");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("está apagado salvo que se encienda", async () => {
+    vi.stubEnv("MCP_PUBLIC_ENABLED", "");
+    expect((await moderna("server/discover")).status).toBe(404);
+    expect((await GET(new Request("https://vennett.app/api/mcp"))).status).toBe(404);
+  });
+
+  it("se descubre sin handshake y anuncia herramientas", async () => {
+    const r = await moderna("server/discover");
+    const cuerpo = await r.json();
+    expect(r.status).toBe(200);
+    expect(cuerpo.result.supportedVersions).toContain(VERSION);
+    expect(cuerpo.result.capabilities.tools).toBeDefined();
+  });
+
+  it("sigue sirviendo a los clientes de 2025 con initialize", async () => {
+    const r = await antigua("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "viejo", version: "1" } });
+    expect(r.status).toBe(200);
+    const texto = await r.text();
+    expect(texto).toContain("vennett-public");
+  });
+
+  it("lista las ocho herramientas, todas de solo lectura", async () => {
+    const cuerpo = await (await moderna("tools/list")).json();
+    const tools = cuerpo.result.tools as { name: string; annotations: unknown }[];
+    expect(tools.map((t) => t.name)).toEqual([
+      "get_league_standings", "get_house_strategies", "run_financial_calculator",
+      "search_blog_articles", "get_blog_article", "get_glossary_guide",
+      "get_strategy_catalog", "check_strategy_draft",
+    ]);
+    for (const t of tools) {
+      expect(t.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+    }
+  });
+
+  it("rechaza cabeceras de enrutado que no coinciden con el cuerpo", async () => {
+    const r = await moderna("tools/list", {}, { "mcp-method": "tools/call" });
+    expect(r.status).toBe(400);
+  });
+
+  it("rechaza argumentos fuera de esquema", async () => {
+    const limite = await llamar("get_league_standings", { limit: 500 });
+    expect(limite.cuerpo.result?.isError ?? true).toBe(true);
+    expect(JSON.stringify(limite.cuerpo)).toContain("limit");
+    const extra = await llamar("get_blog_article", { slug: "a", extra: 1 });
+    expect(extra.cuerpo.result?.isError ?? true).toBe(true);
+    const slugMalo = await llamar("get_blog_article", { slug: "../etc" });
+    expect(slugMalo.cuerpo.result?.isError ?? true).toBe(true);
+  });
+
+  it("calcula el interés compuesto con aviso y fuente", async () => {
+    const { cuerpo } = await llamar("run_financial_calculator", { calculator: "compound_interest", monthly_contribution: 200, annual_rate_pct: 7, years: 30 });
+    const datos = cuerpo.result?.structuredContent as Record<string, number | string>;
+    expect(cuerpo.result?.isError).toBe(false);
+    expect(datos.total_contributed).toBe(72000);
+    expect(datos.final_amount).toBeGreaterThan(200000);
+    expect(datos.source_url).toBe("https://vennett.app/calculadoras/interes-compuesto");
+    expect(String(datos.disclaimer)).toContain("paper trading");
+  });
+
+  it("avisa de lo que falta en una calculadora", async () => {
+    const { cuerpo } = await llamar("run_financial_calculator", { calculator: "fund_fees", years: 30 });
+    expect(cuerpo.result?.isError).toBe(true);
+    expect(String(cuerpo.result?.structuredContent.error)).toContain("fee_a_pct");
+  });
+
+  it("busca en el blog", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify([
+        { slug: "regla-4-fire", titulo: "La regla del 4 %", resumen: "De dónde sale", publicado_en: "2026-12-15", palabras: 900 },
+        { slug: "otro", titulo: "Otro", resumen: "Nada", publicado_en: "2026-12-14", palabras: 400 },
+      ])),
+    );
+    const { cuerpo } = await llamar("search_blog_articles", { query: "regla" });
+    const datos = cuerpo.result?.structuredContent as { total_matches: number; articles: { markdown_url: string }[] };
+    expect(datos.total_matches).toBe(1);
+    expect(datos.articles[0].markdown_url).toBe("https://vennett.app/blog/regla-4-fire.md");
+  });
+
+  it("la clasificación no devuelve alias ni identificadores", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({
+        temporada: { id: 1, nombre: "Temporada 1", cuenta: false, estado: "abierta", n_jornadas: 4 },
+        total: 1,
+        sp_temporada: "1.0000",
+        filas: [{
+          posicion: 1, equipo: { id: "uuid-secreto", nombre: "Mi estrategia", casa: null, autor: "alias-privado" },
+          puntos: 3, jornadas: 1, ganadas: 1, empatadas: 0, perdidas: 0, dif_sp: 0.5,
+          acumulado: { rentabilidad: "2.0000", sp500: "1.0000", diferencia_pp: "1.0000", hasta: "2026-12-12", periodos: 1, incompleta: false },
+        }],
+      })),
+    );
+    const { cuerpo } = await llamar("get_league_standings");
+    const texto = JSON.stringify(cuerpo);
+    expect(texto).not.toContain("alias-privado");
+    expect(texto).not.toContain("uuid-secreto");
+    expect((cuerpo.result?.structuredContent.standings as { return_pct: number }[])[0].return_pct).toBe(2);
+  });
+
+  it("lista las guías y devuelve una en Markdown, en los dos idiomas", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 500 }));
+    const lista = await llamar("get_glossary_guide");
+    const guias = lista.cuerpo.result?.structuredContent.guides as { title: string }[];
+    expect(guias.length).toBeGreaterThan(15);
+    expect(guias.every((g) => g.title.length > 3 && !g.title.startsWith("learn_"))).toBe(true);
+    for (const lang of ["es", "en"]) {
+      const una = await llamar("get_glossary_guide", { slug: "que-es-el-drawdown", lang });
+      expect(una.cuerpo.result?.structuredContent.found).toBe(true);
+      expect(String(una.cuerpo.result?.structuredContent.markdown).length).toBeGreaterThan(500);
+    }
+    expect((await llamar("get_glossary_guide", { slug: "no-existe" })).cuerpo.result?.isError).toBe(true);
+  });
+
+  it("da el catálogo de reglas tal como lo manda el backend", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ version: 3, reglas: [{ clave: "barata", titulo: "Que no esté cara", parametros: [] }], n_empresas: [3, 5, 7, 10] })),
+    );
+    const { cuerpo } = await llamar("get_strategy_catalog", { lang: "en" });
+    const datos = cuerpo.result?.structuredContent as { catalog_version: number; catalog: { reglas: { clave: string }[] } };
+    expect(datos.catalog_version).toBe(3);
+    expect(datos.catalog.reglas[0].clave).toBe("barata");
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/liga/catalogo");
+    expect((init.headers as Record<string, string>)["Accept-Language"]).toBe("en");
+  });
+
+  it("comprueba un borrador sin guardar nada y da el enlace solo si vale", async () => {
+    const borrador = { idea: "empresas con poca deuda", rules: [{ clave: "deuda", params: { anios: 2 } }], weights: { negocio: 25, precio: 25, deuda: 25, pronto: 25, pregunta: 0 }, company_count: 5, allocation: "igual", max_per_sector: 0 };
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({ valida: true, errores: [], catalogo_version: 3 })));
+    const ok = (await llamar("check_strategy_draft", borrador)).cuerpo.result?.structuredContent as { valid: boolean; create_url: string };
+    expect(ok.valid).toBe(true);
+    expect(ok.create_url).toBe("https://vennett.app/crear?idea=empresas%20con%20poca%20deuda");
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("/liga/catalogo/validar");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toMatchObject({ reglas: [{ clave: "deuda", params: { anios: 2 } }], n_empresas: 5, reparto: "igual", max_por_sector: 0 });
+    expect(init.headers).not.toHaveProperty("Authorization");
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ valida: false, errores: ["Quita una regla"], catalogo_version: 3 })));
+    const mal = (await llamar("check_strategy_draft", borrador)).cuerpo.result?.structuredContent as { valid: boolean; errors: string[]; create_url?: string };
+    expect(mal.valid).toBe(false);
+    expect(mal.errors).toEqual(["Quita una regla"]);
+    expect(mal.create_url).toBeUndefined();
+  });
+
+  it("rechaza borradores mal formados antes de llamar al backend", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    const sinPesos = await llamar("check_strategy_draft", { rules: [], company_count: 5, allocation: "igual", max_per_sector: 0 });
+    expect(sinPesos.cuerpo.result?.isError ?? true).toBe(true);
+    const pesoRaro = await llamar("check_strategy_draft", { rules: [], weights: { inventado: 1 }, company_count: 5, allocation: "igual", max_per_sector: 0 });
+    expect(pesoRaro.cuerpo.result?.isError ?? true).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rechaza orígenes ajenos y frena las ráfagas", async () => {
+    expect((await moderna("server/discover", {}, { origin: "https://malo.example" })).status).toBe(403);
+    expect((await moderna("server/discover", {}, { origin: "https://vennett.app" })).status).toBe(200);
+    reiniciarLimites();
+    let ultima = 200;
+    for (let i = 0; i < 35; i++) ultima = (await moderna("server/discover", {}, { "x-forwarded-for": "1.2.3.4" })).status;
+    expect(ultima).toBe(429);
+  });
+
+  it("corta los cuerpos grandes", async () => {
+    const r = await POST(new Request("https://vennett.app/api/mcp", { method: "POST", headers: CABECERAS, body: JSON.stringify({ x: "a".repeat(20000) }) }));
+    expect(r.status).toBe(413);
+  });
+});

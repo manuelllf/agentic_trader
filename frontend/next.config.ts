@@ -36,6 +36,9 @@ const nextConfig: NextConfig = {
       // Enlaces universales: las rutas responden 404 hasta tener los identificadores (ver lib/enlaces).
       { source: "/.well-known/apple-app-site-association", destination: "/enlaces-apple" },
       { source: "/.well-known/assetlinks.json", destination: "/enlaces-android" },
+      // Descubrimiento OAuth (RFC 9728) del MCP personal; responde 404 mientras esté apagado.
+      { source: "/.well-known/oauth-protected-resource/api/mcp/me", destination: "/api/mcp/recurso" },
+      { source: "/.well-known/oauth-protected-resource", destination: "/api/mcp/recurso" },
       ...(api ? [{ source: "/api/review/:path*", destination: `${api}/:path*` }] : []),
       ...(auth ? [{ source: "/auth/v1/:path*", destination: `${auth}/auth/v1/:path*` }] : []),
     ];

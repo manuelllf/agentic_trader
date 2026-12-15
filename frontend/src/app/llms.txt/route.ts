@@ -16,7 +16,7 @@ export async function GET(): Promise<NextResponse> {
     activosDisponibles(),
   ]);
 
-  const cuerpo = generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn, conActivos });
+  const cuerpo = generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn, conActivos, conMcp: process.env.MCP_PUBLIC_ENABLED === "true" });
   return new NextResponse(cuerpo, {
     status: 200,
     headers: {

@@ -21,6 +21,11 @@ function metodoDeOpciones(opciones: ts.Expression | undefined): string | undefin
   return opciones.properties.some(ts.isSpreadAssignment) ? undefined : "GET";
 }
 
+function metodoConCuerpo(opciones: ts.Expression | undefined): string | undefined {
+  if (!opciones || !ts.isObjectLiteralExpression(opciones)) return undefined;
+  return opciones.properties.some((p) => (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) && p.name.getText() === "cuerpo") ? "POST" : "GET";
+}
+
 // Las funciones que reciben la ruta. Una nueva que llame a la API se añade aquí.
 function envoltorio(nombre: string, fichero: string): Envoltorio | null {
   if (nombre === "llamar" && fichero === "lib/blog/admin.ts") {
@@ -43,6 +48,10 @@ function envoltorio(nombre: string, fichero: string): Envoltorio | null {
     useCarga: { servicio: "agente", metodo: "GET" },
     postAgente: { servicio: "agente", metodo: "POST" },
     useLista: { servicio: "vennett", metodo: "GET" },
+    // MCP: `leerPropio` lee bajo /liga/mcp con el token del titular; `consultarPublico` va a /liga y es POST si lleva cuerpo.
+    leerPropio: { servicio: "vennett", metodo: "GET", prefijo: "/liga/mcp" },
+    escribirPropio: { servicio: "vennett", metodo: "POST", prefijo: "/liga/mcp" },
+    consultarPublico: { servicio: "vennett", prefijo: "/liga", metodo: (n) => metodoConCuerpo(n.arguments[1]) },
   };
   if (nombre === "leer" && fichero !== "lib/aprender.ts") return null;
   return Object.prototype.hasOwnProperty.call(tabla, nombre) ? tabla[nombre] : null;

@@ -14,12 +14,14 @@ export interface DatosLlmsTxt {
   tEs: TraductorMd;
   tEn: TraductorMd;
   conActivos?: boolean;
+  /** El MCP público está encendido: solo entonces se anuncia, para no apuntar a una dirección que da 404. */
+  conMcp?: boolean;
 }
 
 const urlEs = (ruta: string) => urlsDeIdiomas(URL_PUBLICA, ruta).es;
 const urlEn = (ruta: string) => urlsDeIdiomas(URL_PUBLICA, ruta).en;
 
-export function generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn, conActivos = true }: DatosLlmsTxt): string {
+export function generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn, conActivos = true, conMcp = false }: DatosLlmsTxt): string {
   const guias = todasLasGuias();
   const calculadoras = calculadorasPublicadas(conActivos);
 
@@ -44,6 +46,16 @@ export function generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn, conActivos 
     ),
     "",
   ];
+
+  if (conMcp) {
+    lineas.push(
+      "## MCP",
+      "",
+      `Servidor MCP público de solo lectura (Streamable HTTP, sin cuenta): ${URL_PUBLICA}/api/mcp`,
+      "Herramientas: clasificación de la liga, estrategias de la casa, calculadoras, blog, guías, catálogo de reglas y comprobación de borradores de estrategia. Información educativa y simulada, no asesoramiento.",
+      "",
+    );
+  }
 
   if (articulosEs.length > 0) {
     lineas.push(
