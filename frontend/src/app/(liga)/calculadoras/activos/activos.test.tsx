@@ -248,10 +248,17 @@ describe("isla de cliente CalculadoraActivos", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await montar("es");
-    const combo = container.querySelector<HTMLButtonElement>('[role="combobox"]')!;
+    const combo = container.querySelector<HTMLButtonElement>(".act-combo-btn")!;
+    expect(combo.getAttribute("role")).toBeNull();
+    expect(combo.getAttribute("aria-expanded")).toBe("false");
     await act(async () => {
       combo.click();
     });
+    // Abierto, el combobox es el campo de búsqueda (el que tiene el foco y la opción activa).
+    const campo = container.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    expect(campo.getAttribute("aria-expanded")).toBe("true");
+    expect(campo.getAttribute("aria-autocomplete")).toBe("list");
+    expect(campo.getAttribute("aria-controls")).toBe(container.querySelector('[role="listbox"]')!.id);
 
     const buscador = container.querySelector<HTMLInputElement>(".act-combo-buscar")!;
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -272,6 +279,18 @@ describe("isla de cliente CalculadoraActivos", () => {
       await vi.advanceTimersByTimeAsync(300);
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("el selector de moneda es un radiogroup de teclado: un solo tabulador y flechas para cambiar", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    await montar("es");
+    const radios = () => [...container.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    expect(radios().map((r) => r.tabIndex)).toEqual([0, -1]);
+    await act(async () => {
+      radios()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    });
+    expect(radios().map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    expect(radios().map((r) => r.tabIndex)).toEqual([-1, 0]);
   });
 
   it("muestra el error mapeado del backend (429 con Retry-After) y oculta el botón de exportar", async () => {

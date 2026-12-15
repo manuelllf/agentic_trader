@@ -230,8 +230,25 @@ describe("leerNumero", () => {
     ["-50", -50],
     ["1,000", 1],
     [1234.5, 1234.5],
+    ["0.005", 0.005],
+    ["0,005", 0.005],
+    ["0.010", 0.01],
+    ["0.075", 0.075],
+    ["12,5", 12.5],
   ])("interpreta %s como %s", (entrada, esperado) => {
     expect(leerNumero(entrada)).toBe(esperado);
+  });
+
+  it.each([
+    ["1,000,000", 1000000],
+    ["10,000", 10000],
+    ["10,000.5", 10000.5],
+    ["0.005", 0.005],
+    ["0,005", 0.005],
+    ["12.5", 12.5],
+    ["1.000", 1],
+  ])("en inglés interpreta %s como %s", (entrada, esperado) => {
+    expect(leerNumero(entrada, "en")).toBe(esperado);
   });
 
   it.each(["", "   ", "abc", "12a", "NaN", "Infinity", "1,2,3"])("devuelve null para %s", (entrada) => {

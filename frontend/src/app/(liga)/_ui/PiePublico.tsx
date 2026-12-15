@@ -31,7 +31,7 @@ export function PiePublico({ conActivos = true }: { conActivos?: boolean }) {
       </div>
       <div className="pp-aviso">
         <p>{t("publico_pie_aviso")}</p>
-        <p>{t("publico_pie_copyright", { anio: new Date().getFullYear() })}</p>
+        <p>{t("publico_pie_copyright", { anio: new Date().getUTCFullYear() })}</p>
       </div>
     </div>
   </footer>;

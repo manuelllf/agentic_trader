@@ -7,8 +7,6 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { reportarError } from "@/lib/liga/errores";
-import { BarraPestanas } from "./_ui/BarraPestanas";
-import { Campana } from "./_avisos/Campana";
 import { Sesion } from "./_sesion/Sesion";
 import "./liga/ranking.css";
 import "./_ui/grupos.css";
@@ -36,7 +34,7 @@ export default function ErrorDePantalla({ error, reset }: {
   return (
     <main className="scroll lv-pagina pg-pagina">
       {/* Sin título en la barra: el de la pantalla es el del aviso (un solo h1). */}
-      <header className="cab centrada"><Sesion /><span /><div className="cab-der"><Campana variante="cabecera" /></div></header>
+      <header className="cab centrada"><Sesion /><span /><span /></header>
       <div className="pg">
         <div className="pg-vacio">
           <svg className="ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2"
@@ -64,7 +62,6 @@ export default function ErrorDePantalla({ error, reset }: {
           </div>
         </div>
       </div>
-      <BarraPestanas />
     </main>
   );
 }

@@ -53,6 +53,11 @@ export function SelectorActivo({ activos, valor, onChange, idioma, t }: Selector
     cerrar(true);
   };
 
+  // Con 101 opciones y la lista acotada en alto, la resaltada con teclado debe quedar a la vista.
+  useEffect(() => {
+    if (abierto) document.getElementById(`${id}-opcion-${indiceSeguro}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [abierto, indiceSeguro, id]);
+
   useEffect(() => {
     if (!abierto) return;
     buscador.current?.focus();
@@ -120,7 +125,6 @@ export function SelectorActivo({ activos, valor, onChange, idioma, t }: Selector
           id={`${id}-boton`}
           type="button"
           className="act-combo-btn"
-          role="combobox"
           aria-haspopup="listbox"
           aria-expanded={abierto}
           aria-controls={abierto ? `${id}-lista` : undefined}
@@ -149,6 +153,10 @@ export function SelectorActivo({ activos, valor, onChange, idioma, t }: Selector
                 ref={buscador}
                 type="text"
                 className="act-combo-buscar"
+                role="combobox"
+                aria-expanded="true"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
                 value={filtro}
                 onChange={(e) => {
                   setFiltro(e.target.value);

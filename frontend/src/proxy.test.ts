@@ -170,3 +170,14 @@ describe("proxy: versiones Markdown (.md)", () => {
     }
   });
 });
+
+describe("proxy: Vary", () => {
+  it("no varía por idioma ni cookie cuando la URL fija el idioma, un .md o llms.txt (la CDN los comparte)", () => {
+    for (const ruta of ["/en/calculadoras/fire", "/calculadoras/fire.md", "/en/calculadoras/fire.md", "/llms.txt"]) {
+      expect(pedir(ruta).headers.get("vary") ?? "", ruta).not.toContain("Cookie");
+    }
+  });
+  it("sí varía en las rutas cuyo idioma sale del dispositivo", () => {
+    expect(pedir("/liga", EN).headers.get("vary")).toContain("Accept-Language");
+  });
+});

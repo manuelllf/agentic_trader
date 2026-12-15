@@ -121,7 +121,8 @@ export function proxy(request: NextRequest) {
     ?? normalizeLocale(request.cookies.get(LOCALE_COOKIE)?.value)
     ?? acceptLanguage(request.headers.get("accept-language"));
   response.headers.set("Content-Language", locale);
-  response.headers.append("Vary", "Accept-Language, Cookie");
+  // Con el idioma fijado por la URL (o un .md) la respuesta no varía por cabecera: así la CDN la comparte.
+  if (!idiomaRuta && !rutaMd && pathname !== "/llms.txt") response.headers.append("Vary", "Accept-Language, Cookie");
   // En respuesta: de aquí lo lee el navegador.
   response.headers.set("Content-Security-Policy-Report-Only", csp);
   response.headers.set(

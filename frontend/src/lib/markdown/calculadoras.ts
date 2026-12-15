@@ -18,15 +18,21 @@ import {
   type Calculadora,
 } from "@/app/(liga)/calculadoras/catalogo";
 import { crearFormateadores, formatearDuracion } from "@/app/(liga)/calculadoras/_ui/formato";
+import {
+  INICIO_COMISIONES,
+  INICIO_FIRE,
+  INICIO_INTERES,
+  INICIO_OBJETIVO,
+  INICIO_RENTABILIDAD,
+} from "@/app/(liga)/calculadoras/inicios";
 import type { TraductorMd } from "./traductor";
 
-// Mismos valores de arranque que los componentes cliente (no se importan desde "use client" en Route Handlers).
-export const INICIO_CALCULADORAS = {
-  interes: { capital: 0, aporte: 1000, tasa: 7, anios: 20, inflacion: 2.5 },
-  objetivo: { objetivo: 100000, anios: 15, capital: 5000, tasa: 6, inflacion: 2.5 },
-  fire: { gasto: 2000, retirada: 4, capital: 10000, aporte: 1000, tasa: 7, inflacion: 2.5 },
-  comisiones: { capital: 0, aporte: 500, tasa: 7, anios: 25, inflacion: 2.5, comA: 1.5, comB: 0.2 },
-  rentabilidad: { inicial: 10000, final: 18000, anios: 7, inflacion: 2.5 },
+const INICIO_CALCULADORAS = {
+  interes: INICIO_INTERES,
+  objetivo: INICIO_OBJETIVO,
+  fire: INICIO_FIRE,
+  comisiones: INICIO_COMISIONES,
+  rentabilidad: INICIO_RENTABILIDAD,
 } as const;
 
 const SUP_MD = { sup: (chunks: string) => `^(${chunks})` };

@@ -1,6 +1,6 @@
 {
   "estr_hub_titulo": "Investment strategies on paper · Vennett",
-  "estr_hub_descripcion": "Paper investment strategies by Vennett: three house strategies (Alpha, Omega and Lambda) and seven starting styles. Rules and weights for each one, measured against the S&P 500.",
+  "estr_hub_descripcion": "Paper investing strategies by Vennett: three house strategies (Alpha, Omega, Lambda) and seven starting styles, with their rules, measured against the S&P 500.",
   "estr_hub_h1": "Strategies",
   "estr_hub_lead": "Vennett runs three strategies of its own and seven styles to start from. All are paper portfolios, measured against the S&P 500 with dividends included. Their full rules are here.",
   "estr_hub_alpha": "An AI agent runs a paper portfolio and decides every trading day.",
@@ -47,7 +47,7 @@
   "estr_alpha_caja": "Cash",
 
   "estr_omega_titulo": "Omega: five slots after sharp drops · Vennett",
-  "estr_omega_descripcion": "Omega simulates five slots that buy after sharp drops. Target set by the first three sessions, exit at target or after 90 days. No capital.",
+  "estr_omega_descripcion": "Omega buys companies that have fallen a long way from their high. Each alert that meets its rules opens a slot, one of the strategy's five places.",
   "estr_omega_h1": "Omega: five slots that buy after a drop",
   "estr_omega_lead": "Omega buys companies that have fallen a lot from their peak. Each alert that meets its rules opens a slot, one of the strategy's five places. The slot holds its position until it is sold.",
   "estr_omega_entra": "How it enters",

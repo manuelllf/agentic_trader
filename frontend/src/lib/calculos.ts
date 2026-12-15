@@ -159,11 +159,25 @@ export function valorPresente(importe: number, inflacionAnual: number, anios: nu
   return importe / Math.pow(1 + inflacionAnual, anios);
 }
 
-// Lee números en formato español o inglés; un punto seguido de tres cifras se trata como separador de miles.
-export function leerNumero(texto: string | number): number | null {
-  const limpio = String(texto).trim().replace(/\s/g, "");
+// Lee un número escrito como en `idioma`: es usa punto de miles y coma decimal; en, al revés. El
+// separador de miles solo cuenta si agrupa de tres en tres desde 1 a 999 («1.000»); si no, el
+// único separador se lee como decimal («0.005», «12.5»): así un TER de 0,005 no pasa a ser 5.
+export function leerNumero(texto: string | number, idioma: "es" | "en" = "es"): number | null {
+  if (typeof texto === "number") return Number.isFinite(texto) ? texto : null;
+  const limpio = texto.trim().replace(/\s/g, "");
   if (limpio === "") return null;
-  const sinMiles = limpio.replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
-  if (!/^-?\d+(\.\d+)?$/.test(sinMiles)) return null;
-  return Number(sinMiles);
+  const [miles, decimal] = idioma === "es" ? [".", ","] : [",", "."];
+  const grupos = new RegExp(`^-?[1-9]\\d{0,2}(\\${miles}\\d{3})+$`);
+  const [entera, ...resto] = limpio.split(decimal);
+  if (resto.length > 1) return null;
+  let s = limpio;
+  if (grupos.test(entera)) s = [entera.split(miles).join(""), ...resto].join(decimal);
+  else if (entera.includes(miles)) {
+    // Un único «punto» fuera de grupos de tres es un decimal; no admite nada más.
+    if (resto.length > 0 || entera.split(miles).length !== 2) return null;
+    s = entera.replace(miles, decimal);
+  }
+  s = s.replace(decimal, ".");
+  if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
+  return Number(s);
 }

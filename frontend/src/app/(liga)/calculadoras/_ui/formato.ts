@@ -8,6 +8,7 @@ export interface FormateadoresCalc {
   numAgrupado: Intl.NumberFormat;
   mesAnio: Intl.DateTimeFormat;
   pct: (porcentaje: number) => string;
+  idioma: Locale;
 }
 
 export function crearFormateadores(locale: Locale): FormateadoresCalc {
@@ -18,11 +19,11 @@ export function crearFormateadores(locale: Locale): FormateadoresCalc {
   const numAgrupado = new Intl.NumberFormat(tag, { useGrouping: "always" });
   const mesAnio = new Intl.DateTimeFormat(tag, { month: "long", year: "numeric" });
   const pct = (porcentaje: number) => `${num.format(porcentaje)} %`;
-  return { eur, pct0, num, numAgrupado, mesAnio, pct };
+  return { eur, pct0, num, numAgrupado, mesAnio, pct, idioma: locale };
 }
 
 // Formatea un valor inicial de entrada para que `leerNumero` lo lea exacto en ambos idiomas.
-// En español usa punto de miles y coma decimal; en inglés evita la coma de miles porque `leerNumero` la lee como decimal.
+// En español usa punto de miles y coma decimal; en inglés escribe el número sin separador de miles.
 export function formatearEntradaInicial(valor: number, locale: Locale): string {
   if (locale === "en") return String(valor);
   return new Intl.NumberFormat(localeTag(locale), { useGrouping: "always", maximumFractionDigits: 2 }).format(valor);
@@ -49,7 +50,7 @@ export function validarCampo(
   t: TraductorCalc,
 ): ResultadoCampo {
   const texto = crudo.trim();
-  const v = leerNumero(texto);
+  const v = leerNumero(texto, fmt.idioma);
   let error = "";
   if (v === null) error = t("calc_error_numero");
   else if (regla.entero && !Number.isInteger(v)) error = t("calc_error_entero");
@@ -57,7 +58,7 @@ export function validarCampo(
     error = t("calc_error_rango", { min: fmt.num.format(regla.min), max: fmt.num.format(regla.max) });
   }
   let aviso = "";
-  if (!error && v !== null && /^\d{1,3},\d{3}$/.test(texto)) {
+  if (!error && v !== null && fmt.idioma === "es" && /^\d{1,3},\d{3}$/.test(texto)) {
     aviso = t("calc_aviso_coma", { crudo: texto, leido: fmt.num.format(v) });
   }
   return { valor: error ? null : v, error, aviso };

@@ -25,6 +25,8 @@ import { exportarTarjetaPng, type FilaTarjetaPng } from "../_ui/tarjetaPng";
 import { SelectorActivo } from "./SelectorActivo";
 import "./activos.css";
 
+const MONEDAS = ["EUR", "USD"] as const;
+
 export interface CalculadoraActivosProps {
   ejemploInicial: ResultadoActivos;
   catalogo: CatalogoActivos;
@@ -280,13 +282,24 @@ export function CalculadoraActivos({ ejemploInicial, catalogo }: CalculadoraActi
           <div className="calc-grupo-campos">
             <h2>{t("activos_grupo_moneda")}</h2>
             <div className="act-segmentado" role="radiogroup" aria-label={t("activos_moneda_aria")}>
-              {(["EUR", "USD"] as const).map((m) => (
+              {MONEDAS.map((m) => (
                 <button
                   key={m}
                   type="button"
                   role="radio"
                   aria-checked={moneda === m}
+                  tabIndex={moneda === m ? 0 : -1}
                   onClick={() => setMoneda(m)}
+                  onKeyDown={(ev) => {
+                    const paso = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1
+                      : ev.key === "ArrowLeft" || ev.key === "ArrowUp" ? -1 : 0;
+                    if (!paso) return;
+                    ev.preventDefault();
+                    const otra = MONEDAS[(MONEDAS.indexOf(m) + paso + MONEDAS.length) % MONEDAS.length];
+                    setMoneda(otra);
+                    (ev.currentTarget.parentElement?.querySelector(`[data-moneda="${otra}"]`) as HTMLElement | null)?.focus();
+                  }}
+                  data-moneda={m}
                 >
                   {m === "EUR" ? t("activos_moneda_eur") : t("activos_moneda_usd")}
                 </button>

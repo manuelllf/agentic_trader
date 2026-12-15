@@ -12,8 +12,6 @@ vi.mock("next-intl", async (original) => ({
 }));
 vi.mock("@/lib/liga/errores", () => ({ reportarError: reportar }));
 vi.mock("./_sesion/Sesion", () => ({ Sesion: () => <button data-testid="sesion" /> }));
-vi.mock("./_avisos/Campana", () => ({ Campana: () => <button data-testid="campana" /> }));
-vi.mock("./_ui/BarraPestanas", () => ({ BarraPestanas: () => <nav data-testid="barra" /> }));
 vi.mock("./liga/ranking.css", () => ({}));
 vi.mock("./_ui/grupos.css", () => ({}));
 vi.mock("./_ui/paginas.css", () => ({}));
@@ -36,14 +34,14 @@ afterEach(() => { act(() => root.unmount()); vi.restoreAllMocks(); });
 const pintar = () => act(async () => { root.render(<ErrorDePantalla error={fallo} reset={reset} />); });
 const q = <T extends Element>(s: string) => container.querySelector<T>(s);
 
-it("pinta el vacío con cabecera, acciones y barra, y registra el error", async () => {
+it("pinta el vacío con cabecera y acciones, sin avisos ni barra (sus textos no están en el ámbito), y registra el error", async () => {
   await pintar();
   expect(q("h1")?.textContent).toBe(system.system_error_titulo);
   expect(q(".pg-vacio p")?.textContent).toBe(system.system_error_pantalla);
   expect(q('header.cab [data-testid="sesion"]')).not.toBeNull();
-  expect(q('header.cab [data-testid="campana"]')).not.toBeNull();
+  expect(q('header.cab [data-testid="campana"]')).toBeNull();
   expect(container.querySelectorAll("h1")).toHaveLength(1);
-  expect(q('[data-testid="barra"]')).not.toBeNull();
+  expect(q("nav")).toBeNull();
   expect(q("a.cu-boton.tintado")?.getAttribute("href")).toBe("/liga");
   expect(console.error).toHaveBeenCalledWith(fallo);
 });

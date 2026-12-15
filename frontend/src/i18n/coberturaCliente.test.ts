@@ -457,7 +457,7 @@ describe("Segmentación y cobertura estática de mensajes i18n en cliente", () =
 
     const publicPages = allFiles.filter((f) => {
       const rel = path.relative(SRC, f).replace(/\\/g, "/");
-      return rel.startsWith("app/") && !rel.startsWith("app/(admin)/") && rel.endsWith("/page.tsx");
+      return rel.startsWith("app/") && !rel.startsWith("app/(admin)/") && /\/(page|error|not-found)\.tsx$/.test(rel);
     }).sort();
 
     const failures: string[] = [];
