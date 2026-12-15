@@ -3,11 +3,11 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 // Cabeceras base de seguridad para TODAS las rutas (aplican igual en Vercel).
-// La política completa `Content-Security-Policy-Report-Only` con nonce por petición la añade
-// `src/proxy.ts`; aquí fijamos `frame-ancestors 'none'` para cortar el clickjacking en cualquier ruta.
+// La CSP con nonce por petición la añade `src/proxy.ts`. Aquí NO va ninguna `Content-Security-Policy`:
+// en Vercel las cabeceras de este fichero llegan también al render, Next lee de ahí el nonce y, sin
+// `script-src`, no encuentra ninguno y los scripts salen sin él. El clickjacking lo corta X-Frame-Options.
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
   // El navegador no re-interpreta tipos MIME (sirve lo que dice ser).
   { key: "X-Content-Type-Options", value: "nosniff" },
   // Al navegar a terceros no se filtra la URL completa, solo el origen.

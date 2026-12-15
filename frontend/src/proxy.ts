@@ -18,9 +18,10 @@ import { destinoMarkdown } from "./lib/markdown/rutas";
 // esas rutas concretas, o se las pasa a render dinámico (`export const dynamic = "force-dynamic"`)
 // antes de exigir.
 //
-// `next.config.ts` ya manda un CSP mínimo y SIEMPRE en vigor (`frame-ancestors 'none'`, lo que
-// corta clickjacking) más HSTS y demás cabeceras de endurecimiento: esta de aquí es la completa,
-// todavía sin exigir, y vive en paralelo sin pisarla.
+// `next.config.ts` manda HSTS, X-Frame-Options (corta el clickjacking) y demás cabeceras de
+// endurecimiento, pero ninguna `Content-Security-Policy`: en Vercel esa cabecera estática llega al
+// render, Next lee de ella el nonce antes que de la Report-Only y los scripts salían sin él. Al
+// exigir la política, el `frame-ancestors` de abajo ya cubre el clickjacking.
 //
 // El nonce por petición es el patrón oficial de Next (app router): se manda tanto en la cabecera
 // de la petición (de ahí lo lee `getScriptNonceFromHeader` para los scripts inline que genera el
