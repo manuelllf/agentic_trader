@@ -104,6 +104,9 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   // En petición: de aquí lo lee Next para firmar sus propios scripts inline con este nonce.
   requestHeaders.set("Content-Security-Policy-Report-Only", csp);
+  // Solo en la petición y con el nombre estándar: en Vercel Next no encuentra el nonce con el nombre
+  // Report-Only y los scripts salían sin él. La respuesta sigue siendo solo informe.
+  requestHeaders.set("Content-Security-Policy", csp);
 
   // Las páginas públicas con versión en inglés comparten fichero con la española: `/en/liga` sirve `/liga`
   // con el idioma marcado en la cabecera. Lo que no está en la lista da 404 en inglés.
