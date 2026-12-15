@@ -6,6 +6,18 @@ const pedir = (ruta: string, cabeceras: Record<string, string> = {}) =>
   proxy(new NextRequest(`https://vennett.app${ruta}`, { headers: cabeceras }));
 const EN = { "accept-language": "en-US,en;q=0.9" };
 
+describe("proxy: páginas retiradas", () => {
+  it.each(["/planes", "/en/planes", "/premio", "/premios", "/premio-anual", "/en/premio"])("%s responde 410 y noindex", (ruta) => {
+    const r = pedir(ruta);
+    expect(r.status).toBe(410);
+    expect(r.headers.get("x-robots-tag")).toContain("noindex");
+  });
+  it("las rutas parecidas no se tocan", () => {
+    expect(pedir("/planetas").status).toBe(200);
+    expect(pedir("/cuenta/plan").status).toBe(200);
+  });
+});
+
 describe("proxy: idioma en las páginas públicas", () => {
   it("un dispositivo en inglés no se redirige: la página pública se queda en español", () => {
     for (const ruta of ["/", "/como-funciona", "/blog", "/criptico/12"]) {

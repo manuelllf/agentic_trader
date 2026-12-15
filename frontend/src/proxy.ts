@@ -36,7 +36,13 @@ function comoWebSocket(httpsUrl: string): string | null {
   return `wss://${httpsUrl.slice("https://".length)}`;
 }
 
+// Páginas que existieron y ya no están: se contestan 410 para que los buscadores las saquen del índice.
+const RETIRADAS = /^(?:\/en)?\/(?:planes|premios?|premio-anual)(?:\/.*)?$/;
+
 export function proxy(request: NextRequest) {
+  if (RETIRADAS.test(request.nextUrl.pathname)) {
+    return new NextResponse("Gone", { status: 410, headers: { "X-Robots-Tag": "noindex, nofollow", "Content-Type": "text/plain; charset=utf-8" } });
+  }
   const nonce = generarNonce();
 
   // Orígenes propios de este despliegue (no se puede fijar un solo dominio: local, PRE y PROD

@@ -10,7 +10,6 @@ describe("dejarPasar", () => {
     "/como-funciona",
     "/aprender",
     "/aprender/que-pasa-al-cierre",
-    "/planes",
     "/entrar?next=%2Fliga",
     "/registrar",
     "/recuperar",

@@ -12,7 +12,7 @@ describe("quitarIdioma", () => {
 
 describe("esRutaTraducible", () => {
   it.each([
-    "/", "/en", "/liga", "/en/liga", "/liga/", "/como-funciona", "/planes", "/entrar", "/registrar",
+    "/", "/en", "/liga", "/en/liga", "/liga/", "/como-funciona", "/entrar", "/registrar",
     "/recuperar", "/aprender", "/aprender/crear-tu-estrategia", "/aprender/leer-un-10-q", "/legal/aviso",
     "/en/legal/cookies", "/quienes-somos", "/en/quienes-somos", "/politica-editorial",
     "/en/politica-editorial", "/estrategias", "/en/estrategias", "/estrategias/alpha-agente-ia",
