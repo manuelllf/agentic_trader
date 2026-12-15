@@ -139,6 +139,7 @@ export function CalculadoraActivos({ ejemploInicial, catalogo }: CalculadoraActi
         style: "currency",
         currency: resultado.moneda,
         maximumFractionDigits: 2,
+        useGrouping: "always",
       }),
     [tag, resultado.moneda],
   );
@@ -149,6 +150,7 @@ export function CalculadoraActivos({ ejemploInicial, catalogo }: CalculadoraActi
         style: "currency",
         currency: "USD",
         maximumFractionDigits: 2,
+        useGrouping: "always",
       }),
     [tag],
   );

@@ -41,6 +41,7 @@ export default async function PaginaActivos() {
     style: "currency",
     currency: res.moneda,
     maximumFractionDigits: 2,
+    useGrouping: "always",
   });
   const fmtPct = new Intl.NumberFormat(tag, {
     style: "percent",
