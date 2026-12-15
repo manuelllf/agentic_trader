@@ -13,6 +13,6 @@ export function CabeceraPublicaLiga() {
   return publica ? <CabeceraPublica conSesion={estado === "dentro"} /> : null;
 }
 
-export function PiePublicoLiga() {
-  return conMarcoPublico(usePathname() ?? "/") ? <PiePublico /> : null;
+export function PiePublicoLiga({ conActivos = true }: { conActivos?: boolean }) {
+  return conMarcoPublico(usePathname() ?? "/") ? <PiePublico conActivos={conActivos} /> : null;
 }

@@ -17,9 +17,9 @@ function Seccion({ t, titulo, texto }: { t: Traducciones; titulo: string; texto:
   return <><h2 className="pg-sec">{t(titulo)}</h2><p className="pg-txt">{t(texto)}</p></>;
 }
 
-export function CuerpoGuia({ clave, ciclo, mercado, t, locale }: {
+export function CuerpoGuia({ clave, ciclo, mercado, t, locale, conActivos = true }: {
   clave: Guia["clave"]; ciclo: CicloAprender | null; mercado: MercadoAprender | null;
-  t: Traducciones; locale: string;
+  t: Traducciones; locale: string; conActivos?: boolean;
 }) {
   if (clave === "g1") return <>
     <h2 className="pg-sec">{t("learn_g1_ano_t")}</h2><p className="pg-txt">{t.rich("learn_g1_ano_d", { b: c => <b>{c}</b> })}</p>
@@ -61,7 +61,7 @@ export function CuerpoGuia({ clave, ciclo, mercado, t, locale }: {
   }
   if (clave === "g7" || clave === "g8") return <>
     {[1, 2, 3, 4].map(i => <Seccion key={i} t={t} titulo={`learn_${clave}_s${i}_t`} texto={`learn_${clave}_s${i}_d`} />)}
-    {clave === "g8" && <ul className="cu-grupo"><li>
+    {clave === "g8" && conActivos && <ul className="cu-grupo"><li>
       <Link className="cu-celda alta" href="/calculadoras/activos">
         <span className="t"><b>{t("learn_g8_calc_t")}</b><small>{t("learn_g8_calc_d")}</small></span>
         <span />

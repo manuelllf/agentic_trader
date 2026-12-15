@@ -1,5 +1,6 @@
 {
   "activos_bajada": "Cuánto habría valido tu inversión en una empresa entre dos fechas, con dividendos reinvertidos, frente a SPY (un fondo que sigue al S&P 500).",
+  "activos_confianza_cierres": "Con cierres reales",
   "activos_ejemplo": "Ejemplo real (cierres hasta el {ultimoDato}): {importe} en {activo} del {compra} al {venta} habrían sido {final} ({rentabilidad}), frente a {refFinal} en SPY.",
   "activos_nota": "Es una hipótesis con cierres reales hasta el {ultimoDato}, no una previsión. Rentabilidades pasadas no garantizan resultados futuros. No es asesoramiento financiero.",
   "activos_grupo_compra": "Qué compras",

@@ -2,25 +2,29 @@ import Link from "@/components/Enlace";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { escaparJsonLd } from "@/lib/blog/publico";
+import { activosDisponibles } from "@/lib/liga/activos";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
-import { CALCULADORAS } from "./catalogo";
+import { calculadorasPublicadas } from "./catalogo";
 import { IconoCalculadora } from "./_ui/IconosCalc";
 import "./_ui/calculadoras.css";
 
 export async function generateMetadata() {
-  const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
+  const [t, idioma, conActivos] = await Promise.all([getTranslations(), getLocale(), activosDisponibles()]);
+  const n = calculadorasPublicadas(conActivos).length;
   return metadataCompartir({
     titulo: t("calc_indice_meta_titulo"),
-    descripcion: t("calc_indice_meta_descripcion"),
+    descripcion: t("calc_indice_meta_descripcion", { n }),
     idioma,
     ruta: "/calculadoras",
+    markdown: true,
   });
 }
 
 export default async function IndiceCalculadoras() {
-  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
+  const [t, locale, conActivos] = await Promise.all([getTranslations(), getLocale(), activosDisponibles()]);
   const idioma = normalizeLocale(locale) ?? "es";
   const prefijo = idioma === "en" ? "/en" : "";
+  const calculadoras = calculadorasPublicadas(conActivos);
 
   const datos = [
     {
@@ -36,7 +40,7 @@ export default async function IndiceCalculadoras() {
       "@type": "ItemList",
       name: t("calc_indice_titulo"),
       inLanguage: idioma,
-      itemListElement: CALCULADORAS.map((c, idx) => ({
+      itemListElement: calculadoras.map((c, idx) => ({
         "@type": "ListItem",
         position: idx + 1,
         name: t(c.claveNombre),
@@ -53,7 +57,7 @@ export default async function IndiceCalculadoras() {
         <p className="calc-bajada">{t("calc_indice_bajada")}</p>
 
         <div className="calc-grid-tarjetas">
-          {CALCULADORAS.map((c) => (
+          {calculadoras.map((c) => (
             <Link key={c.slug} className="calc-tarjeta" href={c.ruta}>
               <span className="calc-tile">
                 <IconoCalculadora />

@@ -1,10 +1,20 @@
 import Link from "@/components/Enlace";
+import { activosDisponibles } from "@/lib/liga/activos";
 import { otrasCalculadoras } from "../catalogo";
 import type { TraductorCalc } from "./formato";
 import { IconoCalculadora } from "./IconosCalc";
 
-export function Relacionadas({ slugActual, t }: { slugActual: string; t: TraductorCalc }) {
-  const otras = otrasCalculadoras(slugActual);
+export async function Relacionadas({
+  slugActual,
+  t,
+  conActivos,
+}: {
+  slugActual: string;
+  t: TraductorCalc;
+  conActivos?: boolean;
+}) {
+  const mostrarActivos = conActivos ?? (slugActual !== "activos" ? await activosDisponibles() : false);
+  const otras = otrasCalculadoras(slugActual, mostrarActivos);
   return (
     <section className="calc-relacionadas">
       <h2>{t("calc_relacionadas_titulo")}</h2>

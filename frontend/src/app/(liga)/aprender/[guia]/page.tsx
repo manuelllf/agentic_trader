@@ -2,6 +2,7 @@ import Link from "@/components/Enlace";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { leerCiclo, leerMercado } from "@/lib/aprender";
+import { activosDisponibles } from "@/lib/liga/activos";
 import { normalizeLocale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { JsonLd, migasJsonLd } from "@/lib/jsonLd";
@@ -29,8 +30,12 @@ export default async function PaginaGuia({ params }: Props) {
   const general = GUIAS_GENERALES.find(g => g.slug === guia);
   const candidata = general ?? GUIAS.find(g => g.slug === guia);
   if (!candidata) notFound();
-  const [ciclo, mercado, t, locale] = await Promise.all([
-    general ? null : leerCiclo(), candidata.clave === "g2" ? leerMercado() : Promise.resolve(null), getTranslations(), getLocale(),
+  const [ciclo, mercado, conActivos, t, locale] = await Promise.all([
+    general ? null : leerCiclo(),
+    candidata.clave === "g2" ? leerMercado() : Promise.resolve(null),
+    candidata.clave === "g8" ? activosDisponibles() : Promise.resolve(false),
+    getTranslations(),
+    getLocale(),
   ]);
   // Las guías generales no forman parte de la secuencia: no tienen índice ni «siguiente».
   const visibles = guiasVisibles();
@@ -62,7 +67,7 @@ export default async function PaginaGuia({ params }: Props) {
       <p className="pg-de">{t("learn_minutos", { n: g.minutos })}</p>
       <h1>{t(`learn_${g.clave}_t`)}</h1>
       <p className="pg-lead">{t(`learn_${g.clave}_lead`)}</p>
-      <CuerpoGuia clave={g.clave} ciclo={ciclo} mercado={mercado} t={t} locale={locale} />
+      <CuerpoGuia clave={g.clave} ciclo={ciclo} mercado={mercado} t={t} locale={locale} conActivos={conActivos} />
       <p className="pg-firma">{t.rich("firma_articulo", { autor: AUTOR_PUBLICO, ...enlacesFirma(normalizeLocale(locale) ?? "es") })}</p>
       {general && <>
         <p className="cu-cab">{t("learn_gen_leer_mas")}</p>

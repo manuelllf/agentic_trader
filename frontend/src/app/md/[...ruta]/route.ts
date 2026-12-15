@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { CABECERA_IDIOMA_RUTA, normalizeLocale, type Locale } from "@/i18n/locale";
 import { leerCiclo, leerMercado } from "@/lib/aprender";
 import { leerPublicado } from "@/lib/blog/publico";
-import { leerCatalogoActivos, leerEjemploActivos } from "@/lib/liga/activos";
+import { activosDisponibles, leerCatalogoActivos, leerEjemploActivos } from "@/lib/liga/activos";
 import { markdownArticulo } from "@/lib/markdown/blog";
 import { markdownCalculadora, markdownIndiceCalculadoras } from "@/lib/markdown/calculadoras";
 import { markdownGuia } from "@/lib/markdown/guias";
@@ -41,8 +41,8 @@ export async function GET(request: NextRequest, { params }: Contexto): Promise<N
   const idioma: Locale = normalizeLocale(request.headers.get(CABECERA_IDIOMA_RUTA)) ?? "es";
 
   if (ruta.length === 1 && ruta[0] === "calculadoras") {
-    const t = await traductorMarkdown(idioma);
-    return respuestaMd(markdownIndiceCalculadoras({ idioma, t }), idioma, CACHE_ESTATICO);
+    const [t, conActivos] = await Promise.all([traductorMarkdown(idioma), activosDisponibles()]);
+    return respuestaMd(markdownIndiceCalculadoras({ idioma, t, conActivos }), idioma, CACHE_ACTIVOS);
   }
 
   if (ruta.length === 2 && ruta[0] === "calculadoras") {
@@ -63,8 +63,8 @@ export async function GET(request: NextRequest, { params }: Contexto): Promise<N
       return md ? respuestaMd(md, idioma, CACHE_ACTIVOS) : noEncontrado();
     }
 
-    const t = await traductorMarkdown(idioma);
-    const md = markdownCalculadora({ slug, idioma, t });
+    const [t, conActivos] = await Promise.all([traductorMarkdown(idioma), activosDisponibles()]);
+    const md = markdownCalculadora({ slug, idioma, t, conActivos });
     return md ? respuestaMd(md, idioma, CACHE_ESTATICO) : noEncontrado();
   }
 

@@ -2,7 +2,7 @@
   "calc_indice_titulo": "Calculators",
   "calc_indice_bajada": "Calculations with the formulas in plain sight. Everything runs in your browser and stores nothing.",
   "calc_indice_meta_titulo": "Free investment calculators: compound and FIRE · Vennett",
-  "calc_indice_meta_descripcion": "Six free calculators: compound interest, monthly savings, FIRE, fund fees, annualized return, and stocks versus the S&P 500. Everything runs in your browser.",
+  "calc_indice_meta_descripcion": "{n, plural, =6 {Six free calculators: compound interest, monthly savings, FIRE, fund fees, annualized return, and stocks versus the S&P 500. With formulas in plain sight.} other {Five free calculators: compound interest, monthly savings, FIRE, fund fees, and annualized return. Everything runs in your browser with formulas in sight.}}",
   "calc_indice_calcular": "Calculate",
   "calc_migas_aria": "Breadcrumbs",
   "calc_ver_todas": "See all calculators",

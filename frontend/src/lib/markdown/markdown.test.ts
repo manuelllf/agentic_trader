@@ -7,6 +7,7 @@ import { CALCULADORAS } from "@/app/(liga)/calculadoras/catalogo";
 import { markdownArticulo } from "./blog";
 import { markdownCalculadora, markdownIndiceCalculadoras } from "./calculadoras";
 import { markdownGuia } from "./guias";
+import { generarLlmsTxt } from "./llms";
 import { destinoMarkdown } from "./rutas";
 import { traductorMarkdown } from "./traductor";
 
@@ -101,6 +102,13 @@ describe("markdownIndiceCalculadoras", () => {
       expect(md).toContain(`https://vennett.app${prefijo}${calc.ruta}.md`);
     }
   });
+
+  it("omite activos en el índice cuando conActivos es false", async () => {
+    const t = await traductorMarkdown("es");
+    const md = markdownIndiceCalculadoras({ idioma: "es", t, conActivos: false });
+    expect(md).not.toContain("/calculadoras/activos.md");
+    expect(md).toContain("/calculadoras/fire.md");
+  });
 });
 
 describe("markdownCalculadora", () => {
@@ -119,6 +127,14 @@ describe("markdownCalculadora", () => {
       expect(texto).toContain(`https://vennett.app${idioma === "en" ? "/en" : ""}/calculadoras/${slug}`);
     },
   );
+
+  it("omite activos en las relacionadas de otra calculadora cuando conActivos es false", async () => {
+    const t = await traductorMarkdown("es");
+    const con = markdownCalculadora({ slug: "fire", idioma: "es", t, conActivos: true });
+    const sin = markdownCalculadora({ slug: "fire", idioma: "es", t, conActivos: false });
+    expect(con).toContain("/calculadoras/activos.md");
+    expect(sin).not.toContain("/calculadoras/activos.md");
+  });
 
   it("activos devuelve null sin ejemplo real y genera Markdown cuando tiene datos", async () => {
     const t = await traductorMarkdown("es");
@@ -174,5 +190,19 @@ describe("markdownArticulo", () => {
     expect(md).toContain(articulo.resumen);
     expect(md).toContain(articulo.cuerpo);
     expect(md).toContain(`HTML: https://vennett.app${idioma === "en" ? "/en" : ""}/blog/${articulo.slug}`);
+  });
+});
+
+describe("generarLlmsTxt", () => {
+  it("incluye activos cuando conActivos es true y lo oculta en es y en cuando es false", async () => {
+    const [tEs, tEn] = await Promise.all([traductorMarkdown("es"), traductorMarkdown("en")]);
+    const con = generarLlmsTxt({ articulosEs: [], articulosEn: [], tEs, tEn, conActivos: true });
+    expect(con).toContain("https://vennett.app/calculadoras/activos.md");
+    expect(con).toContain("https://vennett.app/en/calculadoras/activos.md");
+
+    const sin = generarLlmsTxt({ articulosEs: [], articulosEn: [], tEs, tEn, conActivos: false });
+    expect(sin).not.toContain("/calculadoras/activos.md");
+    expect(sin).toContain("https://vennett.app/calculadoras/fire.md");
+    expect(sin).toContain("https://vennett.app/en/calculadoras/fire.md");
   });
 });

@@ -1,5 +1,6 @@
 {
   "activos_bajada": "How much an investment in a company would be worth between two dates, with reinvested dividends, versus SPY (a fund that tracks the S&P 500).",
+  "activos_confianza_cierres": "With real closing prices",
   "activos_ejemplo": "Real example (closes through {ultimoDato}): {importe} in {activo} from {compra} to {venta} would be worth {final} ({rentabilidad}), versus {refFinal} in SPY.",
   "activos_nota": "This is a hypothesis using real closing prices through {ultimoDato}, not a forecast. Past performance does not guarantee future results. Not financial advice.",
   "activos_grupo_compra": "What you buy",

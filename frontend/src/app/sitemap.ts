@@ -6,19 +6,24 @@ import { todasLasGuias } from "@/app/(liga)/aprender/guias";
 import { ESTRATEGIAS_CASA } from "@/app/(liga)/estrategias/casas";
 import { ESTILOS, slugDeEstilo } from "@/app/(liga)/estrategias/estilos";
 import { listarPublicados as listarCripticos } from "@/lib/criptico/publico";
+import { activosDisponibles } from "@/lib/liga/activos";
 
 // Se genera por petición: la compilación no tiene API. La caché de las llamadas dura cinco minutos.
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [es, en, cripticos] = await Promise.all([
+  const [es, en, cripticos, conActivos] = await Promise.all([
     listarPublicados("es").catch(() => []), listarPublicados("en").catch(() => []),
     Promise.all([listarCripticos("es"), listarCripticos("en")]).catch(() => [[], []]),
+    activosDisponibles(),
   ]);
+  const rutasCalculadoras = conActivos
+    ? RUTAS_CALCULADORAS
+    : RUTAS_CALCULADORAS.filter((r) => r !== "/calculadoras/activos");
   const fijas = ["/", "/como-funciona", "/aprender", ...todasLasGuias().map(g => `/aprender/${g.slug}`),
     "/estrategias", ...ESTRATEGIAS_CASA.map(e => `/estrategias/${e.slug}`),
     ...ESTILOS.map(e => `/estrategias/${slugDeEstilo(e.clave)}`),
-    ...RUTAS_CALCULADORAS,
+    ...rutasCalculadoras,
     "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga",
     "/quienes-somos", "/politica-editorial"]
     .flatMap(ruta => {

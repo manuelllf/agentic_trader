@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, act, type ReactElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
@@ -101,10 +101,26 @@ const CATALOGO_BASE: CatalogoActivos = {
   ultimo_dato: "2026-12-14",
 };
 
-function renderServidor(elemento: ReactNode, locale: "es" | "en" = "es"): string {
+async function resolverServidor(nodo: ReactNode): Promise<ReactNode> {
+  if (Array.isArray(nodo)) return Promise.all(nodo.map(resolverServidor));
+  if (!isValidElement(nodo)) return nodo;
+  const el = nodo as ReactElement<{ children?: ReactNode }>;
+  if (typeof el.type === "function") {
+    const fn = el.type as (props: Record<string, unknown>) => ReactNode | Promise<ReactNode>;
+    if (fn.constructor.name === "AsyncFunction") return resolverServidor(await fn(el.props));
+    if (fn.name === "MarcoCalculadora") return resolverServidor(await fn(el.props));
+    return el;
+  }
+  if (el.props.children === undefined) return el;
+  const hijos = await Promise.all(Children.toArray(el.props.children).map(resolverServidor));
+  return cloneElement(el, undefined, ...hijos);
+}
+
+async function renderServidor(elemento: ReactNode, locale: "es" | "en" = "es"): Promise<string> {
+  const resuelto = await resolverServidor(elemento);
   return renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={mensajes[locale]}>
-      {elemento}
+      {resuelto}
     </NextIntlClientProvider>,
   );
 }
@@ -117,10 +133,12 @@ describe("página de servidor de la calculadora de activos", () => {
 
   it("pinta el ejemplo real, la fecha del último dato, JSON-LD, enlace a la guía y sin select nativo", async () => {
     idioma.valor = "es";
-    const html = renderServidor(await PaginaActivos(), "es");
+    const html = await renderServidor(await PaginaActivos(), "es");
     expect(html).toContain(`<h1>${calcEs.calc_activos_h1.replace(/&/g, "&amp;")}</h1>`);
     expect(html).toContain("NVIDIA (NVDA)");
     expect(html).toContain("14 de diciembre de 2026");
+    expect(html).toContain(activosEs.activos_confianza_cierres);
+    expect(html).not.toContain(calcEs.calc_confianza_navegador);
     expect(html).toContain("Es una hipótesis");
     expect(html).toContain("Rentabilidades pasadas no garantizan resultados futuros");
     expect(html).toContain('href="/aprender/comparar-cartera-con-el-sp-500"');
@@ -131,9 +149,11 @@ describe("página de servidor de la calculadora de activos", () => {
     expect(html).not.toMatch(/calc_[a-z_]+/);
 
     idioma.valor = "en";
-    const htmlEn = renderServidor(await PaginaActivos(), "en");
+    const htmlEn = await renderServidor(await PaginaActivos(), "en");
     expect(htmlEn).toContain(`<h1>${calcEn.calc_activos_h1.replace(/&/g, "&amp;")}</h1>`);
     expect(htmlEn).toContain("December 14, 2026");
+    expect(htmlEn).toContain(activosEn.activos_confianza_cierres);
+    expect(htmlEn).not.toContain(calcEn.calc_confianza_navegador);
     expect(htmlEn).toContain("Past performance does not guarantee future results");
     expect(htmlEn).not.toMatch(/activos_[a-z_]+/);
   });

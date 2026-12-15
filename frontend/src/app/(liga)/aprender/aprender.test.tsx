@@ -20,9 +20,10 @@ import PaginaGuia from "./[guia]/page";
 
 const sesion = vi.hoisted(() => ({ estado: "fuera" }));
 const getPrimerosPasos = vi.hoisted(() => vi.fn());
-const datos = vi.hoisted(() => ({ ciclo: null as unknown, mercado: null as unknown }));
+const datos = vi.hoisted(() => ({ ciclo: null as unknown, mercado: null as unknown, activos: true }));
 vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => sesion }));
 vi.mock("@/lib/liga/api", () => ({ getPrimerosPasos }));
+vi.mock("@/lib/liga/activos", () => ({ activosDisponibles: async () => datos.activos }));
 vi.mock("@/lib/aprender", async orig => ({
   ...(await orig<typeof import("@/lib/aprender")>()),
   leerCiclo: async () => datos.ciclo,
@@ -58,6 +59,7 @@ beforeEach(() => {
   sesion.estado = "fuera";
   datos.ciclo = ciclo;
   datos.mercado = mercado;
+  datos.activos = true;
   getPrimerosPasos.mockReset();
   getPrimerosPasos.mockResolvedValue({ estrategia: false, apuntada: false, jornada_cerrada: false });
 });
@@ -256,6 +258,12 @@ it("la guía de comparar cartera con el S&P 500 enlaza a la calculadora de activ
     { "@type": "ListItem", position: 2, name: "Aprender", item: "https://vennett.app/aprender" },
     { "@type": "ListItem", position: 3, name: "Cómo comparar tu cartera con el S&P 500", item: "https://vennett.app/aprender/comparar-cartera-con-el-sp-500" },
   ]);
+});
+
+it("la guía de comparar cartera con el S&P 500 oculta el enlace a activos cuando no hay datos", async () => {
+  datos.activos = false;
+  await pintarGuia("comparar-cartera-con-el-sp-500");
+  expect(container.querySelector('a[href="/calculadoras/activos"]')).toBeNull();
 });
 
 it("todas las guías publicadas tienen un único h1 y BreadcrumbList", async () => {

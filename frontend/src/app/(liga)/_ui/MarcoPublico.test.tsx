@@ -148,4 +148,17 @@ describe("PiePublico", () => {
     expect(contenedor.querySelector('.pp-grupos a[href="/en/calculadoras/fire"]')?.textContent).toBe("FIRE");
     expect(contenedor.querySelector('.pp-legal-enlaces a[href="/en/legal/terminos"]')?.textContent).toBe("Terms");
   });
+
+  it("oculta el enlace de activos cuando conActivos es false", () => {
+    pintar("es", "/", <PiePublico conActivos={false} />);
+    const grupoCalc = [...contenedor.querySelectorAll(".pp-grupos nav")[5].querySelectorAll("a")];
+    expect(grupoCalc.map((a) => a.getAttribute("href"))).toEqual([
+      "/calculadoras/interes-compuesto",
+      "/calculadoras/ahorro-mensual-objetivo",
+      "/calculadoras/fire",
+      "/calculadoras/comisiones-fondos",
+      "/calculadoras/rentabilidad-anualizada",
+    ]);
+    expect(contenedor.querySelector('a[href="/calculadoras/activos"]')).toBeNull();
+  });
 });

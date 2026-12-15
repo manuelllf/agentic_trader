@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import activosEs from "@vennett/textos/messages/es/activos.json";
 import activosEn from "@vennett/textos/messages/en/activos.json";
 import {
+  activosDisponibles,
   calcularActivos,
   leerCatalogoActivos,
   leerEjemploActivos,
@@ -96,6 +97,29 @@ describe("cliente de la calculadora de activos", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("sin red")));
     expect(await leerEjemploActivos("EUR")).toBeNull();
     expect(await leerCatalogoActivos()).toBeNull();
+  });
+
+  it("activosDisponibles devuelve true solo con estado ok y resultado real", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ estado: "ok", anios: 5, resultado: RESULTADO_EJEMPLO }), { status: 200 })),
+    );
+    expect(await activosDisponibles()).toBe(true);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ estado: "sin_datos", anios: 5, resultado: null }), { status: 200 })),
+    );
+    expect(await activosDisponibles()).toBe(false);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: { codigo: "calculadora_apagada" } }), { status: 503 })),
+    );
+    expect(await activosDisponibles()).toBe(false);
+
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("sin red")));
+    expect(await activosDisponibles()).toBe(false);
   });
 
   it("calcularActivos llama directo al backend con los parámetros de consulta", async () => {

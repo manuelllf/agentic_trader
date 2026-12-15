@@ -2,7 +2,7 @@ import type { ArticuloResumen } from "@/lib/blog/publico";
 import { URL_PUBLICA } from "@/lib/sitio";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
-import { CALCULADORAS } from "@/app/(liga)/calculadoras/catalogo";
+import { calculadorasPublicadas } from "@/app/(liga)/calculadoras/catalogo";
 import { ESTRATEGIAS_CASA } from "@/app/(liga)/estrategias/casas";
 import { ESTILOS, slugDeEstilo } from "@/app/(liga)/estrategias/estilos";
 import { rutaBlog } from "@/app/(blog)/_blog/componentes";
@@ -13,13 +13,15 @@ export interface DatosLlmsTxt {
   articulosEn: ArticuloResumen[];
   tEs: TraductorMd;
   tEn: TraductorMd;
+  conActivos?: boolean;
 }
 
 const urlEs = (ruta: string) => urlsDeIdiomas(URL_PUBLICA, ruta).es;
 const urlEn = (ruta: string) => urlsDeIdiomas(URL_PUBLICA, ruta).en;
 
-export function generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn }: DatosLlmsTxt): string {
+export function generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn, conActivos = true }: DatosLlmsTxt): string {
   const guias = todasLasGuias();
+  const calculadoras = calculadorasPublicadas(conActivos);
 
   const lineas: string[] = [
     "# Vennett",
@@ -31,7 +33,7 @@ export function generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn }: DatosLlms
     "## Calculadoras",
     "",
     `- [${tEs.t("calc_indice_titulo")}](${urlEs("/calculadoras")}.md): ${tEs.t("calc_indice_bajada")}`,
-    ...CALCULADORAS.map(
+    ...calculadoras.map(
       (c) => `- [${tEs.t(c.claveNombre)}](${urlEs(c.ruta)}.md): ${tEs.t(c.claveTarjetaDesc)}`,
     ),
     "",
@@ -58,7 +60,7 @@ export function generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn }: DatosLlms
     "## English versions",
     "",
     `- [${tEn.t("calc_indice_titulo")}](${urlEn("/calculadoras")}.md): ${tEn.t("calc_indice_bajada")}`,
-    ...CALCULADORAS.map(
+    ...calculadoras.map(
       (c) => `- [${tEn.t(c.claveNombre)}](${urlEn(c.ruta)}.md): ${tEn.t(c.claveTarjetaDesc)}`,
     ),
     ...guias.map(

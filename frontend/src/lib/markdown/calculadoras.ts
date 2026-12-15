@@ -12,8 +12,8 @@ import {
 import { formatearFechaLarga, type ResultadoActivos } from "@/lib/liga/activos";
 import { URL_PUBLICA } from "@/lib/sitio";
 import {
-  CALCULADORAS,
   calculadoraPorSlug,
+  calculadorasPublicadas,
   otrasCalculadoras,
   type Calculadora,
 } from "@/app/(liga)/calculadoras/catalogo";
@@ -39,13 +39,22 @@ function urlMd(ruta: string, idioma: Locale): string {
   return `${urlHtml(ruta, idioma)}.md`;
 }
 
-export function markdownIndiceCalculadoras({ idioma, t }: { idioma: Locale; t: TraductorMd }): string {
+export function markdownIndiceCalculadoras({
+  idioma,
+  t,
+  conActivos = true,
+}: {
+  idioma: Locale;
+  t: TraductorMd;
+  conActivos?: boolean;
+}): string {
+  const calculadoras = calculadorasPublicadas(conActivos);
   const lineas: string[] = [
     `# ${t.t("calc_indice_titulo")}`,
     "",
     t.t("calc_indice_bajada"),
     "",
-    ...CALCULADORAS.map(
+    ...calculadoras.map(
       (c) => `- [${t.t(c.claveNombre)}](${urlMd(c.ruta, idioma)}): ${t.t(c.claveTarjetaDesc)}`,
     ),
     "",
@@ -227,11 +236,13 @@ export function markdownCalculadora({
   idioma,
   t,
   ejemploActivos,
+  conActivos = true,
 }: {
   slug: string;
   idioma: Locale;
   t: TraductorMd;
   ejemploActivos?: ResultadoActivos | null;
+  conActivos?: boolean;
 }): string | null {
   const calc = calculadoraPorSlug(slug);
   if (!calc) return null;
@@ -239,7 +250,7 @@ export function markdownCalculadora({
   const cuerpo = contenidoCalculadora(calc, idioma, t, ejemploActivos);
   if (!cuerpo) return null;
 
-  const otras = otrasCalculadoras(calc.slug).map(
+  const otras = otrasCalculadoras(calc.slug, conActivos).map(
     (c) => `- [${t.t(c.claveNombre)}](${urlMd(c.ruta, idioma)}): ${t.t(c.claveTarjetaDesc)}`,
   );
 

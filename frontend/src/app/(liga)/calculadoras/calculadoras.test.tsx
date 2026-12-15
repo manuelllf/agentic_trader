@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, act, type ReactElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import calcEs from "@vennett/textos/messages/es/calculadoras.json";
 import calcEn from "@vennett/textos/messages/en/calculadoras.json";
 import { aporteNecesario, comisionesFondos, interesCompuesto, objetivoFire, rentabilidadAnualizada, tasaReal } from "@/lib/calculos";
-import { CALCULADORAS, calculadoraPorSlug, otrasCalculadoras } from "./catalogo";
+import { CALCULADORAS, calculadoraPorSlug, calculadorasPublicadas, otrasCalculadoras } from "./catalogo";
 import { crearFormateadores } from "./_ui/formato";
 import IndiceCalculadoras, { generateMetadata as metaIndice } from "./page";
 import PaginaInteresCompuesto, { generateMetadata as metaInteres } from "./interes-compuesto/page";
@@ -25,9 +25,14 @@ import { CalculadoraRentabilidad } from "./rentabilidad-anualizada/CalculadoraRe
 import { INICIO_INTERES, INICIO_OBJETIVO, INICIO_FIRE, INICIO_COMISIONES, INICIO_RENTABILIDAD } from "./inicios";
 
 const idioma = vi.hoisted(() => ({ valor: "es" as "es" | "en" }));
+const disponibles = vi.hoisted(() => ({ valor: true }));
 const catalogos = vi.hoisted(() => ({ es: {} as Record<string, string>, en: {} as Record<string, string> }));
 Object.assign(catalogos.es, calcEs);
 Object.assign(catalogos.en, calcEn);
+
+vi.mock("@/lib/liga/activos", () => ({
+  activosDisponibles: vi.fn(async () => disponibles.valor),
+}));
 
 vi.mock("@/components/Enlace", () => ({
   default: (p: { href: string; className?: string; children: ReactNode }) => (
@@ -41,10 +46,29 @@ vi.mock("next-intl/server", () => ({
   getLocale: async () => idioma.valor,
 }));
 
-function renderServidor(elemento: ReactNode, locale: "es" | "en" = "es"): string {
+async function resolverServidor(nodo: ReactNode): Promise<ReactNode> {
+  if (Array.isArray(nodo)) return Promise.all(nodo.map(resolverServidor));
+  if (!isValidElement(nodo)) return nodo;
+  const el = nodo as ReactElement<{ children?: ReactNode }>;
+  if (typeof el.type === "function") {
+    const fn = el.type as (props: Record<string, unknown>) => ReactNode | Promise<ReactNode>;
+    const esAsync = fn.constructor.name === "AsyncFunction";
+    if (esAsync) return resolverServidor(await fn(el.props));
+    // Los componentes de servidor síncronos (MarcoCalculadora) pueden contener hijos async (Relacionadas).
+    const nombre = fn.name;
+    if (nombre === "MarcoCalculadora") return resolverServidor(await fn(el.props));
+    return el;
+  }
+  if (el.props.children === undefined) return el;
+  const hijos = await Promise.all(Children.toArray(el.props.children).map(resolverServidor));
+  return cloneElement(el, undefined, ...hijos);
+}
+
+async function renderServidor(elemento: ReactNode, locale: "es" | "en" = "es"): Promise<string> {
+  const resuelto = await resolverServidor(elemento);
   return renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={catalogos[locale]}>
-      {elemento}
+      {resuelto}
     </NextIntlClientProvider>,
   );
 }
@@ -61,15 +85,24 @@ describe("catálogo de calculadoras", () => {
     expect(new Set(CALCULADORAS.map((c) => c.slug)).size).toBe(6);
     expect(calculadoraPorSlug("fire")?.clave).toBe("fire");
     expect(calculadoraPorSlug("no-existe")).toBeUndefined();
-    expect(otrasCalculadoras("fire")).toHaveLength(5);
+    expect(calculadorasPublicadas(true)).toHaveLength(6);
+    expect(calculadorasPublicadas(false)).toHaveLength(5);
+    expect(calculadorasPublicadas(false).map((c) => c.slug)).not.toContain("activos");
+    expect(otrasCalculadoras("fire", true)).toHaveLength(5);
+    expect(otrasCalculadoras("fire", false)).toHaveLength(4);
+    expect(otrasCalculadoras("fire", false).map((c) => c.slug)).not.toContain("activos");
     expect(otrasCalculadoras("fire").map((c) => c.slug)).not.toContain("fire");
   });
 });
 
 describe("render de servidor (sin JavaScript)", () => {
+  beforeEach(() => {
+    disponibles.valor = true;
+  });
+
   it("el índice lista las seis calculadoras con sus enlaces y JSON-LD", async () => {
     idioma.valor = "es";
-    const html = renderServidor(await IndiceCalculadoras(), "es");
+    const html = await renderServidor(await IndiceCalculadoras(), "es");
     expect(html).toContain(`<h1>${calcEs.calc_indice_titulo}</h1>`);
     for (const c of CALCULADORAS) expect(html).toContain(`href="${c.ruta}"`);
     expect(html).toContain('"@type":"BreadcrumbList"');
@@ -77,9 +110,18 @@ describe("render de servidor (sin JavaScript)", () => {
     expect(html).not.toMatch(/calc_[a-z_]+/);
   });
 
+  it("el índice oculta activos en tarjetas y JSON-LD cuando no hay datos", async () => {
+    disponibles.valor = false;
+    idioma.valor = "es";
+    const html = await renderServidor(await IndiceCalculadoras(), "es");
+    expect(html).not.toContain("/calculadoras/activos");
+    for (const c of calculadorasPublicadas(false)) expect(html).toContain(`href="${c.ruta}"`);
+    expect(html).not.toMatch(/calc_[a-z_]+/);
+  });
+
   it("interés compuesto pinta el ejemplo resuelto, la fórmula, la tabla y JSON-LD", async () => {
     idioma.valor = "es";
-    const html = renderServidor(await PaginaInteresCompuesto(), "es");
+    const html = await renderServidor(await PaginaInteresCompuesto(), "es");
     const fmt = crearFormateadores("es");
     const esperado = interesCompuesto({
       capital: INICIO_INTERES.capital,
@@ -93,9 +135,15 @@ describe("render de servidor (sin JavaScript)", () => {
     expect(html).toContain("<sup>1/12</sup>");
     expect(html).toContain(calcEs.calc_interes_nota);
     expect(html).toContain('href="/calculadoras/fire"');
+    expect(html).toContain('href="/calculadoras/activos"');
     expect(html).toContain('"@type":"WebApplication"');
     expect(html).toContain('"@type":"BreadcrumbList"');
     expect(html).not.toMatch(/calc_[a-z_]+/);
+
+    disponibles.valor = false;
+    const htmlSinActivos = await renderServidor(await PaginaInteresCompuesto(), "es");
+    expect(htmlSinActivos).not.toContain('href="/calculadoras/activos"');
+    expect(htmlSinActivos).toContain('href="/calculadoras/fire"');
   });
 
   it("ahorro mensual pinta el ejemplo resuelto en español e inglés", async () => {
@@ -109,14 +157,14 @@ describe("render de servidor (sin JavaScript)", () => {
     );
 
     idioma.valor = "es";
-    const htmlEs = renderServidor(await PaginaAhorroObjetivo(), "es");
+    const htmlEs = await renderServidor(await PaginaAhorroObjetivo(), "es");
     expect(htmlEs).toContain(`<h1>${calcEs.calc_objetivo_h1}</h1>`);
     expect(htmlEs).toContain(crearFormateadores("es").eur.format(aporte));
     expect(htmlEs).toContain('"@type":"WebApplication"');
     expect(htmlEs).not.toMatch(/calc_[a-z_]+/);
 
     idioma.valor = "en";
-    const htmlEn = renderServidor(await PaginaAhorroObjetivo(), "en");
+    const htmlEn = await renderServidor(await PaginaAhorroObjetivo(), "en");
     expect(htmlEn).toContain(`<h1>${calcEn.calc_objetivo_h1}</h1>`);
     expect(htmlEn).toContain(crearFormateadores("en").eur.format(aporte));
     expect(htmlEn).not.toMatch(/calc_[a-z_]+/);
@@ -124,7 +172,7 @@ describe("render de servidor (sin JavaScript)", () => {
 
   it("FIRE pinta el capital objetivo calculado, el tiempo estimado y JSON-LD", async () => {
     idioma.valor = "es";
-    const html = renderServidor(await PaginaFire(), "es");
+    const html = await renderServidor(await PaginaFire(), "es");
     const objetivo = objetivoFire({ gastoMensual: INICIO_FIRE.gasto, retirada: INICIO_FIRE.retirada / 100 });
     expect(html).toContain(`<h1>${calcEs.calc_fire_h1}</h1>`);
     expect(html).toContain(crearFormateadores("es").eur.format(objetivo));
@@ -145,7 +193,7 @@ describe("render de servidor (sin JavaScript)", () => {
     expect(Math.round(esperado.coste)).toBe(65552);
 
     idioma.valor = "es";
-    const htmlEs = renderServidor(await PaginaComisionesFondos(), "es");
+    const htmlEs = await renderServidor(await PaginaComisionesFondos(), "es");
     expect(htmlEs).toContain(`<h1>${calcEs.calc_comisiones_h1}</h1>`);
     expect(htmlEs).toContain(crearFormateadores("es").eur.format(esperado.coste));
     expect(htmlEs).toContain(calcEs.calc_como_titulo);
@@ -155,7 +203,7 @@ describe("render de servidor (sin JavaScript)", () => {
     expect(htmlEs).not.toMatch(/calc_[a-z_]+/);
 
     idioma.valor = "en";
-    const htmlEn = renderServidor(await PaginaComisionesFondos(), "en");
+    const htmlEn = await renderServidor(await PaginaComisionesFondos(), "en");
     expect(htmlEn).toContain(`<h1>${calcEn.calc_comisiones_h1}</h1>`);
     expect(htmlEn).toContain(crearFormateadores("en").eur.format(esperado.coste));
     expect(htmlEn).not.toMatch(/calc_[a-z_]+/);
@@ -170,7 +218,7 @@ describe("render de servidor (sin JavaScript)", () => {
     const real = tasaReal(anual, INICIO_RENTABILIDAD.inflacion / 100);
 
     idioma.valor = "es";
-    const htmlEs = renderServidor(await PaginaRentabilidadAnualizada(), "es");
+    const htmlEs = await renderServidor(await PaginaRentabilidadAnualizada(), "es");
     const fmtEs = crearFormateadores("es");
     expect(fmtEs.pct(anual * 100)).toBe("8,76 %");
     expect(fmtEs.pct(real * 100)).toBe("6,11 %");
@@ -184,7 +232,7 @@ describe("render de servidor (sin JavaScript)", () => {
     expect(htmlEs).not.toMatch(/calc_[a-z_]+/);
 
     idioma.valor = "en";
-    const htmlEn = renderServidor(await PaginaRentabilidadAnualizada(), "en");
+    const htmlEn = await renderServidor(await PaginaRentabilidadAnualizada(), "en");
     expect(htmlEn).toContain(`<h1>${calcEn.calc_rentabilidad_h1}</h1>`);
     expect(htmlEn).toContain("+8.76 %");
     expect(htmlEn).toContain("+6.11 %");
@@ -194,6 +242,10 @@ describe("render de servidor (sin JavaScript)", () => {
 });
 
 describe("metadatos", () => {
+  beforeEach(() => {
+    disponibles.valor = true;
+  });
+
   const casos = [
     ["indice", metaIndice, null],
     ["interes-compuesto", metaInteres, "interes-compuesto"],
@@ -220,6 +272,26 @@ describe("metadatos", () => {
         const urlImg = typeof primera === "string" ? primera : (primera as { url: string }).url;
         expect(urlImg).toBe(`https://vennett.app/calculadoras/${slug}/imagen${lang === "en" ? "?lang=en" : ""}`);
       }
+    }
+  });
+
+  it("el índice emite alternate Markdown y adapta la descripción a cinco o seis calculadoras", async () => {
+    for (const lang of ["es", "en"] as const) {
+      idioma.valor = lang;
+      disponibles.valor = true;
+      const metaCon = await metaIndice();
+      const prefijo = lang === "en" ? "/en" : "";
+      expect(metaCon.alternates?.types).toEqual({ "text/markdown": `https://vennett.app${prefijo}/calculadoras.md` });
+      expect(String(metaCon.description)).toMatch(lang === "es" ? /Seis calculadoras/ : /Six free calculators/);
+      expect(String(metaCon.description)).toMatch(lang === "es" ? /activos/i : /stocks/i);
+
+      disponibles.valor = false;
+      const metaSin = await metaIndice();
+      const descSin = String(metaSin.description ?? "");
+      expect(descSin.length).toBeGreaterThanOrEqual(140);
+      expect(descSin.length).toBeLessThanOrEqual(160);
+      expect(descSin).toMatch(lang === "es" ? /Cinco calculadoras/ : /Five free calculators/);
+      expect(descSin).not.toMatch(/activos|stocks|S&P/i);
     }
   });
 });

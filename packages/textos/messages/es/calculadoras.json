@@ -2,7 +2,7 @@
   "calc_indice_titulo": "Calculadoras",
   "calc_indice_bajada": "Cálculos con las fórmulas a la vista. Se hacen en tu navegador y no guardan nada.",
   "calc_indice_meta_titulo": "Calculadoras de inversión gratis: interés y FIRE · Vennett",
-  "calc_indice_meta_descripcion": "Seis calculadoras gratis: interés compuesto, ahorro mensual, FIRE, comisiones, rentabilidad anualizada y activos frente al S&P 500. Se calculan en tu navegador.",
+  "calc_indice_meta_descripcion": "{n, plural, =6 {Seis calculadoras gratis: interés compuesto, ahorro mensual, FIRE, comisiones, rentabilidad anualizada y activos frente al S&P 500. Con fórmulas a la vista.} other {Cinco calculadoras gratis: interés compuesto, ahorro mensual, FIRE, comisiones de fondos y rentabilidad anualizada. En tu navegador, con fórmulas a la vista.}}",
   "calc_indice_calcular": "Calcular",
   "calc_migas_aria": "Migas",
   "calc_ver_todas": "Ver todas las calculadoras",

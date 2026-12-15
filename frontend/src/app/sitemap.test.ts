@@ -2,16 +2,19 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import sitemap from "./sitemap";
 import { listarPublicados } from "@/lib/blog/publico";
 import { leerCiclo } from "@/lib/aprender";
+import { activosDisponibles } from "@/lib/liga/activos";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
 import { RUTAS_CALCULADORAS } from "@/i18n/rutas";
 import { FECHA_SITIO } from "@/lib/sitio";
 
 vi.mock("@/lib/blog/publico", () => ({ listarPublicados: vi.fn() }));
 vi.mock("@/lib/aprender", () => ({ leerCiclo: vi.fn() }));
+vi.mock("@/lib/liga/activos", () => ({ activosDisponibles: vi.fn() }));
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [] }));
   vi.mocked(listarPublicados).mockReset();
   vi.mocked(leerCiclo).mockReset().mockResolvedValue(null);
+  vi.mocked(activosDisponibles).mockReset().mockResolvedValue(true);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -51,6 +54,20 @@ it("incluye las 7 rutas de calculadoras en español e inglés con lastModified y
         "x-default": `https://vennett.app${ruta}`,
       });
     }
+  }
+});
+
+it("excluye /calculadoras/activos en es y en cuando no hay datos de activos", async () => {
+  vi.mocked(listarPublicados).mockResolvedValue([]);
+  vi.mocked(activosDisponibles).mockResolvedValue(false);
+  const urls = await sitemap();
+  const locs = urls.map(item => item.url);
+  expect(urls).toHaveLength(TOTAL_BASE - 2);
+  expect(locs).not.toContain("https://vennett.app/calculadoras/activos");
+  expect(locs).not.toContain("https://vennett.app/en/calculadoras/activos");
+  for (const ruta of RUTAS_CALCULADORAS.filter(r => r !== "/calculadoras/activos")) {
+    expect(locs).toContain(`https://vennett.app${ruta}`);
+    expect(locs).toContain(enIngles(ruta));
   }
 });
 

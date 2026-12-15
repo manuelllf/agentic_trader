@@ -91,6 +91,10 @@ export function calculadoraPorClave(clave: ClaveCalculadora): Calculadora {
   return encontrada;
 }
 
-export function otrasCalculadoras(slug: string): Calculadora[] {
-  return CALCULADORAS.filter((c) => c.slug !== slug);
+export function calculadorasPublicadas(conActivos: boolean): readonly Calculadora[] {
+  return conActivos ? CALCULADORAS : CALCULADORAS.filter((c) => c.clave !== "activos");
+}
+
+export function otrasCalculadoras(slug: string, conActivos = true): Calculadora[] {
+  return calculadorasPublicadas(conActivos).filter((c) => c.slug !== slug);
 }

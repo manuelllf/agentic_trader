@@ -19,6 +19,7 @@ export interface MarcoCalculadoraProps {
   nota: string;
   children: ReactNode;
   comoSeCalcula?: ReactNode;
+  claveConfianza?: string;
 }
 
 export function jsonLdCalculadora(calculadora: Calculadora, idioma: Locale, t: TraductorCalc) {
@@ -53,8 +54,11 @@ export function MarcoCalculadora({
   nota,
   children,
   comoSeCalcula,
+  claveConfianza,
 }: MarcoCalculadoraProps) {
   const datos = jsonLdCalculadora(calculadora, idioma, t);
+  const confianza =
+    claveConfianza ?? (calculadora.clave === "activos" ? "activos_confianza_cierres" : "calc_confianza_navegador");
   return (
     <main className="calc-pagina">
       <div className="calc-contenedor">
@@ -73,7 +77,7 @@ export function MarcoCalculadora({
         <div className="calc-pastillas">
           <span className="calc-confianza">
             <IconoCheck />
-            {t("calc_confianza_navegador")}
+            {t(confianza)}
           </span>
           <span className="calc-confianza">
             <IconoPapel />

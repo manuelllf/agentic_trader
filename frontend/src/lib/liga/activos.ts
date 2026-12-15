@@ -1,4 +1,5 @@
 // La página la lee en el servidor y la isla en el navegador, sin `@/lib/api` (evita arrastrar Supabase).
+import { cache } from "react";
 import type { components } from "@vennett/liga-contrato/liga";
 import { localeTag, type Locale } from "@/i18n/locale";
 
@@ -72,6 +73,12 @@ export async function leerEjemploActivos(moneda: MonedaActivos = "EUR"): Promise
     return null;
   }
 }
+
+/** En el servidor: true solo si hay ejemplo real disponible, deduplicado por petición con React.cache. */
+export const activosDisponibles = cache(async (): Promise<boolean> => {
+  const ejemplo = await leerEjemploActivos("EUR");
+  return ejemplo?.estado === "ok" && Boolean(ejemplo.resultado);
+});
 
 /** En el servidor: catálogo de empresas elegibles con su primer día con datos. */
 export async function leerCatalogoActivos(): Promise<CatalogoActivos | null> {

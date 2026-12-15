@@ -41,39 +41,44 @@ export function seccionActiva(pathname: string): SeccionPublica | null {
 const enlace = (ruta: string, etiqueta: string, traducir = true): EnlacePublico => ({ ruta, etiqueta, traducir });
 
 /** Los siete grupos del pie. `etiqueta` es una clave de texto, salvo en los nombres propios (`traducir: false`). */
-export const GRUPOS_PIE: GrupoPie[] = [
-  { clave: "publico_pie_grupo_vennett", enlaces: [
-    enlace("/", "publico_nav_inicio"),
-    enlace("/estrategias", "publico_nav_estrategias"),
-    enlace("/liga", "publico_nav_clasificacion"),
-  ] },
-  { clave: "publico_pie_grupo_casa", enlaces: ESTRATEGIAS_CASA.map((e) =>
-    enlace(`/estrategias/${e.slug}`, CASA[e.clave].nombre, false)) },
-  { clave: "publico_pie_grupo_estilos", enlaces: ORDEN_ESTILOS.map((clave) =>
-    enlace(`/estrategias/${slugDeEstilo(clave)}`, `builder_style_${clave}_titulo`)) },
-  { clave: "publico_pie_grupo_aprender", enlaces: [
-    enlace("/aprender", "publico_pie_primer_mes"),
-    enlace(`/aprender/${GUIAS[0].slug}`, "publico_pie_que_es"),
-    enlace("/como-funciona", "publico_pie_como_funciona"),
-  ] },
-  { clave: "publico_pie_grupo_publicaciones", enlaces: [
-    enlace("/blog", "publico_nav_boletin"),
-    enlace("/criptico", "publico_nav_criptico"),
-    enlace("/criptico/archivo", "publico_pie_archivo"),
-  ] },
-  { clave: "publico_pie_grupo_calculadoras", enlaces: [
+export function gruposPie(conActivos = true): GrupoPie[] {
+  const calculadoras = [
     enlace("/calculadoras/interes-compuesto", "publico_calc_interes"),
     enlace("/calculadoras/ahorro-mensual-objetivo", "publico_calc_ahorro"),
     enlace("/calculadoras/fire", "publico_calc_fire"),
     enlace("/calculadoras/comisiones-fondos", "publico_calc_comisiones"),
     enlace("/calculadoras/rentabilidad-anualizada", "publico_calc_rentabilidad"),
-    enlace("/calculadoras/activos", "publico_calc_activos"),
-  ] },
-  { clave: "publico_pie_grupo_proyecto", enlaces: [
-    enlace("/quienes-somos", "publico_pie_quienes"),
-    enlace("/politica-editorial", "publico_pie_politica"),
-  ] },
-];
+    ...(conActivos ? [enlace("/calculadoras/activos", "publico_calc_activos")] : []),
+  ];
+  return [
+    { clave: "publico_pie_grupo_vennett", enlaces: [
+      enlace("/", "publico_nav_inicio"),
+      enlace("/estrategias", "publico_nav_estrategias"),
+      enlace("/liga", "publico_nav_clasificacion"),
+    ] },
+    { clave: "publico_pie_grupo_casa", enlaces: ESTRATEGIAS_CASA.map((e) =>
+      enlace(`/estrategias/${e.slug}`, CASA[e.clave].nombre, false)) },
+    { clave: "publico_pie_grupo_estilos", enlaces: ORDEN_ESTILOS.map((clave) =>
+      enlace(`/estrategias/${slugDeEstilo(clave)}`, `builder_style_${clave}_titulo`)) },
+    { clave: "publico_pie_grupo_aprender", enlaces: [
+      enlace("/aprender", "publico_pie_primer_mes"),
+      enlace(`/aprender/${GUIAS[0].slug}`, "publico_pie_que_es"),
+      enlace("/como-funciona", "publico_pie_como_funciona"),
+    ] },
+    { clave: "publico_pie_grupo_publicaciones", enlaces: [
+      enlace("/blog", "publico_nav_boletin"),
+      enlace("/criptico", "publico_nav_criptico"),
+      enlace("/criptico/archivo", "publico_pie_archivo"),
+    ] },
+    { clave: "publico_pie_grupo_calculadoras", enlaces: calculadoras },
+    { clave: "publico_pie_grupo_proyecto", enlaces: [
+      enlace("/quienes-somos", "publico_pie_quienes"),
+      enlace("/politica-editorial", "publico_pie_politica"),
+    ] },
+  ];
+}
+
+export const GRUPOS_PIE: GrupoPie[] = gruposPie(true);
 
 export const ENLACES_LEGALES: EnlacePublico[] = [
   enlace("/legal/terminos", "publico_legal_terminos"),
