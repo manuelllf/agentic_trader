@@ -3,13 +3,14 @@ import { act, createElement, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Yo } from "@/lib/liga/api";
 
-const { cerrarSesion, selectLocale, idioma, planes, exportar, push } = vi.hoisted(() => ({
+const { cerrarSesion, selectLocale, idioma, planes, exportar, push, asistentes } = vi.hoisted(() => ({
   cerrarSesion: vi.fn().mockResolvedValue(undefined),
   selectLocale: vi.fn(),
   idioma: { locale: "es", changing: false, failure: false },
   planes: { visibles: false },
   exportar: vi.fn(),
   push: { estado: "apagado" },
+  asistentes: { habilitado: false },
 }));
 vi.mock("next-intl", async (importOriginal) => {
   const cuenta = (await import("@vennett/textos/messages/es/account.json")).default;
@@ -42,6 +43,7 @@ vi.mock("@/lib/liga/cuenta", async (importOriginal) => ({
 vi.mock("../_sesion/SesionContext", () => ({ useSesion: vi.fn() }));
 vi.mock("../_avisos/Campana", () => ({ Campana: () => null }));
 vi.mock("./usePushDispositivo", () => ({ usePushDispositivo: () => push }));
+vi.mock("./asistentes/habilitado", () => ({ asistentesMcpHabilitado: () => asistentes.habilitado }));
 import { useSesion } from "../_sesion/SesionContext";
 import { PanelCuenta } from "./PanelCuenta";
 import { desmontarCuenta, montarEnCuenta, navFalsa } from "./pruebas";
@@ -70,6 +72,7 @@ beforeEach(() => {
   Object.assign(idioma, { locale: "es", changing: false, failure: false });
   Object.assign(push, { estado: "apagado" });
   planes.visibles = false;
+  asistentes.habilitado = false;
   exportar.mockReset();
   selectLocale.mockReset();
   cerrarSesion.mockClear();
@@ -256,5 +259,16 @@ describe("PanelCuenta", () => {
     const { el } = montar();
     const fila = boton(el, "Gratis");
     expect(fila.querySelector(".valor")?.textContent).toBe("Opciones para crear ligas");
+  });
+
+  it("oculta Asistentes de IA conectados con el flag apagado y lo muestra al activarlo", () => {
+    expect(boton(montar().el, "Asistentes de IA conectados")).toBeUndefined();
+    desmontarCuenta();
+    asistentes.habilitado = true;
+    const { el, nav } = montar();
+    const fila = boton(el, "Asistentes de IA conectados");
+    expect(fila).not.toBeUndefined();
+    clic(fila);
+    expect(nav.ir).toHaveBeenCalledWith("asistentes");
   });
 });

@@ -30,5 +30,22 @@
   "app_cuenta_cerrar": "Cerrar",
   "app_cuenta_ayuda_registro": "8 caracteres, una mayúscula y un símbolo. Vennett es para mayores de 14 años.",
   "app_cuenta_legal_fecha": "Última actualización: {date}, versión {version}",
-  "app_cuenta_ejemplo": "Ejemplo inventado, no es una empresa real"
+  "app_cuenta_ejemplo": "Ejemplo inventado, no es una empresa real",
+  "app_cuenta_asistentes_titulo": "Asistentes de IA conectados",
+  "app_cuenta_asistentes_vacio_titulo": "Ningún asistente conectado",
+  "app_cuenta_asistentes_vacio_texto": "Para conectar uno, añádelo desde los ajustes de conectores de tu asistente usando esta dirección de Vennett:",
+  "app_cuenta_asistentes_sin_nombre": "Asistente sin nombre",
+  "app_cuenta_asistentes_conectado": "Conectado el {fecha}",
+  "app_cuenta_asistentes_desconectar": "Desconectar",
+  "app_cuenta_asistentes_desconectando": "Desconectando…",
+  "app_cuenta_asistentes_desconectar_aria": "Desconectar {nombre}",
+  "app_cuenta_asistentes_confirmar_titulo": "¿Desconectar {nombre}?",
+  "app_cuenta_asistentes_confirmar_texto": "El asistente dejará de leer tus datos al instante. Podrás volver a conectarlo más adelante.",
+  "app_cuenta_asistentes_desconectado": "{nombre} desconectado",
+  "app_cuenta_asistentes_borradores": "Puede crear borradores",
+  "app_cuenta_asistentes_borradores_aria": "Puede crear borradores para {nombre}",
+  "app_cuenta_asistentes_error_borradores": "No se pudo guardar el permiso de borradores para {nombre}. Prueba otra vez.",
+  "app_cuenta_asistentes_nota": "Los borradores que cree un asistente son privados y no se apuntan a la liga hasta que tú los revisas y guardas. Desconectar detiene nuevos accesos al instante, pero un acceso ya emitido al asistente puede seguir funcionando hasta una hora.",
+  "app_cuenta_asistentes_error_cargar": "No se pudieron cargar los asistentes conectados. Prueba otra vez.",
+  "app_cuenta_asistentes_error_desconectar": "No se pudo desconectar {nombre}. Prueba otra vez."
 }

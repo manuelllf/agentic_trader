@@ -1,0 +1,44 @@
+import { destinoSeguro } from "@/lib/liga/supabase";
+
+const HOSTS_LOCALES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Accepts only https URLs or local http URLs, rejecting unsafe schemes and userinfo. */
+export function urlRedireccionSegura(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  try {
+    const url = new URL(raw);
+    if (url.username || url.password) return null;
+    if (url.protocol === "https:") return url.href;
+    if (url.protocol === "http:" && HOSTS_LOCALES.has(url.hostname)) return url.href;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Extracts the host (with port if present) from a redirect URI for display. */
+export function hostDeRedireccion(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  try {
+    return new URL(raw).host || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Builds the login URL preserving a validated same-origin return path to this consent page. */
+export function rutaLoginConRetorno(authorizationId: string): string {
+  const retorno = destinoSeguro(
+    `/oauth/consent?authorization_id=${encodeURIComponent(authorizationId)}`,
+    "/oauth/consent",
+  );
+  return `/entrar?next=${encodeURIComponent(retorno)}`;
+}
+
+export function esErrorSesion(error: { name?: string; status?: number } | null | undefined): boolean {
+  return error?.name === "AuthSessionMissingError" || error?.status === 401;
+}
+
+export function esErrorRed(error: { name?: string; status?: number } | null | undefined): boolean {
+  return error?.name === "AuthRetryableFetchError" || error?.status === 0;
+}

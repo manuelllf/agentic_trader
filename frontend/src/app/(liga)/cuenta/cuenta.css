@@ -144,6 +144,7 @@ html[data-theme="dark"] .lg .cu .cu-ico[data-glifo="clave"] { background: rgba(2
   display: inline-flex; align-items: center; align-self: flex-start; min-height: 40px;
   color: var(--accent); font-size: 15px; line-height: 20px; font-weight: 600;
 }
+.lg .cu-enlace-app.peligro { align-self: center; min-height: 44px; color: var(--bad); flex: none; }
 .lg .cu-enlace-app:disabled { opacity: .5; cursor: default; }
 .lg .cu-enlace-app:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
@@ -157,6 +158,10 @@ html[data-theme="dark"] .lg .cu .cu-ico[data-glifo="clave"] { background: rgba(2
 .lg .cu-fila-int-texto b { font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink); }
 .lg .cu-fila-int-texto span { font-size: 15px; line-height: 20px; color: var(--muted); }
 .lg .cu-fila-int .interruptor { margin-right: -4px; }
+.lg .cu-fila-int.cu-asistente { flex-direction: column; align-items: stretch; gap: 4px; }
+.lg .cu-asistente-cab,
+.lg .cu-asistente-permiso { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.lg .cu-asistente-permiso > span { font-size: 15px; line-height: 20px; color: var(--ink2); }
 
 .lg .cu-lista-plana > li + li { border-top: 1px solid var(--line); }
 .lg .cu-fila-plana {
@@ -176,6 +181,7 @@ html[data-theme="dark"] .lg .cu .cu-ico[data-glifo="clave"] { background: rgba(2
   font-size: 17px; line-height: 22px; font-variant-numeric: tabular-nums; text-align: center;
   letter-spacing: .06em; overflow-wrap: anywhere; user-select: all;
 }
+.lg .cu-secreto-app.cu-url-mcp { font-size: 15px; letter-spacing: 0; }
 
 /* Hoja de acciones (Idioma), igual que HojaAcciones en la app. */
 .lg .cu-hoja-acciones {

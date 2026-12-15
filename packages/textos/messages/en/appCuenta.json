@@ -30,5 +30,22 @@
   "app_cuenta_cerrar": "Close",
   "app_cuenta_ayuda_registro": "8 characters, one uppercase letter and a symbol. Vennett is for ages 14 and up.",
   "app_cuenta_legal_fecha": "Last updated: {date}, version {version}",
-  "app_cuenta_ejemplo": "Made-up example, not a real company"
+  "app_cuenta_ejemplo": "Made-up example, not a real company",
+  "app_cuenta_asistentes_titulo": "Connected AI assistants",
+  "app_cuenta_asistentes_vacio_titulo": "No assistant connected",
+  "app_cuenta_asistentes_vacio_texto": "To connect one, add it from your assistant's connector settings using this Vennett address:",
+  "app_cuenta_asistentes_sin_nombre": "Unnamed assistant",
+  "app_cuenta_asistentes_conectado": "Connected on {fecha}",
+  "app_cuenta_asistentes_desconectar": "Disconnect",
+  "app_cuenta_asistentes_desconectando": "Disconnecting…",
+  "app_cuenta_asistentes_desconectar_aria": "Disconnect {nombre}",
+  "app_cuenta_asistentes_confirmar_titulo": "Disconnect {nombre}?",
+  "app_cuenta_asistentes_confirmar_texto": "The assistant will stop reading your data right away. You can connect it again later.",
+  "app_cuenta_asistentes_desconectado": "{nombre} disconnected",
+  "app_cuenta_asistentes_borradores": "Can create drafts",
+  "app_cuenta_asistentes_borradores_aria": "Can create drafts for {nombre}",
+  "app_cuenta_asistentes_error_borradores": "Could not save the drafts permission for {nombre}. Try again.",
+  "app_cuenta_asistentes_nota": "Drafts created by an assistant are private and are not entered in the league until you review and save them. Disconnecting stops new access immediately, but an access already issued to the assistant can keep working for up to one hour.",
+  "app_cuenta_asistentes_error_cargar": "Could not load connected assistants. Try again.",
+  "app_cuenta_asistentes_error_desconectar": "Could not disconnect {nombre}. Try again."
 }

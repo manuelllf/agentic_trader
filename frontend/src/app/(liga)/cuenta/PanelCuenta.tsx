@@ -22,6 +22,7 @@ import {
   useNavCuenta,
 } from "./marco";
 import { usePushDispositivo } from "./usePushDispositivo";
+import { asistentesMcpHabilitado } from "./asistentes/habilitado";
 
 /** Una sola fila de Avisos: resumen de push (este dispositivo) y correo; el detalle, dentro. */
 function CeldaAvisos({ correo }: { correo: boolean }) {
@@ -144,6 +145,9 @@ export function PanelCuenta() {
             valor={yo.aal2 ? t("account_activada") : ""}
           />
           <CeldaNav a="clave" icono="clave" texto={t("account_clave")} />
+          {asistentesMcpHabilitado() && (
+            <CeldaNav a="asistentes" icono="asistentes" texto={t("app_cuenta_asistentes_titulo")} />
+          )}
         </Grupo>
 
         <Grupo iconos>

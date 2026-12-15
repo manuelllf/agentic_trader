@@ -24,7 +24,7 @@ vi.mock("./pantallas", async () => {
     useCambiosSinGuardar(true);
     return createElement("div", null, createElement(BarraCuenta, { titulo: "Nombre" }), createElement(CuerpoCuenta, null, "campo"));
   }
-  return { PANTALLAS: { inicio: Panel, nombre: Nombre, clave: Panel, verificacion: Panel, avisos: Nombre, legal: Panel, borrar: Panel, plan: Panel } };
+  return { PANTALLAS: { inicio: Panel, nombre: Nombre, clave: Panel, verificacion: Panel, avisos: Nombre, asistentes: Panel, legal: Panel, borrar: Panel, plan: Panel } };
 });
 import { ProveedorHojaCuenta, useHojaCuenta } from "./HojaCuenta";
 

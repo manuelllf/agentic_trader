@@ -994,3 +994,30 @@ export const getAvisos = () => llamar<ListaAvisos>("/liga/avisos/lista");
 export const marcarAvisosLeidos = () => llamar<ListaAvisos>("/liga/avisos/leidos", { method: "POST" });
 export const guardarZonaHoraria = (zona: string) =>
   llamar<{ zona: string }>("/liga/yo/zona-horaria", { method: "PUT", body: JSON.stringify({ zona }) });
+
+export type PermisoMcp = {
+  client_id: string;
+  borradores: boolean;
+  actualizado_en: string;
+};
+
+export async function getPermisosMcp(): Promise<PermisoMcp[] | string> {
+  return llamar<PermisoMcp[]>("/liga/mcp-permisos");
+}
+
+export async function guardarPermisoMcp(
+  clientId: string,
+  borradores: boolean,
+): Promise<PermisoMcp | string> {
+  return llamar<PermisoMcp>(`/liga/mcp-permisos/${encodeURIComponent(clientId)}`, {
+    method: "PUT",
+    body: JSON.stringify({ borradores }),
+  });
+}
+
+export async function borrarPermisoMcp(clientId: string): Promise<true | string> {
+  const r = await llamar<undefined>(`/liga/mcp-permisos/${encodeURIComponent(clientId)}`, {
+    method: "DELETE",
+  });
+  return typeof r === "string" ? r : true;
+}

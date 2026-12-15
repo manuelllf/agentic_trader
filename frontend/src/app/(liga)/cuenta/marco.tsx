@@ -17,7 +17,16 @@ import { useTranslations } from "next-intl";
 import { exportarMisDatos } from "@/lib/liga/cuenta";
 import { Campana } from "../_avisos/Campana";
 
-export type Pantalla = "inicio" | "nombre" | "clave" | "verificacion" | "avisos" | "legal" | "borrar" | "plan";
+export type Pantalla =
+  | "inicio"
+  | "nombre"
+  | "clave"
+  | "verificacion"
+  | "avisos"
+  | "asistentes"
+  | "legal"
+  | "borrar"
+  | "plan";
 
 export const RUTAS: Record<Pantalla, string> = {
   inicio: "/cuenta",
@@ -25,6 +34,7 @@ export const RUTAS: Record<Pantalla, string> = {
   clave: "/cuenta/clave",
   verificacion: "/cuenta/verificacion",
   avisos: "/cuenta/avisos",
+  asistentes: "/cuenta/asistentes",
   legal: "/cuenta/legal",
   borrar: "/cuenta/borrar",
   plan: "/cuenta/plan",
@@ -36,6 +46,7 @@ export const TITULOS = {
   clave: "account_clave",
   verificacion: "account_titulo_verificacion",
   avisos: "account_avisos",
+  asistentes: "app_cuenta_asistentes_titulo",
   legal: "account_legal",
   borrar: "account_titulo_borrar",
   plan: "account_grupo_plan",
@@ -237,6 +248,12 @@ const GLIFOS = {
     <>
       <circle cx="8.5" cy="15.5" r="3.5" />
       <path d="m11 13 7.5-7.5M15.5 8.5l2 2M13.5 10.5l1.5 1.5" />
+    </>
+  ),
+  asistentes: (
+    <>
+      <path d="M9 7v4M15 7v4M7 11h10v2a5 5 0 0 1-10 0v-2Z" />
+      <path d="M12 18v3" />
     </>
   ),
   avisos: (

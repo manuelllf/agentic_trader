@@ -1,0 +1,121 @@
+/* OAuth consent layout inside MarcoAcceso: iOS grouped lists on mobile, subtle surface2 inside the desktop card. */
+
+.lg main.acc.acc-v3 .oauth-resumen {
+  font-size: 17px;
+  line-height: 23px;
+  color: var(--ink2);
+}
+
+.lg main.acc.acc-v3 .oauth-bloque {
+  display: grid;
+  gap: 6px;
+}
+
+.lg main.acc.acc-v3 .oauth-etiqueta {
+  padding: 0 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+
+.lg main.acc.acc-v3 .oauth-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.lg main.acc.acc-v3 .oauth-lista > li {
+  position: relative;
+  padding: 13px 16px;
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--ink);
+}
+
+.lg main.acc.acc-v3 .oauth-lista > li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.lg main.acc.acc-v3 .oauth-fila-dato {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lg main.acc.acc-v3 .oauth-fila-clave {
+  color: var(--muted);
+  flex: none;
+}
+
+.lg main.acc.acc-v3 .oauth-fila-valor {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.lg main.acc.acc-v3 .oauth-avisos {
+  display: grid;
+  gap: 8px;
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--muted);
+}
+
+.lg main.acc.acc-v3 .oauth-avisos a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lg main.acc.acc-v3 .oauth-acciones {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+/* Static skeleton matching the final geometry without shimmer or spinners. */
+.lg main.acc.acc-v3 .oauth-esq {
+  display: grid;
+  gap: 14px;
+}
+
+.lg main.acc.acc-v3 .oauth-esq-linea {
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--surface2);
+}
+
+.lg main.acc.acc-v3 .oauth-esq-grupo {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.lg main.acc.acc-v3 .oauth-esq-boton {
+  display: block;
+  height: 50px;
+  border-radius: 25px;
+  background: var(--surface2);
+}
+
+@media (min-width: 1024px) {
+  .lg main.acc.acc-v3 .oauth-lista,
+  .lg main.acc.acc-v3 .oauth-esq-grupo {
+    background: var(--surface2);
+  }
+}
