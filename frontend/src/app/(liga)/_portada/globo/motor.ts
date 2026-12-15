@@ -22,7 +22,17 @@ export function decodificarMapa(hex: string, n: number): Uint8Array {
   return b;
 }
 
-// Deja las cinco de cara y un poco por encima del ecuador; gira por el camino corto.
+// Reparte la entrada de las N elegidas a lo largo de la animación sin fijarlas a 5.
+export function visibilidadElegida(progreso: number, total: number, indice: number): number {
+  return Math.min(1, Math.max(0, progreso * total - indice));
+}
+
+// En el globo pequeño solo la empresa en foco muestra ticker; el resto, su posición.
+export function etiquetaElegida(elegida: Elegida, indice: number, enFoco: boolean): string {
+  return enFoco ? `${indice + 1} ${elegida.ticker}` : String(indice + 1);
+}
+
+// Deja las elegidas de cara y un poco por encima del ecuador; gira por el camino corto.
 export function objetivoGiro(
   px: Float32Array, py: Float32Array, pz: Float32Array, rangos: number[], giroY: number,
 ): { y: number; x: number } {
@@ -282,7 +292,7 @@ export class Globo {
       }
       const ocupados: number[][] = [];
       for (let m = 0; m < cinco.length; m++) {
-        const ix = cinco[m].rango, vis = Math.min(1, Math.max(0, e * 5 - m)); if (vis <= 0) continue;
+        const ix = cinco[m].rango, vis = visibilidadElegida(e, cinco.length, m); if (vis <= 0) continue;
         const delante = sz[ix] > -0.05, foco = m === estado.foco;
         ctx.globalAlpha = vis * (delante ? 1 : 0.35);
         ctx.fillStyle = "#052522"; ctx.beginPath(); ctx.arc(sx[ix], sy[ix], foco ? 7 : 5.5, 0, DOS); ctx.fill();
@@ -296,7 +306,7 @@ export class Globo {
         if (delante) {
           let ux = sx[ix] - cx, uy = sy[ix] - cy; const dd = Math.hypot(ux, uy) || 1; ux /= dd; uy /= dd;
           const tx = sx[ix] + ux * 14; let ty = sy[ix] + uy * 14 + 4;
-          const txt = (m + 1) + " " + cinco[m].ticker;
+          const txt = etiquetaElegida(cinco[m], m, foco);
           ctx.font = (foco ? "700 " : "600 ") + "12px " + FUENTE;
           ctx.textAlign = ux > 0.25 ? "left" : ux < -0.25 ? "right" : "center";
           const an = ctx.measureText(txt).width, paso = uy >= 0 ? 15 : -15;
