@@ -3,11 +3,22 @@
 // tienen sus propios ficheros en `/en`, así que no entran aquí.
 import type { Locale } from "./locale";
 
+export const RUTAS_CALCULADORAS = [
+  "/calculadoras",
+  "/calculadoras/interes-compuesto",
+  "/calculadoras/ahorro-mensual-objetivo",
+  "/calculadoras/fire",
+  "/calculadoras/comisiones-fondos",
+  "/calculadoras/rentabilidad-anualizada",
+  "/calculadoras/activos",
+] as const;
+
 const TRADUCIBLES = [
   /^\/$/,
   /^\/(liga|como-funciona|entrar|registrar|recuperar|quienes-somos|politica-editorial)$/,
   /^\/aprender(?:\/[a-z0-9-]+)?$/,
   /^\/estrategias(?:\/[a-z0-9-]+)?$/,
+  /^\/calculadoras(?:\/(?:interes-compuesto|ahorro-mensual-objetivo|fire|comisiones-fondos|rentabilidad-anualizada|activos))?$/,
   /^\/legal\/[a-z-]+$/,
 ];
 

@@ -17,6 +17,13 @@ describe("esRutaTraducible", () => {
     "/en/legal/cookies", "/quienes-somos", "/en/quienes-somos", "/politica-editorial",
     "/en/politica-editorial", "/estrategias", "/en/estrategias", "/estrategias/alpha-agente-ia",
     "/en/estrategias/omega-caidas-fuertes",
+    "/calculadoras", "/en/calculadoras",
+    "/calculadoras/interes-compuesto", "/en/calculadoras/interes-compuesto",
+    "/calculadoras/ahorro-mensual-objetivo", "/en/calculadoras/ahorro-mensual-objetivo",
+    "/calculadoras/fire", "/en/calculadoras/fire",
+    "/calculadoras/comisiones-fondos", "/en/calculadoras/comisiones-fondos",
+    "/calculadoras/rentabilidad-anualizada", "/en/calculadoras/rentabilidad-anualizada",
+    "/calculadoras/activos", "/en/calculadoras/activos",
   ])("%s tiene versión en cada idioma", (ruta) => {
     expect(esRutaTraducible(ruta)).toBe(true);
   });
@@ -26,6 +33,7 @@ describe("esRutaTraducible", () => {
     "/auth/callback", "/confirmar", "/restablecer", "/completar", "/muestrario", "/legal", "/aprender/uno/dos",
     "/blog", "/en/blog", "/criptico", "/criptico/archivo", "/en/criptico/archivo", "/premio/estrategia", "/api/x", "/en/en/liga",
     "/estrategias/alpha-agente-ia/dos",
+    "/calculadoras/otra", "/en/calculadoras/otra", "/calculadoras/fire/extra",
   ])("%s no la tiene", (ruta) => {
     expect(esRutaTraducible(ruta)).toBe(false);
   });

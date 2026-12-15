@@ -34,6 +34,20 @@ describe("dejarPasar", () => {
     "/en/aprender/que-pasa-al-cierre",
     "/en/legal/terminos",
     "/en/entrar?next=%2Fliga",
+    "/calculadoras",
+    "/en/calculadoras",
+    "/calculadoras/interes-compuesto",
+    "/en/calculadoras/interes-compuesto",
+    "/calculadoras/ahorro-mensual-objetivo",
+    "/en/calculadoras/ahorro-mensual-objetivo",
+    "/calculadoras/fire",
+    "/en/calculadoras/fire",
+    "/calculadoras/comisiones-fondos",
+    "/en/calculadoras/comisiones-fondos",
+    "/calculadoras/rentabilidad-anualizada",
+    "/en/calculadoras/rentabilidad-anualizada",
+    "/calculadoras/activos",
+    "/en/calculadoras/activos",
   ])("permite la ruta pública %s", (url) => {
     expect(dejarPasar({ type: "pageview", url })).not.toBeNull();
   });
@@ -71,6 +85,9 @@ describe("dejarPasar", () => {
     "/en/aprender/uno/dos",
     "/no-existe",
     "/aprender/uno/dos",
+    "/calculadoras/otra",
+    "/en/calculadoras/otra",
+    "/calculadoras/fire/extra",
     "/ficha/abc123",
   ])("descarta la ruta privada o desconocida %s", (url) => {
     expect(dejarPasar({ type: "pageview", url })).toBeNull();

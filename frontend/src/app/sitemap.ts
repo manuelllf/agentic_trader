@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { FECHA_SITIO, URL_PUBLICA } from "@/lib/sitio";
-import { urlsDeIdiomas } from "@/i18n/rutas";
+import { RUTAS_CALCULADORAS, urlsDeIdiomas } from "@/i18n/rutas";
 import { listarPublicados } from "@/lib/blog/publico";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
 import { ESTRATEGIAS_CASA } from "@/app/(liga)/estrategias/casas";
@@ -18,6 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const fijas = ["/", "/como-funciona", "/aprender", ...todasLasGuias().map(g => `/aprender/${g.slug}`),
     "/estrategias", ...ESTRATEGIAS_CASA.map(e => `/estrategias/${e.slug}`),
     ...ESTILOS.map(e => `/estrategias/${slugDeEstilo(e.clave)}`),
+    ...RUTAS_CALCULADORAS,
     "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga",
     "/quienes-somos", "/politica-editorial"]
     .flatMap(ruta => {

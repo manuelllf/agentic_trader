@@ -7,6 +7,7 @@ const PUBLICAS = [
   /^\/$/,
   /^\/(liga|como-funciona|planes|entrar|registrar|recuperar|quienes-somos|politica-editorial)$/,
   /^\/aprender(?:\/[a-z0-9-]+)?$/,
+  /^\/calculadoras(?:\/(?:interes-compuesto|ahorro-mensual-objetivo|fire|comisiones-fondos|rentabilidad-anualizada|activos))?$/,
   /^\/legal\/[^/]+$/,
   /^\/blog$/,
   /^\/blog\/(?!boletin(?:\/|$))[^/]+$/,
