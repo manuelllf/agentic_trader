@@ -1,4 +1,5 @@
 import type { Viewport } from "next";
+import { headers } from "next/headers";
 import { MensajesCliente } from "@/i18n/MensajesCliente";
 import { Portada } from "./_portada/Portada";
 import type { ArticuloPortada } from "./_portada/Secciones";
@@ -39,6 +40,8 @@ const AVISO_SESION = `try{if(localStorage.getItem("liguilla-sesion"))document.do
 export default async function Page() {
   const locale = await getLocale();
   const idioma: Idioma = locale === "en" ? "en" : "es";
+  // El proxy firma cada petición con un nonce; el script inline lo necesita para cumplir la CSP.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const [demo, criptico, articulos, conActivos] = await Promise.all([
     leerPortadaDemo(idioma), estadoCriptico(idioma), ultimosArticulos(idioma), activosDisponibles(),
   ]);
@@ -47,7 +50,7 @@ export default async function Page() {
     { "@context": "https://schema.org", "@type": "Organization", name: "Vennett", url: URL_PUBLICA, sameAs: PERFILES_PUBLICOS },
   ];
   return <>
-    <script>{AVISO_SESION}</script>
+    <script nonce={nonce} suppressHydrationWarning>{AVISO_SESION}</script>
     <script type="application/ld+json">{escaparJsonLd(datos)}</script>
     <MensajesCliente ambito="portada">
       <Portada demo={demo} criptico={criptico} articulos={articulos} conActivos={conActivos} />
