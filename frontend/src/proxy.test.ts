@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BOTS_IA } from "./lib/botsIA";
 import { proxy } from "./proxy";
+
+afterEach(() => vi.restoreAllMocks());
 
 const pedir = (ruta: string, cabeceras: Record<string, string> = {}) =>
   proxy(new NextRequest(`https://vennett.app${ruta}`, { headers: cabeceras }));
@@ -15,6 +18,62 @@ describe("proxy: páginas retiradas", () => {
   it("las rutas parecidas no se tocan", () => {
     expect(pedir("/planetas").status).toBe(200);
     expect(pedir("/cuenta/plan").status).toBe(200);
+  });
+});
+
+describe("proxy: redirecciones permanentes 308", () => {
+  it.each([
+    ["/aprender/que-es-la-liga", "https://vennett.app/aprender/que-es-vennett"],
+    ["/aprender/que-es-la-liga/", "https://vennett.app/aprender/que-es-vennett"],
+    ["/en/aprender/que-es-la-liga", "https://vennett.app/en/aprender/que-es-vennett"],
+    ["/en/aprender/que-es-la-liga/", "https://vennett.app/en/aprender/que-es-vennett"],
+    ["/aprender/que-es-la-liga?utm_source=test", "https://vennett.app/aprender/que-es-vennett?utm_source=test"],
+  ])("%s redirige con 308 a %s", (origen, destino) => {
+    const r = pedir(origen);
+    expect(r.status).toBe(308);
+    expect(r.headers.get("location")).toBe(destino);
+  });
+});
+
+describe("proxy: CSP con nonce", () => {
+  it("añade nonce y Content-Security-Policy-Report-Only en petición y respuesta", () => {
+    const r = pedir("/calculadoras");
+    const nonce = r.headers.get("x-middleware-request-x-nonce");
+    expect(nonce).toBeTruthy();
+    expect(r.headers.get("content-security-policy-report-only")).toContain(`'nonce-${nonce}'`);
+    expect(r.headers.get("x-middleware-request-content-security-policy-report-only")).toContain(`'nonce-${nonce}'`);
+  });
+});
+
+describe("proxy: registro estructurado de bots de IA", () => {
+  it.each(BOTS_IA.map((bot) => [bot.nombre, bot.tipo] as const))(
+    "registra una línea JSON con ruta, tipo y nombre para %s sin datos personales",
+    (nombre, tipo) => {
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      pedir("/calculadoras/fire?utm_source=ia", {
+        "user-agent": `Mozilla/5.0 (compatible; ${nombre}/1.0)`,
+        "x-forwarded-for": "203.0.113.10",
+      });
+      expect(logSpy).toHaveBeenCalledTimes(1);
+      const linea = logSpy.mock.calls[0][0] as string;
+      expect(JSON.parse(linea)).toEqual({
+        evento: "bot_ia",
+        nombre,
+        tipo,
+        ruta: "/calculadoras/fire",
+      });
+      expect(linea).not.toContain("203.0.113.10");
+      expect(linea).not.toContain("utm_source");
+    },
+  );
+
+  it("no registra nada para un navegador normal ni sin User-Agent", () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    pedir("/", {
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    });
+    pedir("/calculadoras");
+    expect(logSpy).not.toHaveBeenCalled();
   });
 });
 
@@ -50,8 +109,9 @@ describe("proxy: idioma en las páginas públicas", () => {
 
   it("/en/<página pública> sirve la página española con el idioma marcado como inglés", () => {
     for (const [ruta, destino] of [["/en", "/"], ["/en/liga", "/liga"], ["/en/legal/terminos", "/legal/terminos"],
-      ["/en/aprender/que-es-la-liga", "/aprender/que-es-la-liga"], ["/en/entrar", "/entrar"],
-      ["/en/quienes-somos", "/quienes-somos"], ["/en/politica-editorial", "/politica-editorial"]]) {
+      ["/en/aprender/que-es-vennett", "/aprender/que-es-vennett"], ["/en/entrar", "/entrar"],
+      ["/en/quienes-somos", "/quienes-somos"], ["/en/politica-editorial", "/politica-editorial"],
+      ["/en/calculadoras", "/calculadoras"], ["/en/calculadoras/interes-compuesto", "/calculadoras/interes-compuesto"]]) {
       const r = pedir(ruta);
       expect(r.headers.get("x-middleware-rewrite")).toBe(`https://vennett.app${destino}`);
       expect(r.headers.get("x-middleware-request-x-vennett-idioma")).toBe("en");

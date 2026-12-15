@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { acceptLanguage, CABECERA_IDIOMA_RUTA, idiomaDeRuta, LOCALE_COOKIE, normalizeLocale, paginaPublicaIdioma } from "./i18n/locale";
 import { esRutaTraducible, quitarIdioma } from "./i18n/rutas";
+import { clasificarBotIA } from "./lib/botsIA";
 
 // CSP con nonce (plan §14/§15, tarea 8.1). Por ahora en modo "solo informe": el navegador no
 // bloquea nada, solo lo reportaría si hubiera un `report-uri`/`report-to` (no hay todavía, así que
@@ -39,9 +40,27 @@ function comoWebSocket(httpsUrl: string): string | null {
 // Páginas que existieron y ya no están: se contestan 410 para que los buscadores las saquen del índice.
 const RETIRADAS = /^(?:\/en)?\/(?:planes|premios?|premio-anual)(?:\/.*)?$/;
 
+// Guías renombradas: 308 permanente para conservar el posicionamiento y no romper enlaces.
+const REDIRECCIONES: Record<string, string> = {
+  "/aprender/que-es-la-liga": "/aprender/que-es-vennett",
+  "/en/aprender/que-es-la-liga": "/en/aprender/que-es-vennett",
+};
+
 export function proxy(request: NextRequest) {
-  if (RETIRADAS.test(request.nextUrl.pathname)) {
+  const pathname = request.nextUrl.pathname;
+  const bot = clasificarBotIA(request.headers.get("user-agent"));
+  if (bot) {
+    console.log(JSON.stringify({ evento: "bot_ia", nombre: bot.nombre, tipo: bot.tipo, ruta: pathname }));
+  }
+  if (RETIRADAS.test(pathname)) {
     return new NextResponse("Gone", { status: 410, headers: { "X-Robots-Tag": "noindex, nofollow", "Content-Type": "text/plain; charset=utf-8" } });
+  }
+  const sinBarra = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const destinoRedireccion = REDIRECCIONES[sinBarra];
+  if (destinoRedireccion) {
+    const url = new URL(destinoRedireccion, request.url);
+    url.search = request.nextUrl.search;
+    return NextResponse.redirect(url, 308);
   }
   const nonce = generarNonce();
 
@@ -84,7 +103,6 @@ export function proxy(request: NextRequest) {
 
   // Las páginas públicas con versión en inglés comparten fichero con la española: `/en/liga` sirve `/liga`
   // con el idioma marcado en la cabecera. Lo que no está en la lista da 404 en inglés.
-  const pathname = request.nextUrl.pathname;
   const reescrita = idiomaRuta && esRutaTraducible(pathname) ? quitarIdioma(pathname) : null;
   let response: NextResponse;
   if (reescrita) {
