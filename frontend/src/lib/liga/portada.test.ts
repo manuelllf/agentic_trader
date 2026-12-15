@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { empresaPorRango, idRegla, leerPortadaDemo, normalizarPortada, type PortadaDemo } from "./portada";
+import { empresaPorRango, idRegla, leerPortadaDemo, normalizarPortada, ORDEN_ESTILOS, type CincoDemo, type PortadaDemo } from "./portada";
 import { guardarIdeaPortada, tomarIdeaPortada } from "./ideaPortada";
 
 function almacen(): Storage {
@@ -30,6 +30,24 @@ describe("reglas de la portada", () => {
     expect(semana!.sp).toBe(-8.6);
     expect(semana!.casa[0]).toMatchObject({ rentabilidad: -10.2, dif_sp: -1.6 });
   });
+
+  it("conserva elegidas (hasta 10) y cae a cinco si falta el campo", () => {
+    const lista: CincoDemo[] = Array.from({ length: 10 }, (_, i) => ({
+      ticker: `E${i}`, nombre: `Empresa ${i}`, rango: i, nota: 90 - i,
+    }));
+    const crudo = {
+      estilos: {
+        calidad: { pasan: 20, mapa: "ff", cinco: lista.slice(0, 5), elegidas: lista, reglas: [] },
+        dividendo: { pasan: 12, mapa: "f0", cinco: lista.slice(0, 5), reglas: [] },
+      },
+      semana: null,
+    } as unknown as PortadaDemo;
+    const norm = normalizarPortada(crudo);
+    expect(norm.estilos.calidad.elegidas).toHaveLength(10);
+    expect(norm.estilos.calidad.cinco).toHaveLength(5);
+    expect(norm.estilos.calidad.elegidas?.[9].ticker).toBe("E9");
+    expect(norm.estilos.dividendo.elegidas).toEqual(lista.slice(0, 5));
+  });
 });
 
 describe("rutas de la API", () => {
@@ -44,6 +62,20 @@ describe("rutas de la API", () => {
     const rutas = fetchMock.mock.calls.map(([url]) => new URL(String(url)));
     expect(rutas.map((u) => u.pathname)).toEqual(["/liga/aprender/portada", "/liga/aprender/portada/empresa/14"]);
     expect(rutas[0].searchParams.get("idioma")).toBe("en");
+  });
+
+  it("leerPortadaDemo devuelve elegidas por estilo", async () => {
+    const cinco: CincoDemo[] = [{ ticker: "AAPL", nombre: "Apple", rango: 0, nota: 88.5 }];
+    const elegidas: CincoDemo[] = [...cinco, { ticker: "MSFT", nombre: "Microsoft", rango: 1, nota: 85.0 }];
+    const cuerpo = {
+      foto_id: 1, notas_del: null, total: 2, anillos: [], semana: null,
+      estilos: Object.fromEntries(ORDEN_ESTILOS.map((k) => [k, { pasan: 2, mapa: "c", cinco, elegidas, reglas: [] }])),
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(cuerpo), { status: 200 })));
+    const datos = await leerPortadaDemo("es");
+    expect(datos).not.toBeNull();
+    expect(datos!.estilos.calidad.elegidas).toEqual(elegidas);
+    expect(datos!.estilos.calidad.cinco).toEqual(cinco);
   });
 });
 

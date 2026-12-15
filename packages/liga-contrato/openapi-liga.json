@@ -2651,6 +2651,13 @@
             "title": "Cinco",
             "type": "array"
           },
+          "elegidas": {
+            "items": {
+              "$ref": "#/components/schemas/Cinco"
+            },
+            "title": "Elegidas",
+            "type": "array"
+          },
           "mapa": {
             "title": "Mapa",
             "type": "string"
@@ -2671,6 +2678,7 @@
           "pasan",
           "mapa",
           "cinco",
+          "elegidas",
           "reglas"
         ],
         "title": "EstiloDemo",

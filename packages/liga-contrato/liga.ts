@@ -3401,6 +3401,8 @@ export interface components {
         EstiloDemo: {
             /** Cinco */
             cinco: components["schemas"]["Cinco"][];
+            /** Elegidas */
+            elegidas: components["schemas"]["Cinco"][];
             /** Mapa */
             mapa: string;
             /** Pasan */

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -16,11 +17,12 @@ from app.liga.mercado_stats import numero
 from app.liga.motor.catalogo import preparar
 from app.liga.motor.estilos import ESTILOS
 from app.liga.motor.mensajes import presentar
-from app.liga.motor.seleccion import seleccionar
+from app.liga.motor.seleccion import N_EMPRESAS, seleccionar
 from app.liga.procesos.comun import fabrica_sistema
 
 ANILLOS_MUSD = (100000, 10000, 1000)
 CASAS = ("alpha", "lambda", "omega")
+MAX_ELEGIDAS = max(N_EMPRESAS)
 _VIDA = 600
 
 
@@ -46,6 +48,7 @@ class EstiloDemo(BaseModel):
     pasan: int
     mapa: str
     cinco: list[Cinco]
+    elegidas: list[Cinco]
     reglas: list[ReglaDemo]
 
 
@@ -120,18 +123,20 @@ def _estilos(ordenadas, contexto, idioma: str) -> dict[str, EstiloDemo]:
     salida = {}
     for clave, estilo in ESTILOS.items():
         receta = estilo.receta()
-        resultado = seleccionar(ordenadas, receta, contexto.notas)
+        # Una sola selección con 10: con reparto igual, las 5 primeras coinciden con la receta de 5.
+        resultado = seleccionar(ordenadas, replace(receta, n_empresas=MAX_ELEGIDAS), contexto.notas)
         pasan = {f.ticker for f in resultado.pasan}
-        cinco = [Cinco(ticker=e.ticker, nombre=e.fila.empresa.nombre or e.ticker,
-                       rango=rango[e.ticker],
-                       nota=round(float((e.fila.nota or 0) * 10), 1))
-                 for e in resultado.elegidas]
+        elegidas = [Cinco(ticker=e.ticker, nombre=e.fila.empresa.nombre or e.ticker,
+                          rango=rango[e.ticker],
+                          nota=round(float((e.fila.nota or 0) * 10), 1))
+                    for e in resultado.elegidas]
         reglas = [ReglaDemo(clave=r.regla.clave, params=dict(r.params),
                             detalle=presentar(r.regla.detalle(r.params), idioma))
                   for r in preparar(receta.reglas)]
         salida[clave] = EstiloDemo(pasan=len(resultado.pasan),
                                    mapa=codificar_mapa(ordenadas, pasan),
-                                   cinco=cinco, reglas=reglas)
+                                   cinco=elegidas[:receta.n_empresas],
+                                   elegidas=elegidas, reglas=reglas)
     return salida
 
 

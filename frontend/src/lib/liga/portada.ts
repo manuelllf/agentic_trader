@@ -4,7 +4,13 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 // Datos de la demo de la portada (GET /liga/aprender/portada): la foto activa con los 7 estilos fijos.
 export type CincoDemo = { ticker: string; nombre: string; rango: number; nota: number };
 export type ReglaDemo = { clave: string; params: Record<string, unknown>; detalle: string };
-export type EstiloDemo = { pasan: number; mapa: string; cinco: CincoDemo[]; reglas: ReglaDemo[] };
+export type EstiloDemo = {
+  pasan: number;
+  mapa: string;
+  cinco: CincoDemo[];
+  elegidas?: CincoDemo[];
+  reglas: ReglaDemo[];
+};
 export type CasaSemana = { casa: "alpha" | "lambda" | "omega"; rentabilidad: number | null; dif_sp: number | null; puntos: number | null };
 export type SemanaDemo = { dia_inicio: string; dia_fin: string; sp: number | null; casa: CasaSemana[] };
 export type PortadaDemo = {
@@ -23,13 +29,21 @@ export const ORDEN_ESTILOS = ["calidad", "dividendo", "crecimiento", "maduros", 
 // Las cifras de la liga llegan como Decimal serializado ("-10.2000").
 const cifra = (v: unknown): number | null => v === null || v === undefined || v === "" ? null : Number(v);
 
+function normalizarEstilo(estilo: EstiloDemo): EstiloDemo {
+  const elegidas = Array.isArray(estilo.elegidas) ? estilo.elegidas : estilo.cinco;
+  return { ...estilo, elegidas };
+}
+
 export function normalizarPortada(crudo: PortadaDemo): PortadaDemo {
   const semana = crudo.semana && {
     ...crudo.semana,
     sp: cifra(crudo.semana.sp),
     casa: crudo.semana.casa.map((c) => ({ ...c, rentabilidad: cifra(c.rentabilidad), dif_sp: cifra(c.dif_sp) })),
   };
-  return { ...crudo, semana };
+  const estilos = crudo.estilos
+    ? Object.fromEntries(Object.entries(crudo.estilos).map(([k, e]) => [k, normalizarEstilo(e)]))
+    : crudo.estilos;
+  return { ...crudo, estilos, semana };
 }
 
 /** En el servidor: si la API falla, la portada sale sin demo en vez de romperse. */

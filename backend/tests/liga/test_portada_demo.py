@@ -1,5 +1,7 @@
 """Demo de la portada: orden por tamaño, mapa en hexadecimal y rutas públicas."""
 
+from dataclasses import replace
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -8,7 +10,7 @@ from app.liga import portada_demo, rutas_aprender
 from app.liga.db import db_anon
 from app.liga.estrategias import Contexto
 from app.liga.motor.catalogo import EmpresaFoto
-from app.liga.motor.seleccion import NotasJev
+from app.liga.motor.seleccion import NotasJev, seleccionar
 
 
 def _paga(ticker, cap, **extra):
@@ -68,6 +70,7 @@ def test_portada_estilos_anillos_y_cinco():
     assert div.pasan == 3
     assert div.mapa == "e0"
     assert [c.ticker for c in div.cinco] == ["A", "B", "C"]
+    assert div.elegidas == div.cinco
     assert [c.rango for c in div.cinco] == [0, 1, 2]
     assert div.cinco[0].nombre == "A Inc"
     assert div.cinco[0].nota == round(div.cinco[0].nota, 1) > 10
@@ -79,6 +82,44 @@ def test_portada_estilos_anillos_y_cinco():
 def test_nota_de_los_cinco_va_de_0_a_100():
     datos = portada_demo.portada(None, "es")
     assert all(0 <= c.nota <= 100 for e in datos.estilos.values() for c in e.cinco)
+    assert all(0 <= c.nota <= 100 for e in datos.estilos.values() for c in e.elegidas)
+
+
+def test_elegidas_hasta_10_y_cinco_son_las_5_primeras(monkeypatch):
+    empresas = tuple(_paga(f"E{i:02d}", (200 - i) * 1e9) for i in range(12))
+    # Notas distintas para comprobar el orden del motor, no el de capitalización.
+    notas = {e.ticker: NotasJev(9 - i * 0.5, 8, 7, 6) for i, e in enumerate(reversed(empresas))}
+    ctx = Contexto(8, 12, False, empresas, notas)
+    monkeypatch.setattr(portada_demo.estrategias, "contexto_de_referencia", lambda: ctx)
+
+    datos = portada_demo.portada(None, "es")
+    div = datos.estilos["dividendo"]
+    assert div.pasan == 12
+    assert len(div.elegidas) == 10
+    assert len(div.cinco) == 5
+    assert div.cinco == div.elegidas[:5]
+
+    ordenadas = portada_demo.ordenar(empresas)
+    receta_5 = portada_demo.ESTILOS["dividendo"].receta()
+    sel_10 = seleccionar(ordenadas, replace(receta_5, n_empresas=10), notas)
+    sel_5 = seleccionar(ordenadas, receta_5, notas)
+    assert [c.ticker for c in div.elegidas] == [e.ticker for e in sel_10.elegidas]
+    assert [c.ticker for c in div.cinco] == [e.ticker for e in sel_5.elegidas]
+    rango_esperado = {e.ticker: i for i, e in enumerate(ordenadas)}
+    assert [c.rango for c in div.elegidas] == [rango_esperado[e.ticker] for e in sel_10.elegidas]
+
+
+def test_elegidas_con_entre_5_y_10_empresas(monkeypatch):
+    empresas = tuple(_paga(f"M{i}", (100 - i) * 1e9) for i in range(7))
+    notas = {e.ticker: NotasJev(8, 8, 8, 8) for e in empresas}
+    ctx = Contexto(9, 13, False, empresas, notas)
+    monkeypatch.setattr(portada_demo.estrategias, "contexto_de_referencia", lambda: ctx)
+
+    datos = portada_demo.portada(None, "es")
+    div = datos.estilos["dividendo"]
+    assert len(div.elegidas) == 7
+    assert len(div.cinco) == 5
+    assert div.cinco == div.elegidas[:5]
 
 
 def test_idioma_desconocido_cae_a_es_y_se_cachea_por_idioma():
@@ -116,7 +157,9 @@ def cliente():
 def test_ruta_portada(cliente):
     r = cliente.get("/liga/aprender/portada?idioma=en")
     assert r.status_code == 200
-    assert r.json()["total"] == 6 and r.json()["semana"] is None
+    cuerpo = r.json()
+    assert cuerpo["total"] == 6 and cuerpo["semana"] is None
+    assert cuerpo["estilos"]["dividendo"]["elegidas"] == cuerpo["estilos"]["dividendo"]["cinco"]
     assert "max-age=600" in r.headers["Cache-Control"]
 
 
