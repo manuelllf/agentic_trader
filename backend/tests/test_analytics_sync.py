@@ -38,6 +38,21 @@ def test_no_quedan_las_tablas_viejas_en_la_sincronizacion() -> None:
     assert "fundamentals_snapshot_datos" in sync_mod._INCREMENTALES
 
 
+def test_precio_cierre_no_se_copia_entera_cada_dia() -> None:
+    # 255.000 filas con 10 años del catálogo: copiarla cada día son unos 25 a 34 MB diarios.
+    assert "precio_cierre" in sync_mod._SIN_COPIA
+    assert sync_mod._SIN_COPIA <= sync_mod._EXCLUIDAS
+    assert "precio_cierre" not in sync_mod._INCREMENTALES
+
+
+def test_la_copia_vieja_de_precio_cierre_se_borra_y_el_resto_se_deja(con) -> None:  # noqa: ANN001
+    con.execute("create table precio_cierre (ticker varchar, dia date)")
+    con.execute("create table memories (id bigint)")
+    sync_mod._quitar_copias_sin_refresco(con)
+    sync_mod._quitar_copias_sin_refresco(con)       # sin copia que borrar tampoco falla
+    assert sync_mod._tablas_existentes_duckdb(con) == {"memories"}
+
+
 def test_archivo_incremental_de_metricas_y_titulares(con, monkeypatch) -> None:
     monkeypatch.setattr(sync_mod, "_INCREMENTALES", {
         "fundamentals_snapshot_datos": sync_mod._INCREMENTALES["fundamentals_snapshot_datos"]})

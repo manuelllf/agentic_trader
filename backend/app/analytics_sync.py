@@ -23,9 +23,17 @@ from app.recursos import hilos_calculo
 
 logger = logging.getLogger(__name__)
 
+# Sin copia en DuckDB. `precio_cierre` pasa de unos 6.000 a unos 255.000 filas (10 años de 100
+# empresas, SPY y EUR/USD para la calculadora de activos): copiarla entera cada día serían unos
+# 25 a 34 MB diarios (0,75 a 1 GB al mes) de un plan con 5,5 GB. Nada de `/analytics/*` la lee y
+# no tiene `id` para un delta; quien la necesite la consulta en Postgres. La copia vieja se borra
+# para que nadie lea una tabla que ya no se refresca.
+_SIN_COPIA = frozenset({"precio_cierre"})
+
 # Tablas de esquema 'public' que se saltan del reemplazo diario genérico (`CREATE OR REPLACE
 # TABLE ... SELECT *`), no por accidente:
 _EXCLUIDAS = {
+    *_SIN_COPIA,
     # `memories.text` ya no lleva vector propio (se movió a `memory_chunks`, ver
     # `memory/store.py`) — se queda excluida igual: sin ANN aquí, nada la consulta en DuckDB.
     "memories",
@@ -109,6 +117,11 @@ def _tablas_existentes_duckdb(con) -> set[str]:  # noqa: ANN001
     return {t for (t,) in filas}
 
 
+def _quitar_copias_sin_refresco(con) -> None:  # noqa: ANN001
+    for tabla in sorted(_SIN_COPIA):
+        con.execute(f"drop table if exists {tabla}")
+
+
 def _alinear_columnas(con, tabla: str, fuente: str) -> list[str]:  # noqa: ANN001
     """Las columnas de `fuente`, añadiendo a la tabla archivada las que le falten. Las filas ya
     archivadas quedan con esa columna vacía."""
@@ -168,6 +181,7 @@ def sync(path: str | None = None) -> dict[str, int]:
     con = duckdb.connect(db_path)
     try:
         con.execute(f"set threads = {hilos_calculo()}")
+        _quitar_copias_sin_refresco(con)
         con.execute("install postgres; load postgres;")
         tablas = _tablas_publicas(con, url)
         con.execute(f"attach '{_pg_dsn(url)}' as pg (type postgres, read_only)")
