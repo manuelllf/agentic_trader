@@ -13,6 +13,8 @@ import { ESTRATEGIAS_CASA } from "../estrategias/casas";
 import { Boton } from "../_ui/Boton";
 import { CASA } from "../_ui/casa";
 import { hrefPublico } from "../_ui/enlacesPublicos";
+import { EST_EJEMPLO, SP_EJEMPLO, type Lienzo } from "./curvas";
+import { Horquilla } from "./Horquilla";
 import {
   diaMes, diaMesCorto, miles, porcentaje, porcentajeSinSigno, puntosPorcentuales, tramo, type Idioma,
 } from "./formato";
@@ -77,11 +79,8 @@ export function Hero({ total, idioma }: { total: number | null; idioma: Idioma }
               <div><small>{t("portada_mock_riesgo")}</small><b className="cifra">{porcentajeSinSigno(11.8, idioma)}</b></div>
               <div><small>{t("portada_mock_alfa")}</small><b className="cifra pos">{puntosPorcentuales(3.1, idioma)}</b></div>
             </div>
-            <svg className="horquilla" viewBox="0 0 320 130" preserveAspectRatio="none" role="img" aria-label={t("portada_mock_grafico_aria")}>
-              <path className="area-adelante" d="M0.0 117.7 L24.6 108.5 L49.2 96.5 L73.8 85.4 L98.5 79.3 L123.1 76.8 L147.7 77.4 L172.3 48.8 L196.9 58.1 L221.5 47.6 L246.2 37.7 L270.8 28.4 L295.4 18.2 L320.0 12.3 L320.0 38.6 L295.4 42.6 L270.8 47.3 L246.2 60.4 L221.5 63.6 L196.9 68.2 L172.3 81.9 L147.7 77.4 L123.1 88.5 L98.5 90.6 L73.8 99.4 L49.2 100.7 L24.6 110.3 L0.0 117.7 Z" />
-              <path className="sp" d="M0.0 117.7 Q0.0 117.7 12.3 114.0 Q24.6 110.3 36.9 105.5 Q49.2 100.7 61.5 100.0 Q73.8 99.4 86.2 95.0 Q98.5 90.6 110.8 89.5 Q123.1 88.5 135.4 82.9 Q147.7 77.4 160.0 79.6 Q172.3 81.9 184.6 75.0 Q196.9 68.2 209.2 65.9 Q221.5 63.6 233.8 62.0 Q246.2 60.4 258.5 53.9 Q270.8 47.3 283.1 45.0 Q295.4 42.6 307.7 40.6 L320.0 38.6" />
-              <path className="est" d="M0.0 117.7 Q0.0 117.7 12.3 113.1 Q24.6 108.5 36.9 102.5 Q49.2 96.5 61.5 91.0 Q73.8 85.4 86.2 82.4 Q98.5 79.3 110.8 78.0 Q123.1 76.8 135.4 77.1 Q147.7 77.4 160.0 63.1 Q172.3 48.8 184.6 53.5 Q196.9 58.1 209.2 52.9 Q221.5 47.6 233.8 42.6 Q246.2 37.7 258.5 33.0 Q270.8 28.4 283.1 23.3 Q295.4 18.2 307.7 15.2 L320.0 12.3" />
-            </svg>
+            <Horquilla estrategia={EST_EJEMPLO.calidad} sp={SP_EJEMPLO} lienzo={LIENZO_HERO}
+              etiqueta={t("portada_mock_grafico_aria")} />
             <div className="mock-leyenda">
               <span><i className="est" />{t("portada_mock_estrategia")}</span>
               <span><i className="sp" />S&amp;P 500</span>
@@ -107,26 +106,16 @@ export function Banda({ total, idioma }: { total: number | null; idioma: Idioma 
   );
 }
 
+
 const EJEMPLO_CASA = {
-  alpha: {
-    icono: "agente" as const, rent: 14.2, alfa: 4.9, delante: true,
-    area: "M0.0 35.1 L9.2 32.4 L18.5 29.4 L27.7 28.2 L36.9 26.0 L46.2 23.6 L55.4 23.8 L64.6 20.0 L73.8 17.6 L83.1 15.2 L92.3 15.6 L101.5 12.9 L110.8 11.1 L120.0 8.9 L120.0 17.9 L110.8 18.8 L101.5 19.8 L92.3 22.7 L83.1 23.4 L73.8 24.3 L64.6 27.3 L55.4 26.3 L46.2 28.7 L36.9 29.2 L27.7 31.1 L18.5 31.4 L9.2 33.5 L0.0 35.1 Z",
-    sp: "M0.0 35.1 Q0.0 35.1 4.6 34.3 Q9.2 33.5 13.8 32.4 Q18.5 31.4 23.1 31.2 Q27.7 31.1 32.3 30.2 Q36.9 29.2 41.5 29.0 Q46.2 28.7 50.8 27.5 Q55.4 26.3 60.0 26.8 Q64.6 27.3 69.2 25.8 Q73.8 24.3 78.5 23.9 Q83.1 23.4 87.7 23.0 Q92.3 22.7 96.9 21.2 Q101.5 19.8 106.2 19.3 Q110.8 18.8 115.4 18.4 L120.0 17.9",
-    est: "M0.0 35.1 Q0.0 35.1 4.6 33.8 Q9.2 32.4 13.8 30.9 Q18.5 29.4 23.1 28.8 Q27.7 28.2 32.3 27.1 Q36.9 26.0 41.5 24.8 Q46.2 23.6 50.8 23.7 Q55.4 23.8 60.0 21.9 Q64.6 20.0 69.2 18.8 Q73.8 17.6 78.5 16.4 Q83.1 15.2 87.7 15.4 Q92.3 15.6 96.9 14.3 Q101.5 12.9 106.2 12.0 Q110.8 11.1 115.4 10.0 L120.0 8.9",
-  },
-  omega: {
-    icono: "caida" as const, rent: 9.9, alfa: 0.6, delante: true,
-    area: "M0.0 34.7 L9.2 32.6 L18.5 31.1 L27.7 26.2 L36.9 27.4 L46.2 26.1 L55.4 21.0 L64.6 21.2 L73.8 16.1 L83.1 17.7 L92.3 13.1 L101.5 13.2 L110.8 10.9 L120.0 9.3 L120.0 10.8 L110.8 12.0 L101.5 14.9 L92.3 16.9 L83.1 16.0 L73.8 21.0 L64.6 22.9 L55.4 25.6 L46.2 26.3 L36.9 27.4 L27.7 28.7 L18.5 29.4 L9.2 32.0 L0.0 34.7 Z",
-    sp: "M0.0 34.7 Q0.0 34.7 4.6 33.4 Q9.2 32.0 13.8 30.7 Q18.5 29.4 23.1 29.1 Q27.7 28.7 32.3 28.1 Q36.9 27.4 41.5 26.9 Q46.2 26.3 50.8 26.0 Q55.4 25.6 60.0 24.3 Q64.6 22.9 69.2 21.9 Q73.8 21.0 78.5 18.5 Q83.1 16.0 87.7 16.4 Q92.3 16.9 96.9 15.9 Q101.5 14.9 106.2 13.4 Q110.8 12.0 115.4 11.4 L120.0 10.8",
-    est: "M0.0 34.7 Q0.0 34.7 4.6 33.7 Q9.2 32.6 13.8 31.8 Q18.5 31.1 23.1 28.6 Q27.7 26.2 32.3 26.8 Q36.9 27.4 41.5 26.7 Q46.2 26.1 50.8 23.6 Q55.4 21.0 60.0 21.1 Q64.6 21.2 69.2 18.6 Q73.8 16.1 78.5 16.9 Q83.1 17.7 87.7 15.4 Q92.3 13.1 96.9 13.2 Q101.5 13.2 106.2 12.1 Q110.8 10.9 115.4 10.1 L120.0 9.3",
-  },
-  lambda: {
-    icono: "nota" as const, rent: 8.2, alfa: -1.1, delante: false,
-    area: "M0.0 34.6 L9.2 32.3 L18.5 29.8 L27.7 29.4 L36.9 26.2 L46.2 23.0 L55.4 20.8 L64.6 24.0 L73.8 19.4 L83.1 18.1 L92.3 17.0 L101.5 14.4 L110.8 13.9 L120.0 12.3 L120.0 9.4 L110.8 10.9 L101.5 13.0 L92.3 15.2 L83.1 14.2 L73.8 20.2 L64.6 18.0 L55.4 19.9 L46.2 26.6 L36.9 24.4 L27.7 26.3 L18.5 31.1 L9.2 31.7 L0.0 34.6 Z",
-    sp: "M0.0 34.6 Q0.0 34.6 4.6 33.1 Q9.2 31.7 13.8 31.4 Q18.5 31.1 23.1 28.7 Q27.7 26.3 32.3 25.3 Q36.9 24.4 41.5 25.5 Q46.2 26.6 50.8 23.2 Q55.4 19.9 60.0 18.9 Q64.6 18.0 69.2 19.1 Q73.8 20.2 78.5 17.2 Q83.1 14.2 87.7 14.7 Q92.3 15.2 96.9 14.1 Q101.5 13.0 106.2 12.0 Q110.8 10.9 115.4 10.1 L120.0 9.4",
-    est: "M0.0 34.6 Q0.0 34.6 4.6 33.5 Q9.2 32.3 13.8 31.0 Q18.5 29.8 23.1 29.6 Q27.7 29.4 32.3 27.8 Q36.9 26.2 41.5 24.6 Q46.2 23.0 50.8 21.9 Q55.4 20.8 60.0 22.4 Q64.6 24.0 69.2 21.7 Q73.8 19.4 78.5 18.7 Q83.1 18.1 87.7 17.6 Q92.3 17.0 96.9 15.7 Q101.5 14.4 106.2 14.1 Q110.8 13.9 115.4 13.1 L120.0 12.3",
-  },
+  alpha: { icono: "agente" as const, rent: 14.2, alfa: 4.9, delante: true },
+  omega: { icono: "caida" as const, rent: 9.9, alfa: 0.6, delante: true },
+  lambda: { icono: "nota" as const, rent: 8.2, alfa: -1.1, delante: false },
 };
+
+// Las tres miniaturas comparten escala: a más rentabilidad, más arriba termina la línea.
+const LIENZO_HERO: Lienzo = { ancho: 320, alto: 130, margen: 12, maximo: 13 };
+const LIENZO_MINI: Lienzo = { ancho: 120, alto: 44, margen: 5, maximo: 14.2 };
 
 export function ReferenciasCasa({ idioma }: { idioma: Idioma }) {
   const t = useTranslations();
@@ -156,18 +145,8 @@ export function ReferenciasCasa({ idioma }: { idioma: Idioma }) {
                   </small>
                 </span>
                 <span className="fc-mini" aria-hidden="true">
-                  <svg className="horquilla horquilla-mini" viewBox="0 0 120 44" preserveAspectRatio="none">
-                    {!ej.delante && (
-                      <pattern id={`rayado-${e.clave}`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                        <rect width="5" height="5" fill="none" />
-                        <line x1="0" y1="0" x2="0" y2="5" className="rayas" />
-                      </pattern>
-                    )}
-                    <path className={ej.delante ? "area-adelante" : "area-detras"}
-                      style={ej.delante ? undefined : { fill: `url(#rayado-${e.clave})` }} d={ej.area} />
-                    <path className="sp" d={ej.sp} />
-                    <path className="est" d={ej.est} />
-                  </svg>
+                  <Horquilla className="horquilla-mini" estrategia={EST_EJEMPLO[e.clave]} sp={SP_EJEMPLO}
+                    lienzo={LIENZO_MINI} delante={ej.delante} id={e.clave} />
                 </span>
               </Link>
             );
