@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { useTranslations } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { guardarIdioma } from "@/lib/liga/api";
 import { cargarDocumento } from "./documento";
-import { LanguageProvider, useLanguage } from "./Provider";
+import { AmbitoMensajesCliente, LanguageProvider, useLanguage } from "./Provider";
 import type { Locale } from "./locale";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
@@ -179,5 +180,60 @@ describe("LanguageProvider al entrar en la cuenta", () => {
     await act(async () => contexto?.setAccount({ id: "u5", locale: "es" }));
     await vi.waitFor(() => expect(contexto?.failure).toBe(true));
     expect(cookie("vennett_visitor_locale")).toBe("en");
+  });
+});
+
+describe("AmbitoMensajesCliente y recarga de catálogo completo", () => {
+  function Lector() {
+    const t = useTranslations();
+    const valor = useLanguage();
+    useEffect(() => { contexto = valor; });
+    return <span data-testid="texto">{`${t("common_idioma")}|${t("extra_clave")}`}</span>;
+  }
+
+  it("mezcla el ámbito de la sección con el shell raíz y usa el catálogo completo al cambiar de idioma en cliente", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith("/en")) {
+        return new Response(JSON.stringify({ common_idioma: "Language", extra_clave: "Extra EN" }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ common_idioma: "Idioma", extra_clave: "Extra ES" }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    document.cookie = "vennett_locale=es; Path=/";
+    window.history.replaceState({}, "", "/mias");
+    contenedor = document.createElement("div");
+    document.body.append(contenedor);
+    raiz = createRoot(contenedor);
+    await act(async () => {
+      raiz?.render(
+        <LanguageProvider locale="es" messages={{ common_idioma: "Idioma" }}>
+          <AmbitoMensajesCliente locale="es" messages={{ extra_clave: "Extra ES" }}>
+            <Lector />
+          </AmbitoMensajesCliente>
+        </LanguageProvider>,
+      );
+    });
+    expect(contenedor.textContent).toBe("Idioma|Extra ES");
+
+    // Cambia a inglés en cliente: antes de que llegue router.refresh(), usa el catálogo completo descargado.
+    await act(async () => { await contexto?.selectLocale("en"); });
+    await vi.waitFor(() => expect(contenedor?.textContent).toBe("Language|Extra EN"));
+
+    // Simula la respuesta de router.refresh() con shell y ámbito en inglés.
+    await act(async () => {
+      raiz?.render(
+        <LanguageProvider locale="en" messages={{ common_idioma: "Language" }}>
+          <AmbitoMensajesCliente locale="en" messages={{ extra_clave: "Extra EN" }}>
+            <Lector />
+          </AmbitoMensajesCliente>
+        </LanguageProvider>,
+      );
+    });
+    expect(contenedor.textContent).toBe("Language|Extra EN");
+
+    // Volver a español debe pedir el catálogo completo en español, nunca reutilizar el shell inicial parcial.
+    await act(async () => { await contexto?.selectLocale("es"); });
+    await vi.waitFor(() => expect(contenedor?.textContent).toBe("Idioma|Extra ES"));
+    expect(fetchMock).toHaveBeenCalledWith("/api/i18n/catalog/es", { cache: "force-cache" });
   });
 });

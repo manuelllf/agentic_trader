@@ -10,20 +10,102 @@ export const ADMIN_DOMAINS = ["admin", "blogAdmin", "alpha", "alphaOperations", 
 
 export const DOMAINS = [...PUBLIC_DOMAINS, ...ADMIN_DOMAINS] as const;
 
-export type MessageScope = "all" | "public";
+export type Domain = (typeof DOMAINS)[number];
+
+export type ScopeSpec = {
+  domains?: readonly Domain[];
+  keys?: Partial<Record<Domain, readonly string[]>>;
+  patterns?: Partial<Record<Domain, readonly RegExp[]>>;
+};
+
+const CUENTA_DOMAINS = [
+  "account", "app", "appBase", "appCuenta", "appLiga", "auth", "league", "planes",
+] as const satisfies readonly Domain[];
+
+const CUENTA_KEYS = {
+  legal: ["legal_notice_title", "legal_terms_short", "legal_privacy_title", "legal_cookies_title", "legal_delete_short"],
+  editorial: ["about_title", "editorial_title"],
+} as const satisfies Partial<Record<Domain, readonly string[]>>;
+
+// Ámbitos de mensajes enviados al cliente: el layout raíz envía solo `shell` y cada sección añade el suyo.
+export const MESSAGE_SCOPES = {
+  all: { domains: DOMAINS },
+  public: { domains: PUBLIC_DOMAINS },
+  shell: {
+    domains: ["common", "system"],
+    keys: {
+      account: [
+        "account_entrar", "account_menu_aria", "account_sesion_de", "account_tu_cuenta",
+        "account_badge_pro", "account_badge_pase", "account_panel_control", "account_salir",
+      ],
+      league: ["avisos_aria", "avisos_titulo"],
+      planes: ["planes_titulo"],
+    },
+    patterns: {
+      builder: [/^builder_style_[a-z0-9_]+_titulo$/],
+    },
+  },
+  portada: {
+    domains: ["landing", "blog"],
+    keys: {
+      builder: ["builder_regla_minimo", "builder_regla_maximo", "builder_regla_rango", "builder_yes"],
+    },
+    patterns: {
+      estrategias: [/^estr_regla_titulo_/, /^estr_peso_/],
+    },
+  },
+  aprender: { domains: ["learn"] },
+  calculadoras: { domains: ["calculadoras"] },
+  activos: { domains: ["activos"] },
+  auth: { domains: ["auth"] },
+  avisosAlta: { domains: ["auth", "account"] },
+  cuenta: { domains: CUENTA_DOMAINS, keys: CUENTA_KEYS },
+  liga: { domains: [...CUENTA_DOMAINS, "strategies"], keys: CUENTA_KEYS },
+  mias: { domains: [...CUENTA_DOMAINS, "appCrear", "appMias", "builder", "strategies"], keys: CUENTA_KEYS },
+  crear: { domains: [...CUENTA_DOMAINS, "appCrear", "builder", "strategies"], keys: CUENTA_KEYS },
+  ficha: { domains: ["app", "appCrear", "appFicha", "appLiga", "appMias", "builder", "league", "strategies"] },
+  privadas: { domains: [...CUENTA_DOMAINS, "privateLeagues", "strategies"], keys: CUENTA_KEYS },
+  muestrario: { domains: [...CUENTA_DOMAINS, "appFicha", "builder", "privateLeagues", "strategies"], keys: CUENTA_KEYS },
+} as const satisfies Record<string, ScopeSpec>;
+
+export type MessageScope = keyof typeof MESSAGE_SCOPES;
+
+async function loadDomain(locale: Locale, domain: Domain): Promise<Record<string, string>> {
+  // Ruta relativa y no el nombre del paquete: la importación dinámica por carpeta no encaja con "exports".
+  const catalogModule = await import(`../../../packages/textos/messages/${locale}/${domain}.json`);
+  return catalogModule.default as Record<string, string>;
+}
 
 export async function loadMessages(locale: Locale, scope: MessageScope = "all"): Promise<AbstractIntlMessages> {
-  const domains = scope === "public" ? PUBLIC_DOMAINS : DOMAINS;
-  const catalogs = await Promise.all(domains.map(async (domain) => {
-    // Ruta relativa y no el nombre del paquete: la importación dinámica por carpeta no encaja con "exports".
-    const catalogModule = await import(`../../../packages/textos/messages/${locale}/${domain}.json`);
-    return catalogModule.default as Record<string, string>;
-  }));
+  const spec: ScopeSpec = MESSAGE_SCOPES[scope];
+  const fullDomains = spec.domains ?? [];
+  const extraDomains = new Set<Domain>([
+    ...(Object.keys(spec.keys ?? {}) as Domain[]),
+    ...(Object.keys(spec.patterns ?? {}) as Domain[]),
+  ]);
+  const allDomains = [...new Set<Domain>([...fullDomains, ...extraDomains])];
+  const loaded = new Map<Domain, Record<string, string>>(
+    await Promise.all(allDomains.map(async (domain) => [domain, await loadDomain(locale, domain)] as const)),
+  );
   const merged: Record<string, string> = {};
-  for (const catalog of catalogs) {
+  for (const domain of fullDomains) {
+    const catalog = loaded.get(domain)!;
     for (const [key, value] of Object.entries(catalog)) {
       if (key in merged) throw new Error(`Duplicate i18n key: ${key}`);
       merged[key] = value;
+    }
+  }
+  for (const [domain, keys] of Object.entries(spec.keys ?? {}) as [Domain, readonly string[]][]) {
+    const catalog = loaded.get(domain)!;
+    for (const key of keys) {
+      if (!(key in catalog)) throw new Error(`Unknown i18n key ${key} in domain ${domain}`);
+      merged[key] = catalog[key];
+    }
+  }
+  for (const [domain, patterns] of Object.entries(spec.patterns ?? {}) as [Domain, readonly RegExp[]][]) {
+    const catalog = loaded.get(domain)!;
+    for (const [key, value] of Object.entries(catalog)) {
+      if (patterns.some((pattern) => pattern.test(key))) merged[key] = value;
     }
   }
   return merged;

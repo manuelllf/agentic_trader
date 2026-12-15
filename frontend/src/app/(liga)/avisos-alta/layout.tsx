@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { MensajesCliente } from "@/i18n/MensajesCliente";
 import { metadataSinIndexar } from "@/lib/sitio";
 
 export async function generateMetadata() {
@@ -7,5 +8,5 @@ export async function generateMetadata() {
 }
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return <MensajesCliente ambito="avisosAlta">{children}</MensajesCliente>;
 }

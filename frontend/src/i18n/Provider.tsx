@@ -1,8 +1,8 @@
 "use client";
 
-import { NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
+import { NextIntlClientProvider, useMessages, type AbstractIntlMessages } from "next-intl";
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { LOCALE_CHANGED, LOCALE_COOKIE, normalizeLocale, idiomaAlEntrar, idiomaDeRuta,
   deviceLocale, paginaPublicaIdioma, readCookie, VISITOR_COOKIE, type Locale } from "./locale";
 import { esRutaTraducible, rutaEnIdioma } from "./rutas";
@@ -50,7 +50,8 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
   const defaultLocale = useRef(initialLocale);
   const visibleLocale = useRef(initialLocale);
   const revision = useRef(0);
-  const catalogs = useRef(new Map<Locale, AbstractIntlMessages>([[initialLocale, initialMessages]]));
+  // Solo guarda catálogos completos descargados del endpoint; `initialMessages` es únicamente el ámbito raíz.
+  const catalogs = useRef(new Map<Locale, AbstractIntlMessages>());
 
   // Pasar de `/liga` a `/en/liga` no remonta el proveedor: si el servidor cambia de idioma, se sigue su idioma.
   // Se ajusta durante el render (patrón de React), así que no hay un frame con el idioma anterior.
@@ -60,10 +61,6 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
   }
   // Mientras el idioma visible es el del servidor, mandan sus mensajes; si no, el catálogo elegido.
   const mensajes = locale === initialLocale ? initialMessages : messages;
-
-  useEffect(() => {
-    catalogs.current.set(initialLocale, initialMessages);
-  }, [initialLocale, initialMessages]);
 
   useEffect(() => {
     defaultLocale.current = initialLocale;
@@ -182,6 +179,30 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
       {children}
     </NextIntlClientProvider>
   </Context.Provider>;
+}
+
+export function AmbitoMensajesCliente({
+  locale: localeServidor,
+  messages: mensajesExtra,
+  children,
+}: {
+  locale: Locale;
+  messages: AbstractIntlMessages;
+  children: React.ReactNode;
+}) {
+  const { locale } = useLanguage();
+  const mensajesPadre = useMessages();
+  // Si el usuario cambió de idioma en cliente antes de que llegue router.refresh(),
+  // LanguageProvider ya expone el catálogo completo del idioma nuevo en mensajesPadre.
+  const mensajes = useMemo(
+    () => (locale === localeServidor ? { ...mensajesPadre, ...mensajesExtra } : mensajesPadre),
+    [locale, localeServidor, mensajesPadre, mensajesExtra],
+  );
+  return (
+    <NextIntlClientProvider locale={locale} messages={mensajes} timeZone="America/New_York">
+      {children}
+    </NextIntlClientProvider>
+  );
 }
 
 export function useLanguage() {

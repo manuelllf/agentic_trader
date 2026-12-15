@@ -1,4 +1,5 @@
 import { getLocale, getTranslations } from "next-intl/server";
+import { MensajesCliente } from "@/i18n/MensajesCliente";
 import { metadataCompartir } from "@/lib/sitio";
 
 // La ficha es de cada estrategia: se comparte por enlace, pero no se indexa.
@@ -11,5 +12,5 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return <MensajesCliente ambito="ficha">{children}</MensajesCliente>;
 }
