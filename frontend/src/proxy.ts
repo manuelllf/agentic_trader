@@ -27,8 +27,6 @@ import { destinoMarkdown } from "./lib/markdown/rutas";
 // de la petición (de ahí lo lee `getScriptNonceFromHeader` para los scripts inline que genera el
 // propio Next — RSC payload, hidratación) como en la de la respuesta (de ahí lo lee el navegador
 // para permitir esos mismos scripts). Ver docs de Next 15 "Content Security Policy".
-// Trusted Types solo informa: así se ve qué código de Next o de terceros escribe HTML sin tipar.
-const POLITICA_TRUSTED_TYPES = "require-trusted-types-for 'script'; report-uri /api/csp-report; report-to csp";
 
 function generarNonce(): string {
   const bytes = new Uint8Array(16);
@@ -134,7 +132,6 @@ export function proxy(request: NextRequest) {
   if (!idiomaRuta && !rutaMd && pathname !== "/llms.txt") response.headers.append("Vary", "Accept-Language, Cookie");
   // En respuesta, de aquí lo lee el navegador: la política completa solo informa.
   response.headers.set("Content-Security-Policy-Report-Only", csp);
-  response.headers.append("Content-Security-Policy-Report-Only", POLITICA_TRUSTED_TYPES);
   response.headers.set("Reporting-Endpoints", 'csp="/api/csp-report"');
   response.headers.set(
     "Permissions-Policy",
