@@ -26,7 +26,6 @@ vi.mock("../legal/datos", () => ({
   TITULAR: { nombre: "Manuel Llao Freire" },
   Contacto: () => <a href="mailto:hola@vennett.app">hola@vennett.app</a>,
 }));
-vi.mock("../_ui/CabeceraPagina", () => ({ CabeceraPagina: ({ titulo }: { titulo: string }) => <header data-testid="cab">{titulo}</header> }));
 vi.mock("../_ui/BarraPestanas", () => ({ BarraPestanas: () => <nav data-testid="barra" /> }));
 vi.mock("../liga/ranking.css", () => ({}));
 vi.mock("../_ui/grupos.css", () => ({}));
@@ -50,7 +49,6 @@ async function pintar() {
 
 it("estructura: título, secciones en orden y barra de pestañas", async () => {
   await pintar();
-  expect(container.querySelector('[data-testid="cab"]')?.textContent).toBe(editorial.about_title);
   expect(container.querySelector("h1")?.textContent).toBe(editorial.about_title);
   const secciones = Array.from(container.querySelectorAll("h2.pg-sec")).map((h) => h.textContent);
   expect(secciones).toEqual([

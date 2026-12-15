@@ -3,7 +3,6 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA } from "@/lib/sitio";
-import { CabeceraPagina } from "../_ui/CabeceraPagina";
 import { Chevron } from "../aprender/_ui/Guias";
 import { CLAVES_PESO, ESTILOS, PESO_MAXIMO, type Estilo, slugDeEstilo, valorRegla } from "./estilos";
 
@@ -33,7 +32,6 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
   const otros = ESTILOS.filter((e) => e.clave !== estilo.clave);
   return (
     <main className="scroll lv-pagina pg-pagina">
-      <CabeceraPagina titulo={t("estr_cabecera")} />
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
         <p className="pg-de">{t("estr_aprender_estilos_titulo")}</p>

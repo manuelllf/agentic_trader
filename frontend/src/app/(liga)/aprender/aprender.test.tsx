@@ -38,7 +38,6 @@ vi.mock("next-intl/server", async () => {
   const m = { ...es.default, ...ayuda.default, ...legales.default, ...estr.default, firma_articulo: comun.default.firma_articulo };
   return { getTranslations: async () => crear({ locale: "es", messages: m }), getLocale: async () => "es" };
 });
-vi.mock("../_ui/CabeceraPagina", () => ({ CabeceraPagina: ({ titulo }: { titulo: string }) => <header data-testid="cab">{titulo}</header> }));
 vi.mock("../_ui/BarraPestanas", () => ({ BarraPestanas: () => <nav data-testid="pestanas" /> }));
 vi.mock("../legal/datos", () => ({ Contacto: () => <a href="mailto:hola@x.test">correo</a> }));
 
@@ -140,7 +139,6 @@ it("el índice sin sesión lista las guías y el próximo cierre, sin pasos", as
   expect(container.querySelectorAll("ul.numerado > li a.cu-celda.con-n")).toHaveLength(4);
   expect(container.querySelector("ul.reqs")).toBeNull();
   expect(container.querySelector(".valor.fuerte time")?.textContent).toMatch(/^\d{2}:00$/);
-  expect(container.querySelector("[data-testid=cab]")?.textContent).toBe("Aprender");
   expect(container.querySelector(".pg-pie")).not.toBeNull();
 });
 it("el índice con sesión añade los primeros pasos", async () => {
@@ -156,7 +154,6 @@ it("el índice no incluye la guía del premio aunque el premio se vea", async ()
 
 it("la guía lleva barra, índice lateral, firma, siguiente y ayuda", async () => {
   await pintarGuia("que-es-vennett");
-  expect(container.querySelector("[data-testid=cab]")?.textContent).toBe("Guía 1 de 4");
   expect(container.querySelector(".pg.con-indice > nav.pg-indice")).not.toBeNull();
   expect(container.querySelectorAll("nav.pg-indice a")).toHaveLength(4);
   expect(container.querySelector("nav.pg-indice a[aria-current]")?.getAttribute("href")).toBe("/aprender/que-es-vennett");
@@ -203,7 +200,6 @@ it("el índice enlaza las guías generales fuera de la lista numerada", async ()
 });
 it("una guía general no tiene índice lateral ni siguiente, y vuelve a la lista", async () => {
   await pintarGuia("comparar-cartera-con-el-sp-500");
-  expect(container.querySelector("[data-testid=cab]")?.textContent).toBe("Aprender");
   expect(container.querySelector("nav.pg-indice")).toBeNull();
   expect(container.querySelectorAll(".pg-sec")).toHaveLength(4);
   expect(container.querySelector('a.cu-celda.alta[href="/aprender"]')?.textContent).toBe("Todas las guías");

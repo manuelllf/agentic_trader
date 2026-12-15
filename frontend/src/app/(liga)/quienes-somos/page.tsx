@@ -4,7 +4,6 @@ import { normalizeLocale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { AUTOR_PUBLICO, PERFILES_PUBLICOS, URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
-import { CabeceraPagina } from "../_ui/CabeceraPagina";
 import { Chevron } from "../aprender/_ui/Guias";
 import { Contacto, TITULAR } from "../legal/datos";
 import "../liga/ranking.css";
@@ -32,7 +31,6 @@ export default async function QuienesSomos() {
   };
   return (
     <main className="scroll lv-pagina pg-pagina">
-      <CabeceraPagina titulo={t("about_title")} />
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
         <h1>{t("about_title")}</h1>

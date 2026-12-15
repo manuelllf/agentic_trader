@@ -7,7 +7,6 @@ import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { enlacesFirma } from "@/components/FirmaAutor";
 import { AUTOR_PUBLICO, PERFILES_PUBLICOS, URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
-import { CabeceraPagina } from "../../_ui/CabeceraPagina";
 import { Contacto } from "../../legal/datos";
 import { GUIAS, GUIAS_GENERALES, guiasVisibles, todasLasGuias } from "../guias";
 import { Chevron, CuerpoGuia } from "../_ui/Guias";
@@ -59,7 +58,6 @@ export default async function PaginaGuia({ params }: Props) {
     },
   ];
   return <main className="scroll lv-pagina pg-pagina">
-    <CabeceraPagina titulo={general ? t("learn_title") : t("learn_guia_n", { n: indice + 1, total: visibles.length })} />
     <div className={general ? "pg" : "pg con-indice"}>
       {!general && <nav className="pg-indice" aria-label={t("learn_guias_titulo")}>
         {visibles.map((x, j) => <Link key={x.slug} href={`/aprender/${x.slug}`} aria-current={j === indice ? "page" : undefined}><span>{j + 1}</span>{t(`learn_${x.clave}_t`)}</Link>)}

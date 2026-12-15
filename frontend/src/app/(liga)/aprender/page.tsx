@@ -4,7 +4,6 @@ import { normalizeLocale } from "@/i18n/locale";
 import { leerCiclo } from "@/lib/aprender";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
-import { CabeceraPagina } from "../_ui/CabeceraPagina";
 import { GUIAS_GENERALES, guiasVisibles } from "./guias";
 import { Hora } from "./_ui/Hora";
 import { Chevron } from "./_ui/Guias";
@@ -31,7 +30,6 @@ export default async function Aprender() {
     ],
   };
   return <main className="scroll lv-pagina pg-pagina">
-    <CabeceraPagina titulo={t("learn_title")} />
     <div className="pg">
       <script type="application/ld+json">{escaparJsonLd(migas)}</script>
       <h1>{t("learn_heading")}</h1>

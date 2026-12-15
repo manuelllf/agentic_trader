@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { VERSION_LEGAL, fechaLegal } from "./datos";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
-import { CabeceraPagina } from "../_ui/CabeceraPagina";
 import { Chevron } from "../cuenta/marco";
 import "../liga/ranking.css";
 import "../_ui/grupos.css";
@@ -20,13 +19,12 @@ const DOCUMENTOS: [DocumentoLegal, string][] = [
 
 // Envoltorio de las páginas legales. `resumen` es la primera capa: lo esencial en pocas líneas.
 export async function PlantillaLegal({
-  titulo, tituloCorto, actual, resumen, children,
-}: { titulo: string; tituloCorto: string; actual: DocumentoLegal; resumen?: ReactNode[]; children: ReactNode }) {
+  titulo, actual, resumen, children,
+}: { titulo: string; tituloCorto?: string; actual: DocumentoLegal; resumen?: ReactNode[]; children: ReactNode }) {
   const t = await getTranslations();
   const locale = normalizeLocale(await getLocale()) ?? "es";
   return (
     <main className="scroll lv-pagina pg-pagina">
-      <CabeceraPagina titulo={tituloCorto} />
       <div className="pg pg-legal">
         <h1>{titulo}</h1>
         <p className="legal-fecha">{t("legal_last_updated", { date: fechaLegal(locale), version: VERSION_LEGAL })}</p>

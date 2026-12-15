@@ -24,7 +24,6 @@ vi.mock("next-intl/server", () => ({
 vi.mock("../legal/datos", () => ({
   Contacto: () => <a href="mailto:hola@vennett.app">hola@vennett.app</a>,
 }));
-vi.mock("../_ui/CabeceraPagina", () => ({ CabeceraPagina: ({ titulo }: { titulo: string }) => <header data-testid="cab">{titulo}</header> }));
 vi.mock("../_ui/BarraPestanas", () => ({ BarraPestanas: () => <nav data-testid="barra" /> }));
 vi.mock("../liga/ranking.css", () => ({}));
 vi.mock("../_ui/grupos.css", () => ({}));

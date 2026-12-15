@@ -3,7 +3,6 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
-import { CabeceraPagina } from "../_ui/CabeceraPagina";
 import { CASA } from "../_ui/casa";
 import { Escudo, escudoCasa } from "../_ui/Escudo";
 import { Chevron } from "../aprender/_ui/Guias";
@@ -43,7 +42,6 @@ export default async function Estrategias() {
   ];
   return (
     <main className="scroll lv-pagina pg-pagina">
-      <CabeceraPagina titulo={t("estr_cabecera")} />
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
         <h1>{t("estr_hub_h1")}</h1>

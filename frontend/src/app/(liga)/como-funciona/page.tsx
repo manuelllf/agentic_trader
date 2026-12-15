@@ -5,7 +5,6 @@ import { normalizeLocale } from "@/i18n/locale";
 import { cifrasDelMetodo, leerMercado } from "@/lib/aprender";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
-import { CabeceraPagina } from "../_ui/CabeceraPagina";
 import "../liga/ranking.css";
 import "../_ui/grupos.css";
 import "../_ui/paginas.css";
@@ -66,7 +65,6 @@ export default async function ComoFunciona() {
   };
   return (
     <main className="scroll lv-pagina pg-pagina">
-      <CabeceraPagina titulo={t("help_title")} />
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(migas)}</script>
         <h1>{t("help_heading")}</h1>

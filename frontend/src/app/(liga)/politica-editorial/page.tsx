@@ -4,7 +4,6 @@ import { localeTag, normalizeLocale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { FECHA_EDITORIAL, URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
-import { CabeceraPagina } from "../_ui/CabeceraPagina";
 import { Chevron } from "../aprender/_ui/Guias";
 import { Contacto } from "../legal/datos";
 import "../liga/ranking.css";
@@ -34,7 +33,6 @@ export default async function PoliticaEditorial() {
   };
   return (
     <main className="scroll lv-pagina pg-pagina">
-      <CabeceraPagina titulo={t("editorial_title")} />
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
         <h1>{t("editorial_title")}</h1>

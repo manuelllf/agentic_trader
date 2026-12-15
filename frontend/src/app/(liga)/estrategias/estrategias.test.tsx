@@ -29,7 +29,6 @@ vi.mock("@/lib/sitio", () => ({
   URL_PUBLICA: "https://vennett.app",
 }));
 vi.mock("@/components/Enlace", () => ({ default: (p: { href: string; className?: string; children: unknown }) => <a href={p.href} className={p.className}>{p.children as never}</a> }));
-vi.mock("../_ui/CabeceraPagina", () => ({ CabeceraPagina: () => null }));
 vi.mock("next-intl/server", () => ({
   getTranslations: async () => createTranslator({ locale: idioma.valor, messages: catalogos[idioma.valor] }),
   getLocale: async () => idioma.valor,

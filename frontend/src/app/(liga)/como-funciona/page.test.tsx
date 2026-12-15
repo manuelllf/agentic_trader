@@ -17,7 +17,6 @@ vi.mock("next-intl/server", () => ({
   getTranslations: async () => createTranslator({ locale: "es", messages }),
   getLocale: async () => "es",
 }));
-vi.mock("../_ui/CabeceraPagina", () => ({ CabeceraPagina: ({ titulo }: { titulo: string }) => <header data-testid="cab">{titulo}</header> }));
 vi.mock("../_ui/BarraPestanas", () => ({ BarraPestanas: () => <nav data-testid="barra" /> }));
 vi.mock("../liga/ranking.css", () => ({}));
 vi.mock("../_ui/grupos.css", () => ({}));
@@ -42,8 +41,6 @@ it("con datos: cifras en los pasos y bloques en el orden de la maqueta", async (
   mercado.valor = {};
   cifras.valor = { total: "5.738", umbral: 1, pasan: "537" };
   await pintar();
-  const q = (s: string) => container.querySelector(s);
-  expect(q('[data-testid="cab"]')?.textContent).toBe("Cómo funciona");
   const pasos = Array.from(container.querySelectorAll(".pg-paso"));
   expect(pasos).toHaveLength(5);
   expect(pasos.map((p) => p.querySelector(".n")?.textContent)).toEqual(["1", "2", "3", "4", "5"]);

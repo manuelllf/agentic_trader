@@ -10,7 +10,6 @@ vi.mock("next-intl/server", () => ({
   getTranslations: async () => createTranslator({ locale: "es", messages: legal }),
   getLocale: async () => "es",
 }));
-vi.mock("../_ui/CabeceraPagina", () => ({ CabeceraPagina: ({ titulo }: { titulo: string }) => <header data-testid="cab">{titulo}</header> }));
 vi.mock("../_ui/BarraPestanas", () => ({ BarraPestanas: () => <nav data-testid="barra" /> }));
 vi.mock("../liga/ranking.css", () => ({}));
 vi.mock("../_ui/grupos.css", () => ({}));
@@ -37,7 +36,6 @@ async function pintar(actual: DocumentoLegal) {
 it("pinta barra, título, fecha y versión, resumen y cuerpo como hijos directos de .pg-legal", async () => {
   await pintar("cookies");
   const pg = container.querySelector(".pg.pg-legal")!;
-  expect(container.querySelector('[data-testid="cab"]')?.textContent).toBe("Corto");
   expect(container.querySelector(".legal-cuerpo")).toBeNull();
   const hijos = Array.from(pg.children).map((e) => e.tagName + (e.className ? "." + e.className : ""));
   expect(hijos).toEqual(["H1", "P.legal-fecha", "SECTION.legal-resumen", "P", "P.cu-cab", "UL.cu-grupo"]);
