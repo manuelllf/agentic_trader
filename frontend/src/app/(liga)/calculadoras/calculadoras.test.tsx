@@ -13,15 +13,16 @@ import { CALCULADORAS, calculadoraPorSlug, otrasCalculadoras } from "./catalogo"
 import { crearFormateadores } from "./_ui/formato";
 import IndiceCalculadoras, { generateMetadata as metaIndice } from "./page";
 import PaginaInteresCompuesto, { generateMetadata as metaInteres } from "./interes-compuesto/page";
-import { CalculadoraInteres, INICIO_INTERES } from "./interes-compuesto/CalculadoraInteres";
+import { CalculadoraInteres } from "./interes-compuesto/CalculadoraInteres";
 import PaginaAhorroObjetivo, { generateMetadata as metaObjetivo } from "./ahorro-mensual-objetivo/page";
-import { CalculadoraObjetivo, INICIO_OBJETIVO } from "./ahorro-mensual-objetivo/CalculadoraObjetivo";
+import { CalculadoraObjetivo } from "./ahorro-mensual-objetivo/CalculadoraObjetivo";
 import PaginaFire, { generateMetadata as metaFire } from "./fire/page";
-import { CalculadoraFire, INICIO_FIRE } from "./fire/CalculadoraFire";
+import { CalculadoraFire } from "./fire/CalculadoraFire";
 import PaginaComisionesFondos, { generateMetadata as metaComisiones } from "./comisiones-fondos/page";
-import { CalculadoraComisiones, INICIO_COMISIONES } from "./comisiones-fondos/CalculadoraComisiones";
+import { CalculadoraComisiones } from "./comisiones-fondos/CalculadoraComisiones";
 import PaginaRentabilidadAnualizada, { generateMetadata as metaRentabilidad } from "./rentabilidad-anualizada/page";
-import { CalculadoraRentabilidad, INICIO_RENTABILIDAD } from "./rentabilidad-anualizada/CalculadoraRentabilidad";
+import { CalculadoraRentabilidad } from "./rentabilidad-anualizada/CalculadoraRentabilidad";
+import { INICIO_INTERES, INICIO_OBJETIVO, INICIO_FIRE, INICIO_COMISIONES, INICIO_RENTABILIDAD } from "./inicios";
 
 const idioma = vi.hoisted(() => ({ valor: "es" as "es" | "en" }));
 const catalogos = vi.hoisted(() => ({ es: {} as Record<string, string>, en: {} as Record<string, string> }));

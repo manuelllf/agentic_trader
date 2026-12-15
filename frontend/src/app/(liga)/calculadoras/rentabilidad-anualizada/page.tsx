@@ -6,7 +6,8 @@ import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { crearFormateadores } from "../_ui/formato";
 import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
 import { metadataCalculadora } from "../_ui/metadatos";
-import { CalculadoraRentabilidad, INICIO_RENTABILIDAD } from "./CalculadoraRentabilidad";
+import { CalculadoraRentabilidad } from "./CalculadoraRentabilidad";
+import { INICIO_RENTABILIDAD } from "../inicios";
 
 const CALC = calculadoraPorClave("rentabilidad");
 

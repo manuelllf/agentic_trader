@@ -14,14 +14,7 @@ import {
   type TraductorCalc,
 } from "../_ui/formato";
 import { exportarTarjetaPng, type FilaTarjetaPng } from "../_ui/tarjetaPng";
-
-export const INICIO_INTERES = {
-  capital: 0,
-  aporte: 1000,
-  tasa: 7,
-  anios: 20,
-  inflacion: 2.5,
-} as const;
+import { INICIO_INTERES } from "../inicios";
 
 export function CalculadoraInteres() {
   const tRaw = useTranslations();

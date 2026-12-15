@@ -6,7 +6,8 @@ import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { crearFormateadores } from "../_ui/formato";
 import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
 import { metadataCalculadora } from "../_ui/metadatos";
-import { CalculadoraComisiones, INICIO_COMISIONES } from "./CalculadoraComisiones";
+import { CalculadoraComisiones } from "./CalculadoraComisiones";
+import { INICIO_COMISIONES } from "../inicios";
 
 const CALC = calculadoraPorClave("comisiones");
 

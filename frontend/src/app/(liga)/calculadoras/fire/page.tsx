@@ -6,7 +6,8 @@ import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { crearFormateadores, formatearDuracion } from "../_ui/formato";
 import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
 import { metadataCalculadora } from "../_ui/metadatos";
-import { CalculadoraFire, INICIO_FIRE } from "./CalculadoraFire";
+import { CalculadoraFire } from "./CalculadoraFire";
+import { INICIO_FIRE } from "../inicios";
 
 const CALC = calculadoraPorClave("fire");
 

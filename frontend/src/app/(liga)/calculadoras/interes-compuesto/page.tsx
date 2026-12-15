@@ -5,7 +5,8 @@ import { calculadoraPorClave } from "../catalogo";
 import { crearFormateadores } from "../_ui/formato";
 import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
 import { metadataCalculadora } from "../_ui/metadatos";
-import { CalculadoraInteres, INICIO_INTERES } from "./CalculadoraInteres";
+import { CalculadoraInteres } from "./CalculadoraInteres";
+import { INICIO_INTERES } from "../inicios";
 
 const CALC = calculadoraPorClave("interes");
 

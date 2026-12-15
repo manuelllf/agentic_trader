@@ -13,14 +13,7 @@ import {
   type TraductorCalc,
 } from "../_ui/formato";
 import { exportarTarjetaPng, type FilaTarjetaPng } from "../_ui/tarjetaPng";
-
-export const INICIO_OBJETIVO = {
-  objetivo: 100000,
-  anios: 15,
-  capital: 5000,
-  tasa: 6,
-  inflacion: 2.5,
-} as const;
+import { INICIO_OBJETIVO } from "../inicios";
 
 export function CalculadoraObjetivo() {
   const tRaw = useTranslations();

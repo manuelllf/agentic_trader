@@ -13,16 +13,7 @@ import {
   type TraductorCalc,
 } from "../_ui/formato";
 import { exportarTarjetaPng, type FilaTarjetaPng } from "../_ui/tarjetaPng";
-
-export const INICIO_COMISIONES = {
-  capital: 0,
-  aporte: 500,
-  tasa: 7,
-  anios: 25,
-  inflacion: 2.5,
-  comA: 1.5,
-  comB: 0.2,
-} as const;
+import { INICIO_COMISIONES } from "../inicios";
 
 export function CalculadoraComisiones() {
   const tRaw = useTranslations();

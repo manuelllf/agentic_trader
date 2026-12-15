@@ -6,7 +6,8 @@ import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { crearFormateadores } from "../_ui/formato";
 import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
 import { metadataCalculadora } from "../_ui/metadatos";
-import { CalculadoraObjetivo, INICIO_OBJETIVO } from "./CalculadoraObjetivo";
+import { CalculadoraObjetivo } from "./CalculadoraObjetivo";
+import { INICIO_OBJETIVO } from "../inicios";
 
 const CALC = calculadoraPorClave("objetivo");
 

@@ -13,13 +13,7 @@ import {
   type TraductorCalc,
 } from "../_ui/formato";
 import { exportarTarjetaPng, type FilaTarjetaPng } from "../_ui/tarjetaPng";
-
-export const INICIO_RENTABILIDAD = {
-  inicial: 10000,
-  final: 18000,
-  anios: 7,
-  inflacion: 2.5,
-} as const;
+import { INICIO_RENTABILIDAD } from "../inicios";
 
 export function CalculadoraRentabilidad() {
   const tRaw = useTranslations();

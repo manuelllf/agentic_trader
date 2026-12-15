@@ -15,15 +15,7 @@ import {
   type TraductorCalc,
 } from "../_ui/formato";
 import { exportarTarjetaPng, type FilaTarjetaPng } from "../_ui/tarjetaPng";
-
-export const INICIO_FIRE = {
-  gasto: 2000,
-  retirada: 4,
-  capital: 10000,
-  aporte: 1000,
-  tasa: 7,
-  inflacion: 2.5,
-} as const;
+import { INICIO_FIRE } from "../inicios";
 
 export function CalculadoraFire({ anioBase, mesBase }: { anioBase: number; mesBase: number }) {
   const tRaw = useTranslations();
