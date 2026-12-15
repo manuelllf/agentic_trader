@@ -155,11 +155,11 @@ it("el índice no incluye la guía del premio aunque el premio se vea", async ()
 });
 
 it("la guía lleva barra, índice lateral, firma, siguiente y ayuda", async () => {
-  await pintarGuia("que-es-la-liga");
+  await pintarGuia("que-es-vennett");
   expect(container.querySelector("[data-testid=cab]")?.textContent).toBe("Guía 1 de 4");
   expect(container.querySelector(".pg.con-indice > nav.pg-indice")).not.toBeNull();
   expect(container.querySelectorAll("nav.pg-indice a")).toHaveLength(4);
-  expect(container.querySelector("nav.pg-indice a[aria-current]")?.getAttribute("href")).toBe("/aprender/que-es-la-liga");
+  expect(container.querySelector("nav.pg-indice a[aria-current]")?.getAttribute("href")).toBe("/aprender/que-es-vennett");
   expect(container.querySelector(".pg-de")?.textContent).toBe("2 min");
   expect(container.querySelector('script[type="application/ld+json"]')).not.toBeNull();
   expect(container.querySelector(".pg-firma")?.textContent).toContain("Lo escribe Manuel Llao");
