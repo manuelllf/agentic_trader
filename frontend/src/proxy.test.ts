@@ -43,6 +43,15 @@ describe("proxy: CSP con nonce", () => {
     expect(r.headers.get("content-security-policy-report-only")).toContain(`'nonce-${nonce}'`);
     expect(r.headers.get("x-middleware-request-content-security-policy-report-only")).toContain(`'nonce-${nonce}'`);
   });
+
+  it("exige frame-ancestors y deja scripts y estilos en solo informe con endpoint", () => {
+    const r = pedir("/calculadoras");
+    const exigida = r.headers.get("content-security-policy") ?? "";
+    expect(exigida).toContain("frame-ancestors 'none'");
+    expect(exigida).not.toContain("script-src");
+    expect(r.headers.get("content-security-policy-report-only")).toContain("report-uri /api/csp-report");
+    expect(r.headers.get("reporting-endpoints")).toContain("/api/csp-report");
+  });
 });
 
 describe("proxy: registro estructurado de bots de IA", () => {

@@ -4,12 +4,11 @@ import { esRutaTraducible, quitarIdioma } from "./i18n/rutas";
 import { clasificarBotIA } from "./lib/botsIA";
 import { destinoMarkdown } from "./lib/markdown/rutas";
 
-// CSP con nonce (plan §14/§15, tarea 8.1). Por ahora en modo "solo informe": el navegador no
-// bloquea nada, solo lo reportaría si hubiera un `report-uri`/`report-to` (no hay todavía, así que
-// las violaciones solo se ven en la consola del navegador). Para pasar a exigir de verdad, cuando
-// unos días en producción no muestren avisos: cambia el nombre de las dos cabeceras de abajo, de
-// "Content-Security-Policy-Report-Only" a "Content-Security-Policy" (en el `Headers` de la
-// petición y en la respuesta), sin tocar nada más.
+// CSP con nonce (plan §14/§15, tarea 8.1). La política completa va en modo "solo informe" y los
+// avisos llegan a `/api/csp-report`, que los deja en el log del servidor (evento `csp_violacion`).
+// Ya se exige la parte que no puede romper la página: frame-ancestors, base-uri, object-src y
+// form-action. Para exigir también scripts y estilos, cuando unos días en producción no muestren
+// avisos: la respuesta pasa a llevar `csp` en "Content-Security-Policy" en vez de POLITICA_EXIGIDA.
 //
 // OJO antes de exigir: comprobado con `npm run build` + `npm run start` que las rutas
 // PRE-renderizadas en build (la portada, `/admin`…) no llevan nonce en el script inline de
@@ -27,6 +26,10 @@ import { destinoMarkdown } from "./lib/markdown/rutas";
 // de la petición (de ahí lo lee `getScriptNonceFromHeader` para los scripts inline que genera el
 // propio Next — RSC payload, hidratación) como en la de la respuesta (de ahí lo lee el navegador
 // para permitir esos mismos scripts). Ver docs de Next 15 "Content Security Policy".
+const POLITICA_EXIGIDA = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'";
+// Trusted Types solo informa: así se ve qué código de Next o de terceros escribe HTML sin tipar.
+const POLITICA_TRUSTED_TYPES = "require-trusted-types-for 'script'; report-uri /api/csp-report; report-to csp";
+
 function generarNonce(): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
@@ -94,6 +97,8 @@ export function proxy(request: NextRequest) {
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
+    "report-uri /api/csp-report",
+    "report-to csp",
   ].join("; ");
 
   const requestHeaders = new Headers(request.headers);
@@ -127,8 +132,12 @@ export function proxy(request: NextRequest) {
   response.headers.set("Content-Language", locale);
   // Con el idioma fijado por la URL (o un .md) la respuesta no varía por cabecera: así la CDN la comparte.
   if (!idiomaRuta && !rutaMd && pathname !== "/llms.txt") response.headers.append("Vary", "Accept-Language, Cookie");
-  // En respuesta: de aquí lo lee el navegador.
+  // En respuesta, de aquí lo lee el navegador: la política completa solo informa y la parte que no
+  // puede romper la página (marcos, base, objetos, formularios) ya se exige.
   response.headers.set("Content-Security-Policy-Report-Only", csp);
+  response.headers.set("Content-Security-Policy", POLITICA_EXIGIDA);
+  response.headers.append("Content-Security-Policy-Report-Only", POLITICA_TRUSTED_TYPES);
+  response.headers.set("Reporting-Endpoints", 'csp="/api/csp-report"');
   response.headers.set(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=(), payment=()",

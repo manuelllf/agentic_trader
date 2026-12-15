@@ -9,4 +9,11 @@ describe("cabeceras de next.config", () => {
     expect(claves).not.toContain("content-security-policy-report-only");
     expect(claves).toContain("x-frame-options");
   });
+
+  it("manda HSTS con preload y COOP que no rompe los popups propios", async () => {
+    const reglas = await configuracion.headers!();
+    const cabeceras = Object.fromEntries(reglas.flatMap((r) => r.headers.map((h) => [h.key.toLowerCase(), h.value])));
+    expect(cabeceras["strict-transport-security"]).toContain("preload");
+    expect(cabeceras["cross-origin-opener-policy"]).toBe("same-origin-allow-popups");
+  });
 });

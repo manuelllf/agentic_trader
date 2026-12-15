@@ -5,7 +5,8 @@ import createNextIntlPlugin from "next-intl/plugin";
 // Cabeceras base de seguridad para TODAS las rutas (aplican igual en Vercel).
 // La CSP con nonce por petición la añade `src/proxy.ts`. Aquí NO va ninguna `Content-Security-Policy`:
 // en Vercel las cabeceras de este fichero llegan también al render, Next lee de ahí el nonce y, sin
-// `script-src`, no encuentra ninguno y los scripts salen sin él. El clickjacking lo corta X-Frame-Options.
+// `script-src`, no encuentra ninguno y los scripts salen sin él. El clickjacking lo corta el
+// `frame-ancestors` que exige el proxy; X-Frame-Options queda como respaldo de navegadores viejos.
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   // El navegador no re-interpreta tipos MIME (sirve lo que dice ser).
@@ -14,7 +15,9 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // HTTPS siempre, 2 años, con subdominios (Vercel ya lo manda en *.vercel.app; esto
   // lo garantiza también en cualquier dominio propio futuro).
-  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+  // Aísla la ventana de las que abre otro origen; se permiten los popups propios (acceso con terceros).
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
 ];
 
 const nextConfig: NextConfig = {
