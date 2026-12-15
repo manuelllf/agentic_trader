@@ -23,7 +23,8 @@ Después, invita a tus amigos: crea una liga privada y comparte el código. Ver�
 - **Clasificación en directo.** La semana en curso se ve como provisional. Los puntos oficiales se fijan al cerrar cada jornada y no cambian después.
 - **App nativa para iOS y Android.** Navegación nativa, widgets en pantalla de inicio y bloqueo, avisos push y el mismo catálogo y reglas que la web.
 - **Acertijo diario.** Un críptico de palabras cada mañana en la web, en español e inglés, sin cuenta y con boletín propio.
-- **Lecciones y boletín.** Un blog con guías cortas sobre cómo funciona una empresa y cómo se construye una estrategia, en español e inglés, con boletín opcional de doble confirmación.
+- **Calculadoras gratuitas.** Interés compuesto, ahorro mensual, FIRE, comisiones de fondos, rentabilidad anualizada y comparador de activos frente al S&P 500, en español e inglés, con fórmulas visibles y tarjeta descargable en PNG.
+- **Guías y Boletín.** Guías cortas en Aprender sobre cómo funciona una empresa y cómo se construye una estrategia, y el Boletín (`/blog`) en español e inglés con suscripción opcional de doble confirmación.
 - **Avisos y resumen.** Notificaciones en el móvil cuando empieza la jornada y una hora antes de cerrar cambios, y un resumen por correo cada sábado, con baja en un clic.
 
 ## Cómo se puntúa
