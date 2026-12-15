@@ -4,7 +4,6 @@ import type { components } from "@vennett/liga-contrato/liga";
 import { localeTag, type Locale } from "@/i18n/locale";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-const RUTA_BASE = "/liga/publico/activos";
 
 export type MonedaActivos = components["schemas"]["ActivosOut"]["moneda"];
 export type OperacionActivos = components["schemas"]["OperacionOut"];
@@ -64,7 +63,7 @@ export type TraductorActivos = (clave: string, valores?: Record<string, string |
 /** En el servidor: si la API falla o está apagada, devuelve null para no inventar datos. */
 export async function leerEjemploActivos(moneda: MonedaActivos = "EUR"): Promise<EjemploActivos | null> {
   try {
-    const r = await fetch(`${API_URL}${RUTA_BASE}/ejemplo?moneda=${encodeURIComponent(moneda)}`, {
+    const r = await fetch(`${API_URL}/liga/publico/activos/ejemplo?moneda=${encodeURIComponent(moneda)}`, {
       next: { revalidate: 600 },
     });
     if (!r.ok) return null;
@@ -83,7 +82,7 @@ export const activosDisponibles = cache(async (): Promise<boolean> => {
 /** En el servidor: catálogo de empresas elegibles con su primer día con datos. */
 export async function leerCatalogoActivos(): Promise<CatalogoActivos | null> {
   try {
-    const r = await fetch(`${API_URL}${RUTA_BASE}/catalogo`, {
+    const r = await fetch(`${API_URL}/liga/publico/activos/catalogo`, {
       next: { revalidate: 600 },
     });
     if (!r.ok) return null;
@@ -141,7 +140,7 @@ export async function calcularActivos(
     moneda: params.moneda,
   });
   try {
-    const r = await fetch(`${API_URL}${RUTA_BASE}/calculo?${query.toString()}`, { signal });
+    const r = await fetch(`${API_URL}/liga/publico/activos/calculo?${query.toString()}`, { signal });
     if (r.ok) {
       return { ok: true, datos: (await r.json()) as ResultadoActivos };
     }

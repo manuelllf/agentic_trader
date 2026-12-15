@@ -1,5 +1,4 @@
 import { SesionProvider } from "./_sesion/SesionContext";
-import { ProveedorHojaCuenta } from "./cuenta/HojaCuenta";
 import { RecordarOrigen } from "./_ui/CabeceraPagina";
 import { CabeceraPublicaLiga, PiePublicoLiga } from "./_ui/MarcoPublicoLiga";
 import { AvisoErrores } from "./_ui/AvisoErrores";
@@ -9,6 +8,7 @@ import { CierreDeTransicion } from "./_ui/BarraPestanas";
 import PwaInstall from "@/components/PwaInstall";
 import { textosInstalar } from "@/components/pwaTextos";
 import type { Metadata } from "next";
+import { activosDisponibles } from "@/lib/liga/activos";
 
 // Todo lo de la liguilla vive dentro de .lg (liga.css, cargada en el layout raíz): sus tokens
 // no llegan a las salas. `SesionProvider` resuelve sesión + perfil una sola vez aquí arriba: las
@@ -20,6 +20,7 @@ export function generateMetadata(): Metadata {
 }
 
 export default async function LigaLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const conActivos = await activosDisponibles();
   return (
     <div className="lg">
       <HaloAmbiental base />
@@ -27,14 +28,12 @@ export default async function LigaLayout({ children }: Readonly<{ children: Reac
       <IndicadorDeDesplazamiento />
       <CierreDeTransicion />
       <SesionProvider>
-        <ProveedorHojaCuenta>
-          <RecordarOrigen />
-          <CabeceraPublicaLiga />
-          {children}
-          <PiePublicoLiga />
-          <AvisoErrores />
-          <PwaInstall textos={await textosInstalar()} />
-        </ProveedorHojaCuenta>
+        <RecordarOrigen />
+        <CabeceraPublicaLiga />
+        {children}
+        <PiePublicoLiga conActivos={conActivos} />
+        <AvisoErrores />
+        <PwaInstall textos={await textosInstalar()} />
       </SesionProvider>
     </div>
   );

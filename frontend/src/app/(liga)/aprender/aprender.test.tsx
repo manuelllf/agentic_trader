@@ -234,7 +234,7 @@ it("el índice de Aprender enlaza de forma discreta al índice de calculadoras y
   await pintarIndice(ciclo);
   expect(container.querySelectorAll("h1")).toHaveLength(1);
   const enlaceCalc = container.querySelector('a.cu-celda.alta[href="/calculadoras"]');
-  expect(enlaceCalc?.textContent).toContain("Seis calculadoras gratis");
+  expect(enlaceCalc?.textContent).toContain("6 calculadoras gratis");
   const script = container.querySelector('script[type="application/ld+json"]');
   expect(script).not.toBeNull();
   const json = JSON.parse(script!.textContent ?? "{}");

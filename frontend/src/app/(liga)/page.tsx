@@ -1,4 +1,5 @@
 import type { Viewport } from "next";
+import { MensajesCliente } from "@/i18n/MensajesCliente";
 import { Portada } from "./_portada/Portada";
 import type { ArticuloPortada } from "./_portada/Secciones";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -7,6 +8,7 @@ import type { Idioma } from "@/lib/criptico/tipos";
 import { escaparJsonLd, listarPublicados } from "@/lib/blog/publico";
 import { leerPortadaDemo } from "@/lib/liga/portada";
 import { PERFILES_PUBLICOS, URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
+import { activosDisponibles } from "@/lib/liga/activos";
 
 export async function generateMetadata() {
   const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
@@ -37,7 +39,9 @@ const AVISO_SESION = `try{if(localStorage.getItem("liguilla-sesion"))document.do
 export default async function Page() {
   const locale = await getLocale();
   const idioma: Idioma = locale === "en" ? "en" : "es";
-  const [demo, criptico, articulos] = await Promise.all([leerPortadaDemo(idioma), estadoCriptico(idioma), ultimosArticulos(idioma)]);
+  const [demo, criptico, articulos, conActivos] = await Promise.all([
+    leerPortadaDemo(idioma), estadoCriptico(idioma), ultimosArticulos(idioma), activosDisponibles(),
+  ]);
   const datos = [
     { "@context": "https://schema.org", "@type": "WebSite", name: "Vennett", url: URL_PUBLICA, inLanguage: locale },
     { "@context": "https://schema.org", "@type": "Organization", name: "Vennett", url: URL_PUBLICA, sameAs: PERFILES_PUBLICOS },
@@ -45,6 +49,8 @@ export default async function Page() {
   return <>
     <script>{AVISO_SESION}</script>
     <script type="application/ld+json">{escaparJsonLd(datos)}</script>
-    <Portada demo={demo} criptico={criptico} articulos={articulos} />
+    <MensajesCliente ambito="portada">
+      <Portada demo={demo} criptico={criptico} articulos={articulos} conActivos={conActivos} />
+    </MensajesCliente>
   </>;
 }

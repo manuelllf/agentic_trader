@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { leerCiclo } from "@/lib/aprender";
 import { JsonLd, migasJsonLd } from "@/lib/jsonLd";
+import { activosDisponibles } from "@/lib/liga/activos";
 import { metadataCompartir } from "@/lib/sitio";
 import { GUIAS_GENERALES, guiasVisibles } from "./guias";
 import { Hora } from "./_ui/Hora";
@@ -18,7 +19,7 @@ export async function generateMetadata() {
 }
 
 export default async function Aprender() {
-  const [t, idioma, ciclo] = await Promise.all([getTranslations(), getLocale(), leerCiclo()]);
+  const [t, idioma, ciclo, conActivos] = await Promise.all([getTranslations(), getLocale(), leerCiclo(), activosDisponibles()]);
   const locale = normalizeLocale(idioma) ?? "es";
   const guias = guiasVisibles();
   const migas = migasJsonLd(locale, [{ nombre: t("learn_title"), ruta: "/aprender" }]);
@@ -64,7 +65,7 @@ export default async function Aprender() {
       <p className="cu-cab">{t("learn_calc_titulo")}</p>
       <ul className="cu-grupo"><li>
         <Link className="cu-celda alta" href="/calculadoras">
-          <span className="t"><b>{t("learn_calc_nombre")}</b><small>{t("learn_calc_desc")}</small></span>
+          <span className="t"><b>{t("learn_calc_nombre", { n: conActivos ? 6 : 5 })}</b><small>{t("learn_calc_desc", { activos: conActivos ? "si" : "no" })}</small></span>
           <span />
           <Chevron />
         </Link>

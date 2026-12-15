@@ -21,9 +21,10 @@ type Props = {
   demo: PortadaDemo | null;
   criptico: EstadoCriptico;
   articulos?: ArticuloPortada[];
+  conActivos?: boolean;
 };
 
-export function Portada({ demo, criptico, articulos = [] }: Props) {
+export function Portada({ demo, criptico, articulos = [], conActivos = true }: Props) {
   const sesion = useRedirigirSiHaySesion();
   const idioma: Idioma = useLocale() === "en" ? "en" : "es";
 
@@ -47,7 +48,7 @@ export function Portada({ demo, criptico, articulos = [] }: Props) {
         <SuscripcionBoletin idioma={idioma} />
         {criptico && <Crucigrama criptico={criptico} idioma={idioma} />}
       </main>
-      <PiePublico />
+      <PiePublico conActivos={conActivos} />
     </div>
   );
 }

@@ -149,7 +149,7 @@
   "learn_g8_calc_t": "Probar con datos reales",
   "learn_g8_calc_d": "Compara una empresa contra el S&P 500 en las mismas fechas y con dividendos incluidos.",
   "learn_calc_titulo": "Calculadoras",
-  "learn_calc_nombre": "Seis calculadoras gratis",
-  "learn_calc_desc": "Interés compuesto, ahorro mensual, FIRE, comisiones, rentabilidad anualizada y activos frente al S&P 500.",
+  "learn_calc_nombre": "{n, plural, one {# calculadora gratis} other {# calculadoras gratis}}",
+  "learn_calc_desc": "{activos, select, si {Interés compuesto, ahorro mensual, FIRE, comisiones, rentabilidad anualizada y activos frente al S&P 500.} other {Interés compuesto, ahorro mensual, FIRE, comisiones y rentabilidad anualizada.}}",
   "learn_guia_n": "Guía {n} de {total}"
 }

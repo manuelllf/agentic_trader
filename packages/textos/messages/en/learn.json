@@ -149,7 +149,7 @@
   "learn_g8_calc_t": "Try it with real data",
   "learn_g8_calc_d": "Compare a company against the S&P 500 over the same dates, with dividends included.",
   "learn_calc_titulo": "Calculators",
-  "learn_calc_nombre": "Six free calculators",
-  "learn_calc_desc": "Compound interest, monthly savings, FIRE, fund fees, annualized return and stocks against the S&P 500.",
+  "learn_calc_nombre": "{n, plural, one {# free calculator} other {# free calculators}}",
+  "learn_calc_desc": "{activos, select, si {Compound interest, monthly savings, FIRE, fund fees, annualized return and stocks against the S&P 500.} other {Compound interest, monthly savings, FIRE, fund fees and annualized return.}}",
   "learn_guia_n": "Guide {n} of {total}"
 }
