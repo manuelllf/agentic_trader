@@ -6,9 +6,10 @@ import { destinoMarkdown } from "./lib/markdown/rutas";
 
 // CSP con nonce (plan §14/§15, tarea 8.1). La política completa va en modo "solo informe" y los
 // avisos llegan a `/api/csp-report`, que los deja en el log del servidor (evento `csp_violacion`).
-// Ya se exige la parte que no puede romper la página: frame-ancestors, base-uri, object-src y
-// form-action. Para exigir también scripts y estilos, cuando unos días en producción no muestren
-// avisos: la respuesta pasa a llevar `csp` en "Content-Security-Policy" en vez de POLITICA_EXIGIDA.
+// No se puede exigir una CSP parcial (solo frame-ancestors): si la respuesta lleva
+// "Content-Security-Policy" sin script-src, Next deja sus scripts inline sin nonce (comprobado en
+// local y en Vercel). Hasta exigir la completa, el clickjacking lo corta X-Frame-Options. Para
+// exigirla, con unos días sin avisos: la respuesta pasa a llevar `csp` en "Content-Security-Policy".
 //
 // OJO antes de exigir: comprobado con `npm run build` + `npm run start` que las rutas
 // PRE-renderizadas en build (la portada, `/admin`…) no llevan nonce en el script inline de
@@ -26,7 +27,6 @@ import { destinoMarkdown } from "./lib/markdown/rutas";
 // de la petición (de ahí lo lee `getScriptNonceFromHeader` para los scripts inline que genera el
 // propio Next — RSC payload, hidratación) como en la de la respuesta (de ahí lo lee el navegador
 // para permitir esos mismos scripts). Ver docs de Next 15 "Content Security Policy".
-const POLITICA_EXIGIDA = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'";
 // Trusted Types solo informa: así se ve qué código de Next o de terceros escribe HTML sin tipar.
 const POLITICA_TRUSTED_TYPES = "require-trusted-types-for 'script'; report-uri /api/csp-report; report-to csp";
 
@@ -132,10 +132,8 @@ export function proxy(request: NextRequest) {
   response.headers.set("Content-Language", locale);
   // Con el idioma fijado por la URL (o un .md) la respuesta no varía por cabecera: así la CDN la comparte.
   if (!idiomaRuta && !rutaMd && pathname !== "/llms.txt") response.headers.append("Vary", "Accept-Language, Cookie");
-  // En respuesta, de aquí lo lee el navegador: la política completa solo informa y la parte que no
-  // puede romper la página (marcos, base, objetos, formularios) ya se exige.
+  // En respuesta, de aquí lo lee el navegador: la política completa solo informa.
   response.headers.set("Content-Security-Policy-Report-Only", csp);
-  response.headers.set("Content-Security-Policy", POLITICA_EXIGIDA);
   response.headers.append("Content-Security-Policy-Report-Only", POLITICA_TRUSTED_TYPES);
   response.headers.set("Reporting-Endpoints", 'csp="/api/csp-report"');
   response.headers.set(
