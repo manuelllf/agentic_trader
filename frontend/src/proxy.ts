@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { acceptLanguage, CABECERA_IDIOMA_RUTA, idiomaDeRuta, LOCALE_COOKIE, normalizeLocale, paginaPublicaIdioma } from "./i18n/locale";
 import { esRutaTraducible, quitarIdioma } from "./i18n/rutas";
 import { clasificarBotIA } from "./lib/botsIA";
+import { destinoMarkdown } from "./lib/markdown/rutas";
 
 // CSP con nonce (plan §14/§15, tarea 8.1). Por ahora en modo "solo informe": el navegador no
 // bloquea nada, solo lo reportaría si hubiera un `report-uri`/`report-to` (no hay todavía, así que
@@ -44,6 +45,8 @@ const RETIRADAS = /^(?:\/en)?\/(?:planes|premios?|premio-anual)(?:\/.*)?$/;
 const REDIRECCIONES: Record<string, string> = {
   "/aprender/que-es-la-liga": "/aprender/que-es-vennett",
   "/en/aprender/que-es-la-liga": "/en/aprender/que-es-vennett",
+  "/aprender/que-es-la-liga.md": "/aprender/que-es-vennett.md",
+  "/en/aprender/que-es-la-liga.md": "/en/aprender/que-es-vennett.md",
 };
 
 export function proxy(request: NextRequest) {
@@ -94,8 +97,9 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   const idiomaRuta = idiomaDeRuta(request.nextUrl.pathname);
+  const rutaMd = destinoMarkdown(pathname);
   if (idiomaRuta) requestHeaders.set(CABECERA_IDIOMA_RUTA, "en");
-  else if (paginaPublicaIdioma(request.nextUrl.pathname)) requestHeaders.set(CABECERA_IDIOMA_RUTA, "es");
+  else if (rutaMd || paginaPublicaIdioma(request.nextUrl.pathname)) requestHeaders.set(CABECERA_IDIOMA_RUTA, "es");
   else requestHeaders.delete(CABECERA_IDIOMA_RUTA);
   requestHeaders.set("x-nonce", nonce);
   // En petición: de aquí lo lee Next para firmar sus propios scripts inline con este nonce.
@@ -103,7 +107,8 @@ export function proxy(request: NextRequest) {
 
   // Las páginas públicas con versión en inglés comparten fichero con la española: `/en/liga` sirve `/liga`
   // con el idioma marcado en la cabecera. Lo que no está en la lista da 404 en inglés.
-  const reescrita = idiomaRuta && esRutaTraducible(pathname) ? quitarIdioma(pathname) : null;
+  const reescrita = rutaMd
+    ?? (idiomaRuta && esRutaTraducible(pathname) ? quitarIdioma(pathname) : null);
   let response: NextResponse;
   if (reescrita) {
     const url = request.nextUrl.clone();

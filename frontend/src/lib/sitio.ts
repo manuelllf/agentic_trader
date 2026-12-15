@@ -15,8 +15,8 @@ export const FECHA_EDITORIAL = "2026-11-17";
 // Fecha de la última tanda de cambios en las páginas fijas: la que indica el sitemap.
 export const FECHA_SITIO = "2026-12-15";
 
-export function metadataCompartir({ titulo, descripcion, idioma, ruta, indexar = true }: {
-  titulo: string; descripcion: string; idioma: string; ruta: string; indexar?: boolean;
+export function metadataCompartir({ titulo, descripcion, idioma, ruta, indexar = true, markdown = false }: {
+  titulo: string; descripcion: string; idioma: string; ruta: string; indexar?: boolean; markdown?: boolean;
 }): Metadata {
   const locale = normalizeLocale(idioma) ?? "es";
   const textos = locale === "en" ? en : es;
@@ -30,7 +30,8 @@ export function metadataCompartir({ titulo, descripcion, idioma, ruta, indexar =
   return {
     title: titulo, description: descripcion, robots: { index: indexar, follow: indexar },
     ...(versiones && { alternates: { canonical: url,
-      languages: { es: versiones.es, en: versiones.en, "x-default": versiones.es } } }),
+      languages: { es: versiones.es, en: versiones.en, "x-default": versiones.es },
+      ...(markdown && { types: { "text/markdown": `${url}.md` } }) } }),
     openGraph: {
       title: titulo, description: descripcion, siteName: "Vennett", type: "website",
       url, locale: locale === "en" ? "en_US" : "es_ES", images: [imagen],

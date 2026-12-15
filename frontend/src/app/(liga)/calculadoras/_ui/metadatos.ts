@@ -13,7 +13,7 @@ export function urlImagenCalculadora(slug: string, idioma: string): string {
 export function metadataCalculadora(calculadora: Calculadora, idioma: string, t: TraductorCalc): Metadata {
   const titulo = t(calculadora.claveMetaTitulo);
   const descripcion = t(calculadora.claveMetaDescripcion);
-  const base = metadataCompartir({ titulo, descripcion, idioma, ruta: calculadora.ruta });
+  const base = metadataCompartir({ titulo, descripcion, idioma, ruta: calculadora.ruta, markdown: true });
   const imagen = {
     url: urlImagenCalculadora(calculadora.slug, idioma),
     width: 1200,

@@ -36,6 +36,17 @@ describe("versiones por idioma", () => {
     expect(metadataCompartir({ ...base, idioma: "en", ruta: "/ficha/1" }).alternates).toBeUndefined();
     expect(metadataCompartir({ ...base, idioma: "en", ruta: "/liga", indexar: false }).alternates).toBeUndefined();
   });
+
+  it("anuncia la versión Markdown en alternates.types solo cuando se pide", () => {
+    expect(metadataCompartir({ ...base, idioma: "es", ruta: "/calculadoras/fire" }).alternates?.types).toBeUndefined();
+    expect(metadataCompartir({ ...base, idioma: "es", ruta: "/calculadoras/fire", markdown: true }).alternates?.types).toEqual({
+      "text/markdown": "https://vennett.app/calculadoras/fire.md",
+    });
+    expect(metadataCompartir({ ...base, idioma: "en", ruta: "/calculadoras/fire", markdown: true }).alternates?.types).toEqual({
+      "text/markdown": "https://vennett.app/en/calculadoras/fire.md",
+    });
+    expect(metadataCompartir({ ...base, idioma: "es", ruta: "/calculadoras/fire", indexar: false, markdown: true }).alternates).toBeUndefined();
+  });
 });
 
 describe("metadataCompartir", () => {

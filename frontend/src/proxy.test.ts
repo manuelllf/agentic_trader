@@ -133,3 +133,40 @@ describe("proxy: idioma en las páginas públicas", () => {
     }
   });
 });
+
+describe("proxy: versiones Markdown (.md)", () => {
+  it.each([
+    ["/calculadoras.md", "/md/calculadoras", "es"],
+    ["/en/calculadoras.md", "/md/calculadoras", "en"],
+    ["/calculadoras/interes-compuesto.md", "/md/calculadoras/interes-compuesto", "es"],
+    ["/en/calculadoras/fire.md", "/md/calculadoras/fire", "en"],
+    ["/aprender/que-es-vennett.md", "/md/aprender/que-es-vennett", "es"],
+    ["/en/aprender/leer-un-10-q.md", "/md/aprender/leer-un-10-q", "en"],
+    ["/blog/un-articulo.md", "/md/blog/un-articulo", "es"],
+    ["/en/blog/un-articulo.md", "/md/blog/un-articulo", "en"],
+  ])("%s reescribe a %s con idioma %s y conserva CSP con nonce", (ruta, destino, idioma) => {
+    const r = pedir(ruta);
+    expect(r.headers.get("x-middleware-rewrite")).toBe(`https://vennett.app${destino}`);
+    expect(r.headers.get("x-middleware-request-x-vennett-idioma")).toBe(idioma);
+    expect(r.headers.get("content-language")).toBe(idioma);
+    const nonce = r.headers.get("x-middleware-request-x-nonce");
+    expect(nonce).toBeTruthy();
+    expect(r.headers.get("content-security-policy-report-only")).toContain(`'nonce-${nonce}'`);
+  });
+
+  it("redirige con 308 la guía renombrada también en versión .md", () => {
+    const rEs = pedir("/aprender/que-es-la-liga.md");
+    expect(rEs.status).toBe(308);
+    expect(rEs.headers.get("location")).toBe("https://vennett.app/aprender/que-es-vennett.md");
+
+    const rEn = pedir("/en/aprender/que-es-la-liga.md");
+    expect(rEn.status).toBe(308);
+    expect(rEn.headers.get("location")).toBe("https://vennett.app/en/aprender/que-es-vennett.md");
+  });
+
+  it("no reescribe rutas .md fuera del conjunto público permitido", () => {
+    for (const ruta of ["/cuenta.md", "/en/admin.md", "/liga.md"]) {
+      expect(pedir(ruta).headers.get("x-middleware-rewrite")).toBeNull();
+    }
+  });
+});
