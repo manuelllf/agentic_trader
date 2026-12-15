@@ -1,0 +1,30 @@
+import Link from "@/components/Enlace";
+import { otrasCalculadoras } from "../catalogo";
+import type { TraductorCalc } from "./formato";
+import { IconoCalculadora } from "./IconosCalc";
+
+export function Relacionadas({ slugActual, t }: { slugActual: string; t: TraductorCalc }) {
+  const otras = otrasCalculadoras(slugActual);
+  return (
+    <section className="calc-relacionadas">
+      <h2>{t("calc_relacionadas_titulo")}</h2>
+      <div className="calc-grid-tarjetas">
+        {otras.map((c) => (
+          <Link key={c.slug} className="calc-tarjeta" href={c.ruta}>
+            <span className="calc-tile">
+              <IconoCalculadora />
+            </span>
+            <h3>{t(c.claveNombre)}</h3>
+            <p>{t(c.claveTarjetaDesc)}</p>
+            <span className="calc-enlace-texto">{t("calc_indice_calcular")}</span>
+          </Link>
+        ))}
+      </div>
+      <p className="calc-ver-todas">
+        <Link className="calc-btn" href="/calculadoras">
+          {t("calc_ver_todas")}
+        </Link>
+      </p>
+    </section>
+  );
+}

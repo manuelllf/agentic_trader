@@ -1,0 +1,65 @@
+import { getLocale, getTranslations } from "next-intl/server";
+import { normalizeLocale } from "@/i18n/locale";
+import { aporteNecesario } from "@/lib/calculos";
+import { calculadoraPorClave } from "../catalogo";
+import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
+import { crearFormateadores } from "../_ui/formato";
+import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
+import { metadataCalculadora } from "../_ui/metadatos";
+import { CalculadoraObjetivo, INICIO_OBJETIVO } from "./CalculadoraObjetivo";
+
+const CALC = calculadoraPorClave("objetivo");
+
+export async function generateMetadata() {
+  const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
+  return metadataCalculadora(CALC, idioma, (c, v) => t(c, v));
+}
+
+export default async function PaginaAhorroObjetivo() {
+  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
+  const idioma = normalizeLocale(locale) ?? "es";
+  const fmt = crearFormateadores(idioma);
+
+  const aporte = aporteNecesario({
+    capital: INICIO_OBJETIVO.capital,
+    tasaAnual: INICIO_OBJETIVO.tasa / 100,
+    anios: INICIO_OBJETIVO.anios,
+    objetivo: INICIO_OBJETIVO.objetivo,
+  });
+
+  const ejemploResuelto = t("calc_objetivo_ejemplo", {
+    objetivo: fmt.eur.format(INICIO_OBJETIVO.objetivo),
+    anios: INICIO_OBJETIVO.anios,
+    capital: fmt.eur.format(INICIO_OBJETIVO.capital),
+    tasa: fmt.pct(INICIO_OBJETIVO.tasa),
+    aporte: fmt.eur.format(Math.ceil(aporte)),
+  });
+
+  const parrafosComo = [
+    t("calc_objetivo_como_1"),
+    t.rich("calc_objetivo_como_2", { sup: (chunks) => <sup>{chunks}</sup> }),
+    t("calc_objetivo_como_3"),
+    t("calc_objetivo_como_4"),
+  ];
+
+  return (
+    <MarcoCalculadora
+      calculadora={CALC}
+      idioma={idioma}
+      t={(c, v) => t(c, v)}
+      bajada={t("calc_objetivo_bajada")}
+      ejemploResuelto={ejemploResuelto}
+      nota={t("calc_objetivo_nota")}
+      comoSeCalcula={
+        <ComoSeCalcula
+          titulo={t("calc_como_titulo")}
+          textoVer={t("calc_ver")}
+          textoOcultar={t("calc_ocultar")}
+          parrafos={parrafosComo}
+        />
+      }
+    >
+      <CalculadoraObjetivo />
+    </MarcoCalculadora>
+  );
+}
