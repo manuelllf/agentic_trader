@@ -34,7 +34,7 @@
   "estr_alpha_p5_t": "Un revisor antes de ejecutar",
   "estr_alpha_p5_d": "Un segundo modelo, independiente del que decide, revisa cada movimiento antes de ejecutarlo. Los límites de riesgo están en código, fuera de su alcance.",
   "estr_alpha_fig_pie": "Ejemplo inventado. Cada barra es el peso de una posición en la cartera. La línea marca el 30 %, el tope al comprar.",
-  "estr_alpha_liga_t": "Qué ve la liga",
+  "estr_alpha_liga_t": "Qué ve la clasificación",
   "estr_alpha_liga_d": "Al empezar cada jornada, la liga toma la cartera de Alpha al cierre del día de la foto y compite con esos pesos durante la jornada. Alpha no sabe que la liga existe. No recibe nada de ella.",
   "estr_alpha_no_t": "Lo que no hace",
   "estr_alpha_no1_t": "Usar dinero real",
@@ -113,8 +113,8 @@
   "estr_lambda_aria": "Cincuenta puntos que representan empresas; cinco quedan marcadas como elegidas",
   "estr_lambda_cambia_t": "Cuándo cambia",
   "estr_lambda_cambia_d": "La cartera se recalcula en cada escaneo de decisión. Hoy ese escaneo se hace una vez al mes. Si un escaneo no guarda cartera, la liga usa la del último que sí la guardó. Si ninguno la tiene, Lambda juega en caja.",
-  "estr_hub_grupo_casa": "Estrategias de la casa",
-  "estr_hub_grupo_estilos": "Estilos",
+  "estr_hub_grupo_casa": "Alpha, Omega y Lambda",
+  "estr_hub_grupo_estilos": "Siete estilos para empezar",
   "estr_aprender_estilos_titulo": "Estilos de partida",
   "estr_aprender_estilos_nombre": "Siete estilos",
   "estr_aprender_estilos_desc": "Las recetas que salen al crear, con sus reglas y sus pesos.",
@@ -158,5 +158,12 @@
   "estr_estilo_castigadas_titulo": "Castigadas y baratas: estrategia de bolsa · Vennett",
   "estr_estilo_castigadas_descripcion": "Estrategia de acciones castigadas y baratas: caídas de un 30 % o más desde el máximo y PER bajo. En papel, frente al S&P 500.",
   "estr_estilo_pequenas_titulo": "Pequeñas con margen: estrategia de bolsa · Vennett",
-  "estr_estilo_pequenas_descripcion": "Estrategia de pequeñas empresas con margen: capitalización entre 300 y 2.000 millones, rentables y poco endeudadas. En papel, frente al S&P 500."
+  "estr_estilo_pequenas_descripcion": "Estrategia de pequeñas empresas con margen: capitalización entre 300 y 2.000 millones, rentables y poco endeudadas. En papel, frente al S&P 500.",
+  "estr_ej_titulo": "Cómo le iría",
+  "estr_ej_etiqueta": "Ejemplo ilustrativo, cifras inventadas",
+  "estr_estilo_todos": "Todos los datos del estilo",
+  "estr_sig_ceja": "Siguiente paso",
+  "estr_sig_titulo": "Mira cómo va o crea la tuya",
+  "estr_sig_clasificacion": "Ver la clasificación",
+  "estr_sig_todas": "Todas las estrategias"
 }

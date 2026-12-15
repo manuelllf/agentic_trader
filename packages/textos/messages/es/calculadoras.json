@@ -129,7 +129,7 @@
 
   "calc_comisiones_nombre": "Comisiones de fondos",
   "calc_comisiones_miga": "Comisiones de fondos",
-  "calc_comisiones_h1": "Cómo afectan las comisiones de un fondo",
+  "calc_comisiones_h1": "Calculadora de comisiones de fondos",
   "calc_comisiones_tarjeta_desc": "Cuánto dinero se queda en comisiones a largo plazo al comparar dos fondos.",
   "calc_comisiones_bajada": "Cuánto dinero se queda en comisiones a largo plazo. Compara dos comisiones anuales con la misma rentabilidad antes de comisiones.",
   "calc_comisiones_ejemplo": "Ejemplo: {aporte} al mes durante {anios, plural, one {# año} other {# años}} con una rentabilidad del {tasa} al año. Entre un {comA} y un {comB} de comisión la diferencia es de {coste}.",

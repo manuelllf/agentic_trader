@@ -1,6 +1,6 @@
 {
   "liga_clasificacion_provisional_nota": "La jornada {numero} de {total} sigue en curso: los puestos son provisionales.",
-  "league_titulo": "Liga",
+  "league_titulo": "Clasificación",
   "league_error_portada": "No se pudo cargar la liga",
   "league_error_clasificacion": "No se pudo cargar la clasificación",
   "league_error_mes": "No se pudo cargar esta semana",

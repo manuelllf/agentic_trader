@@ -129,7 +129,7 @@
 
   "calc_comisiones_nombre": "Fund fees",
   "calc_comisiones_miga": "Fund fees",
-  "calc_comisiones_h1": "How fund fees affect your long-term returns",
+  "calc_comisiones_h1": "Fund fee calculator",
   "calc_comisiones_tarjeta_desc": "How much money goes to fees over time when comparing two funds.",
   "calc_comisiones_bajada": "How much money goes to fees over the long term. Compare two annual fees with the same return before fees.",
   "calc_comisiones_ejemplo": "Example: {aporte} a month for {anios, plural, one {# year} other {# years}} at {tasa} a year. Between a {comA} and a {comB} fee, the difference is {coste}.",

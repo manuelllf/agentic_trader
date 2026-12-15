@@ -1,6 +1,6 @@
 {
   "liga_clasificacion_provisional_nota": "Round {numero} of {total} is still live: the standings are provisional.",
-  "league_titulo": "League",
+  "league_titulo": "Standings",
   "league_error_portada": "Could not load the league",
   "league_error_clasificacion": "Could not load the standings",
   "league_error_mes": "Could not load this week",

@@ -4,6 +4,8 @@ import { normalizeLocale } from "@/i18n/locale";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA } from "@/lib/sitio";
 import { Chevron } from "../aprender/_ui/Guias";
+import "../_portada/portada.css";
+import { EjemploResultado } from "./EjemploResultado";
 import { CLAVES_PESO, ESTILOS, PESO_MAXIMO, type Estilo, slugDeEstilo, valorRegla } from "./estilos";
 
 /** Página pública de un estilo: lo que mira, lo que cuesta, sus reglas con los valores de la hoja de Crear. */
@@ -31,6 +33,7 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
   ];
   const otros = ESTILOS.filter((e) => e.clave !== estilo.clave);
   return (
+    <div className="bloque-pub">
     <main className="scroll lv-pagina pg-pagina">
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
@@ -43,6 +46,15 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
           <p><b>{t("app_crear_suele_costar")}</b> {t(`builder_style_${estilo.clave}_cuesta`)}</p>
         </div>
 
+        <EjemploResultado clave={estilo.clave} t={t} idioma={idioma} />
+
+        <div className="acciones" style={{ marginTop: 32, display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <Link className="btn pri" href="/#tu-idea">{t("estr_estilo_crear")}</Link>
+          <Link className="btn" href="/liga">{t("estr_sig_clasificacion")}</Link>
+        </div>
+
+        <details className="todo">
+        <summary>{t("estr_estilo_todos")}</summary>
         <h2 className="pg-sec">{t("estr_estilo_reglas")}</h2>
         <ul className="cu-grupo">
           {estilo.reglas.map((r) => (
@@ -82,9 +94,9 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
           <li><div className="cu-celda"><span>{t("estr_estilo_tope")}</span><span className="valor">{estilo.max_por_sector > 0 ? estilo.max_por_sector : t("estr_estilo_sin_tope")}</span></div></li>
         </ul>
 
-        <Link className="cu-boton" href="/crear">{t("estr_estilo_crear")}</Link>
+        </details>
 
-        <p className="cu-cab">{t("estr_estilo_otros")}</p>
+        <h2 className="pg-sec">{t("estr_estilo_otros")}</h2>
         <ul className="cu-grupo">
           {otros.map((o) => (
             <li key={o.clave}>
@@ -99,5 +111,6 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
         <p className="pg-pie">{t("estr_pie")}</p>
       </div>
     </main>
+    </div>
   );
 }

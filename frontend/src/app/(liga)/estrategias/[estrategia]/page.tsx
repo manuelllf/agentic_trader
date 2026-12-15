@@ -10,11 +10,14 @@ import { Chevron } from "../../aprender/_ui/Guias";
 import { GUIAS_GENERALES } from "../../aprender/guias";
 import { CuerpoEstrategia } from "../Cuerpos";
 import { estrategiaPorSlug, otrasEstrategias } from "../casas";
+import { EjemploResultado } from "../EjemploResultado";
 import { EstiloPagina } from "../EstiloPagina";
+import { SiguientePaso } from "../SiguientePaso";
 import { estiloPorSlug, slugDeEstilo } from "../estilos";
 import "../../liga/ranking.css";
 import "../../_ui/grupos.css";
 import "../../_ui/paginas.css";
+import "../../_portada/portada.css";
 import "../estrategias.css";
 
 type Props = { params: Promise<{ estrategia: string }> };
@@ -65,6 +68,7 @@ export default async function PaginaEstrategia({ params }: Props) {
     },
   ];
   return (
+    <div className="bloque-pub">
     <main className="scroll lv-pagina pg-pagina">
       <div className="pg">
         <script type="application/ld+json">{escaparJsonLd(datos)}</script>
@@ -74,8 +78,9 @@ export default async function PaginaEstrategia({ params }: Props) {
         </div>
         <h1>{t(`estr_${e.clave}_h1`)}</h1>
         <p className="pg-lead">{t(`estr_${e.clave}_lead`)}</p>
+        {e.clave === "alpha" && <EjemploResultado clave="alpha" t={t} idioma={idioma} />}
         <CuerpoEstrategia clave={e.clave} t={t} />
-        <Link className="cu-boton" href="/liga">{t("estr_ver_liga", { nombre })}</Link>
+        <SiguientePaso t={t} />
         <p className="cu-cab">{t("estr_lee_tambien")}</p>
         <ul className="cu-grupo">
           {otrasEstrategias(e.slug).map(o => (
@@ -99,5 +104,6 @@ export default async function PaginaEstrategia({ params }: Props) {
         <p className="pg-pie">{t("estr_pie")}</p>
       </div>
     </main>
+    </div>
   );
 }

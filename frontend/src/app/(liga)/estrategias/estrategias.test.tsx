@@ -130,12 +130,13 @@ describe("estilos", () => {
     expect((meta as { ruta?: string }).ruta).toBe(`/estrategias/${slugDeEstilo(clave)}`);
   });
 
-  it.each(ESTILOS.map(e => [e.clave] as const))("%s se pinta con su título, sus reglas, sus pesos y el botón de Crear", async (clave) => {
+  it.each(ESTILOS.map(e => [e.clave] as const))("%s se pinta con su título, sus reglas, sus pesos y el cuadro de ejemplo y el botón de Crear", async (clave) => {
     idioma.valor = "es";
     const estilo = estiloPorSlug(slugDeEstilo(clave))!;
     const html = renderToStaticMarkup(await EstiloPagina({ estilo }));
     expect(html).toContain(`<h1>${catalogos.es[`builder_style_${clave}_titulo`]}</h1>`);
-    expect(html).toContain('href="/crear"');
+    expect(html).toContain('href="/#tu-idea"');
+    expect(html).toContain('class="cuadro-resultado"');
     expect(html).toContain('href="/estrategias/estrategia-');
     expect(html).not.toMatch(/estr_|builder_|app_crear_/);
   });
