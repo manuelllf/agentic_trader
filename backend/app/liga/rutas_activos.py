@@ -23,7 +23,9 @@ from app.liga.activos_catalogo import AJUSTE
 
 # Peticiones de cálculo por IP y minuto; sube o baja aquí.
 TOPE_CALCULOS_POR_MINUTO = 30
+TOPE_LECTURAS_POR_MINUTO = 60
 _limite_calculos = acceso.limite_por_ip(TOPE_CALCULOS_POR_MINUTO, ventana_s=60)
+_limite_lecturas = acceso.limite_por_ip(TOPE_LECTURAS_POR_MINUTO, ventana_s=60)
 
 
 def exigir_activa() -> None:
@@ -55,10 +57,10 @@ def _rechazo(e: ErrorActivos) -> HTTPException:
     return HTTPException(422, detail={"codigo": e.codigo, **e.detalle})
 
 
-@router.get("/catalogo", response_model=CatalogoOut)
+@router.get("/catalogo", response_model=CatalogoOut, dependencies=[Depends(_limite_lecturas)])
 def catalogo() -> CatalogoOut:
     """Lo que se puede elegir: las mayores empresas y el S&P 500, con su primer día con datos."""
-    return activos.lista_de_activos()
+    return activos.lista_en_cache()
 
 
 @router.get("/calculo", response_model=ActivosOut, dependencies=[Depends(_limite_calculos)])
@@ -70,7 +72,7 @@ def calculo(consulta: ConsultaActivos = Depends(_consulta)) -> ActivosOut:
         raise _rechazo(e) from e
 
 
-@router.get("/ejemplo", response_model=EjemploOut)
+@router.get("/ejemplo", response_model=EjemploOut, dependencies=[Depends(_limite_lecturas)])
 def ejemplo(moneda: Moneda = "EUR") -> EjemploOut:
     """El ejemplo fijo con el que la web arranca: con datos reales o `estado: sin_datos`."""
-    return activos.ejemplo(moneda)
+    return activos.ejemplo_en_cache(moneda)

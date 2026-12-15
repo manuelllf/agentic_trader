@@ -18,7 +18,9 @@ from app import precios
 from app.liga import gestion
 from app.liga.nombres_empresas import corto
 from app.liga.procesos.comun import ErrorProceso
-from app.liga.procesos.foto import _foto  # noqa: PLC2701 — reuso deliberado: la misma «última foto»
+from app.liga.procesos.foto import (
+    _foto,  # noqa: PLC2701  (reuso deliberado: la misma «última foto»)
+)
 
 REFERENCIA = precios.REFERENCIA
 DIVISA = "EURUSD=X"

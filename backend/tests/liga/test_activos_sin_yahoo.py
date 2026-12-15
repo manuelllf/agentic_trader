@@ -12,15 +12,19 @@ from pathlib import Path
 import pytest
 
 RAIZ = Path(__file__).resolve().parents[2]
+CON_YFINANCE = 42
 MODULOS_DEL_ENDPOINT = ["app.liga.rutas_activos", "app.liga.activos", "app.liga.activos_catalogo"]
 
 
 def _importa_yfinance(modulos: list[str]) -> bool:
     codigo = ("import importlib, sys\n"
               f"for m in {modulos!r}:\n    importlib.import_module(m)\n"
-              "sys.exit(1 if 'yfinance' in sys.modules else 0)")
-    return subprocess.run([sys.executable, "-c", codigo], cwd=RAIZ, check=False,
-                          capture_output=True).returncode == 1
+              f"sys.exit({CON_YFINANCE} if 'yfinance' in sys.modules else 0)")
+    codigo_salida = subprocess.run([sys.executable, "-c", codigo], cwd=RAIZ, check=False,
+                                   capture_output=True).returncode
+    # Un fallo al importar también sale con código distinto de 0: no cuenta como «importa».
+    assert codigo_salida in (0, CON_YFINANCE), "no se pudieron importar los módulos"
+    return codigo_salida == CON_YFINANCE
 
 
 def test_el_modulo_del_endpoint_no_importa_yfinance() -> None:

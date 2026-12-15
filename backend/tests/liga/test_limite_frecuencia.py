@@ -14,7 +14,7 @@ from app.liga.acceso import LimiteFrecuencia
 @pytest.fixture
 def reloj(monkeypatch):  # noqa: ANN001, ANN201
     ahora = [1000.0]
-    monkeypatch.setattr(acceso.time, "time", lambda: ahora[0])
+    monkeypatch.setattr(acceso.time, "monotonic", lambda: ahora[0])
     return ahora
 
 
@@ -65,3 +65,10 @@ def test_la_dependencia_usa_la_ip_que_anoto_el_proxy_y_cada_una_su_contador(
         una(_peticion("8.8.8.8, 1.1.1.1"))      # lo de la izquierda lo escribe el cliente
     otra(_peticion("1.1.1.1"))                  # contador propio: no comparte con `una`
     una(_peticion(host="10.0.0.9"))             # sin cabecera, la IP de la conexión
+
+
+def test_un_tope_de_claves_evita_que_el_contador_crezca_sin_limite(reloj):  # noqa: ANN001, ANN201
+    lim = acceso.LimiteFrecuencia(tope=1, ventana_s=60, max_claves=3)
+    for ip in ("a", "b", "c", "d", "e"):
+        assert lim.permitido(ip)
+    assert len(lim._golpes) <= 3

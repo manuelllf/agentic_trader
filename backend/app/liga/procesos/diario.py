@@ -15,7 +15,7 @@ from datetime import UTC, date, datetime, timedelta
 from datetime import time as hora_del_dia
 from decimal import Decimal
 
-from sqlalchemy import select, text
+from sqlalchemy import bindparam, select, text
 from sqlalchemy.orm import Session
 
 from app import precios
@@ -333,6 +333,20 @@ def activo(db: Session) -> bool:
     return valor is True
 
 
+def _estado_catalogo(db: Session) -> dict:
+    """Último cierre de SPY y cuántos tickers del catálogo de activos lo tienen: avisa en el panel
+    de una recarga atrasada sin tener que mirar la BD."""
+    ultimo = db.execute(text("select max(dia) from precio_cierre where ticker = :t"),
+                        {"t": SPY}).scalar()
+    if ultimo is None:
+        return {"ultimo_cierre_catalogo": None, "tickers_catalogo_al_dia": 0}
+    pedidos = activos_catalogo.tickers(db)
+    al_dia = db.execute(text(
+        "select count(distinct ticker) from precio_cierre where dia = :d and ticker in :t"
+    ).bindparams(bindparam("t", expanding=True)), {"d": ultimo, "t": pedidos}).scalar()
+    return {"ultimo_cierre_catalogo": ultimo, "tickers_catalogo_al_dia": int(al_dia or 0)}
+
+
 def estado(fabrica: Fabrica = fabrica_sistema) -> dict:
     with sesion(fabrica) as db:
         jornadas = db.execute(text(
@@ -342,7 +356,8 @@ def estado(fabrica: Fabrica = fabrica_sistema) -> dict:
             "select max(dia) from precio_cierre where ticker = :t and dia between :a and :b"),
             {"t": SPY, "a": j.dia_base, "b": j.dia_fin}).scalar() for j in jornadas}
         return para_json({"activo": activo(db), "jornadas_formadas": [
-            {"jornada_id": j.id, "ultimo_cierre": ultimos[j.id]} for j in jornadas]})
+            {"jornada_id": j.id, "ultimo_cierre": ultimos[j.id]} for j in jornadas],
+            **_estado_catalogo(db)})
 
 
 def vista_previa(fabrica: Fabrica = fabrica_sistema) -> dict:

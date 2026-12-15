@@ -165,12 +165,15 @@ class CacheTTL:
 
 _calculos = CacheTTL(_TTL_CALCULOS_S, _MAX_CALCULOS)
 _catalogos = CacheTTL(_TTL_CATALOGO_S, 1)
+# Lo que pide la web al renderizar: sin esto cada petición recorrería `precio_cierre` entera.
+_vistas = CacheTTL(300, 4)
 
 
 def olvidar() -> None:
     """Vacía las cachés (pruebas)."""
     _calculos.vaciar()
     _catalogos.vaciar()
+    _vistas.vaciar()
 
 
 # --- Lectura de cierres -------------------------------------------------------------------------
@@ -248,6 +251,7 @@ class _Calculo:
     referencia: _Tramo
     tasa_compra: _Tasa | None
     tasa_venta: _Tasa | None
+    ultimo_cambio: date | None = None
 
 
 def _tramo(entrada: catalogo.Entrada, e: _Extremos, cierres: list[precios.Cierre]) -> _Tramo:
@@ -265,18 +269,27 @@ def _tasa(db: Session, dia: date) -> _Tasa:
     return _Tasa(dia, cierres[0].cierre)
 
 
+def _tasas(db: Session, del_activo: _Extremos) -> tuple[_Tasa, _Tasa, date]:
+    """El cambio EUR/USD del mismo día de bolsa en que se compra y se vende el activo: con un
+    festivo de EE. UU. y el cambio abierto, el del día pedido no cuadraría con el cierre usado."""
+    fx = _extremos_de(_extremos(db, [DIVISA], del_activo.dia_compra, del_activo.dia_venta), DIVISA)
+    return _tasa(db, fx.dia_compra), _tasa(db, fx.dia_venta), fx.ultimo_dato
+
+
 def _calcular(db: Session, entrada: catalogo.Entrada, compra: date, venta: date,
               moneda: Moneda) -> _Calculo:
     nombres = {entrada.ticker: entrada, REFERENCIA: catalogo.ENTRADA_REFERENCIA}
     pedidos = [*nombres, *([DIVISA] if moneda == "EUR" else [])]
     extremos = _extremos(db, pedidos, compra, venta)
     de = {t: _extremos_de(extremos, t) for t in pedidos}
+    if de[entrada.ticker].dia_compra >= de[entrada.ticker].dia_venta:
+        # Dos fechas sin bolsa entre medias (un fin de semana) resuelven al mismo cierre.
+        raise ErrorActivos("compra_no_anterior_a_venta")
     inicio = min(de[t].dia_compra for t in nombres)
     fin = max(de[t].dia_venta for t in nombres)
     cierres = precios.series(db, list(nombres), inicio, fin)
     tramos = {t: _tramo(nombres[t], de[t], cierres.get(t, [])) for t in nombres}
-    tasas = ((_tasa(db, de[DIVISA].dia_compra), _tasa(db, de[DIVISA].dia_venta))
-             if moneda == "EUR" else (None, None))
+    tasas = _tasas(db, de[entrada.ticker]) if moneda == "EUR" else (None, None, None)
     return _Calculo(moneda, compra, venta, tramos[entrada.ticker], tramos[REFERENCIA], *tasas)
 
 
@@ -317,6 +330,8 @@ def _cambio_out(c: _Calculo) -> CambioDivisaOut | None:
 def _resultado(c: _Calculo, importe: float) -> ActivosOut:
     activo, referencia = _tramo_out(c, c.activo, importe), _tramo_out(c, c.referencia, importe)
     ultimos = [c.activo.extremos.ultimo_dato, c.referencia.extremos.ultimo_dato]
+    if c.moneda == "EUR":
+        ultimos.append(c.ultimo_cambio)
     return ActivosOut(
         moneda=c.moneda, importe=importe, activo=activo, referencia=referencia,
         diferencia=round(activo.rentabilidad - referencia.rentabilidad, 6),
@@ -410,3 +425,19 @@ def ejemplo(moneda: Moneda = "EUR", fabrica=fabrica_sistema) -> EjemploOut:  # n
         return EjemploOut(estado="ok", resultado=calcular(consulta, fabrica))
     except ErrorActivos:
         return EjemploOut(estado="sin_datos")
+
+
+def lista_en_cache() -> CatalogoOut:
+    hit = _vistas.obtener("lista")
+    if hit is None:
+        hit = lista_de_activos()
+        _vistas.guardar("lista", hit)
+    return hit  # type: ignore[return-value]
+
+
+def ejemplo_en_cache(moneda: Moneda = "EUR") -> EjemploOut:
+    hit = _vistas.obtener(("ejemplo", moneda))
+    if hit is None:
+        hit = ejemplo(moneda)
+        _vistas.guardar(("ejemplo", moneda), hit)
+    return hit  # type: ignore[return-value]

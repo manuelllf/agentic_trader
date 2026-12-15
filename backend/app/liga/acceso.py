@@ -73,20 +73,23 @@ class LimiteFrecuencia:
     """Como mucho `tope` llamadas por `ventana_s` segundos y clave (aquí, el usuario). En
     memoria: vale mientras la liga sea un solo proceso (plan §11)."""
 
-    def __init__(self, tope: int, ventana_s: int) -> None:
-        self.tope, self.ventana_s = tope, ventana_s
+    def __init__(self, tope: int, ventana_s: int, max_claves: int = 10_000) -> None:
+        self.tope, self.ventana_s, self.max_claves = tope, ventana_s, max_claves
         self._golpes: dict[str, list[float]] = {}
         self._barrido = 0.0
         self._lock = threading.Lock()
 
     def permitido(self, clave: str) -> bool:
-        ahora = time.time()
+        ahora = time.monotonic()    # el reloj de pared salta con NTP; este no
         with self._lock:
             corte = ahora - self.ventana_s
             if ahora - self._barrido >= self.ventana_s:
                 # Sin esto cada IP o uid que pasó una vez se quedaría en el dict para siempre.
                 self._golpes = {k: v for k, v in self._golpes.items() if v and v[-1] > corte}
                 self._barrido = ahora
+            if len(self._golpes) >= self.max_claves and clave not in self._golpes:
+                # Tope duro contra miles de claves distintas dentro de una misma ventana.
+                self._golpes.pop(next(iter(self._golpes)))
             vivos = [t for t in self._golpes.get(clave, []) if t > corte]
             if len(vivos) >= self.tope:
                 self._golpes[clave] = vivos

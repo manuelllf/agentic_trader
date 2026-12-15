@@ -141,11 +141,21 @@ def test_un_dia_sin_bolsa_usa_el_ultimo_cierre_anterior(activos_datos) -> None:
 
 def test_el_ultimo_dato_es_el_mas_antiguo_de_lo_usado(activos_datos) -> None:
     activos_datos.todo()
-    activos_datos.cierres("SPY", [Cierre(date(2026, 1, 8), 530.0)])
+    activos_datos.cierres("SPY", [Cierre(date(2026, 1, 9), 530.0)])
     activos_datos.cierres("AAA", [Cierre(date(2026, 1, 8), 60.0)])
     activos_datos.cierres("EURUSD=X", [Cierre(date(2026, 1, 6), 1.2)])
-    r = activos.calcular(_consulta(moneda="EUR", venta=date(2026, 1, 8)))
-    assert r.activo.ultimo_dato == date(2026, 1, 8) and r.ultimo_dato == date(2026, 1, 8)
+    # En dólares manda el del activo; con euros también cuenta el del cambio.
+    assert activos.calcular(_consulta(moneda="USD", venta=date(2026, 1, 9))).ultimo_dato \
+        == date(2026, 1, 8)
+    assert activos.calcular(_consulta(moneda="EUR", venta=date(2026, 1, 8))).ultimo_dato \
+        == date(2026, 1, 7)
+
+
+def test_un_fin_de_semana_entero_no_es_un_tramo(activos_datos) -> None:
+    activos_datos.todo()
+    with pytest.raises(ErrorActivos) as e:
+        activos.calcular(_consulta(compra=date(2026, 1, 3), venta=date(2026, 1, 4)))
+    assert e.value.codigo == "compra_no_anterior_a_venta"
 
 
 def test_el_primer_dia_de_cada_activo_y_el_aviso_si_se_pide_antes(activos_datos) -> None:

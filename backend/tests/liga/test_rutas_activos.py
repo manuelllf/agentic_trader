@@ -129,12 +129,14 @@ def test_las_peticiones_invalidas_tambien_cuentan_para_el_limite(
     assert cliente.get(f"{BASE}/calculo", params=CALCULO, headers=ip).status_code == 429
 
 
-def test_el_catalogo_y_el_ejemplo_no_gastan_limite(cliente, activos_datos, ip) -> None:  # noqa: ANN001
+def test_el_catalogo_y_el_ejemplo_tienen_su_propio_limite(cliente, activos_datos, ip) -> None:  # noqa: ANN001
     activos_datos.todo()
-    for _ in range(rutas_activos.TOPE_CALCULOS_POR_MINUTO + 5):
+    for _ in range(rutas_activos.TOPE_LECTURAS_POR_MINUTO // 2):
         assert cliente.get(f"{BASE}/catalogo", headers=ip).status_code == 200
         assert cliente.get(f"{BASE}/ejemplo", headers=ip).status_code == 200
+    # Cada ruta cuenta aparte y no gasta el límite del cálculo.
     assert cliente.get(f"{BASE}/calculo", params=CALCULO, headers=ip).status_code == 200
+    assert cliente.get(f"{BASE}/catalogo", headers=ip).status_code == 429
 
 
 def test_el_catalogo(cliente, activos_datos, ip) -> None:  # noqa: ANN001
