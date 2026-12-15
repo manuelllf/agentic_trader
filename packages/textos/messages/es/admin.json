@@ -233,6 +233,8 @@
   "admin_jornadas_crear": "Crear temporadas",
   "admin_jornadas_automatico": "Automático",
   "admin_jornadas_pruebas": "Las pruebas te llegan solo a ti",
+  "admin_jornadas_catalogo": "Catálogo de activos: último cierre",
+  "admin_jornadas_catalogo_al_dia": "{n, plural, one {# ticker al día} other {# tickers al día}}",
   "admin_cost_cap_summary": "de {cap} de tope · {pct}",
   "admin_cost_purpose": "Por finalidad",
   "admin_cost_purpose_column": "Finalidad",

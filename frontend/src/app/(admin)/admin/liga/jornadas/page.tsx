@@ -25,6 +25,8 @@ type Temporada = { id: number; nombre: string; cuenta: boolean; estado: string; 
 type Estado = {
   diario_activo: boolean; temporadas: Temporada[]; ultimo_intento: Record<string, Intento>;
 };
+// Catálogo de la calculadora de activos (`diario/estado`): campos aditivos, opcionales por si el backend es antiguo.
+type CatalogoEstado = { ultimo_cierre_catalogo?: string | null; tickers_catalogo_al_dia?: number };
 type Accion = { proceso: string; titulo: string; cuerpo: Record<string, unknown> };
 
 const error = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
@@ -43,6 +45,7 @@ export default function JornadasAdmin() {
   };
   const errorText = useCallback((e: unknown) => error(e, t("admin_generic_error")), [t]);
   const [estado, setEstado] = useState<Estado | null>(null);
+  const [catalogo, setCatalogo] = useState<CatalogoEstado | null>(null);
   const [fallo, setFallo] = useState("");
   const [accion, setAccion] = useState<Accion | null>(null);
   const [previa, setPrevia] = useState<unknown>(null);
@@ -59,6 +62,8 @@ export default function JornadasAdmin() {
 
   const cargar = useCallback(() => {
     get<Estado>("/liga/admin/procesos/estado").then(setEstado).catch((e) => setFallo(errorText(e)));
+    // Dato secundario: si falla, el panel sigue sin esa fila.
+    get<CatalogoEstado>("/liga/admin/procesos/diario/estado").then(setCatalogo).catch(() => setCatalogo(null));
   }, [errorText]);
   useEffect(cargar, [cargar]);
 
@@ -175,6 +180,11 @@ export default function JornadasAdmin() {
           <Grupo cabecera={t("admin_liga_daily_close")} pie={resumenMensaje || t("admin_jornadas_pruebas")}>
             <CeldaInterruptor titulo={t("admin_jornadas_automatico")} subtitulo={t("admin_liga_daily_note")} activo={estado.diario_activo}
               onCambio={() => void interruptor()} deshabilitado={ocupado} />
+            {catalogo?.ultimo_cierre_catalogo && (
+              <Celda titulo={t("admin_jornadas_catalogo")}
+                subtitulo={t("admin_jornadas_catalogo_al_dia", { n: catalogo.tickers_catalogo_al_dia ?? 0 })}
+                valor={fechaCorta(catalogo.ultimo_cierre_catalogo, locale)} />
+            )}
             <Celda titulo={t("admin_liga_run_now")} tono="accion" deshabilitada={ocupado}
               onClick={() => void abrir({ proceso: "diario", titulo: t("admin_liga_process_title_daily"), cuerpo: {} })} />
             <Celda titulo={t("admin_liga_resumen_probar_mensual")} tono="accion" deshabilitada={resumenOcupado} onClick={() => void probarResumen()} />

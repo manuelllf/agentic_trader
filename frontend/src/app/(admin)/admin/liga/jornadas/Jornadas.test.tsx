@@ -35,6 +35,14 @@ async function abrir(datos: Record<string, unknown>, paso: string) {
   await act(async () => { celda(paso)!.click(); });
 }
 describe("Jornadas", () => {
+  it("enseña el último cierre del catálogo de activos y cuántos tickers están al día, y nada si falta el dato", async () => {
+    await pintar({ ultimo_cierre_catalogo: "2026-12-14", tickers_catalogo_al_dia: 101 });
+    expect(vista.textContent).toContain("Catálogo de activos: último cierre");
+    expect(vista.textContent).toContain("101 tickers al día");
+    act(() => raiz.unmount()); vista.remove();
+    await pintar({ ultimo_cierre_catalogo: null });
+    expect(vista.textContent).not.toContain("Catálogo de activos");
+  });
   it("muestra el progreso bursátil y no ofrece descargar copia", async () => {
     await pintar(); expect(vista.textContent).toContain("Jornada 2 de 12"); expect(vista.textContent).toContain("Día 4 de 22");
     expect(vista.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("18");

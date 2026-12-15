@@ -233,6 +233,8 @@
   "admin_jornadas_crear": "Create seasons",
   "admin_jornadas_automatico": "Automatic",
   "admin_jornadas_pruebas": "Tests are sent only to you",
+  "admin_jornadas_catalogo": "Assets catalog: last close",
+  "admin_jornadas_catalogo_al_dia": "{n, plural, one {# ticker up to date} other {# tickers up to date}}",
   "admin_cost_cap_summary": "of {cap} cap · {pct}",
   "admin_cost_purpose": "By purpose",
   "admin_cost_purpose_column": "Purpose",
