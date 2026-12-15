@@ -5,20 +5,21 @@ import { describe, expect, it, vi } from "vitest";
 import es from "@vennett/textos/messages/es/criptico.json";
 import Token from "./Token";
 
-describe("Token: el cambio de idioma conserva el token", () => {
-  it("en confirmar, el enlace en inglés lleva el token del correo", () => {
+describe("Token: confirmar y baja", () => {
+  it("pinta solo el estado y el enlace de vuelta, sin cabecera ni pie propios", () => {
     const html = renderToString(<Token idioma="es" textos={es} token="abc123" accion="confirmar" />);
-    expect(html).toContain('href="/en/criptico/confirmar?token=abc123"');
-    expect(html).toContain('href="/criptico/confirmar?token=abc123"');
+    expect(html).toContain('<main class="cr-estado" lang="es">');
+    expect(html).toContain('href="/criptico"');
+    expect(html).not.toMatch(/<header|<footer/);
   });
 
-  it("en baja, la misma acción en el otro idioma", () => {
+  it("en inglés vuelve al críptico inglés", () => {
     const html = renderToString(<Token idioma="en" textos={es} token="xyz" accion="baja" />);
-    expect(html).toContain('href="/criptico/baja?token=xyz"');
+    expect(html).toContain('href="/en/criptico"');
   });
 
-  it("sin token, los enlaces van a la acción sin consulta", () => {
+  it("sin token dice que el enlace no es válido", () => {
     const html = renderToString(<Token idioma="es" textos={es} token="" accion="baja" />);
-    expect(html).toContain('href="/en/criptico/baja"');
+    expect(html).toContain(es.cr_token_invalido);
   });
 });

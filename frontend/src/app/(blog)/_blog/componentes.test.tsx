@@ -1,12 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { Cuerpo, consultaToken } from "./componentes";
-
-it("el token va en la consulta, codificado; sin token no hay consulta", () => {
-  expect(consultaToken("ab c")).toBe("?token=ab%20c");
-  expect(consultaToken(undefined)).toBe("");
-  expect(consultaToken(["a", "b"])).toBe("");
-});
+import { Cuerpo } from "./componentes";
 
 const html = (cuerpo: string) => renderToStaticMarkup(<Cuerpo cuerpo={cuerpo} />);
 

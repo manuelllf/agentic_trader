@@ -13,15 +13,12 @@
 .criptico-publico .cr-app { max-width: 640px; margin: auto; }
 .criptico-publico .cr-scroll { padding: max(14px, env(safe-area-inset-top)) 16px 28px; display: flex; flex-direction: column; gap: 18px; }
 .criptico-publico .cr-terminado .cr-scroll { padding-bottom: 28px; }
-.criptico-publico .cr-cab, .criptico-publico .cr-cab nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
-.criptico-publico .sello { text-decoration: none; }
-/* Cabecera sin cápsulas: transparente al inicio; el material aparece cuando el contenido pasa por debajo. */
-.criptico-publico .cr-cab { position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: 8px 16px; min-height: 52px; background: transparent; transition: background-color .25s cubic-bezier(.32, .72, 0, 1); }
-html[data-superado] .criptico-publico .cr-cab { background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+.lg.criptico-publico { display: flex; flex-direction: column; }
+.criptico-publico .cr-contenido { flex: 1; }
+/* Archivo y «cómo se lee»: una fila de iconos a la derecha, bajo la cabecera de todo el sitio. */
+.criptico-publico .cr-cab, .criptico-publico .cr-cab nav { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 44px; }
 .criptico-publico .cr-cab a, .criptico-publico .cr-cab button { transition: transform .15s cubic-bezier(.32, .72, 0, 1), background-color .25s cubic-bezier(.32, .72, 0, 1); }
 .criptico-publico .cr-cab a:active, .criptico-publico .cr-cab button:active { transform: scale(.97); }
-@media (prefers-reduced-transparency: reduce) { html[data-superado] .criptico-publico .cr-cab { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html[data-superado] .criptico-publico .cr-cab { background: var(--bg); } }
 .criptico-publico .cr-icono { position: relative; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface); color: var(--accent); text-decoration: none; font-size: 15px; font-weight: 700; }
 .criptico-publico .cr-icono::after { content: ""; position: absolute; inset: -4px; }
 .criptico-publico .cr-cuerpo, .criptico-publico .cr-principal, .criptico-publico .cr-lateral, .criptico-publico .cr-contexto { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
@@ -96,11 +93,7 @@ html[data-superado] .criptico-publico .cr-cab { background: color-mix(in srgb, v
 .criptico-publico .cr-leyenda { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .criptico-publico .cr-leyenda li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: baseline; }
 .criptico-publico .cr-dato { white-space: pre-wrap; padding: 2px 0 2px 12px; border-left: 2px solid var(--line2); font-family: var(--font-data), monospace; font-size: 14px; line-height: 1.6; color: var(--ink); }
-.criptico-publico .cr-nota, .criptico-publico .cr-aviso { font-size: 13px; color: var(--muted); }
-/* Pie como el de la portada: centrado, 13 muted, una línea encima y los enlaces en petróleo. */
-.criptico-publico .cr-aviso { padding: 20px 0 8px; border-top: 1px solid var(--line); text-align: center; line-height: 18px; }
-.criptico-publico .cr-aviso p + p { margin-top: 6px; }
-.criptico-publico .cr-aviso a { display: inline-block; padding: 10px 3px; color: var(--accent); text-decoration: none; }
+.criptico-publico .cr-nota { font-size: 13px; color: var(--muted); }
 .criptico-publico .cr-gancho { border-top: 1px solid var(--line); padding-top: 18px; gap: 12px; }
 .criptico-publico .cr-gancho h2 { font-family: var(--font-display), sans-serif; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -.01em; }
 .criptico-publico .cr-gancho p { font-size: 15px; }
@@ -178,13 +171,13 @@ html[data-superado] .criptico-publico .cr-cab { background: color-mix(in srgb, v
 .criptico-publico .cr-solucion > summary small { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--muted); }
 .criptico-publico .cr-solucion-cuerpo { display: flex; flex-direction: column; gap: 18px; padding: 6px 0 4px; }
 .criptico-publico .cr-respuesta { margin: 0; font-family: var(--font-data), monospace; font-size: 22px; font-weight: 700; letter-spacing: .08em; color: var(--ink); }
-.lg.criptico-publico .sello { border: 0; background: none; padding: 0; box-shadow: none; }
 .criptico-publico .cr-pedir { margin-left: auto; color: var(--accent); font-size: 15px; font-weight: 700; }
 .criptico-publico .cr-ayudas button[aria-pressed="true"] .cr-pedir { color: var(--muted); font-weight: 400; }
 .criptico-publico .cr-pie-acciones { display: flex; gap: 8px; padding: 0 3px; }
 .criptico-publico .cr-pie-acciones .wide { flex: 1; }
 .criptico-publico .cr-ocultar { width: 56px; min-height: 46px; border: 0; border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 22px; line-height: 1; }
 .criptico-publico .cr-con-teclado .cr-scroll { padding-bottom: calc(255px + env(safe-area-inset-bottom)); }
+.lg.criptico-publico:has(.cr-con-teclado) .pp { padding-bottom: calc(255px + env(safe-area-inset-bottom)); }
 .criptico-publico .cr-bienvenida { background: rgba(0, 0, 0, .6); }
 .criptico-publico .cr-hoja { background: var(--bg); border-top: 1px solid var(--line); }
 .criptico-publico .cr-grabber { background: var(--line2); }
@@ -221,7 +214,7 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
 .criptico-publico .cr-hoja h2, .criptico-publico .cr-gancho h2 { font-size: 22px; line-height: 28px; }
 .criptico-publico .cr-bloque h2 { font-size: 17px; line-height: 22px; font-weight: 600; }
 .criptico-publico .cr-dia span, .criptico-publico .cr-cab-dia { font-size: 12px; line-height: 16px; }
-.criptico-publico .cr-aviso, .criptico-publico .cr-nivel { font-size: 13px; line-height: 18px; }
+.criptico-publico .cr-nivel { font-size: 13px; line-height: 18px; }
 .criptico-publico .cr-proximo, .criptico-publico .cr-cuenta { font-size: 15px; line-height: 20px; }
 .criptico-publico .cr-cuenta { font-weight: 600; }
 .criptico-publico .cr-meta, .criptico-publico .cr-enlace, .criptico-publico .cr-pedir, .criptico-publico .cr-icono { font-size: 15px; line-height: 20px; }

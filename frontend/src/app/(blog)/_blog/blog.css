@@ -6,25 +6,13 @@
   --bg: #F2F2F7; --surface: #FFFFFF; --surface2: #E9E9EF; --raised: #FFFFFF;
   --line: #D8D8DC; --line2: #C7C7CC; --ink2: #3C3C43; --muted: #6E6E73;
 }
-.blog-publico{background:var(--bg);color:var(--ink);min-height:100vh;font-family:var(--font-sistema);font-size:17px;line-height:1.5;padding:0 16px;overflow-wrap:anywhere}
+.blog-publico{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);min-height:100vh;font-family:var(--font-sistema);font-size:17px;line-height:1.5;overflow-wrap:anywhere}
+.blog-publico .blog-contenido{flex:1;padding:0 16px}
 .blog-publico *{box-sizing:border-box;min-width:0}
 .blog-publico main{max-width:680px;margin:0 auto;padding-bottom:40px}
 .blog-publico a{color:inherit;text-underline-offset:3px}
 .blog-publico a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .blog-publico h1,.blog-publico h2{margin:0}
-
-/* Cabecera sin cápsulas: transparente al inicio; el material aparece cuando el contenido pasa por debajo (DESIGN §6). */
-.blog-publico .blog-header{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;margin:0 -16px;padding:8px 16px;background:transparent;transition:background-color .25s cubic-bezier(.32,.72,0,1)}
-html[data-superado] .blog-publico .blog-header{background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6)}
-.blog-publico .blog-header>.wordmark{display:flex;align-items:center}
-.blog-publico .blog-header a{transition:transform .15s cubic-bezier(.32,.72,0,1),background-color .25s cubic-bezier(.32,.72,0,1)}
-.blog-publico .blog-header a:active{transform:scale(.97)}
-.blog-publico .blog-header .wordmark::before{display:none}
-.blog-publico .blog-header .wordmark svg{height:18px;width:auto;display:block}
-.blog-publico .blog-titulo-contraido{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;font-weight:600;opacity:0;transition:opacity .25s cubic-bezier(.32,.72,0,1);display:flex;align-items:center;pointer-events:none}
-.blog-publico .blog-header[data-contraida="true"] .blog-titulo-contraido{opacity:1}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ html[data-superado] .blog-publico .blog-header{background:var(--bg)} }
-@media (prefers-reduced-transparency: reduce){ html[data-superado] .blog-publico .blog-header{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none} }
 
 .blog-publico .blog-atras{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:17px;color:var(--accent);text-decoration:none}
 .blog-publico .blog-atras span{font-size:24px;line-height:1;font-weight:600}
@@ -97,11 +85,6 @@ html[data-superado] .blog-publico .blog-header{background:color-mix(in srgb,var(
 .blog-publico .blog-vecinos a::after{content:"";position:absolute;right:16px;top:50%;width:8px;height:8px;border-top:2px solid var(--line2);border-right:2px solid var(--line2);transform:translateY(-50%) rotate(45deg)}
 .blog-publico .blog-vecino-titulo{font-size:17px;line-height:22px;font-weight:600}
 
-.blog-publico .blog-pie{margin-top:40px;padding:0 0 32px;text-align:center;font-size:13px;line-height:18px;color:var(--muted)}
-.blog-publico .blog-pie nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 16px}
-.blog-publico .blog-pie a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);text-decoration:none}
-.blog-publico .blog-pie p{margin:4px 0 0}
-
 /* Escala tipográfica base de interfaz (la lectura larga de .blog-markdown mantiene su interlineado holgado). */
 .blog-publico { line-height: 22px; }
 .blog-publico .blog-boton { font-size: 17px; line-height: 22px; }
@@ -117,8 +100,7 @@ html:has(.blog-publico)[data-desplazando]::-webkit-scrollbar-thumb { background:
 .blog-publico * { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transparent; }
 
 @media (min-width: 768px){
-  .blog-publico{padding:0 24px}
-  .blog-publico .blog-header{margin:0 -24px;padding:6px 24px}
+  .blog-publico .blog-contenido{padding:0 24px}
   .blog-publico .blog-articulo h1{font-size:34px;line-height:40px}
   .blog-publico .blog-markdown{font-size:18px;line-height:29px}
 }

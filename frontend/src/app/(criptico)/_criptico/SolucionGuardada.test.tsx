@@ -58,12 +58,11 @@ describe("Solución guardada de un día pasado", () => {
       expect(nodo.textContent).toContain("Contrato que cubre un riesgo.");
     });
 
-    it("el pie del juego y el archivo de la cabecera son enlaces", async () => {
+    it("el archivo es un enlace y el juego no pinta cabecera ni pie propios", async () => {
       await act(async () => { root.render(<Juego acertijo={a} textos={es} ultimoNumero={16} />); });
       expect(nodo.querySelector('a.cr-icono')?.getAttribute("href")).toBe("/criptico/archivo");
       expect(nodo.querySelector('a.cr-icono')?.hasAttribute("aria-current")).toBe(false);
-      expect([...nodo.querySelectorAll("footer a")].filter(x => !x.closest(".selector-idioma")).map(x => x.getAttribute("href")))
-        .toEqual(["/quienes-somos", "/politica-editorial", "/legal/aviso", "/legal/privacidad", "/legal/cookies"]);
+      expect(nodo.querySelector("header, footer, .sello")).toBeNull();
     });
   });
 });

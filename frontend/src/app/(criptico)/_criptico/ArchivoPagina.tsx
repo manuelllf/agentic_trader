@@ -10,7 +10,6 @@ import type { Idioma, Textos } from "@/lib/criptico/tipos";
 import { useMontado } from "@/lib/montado";
 import Cabecera from "./Cabecera";
 import HojaBienvenida from "./HojaBienvenida";
-import Pie from "./Pie";
 import Suscripcion from "./Suscripcion";
 import { ruta, traductor } from "./textos";
 
@@ -154,7 +153,6 @@ export default function ArchivoPagina({ idioma, textos, indice }: { idioma: Idio
         </div>
         <aside className="cr-lateral"><Suscripcion idioma={idioma} t={t} /></aside>
       </div>
-      <Pie idioma={idioma} t={t} enlaces={{ es: `${ruta("es")}/archivo`, en: `${ruta("en")}/archivo` }} />
     </div>
     {ayuda && <HojaBienvenida t={t} cerrar={() => setAyuda(false)} empezar={empezar} />}
   </main>;

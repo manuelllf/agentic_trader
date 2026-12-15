@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { createTranslator } from "next-intl";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Marca } from "@/app/(liga)/_ui/Marca";
 import { loadMessages } from "@/i18n/messages";
 import type { Locale } from "@/i18n/locale";
 import { listarPublicados, leerPublicado, datosArticulo, escaparJsonLd, type Articulo } from "@/lib/blog/publico";
@@ -10,8 +9,7 @@ import type { ReactNode } from "react";
 import FirmaAutor, { enlacesFirma } from "@/components/FirmaAutor";
 import { AUTOR_PUBLICO, URL_PUBLICA } from "@/lib/sitio";
 import Boletin from "./Boletin";
-import { CabeceraDeLista } from "./CabeceraDeLista";
-import { Cabecera, Cuerpo, Destacado, Fecha, Fila, Pie, rutaBlog, type Textos } from "./componentes";
+import { Cuerpo, Destacado, Fecha, Fila, VolverALista, rutaBlog, type Textos } from "./componentes";
 
 type Traductor = (clave: string, valores?: Record<string, string | number>) => string;
 
@@ -22,7 +20,7 @@ async function traductor(idioma: Locale): Promise<Traductor> {
 
 async function textosBlog(idioma: Locale): Promise<Textos> {
   const t = await traductor(idioma);
-  const claves = ["title", "seo", "intro", "empty", "error", "terms", "privacy", "legal", "disclaimer", "previous", "next", "switch", "article_disclaimer", "language_label"];
+  const claves = ["title", "seo", "intro", "empty", "error", "previous", "next"];
   return { ...Object.fromEntries(claves.map(key => [key, t(`blog_${key}`)])), minutes: t("blog_minutes", { count: "{count}" }) };
 }
 
@@ -86,23 +84,20 @@ export async function Listado({ idioma }: { idioma: Locale }) {
   try { articulos = await listarPublicados(idioma); } catch { articulos = null; }
   const [destacado, ...resto] = articulos ?? [];
   return <main lang={idioma}>
-    <CabeceraDeLista titulo={textos.title}
-      izquierda={<Link href="/" className="wordmark"><Marca /></Link>} />
+    <h1 className="blog-titulo-grande">{textos.title}</h1>
     <Formulario idioma={idioma} titulo="blog_newsletter_title" />
     {articulos === null ? <p role="alert">{textos.error}</p> : articulos.length === 0 ? <p>{textos.empty}</p> : <>
       {destacado && <Destacado articulo={destacado} idioma={idioma} textos={textos} />}
       {resto.length > 0 && <ul className="blog-lista">{resto.map(articulo => <Fila key={articulo.slug} articulo={articulo} idioma={idioma} textos={textos} />)}</ul>}
     </>}
-    <Pie textos={textos} idioma={idioma} enlaces={{ es: rutaBlog("es"), en: rutaBlog("en") }} /></main>;
+  </main>;
 }
 
 export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }) {
   const textos = await textosBlog(idioma);
-  const hrefEs = rutaBlog("es", slug);
-  const hrefEn = rutaBlog("en", slug);
   let articulo;
   try { articulo = await leerPublicado(slug, idioma); }
-  catch { return <main lang={idioma}><Cabecera idioma={idioma} textos={textos} atras /><p role="alert">{textos.error}</p><Pie textos={textos} idioma={idioma} enlaces={{ es: hrefEs, en: hrefEn }} articulo /></main>; }
+  catch { return <main lang={idioma}><VolverALista idioma={idioma} textos={textos} /><p role="alert">{textos.error}</p></main>; }
   if (!articulo) notFound();
   let articulos;
   try { articulos = await listarPublicados(idioma); } catch { articulos = null; }
@@ -121,7 +116,7 @@ export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }
       ],
     },
   ];
-  return <main lang={idioma}><Cabecera idioma={idioma} textos={textos} atras />
+  return <main lang={idioma}><VolverALista idioma={idioma} textos={textos} />
     <article className="blog-articulo">
       <h1>{articulo.titulo}</h1><Fecha articulo={articulo} idioma={idioma} textos={textos} />
       <p className="blog-entradilla">{articulo.resumen}</p><Cuerpo cuerpo={articulo.cuerpo} />
@@ -133,5 +128,5 @@ export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }
         {siguiente && <Link href={rutaBlog(idioma, siguiente.slug)}><span className="blog-etiqueta">{textos.next}</span><span className="blog-vecino-titulo">{siguiente.titulo}</span></Link>}
       </nav>
       <script type="application/ld+json">{escaparJsonLd(datos)}</script>
-    </article><Pie textos={textos} idioma={idioma} enlaces={{ es: hrefEs, en: hrefEn }} articulo /></main>;
+    </article></main>;
 }

@@ -5,11 +5,10 @@ import * as api from "@/lib/criptico/api";
 import { ApiError } from "@/lib/api";
 import { fechaMadrid } from "@/lib/criptico/reloj";
 import type { Entrega, Idioma, Textos } from "@/lib/criptico/tipos";
-import { Marca } from "../../(liga)/_ui/Marca";
 import Juego from "./Juego";
 import Suscripcion from "./Suscripcion";
 import { Esqueleto } from "./Esqueleto";
-import { ruta, traductor } from "./textos";
+import { traductor } from "./textos";
 
 // El servidor ya trae el acertijo: no hace falta pedirlo otra vez al navegador.
 export type Inicial = { entrega: Entrega; ultimo?: number };
@@ -47,7 +46,6 @@ export default function Pagina({ idioma, textos, numero, inicial }: {
   }, [idioma, numero, intento, dia]);
   if (estado === "listo" && entrega) return <Juego key={`${entrega.acertijo.id}:${dia}`} acertijo={entrega.acertijo} detalle={entrega.detalle} textos={textos} ultimoNumero={ultimo} />;
   return <main className="cr-estado" lang={idioma}>
-    <a className="sello" href={ruta(idioma)}><Marca className="marca" /><i aria-hidden="true" /><b>{t("cr_nombre")}</b></a>
     <h1>{t("cr_titulo")}</h1>{estado === "cargando" ? <Esqueleto variante="juego" etiqueta={t("cr_cargando")} /> : <p role="status">{t(`cr_${estado}`)}</p>}
     {estado === "error" && <button type="button" className="btn pri" onClick={() => setIntento(n => n + 1)}>{t("cr_reintentar")}</button>}
     {estado === "vacio" && <>
