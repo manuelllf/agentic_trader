@@ -548,5 +548,10 @@
   "motor_val_empresa_repetida": "En «{regla}» hay una empresa repetida.",
   "liga_catalogo_parametro_empresas": "las empresas",
   "api_error_elige_estrategia_apuntada": "Elige una estrategia tuya apuntada a la liga",
-  "api_error_ya_compites_en_esta_liga": "Ya compites con una estrategia en esta liga"
+  "api_error_ya_compites_en_esta_liga": "Ya compites con una estrategia en esta liga",
+  "api_error_no_tienes_permiso_con_esta_sesion": "No tienes permiso para acceder a este recurso con esta sesión.",
+  "api_error_ruta_solo_de_asistente_conectado": "Esta ruta solo puede usarla un asistente conectado.",
+  "api_error_asistente_sin_permiso_de_borradores": "No has dado permiso a este asistente para crear borradores. Puedes cambiarlo en Tu cuenta.",
+  "api_error_limite_borradores_por_hora_asistentes": "Has alcanzado el límite de 5 borradores por hora desde asistentes. Espera un poco.",
+  "api_error_db_como_mucho_20_asistentes_por_cuenta": "Como mucho 20 asistentes configurados por cuenta"
 }

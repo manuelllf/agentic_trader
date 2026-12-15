@@ -32,6 +32,7 @@ from app.liga import (
     rutas_estrategias,
     rutas_ia,
     rutas_ligas,
+    rutas_mcp_permisos,
     rutas_novedades,
     rutas_publicas,
     seguimiento,
@@ -53,6 +54,7 @@ router.include_router(dispositivos.router)
 router.include_router(widget.router)
 router.include_router(preview_seleccion.router)
 router.include_router(rutas_ligas.router)
+router.include_router(rutas_mcp_permisos.router)
 router.include_router(rutas_novedades.router)
 router.include_router(rutas_ia.router)
 router.include_router(borradores.router)

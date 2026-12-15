@@ -109,6 +109,155 @@ def test_quien_no_es_admin_no_entra_a_las_salas(monkeypatch) -> None:  # noqa: A
     assert auth_salas.auth_optional(f"Bearer {_token()}") is False
 
 
+def test_token_de_cliente_oauth_solo_puede_leer_liga_mcp(monkeypatch) -> None:  # noqa: ANN001
+    from fastapi import Depends, FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.agente import api as agente_api
+
+    monkeypatch.setattr(auth, "comprobar_admin", lambda ident: ident)
+    monkeypatch.setattr(auth_salas, "comprobar_admin", lambda ident: ident)
+
+    app = FastAPI()
+
+    @app.get("/liga/yo")
+    def yo(ident: auth.Identidad = Depends(auth.require_usuario)) -> dict:
+        return {"uid": ident.uid}
+
+    @app.post("/liga/estrategias")
+    def crear(ident: auth.Identidad = Depends(auth.require_usuario)) -> dict:
+        return {"uid": ident.uid}
+
+    @app.delete("/liga/yo")
+    def borrar(ident: auth.Identidad = Depends(auth.require_usuario)) -> dict:
+        return {"uid": ident.uid}
+
+    @app.get("/liga/admin/panel")
+    def admin_panel(ident: auth.Identidad = Depends(auth.require_admin)) -> dict:
+        return {"uid": ident.uid}
+
+    @app.get("/liga/publico/clasificacion")
+    def publica(ident: auth.Identidad | None = Depends(auth.identidad_opcional)) -> dict:
+        return {"uid": ident.uid if ident else None}
+
+    @app.get("/liga/mcp-otro")
+    def prefijo_parecido(ident: auth.Identidad = Depends(auth.require_usuario)) -> dict:
+        return {"uid": ident.uid}
+
+    @app.get("/liga/mcp/cualquiera")
+    @app.head("/liga/mcp/cualquiera")
+    def mcp_lectura(ident: auth.Identidad = Depends(auth.require_usuario)) -> dict:
+        return {"uid": ident.uid}
+
+    @app.post("/liga/mcp/cualquiera")
+    def mcp_escritura(ident: auth.Identidad = Depends(auth.require_usuario)) -> dict:
+        return {"uid": ident.uid}
+
+    @app.post("/liga/mcp/borradores")
+    @app.patch("/liga/mcp/borradores")
+    @app.delete("/liga/mcp/borradores")
+    def mcp_borradores(ident: auth.Identidad = Depends(auth.require_usuario)) -> dict:
+        return {"uid": ident.uid}
+
+    @app.post("/liga/mcp/borradores/otro")
+    def mcp_borradores_subruta(ident: auth.Identidad = Depends(auth.require_usuario)) -> dict:
+        return {"uid": ident.uid}
+
+    @app.get("/liga/mcp-permisos")
+    def mcp_permisos_lista(ident: auth.Identidad = Depends(auth.require_usuario)) -> dict:
+        return {"uid": ident.uid}
+
+    @app.put("/liga/mcp-permisos/{client_id}")
+    @app.delete("/liga/mcp-permisos/{client_id}")
+    def mcp_permisos_item(
+        client_id: str, ident: auth.Identidad = Depends(auth.require_usuario),
+    ) -> dict:
+        return {"uid": ident.uid, "client_id": client_id}
+
+    @app.post("/liga/estrategias/{eid}/apuntar")
+    @app.patch("/liga/estrategias/{eid}")
+    @app.delete("/liga/estrategias/{eid}")
+    def estrategia_mutacion(
+        eid: str, ident: auth.Identidad = Depends(auth.require_usuario),
+    ) -> dict:
+        return {"uid": ident.uid, "eid": eid}
+
+    cliente = TestClient(app)
+    uid = str(uuid.uuid4())
+    cab_normal = {"Authorization": f"Bearer {_token(sub=uid, aal='aal2')}"}
+    cab_oauth = {"Authorization": f"Bearer {_token(sub=uid, aal='aal2', client_id='cli-123')}"}
+
+    # Sesion de navegador sin client_id: funciona en todas las rutas como siempre.
+    for metodo, ruta in (
+        ("GET", "/liga/yo"),
+        ("POST", "/liga/estrategias"),
+        ("DELETE", "/liga/yo"),
+        ("GET", "/liga/admin/panel"),
+        ("GET", "/liga/publico/clasificacion"),
+        ("GET", "/liga/mcp/cualquiera"),
+        ("HEAD", "/liga/mcp/cualquiera"),
+        ("GET", "/liga/mcp-permisos"),
+        ("PUT", "/liga/mcp-permisos/cli-123"),
+        ("DELETE", "/liga/mcp-permisos/cli-123"),
+    ):
+        assert cliente.request(metodo, ruta, headers=cab_normal).status_code == 200
+
+    # Token de cliente OAuth: 403 fuera de GET/HEAD /liga/mcp/ y POST /liga/mcp/borradores.
+    for metodo, ruta in (
+        ("POST", "/liga/estrategias"),
+        ("POST", "/liga/estrategias/abc/apuntar"),
+        ("PATCH", "/liga/estrategias/abc"),
+        ("DELETE", "/liga/estrategias/abc"),
+        ("DELETE", "/liga/yo"),
+        ("GET", "/liga/admin/panel"),
+        ("GET", "/liga/yo"),
+        ("GET", "/liga/publico/clasificacion"),
+        ("GET", "/liga/mcp-otro"),
+        ("GET", "/liga/mcp-permisos"),
+        ("PUT", "/liga/mcp-permisos/cli-123"),
+        ("DELETE", "/liga/mcp-permisos/cli-123"),
+        ("POST", "/liga/mcp/cualquiera"),
+        ("POST", "/liga/mcp/borradores/otro"),
+        ("PATCH", "/liga/mcp/borradores"),
+        ("DELETE", "/liga/mcp/borradores"),
+    ):
+        r = cliente.request(metodo, ruta, headers=cab_oauth)
+        assert r.status_code == 403, f"Esperado 403 en {metodo} {ruta}, fue {r.status_code}"
+        detalle = r.json()["detail"].lower()
+        assert "client_id" not in detalle and "oauth" not in detalle
+
+    # GET/HEAD bajo /liga/mcp/ y POST exacto a /liga/mcp/borradores si pasan.
+    r_get = cliente.get("/liga/mcp/cualquiera", headers=cab_oauth)
+    assert (r_get.status_code, r_get.json()["uid"]) == (200, uid)
+    assert cliente.head("/liga/mcp/cualquiera", headers=cab_oauth).status_code == 200
+    r_post = cliente.post("/liga/mcp/borradores", headers=cab_oauth)
+    assert (r_post.status_code, r_post.json()["uid"]) == (200, uid)
+
+    # Guardia `..` y modo fail-closed sin request siguen bloqueando tokens de cliente.
+    ident_oauth = auth.Identidad(uid=uid, aal="aal2", claims={"sub": uid, "client_id": "cli-123"})
+    req_traversal = type("Req", (), {
+        "method": "GET", "url": type("Url", (), {"path": "/liga/mcp/../yo"})(),
+    })()
+    with pytest.raises(HTTPException) as e_trav:
+        supabase_auth.rechazar_token_de_cliente(ident_oauth, req_traversal)
+    assert e_trav.value.status_code == 403
+    with pytest.raises(HTTPException) as e_sin_req:
+        supabase_auth.rechazar_token_de_cliente(ident_oauth, None)
+    assert e_sin_req.value.status_code == 403
+
+    # Entradas fuera de la liga: salas y agente tambien rechazan tokens con client_id.
+    with pytest.raises(HTTPException) as e_salas:
+        asyncio.run(auth_salas.require_auth(cab_oauth["Authorization"]))
+    assert e_salas.value.status_code == 403
+    assert auth_salas.auth_optional(cab_oauth["Authorization"]) is False
+
+    monkeypatch.setattr(agente_api.ajustes, "admin_ids", uid)
+    assert agente_api.admin_agente(cab_normal["Authorization"]).uid == uid
+    with pytest.raises(HTTPException) as e_agente:
+        agente_api.admin_agente(cab_oauth["Authorization"])
+    assert e_agente.value.status_code == 403
+
+
 # ---- la llave de admin contra la BD --------------------------------------------------------------
 
 URL = os.environ.get("LIGA_TEST_DATABASE_URL")

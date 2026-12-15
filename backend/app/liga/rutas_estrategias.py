@@ -56,11 +56,11 @@ _LIMITE_BUSCAR = acceso.LimiteFrecuencia(tope=30, ventana_s=60)
 _LIMITE_CALCULOS = acceso.LimiteFrecuencia(tope=30, ventana_s=60)
 # Cada cambio de la ventana recalcula la cartera sobre la foto entera.
 _LIMITE_CAMBIOS = acceso.LimiteFrecuencia(tope=20, ventana_s=60)
+# Validación pública de borradores de receta por IP.
+TOPE_VALIDAR_POR_MINUTO = 60
+_limite_validar = acceso.limite_por_ip(TOPE_VALIDAR_POR_MINUTO, ventana_s=60)
 
-_CAMPOS_ESTRATEGIA = """
-    id, nombre, forma, dibujo, color1, color2, iniciales, visibilidad, declara_posiciones,
-    destacable, estado, cada_dia_1, oculta, receta_id, opta_premio, creada, actualizada
-"""
+_CAMPOS_ESTRATEGIA = estrategias.CAMPOS_ESTRATEGIA
 
 
 # ---- Esquemas ------------------------------------------------------------------------------------
@@ -142,6 +142,12 @@ class RecetaOut(BaseModel):
     creada: datetime
     # Solo en la ficha: cómo se llaman las empresas que nombran las reglas.
     nombres: dict[str, str] | None = None
+
+
+class ValidacionRecetaOut(BaseModel):
+    valida: bool
+    errores: list[str]
+    catalogo_version: int
 
 
 class CadaDia1In(BaseModel):
@@ -322,6 +328,17 @@ def catalogo(ampliado: bool = False) -> dict:
     return present_catalog(estrategias.catalogo_payload(), current_locale.get())
 
 
+@router.post("/catalogo/validar", response_model=ValidacionRecetaOut,
+             dependencies=[Depends(_limite_validar)])
+def validar_receta_catalogo(body: RecetaIn) -> ValidacionRecetaOut:
+    """Comprueba si una receta es válida según el catálogo actual, sin guardarla."""
+    receta, errores = estrategias.comprobar_entrada(
+        body.idea, [r.model_dump() for r in body.reglas], body.excluidas, body.pregunta,
+        body.pesos, body.n_empresas, body.reparto, body.max_por_sector)
+    return ValidacionRecetaOut(
+        valida=not errores, errores=errores, catalogo_version=receta.catalogo_version)
+
+
 @router.get("/catalogo/mercado")
 def catalogo_mercado(ampliado: bool = False,
                      ident: Identidad = Depends(require_jugador)) -> dict:
@@ -366,19 +383,10 @@ def mi_ventana(db: Session = Depends(db_usuario)) -> list[VentanaOut]:
 @router.post("/estrategias", response_model=EstrategiaOut, status_code=201)
 def crear_estrategia(body: EstrategiaCrear,
                      db: Session = Depends(db_usuario)) -> EstrategiaOut:
-    body.nombre = nombres.validar_nombre(body.nombre)
-    try:
-        with db.begin_nested():
-            fila = db.execute(text(f"""
-                insert into liga.estrategias (nombre, forma, dibujo, color1, color2, iniciales)
-                values (:nombre, :forma, :dibujo, :color1, :color2, :iniciales)
-                returning {_CAMPOS_ESTRATEGIA}
-            """), {"nombre": body.nombre, "forma": body.escudo.forma,
-                   "dibujo": body.escudo.dibujo, "color1": body.escudo.color1,
-                   "color2": body.escudo.color2, "iniciales": body.escudo.iniciales}).one()
-    except DBAPIError as e:
-        raise estrategias.mapear_error(e) from e
-    moderacion.evaluar_lista(body.nombre)
+    fila = estrategias.crear_estrategia_bd(
+        db, body.nombre, body.escudo.forma, body.escudo.dibujo,
+        body.escudo.color1, body.escudo.color2, body.escudo.iniciales,
+    )
     return _a_salida(fila)
 
 
@@ -438,29 +446,10 @@ def borrar_estrategia(id: uuid.UUID, db: Session = Depends(db_usuario)) -> Respo
 def crear_receta(id: uuid.UUID, body: RecetaIn,
                  db: Session = Depends(db_usuario)) -> RecetaOut:
     cambios.exigir_fuera_de_la_ventana(db, id)
-    pregunta = (body.pregunta or "").strip() or None
-    validada = estrategias.validar_entrada(
-        body.idea, [r.model_dump() for r in body.reglas], body.excluidas, pregunta,
-        body.pesos, body.n_empresas, body.reparto, body.max_por_sector)
-    nueva = RecetaModelo(
-        estrategia_id=id, idea=body.idea, reglas=validada.reglas,
-        excluidas=list(validada.excluidas), catalogo_version=validada.catalogo_version,
-        pregunta=pregunta, peso_negocio=validada.pesos["negocio"],
-        peso_precio=validada.pesos["precio"], peso_deuda=validada.pesos["deuda"],
-        peso_pronto=validada.pesos["pronto"], peso_pregunta=validada.pesos["pregunta"],
-        n_empresas=validada.n_empresas, reparto=validada.reparto,
-        max_por_sector=validada.max_por_sector)
-    try:
-        with db.begin_nested():
-            db.add(nueva)
-            db.flush()
-            db.execute(text("update liga.estrategias set receta_id = :r where id = :e"),
-                      {"r": nueva.id, "e": id})
-    except DBAPIError as e:
-        raise estrategias.mapear_error(e) from e
-    db.refresh(nueva)
-    if pregunta:
-        moderacion.evaluar_lista(pregunta)
+    nueva = estrategias.crear_receta_bd(
+        db, id, body.idea, [r.model_dump() for r in body.reglas], body.excluidas, body.pregunta,
+        body.pesos, body.n_empresas, body.reparto, body.max_por_sector,
+    )
     return _receta_out(nueva)
 
 

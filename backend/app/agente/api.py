@@ -17,7 +17,7 @@ from app.agente import base, herramientas, libro, limites, puerta, reloj
 from app.agente.config import ajustes
 from app.agente.models import Estado, Evento
 from app.mercado.calendario import TZ_NUEVA_YORK, es_dia_de_bolsa
-from app.supabase_auth import Identidad, verificar
+from app.supabase_auth import Identidad, rechazar_token_de_cliente, verificar
 
 router = APIRouter(prefix="/v1")
 
@@ -36,6 +36,7 @@ def admin_agente(authorization: str = Header(default="")) -> Identidad:
     if not token:
         raise HTTPException(401, "Entra en tu cuenta para seguir.")
     ident = verificar(token)
+    rechazar_token_de_cliente(ident)
     if ident.aal != "aal2":
         raise HTTPException(403, "Falta el código de verificación en dos pasos.")
     admins = {u.strip() for u in ajustes.admin_ids.split(",") if u.strip()}

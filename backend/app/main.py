@@ -41,6 +41,7 @@ from app.liga.rutas_admin import router as liga_admin_router
 from app.liga.rutas_avisos_admin import router_servicio as liga_avisos_servicio_router
 from app.liga.rutas_pagos import router as liga_pagos_router
 from app.liga.rutas_gestion import router_moderacion as liga_moderacion_router
+from app.liga.rutas_mcp import router as liga_mcp_router
 from app.limite_cuerpo import CuerpoAcotado
 from app.momentum.routes import router as momentum_router
 from app.scheduler import start_scheduler, stop_scheduler
@@ -271,6 +272,7 @@ app.include_router(liga_admin_router)
 app.include_router(liga_avisos_servicio_router)
 app.include_router(liga_moderacion_router)
 app.include_router(liga_pagos_router)
+app.include_router(liga_mcp_router)
 
 
 # ---- Público (sin token) ----------------------------------------------------

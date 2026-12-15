@@ -10,6 +10,7 @@ from app.liga import auth, db
 from app.liga.rutas import router
 from app.liga.rutas_admin import router as router_admin
 from app.liga.rutas_gestion import router_moderacion
+from app.liga.rutas_mcp import router as router_mcp
 
 PUERTAS = {db.db_anon, db.db_usuario, auth.require_usuario, auth.require_admin,
           auth.require_moderador}
@@ -28,6 +29,8 @@ SIN_PUERTA = {
     "/liga/publico/activos/catalogo",
     "/liga/publico/activos/calculo",
     "/liga/publico/activos/ejemplo",
+    # Validación pública de borradores contra el catálogo en memoria: sin sesión y limitada por IP.
+    "/liga/catalogo/validar",
 }
 
 
@@ -62,7 +65,7 @@ def _llamadas(dependant) -> set:  # noqa: ANN001
 
 
 def test_cada_ruta_tiene_puerta_y_ninguna_es_de_sistema() -> None:
-    rutas = _rutas(router, router_admin, router_moderacion)
+    rutas = _rutas(router, router_admin, router_moderacion, router_mcp)
     assert rutas
     for r in rutas:
         llamadas = _llamadas(r.dependant)

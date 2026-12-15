@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.errores import codigo_error, mensaje_interno
 from app.i18n import current_locale, translate
 from app.liga import catalogo_bd, nombres
+from app.liga.ia import moderacion
 from app.liga.models import Receta as RecetaModelo
 from app.liga.motor.catalogo import (
     CATALOGO,
@@ -31,7 +32,7 @@ from app.liga.motor.catalogo import (
     ReglaCatalogo,
 )
 from app.liga.motor.estilos import ESTILOS, PRESETS
-from app.liga.motor.mensajes import presentar, presentar_lista
+from app.liga.motor.mensajes import presentar
 from app.liga.motor.seleccion import (
     ETIQUETAS_PESO,
     MAX_EXCLUIDAS,
@@ -149,24 +150,42 @@ def catalogo_payload() -> dict:
     }
 
 
-def validar_entrada(idea: str | None, reglas: list[dict], excluidas: list[str],
-                    pregunta: str | None, pesos: dict[str, int], n_empresas: int, reparto: str,
-                    max_por_sector: int) -> RecetaMotor:
-    """La receta de la petición, validada con el motor; `HTTPException(422)` si no vale."""
+_ERR_PREGUNTA_SIN_PESO = (
+    "api_error_escribiste_una_pregunta_pero_no_le_has_dado_peso_subele_el_peso_o_quitala"
+)
+_ERR_PESO_SIN_PREGUNTA = (
+    "api_error_le_has_dado_peso_a_tu_pregunta_pero_no_la_has_escrito_escribela_o_pon_su_peso_a_0"
+)
+
+
+def comprobar_entrada(idea: str | None, reglas: list[dict], excluidas: list[str],
+                      pregunta: str | None, pesos: dict[str, int], n_empresas: int, reparto: str,
+                      max_por_sector: int,
+                      locale: str | None = None) -> tuple[RecetaMotor, list[str]]:
+    """Construye la receta del motor y devuelve los errores traducidos en el idioma pedido."""
+    idioma = locale or current_locale.get()
+    errores: list[str] = []
     tiene_pregunta = bool((pregunta or "").strip())
     if tiene_pregunta and not pesos.get("pregunta"):
-        raise HTTPException(422, "Escribiste una pregunta pero no le has dado peso. Súbele el peso "
-                                 "o quítala.")
+        errores.append(translate(_ERR_PREGUNTA_SIN_PESO, idioma))
     if pesos.get("pregunta") and not tiene_pregunta:
-        raise HTTPException(422, "Le has dado peso a tu pregunta pero no la has escrito. "
-                                 "Escríbela o pon su peso a 0.")
+        errores.append(translate(_ERR_PESO_SIN_PREGUNTA, idioma))
     limpias = tuple(sorted({t.strip().upper() for t in excluidas if t.strip()}))
     receta = RecetaMotor(reglas=reglas, excluidas=limpias, pesos=pesos, n_empresas=n_empresas,
                          reparto=reparto, max_por_sector=max_por_sector,
                          catalogo_version=CATALOGO_VERSION)
-    errores = _validar_receta_motor(receta)
+    errores.extend(str(presentar(e, idioma)) for e in _validar_receta_motor(receta))
+    return receta, errores
+
+
+def validar_entrada(idea: str | None, reglas: list[dict], excluidas: list[str],
+                    pregunta: str | None, pesos: dict[str, int], n_empresas: int, reparto: str,
+                    max_por_sector: int) -> RecetaMotor:
+    """La receta de la petición, validada con el motor; `HTTPException(422)` si no vale."""
+    receta, errores = comprobar_entrada(
+        idea, reglas, excluidas, pregunta, pesos, n_empresas, reparto, max_por_sector)
     if errores:
-        raise HTTPException(422, presentar_lista(errores, current_locale.get()))
+        raise HTTPException(422, " ".join(errores))
     return receta
 
 
@@ -180,6 +199,122 @@ def receta_salida(r) -> dict:  # noqa: ANN001 — vale para la fila ORM y para l
         "n_empresas": r.n_empresas, "reparto": r.reparto, "max_por_sector": r.max_por_sector,
         "creada": r.creada,
     }
+
+
+# --- Creacion compartida de estrategias y recetas -------------------------------------------------
+
+CAMPOS_ESTRATEGIA = """
+    id, nombre, forma, dibujo, color1, color2, iniciales, visibilidad, declara_posiciones,
+    destacable, estado, cada_dia_1, oculta, receta_id, opta_premio, creada, actualizada
+"""
+
+
+def crear_estrategia_bd(
+    db: Session,
+    nombre: str,
+    forma: str,
+    dibujo: str,
+    color1: str,
+    color2: str,
+    iniciales: str | None,
+):  # noqa: ANN201
+    """Valida nombre y moderacion, e inserta una estrategia nueva (borrador y privada)."""
+    nombre_limpio = nombres.validar_nombre(nombre)
+    moderacion.evaluar_lista(nombre_limpio)
+    try:
+        with db.begin_nested():
+            return db.execute(text(f"""
+                insert into liga.estrategias (nombre, forma, dibujo, color1, color2, iniciales)
+                values (:nombre, :forma, :dibujo, :color1, :color2, :iniciales)
+                returning {CAMPOS_ESTRATEGIA}
+            """), {
+                "nombre": nombre_limpio, "forma": forma, "dibujo": dibujo,
+                "color1": color1, "color2": color2, "iniciales": iniciales,
+            }).one()
+    except DBAPIError as e:
+        raise mapear_error(e) from e
+
+
+def crear_receta_bd(
+    db: Session,
+    estrategia_id: uuid.UUID,
+    idea: str | None,
+    reglas: list[dict],
+    excluidas: list[str],
+    pregunta: str | None,
+    pesos: dict[str, int],
+    n_empresas: int,
+    reparto: str,
+    max_por_sector: int,
+    *,
+    validada: RecetaMotor | None = None,
+) -> RecetaModelo:
+    """Valida la receta con el motor, modera la pregunta y guarda la nueva version inmutable."""
+    pregunta_limpia = (pregunta or "").strip() or None
+    receta_valida = validada or validar_entrada(
+        idea, reglas, excluidas, pregunta_limpia, pesos, n_empresas, reparto, max_por_sector,
+    )
+    if pregunta_limpia:
+        moderacion.evaluar_lista(pregunta_limpia)
+    nueva = RecetaModelo(
+        estrategia_id=estrategia_id, idea=idea, reglas=receta_valida.reglas,
+        excluidas=list(receta_valida.excluidas), catalogo_version=receta_valida.catalogo_version,
+        pregunta=pregunta_limpia, peso_negocio=receta_valida.pesos["negocio"],
+        peso_precio=receta_valida.pesos["precio"], peso_deuda=receta_valida.pesos["deuda"],
+        peso_pronto=receta_valida.pesos["pronto"], peso_pregunta=receta_valida.pesos["pregunta"],
+        n_empresas=receta_valida.n_empresas, reparto=receta_valida.reparto,
+        max_por_sector=receta_valida.max_por_sector,
+    )
+    try:
+        with db.begin_nested():
+            db.add(nueva)
+            db.flush()
+            db.execute(
+                text("update liga.estrategias set receta_id = :r where id = :e"),
+                {"r": nueva.id, "e": estrategia_id},
+            )
+    except DBAPIError as e:
+        raise mapear_error(e) from e
+    db.refresh(nueva)
+    return nueva
+
+
+def crear_borrador_con_receta_bd(
+    db: Session,
+    *,
+    nombre: str,
+    forma: str,
+    dibujo: str,
+    color1: str,
+    color2: str,
+    iniciales: str | None,
+    idea: str | None,
+    reglas: list[dict],
+    excluidas: list[str],
+    pregunta: str | None,
+    pesos: dict[str, int],
+    n_empresas: int,
+    reparto: str,
+    max_por_sector: int,
+):  # noqa: ANN201
+    """Crea una estrategia borrador privada y su primera receta en una sola transaccion."""
+    nombre_limpio = nombres.validar_nombre(nombre)
+    moderacion.evaluar_lista(nombre_limpio)
+    pregunta_limpia = (pregunta or "").strip() or None
+    validada = validar_entrada(
+        idea, reglas, excluidas, pregunta_limpia, pesos, n_empresas, reparto, max_por_sector,
+    )
+    if pregunta_limpia:
+        moderacion.evaluar_lista(pregunta_limpia)
+    with db.begin_nested():
+        fila = crear_estrategia_bd(
+            db, nombre_limpio, forma, dibujo, color1, color2, iniciales,
+        )
+        receta = crear_receta_bd(
+            db, fila.id, idea, reglas, excluidas, pregunta_limpia, pesos,
+            n_empresas, reparto, max_por_sector, validada=validada,
+        )
+    return fila, receta
 
 
 # --- Exclusiones («Quitar»): las recetas no se editan, se versionan -------------------------------

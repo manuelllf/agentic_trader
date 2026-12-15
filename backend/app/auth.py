@@ -15,7 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from app.config import settings
 from app.db import set_actor
 from app.liga.auth import comprobar_admin
-from app.supabase_auth import Identidad, verificar
+from app.supabase_auth import Identidad, rechazar_token_de_cliente, verificar
 
 
 def auth_enabled() -> bool:
@@ -27,6 +27,7 @@ def _admin(authorization: str) -> Identidad:
     if not token:
         raise HTTPException(status_code=401, detail="No autorizado. Inicia sesión.")
     ident = verificar(token)
+    rechazar_token_de_cliente(ident)
     comprobar_admin(ident)  # valida rol + 2FA; lanza si no cumple (el valor de vuelta no importa)
     return ident
 

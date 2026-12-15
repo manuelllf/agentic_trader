@@ -6,24 +6,31 @@ efecto inmediato.
 
 from __future__ import annotations
 
-from fastapi import Depends, Header, HTTPException
+from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy import text
 
-from app.supabase_auth import Identidad, verificar
+from app.supabase_auth import Identidad, rechazar_token_de_cliente, verificar
 
-__all__ = ["Identidad", "comprobar_admin", "identidad_opcional", "require_admin",
-           "require_jugador", "require_moderador", "require_permiso", "require_usuario",
-           "verificar"]
+__all__ = ["Identidad", "comprobar_admin", "identidad_opcional", "rechazar_token_de_cliente",
+           "require_admin", "require_jugador", "require_moderador", "require_permiso",
+           "require_usuario", "verificar"]
 
 
 def _bearer(authorization: str) -> str:
     return authorization.removeprefix("Bearer ").strip()
 
 
-def identidad_opcional(authorization: str = Header(default="")) -> Identidad | None:
+def identidad_opcional(
+    authorization: str = Header(default=""),
+    request: Request = None,  # type: ignore[assignment]
+) -> Identidad | None:
     """Sin cabecera, anónimo; con un token malo, 401 (nunca se degrada a anónimo en silencio)."""
     token = _bearer(authorization)
-    return verificar(token) if token else None
+    if not token:
+        return None
+    ident = verificar(token)
+    rechazar_token_de_cliente(ident, request)
+    return ident
 
 
 def require_usuario(ident: Identidad | None = Depends(identidad_opcional)) -> Identidad:

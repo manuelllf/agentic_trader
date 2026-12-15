@@ -12,12 +12,17 @@ from dataclasses import dataclass
 from typing import Any
 
 import jwt
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
 from app.config import settings
 
 _ALGORITMOS = ["ES256"]
 _MARGEN_S = 30  # desfase de reloj tolerado entre Supabase y Railway
+# (metodos, ruta, es_prefijo): unico acceso permitido a tokens OAuth con client_id.
+_REGLAS_CLIENTE: tuple[tuple[frozenset[str], str, bool], ...] = (
+    (frozenset({"GET", "HEAD"}), "/liga/mcp/", True),
+    (frozenset({"POST"}), "/liga/mcp/borradores", False),
+)
 
 
 @dataclass(frozen=True)
@@ -68,3 +73,22 @@ def verificar(token: str) -> Identidad:
     if claims.get("role") != "authenticated":
         raise HTTPException(401, "Sesión no válida. Vuelve a entrar.")
     return Identidad(uid=claims["sub"], aal=claims.get("aal", "aal1"), claims=claims)
+
+
+def _ruta_cliente_permitida(metodo: str, ruta: str) -> bool:
+    if ".." in ruta.split("/"):
+        return False
+    m = metodo.upper()
+    return any(
+        m in metodos and (ruta.startswith(patron) if es_prefijo else ruta == patron)
+        for metodos, patron, es_prefijo in _REGLAS_CLIENTE
+    )
+
+
+def rechazar_token_de_cliente(ident: Identidad, request: Request | None = None) -> None:
+    """Los tokens OAuth (`client_id`) solo pasan por las rutas permitidas en `_REGLAS_CLIENTE`."""
+    if ident.claims.get("client_id") is None:
+        return
+    if request is not None and _ruta_cliente_permitida(request.method, request.url.path):
+        return
+    raise HTTPException(403, "No tienes permiso para acceder a este recurso con esta sesión.")

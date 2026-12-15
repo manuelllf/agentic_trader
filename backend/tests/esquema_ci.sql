@@ -1,4 +1,4 @@
--- migraciones-liga: 077
+-- migraciones-liga: 078
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -14456,6 +14456,147 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON T
 ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON TABLES TO anon;
 ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON TABLES TO authenticated;
 ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+
+
+--
+-- Name: tope_mcp_permisos(); Type: FUNCTION; Schema: liga; Owner: -
+--
+
+CREATE FUNCTION liga.tope_mcp_permisos() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  perform pg_advisory_xact_lock(hashtext('liga.mcp_permisos:' || new.usuario_id::text));
+  if not exists (
+       select 1 from liga.mcp_permisos
+       where usuario_id = new.usuario_id and client_id = new.client_id
+     )
+     and (select count(*) from liga.mcp_permisos where usuario_id = new.usuario_id) >= 20 then
+    raise exception 'Como mucho 20 asistentes configurados por cuenta'
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end
+$$;
+
+
+--
+-- Name: mcp_permisos; Type: TABLE; Schema: liga; Owner: -
+--
+
+CREATE TABLE liga.mcp_permisos (
+    usuario_id uuid NOT NULL,
+    client_id text NOT NULL,
+    borradores boolean DEFAULT false NOT NULL,
+    creado_en timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid DEFAULT auth.uid(),
+    actualizado_en timestamp with time zone,
+    actualizado_por uuid,
+    CONSTRAINT mcp_permisos_client_id_check CHECK (((char_length(client_id) >= 1) AND (char_length(client_id) <= 200)))
+);
+
+
+--
+-- Name: mcp_permisos mcp_permisos_pkey; Type: CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.mcp_permisos
+    ADD CONSTRAINT mcp_permisos_pkey PRIMARY KEY (usuario_id, client_id);
+
+
+--
+-- Name: mcp_permisos tope; Type: TRIGGER; Schema: liga; Owner: -
+--
+
+CREATE TRIGGER tope BEFORE INSERT ON liga.mcp_permisos FOR EACH ROW EXECUTE FUNCTION liga.tope_mcp_permisos();
+
+
+--
+-- Name: mcp_permisos traza; Type: TRIGGER; Schema: liga; Owner: -
+--
+
+CREATE TRIGGER traza BEFORE UPDATE ON liga.mcp_permisos FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
+
+
+--
+-- Name: mcp_permisos mcp_permisos_actualizado_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.mcp_permisos
+    ADD CONSTRAINT mcp_permisos_actualizado_por_fkey FOREIGN KEY (actualizado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: mcp_permisos mcp_permisos_creado_por_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.mcp_permisos
+    ADD CONSTRAINT mcp_permisos_creado_por_fkey FOREIGN KEY (creado_por) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: mcp_permisos mcp_permisos_usuario_id_fkey; Type: FK CONSTRAINT; Schema: liga; Owner: -
+--
+
+ALTER TABLE ONLY liga.mcp_permisos
+    ADD CONSTRAINT mcp_permisos_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: mcp_permisos; Type: ROW SECURITY; Schema: liga; Owner: -
+--
+
+ALTER TABLE liga.mcp_permisos ENABLE ROW LEVEL SECURITY;
+
+
+--
+-- Name: mcp_permisos propio_borra; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY propio_borra ON liga.mcp_permisos FOR DELETE TO authenticated USING ((usuario_id = ( SELECT auth.uid() AS uid)));
+
+
+--
+-- Name: mcp_permisos propio_cambia; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY propio_cambia ON liga.mcp_permisos FOR UPDATE TO authenticated USING ((usuario_id = ( SELECT auth.uid() AS uid))) WITH CHECK ((usuario_id = ( SELECT auth.uid() AS uid)));
+
+
+--
+-- Name: mcp_permisos propio_crea; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY propio_crea ON liga.mcp_permisos FOR INSERT TO authenticated WITH CHECK ((usuario_id = ( SELECT auth.uid() AS uid)));
+
+
+--
+-- Name: mcp_permisos propio_lee; Type: POLICY; Schema: liga; Owner: -
+--
+
+CREATE POLICY propio_lee ON liga.mcp_permisos FOR SELECT TO authenticated USING ((usuario_id = ( SELECT auth.uid() AS uid)));
+
+
+--
+-- Name: FUNCTION tope_mcp_permisos(); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.tope_mcp_permisos() FROM PUBLIC;
+
+
+--
+-- Name: TABLE mcp_permisos; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE ON TABLE liga.mcp_permisos TO authenticated;
+
+
+--
+-- Name: COLUMN mcp_permisos.borradores; Type: ACL; Schema: liga; Owner: -
+--
+
+GRANT UPDATE(borradores) ON TABLE liga.mcp_permisos TO authenticated;
 
 
 --
