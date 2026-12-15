@@ -1,5 +1,6 @@
-"""Cierres diarios de la liga (plan §8): los precios de lo que está en cartera y del S&P, y la
-tabla provisional del mes, que se calcula al pedirla y no se guarda (sería una copia).
+"""Cierres diarios de la liga (plan §8): los precios de lo que está en cartera y del S&P (más el
+catálogo de la calculadora de activos), y la tabla provisional del mes, que se calcula al pedirla
+y no se guarda (sería una copia).
 
 El horario vive en código (`app.scheduler`, 17:15 de Nueva York los días de bolsa) y se enciende
 con el ajuste `procesos.diario.activo` de `liga.ajustes` (apagado si no existe).
@@ -18,6 +19,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app import precios
+from app.liga import activos_catalogo
 from app.liga.models import Jornada
 from app.liga.motor import calendario
 from app.liga.motor.puntos import resultado_jornada
@@ -350,6 +352,32 @@ def vista_previa(fabrica: Fabrica = fabrica_sistema) -> dict:
                           "n_tickers": len(inicio)})
 
 
+_TANDA_CATALOGO = 25         # tickers por descarga: `precios.descargar` corta a los 10 s
+_DIAS_DE_ALTA_EN_CATALOGO = 7  # lo que se trae de un ticker del catálogo que aún no tiene cierres
+
+
+def _recargar_catalogo(fabrica: Fabrica, ya_cargados: set[str],
+                       hoy: date | None = None) -> dict:
+    """Pone al día los cierres del catálogo de la calculadora de activos, cada ticker desde su
+    último día guardado. Los que aún no tienen nada traen solo la última semana: su historia llega
+    con la carga manual (`app.liga.activos_carga`). Va en su propia sesión y no lanza: un fallo
+    aquí no puede tocar el trabajo de la liga ni frenar su cierre."""
+    from app.liga import gestion
+
+    try:
+        if not gestion._ajuste_booleano(activos_catalogo.AJUSTE, True):
+            return {"activo": False, "tickers": 0, "filas": 0}
+        alta = (hoy or hoy_bolsa()) - timedelta(days=_DIAS_DE_ALTA_EN_CATALOGO)
+        with sesion(fabrica) as db:
+            pendientes = [t for t in activos_catalogo.tickers(db) if t not in ya_cargados]
+            filas = sum(precios.al_dia(db, dict.fromkeys(pendientes[i:i + _TANDA_CATALOGO], alta))
+                        for i in range(0, len(pendientes), _TANDA_CATALOGO))
+        return {"activo": True, "tickers": len(pendientes), "filas": filas}
+    except Exception:
+        logger.exception("No se pudo recargar el catálogo de la calculadora de activos")
+        return {"activo": True, "tickers": 0, "filas": 0, "error": True}
+
+
 def ejecutar(fabrica: Fabrica = fabrica_sistema, actor: str | None = None) -> dict:
     try:
         with candado("diario", fabrica), sesion(fabrica) as db:
@@ -358,9 +386,12 @@ def ejecutar(fabrica: Fabrica = fabrica_sistema, actor: str | None = None) -> di
             filas = precios.al_dia(db, inicio) if inicio else 0
             huecos = [omega.sincronizar(db, j, ultimo, actor) for j in _formadas(db)
                       if (ultimo := ultimo_dia(db, j)) is not None]
-            auditar(db, "proceso.diario", None, {"tickers": len(inicio), "filas": filas}, actor)
+            catalogo = _recargar_catalogo(fabrica, set(inicio))
+            auditar(db, "proceso.diario", None,
+                    {"tickers": len(inicio), "filas": filas, "catalogo": catalogo}, actor)
             db.commit()
-            return {"tickers": len(inicio), "filas": filas, "omega": huecos}
+            return {"tickers": len(inicio), "filas": filas, "omega": huecos,
+                    "catalogo": catalogo}
     except Exception as e:
         auditar_fallo(fabrica, "diario", None, e, actor)
         raise
