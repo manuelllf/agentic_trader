@@ -153,7 +153,8 @@ export function PantallaCrear() {
     );
   }
 
-  if (catalogo.isPending || mercado.isPending) {
+  // El mercado lo calcula el servidor y es lo más lento: la pantalla sale sin él y lo recibe después.
+  if (catalogo.isPending) {
     return (
       <PaginaNivel titulo={t("builder_new_title")} acciones={accionesDerecha}>
         <ActivityIndicator color={color.muted} style={{ paddingVertical: 32 }} />

@@ -3,21 +3,22 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
-  activarAvisos, avisosAltaPara, guardarAvisosCorreo, marcarAvisosPreguntados, posponerAvisos,
+  activarAvisos, avisosAltaPara, correoInicial, guardarAvisosCorreo, marcarAvisosPreguntados, posponerAvisos,
   type PantallaAvisos,
 } from "@/lib/liga/avisos";
-import { destinoSeguro } from "@/lib/liga/supabase";
+import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { useSesionRequerida } from "../_sesion/SesionContext";
 import { AvisosAltaVista } from "./AvisosAltaVista";
 
 export default function AvisosAlta() {
   const t = useTranslations();
   const { estado, yo } = useSesionRequerida("/avisos-alta");
+  const sb = useSupabase();
   const [destino, setDestino] = useState<string | null>(null);
   const [variante, setVariante] = useState<PantallaAvisos | null>(null);
   const [desdeEstrategia, setDesdeEstrategia] = useState(false);
-  // Cuentas nuevas: el correo parte activado. Si ya lo tenían encendido, sigue como estaba.
-  const [correo, setCorreo] = useState(true);
+  // Cuentas nuevas: el correo parte activado. Las antiguas ven lo que tenían elegido.
+  const [correo, setCorreo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,17 +28,18 @@ export default function AvisosAlta() {
     const params = new URLSearchParams(window.location.search);
     const next = destinoSeguro(params.get("next"));
     const origen = params.get("desde") === "estrategia" ? "estrategia" : "resto";
-    void avisosAltaPara(origen, next).then(resultado => {
+    const creada = sb ? sb.auth.getSession().then(({ data }) => data.session?.user.created_at) : Promise.resolve(undefined);
+    void Promise.all([avisosAltaPara(origen, next), creada]).then(([resultado, creadaEn]) => {
       if (!vivo) return;
       // Solo correo y ya activado: no hay nada que preguntar.
       if (!resultado || (resultado === "correo" && yo.avisos_correo)) { window.location.assign(next); return; }
       setDestino(next);
       setDesdeEstrategia(origen === "estrategia");
-      setCorreo(yo.avisos_correo ?? true);
+      setCorreo(correoInicial(yo.avisos_correo, creadaEn));
       setVariante(resultado);
     });
     return () => { vivo = false; };
-  }, [estado, yo]);
+  }, [estado, yo, sb]);
 
   // El correo se guarda con cualquier salida de la pantalla; sin tocar la dirección que ya eligiera.
   async function guardarCorreo() {

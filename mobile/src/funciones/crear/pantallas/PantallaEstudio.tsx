@@ -35,7 +35,7 @@ export function PantallaEstudio() {
     );
   }
 
-  if (catalogo.isPending || borrador.isPending || mercado.isPending) {
+  if (catalogo.isPending || borrador.isPending) {
     return (
       <PaginaNivel titulo={t("builder_new_title")}>
         <ActivityIndicator color={color.muted} style={{ paddingVertical: 32 }} />

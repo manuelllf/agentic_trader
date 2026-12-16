@@ -32,7 +32,7 @@ export function PantallaEditar({ id }: { id: string }) {
     );
   }
 
-  if (catalogo.isPending || estrategia.isPending || receta.isPending || mercado.isPending) {
+  if (catalogo.isPending || estrategia.isPending || receta.isPending) {
     return (
       <PaginaDetalle titulo={t("builder_edit_title")}>
         <ActivityIndicator color={color.muted} style={{ paddingVertical: 32 }} />

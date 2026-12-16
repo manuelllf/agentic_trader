@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Platform } from "react-native";
 import { errorDeApi, useApi } from "@/compartido/api/Api";
 import { notificaciones } from "@/compartido/avisos/puerto";
@@ -39,5 +39,19 @@ export function useActivarDispositivo() {
       await registrar.mutateAsync({ token, plataforma: Platform.OS === "ios" ? "ios" : "android" });
       return permiso;
     },
+  });
+}
+
+/** Los avisos por correo y a qué dirección. Sin dirección, va a la de la cuenta. */
+export function useCorreoAvisos() {
+  const api = useApi();
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ activo, correo }: { activo: boolean; correo: string | null }) => {
+      const { data, error, response } = await api.PUT("/liga/yo/avisos-correo", { body: { activo, correo } });
+      if (!data) throw errorDeApi(response.status, error);
+      return data;
+    },
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ["liga", "yo"] }),
   });
 }

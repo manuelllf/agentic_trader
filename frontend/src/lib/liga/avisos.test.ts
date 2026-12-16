@@ -113,3 +113,17 @@ it("tolera que no se pueda acceder a localStorage", () => {
   expect(avisos.yaPreguntado()).toBe(false);
   expect(() => avisos.marcarAvisosPreguntados()).not.toThrow();
 });
+
+describe("correoInicial", () => {
+  const ahora = Date.parse("2026-12-16T12:00:00Z");
+  it.each<[string, boolean | undefined, string | undefined, boolean]>([
+    ["cuenta de hoy, correo apagado de fábrica", false, "2026-12-16T09:00:00Z", true],
+    ["cuenta de hace dos días", false, "2026-12-14T12:30:00Z", true],
+    ["cuenta antigua con el correo apagado: se respeta", false, "2026-11-01T09:00:00Z", false],
+    ["cuenta antigua con el correo encendido", true, "2026-11-01T09:00:00Z", true],
+    ["sin fecha de alta", false, undefined, false],
+    ["sin dato de correo en cuenta nueva", undefined, "2026-12-16T09:00:00Z", true],
+  ])("%s", (_, activo, creada, esperado) => {
+    expect(avisos.correoInicial(activo, creada, ahora)).toBe(esperado);
+  });
+});

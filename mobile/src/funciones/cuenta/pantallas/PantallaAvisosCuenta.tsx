@@ -9,8 +9,8 @@ import { useToast } from "@/compartido/toast/ProveedorToast";
 import { notificaciones } from "@/compartido/avisos/puerto";
 import { Boton } from "@/compartido/ui/Boton";
 import { Mensaje } from "@/compartido/ui/Mensaje";
-import { SIN_TOKEN, useActivarDispositivo, useQuitarDispositivo } from "@/compartido/liga/avisos";
-import { useCambiarResumen, useCorreoAvisos, useProbarAvisos, useResumenAvisos } from "../consultas/avisos";
+import { SIN_TOKEN, useActivarDispositivo, useCorreoAvisos, useQuitarDispositivo } from "@/compartido/liga/avisos";
+import { useCambiarResumen, useProbarAvisos, useResumenAvisos } from "../consultas/avisos";
 import { CampoCuenta, MarcoCuenta } from "./Marco";
 
 const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
