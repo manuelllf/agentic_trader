@@ -58,7 +58,7 @@ def test_cache_por_foto_y_scan_y_caducidad(monkeypatch):
     salida["n"] = 99
     assert stats.mercado()["n"] == 0
     assert consultas == [2]
-    reloj[0] = 601
+    reloj[0] = stats._VIDA_CACHE + 1
     stats.mercado()
     ctx = Contexto(1, 3, False, (), {})
     stats.mercado()
@@ -75,3 +75,10 @@ def test_ruta_exige_jugador(monkeypatch):
     from app.liga.rutas_estrategias import router
     ruta = next(r for r in router.routes if r.path == "/catalogo/mercado")
     assert any(d.call is require_jugador for d in ruta.dependant.dependencies)
+
+
+def test_precalentar_calcula_los_dos_mercados(monkeypatch):
+    pedidos = []
+    monkeypatch.setattr(stats, "mercado", lambda ampliado=False: pedidos.append(ampliado))
+    stats.precalentar()
+    assert pedidos == [False, True]

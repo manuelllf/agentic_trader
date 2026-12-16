@@ -74,6 +74,9 @@ def cargar_empresas(db: Session, foto_id: int,
             for f in filas]
 
 
+_RENTABILIDAD_MAXIMA_PCT = 100
+
+
 def _caida(precio: float | None, maximo: float | None) -> float | None:
     if not precio or not maximo or precio <= 0 or maximo <= 0:
         return None
@@ -88,9 +91,11 @@ def _metricas_catalogo(metricas: dict | str | None, precio: float | None) -> dic
              if isinstance(v := (metricas or {}).get(clave), (int, float))
              and not isinstance(v, bool)}
     # La escala de dividendYield cambia según la fuente; dividendRate no tiene esa ambigüedad.
+    # Más de un 100 % al año es un dato roto de la fuente (un dividendo en otra moneda o escala).
     dividendo = (metricas or {}).get("dividendRate")
     if (isinstance(dividendo, (int, float)) and not isinstance(dividendo, bool)
-            and dividendo > 0 and precio is not None and precio > 0):
+            and dividendo > 0 and precio is not None and precio > 0
+            and dividendo / precio * 100 <= _RENTABILIDAD_MAXIMA_PCT):
         datos["dividend_yield_pct"] = dividendo / precio * 100
     return datos
 

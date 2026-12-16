@@ -105,11 +105,27 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db()
     _verify_db_writable()      # sin escritura en /data no se arranca (ver docstring)
     _backfill_curve_on_startup()
+    _precalentar_mercado()
     start_scheduler()
     try:
         yield
     finally:
         stop_scheduler()
+
+
+def _precalentar_mercado() -> None:
+    """Calcula aparte las cifras del mercado de Crear (unos 5 s), sin retrasar el arranque."""
+    import threading
+
+    def run() -> None:
+        from app.liga.mercado_stats import precalentar
+
+        try:
+            precalentar()
+        except Exception:
+            logging.getLogger(__name__).exception("Precalentar el mercado falló")
+
+    threading.Thread(target=run, daemon=True, name="mercado-precalentado").start()
 
 
 def _materialize_ibkr_pems() -> None:

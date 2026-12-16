@@ -28,9 +28,10 @@ def sesion_como(ident: Identidad | None) -> Iterator[Session]:
             if ident is None:
                 db.execute(text("set local role anon"))
             else:
-                db.execute(text("select set_config('request.jwt.claims', :c, true)"),
+                # Una sola ida a la BD: las claims y el rol, ambos locales a la transacción.
+                db.execute(text("select set_config('request.jwt.claims', :c, true), "
+                                "set_config('role', 'authenticated', true)"),
                            {"c": json.dumps(ident.claims)})
-                db.execute(text("set local role authenticated"))
             yield db
     finally:
         db.close()

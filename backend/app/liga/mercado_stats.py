@@ -189,6 +189,17 @@ def calcular_mercado(contexto, notas_del, ampliado=False):
             "sectores": dict(Counter(e.sector for e in empresas if e.sector))}
 
 
+# La clave ya cambia con la foto, el escaneo y las reglas ofrecidas: el tiempo solo evita que
+# una entrada vieja se quede para siempre. Calcularlo cuesta unos 5 s y lo pide la pantalla Crear.
+_VIDA_CACHE = 6 * 3600
+
+
+def precalentar():
+    """Deja calculado el mercado al arrancar, para que la primera persona en Crear no lo espere."""
+    for ampliado in (False, True):
+        mercado(ampliado)
+
+
 def mercado(ampliado=False):
     contexto = estrategias.contexto_de_referencia()
     ofrecidas = frozenset()
@@ -199,7 +210,7 @@ def mercado(ampliado=False):
     clave = (contexto.foto_id, contexto.scan_run_id, ampliado, ofrecidas)
     with _candado:
         ahora = time.monotonic()
-        if clave in _cache and ahora - _cache[clave][0] < 600:
+        if clave in _cache and ahora - _cache[clave][0] < _VIDA_CACHE:
             return deepcopy(_cache[clave][1])
         db = fabrica_sistema()
         try:
@@ -209,7 +220,7 @@ def mercado(ampliado=False):
         finally:
             db.close()
         salida = calcular_mercado(contexto, notas_del, ampliado)
-        caducadas = [k for k, (inicio, _) in _cache.items() if ahora - inicio >= 600]
+        caducadas = [k for k, (inicio, _) in _cache.items() if ahora - inicio >= _VIDA_CACHE]
         for k in caducadas:
             del _cache[k]
         _cache[clave] = (time.monotonic(), salida)
