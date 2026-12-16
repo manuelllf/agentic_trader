@@ -1,4 +1,4 @@
 {
   "installCommand": "rm -rf node_modules && cd .. && npm ci",
-  "ignoreCommand": "case \"$VERCEL_GIT_COMMIT_REF\" in dependabot/*) exit 0;; esac; git diff --quiet HEAD^ HEAD -- . ../packages ../package.json ../package-lock.json || exit 1"
+  "ignoreCommand": "case \"$VERCEL_GIT_COMMIT_REF\" in dependabot/*) exit 0;; esac; base=\"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\"; git cat-file -e \"$base\" 2>/dev/null || exit 1; git diff --quiet \"$base\" HEAD -- . ../packages ../package.json ../package-lock.json || exit 1"
 }
