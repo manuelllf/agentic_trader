@@ -128,3 +128,4 @@ backend/scripts/*
 # ---- Utilidades locales y temporales de CLI ----
 scripts/
 supabase/.temp/
+backend/supabase/
