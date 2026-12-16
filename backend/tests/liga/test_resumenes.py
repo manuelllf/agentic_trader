@@ -119,7 +119,8 @@ def test_preferencia_y_un_envio_por_jornada(buzon, datos):
         'enviados': 0, 'pendientes': 0, 'omitidos': 1}
     assert resumenes.enviar_lote(db, 'mensual', 2)['enviados'] == 1
     assert {c[0] for c in buzon} == {'cuenta2@ejemplo.com'}
-    assert all(c[1] == 'Cierre de la jornada 1 de 52 en Vennett' for c in buzon)
+    esperado = 'Jornada 1 de 52: tu estrategia +2,00\u00a0% frente al S&P 500 (+1,00\u00a0%)'
+    assert all(c[1] == esperado for c in buzon)
 
 
 def test_lote_deja_pendientes(buzon, datos):
@@ -143,8 +144,9 @@ def test_cupo_compartido_entre_jornadas(buzon, datos):
 def test_texto_descriptivo(buzon, datos, idioma, tipo):
     resumenes.enviar_lote(_Db([cuenta(1, idioma=idioma)]), tipo, 1)
     assert len(buzon) == 1
-    assert buzon[0][1] == translate(
-        'correo_resumen_mensual_asunto', idioma, numero=1, total=52)
+    assert buzon[0][1] == translate('correo_resumen_asunto_cifras', idioma, numero=1, total=52,
+                                    rentabilidad='+2,00\u00a0%' if idioma == 'es' else '+2.00%',
+                                    sp='+1,00\u00a0%' if idioma == 'es' else '+1.00%')
     for palabra in ('compra', 'vende', 'comprar', 'vender', 'buy', 'sell'):
         assert palabra not in (buzon[0][1] + buzon[0][2] + buzon[0][3]).lower()
 
@@ -194,11 +196,13 @@ def test_prueba_exige_admin_y_envia_solo_a_quien_llama(monkeypatch, buzon, datos
 
 @pytest.mark.parametrize('idioma', ['es', 'en'])
 def test_traducciones(idioma):
-    for sufijo in ('mensual_asunto', 'intro', 'baja', 'rentabilidad',
+    for sufijo in ('mensual_asunto', 'asunto_cifras', 'veredicto_gana', 'veredicto_pierde',
+                   'veredicto_empata', 'intro', 'baja', 'rentabilidad',
                    'sp', 'puesto_general', 'puesto_liga', 'entran', 'salen', 'ninguna',
                    'estrategia', 'provisional'):
         clave = f'correo_resumen_{sufijo}'
-        assert translate(clave, idioma, numero=1, total=52, nombre='Amigos') != clave
+        assert translate(clave, idioma, numero=1, total=52, nombre='Amigos',
+                         rentabilidad='1', sp='2', puntos='3') != clave
 
 @pytest.mark.parametrize('dos_jornadas', [False, True])
 def test_contenido_de_cierre_compara_posiciones(monkeypatch, dos_jornadas):
@@ -248,3 +252,30 @@ def test_correo_rechazado_queda_pendiente(monkeypatch, datos):
     assert resumenes.enviar_lote(db, 'mensual', 1) == {
         'enviados': 0, 'pendientes': 1, 'omitidos': 0}
     assert db.auditoria == []
+
+
+def test_asunto_y_cifras_en_cada_idioma(buzon, datos):
+    resumenes.enviar_lote(_Db([cuenta(1, idioma='es'), cuenta(2, idioma='en')]), 'mensual', 1)
+    es, en = buzon
+    assert es[1] == 'Jornada 1 de 52: tu estrategia +2,00\u00a0% frente al S&P 500 (+1,00\u00a0%)'
+    assert en[1] == 'Round 1 of 52: your strategy +2.00% vs the S&P 500 (+1.00%)'
+    assert 'Esta jornada le ganaste al S&P 500 por 1,00 pp.' in es[2]
+    assert 'This round you beat the S&P 500 by 1.00 pp.' in en[2]
+    assert 'Rentabilidad de la jornada: +2,00\u00a0%' in es[2]
+
+
+def test_pierde_usa_menos_tipografico_y_empate(buzon, datos):
+    datos.update(rentabilidad=-1.8, sp=-0.5)
+    resumenes.enviar_lote(_Db([cuenta(1)]), 'mensual', 1)
+    assert '\u22121,80\u00a0%' in buzon[0][1]
+    assert 'quedaste 1,30 pp por debajo del S&P 500' in buzon[0][2]
+    datos.update(rentabilidad=1.0, sp=1.0)
+    resumenes.enviar_lote(_Db([cuenta(2)]), 'mensual', 2)
+    assert 'igualaste al S&P 500' in buzon[1][2]
+
+
+def test_sin_cifras_el_asunto_es_el_de_siempre(buzon, datos):
+    datos.update(rentabilidad=None)
+    resumenes.enviar_lote(_Db([cuenta(1)]), 'mensual', 1)
+    assert buzon[0][1] == 'Cierre de la jornada 1 de 52 en Vennett'
+    assert 'Sin datos' in buzon[0][2]

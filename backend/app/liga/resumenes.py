@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta
-from html import escape
 from types import SimpleNamespace
 
 from sqlalchemy import text
@@ -154,29 +153,48 @@ def guardar_avisos(db, tipo, jornada_id) -> int:
     return guardados
 
 
+def _numero(valor, idioma):
+    cifra = f"{abs(valor):.2f}"
+    return cifra.replace(".", ",") if idioma == "es" else cifra
+
+
+def _porcentaje(valor, idioma):
+    """«+1,23 %» en español y «+1.23%» en inglés, con el menos tipográfico, como en la web."""
+    signo = "\u2212" if valor < 0 else "+"
+    return f"{signo}{_numero(valor, idioma)}" + ("\u00a0%" if idioma == "es" else "%")
+
+
 def _correo(candidato, datos, tipo):
     idioma = candidato["idioma"]
     def t(clave, **valores):
         return translate(f"correo_resumen_{clave}", idioma, **valores)
     ninguna = t("ninguna")
     def cifra(valor):
-        return ninguna if valor is None else f"{valor:.2f}%"
+        return ninguna if valor is None else _porcentaje(float(valor), idioma)
+    rentabilidad, sp = datos["rentabilidad"], datos["sp"]
     filas = [(t("estrategia"), datos["estrategia"] or ninguna),
-             (t("rentabilidad"), cifra(datos["rentabilidad"])),
-             (t("sp"), cifra(datos["sp"])),
+             (t("rentabilidad"), cifra(rentabilidad)),
+             (t("sp"), cifra(sp)),
              (t("puesto_general"), str(datos["puesto_general"] or ninguna))]
     filas += [(t("puesto_liga", nombre=linea["nombre"]), str(linea["puesto"] or ninguna))
               for linea in datos["ligas"]]
     filas += [(t(k), ", ".join(datos[k]) or ninguna) for k in ("entran", "salen")]
-    asunto = t(f"{tipo}_asunto", numero=datos["numero"], total=datos["total"])
-    cuerpo = t("intro") + "\n\n" + "\n".join(f"{k}: {v}" for k, v in filas)
+    intro = t("intro")
+    if rentabilidad is None or sp is None:
+        asunto = t(f"{tipo}_asunto", numero=datos["numero"], total=datos["total"])
+    else:
+        asunto = t("asunto_cifras", numero=datos["numero"], total=datos["total"],
+                   rentabilidad=cifra(rentabilidad), sp=cifra(sp))
+        diferencia = float(rentabilidad) - float(sp)
+        veredicto = ("gana" if round(diferencia, 2) > 0 else
+                     "pierde" if round(diferencia, 2) < 0 else "empata")
+        intro = t(f"veredicto_{veredicto}", puntos=_numero(diferencia, idioma)) + " " + intro
     texto, html = correo_plantilla.render(
-        idioma=idioma, asunto=asunto, intro=cuerpo,
+        idioma=idioma, asunto=asunto, intro=intro, datos=filas,
         meta=t("provisional") if datos["provisional"] else "",
         enlace_texto=translate("correo_ver", idioma), ruta="/mias", pie=t("baja"),
         ajustes_texto=translate("correo_ajustes", idioma),
         legal_texto=translate("correo_legal", idioma))
-    html = html.replace(escape(cuerpo), escape(cuerpo).replace("\n", "<br>"))
     return correo.enviar(candidato["destino"], asunto, texto, html)
 
 

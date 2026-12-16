@@ -57,6 +57,15 @@ def _tabla(filas: Sequence[Fila], columnas: tuple[str, str]) -> str:
             f'{"".join(html)}</table>')
 
 
+def _datos(datos: Sequence[tuple[str, str]]) -> str:
+    """Cifras de una estrategia: etiqueta en gris a la izquierda y valor en fuerte a la derecha."""
+    filas = "".join(
+        f'<tr><td class="gris linea" style="{_CELDA}color:#646D76;">{escape(etiqueta)}</td>'
+        f'<td class="tinta linea" align="right" style="{_CELDA}padding-right:0;font-weight:600;'
+        f'color:#111315;">{escape(valor)}</td></tr>' for etiqueta, valor in datos)
+    return (f'<table {_PRES} style="border-collapse:collapse;margin:0 0 20px;">{filas}</table>')
+
+
 def _logo(base: str) -> str:
     # Enlaza a la liga. Lleva su pastilla clara: Gmail en modo oscuro no invierte las imágenes.
     imagen = (f'<img src="{escape(base)}/correo/marca-correo.png" width="200" height="48" '
@@ -66,16 +75,17 @@ def _logo(base: str) -> str:
 
 def render(*, idioma: str, asunto: str, intro: str, enlace_texto: str, ruta: str, pie: str,
            ajustes_texto: str, legal_texto: str, meta: str = "", filas: Sequence[Fila] = (),
-           columnas: tuple[str, str] = ("", ""),
+           columnas: tuple[str, str] = ("", ""), datos: Sequence[tuple[str, str]] = (),
            ajustes_ruta: str = "/cuenta/avisos") -> tuple[str, str]:
-    """Devuelve (texto, html) del correo. `meta` y `filas` son opcionales: sin ellas no hay fecha
-    ni tabla."""
+    """Devuelve (texto, html) del correo. `meta`, `filas` y `datos` son opcionales: sin ellas no hay
+    fecha ni tablas."""
     base = settings.url_publica
     enlace, ajustes, legal = base + ruta, base + ajustes_ruta, base + "/legal/aviso"
     lista = ", ".join(f"{t} ({d})" if d else t for t, d in filas)
     dominio = base.removeprefix("https://")
+    cifras = "\n".join(f"{etiqueta}: {valor}" for etiqueta, valor in datos)
     texto = "\n\n".join(p for p in (
-        asunto, meta, intro, lista, f"{enlace_texto}: {enlace}",
+        asunto, meta, intro, cifras, lista, f"{enlace_texto}: {enlace}",
         f"{pie}\n{ajustes_texto}: {ajustes}\nVennett · {dominio}") if p) + "\n"
     e = escape
     html = "\n".join([
@@ -100,6 +110,7 @@ def render(*, idioma: str, asunto: str, intro: str, enlace_texto: str, ruta: str
         f'<h1 class="tinta" style="{_H1}">{e(asunto)}</h1>',
         f'<p class="gris" style="{_META}">{e(meta)}</p>',
         f'<p class="tinta2" style="{_INTRO}">{e(intro)}</p>',
+        _datos(datos) if datos else "",
         _tabla(filas, columnas) if filas else "",
         '<p style="margin:0;font-size:15px;line-height:1.6;">'
         f'<a class="enlace" href="{e(enlace)}" style="{_ENLACE}">{e(enlace_texto)}</a></p>',
