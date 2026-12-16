@@ -9,6 +9,7 @@ import { Pie } from "@/compartido/ui/Pie";
 import { Pildora, type Tono } from "@/compartido/ui/Pildora";
 import { OBSERVACIONES_MINIMAS } from "../modelo/grafica";
 import type { FichaApi, JornadaFicha, MercadoFicha, Quitada, RendimientoFicha } from "../modelo/tipos";
+import { AportesFicha } from "./AportesFicha";
 import { GraficaRendimiento } from "./GraficaRendimiento";
 import { BloquePrivado } from "./MetodologiaFicha";
 
@@ -146,6 +147,8 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
   return (
     <View style={styles.raiz}>
       {bloqueSerie}
+
+      <AportesFicha aportes={rendimiento?.aportes} nombres={nombres} locale={locale} />
 
       {quitadas.length > 0 && (
         <View style={styles.bloqueJornadas}>

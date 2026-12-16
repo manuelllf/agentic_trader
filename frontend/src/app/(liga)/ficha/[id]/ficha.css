@@ -431,3 +431,16 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
 
   .lg .fi .fi-boton { width: auto; min-width: 220px; align-self: flex-start; padding: 0 28px; }
 }
+
+/* Qué movió el resultado: aporte de cada empresa con una barra centrada en el cero. */
+.lg .fi .fi-aporte { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; width: 92px; flex: none; }
+.lg .fi .fi-aporte b { font-size: 15px; }
+.lg .fi .fi-aporte b.up { color: var(--good); }
+.lg .fi .fi-aporte b.dn { color: var(--bad); }
+.lg .fi .fi-aporte-barra { position: relative; display: block; width: 100%; height: 6px; border-radius: 3px; background: var(--surface2); }
+.lg .fi .fi-aporte-barra::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--line2); }
+.lg .fi .fi-aporte-barra i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.lg .fi .fi-aporte-barra i.up { left: 50%; background: var(--good); }
+.lg .fi .fi-aporte-barra i.dn { right: 50%; background: var(--bad); }
+.lg .fi .fi-aportes-suma { display: flex; justify-content: space-between; padding: 10px 0 0; margin-top: 4px; border-top: 1px solid var(--line2); font-weight: 600; color: var(--ink); }
+.lg .fi .fi-aportes-ver { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }

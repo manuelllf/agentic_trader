@@ -10,6 +10,7 @@ import type { Ficha, Receta, RendimientoFicha } from "@/lib/liga/api";
 import { porcentaje, signo } from "@vennett/liga-dominio";
 import { OBSERVACIONES_MINIMAS } from "@/lib/liga/grafica";
 import { claseDe } from "../../liga/ListaRanking";
+import { AportesFicha } from "./AportesFicha";
 import { GraficaRendimiento } from "./GraficaRendimiento";
 import { BloquePrivado } from "./MetodologiaFicha";
 
@@ -170,6 +171,7 @@ export function BloqueJornadasFicha({
 
   return (
     <div className="fi-jornadas-bloque">
+      <AportesFicha aportes={rendimiento?.aportes} nombres={nombres} />
       {quitadas.length > 0 && (
         <section className="fi-sec">
           <h2 className="fi-h2">{t("app_ficha_quitadas_h")}</h2>

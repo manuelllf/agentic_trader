@@ -342,6 +342,17 @@ export type RendimientoFicha = {
     jornada?: number | null; jornada_total?: number | null }[];
   metricas: { sharpe: number | null; sortino: number | null; volatilidad: number | null;
     max_drawdown: number | null; observaciones: number } | null;
+  /** Qué sumó o restó cada empresa en la última jornada; `null` si falta algún precio. */
+  aportes?: AportesFicha | null;
+};
+
+export type AportesFicha = {
+  numero: number;
+  total: number | null;
+  oficial: boolean;
+  dia: string;
+  rentabilidad: number;
+  filas: { ticker: string; peso: number; rentabilidad: number; aporte: number }[];
 };
 
 export type ContenidoBorrador = {
