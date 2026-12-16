@@ -197,7 +197,7 @@ it("las guías generales no entran en la secuencia del primer mes", () => {
 it("el índice enlaza las guías generales fuera de la lista numerada", async () => {
   await pintarIndice(ciclo);
   expect(container.querySelectorAll("ul.numerado > li")).toHaveLength(4);
-  expect(container.querySelector('a.cu-celda.alta[href="/aprender/que-es-el-paper-trading"]')?.textContent).toContain("Qué es el paper trading");
+  expect(container.querySelector('a.cu-celda.alta[href="/aprender/que-es-el-paper-trading"]')?.textContent).toContain("Paper trading (paper money): qué es");
   expect(container.querySelector('a.cu-celda.alta[href="/aprender/comparar-cartera-con-el-sp-500"]')).not.toBeNull();
 });
 it("una guía general no tiene índice lateral ni siguiente, y vuelve a la lista", async () => {
