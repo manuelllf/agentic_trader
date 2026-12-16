@@ -558,7 +558,8 @@ def api_mcp(monkeypatch):  # noqa: ANN001, ANN201
             "insert into liga.jornadas (temporada_id, numero, dia_inicio, dia_fin, dia_base, "
             "cierre_inscripcion, estado, sp_rentabilidad) values "
             "(%s, %s, %s, %s, %s, %s, 'cerrada', %s) returning id",
-            (temporada_id, numero, base, fin, base, datetime.now(UTC) - timedelta(days=30), sp),
+            (temporada_id, numero, base + timedelta(days=1), fin, base,
+             datetime.now(UTC) - timedelta(days=30), sp),
         ).fetchone()[0]
         creado["jornadas"].append(jid)
         return jid
