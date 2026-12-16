@@ -159,3 +159,19 @@ def test_escaneo_nuevo_la_casa_sale_del_escaneo(
         plan = formar.planificar(db, ctx, set())
         assert ctx.cambio_de_mes is True
         assert [t for t, _ in plan.casa["alpha"].posiciones] == ["ZQB", "ZQE", "ZQG", "ZQI"]
+
+
+def test_alpha_relee_con_caja_en_la_foto_del_18_dic(
+        fabrica, mundo, monkeypatch) -> None:  # noqa: ANN001, F811
+    assert formar._ALPHA_RELEE_CON_CAJA == date(2026, 12, 18)
+    monkeypatch.setattr(formar, "_ALPHA_RELEE_CON_CAJA", date(2027, 1, 8))
+    with comun.sesion(fabrica) as db:
+        _previa_con_el_mismo_escaneo(db, mundo, date(2027, 1, 8))
+        ctx, _ = _contexto_y_fila(db, mundo, date(2027, 1, 8))
+        alpha = db.execute(text(
+            "select id from liga.estrategias where casa_clave = 'alpha'")).scalar()
+        _anterior(db, mundo, alpha, None, ctx.dia_base, monkeypatch,
+                  [("ZQC", Decimal("70")), ("ZQK", Decimal("30"))])
+        plan = formar.planificar(db, ctx, set())
+        assert ctx.cambio_de_mes is False
+        assert [t for t, _ in plan.casa["alpha"].posiciones] == ["ZQB", "ZQE", "ZQG", "ZQI"]

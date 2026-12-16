@@ -323,6 +323,11 @@ def _mantenidas(db: Session, estrategia_id: uuid.UUID,
     return pesos_mantenidos(pos, cierres, prev.dia_base, prev.dia_fin)
 
 
+# Foto semanal en que Alpha incorpora su caja sin esperar al cambio de mes de enero; después
+# vuelve a su foto mensual normal.
+_ALPHA_RELEE_CON_CAJA = date(2026, 12, 18)
+
+
 def _casa_mantenida(db: Session, clave: str, ctx: Contexto, plan: Plan) -> casa.CarteraCasa | None:
     """La cartera con que la casa acabó la semana anterior; None si no jugó o no hay precios,
     y entonces sale del escaneo."""
@@ -451,13 +456,16 @@ def planificar(db: Session, ctx: Contexto, excluir: set[str], motivo_ia: str | N
             plan.entradas.append(entrada)
 
     for clave in ("lambda", "alpha"):
-        mantenida = None if ctx.cambio_de_mes else _casa_mantenida(db, clave, ctx, plan)
+        relee_caja = clave == "alpha" and ctx.dia_base == _ALPHA_RELEE_CON_CAJA
+        mantenida = (None if (ctx.cambio_de_mes or relee_caja)
+                     else _casa_mantenida(db, clave, ctx, plan))
         if mantenida:
             plan.casa[clave] = mantenida
         elif clave == "lambda":
             plan.casa[clave] = casa.cartera_lambda(db, ctx.scan_run_id, ctx.plan_b)
         else:
-            plan.casa[clave] = casa.cartera_alpha(ctx.dia_foto, espera_agotada)
+            dia = ctx.dia_base if relee_caja else ctx.dia_foto
+            plan.casa[clave] = casa.cartera_alpha(dia, espera_agotada)
     # Omega ya no usa sus posiciones reales del corte: nace con los 5 huecos vacíos (arranca en
     # caja) y `diario` los va llenando con sus alertas según llegan durante el mes, así participa
     # aunque nada se ejecute de verdad en la sala.
