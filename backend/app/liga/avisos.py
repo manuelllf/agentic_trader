@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app import correo, correo_plantilla, push
 from app.i18n import Locale, translate
 from app.liga import expo_push
+from app.liga.motor.calendario import HORA_APERTURA, TZ_NUEVA_YORK
 from app.liga.procesos.comun import Fabrica, auditar, fabrica_sistema, sesion
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,7 @@ TZ_MADRID = ZoneInfo("Europe/Madrid")
 _MESES_ES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
              "septiembre", "octubre", "noviembre", "diciembre")
 # Los avisos que, además del push, salen por correo a quien lo activó.
-_CON_CORREO = frozenset({"quitadas_vaciadas", "sin_pregunta"})
+_CON_CORREO = frozenset({"quitadas_vaciadas", "sin_pregunta", "empieza"})
 
 
 class DemasiadosDispositivos(ValueError):
@@ -180,6 +181,7 @@ def avisar(db: Session, usuario_id: str, tipo: str, url: str = "/mias",
 PREFERENCIA_APP = {
     "cartera_lista": "cartera_lista",
     "cambios_cierran": "cambios_cierran",
+    "empieza": "cartera_lista",
     "resumen_cierre": "resumen_cierre",
     "quitadas_vaciadas": "incidencias",
     "sin_pregunta": "incidencias",
@@ -254,15 +256,16 @@ ANTELACION_CIERRE = timedelta(hours=1)
 ACCION_CAMBIOS_CIERRAN = "aviso.cambios_cierran"
 
 
-def _duenos(db: Session, jornada_id: int) -> list[str]:
+def _duenos(db: Session, jornada_id: int, estados: tuple[str, ...] = ("formada", "sin_empresas")
+            ) -> list[str]:
     """Las cuentas con alguna estrategia formada en la jornada (sin repetir)."""
     return [f.dueno for f in db.execute(text("""
         select distinct e.dueno_id::text as dueno
         from liga.inscripciones i
         join liga.estrategias e on e.id = i.estrategia_id
         where i.jornada_id = :j and e.tipo = 'usuario' and e.dueno_id is not null
-          and i.estado in ('formada', 'sin_empresas')
-    """), {"j": jornada_id}).all()]
+          and i.estado = any(:estados)
+    """), {"j": jornada_id, "estados": list(estados)}).all()]
 
 
 def job_cambios_cierran(fabrica: Fabrica = fabrica_sistema, ahora: datetime | None = None) -> int:
@@ -296,4 +299,44 @@ def job_cambios_cierran(fabrica: Fabrica = fabrica_sistema, ahora: datetime | No
                 db.commit()
     except Exception:
         logger.exception("No se pudo mandar el aviso de cambios que cierran")
+    return enviados
+
+
+ACCION_EMPIEZA = "aviso.empieza"
+VENTANA_EMPIEZA = timedelta(hours=12)
+
+
+def job_empieza(fabrica: Fabrica = fabrica_sistema, ahora: datetime | None = None) -> int:
+    """Cuando abre la bolsa del primer día de cada jornada formada, avisa a las cuentas cuya
+    cartera juega. Una sola vez por jornada (queda en la auditoría) y solo dentro de las doce
+    horas siguientes a la apertura, para no avisar de una jornada que ya iba por la mitad.
+    Nunca lanza; lo llama el scheduler cada 5 minutos."""
+    enviados = 0
+    try:
+        ahora = (ahora or datetime.now(UTC)).astimezone(UTC)
+        with sesion(fabrica) as db:
+            jornadas = db.execute(text("""
+                select id, dia_inicio from liga.jornadas where estado = 'formada'
+                  and dia_inicio >= :hoy order by dia_inicio limit 2
+            """), {"hoy": (ahora - timedelta(days=1)).date()}).all()
+            for j in jornadas:
+                apertura = datetime.combine(j.dia_inicio, HORA_APERTURA, tzinfo=TZ_NUEVA_YORK)
+                if not (apertura <= ahora < apertura + VENTANA_EMPIEZA):
+                    continue
+                ya = db.execute(
+                    text("select 1 from liga.auditoria where accion = :a and objeto = :o"),
+                    {"a": ACCION_EMPIEZA, "o": f"jornada:{j.id}"},
+                ).first()
+                if ya is not None:
+                    continue
+                enviados_jornada = 0
+                for dueno in _duenos(db, j.id, ("formada",)):
+                    enviados_jornada += avisar(
+                        db, dueno, "empieza", caduca=apertura + timedelta(days=1),
+                        datos={"jornada_id": j.id})
+                enviados += enviados_jornada
+                auditar(db, ACCION_EMPIEZA, f"jornada:{j.id}", {"enviados": enviados_jornada}, None)
+                db.commit()
+    except Exception:
+        logger.exception("No se pudo mandar el aviso de que empieza la jornada")
     return enviados

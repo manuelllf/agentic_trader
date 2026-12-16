@@ -378,12 +378,14 @@ def _liga_diario_job() -> None:
     diario.job()
 
 
-@recursos.medido("aviso de cambios que cierran")
+@recursos.medido("avisos de la jornada")
 def _liga_avisos_cambios_job() -> None:
-    """Una hora antes del cierre de cambios, a cada cuenta con cartera formada (una vez por jornada)."""
+    """Una hora antes del cierre de cambios y al abrir la bolsa el primer día, a cada cuenta con
+    cartera formada (una vez por jornada y aviso)."""
     from app.liga import avisos
 
     avisos.job_cambios_cierran()
+    avisos.job_empieza()
 
 
 @recursos.medido("precios en lote de la liga")
