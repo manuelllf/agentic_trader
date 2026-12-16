@@ -22,6 +22,12 @@ logger = logging.getLogger(__name__)
 _BLOQUEO_MENSUAL = "select pg_advisory_xact_lock(hashtextextended('liga.resumen.mensual', 0))"
 
 
+# Momentos con noticia propia: sustituyen al resumen de esa jornada, como mucho uno cada 28 días.
+TIPOS_HITO = ("primer_resultado", "bajo_sp", "informe_tres_meses")
+JORNADAS_TRES_MESES = 13
+DIAS_ENTRE_HITOS = 28
+
+
 class _PerfilResumen:
     """Reutiliza la dirección de avisos con la preferencia independiente del resumen."""
 
@@ -85,9 +91,12 @@ def contenido(db, usuario_id, tipo, jornada_id) -> dict:
               "rentabilidad": fila.rentabilidad if fila else None,
               "sp": j.sp_rentabilidad, "puesto_general": None, "ligas": [],
               "entran": [], "salen": [], "provisional": False,
-              "idea": fila.idea if fila else None, "mejor": None, "peor": None}
+              "idea": fila.idea if fila else None, "mejor": None, "peor": None,
+              "hito": None, "hito_datos": {}}
     if fila:
         salida["mejor"], salida["peor"] = _extremos(db, fila.iid, j)
+        salida["hito"], salida["hito_datos"] = _hito(
+            db, usuario_id, fila.eid, fila.iid, j, fila.rentabilidad, j.sp_rentabilidad)
     oficiales = db.execute(text("""
         select e.id::text as eid, e.creada, c.puntos, c.dif_sp
         from liga.v_clasificacion c join liga.estrategias e on e.id = c.estrategia_id
@@ -120,6 +129,50 @@ def contenido(db, usuario_id, tipo, jornada_id) -> dict:
                        if m.usuario_id == usuario_id and m.estrategia_id), None)
         salida["ligas"].append({"nombre": liga.nombre, "puesto": puesto})
     return salida
+
+
+def _hito(db, usuario_id, estrategia_id, inscripcion_id, j, rentabilidad, sp):
+    """El momento que toca contar tras esta jornada, si toca alguno: el informe de tres meses, el
+    primer resultado o la primera vez por debajo del S&P. Devuelve (nombre, datos) o (None, {})."""
+    if rentabilidad is None or sp is None:
+        return None, {}
+    filas = db.execute(text("""
+        select r.rentabilidad as rent, j2.sp_rentabilidad as sp
+        from liga.inscripciones i2 join liga.jornadas j2 on j2.id = i2.jornada_id
+        join liga.resultados r on r.inscripcion_id = i2.id
+        where i2.estrategia_id = cast(:e as uuid) and i2.estado = 'cerrada' and j2.dia_base <= :d
+        order by j2.dia_base
+    """), {"e": estrategia_id, "d": j.dia_base}).all()
+    rentabilidades = [(float(f.rent), float(f.sp)) for f in filas if f.sp is not None]
+    n = len(rentabilidades)
+    if n == JORNADAS_TRES_MESES:
+        hito = "informe_tres_meses"
+    elif n == 1:
+        hito = "primer_resultado"
+    elif float(rentabilidad) < float(sp) and not any(r < s for r, s in rentabilidades[:-1]):
+        hito = "bajo_sp"
+    else:
+        return None, {}
+    reciente = db.execute(text("""
+        select 1 from liga.avisos
+        where usuario_id = cast(:u as uuid) and tipo = any(:t)
+          and coalesce(datos->>'jornada_id', '') <> :j
+          and creado > now() - make_interval(days => :d)
+    """), {"u": usuario_id, "t": list(TIPOS_HITO), "j": str(j.id), "d": DIAS_ENTRE_HITOS}).first()
+    if reciente:
+        return None, {}
+    datos = {"n_empresas": db.execute(text(
+        "select count(*) from liga.posiciones where inscripcion_id = :i"),
+        {"i": inscripcion_id}).scalar() or 0}
+    if hito == "informe_tres_meses":
+        total, total_sp = 1.0, 1.0
+        for r, s in rentabilidades:
+            total *= 1 + r / 100
+            total_sp *= 1 + s / 100
+        difs = [r - s for r, s in rentabilidades]
+        datos.update(total=(total - 1) * 100, total_sp=(total_sp - 1) * 100, jornadas=n,
+                     por_encima=sum(d > 0 for d in difs), mejor=max(difs), peor=min(difs))
+    return hito, datos
 
 
 def _extremos(db, inscripcion_id, j):
@@ -161,21 +214,36 @@ def guardar_avisos(db, tipo, jornada_id) -> int:
         caduca = _caducidad(j)
         for uid in duenos:
             ya = db.execute(text("""
-                select 1 from liga.avisos where usuario_id = cast(:u as uuid) and tipo = :t
+                select 1 from liga.avisos where usuario_id = cast(:u as uuid) and tipo = any(:t)
                   and datos->>'jornada_id' = :j
-            """), {"u": uid, "t": "resumen_cierre", "j": str(jornada_id)}).first()
+            """), {"u": uid, "t": ["resumen_cierre", *TIPOS_HITO],
+                   "j": str(jornada_id)}).first()
             if ya:
                 continue
             datos = contenido(db, uid, tipo, jornada_id)
             resumen = {k: datos[k] for k in ("numero", "total", "estrategia", "rentabilidad", "sp",
                                            "puesto_general", "provisional")}
             resumen["jornada_id"] = jornada_id
-            avisos.guardar(db, uid, "resumen_cierre", resumen, caduca)
+            if datos["hito"]:
+                _avisar_hito(db, uid, datos, resumen, caduca)
+            else:
+                avisos.guardar(db, uid, "resumen_cierre", resumen, caduca)
             guardados += 1
     except Exception:
         logger.exception("No se pudieron guardar los avisos del resumen")
         db.rollback()
     return guardados
+
+
+def _avisar_hito(db, usuario_id, datos, resumen, caduca):
+    """El aviso del momento: va a la lista de avisos y sale por push, en el idioma de la cuenta."""
+    idioma, _ = avisos._perfil(db, usuario_id)  # noqa: SLF001
+    extra = datos["hito_datos"]
+    rentabilidad = float(extra.get("total", datos["rentabilidad"]))
+    sp = float(extra.get("total_sp", datos["sp"]))
+    avisos.avisar(db, usuario_id, datos["hito"], caduca=caduca, datos=resumen,
+                  nombre=datos["estrategia"] or "", numero=str(datos["numero"]),
+                  rentabilidad=_porcentaje(rentabilidad, idioma), sp=_porcentaje(sp, idioma))
 
 
 def _numero(valor, idioma):
@@ -193,6 +261,29 @@ def _puntos(valor, idioma):
     """«+0,82 pp» o «−0,51 pp»: lo que una empresa sumó o restó a la rentabilidad."""
     signo = "\u2212" if valor < 0 else "+"
     return f"{signo}{_numero(valor, idioma)}\u00a0pp"
+
+
+def _variante_hito(t, cifra, datos, idioma, asunto, intro, filas):
+    """El correo de un momento: cambia el asunto, añade una frase y, en tres meses, la tabla."""
+    hito, extra = datos.get("hito"), datos.get("hito_datos") or {}
+    if hito == "primer_resultado":
+        asunto = t("hito_primero_asunto", rentabilidad=cifra(datos["rentabilidad"]),
+                   sp=cifra(datos["sp"]))
+        intro = intro.replace(t("intro"), "") + t("hito_primero_intro") + " " + t("intro")
+    elif hito == "bajo_sp":
+        intro = intro.replace(t("intro"), "") + t("hito_bajo_intro", n=extra.get("n_empresas", 0)) \
+            + " " + t("intro")
+    elif hito == "informe_tres_meses":
+        asunto = t("hito_informe_asunto", nombre=datos["estrategia"] or "",
+                   rentabilidad=cifra(extra["total"]), sp=cifra(extra["total_sp"]))
+        intro = t("hito_informe_intro") + " " + t("intro")
+        filas = [(t("rentabilidad_total"), cifra(extra["total"])),
+                 (t("sp"), cifra(extra["total_sp"])),
+                 (t("jornadas_encima"),
+                  t("jornadas_encima_valor", n=extra["por_encima"], total=extra["jornadas"])),
+                 (t("mejor_jornada"), _puntos(extra["mejor"], idioma)),
+                 (t("peor_jornada"), _puntos(extra["peor"], idioma))]
+    return asunto, intro, filas
 
 
 def _correo(candidato, datos, tipo):
@@ -223,6 +314,7 @@ def _correo(candidato, datos, tipo):
         veredicto = ("gana" if round(diferencia, 2) > 0 else
                      "pierde" if round(diferencia, 2) < 0 else "empata")
         intro = t(f"veredicto_{veredicto}", puntos=_numero(diferencia, idioma)) + " " + intro
+    asunto, intro, filas = _variante_hito(t, cifra, datos, idioma, asunto, intro, filas)
     idea = (datos.get("idea") or "").strip()
     texto, html = correo_plantilla.render(
         idioma=idioma, asunto=asunto, intro=intro, datos=filas,

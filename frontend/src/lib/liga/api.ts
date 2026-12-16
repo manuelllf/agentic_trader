@@ -997,7 +997,8 @@ export type PrimerosPasos = { estrategia: boolean; apuntada: boolean; jornada_ce
 export const getPrimerosPasos = () => llamar<PrimerosPasos>("/liga/yo/primeros-pasos");
 
 export type TipoAviso = "cartera_lista" | "quitadas_vaciadas" | "sin_pregunta" | "cambios_cierran"
-  | "empieza" | "resumen_semanal" | "resumen_cierre";
+  | "empieza" | "resumen_semanal" | "resumen_cierre"
+  | "primer_resultado" | "bajo_sp" | "informe_tres_meses";
 export type Aviso = { id: number; tipo: string; datos: Record<string, unknown>; creado: string; caduca: string; leido: boolean };
 export type ListaAvisos = { sin_leer: number; avisos: Aviso[] };
 

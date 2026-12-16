@@ -199,16 +199,21 @@ def test_traducciones(idioma):
     for sufijo in ('mensual_asunto', 'asunto_cifras', 'veredicto_gana', 'veredicto_pierde',
                    'veredicto_empata', 'intro', 'baja', 'rentabilidad',
                    'sp', 'puesto_general', 'puesto_liga', 'entran', 'salen', 'ninguna',
-                   'estrategia', 'provisional'):
+                   'estrategia', 'provisional', 'hito_primero_asunto', 'hito_primero_intro',
+                   'hito_bajo_intro', 'hito_informe_asunto', 'hito_informe_intro',
+                   'rentabilidad_total', 'jornadas_encima', 'jornadas_encima_valor',
+                   'mejor_jornada', 'peor_jornada', 'tu_idea', 'mas_sumo', 'mas_resto'):
         clave = f'correo_resumen_{sufijo}'
         assert translate(clave, idioma, numero=1, total=52, nombre='Amigos',
-                         rentabilidad='1', sp='2', puntos='3') != clave
+                         rentabilidad='1', sp='2', puntos='3', n=4,
+                         idea='x') != clave
 
 @pytest.mark.parametrize('dos_jornadas', [False, True])
 def test_contenido_de_cierre_compara_posiciones(monkeypatch, dos_jornadas):
     from datetime import date
 
     monkeypatch.setattr(resumenes, '_extremos', lambda *a: (None, None))
+    monkeypatch.setattr(resumenes, '_hito', lambda *a: (None, {}))
 
     jornada = SimpleNamespace(id=2, numero=2, total=52, temporada_id=1, estado='cerrada',
                               dia_base=date(2027, 2, 1), sp_rentabilidad=2)
@@ -244,6 +249,7 @@ def test_contenido_de_cierre_compara_posiciones(monkeypatch, dos_jornadas):
     assert resultado['provisional'] is False
     assert resultado['puesto_general'] == 1
     assert resultado['idea'] == 'Mi idea'
+    assert resultado['hito'] is None
     assert resultado['ligas'] == [{'nombre': 'Amigos', 'puesto': 1}]
     assert resultado['entran'] == (['AAA', 'ZZZ'] if dos_jornadas else [])
     assert resultado['salen'] == (['OLD'] if dos_jornadas else [])
@@ -327,3 +333,74 @@ def test_el_correo_lleva_la_idea_y_lo_que_mas_sumo_y_resto(buzon, datos):
     assert 'Your idea: “Rentables y sin deuda”' in en[2]
     assert 'What added the most: ExxonMobil +0.82\u00a0pp' in en[2]
     assert 'Tu idea' in es[3] and 'ExxonMobil' in es[3]
+
+
+class _DbHito:
+    """Resultados cerrados de la estrategia, un aviso reciente (o no) y el número de empresas."""
+
+    def __init__(self, filas, reciente=False, empresas=7):
+        self.filas, self.reciente, self.empresas = filas, reciente, empresas
+
+    def execute(self, sql, params=None):
+        consulta = str(sql)
+        if 'from liga.inscripciones i2' in consulta:
+            return _Resultado([SimpleNamespace(rent=r, sp=s) for r, s in self.filas])
+        if 'from liga.avisos' in consulta:
+            return _Resultado([1] if self.reciente else [])
+        if 'from liga.posiciones' in consulta:
+            return SimpleNamespace(scalar=lambda: self.empresas)
+        raise AssertionError(consulta)
+
+
+def _hito(filas, reciente=False):
+    from datetime import date
+    j = SimpleNamespace(id=9, dia_base=date(2027, 3, 1))
+    rentabilidad, sp = filas[-1]
+    return resumenes._hito(_DbHito(filas, reciente), 'u1', 'e1', 20, j, rentabilidad, sp)
+
+
+def test_primera_jornada_es_el_primer_resultado():
+    hito, extra = _hito([(1.2, -1.8)])
+    assert hito == 'primer_resultado' and extra['n_empresas'] == 7
+
+
+def test_primera_vez_por_debajo_del_sp_y_no_las_siguientes():
+    assert _hito([(1.0, 0.5), (-2.1, -0.4)])[0] == 'bajo_sp'
+    assert _hito([(-3.0, -1.0), (1.0, 0.5), (-2.1, -0.4)])[0] is None
+    assert _hito([(1.0, 0.5), (2.0, 1.0)])[0] is None
+
+
+def test_la_jornada_trece_trae_el_informe_con_las_cifras_acumuladas():
+    filas = [(1.0, 0.5)] * 12 + [(-2.0, -1.0)]
+    hito, extra = _hito(filas)
+    assert hito == 'informe_tres_meses'
+    assert extra['jornadas'] == 13 and extra['por_encima'] == 12
+    assert round(extra['mejor'], 2) == 0.5 and round(extra['peor'], 2) == -1.0
+    assert round(extra['total'], 2) == round(((1.01 ** 12) * 0.98 - 1) * 100, 2)
+
+
+def test_un_momento_reciente_o_sin_cifras_no_se_cuenta():
+    assert _hito([(1.2, -1.8)], reciente=True) == (None, {})
+    j = SimpleNamespace(id=9, dia_base=None)
+    assert resumenes._hito(_DbHito([]), 'u1', 'e1', 20, j, None, 1) == (None, {})
+
+
+def test_el_correo_de_cada_momento(buzon, datos):
+    datos.update(hito='primer_resultado', hito_datos={'n_empresas': 7})
+    resumenes.enviar_lote(_Db([cuenta(1)]), 'mensual', 1)
+    asunto, texto = buzon[-1][1], buzon[-1][2]
+    assert asunto == 'Tu primera jornada: +2,00\u00a0% frente al S&P 500 (+1,00\u00a0%)'
+    assert 'lo útil es ver cómo se mueve semana a semana' in texto
+    datos.update(hito='bajo_sp', hito_datos={'n_empresas': 7}, rentabilidad=-2.1, sp=-0.4)
+    resumenes.enviar_lote(_Db([cuenta(2)]), 'mensual', 2)
+    assert 'tu cartera entre 7' in buzon[-1][2]
+    datos.update(hito='informe_tres_meses', rentabilidad=1.0, sp=0.5, hito_datos={
+        'total': 4.2, 'total_sp': 2.9, 'jornadas': 13, 'por_encima': 7, 'mejor': 3.03, 'peor': -1.7,
+        'n_empresas': 7})
+    resumenes.enviar_lote(_Db([cuenta(3)]), 'mensual', 3)
+    asunto, texto = buzon[-1][1], buzon[-1][2]
+    assert asunto == 'Tres meses con Ejemplo: +4,20\u00a0% frente al S&P 500 (+2,90\u00a0%)'
+    assert 'Jornadas por encima del índice: 7 de 13' in texto
+    assert 'Mejor jornada: +3,03\u00a0pp' in texto and 'Peor jornada: \u22121,70\u00a0pp' in texto
+    for palabra in ('compra', 'vende', 'comprar', 'vender', 'buy', 'sell'):
+        assert palabra not in texto.lower()

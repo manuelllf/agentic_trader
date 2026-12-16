@@ -183,6 +183,9 @@ PREFERENCIA_APP = {
     "cambios_cierran": "cambios_cierran",
     "empieza": "cartera_lista",
     "resumen_cierre": "resumen_cierre",
+    "primer_resultado": "resumen_cierre",
+    "bajo_sp": "resumen_cierre",
+    "informe_tres_meses": "resumen_cierre",
     "quitadas_vaciadas": "incidencias",
     "sin_pregunta": "incidencias",
 }

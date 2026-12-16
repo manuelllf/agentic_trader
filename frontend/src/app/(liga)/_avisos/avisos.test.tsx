@@ -26,6 +26,17 @@ const aviso = (tipo: string, datos: Record<string, unknown> = {}): Aviso => ({
 });
 
 describe("textoAviso", () => {
+  it("cuenta los momentos: primer resultado, primera vez por debajo del S&P y tres meses", () => {
+    const datos = { numero: 3, nombre: "Foso", rentabilidad: -2.1, sp: -0.4 };
+    const primero = textoAviso(aviso("primer_resultado", datos), t, "es");
+    expect(primero?.titulo).toBe("Tu primera jornada ha cerrado");
+    expect(primero?.texto).toBe("Foso: −2,1\u00A0% frente al −0,4\u00A0% del S&P 500.");
+    expect(primero?.destino.href).toBe("/mias");
+    expect(textoAviso(aviso("bajo_sp", datos), t, "es")?.titulo).toBe("Jornada 3 por debajo del S&P");
+    expect(textoAviso(aviso("informe_tres_meses", datos), t, "es")?.titulo).toBe("Tres meses con Foso");
+    expect(textoAviso(aviso("primer_resultado", { nombre: "Foso" }), t, "es")?.texto).toBe(t("aviso_resumen_sin_datos"));
+  });
+
   it("muestra el total del cierre y conserva los avisos antiguos", () => {
     const a = aviso("resumen_cierre", { numero: 2, total: 52, puesto_general: 5 });
     expect(textoAviso(a, t, "es")?.titulo).toBe("Jornada 2 de 52 cerrada: puesto 5");

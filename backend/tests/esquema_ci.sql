@@ -2718,7 +2718,7 @@ CREATE TABLE liga.avisos (
     actualizado_en timestamp with time zone,
     actualizado_por uuid,
     CONSTRAINT avisos_datos_check CHECK ((octet_length((datos)::text) <= 2000)),
-    CONSTRAINT avisos_tipo_check CHECK ((tipo = ANY (ARRAY['cartera_lista'::text, 'quitadas_vaciadas'::text, 'sin_pregunta'::text, 'cambios_cierran'::text, 'empieza'::text, 'resumen_semanal'::text, 'resumen_cierre'::text])))
+    CONSTRAINT avisos_tipo_check CHECK ((tipo = ANY (ARRAY['cartera_lista'::text, 'quitadas_vaciadas'::text, 'sin_pregunta'::text, 'cambios_cierran'::text, 'empieza'::text, 'resumen_semanal'::text, 'resumen_cierre'::text, 'primer_resultado'::text, 'bajo_sp'::text, 'informe_tres_meses'::text])))
 );
 
 

@@ -29,6 +29,12 @@ export function textoAviso(aviso: AvisoApp, t: T, locale: "es" | "en", zona?: st
       return { titulo: t("aviso_quitadas_vaciadas_t"), texto: t("aviso_quitadas_vaciadas_d", { nombre }), ir: "cartera" };
     case "sin_pregunta":
       return { titulo: t("aviso_sin_pregunta_t"), texto: t("aviso_sin_pregunta_d", { nombre }), ir: "cartera" };
+    case "primer_resultado":
+      return { titulo: t("aviso_primer_resultado_t"), texto: rent && sp ? t("aviso_primer_resultado_d", { nombre, rent, sp }) : t("aviso_resumen_sin_datos"), ir: "cartera" };
+    case "bajo_sp":
+      return { titulo: t("aviso_bajo_sp_t", { numero }), texto: rent && sp ? t("aviso_bajo_sp_d", { rent, sp }) : t("aviso_resumen_sin_datos"), ir: "cartera" };
+    case "informe_tres_meses":
+      return { titulo: t("aviso_informe_tres_meses_t", { nombre }), texto: t("aviso_informe_tres_meses_d"), ir: "cartera" };
     case "resumen_semanal":
       return { titulo: t("aviso_resumen_semanal_t", { numero }), texto: rent && sp ? t("aviso_resumen_semanal_d", { rent, sp, puesto }) : t("aviso_resumen_sin_datos"), ir: null };
     case "resumen_cierre":
