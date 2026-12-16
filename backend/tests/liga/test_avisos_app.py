@@ -71,7 +71,7 @@ def test_tipo_sin_canal_de_app_no_sale_por_la_app(fabrica, expo) -> None:  # noq
     uid = _usuario(fabrica)
     _dispositivo(fabrica, uid, "ExponentPushToken[cccccccccccc3]")
     with comun.sesion(fabrica) as db:
-        avisos.avisar(db, uid, "empieza")
+        avisos.avisar(db, uid, "solo_web", clave="empieza")
     assert expo["mensajes"] == []
 
 
