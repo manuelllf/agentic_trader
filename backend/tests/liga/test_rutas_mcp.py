@@ -537,8 +537,8 @@ def api_mcp(monkeypatch):  # noqa: ANN001, ANN201
                          visibilidad: str = "publicada") -> tuple[str, int]:
         eid = cx.execute(
             "insert into liga.estrategias (dueno_id, tipo, nombre, estado, visibilidad, "
-            "forma, dibujo, color1, color2) values (%s, 'usuario', %s, %s, %s, "
-            "'circulo', 'liso', '#112233', '#445566') returning id::text",
+            "declara_posiciones, forma, dibujo, color1, color2) values (%s, 'usuario', %s, %s, %s, "
+            "'no', 'circulo', 'liso', '#112233', '#445566') returning id::text",
             (uid, nombre, estado, visibilidad),
         ).fetchone()[0]
         rid = cx.execute(
