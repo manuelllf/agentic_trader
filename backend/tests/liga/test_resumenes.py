@@ -214,6 +214,7 @@ def test_contenido_de_cierre_compara_posiciones(monkeypatch, dos_jornadas):
 
     monkeypatch.setattr(resumenes, '_extremos', lambda *a: (None, None))
     monkeypatch.setattr(resumenes, '_hito', lambda *a: (None, {}))
+    monkeypatch.setattr(resumenes.comparativa, 'retornos_acumulados', lambda *a: {})
 
     jornada = SimpleNamespace(id=2, numero=2, total=52, temporada_id=1, estado='cerrada',
                               dia_base=date(2027, 2, 1), sp_rentabilidad=2)

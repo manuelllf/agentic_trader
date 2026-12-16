@@ -25,12 +25,11 @@ type Quitada = {
 type RendimientoExt = RendimientoFicha & { quitadas?: Quitada[] };
 type RecetaExt = Receta & { nombres?: Record<string, string> };
 
-type Dato = "rent" | "vs" | "puntos";
-const DATOS: Dato[] = ["rent", "vs", "puntos"];
+type Dato = "rent" | "vs";
+const DATOS: Dato[] = ["rent", "vs"];
 const ETIQUETA_DATO: Record<Dato, string> = {
   rent: "ficha_dato_rent",
   vs: "ficha_dato_vs",
-  puntos: "ficha_dato_puntos",
 };
 const ESPACIO_DURO = "\u00A0";
 
@@ -128,7 +127,6 @@ export function BloqueJornadasFicha({
   const resueltas = jornadas.filter((j) => j.rentabilidad !== null && j.rentabilidad !== undefined);
   const ultima = jornadas[jornadas.length - 1];
   const enCurso = ultima && (ultima.rentabilidad === null || ultima.rentabilidad === undefined) && mercado ? ultima : null;
-  const puntosTotales = resueltas.reduce((suma, j) => suma + (j.puntos ?? 0), 0);
 
   const quitadas = rendimiento?.quitadas ?? [];
   const nombres = receta?.nombres ?? {};
@@ -158,7 +156,6 @@ export function BloqueJornadasFicha({
     const rent = j.rentabilidad == null ? null : Number(j.rentabilidad);
     const sp = j.sp500 == null ? null : Number(j.sp500);
     const vs = rent !== null && sp !== null ? rent - sp : null;
-    if (dato === "puntos") return { texto: j.puntos != null ? String(j.puntos) : "-", clase: "" };
     if (dato === "vs") return { texto: vs === null ? "-" : signo(vs, 1, locale), clase: claseDe(vs) };
     return { texto: rent === null ? "-" : porcentaje(rent, 1, locale), clase: claseDe(rent) };
   };
@@ -207,7 +204,7 @@ export function BloqueJornadasFicha({
             )}
           </div>
           <p className="fi-mini">
-            {t("app_ficha_jornadas_resumen", { count: resueltas.length, points: puntosTotales })}
+            {t("app_ficha_jornadas_resumen", { count: resueltas.length })}
           </p>
 
           {escritorio ? (
@@ -217,7 +214,6 @@ export function BloqueJornadasFicha({
                 <span role="columnheader" className="der">{t("ficha_dato_rent")}</span>
                 <span role="columnheader" className="der">{t("app_ficha_sp_col")}</span>
                 <span role="columnheader" className="der">{t("ficha_dato_vs")}</span>
-                <span role="columnheader" className="der">{t("ficha_dato_puntos")}</span>
               </div>
               {enCurso && mercado && (
                 <div className="fi-tj-fila" role="row">
@@ -228,13 +224,12 @@ export function BloqueJornadasFicha({
                   <span className={`fi-tj-num num der${mercado.diferencia != null ? ` ${claseDe(mercado.diferencia)}-t` : ""}`} role="cell">
                     {mercado.rentabilidad == null ? "-" : porcentaje(Number(mercado.rentabilidad), 1, locale)}
                   </span>
-                  <span className="fi-tj-num num der muted-t" role="cell">
+                  <span className={`fi-tj-num num der muted-t`} role="cell">
                     {mercado.sp500 == null ? "-" : porcentaje(Number(mercado.sp500), 1, locale)}
                   </span>
                   <span className={`fi-tj-num num der${mercado.diferencia != null ? ` ${claseDe(mercado.diferencia)}-t` : ""}`} role="cell">
                     {mercado.diferencia == null ? "-" : signo(Number(mercado.diferencia), 1, locale)}
                   </span>
-                  <span className="fi-tj-num num der muted-t" role="cell">-</span>
                 </div>
               )}
               {[...resueltas].reverse().map((j) => {
@@ -255,9 +250,6 @@ export function BloqueJornadasFicha({
                     <span className={`fi-tj-num num der${vs != null ? ` ${claseDe(vs)}-t` : ""}`} role="cell">
                       {vs == null ? "-" : signo(vs, 1, locale)}
                     </span>
-                    <span className="fi-tj-num num der" role="cell">
-                      {j.puntos != null ? String(j.puntos) : "-"}
-                    </span>
                   </div>
                 );
               })}
@@ -270,26 +262,22 @@ export function BloqueJornadasFicha({
                     <b>{t("ficha_jornada", { round: enCurso.numero })}</b>
                     <small>{t("app_ficha_jornada_en_curso")}</small>
                   </div>
-                  {dato === "puntos"
-                    ? pildora("-", "")
-                    : dato === "vs"
-                      ? pildora(
-                        mercado.diferencia == null ? "-" : signo(Number(mercado.diferencia), 1, locale),
-                        claseDe(mercado.diferencia),
-                      )
-                      : pildora(
-                        mercado.rentabilidad == null ? "-" : porcentaje(Number(mercado.rentabilidad), 1, locale),
-                        claseDe(mercado.diferencia),
-                      )}
+                  {dato === "vs"
+                    ? pildora(
+                      mercado.diferencia == null ? "-" : signo(Number(mercado.diferencia), 1, locale),
+                      claseDe(mercado.diferencia),
+                    )
+                    : pildora(
+                      mercado.rentabilidad == null ? "-" : porcentaje(Number(mercado.rentabilidad), 1, locale),
+                      claseDe(mercado.diferencia),
+                    )}
                 </li>
               )}
               {[...resueltas].reverse().map((j, idx) => {
                 const { texto, clase } = datoDe(j);
-                const sub = j.sp500 != null && j.puntos != null
-                  ? t("app_ficha_jornada_detalle", { points: j.puntos, sp: porcentaje(Number(j.sp500), 1, locale) })
-                  : j.puntos != null
-                    ? t("strategies_points", { count: j.puntos })
-                    : undefined;
+                const sub = j.sp500 != null
+                  ? t("app_ficha_jornada_detalle", { sp: porcentaje(Number(j.sp500), 1, locale) })
+                  : undefined;
                 return (
                   <li key={j.numero} className={`fi-emp-fila${idx > 0 || Boolean(enCurso) ? " sep" : ""}`}>
                     <div className="fi-emp-izq">

@@ -293,7 +293,10 @@ def movimientos_clasificacion(db: Session, temporada_id: int) -> dict[str, int]:
             created[key] = row["creada"]
         def diff(key: str) -> Decimal:
             return _diferencia_clasificacion(ret_factor[key], sp_factor[key])
-        ordered = sorted(points, key=lambda key: (-points[key], -diff(key), created[key], key))
+        ordered = sorted(
+            points,
+            key=lambda key: (-ret_factor[key], -diff(key), created[key], key),
+        )
         return {key: index + 1 for index, key in enumerate(ordered)}
 
     before = positions(previous_cutoff)
@@ -344,7 +347,10 @@ def movimientos_grupo(db: Session, temporada_id: int,
             sp_factor[alias] *= _factor_clasificacion(Decimal(row["sp_rentabilidad"]))
         def diff(alias: str) -> Decimal:
             return _diferencia_clasificacion(ret_factor[alias], sp_factor[alias])
-        ordered = sorted(points, key=lambda alias: (-points[alias], -diff(alias), alias))
+        ordered = sorted(
+            points,
+            key=lambda alias: (-ret_factor[alias], -diff(alias), alias),
+        )
         return {alias: index + 1 for index, alias in enumerate(ordered)}
 
     before = positions(previous_cutoff)

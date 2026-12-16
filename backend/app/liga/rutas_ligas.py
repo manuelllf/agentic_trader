@@ -227,11 +227,11 @@ def _miembros(db: Session, liga_ids: list, temporada: int | None, jornada_id: in
                   where i.estrategia_id = e.id and j.temporada_id = :t
                     and i.estado in ('formada', 'cerrada')
                 ))))
-            order by c.puntos desc nulls last, c.dif_sp desc nulls last, e.creada, e.id
+            order by c.dif_sp desc nulls last, e.creada, e.id
             limit 1
         ) s on true
         where m.liga_id = any(:ids)
-        order by m.liga_id, coalesce(s.puntos, -1) desc, coalesce(s.dif_sp, -999) desc, p.alias
+        order by m.liga_id, coalesce(s.dif_sp, -999) desc, p.alias
     """), {"ids": liga_ids, "t": temporada, "j": jornada_id}).all()
 
 
@@ -258,8 +258,7 @@ def _aplicar_clasificacion_viva(filas, vivas: dict) -> list[SimpleNamespace]:  #
             miembro.provisional = True
         miembros.append(miembro)
     return sorted(miembros, key=lambda m: (
-        m.liga_id, -(m.puntos if m.puntos is not None else -1),
-        -(m.dif_sp if m.dif_sp is not None else -999), m.alias))
+        m.liga_id, -(m.dif_sp if m.dif_sp is not None else -999), m.alias))
 
 
 def _resultados_del_mes(db: Session, liga_ids: list,
@@ -357,6 +356,16 @@ def ver_liga(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
             else:
                 acumulados[estrategia_id] = viva.acumulado
                 series[estrategia_id] = viva.serie
+    miembros = sorted(
+        miembros,
+        key=lambda m: (
+            m.estrategia_id not in acumulados,
+            -(acumulados[m.estrategia_id]["rentabilidad"]
+              if m.estrategia_id in acumulados else Decimal(0)),
+            -(m.dif_sp if m.dif_sp is not None else Decimal(-999)),
+            m.alias,
+        ),
+    )
     movimientos = (movimientos_grupo(db, temporada, estrategia_por_miembro)
                    if temporada is not None else {})
     vivo = diario.vivo(jornada.id) if jornada else None

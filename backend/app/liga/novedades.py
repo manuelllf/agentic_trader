@@ -202,15 +202,24 @@ def construir(db: Session, ahora: datetime | None = None) -> NovedadesOut | None
         semana = None
         if jornada is not None:
             filas = db.execute(text("""
-                select v.puntos, v.dif_sp, e.creada, v.estrategia_id
+                select v.dif_sp, e.creada, v.estrategia_id
                 from liga.v_clasificacion v join liga.estrategias e on e.id = v.estrategia_id
                 where v.temporada_id = :t
             """), {"t": jornada.temporada_id}).all()
-            ordenadas = sorted(filas, key=lambda f: (-f.puntos, -f.dif_sp, f.creada,
-                                                     str(f.estrategia_id)))
+            acumulados = comparativa.retornos_acumulados(
+                db, [str(f.estrategia_id) for f in filas])
+            ordenadas = sorted(
+                filas,
+                key=lambda f: (
+                    str(f.estrategia_id) not in acumulados,
+                    -acumulados[str(f.estrategia_id)]["rentabilidad"]
+                    if str(f.estrategia_id) in acumulados else 0,
+                    -f.dif_sp, f.creada, str(f.estrategia_id),
+                ),
+            )
             puesto = next((n for n, f in enumerate(ordenadas, 1)
                            if str(f.estrategia_id) == str(e.id)), None)
-            movimiento = (comparativa.movimientos_clasificacion(db, jornada.temporada_id)
+            movimiento = (comparativa.movimientos_rentabilidad(db, jornada.temporada_id)
                           .get(str(e.id))) if puesto is not None else None
             semana = SemanaOut(dia_inicio=jornada.dia_inicio, dia_fin=jornada.dia_fin,
                                rentabilidad=jornada.rentabilidad, sp500=jornada.sp500,

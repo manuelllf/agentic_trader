@@ -484,7 +484,7 @@ export default function PrivadaDetalle() {
                       cabecera={panel === "semana"
                         ? t("app_liga_privadas_con_resultado", { con: filas.length, total: detalle.n_miembros })
                         : t("app_liga_privadas_puntos_cerradas")}
-                      modos={panel === "semana" ? ["rent", "vs"] : ["rent", "vs", "pts"]}
+                      modos={["rent", "vs"]}
                       etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad"), pts: t("league_modo_puntos") } satisfies Record<ModoRanking, string>}
                       entradas={entradas}
                     />

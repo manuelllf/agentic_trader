@@ -256,7 +256,7 @@ def _detalle(db: Session, j: JornadaOut, con_id: bool) -> JornadaDetalle:
         left join liga.resultados r on r.inscripcion_id = i.id
         where i.jornada_id = :j
           and (e.historial_desde is null or j.dia_base >= e.historial_desde)
-        order by r.puntos desc nulls last, r.rentabilidad desc nulls last, e.creada
+        order by r.rentabilidad desc nulls last, e.creada
         limit :tope
     """), {"j": j.id, "tope": _TOPE_VIVA if en_juego else _TOPE_FILAS_JORNADA}).all()
     total = db.execute(text("""
@@ -321,11 +321,9 @@ def _general_viva(db: Session, t: TemporadaOut, jornada, vivo: dict,
             acumulados[eid] = v.acumulado
             series[eid] = v.serie
     ordenadas = sorted(filas.values(), key=lambda f: (
-        -f.puntos, -f.dif_sp, f.creada, f.eid))
-    if orden == "rentabilidad":
-        ordenadas = ordenar_por_rentabilidad(ordenadas, acumulados)
-    movimientos = (movimientos_clasificacion(db, t.id) if orden == "puntos"
-                   else movimientos_rentabilidad(db, t.id))
+        -f.dif_sp, f.creada, f.eid))
+    ordenadas = ordenar_por_rentabilidad(ordenadas, acumulados)
+    movimientos = movimientos_rentabilidad(db, t.id)
 
     def fila(i: int, f) -> FilaClasificacion:
         return _fila(i + 1, f, con_id, acumulados.get(f.eid),
@@ -371,9 +369,9 @@ def clasificacion(temporada: int | None = None, desde: int = Query(0, ge=0),
     """
     total = db.execute(text(f"select count(*) {base}"), {"t": t.id}).scalar_one()
     columnas = f"{_EQUIPO}, c.puntos, c.jornadas, c.ganadas, c.empatadas, c.perdidas, c.dif_sp"
-    orden_sql = "c.puntos desc, c.dif_sp desc, e.creada, e.id"
+    orden_sql = "c.dif_sp desc, e.creada, e.id"
     consulta = f"select {columnas} {base} order by {orden_sql}"
-    if orden == "rentabilidad":
+    if True:
         todas = db.execute(text(consulta), {"t": t.id}).all()
         acumulados = retornos_acumulados(db, [f.eid for f in todas])
         series = series_acumuladas(db, [f.eid for f in todas])
@@ -463,7 +461,7 @@ def jornadas_recientes(cuantas: int = Query(10, ge=1, le=20),
                       when r.rentabilidad > j.sp_rentabilidad then '+'
                       when r.rentabilidad < j.sp_rentabilidad then '-'
                       else '0' end
-                 order by r.puntos desc nulls last, r.rentabilidad desc nulls last,
+                 order by r.rentabilidad desc nulls last,
                           e.creada
                ) filter (where i.id is not null), '{}') as signos,
                count(i.id) as total,

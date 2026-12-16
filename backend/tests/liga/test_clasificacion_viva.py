@@ -176,7 +176,7 @@ def test_interruptor_apagado_conserva_la_respuesta_cerrada(monkeypatch, orden):
     assert respuesta.total == 3
     assert respuesta.jornada_provisional is None
     assert all(not f.provisional for f in respuesta.filas)
-    esperado = ["a", "c", "b"] if orden == "rentabilidad" else ["a", "b", "c"]
+    esperado = ["a", "c", "b"]
     assert [f.equipo.nombre for f in respuesta.filas] == esperado
     assert all(f.puntos == 3 and f.jornadas == 1 for f in respuesta.filas)
 

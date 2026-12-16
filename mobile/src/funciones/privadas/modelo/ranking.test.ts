@@ -73,11 +73,11 @@ describe("ordenJornada", () => {
 });
 
 describe("ordenTabla", () => {
-  it("ordena por puntos y luego por diferencia con el S&P", () => {
+  it("ordena por rentabilidad acumulada y luego por diferencia con el S&P", () => {
     const lista = [
-      miembro({ alias: "ana", puntos: 10, dif_sp: "1" }),
-      miembro({ alias: "luis", puntos: 12, dif_sp: "-2" }),
-      miembro({ alias: "marta", puntos: 10, dif_sp: "4" }),
+      miembro({ alias: "ana", acumulado: { rentabilidad: "4.0", diferencia_pp: "1" }, dif_sp: "1" }),
+      miembro({ alias: "luis", acumulado: { rentabilidad: "6.5", diferencia_pp: "-2" }, dif_sp: "-2" }),
+      miembro({ alias: "marta", acumulado: { rentabilidad: "4.0", diferencia_pp: "4" }, dif_sp: "4" }),
     ];
     expect(ordenTabla(lista).map((m) => m.alias)).toEqual(["luis", "marta", "ana"]);
   });
@@ -204,14 +204,21 @@ describe("resumenPuesto", () => {
     }
   });
 
-  it("en temporada no incluye margen y devuelve no participa si no estás en la jornada", () => {
+  it("en temporada calcula el margen por rentabilidad acumulada y devuelve no participa si no estás en la jornada", () => {
     const lista = [
-      miembro({ alias: "nacho", puntos: 12, por_jornada: [{ numero: 4, rentabilidad: "1.0", diferencia: "0.0", puntos: 2 }] }),
-      miembro({ alias: "manuel", es_yo: true, puntos: 8, por_jornada: [] }),
+      miembro({ alias: "nacho", acumulado: { rentabilidad: "5.2", diferencia_pp: "1.0" }, por_jornada: [{ numero: 4, rentabilidad: "1.0", diferencia: "0.0", puntos: 2 }] }),
+      miembro({ alias: "manuel", es_yo: true, acumulado: { rentabilidad: "3.8", diferencia_pp: "-0.4" }, por_jornada: [] }),
     ];
     const tabla = ordenTabla(lista);
     const resTabla = resumenPuesto(tabla, lista, "tabla", 4, false);
-    expect(resTabla).toEqual({ participa: true, puesto: 2, total: 2, esLider: false, margen: null, rival: null });
+    expect(resTabla.participa).toBe(true);
+    if (resTabla.participa) {
+      expect(resTabla.puesto).toBe(2);
+      expect(resTabla.total).toBe(2);
+      expect(resTabla.esLider).toBe(false);
+      expect(resTabla.rival).toBe("nacho");
+      expect(resTabla.margen).toBeCloseTo(1.4, 5);
+    }
 
     const j4 = ordenJornada(lista, 4, false);
     const resJ4 = resumenPuesto(j4, lista, "semana", 4, false);

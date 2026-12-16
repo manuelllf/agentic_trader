@@ -66,7 +66,7 @@ export type EstrategiaElegible = {
   estado: string;
 };
 
-export const MODOS: Record<Panel, readonly Modo[]> = { semana: ["rent", "vs"], tabla: ["rent", "vs", "pts"] };
+export const MODOS: Record<Panel, readonly Modo[]> = { semana: ["rent", "vs"], tabla: ["rent", "vs"] };
 
 /** Puede verse la estrategia: la propia siempre, las demás solo si su autor la publica. */
 export function puedeVerse(m: Miembro): boolean {
@@ -113,13 +113,17 @@ export function ordenSemana(miembros: Miembro[]): MiembroConEstrategia[] {
   return ordenJornada(miembros, null, true);
 }
 
-/** Clasificación de la temporada: puntos, luego diferencia con el S&P y luego alias. */
+/** Clasificación de la temporada: rentabilidad acumulada, luego diferencia con el S&P y alias. */
 export function ordenTabla(miembros: readonly Miembro[]): MiembroConEstrategia[] {
   const con = miembros.filter((m): m is MiembroConEstrategia => !!m.estrategia);
-  return con.sort((a, b) =>
-    (b.puntos ?? 0) - (a.puntos ?? 0) ||
-    Number(b.dif_sp ?? 0) - Number(a.dif_sp ?? 0) ||
-    a.alias.localeCompare(b.alias));
+  return con.sort((a, b) => {
+    const ra = a.acumulado ? Number(a.acumulado.rentabilidad) : null;
+    const rb = b.acumulado ? Number(b.acumulado.rentabilidad) : null;
+    if (ra !== null && rb !== null && rb !== ra) return rb - ra;
+    if (ra === null && rb !== null) return 1;
+    if (ra !== null && rb === null) return -1;
+    return Number(b.dif_sp ?? 0) - Number(a.dif_sp ?? 0) || a.alias.localeCompare(b.alias);
+  });
 }
 
 /** Miembros sin resultado todavía en el panel actual (compatibilidad con pruebas previas). */
@@ -203,11 +207,26 @@ export function resumenPuesto(
     return { participa: false, tieneEstrategia: Boolean(yo?.estrategia) };
   }
   const esLider = idx === 0;
-  if (panel !== "semana" || filas.length < 2) {
+  if (filas.length < 2) {
     return { participa: true, puesto: idx + 1, total: filas.length, esLider, margen: null, rival: null };
   }
   const yo = filas[idx]!;
   const rivalFila = esLider ? filas[1]! : filas[0]!;
+  if (panel === "tabla") {
+    const ra = yo.acumulado ? Number(yo.acumulado.rentabilidad) : null;
+    const rb = rivalFila.acumulado ? Number(rivalFila.acumulado.rentabilidad) : null;
+    if (ra === null || rb === null) {
+      return { participa: true, puesto: idx + 1, total: filas.length, esLider, margen: null, rival: null };
+    }
+    return {
+      participa: true,
+      puesto: idx + 1,
+      total: filas.length,
+      esLider,
+      margen: Math.abs(ra - rb),
+      rival: rivalFila.alias,
+    };
+  }
   const rentYo = Number(resultadoEnJornada(yo, jornada, esActual)?.rentabilidad ?? 0);
   const rentRival = Number(resultadoEnJornada(rivalFila, jornada, esActual)?.rentabilidad ?? 0);
   const margen = Math.abs(esLider ? rentYo - rentRival : rentRival - rentYo);

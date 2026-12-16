@@ -72,7 +72,7 @@ describe("ResultadosFicha", () => {
     pintar();
     expect(filas().map((f) => f.querySelector("b")!.textContent)).toEqual(["Jornada 4", "Jornada 3", "Jornada 2", "Jornada 1"]);
     expect(filas()[0]!.querySelector("small")!.textContent).toBe("En curso");
-    expect(div.querySelector(".fi-mini")!.textContent).toBe("3 cerradas, 2 puntos");
+    expect(div.querySelector(".fi-mini")!.textContent).toBe("3 cerradas");
   });
 
   it("cambia el dato de toda la lista al tocar una píldora (empieza en Rentabilidad como la app)", () => {
@@ -87,9 +87,9 @@ describe("ResultadosFicha", () => {
       ["+0,4", "lv-pildora bien"], ["+0,1", "lv-pildora"], ["−1,9", "lv-pildora mal"], ["+1,0", "lv-pildora bien"],
     ]);
     act(() => pildoras()[0]!.click());
-    expect(div.querySelector(".fi-cab-ciclo")!.textContent).toBe("Puntos");
+    expect(div.querySelector(".fi-cab-ciclo")!.textContent).toBe("Rentabilidad");
     expect(pildoras().map((p) => [p.textContent, p.className])).toEqual([
-      ["-", "lv-pildora"], ["1", "lv-pildora"], ["0", "lv-pildora"], ["1", "lv-pildora"],
+      [`+0,5${nbsp}%`, "lv-pildora bien"], [`+1,1${nbsp}%`, "lv-pildora bien"], [`−1,0${nbsp}%`, "lv-pildora mal"], [`+2,0${nbsp}%`, "lv-pildora bien"],
     ]);
   });
 

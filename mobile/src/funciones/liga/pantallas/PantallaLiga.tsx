@@ -27,11 +27,11 @@ import { useClasificacion, useJornada } from "../consultas/publico";
 
 type Vista = "semana" | "clasificacion";
 type DatoSemana = "vs" | "rent";
-type DatoTabla = "vs" | "rent" | "pts";
+type DatoTabla = "vs" | "rent";
 
 const DATOS_SEMANA: readonly DatoSemana[] = ["rent", "vs"];
-const DATOS_TABLA: readonly DatoTabla[] = ["rent", "vs", "pts"];
-const ETIQUETA_DATO: Record<DatoTabla, string> = { vs: "league_modo_vs", rent: "league_orden_rentabilidad", pts: "league_modo_puntos" };
+const DATOS_TABLA: readonly DatoTabla[] = ["rent", "vs"];
+const ETIQUETA_DATO: Record<DatoTabla, string> = { vs: "league_modo_vs", rent: "league_orden_rentabilidad" };
 const TONO: Record<"up" | "dn" | "fl", Tono> = { up: "bien", dn: "mal", fl: "neutro" };
 
 /** Pantalla de Liga (R01-R03): jornadas, esta semana y clasificación de temporada. */
@@ -239,11 +239,9 @@ export function PantallaLiga() {
               const dif = fila.acumulado ? Number(fila.acumulado.diferencia_pp) : Number(fila.dif_sp ?? 0);
               const rent = fila.acumulado ? Number(fila.acumulado.rentabilidad) : null;
               const tono = TONO[claseSigno(dif)];
-              const textoPildora = datoTabla === "pts"
-                ? String(fila.puntos)
-                : datoTabla === "rent"
-                  ? (rent === null ? "-" : porcentaje(rent, 1, locale))
-                  : signo(dif, 1, locale);
+              const textoPildora = datoTabla === "rent"
+                ? (rent === null ? "-" : porcentaje(rent, 1, locale))
+                : signo(dif, 1, locale);
               const tuya = esTuya(fila.equipo.id, fila.equipo.autor);
               const anterior = indice > 0 ? todas[indice - 1] : null;
               const anteriorTuya = anterior ? esTuya(anterior.equipo.id, anterior.equipo.autor) : false;
@@ -257,7 +255,7 @@ export function PantallaLiga() {
                   escudo={<Escudo nombre={fila.equipo.nombre} valor={escudoDeApi(fila.equipo.escudo)} casa={fila.equipo.casa} baldosa tamano={34} />}
                   nombre={fila.equipo.nombre}
                   grafica={serie.length >= 2 ? <Sparkline valores={serie} ancho={58} alto={28} tono={tono} /> : undefined}
-                  pildora={{ texto: textoPildora, tono: datoTabla === "pts" ? "neutro" : tonoCifra(datoTabla === "rent" ? rent : dif) }}
+                  pildora={{ texto: textoPildora, tono: tonoCifra(datoTabla === "rent" ? rent : dif) }}
                   alPulsarPildora={ciclarTabla}
                   alPulsar={() => abrirEstrategia(fila.equipo.id)}
                 />

@@ -90,10 +90,11 @@ describe("modelo de ranking por jornada de Privadas", () => {
       .toEqual([["Carmen", "sin_estrategia"]]);
   });
 
-  it("ordena temporada por puntos, luego dif_sp y luego alias", () => {
-    const a = miembro("Beto", { puntos: 6, dif_sp: 1.2 });
-    const b = miembro("Ana", { puntos: 6, dif_sp: 1.2 });
-    const c = miembro("Carlos", { puntos: 9, dif_sp: -0.5 });
+  it("ordena temporada por rentabilidad acumulada, luego dif_sp y luego alias", () => {
+    const baseAcum = { desde: "2026-10-01", hasta: "2026-12-11", periodos: 4, incompleta: false };
+    const a = miembro("Beto", { acumulado: { ...baseAcum, rentabilidad: 4.5, sp500: 3.3, diferencia_pp: 1.2 }, dif_sp: 1.2 });
+    const b = miembro("Ana", { acumulado: { ...baseAcum, rentabilidad: 4.5, sp500: 3.3, diferencia_pp: 1.2 }, dif_sp: 1.2 });
+    const c = miembro("Carlos", { acumulado: { ...baseAcum, rentabilidad: 6.0, sp500: 6.5, diferencia_pp: -0.5 }, dif_sp: -0.5 });
     expect(ordenTabla([a, b, c]).map((m) => m.alias)).toEqual(["Carlos", "Ana", "Beto"]);
   });
 });

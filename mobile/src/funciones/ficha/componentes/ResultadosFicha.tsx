@@ -13,12 +13,11 @@ import { AportesFicha } from "./AportesFicha";
 import { GraficaRendimiento } from "./GraficaRendimiento";
 import { BloquePrivado } from "./MetodologiaFicha";
 
-type Dato = "vs" | "rent" | "puntos";
-const DATOS: Dato[] = ["rent", "vs", "puntos"];
+type Dato = "vs" | "rent";
+const DATOS: Dato[] = ["rent", "vs"];
 const ETIQUETA_DATO: Record<Dato, string> = {
   vs: "ficha_dato_vs",
   rent: "ficha_dato_rent",
-  puntos: "ficha_dato_puntos",
 };
 const TONO: Record<"up" | "dn" | "fl", Tono> = { up: "bien", dn: "mal", fl: "neutro" };
 
@@ -51,7 +50,6 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
   const resueltas = jornadas.filter((j) => j.rentabilidad !== null && j.rentabilidad !== undefined);
   const ultima = jornadas[jornadas.length - 1];
   const enCurso = ultima && (ultima.rentabilidad === null || ultima.rentabilidad === undefined) && mercado ? ultima : null;
-  const puntosTotales = resueltas.reduce((suma, j) => suma + (j.puntos ?? 0), 0);
 
   if (!conSerie && resueltas.length === 0 && !enCurso) {
     if (rendimiento?.estado === "privado") {
@@ -64,7 +62,6 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
     const rent = j.rentabilidad == null ? null : Number(j.rentabilidad);
     const sp = j.sp500 == null ? null : Number(j.sp500);
     const vs = rent !== null && sp !== null ? rent - sp : null;
-    if (dato === "puntos") return { texto: j.puntos != null ? String(j.puntos) : "-", tono: "neutro" };
     if (dato === "vs") return { texto: vs === null ? "-" : signo(vs, 1, locale), tono: vs === null ? "neutro" : TONO[claseSigno(vs)] };
     return { texto: rent === null ? "-" : porcentaje(rent, 1, locale), tono: rent === null ? "neutro" : TONO[claseSigno(rent)] };
   };
@@ -184,7 +181,7 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
             </Pressable>
           </View>
           <Text style={[styles.mini, { color: color.muted }]}>
-            {t("app_ficha_jornadas_resumen", { count: resueltas.length, points: puntosTotales })}
+            {t("app_ficha_jornadas_resumen", { count: resueltas.length })}
           </Text>
 
           <View style={styles.listaJornadas}>
@@ -195,9 +192,7 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
                   <Text style={[styles.subFila, { color: color.muted }]}>{t("app_ficha_jornada_en_curso")}</Text>
                 </View>
                 <Pressable accessibilityRole="button" accessibilityLabel={t(ETIQUETA_DATO[dato])} onPress={ciclar} hitSlop={6}>
-                  {dato === "puntos" ? (
-                    <Pildora texto="-" tono="neutro" solida />
-                  ) : dato === "vs" ? (
+                  {dato === "vs" ? (
                     <Pildora
                       texto={mercado.diferencia == null ? "-" : signo(Number(mercado.diferencia), 1, locale)}
                       tono={mercado.diferencia == null ? "neutro" : TONO[claseSigno(Number(mercado.diferencia))]}
@@ -217,11 +212,9 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
             {[...resueltas].reverse().map((j, idx) => {
               const { texto, tono } = datoDe(j);
               const sub =
-                j.sp500 != null && j.puntos != null
-                  ? t("app_ficha_jornada_detalle", { points: j.puntos, sp: porcentaje(Number(j.sp500), 1, locale) })
-                  : j.puntos != null
-                    ? t("strategies_points", { count: j.puntos })
-                    : undefined;
+                j.sp500 != null
+                  ? t("app_ficha_jornada_detalle", { sp: porcentaje(Number(j.sp500), 1, locale) })
+                  : undefined;
               return (
                 <View
                   key={j.numero}

@@ -448,7 +448,7 @@ def posicion_propia(
         if v.acumulado is not None:
             acumulados[eid] = v.acumulado
 
-    ordenadas = sorted(filas.values(), key=lambda f: (-f.puntos, -f.dif_sp, f.creada, f.eid))
+    ordenadas = sorted(filas.values(), key=lambda f: (-f.dif_sp, f.creada, f.eid))
     ordenadas = rutas_publicas.ordenar_por_rentabilidad(ordenadas, acumulados)
 
     propias = [

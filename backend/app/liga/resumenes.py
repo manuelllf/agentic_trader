@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 
 from sqlalchemy import text
 
 from app import correo, correo_plantilla, precios
 from app.i18n import translate
-from app.liga import avisos, estrategias, rutas_ligas
+from app.liga import avisos, comparativa, estrategias, rutas_ligas
 from app.liga.models import Jornada
 from app.liga.motor import rentabilidad as motor
 from app.liga.motor.calendario import HORA_CIERRE_JORNADA, TZ_NUEVA_YORK, cortes_entre
@@ -98,12 +99,20 @@ def contenido(db, usuario_id, tipo, jornada_id) -> dict:
         salida["hito"], salida["hito_datos"] = _hito(
             db, usuario_id, fila.eid, fila.iid, j, fila.rentabilidad, j.sp_rentabilidad)
     oficiales = db.execute(text("""
-        select e.id::text as eid, e.creada, c.puntos, c.dif_sp
+        select e.id::text as eid, e.creada, c.dif_sp
         from liga.v_clasificacion c join liga.estrategias e on e.id = c.estrategia_id
         where c.temporada_id = :t
     """), {"t": j.temporada_id}).all()
     ranking = {f.eid: SimpleNamespace(**f._mapping) for f in oficiales}
-    orden = sorted(ranking.values(), key=lambda f: (-f.puntos, -f.dif_sp, f.creada, f.eid))
+    acumulados = comparativa.retornos_acumulados(db, list(ranking))
+    orden = sorted(
+        ranking.values(),
+        key=lambda f: (
+            f.eid not in acumulados,
+            -acumulados[f.eid]["rentabilidad"] if f.eid in acumulados else Decimal(0),
+            -f.dif_sp, f.creada, f.eid,
+        ),
+    )
     if fila:
         salida["puesto_general"] = next((n for n, f in enumerate(orden, 1)
                                          if f.eid == fila.eid), None)
