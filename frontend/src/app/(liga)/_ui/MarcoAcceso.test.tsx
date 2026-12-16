@@ -40,6 +40,18 @@ function montar(
 }
 
 describe("MarcoAcceso", () => {
+  it("las pestañas conservan el destino pedido con ?next", () => {
+    window.history.replaceState(null, "", "/entrar?next=%2Fcrear%3Festilo%3Dcalidad");
+    montar();
+    const enlaces = Array.from(contenedor.querySelectorAll(".v3-seg a")).map((a) => a.getAttribute("href"));
+    expect(enlaces).toEqual(["/entrar?next=%2Fcrear%3Festilo%3Dcalidad", "/registrar?next=%2Fcrear%3Festilo%3Dcalidad"]);
+    window.history.replaceState(null, "", "/entrar");
+    act(() => raiz.unmount());
+    montar();
+    expect(Array.from(contenedor.querySelectorAll(".v3-seg a")).map((a) => a.getAttribute("href")))
+      .toEqual(["/entrar", "/registrar"]);
+  });
+
   it("pone la cabecera arriba, el formulario en el centro y el pie abajo", () => {
     montar();
     const main = contenedor.querySelector("main");

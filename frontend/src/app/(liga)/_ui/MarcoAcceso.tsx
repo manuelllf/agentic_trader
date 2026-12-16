@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { AvisoIdioma } from "@/components/AvisoIdioma";
 import { SelectorIdioma } from "@/components/SelectorIdioma";
 import { useLanguage } from "@/i18n/Provider";
+import { useBusquedaUrl } from "@/lib/navegador";
 import { Marca } from "./Marca";
 import "./acceso-v3.css";
 
@@ -27,6 +28,9 @@ export function MarcoAcceso({
 }) {
   const t = useTranslations();
   const { locale, changing, selectLocale } = useLanguage();
+  // El destino pedido sobrevive al cambio entre Entrar y Crear cuenta.
+  const next = new URLSearchParams(useBusquedaUrl()).get("next");
+  const consulta = next ? `?next=${encodeURIComponent(next)}` : "";
   const sinPestanas = modo !== "completo";
   const claseTitulo = sinPestanas ? "v3-titulo" : "v3-sr";
   return (
@@ -43,10 +47,10 @@ export function MarcoAcceso({
         {!sinPestanas && !sinCambio && (
           <nav className="v3-seg" data-activo={pestana} aria-label={t("auth_pestanas")}>
             <span className="v3-pulgar" aria-hidden="true" />
-            <Link href="/entrar" aria-current={pestana === "entrar" ? "page" : undefined}>
+            <Link href={`/entrar${consulta}`} aria-current={pestana === "entrar" ? "page" : undefined}>
               {t("auth_entrar")}
             </Link>
-            <Link href="/registrar" aria-current={pestana === "crear" ? "page" : undefined}>
+            <Link href={`/registrar${consulta}`} aria-current={pestana === "crear" ? "page" : undefined}>
               {t("auth_crear_cuenta")}
             </Link>
           </nav>

@@ -142,6 +142,7 @@
   "portada_criba_nota": "Nota {nota}",
   "portada_criba_nota_ejemplo": "Ejemplo ilustrativo: los recuentos de empresas que pasan son de muestra, no de la foto actual.",
   "portada_criba_nota_real":"Foto del {fecha} y notas de ese día. Las {total} empresas del universo son reales. No es una recomendación.",
+  "portada_criba_crear_estilo": "Crear mi estrategia con este estilo",
   "portada_criba_ver_estilo": "Ver las reglas completas de este estilo",
   "portada_casa_ceja": "Estrategias de la casa",
   "portada_casa_titulo": "Tres referencias que batir",

@@ -187,8 +187,10 @@ describe("Portada", () => {
     expect(radios[0].tabIndex).toBe(0);
     expect(radios[1].tabIndex).toBe(-1);
 
-    const verEstilo = () => contenedor.querySelector('.demo-panel a.btn')?.getAttribute("href");
+    const verEstilo = () => contenedor.querySelector('.demo-panel a.btn:not(.pri)')?.getAttribute("href");
+    const crearEstilo = () => contenedor.querySelector('.demo-panel a.btn.pri')?.getAttribute("href");
     expect(verEstilo()).toBe("/estrategias/estrategia-calidad");
+    expect(crearEstilo()).toBe("/registrar?next=%2Fcrear%3Festilo%3Dcalidad");
 
     act(() => {
       radios[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));

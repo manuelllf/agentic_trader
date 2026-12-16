@@ -60,6 +60,8 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
   const router = useRouter();
   const searchParams = useSearchParams();
   const ideaParam = searchParams.get("idea") ?? "";
+  const estiloParam = searchParams.get("estilo") ?? "";
+  const [estiloUsado, setEstiloUsado] = useState(false);
   const { estado } = useSesionRequerida(RUTA_ACTUAL(estrategiaIdInicial));
   const sesionLista = estado !== "cargando";
 
@@ -77,22 +79,25 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
   const [entradaEstudio, setEntradaEstudio] = useState<EntradaEstudio | null>(null);
   const [claveEstudio, setClaveEstudio] = useState(0);
   const [avisoInicio, setAvisoInicio] = useState<string | null>(null);
+  const [mercado, setMercado] = useState<Mercado | null>(null);
 
   useEffect(() => {
     if (!sesionLista || estado !== "dentro") return;
     let vivo = true;
 
     async function cargarTodo() {
-      const [cat, merc] = await Promise.all([
-        obtener("catalogo-ampliado", getCatalogoAmpliado),
-        getMercadoAmpliado().catch(() => null),
-      ]);
+      // El mercado es lo más lento (el servidor lo calcula): la pantalla sale sin él y lo recibe después.
+      const mercadoPendiente = getMercadoAmpliado().catch(() => null);
+      const borradorPendiente = estrategiaIdInicial ? null : leerBorrador("nueva");
+      const cat = await obtener("catalogo-ampliado", getCatalogoAmpliado);
       if (!vivo) return;
       if (typeof cat === "string") {
         setErrorCatalogo(cat);
         return;
       }
-      const mercado = merc && typeof merc !== "string" ? merc : null;
+      void mercadoPendiente.then((merc) => {
+        if (vivo && merc && typeof merc !== "string") setMercado(merc);
+      });
 
       if (estrategiaIdInicial) {
         const [est, ficha] = await Promise.all([
@@ -107,7 +112,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
         const receta = typeof ficha === "string" ? null : ficha.receta;
         setCarga({
           catalogo: cat,
-          mercado,
+          mercado: null,
           borrador: null,
           edicion: { id: estrategiaIdInicial, estado: estadoDeEdicion(cat, est, receta) },
           ideaPortada: "",
@@ -115,7 +120,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
         return;
       }
 
-      const borradorRes = await leerBorrador("nueva");
+      const borradorRes = await borradorPendiente;
       if (!vivo) return;
       if (typeof borradorRes === "string") {
         setErrorCarga(borradorRes);
@@ -124,7 +129,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
       const ideaPortada = tomarIdeaPortada() ?? "";
       setCarga({
         catalogo: cat,
-        mercado,
+        mercado: null,
         borrador: borradorRes,
         ideaPortada: ideaPortada.slice(0, 300),
       });
@@ -185,7 +190,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
       <EstudioEstrategia
         key={carga.edicion ? carga.edicion.id : `estudio-${claveEstudio}`}
         catalogo={carga.catalogo}
-        mercado={carga.mercado}
+        mercado={mercado}
         inicial={carga.borrador}
         entrada={entradaEstudio}
         edicion={carga.edicion}
@@ -211,14 +216,16 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
   return (
     <PantallaInicioCrear
       catalogo={carga.catalogo}
-      mercado={carga.mercado}
+      mercado={mercado}
       borrador={carga.borrador}
       ideaInicial={ideaParam || carga.ideaPortada}
+      estiloInicial={estiloUsado ? "" : estiloParam}
       tieneEstrategias={tieneEstrategias}
       avisoExterno={avisoInicio}
       alLimpiarAviso={() => setAvisoInicio(null)}
       alRefrescarCatalogo={refrescarCatalogo}
       alAbrirEstudio={(entrada) => {
+        setEstiloUsado(true);
         setEntradaEstudio(entrada);
         setClaveEstudio((n) => n + 1);
         setEnEstudio(true);

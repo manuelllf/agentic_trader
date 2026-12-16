@@ -192,6 +192,21 @@ describe("modelo del estudio", () => {
 });
 
 describe("PantallaInicioCrear", () => {
+  it("abre el estudio con el estilo que llega por enlace, y no con uno que no existe", () => {
+    const props = {
+      catalogo: CATALOGO, mercado: MERCADO, borrador: null, ideaInicial: "", tieneEstrategias: false,
+      avisoExterno: null, alLimpiarAviso: () => {}, alRefrescarCatalogo: () => {},
+    };
+    const abrir = vi.fn();
+    montar(<PantallaInicioCrear {...props} estiloInicial="calidad" alAbrirEstudio={abrir} />);
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(abrir.mock.calls[0][0]).toMatchObject({ n_empresas: 5, reparto: "igual", max_por_sector: 2 });
+
+    const otro = vi.fn();
+    montar(<PantallaInicioCrear {...props} estiloInicial="inventado" alAbrirEstudio={otro} />);
+    expect(otro).not.toHaveBeenCalled();
+  });
+
   it("muestra cabecera sin segmentado de etapas ni enlace de intención y abre el estudio desde estilo o de cero", () => {
     const abrir = vi.fn();
     const div = montar(

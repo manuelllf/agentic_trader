@@ -212,6 +212,7 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .horquilla path.area-adel
 .lg :is(.portada, .bloque-pub) .demo { display: grid; gap: 28px; }
 .lg :is(.portada, .bloque-pub) .demo-lado { display: grid; gap: 16px; min-width: 0; align-content: start; }
 .lg :is(.portada, .bloque-pub) .demo-panel { display: grid; gap: 20px; min-width: 0; }
+.lg :is(.portada, .bloque-pub) .demo-acciones { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
 .lg :is(.portada, .bloque-pub) .globo-caja {
   width: 100%; max-width: 320px; margin-inline: auto;
   display: grid; gap: 8px; padding: 8px 8px 14px;

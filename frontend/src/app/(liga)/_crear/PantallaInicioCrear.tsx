@@ -30,6 +30,8 @@ type Props = {
   mercado: Mercado | null;
   borrador: { revision: number; contenido: ContenidoBorrador } | null;
   ideaInicial: string;
+  // Estilo que llega por enlace (?estilo=clave): abre su estudio sin pasar por el carril.
+  estiloInicial?: string;
   tieneEstrategias: boolean;
   avisoExterno: string | null;
   alLimpiarAviso: () => void;
@@ -43,6 +45,7 @@ export function PantallaInicioCrear({
   mercado,
   borrador,
   ideaInicial,
+  estiloInicial,
   tieneEstrategias,
   avisoExterno,
   alLimpiarAviso,
@@ -136,6 +139,13 @@ export function PantallaInicioCrear({
   function abrirDeCero() {
     alAbrirEstudio({ idea: "", reglas: [], desdeCero: true });
   }
+
+  useEffect(() => {
+    const pedido = catalogo.estilos.find((e) => e.clave === estiloInicial);
+    if (pedido) abrirConEstilo(pedido);
+    // Solo al montar: volver desde el estudio no debe reabrirlo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const elegido = catalogo.estilos.find((e) => e.clave === estiloAbierto);
   const mostrarEjemplo = !idea.trim() && !tieneEstrategias;

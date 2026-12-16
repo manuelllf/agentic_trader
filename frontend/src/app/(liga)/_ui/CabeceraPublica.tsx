@@ -62,7 +62,7 @@ export function CabeceraPublica({ conSesion = false }: { conSesion?: boolean }) 
   const acceso = conSesion
     ? { href: rutaEnIdioma("/cuenta", idioma), etiqueta: t("common_cuenta") }
     : { href: rutaEnIdioma("/entrar", idioma), etiqueta: t("account_entrar") };
-  const crear = { href: rutaEnIdioma("/entrar?next=/crear", idioma), etiqueta: t("publico_crear") };
+  const crear = { href: rutaEnIdioma("/registrar?next=/crear", idioma), etiqueta: t("publico_crear") };
   const enlace = (m: (typeof MENU_PUBLICO)[number], clase?: string) =>
     <Link key={m.id} className={clase} href={hrefPublico(m.ruta, idioma)}
       aria-current={m.id === activa ? "page" : undefined}>{clase ? <strong>{t(m.etiqueta)}</strong> : t(m.etiqueta)}</Link>;

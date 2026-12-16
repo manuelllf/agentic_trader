@@ -128,7 +128,7 @@ export default async function ComoFunciona() {
         </ul>
         <p className="cu-pie"><b>{t("help_question_heading")}</b> {t("help_question_text")}</p>
 
-        <Link className="cu-boton" href="/entrar?next=/crear">{t("help_create_strategy")}</Link>
+        <Link className="cu-boton" href="/registrar?next=/crear">{t("help_create_strategy")}</Link>
         <ul className="cu-grupo">
           <li><Link className="cu-celda" href="/liga"><span>{t("help_view_standings")}</span><span /><Chevron /></Link></li>
           <li><Link className="cu-celda" href="/aprender"><span>{t("help_aprender")}</span><span /><Chevron /></Link></li>

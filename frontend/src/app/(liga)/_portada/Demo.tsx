@@ -262,7 +262,10 @@ export function Demo({ datos, idioma }: Props) {
                 {!datos && <p className="nota">{t("portada_criba_nota_ejemplo")}</p>}
               </div>
             </div>
-            <p>
+            <p className="demo-acciones">
+              <Link className="btn pri" href={hrefPublico(`/registrar?next=${encodeURIComponent(`/crear?estilo=${claveActual}`)}`, idioma)}>
+                {t("portada_criba_crear_estilo")}
+              </Link>
               <Link className="btn" href={hrefPublico(`/estrategias/${slugDeEstilo(claveActual)}`, idioma)}>
                 {t("portada_criba_ver_estilo")}
               </Link>

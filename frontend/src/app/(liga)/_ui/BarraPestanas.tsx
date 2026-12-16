@@ -11,7 +11,9 @@ import { normalizeLocale } from "@/i18n/locale";
 import { quitarIdioma, rutaEnIdioma } from "@/i18n/rutas";
 import { usePathname, useRouter } from "next/navigation";
 import { useSesion } from "../_sesion/SesionContext";
-import { getCatalogo, getCreditos, getPortada, misEstrategias, misLigas } from "@/lib/liga/api";
+import {
+  getCatalogo, getCatalogoAmpliado, getCreditos, getMercadoAmpliado, getPortada, misEstrategias, misLigas,
+} from "@/lib/liga/api";
 import { precargar } from "@/lib/liga/cache";
 import { leerVolver } from "@/lib/liga/volver";
 import { EstadoEnlace } from "./EstadoEnlace";
@@ -179,6 +181,9 @@ export function BarraPestanas() {
       precargar("catalogo", getCatalogo);
       if (estado === "dentro") {
         precargar("mis-estrategias", misEstrategias);
+        // Crear espera estos dos; el mercado lo calcula el servidor y tarda unos segundos.
+        precargar("catalogo-ampliado", getCatalogoAmpliado);
+        void getMercadoAmpliado();
         precargar("mis-ligas", misLigas);
         if (CREDITOS_VISIBLES) precargar("creditos", getCreditos);
       } else if (estado === "fuera") {

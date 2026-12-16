@@ -87,7 +87,7 @@ it("el ejemplo lleva las notas sobre 100 y la nota final", async () => {
 it("enlaces, pie legal y barra de pestañas", async () => {
   cifras.valor = null;
   await pintar();
-  expect(container.querySelector("a.cu-boton")?.getAttribute("href")).toBe("/entrar?next=/crear");
+  expect(container.querySelector("a.cu-boton")?.getAttribute("href")).toBe("/registrar?next=/crear");
   const filas = Array.from(container.querySelectorAll("a.cu-celda"));
   expect(filas.map((a) => a.getAttribute("href"))).toEqual(["/liga", "/aprender", "/estrategias"]);
   expect(filas.every((a) => a.querySelector("svg.chev"))).toBe(true);

@@ -69,7 +69,7 @@ describe("CabeceraPublica", () => {
     expect(contenedor.querySelector("a.cp-acceso")?.getAttribute("href")).toBe("/entrar");
     expect(contenedor.querySelector("a.cp-acceso")?.textContent).toBe("Entrar");
     expect(contenedor.querySelector("a.cp-crear")?.textContent).toBe("Crear una estrategia");
-    expect(contenedor.querySelector("a.cp-crear")?.getAttribute("href")).toBe("/entrar?next=/crear");
+    expect(contenedor.querySelector("a.cp-crear")?.getAttribute("href")).toBe("/registrar?next=/crear");
     const idiomas = [...contenedor.querySelectorAll(".cp-idioma .selector-idioma a")];
     expect(idiomas.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["EN", "/en/aprender"], ["ES", "/aprender"]]);
   });
@@ -86,7 +86,7 @@ describe("CabeceraPublica", () => {
     expect(contenedor.querySelector('nav.cp-nav a[href="/en/blog"]')).not.toBeNull();
     expect(contenedor.querySelector('nav.cp-nav a[aria-current="page"]')?.textContent).toBe("Cryptic");
     expect(contenedor.querySelector("a.wordmark")?.getAttribute("href")).toBe("/en");
-    expect(contenedor.querySelector("a.cp-crear")?.getAttribute("href")).toBe("/en/entrar?next=/crear");
+    expect(contenedor.querySelector("a.cp-crear")?.getAttribute("href")).toBe("/en/registrar?next=/crear");
     expect(contenedor.querySelector("a.cp-acceso")?.getAttribute("href")).toBe("/cuenta");
   });
 
