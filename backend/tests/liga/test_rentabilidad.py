@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 
 from app.liga.motor.rentabilidad import (
+    aportes,
     pesos_mantenidos,
     rentabilidad_cartera,
     rentabilidad_sp,
@@ -95,3 +96,19 @@ def test_mantener_una_cartera_llena_sin_bajas_suma_100():
     cartera = [("SPL", Decimal(50)), ("DIV", Decimal(50))]
     pesos = pesos_mantenidos(cartera, CIERRES, BASE, D5)
     assert sum(p for _, p in pesos) == Decimal(100)
+
+
+def test_los_aportes_suman_la_rentabilidad_de_la_cartera_y_van_de_mas_a_menos():
+    filas = aportes(CARTERA, CIERRES, BASE, D2)
+    assert [f[0] for f in filas] == ["SPL", "DIV", "FUERA"]
+    # SPL: 40 % × 12 % = 4,8 pp; DIV: 30 % × 4,04 % = 1,212 pp; FUERA: 10 % × −10 % = −1 pp.
+    assert [f[3] for f in filas] == [Decimal("4.8000"), Decimal("1.2120"), Decimal("-1.0000")]
+    assert [f[2] for f in filas] == [Decimal("12.0000"), Decimal("4.0400"), Decimal("-10.0000")]
+    assert sum(f[3] for f in filas) == rentabilidad_cartera(CARTERA, CIERRES, BASE, D2)
+
+
+def test_aportes_sin_cierre_del_dia_base_o_con_dia_anterior_fallan_como_la_rentabilidad():
+    with pytest.raises(ValueError):
+        aportes([("DIV", Decimal("30"))], {"DIV": [Cierre(D1, 50.0)]}, BASE, D2)
+    with pytest.raises(ValueError):
+        aportes(CARTERA, CIERRES, D1, BASE)

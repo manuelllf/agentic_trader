@@ -8,11 +8,14 @@ from types import SimpleNamespace
 
 from sqlalchemy import text
 
-from app import correo, correo_plantilla
+from app import correo, correo_plantilla, precios
 from app.i18n import translate
-from app.liga import avisos, rutas_ligas
+from app.liga import avisos, estrategias, rutas_ligas
 from app.liga.models import Jornada
+from app.liga.motor import rentabilidad as motor
 from app.liga.motor.calendario import HORA_CIERRE_JORNADA, TZ_NUEVA_YORK, cortes_entre
+from app.liga.nombres_empresas import corto
+from app.liga.procesos import datos as datos_liga
 from app.liga.procesos.comun import auditar, fabrica_sistema, sesion
 
 logger = logging.getLogger(__name__)
@@ -68,7 +71,8 @@ def contenido(db, usuario_id, tipo, jornada_id) -> dict:
     """), {"j": jornada_id}).one()
     fila = db.execute(text("""
         select e.id::text as eid, e.nombre, i.id as iid,
-               r.rentabilidad, j.sp_rentabilidad as sp
+               r.rentabilidad, j.sp_rentabilidad as sp,
+               (select rc.idea from liga.recetas rc where rc.id = i.receta_id) as idea
         from liga.inscripciones i join liga.estrategias e on e.id = i.estrategia_id
         join liga.jornadas j on j.id = i.jornada_id
         left join liga.resultados r on r.inscripcion_id = i.id
@@ -80,7 +84,10 @@ def contenido(db, usuario_id, tipo, jornada_id) -> dict:
               "estrategia": fila.nombre if fila else None,
               "rentabilidad": fila.rentabilidad if fila else None,
               "sp": j.sp_rentabilidad, "puesto_general": None, "ligas": [],
-              "entran": [], "salen": [], "provisional": False}
+              "entran": [], "salen": [], "provisional": False,
+              "idea": fila.idea if fila else None, "mejor": None, "peor": None}
+    if fila:
+        salida["mejor"], salida["peor"] = _extremos(db, fila.iid, j)
     oficiales = db.execute(text("""
         select e.id::text as eid, e.creada, c.puntos, c.dif_sp
         from liga.v_clasificacion c join liga.estrategias e on e.id = c.estrategia_id
@@ -113,6 +120,24 @@ def contenido(db, usuario_id, tipo, jornada_id) -> dict:
                        if m.usuario_id == usuario_id and m.estrategia_id), None)
         salida["ligas"].append({"nombre": liga.nombre, "puesto": puesto})
     return salida
+
+
+def _extremos(db, inscripcion_id, j):
+    """La empresa que más sumó y la que más restó en la jornada, como (nombre, puntos). Si falta
+    un cierre o no hay cartera, ninguna: no se inventa."""
+    try:
+        posiciones = datos_liga.posiciones(db, [inscripcion_id])[inscripcion_id]
+        if not posiciones:
+            return None, None
+        cierres = precios.series(db, sorted({t for t, _ in posiciones}), j.dia_base, j.dia_fin)
+        filas = motor.aportes(posiciones, cierres, j.dia_base, j.dia_fin)
+    except ValueError:
+        return None, None
+    nombres = estrategias.nombres_de_la_foto([f[0] for f in filas])
+    def par(f):
+        return corto(f[0], nombres.get(f[0])), float(f[3])
+    mejor, peor = filas[0], filas[-1]
+    return (par(mejor) if mejor[3] > 0 else None), (par(peor) if peor[3] < 0 else None)
 
 
 def _caducidad(j):
@@ -164,6 +189,12 @@ def _porcentaje(valor, idioma):
     return f"{signo}{_numero(valor, idioma)}" + ("\u00a0%" if idioma == "es" else "%")
 
 
+def _puntos(valor, idioma):
+    """«+0,82 pp» o «−0,51 pp»: lo que una empresa sumó o restó a la rentabilidad."""
+    signo = "\u2212" if valor < 0 else "+"
+    return f"{signo}{_numero(valor, idioma)}\u00a0pp"
+
+
 def _correo(candidato, datos, tipo):
     idioma = candidato["idioma"]
     def t(clave, **valores):
@@ -174,8 +205,11 @@ def _correo(candidato, datos, tipo):
     rentabilidad, sp = datos["rentabilidad"], datos["sp"]
     filas = [(t("estrategia"), datos["estrategia"] or ninguna),
              (t("rentabilidad"), cifra(rentabilidad)),
-             (t("sp"), cifra(sp)),
-             (t("puesto_general"), str(datos["puesto_general"] or ninguna))]
+             (t("sp"), cifra(sp))]
+    for clave, extremo in (("mas_sumo", datos.get("mejor")), ("mas_resto", datos.get("peor"))):
+        if extremo:
+            filas.append((t(clave), f"{extremo[0]} {_puntos(extremo[1], idioma)}"))
+    filas.append((t("puesto_general"), str(datos["puesto_general"] or ninguna)))
     filas += [(t("puesto_liga", nombre=linea["nombre"]), str(linea["puesto"] or ninguna))
               for linea in datos["ligas"]]
     filas += [(t(k), ", ".join(datos[k]) or ninguna) for k in ("entran", "salen")]
@@ -189,8 +223,10 @@ def _correo(candidato, datos, tipo):
         veredicto = ("gana" if round(diferencia, 2) > 0 else
                      "pierde" if round(diferencia, 2) < 0 else "empata")
         intro = t(f"veredicto_{veredicto}", puntos=_numero(diferencia, idioma)) + " " + intro
+    idea = (datos.get("idea") or "").strip()
     texto, html = correo_plantilla.render(
         idioma=idioma, asunto=asunto, intro=intro, datos=filas,
+        cita=t("tu_idea", idea=idea) if idea else "",
         meta=t("provisional") if datos["provisional"] else "",
         enlace_texto=translate("correo_ver", idioma), ruta="/mias", pie=t("baja"),
         ajustes_texto=translate("correo_ajustes", idioma),

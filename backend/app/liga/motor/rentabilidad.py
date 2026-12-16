@@ -60,6 +60,22 @@ def serie_diaria(posiciones: Sequence[Posicion], cierres: Mapping[str, list[Cier
     return serie
 
 
+def aportes(posiciones: Sequence[Posicion], cierres: Mapping[str, list[Cierre]],
+            dia_base: date, dia: date) -> list[tuple[str, Decimal, Decimal, Decimal]]:
+    """Qué sumó o restó cada empresa a la rentabilidad de `rentabilidad_cartera`.
+
+    Devuelve (ticker, peso %, rentabilidad de la empresa %, aporte en puntos) por posición, del
+    que más suma al que más resta. La suma de los aportes es la rentabilidad de la cartera (la
+    caja rinde 0): son los mismos términos de `serie_diaria`, sin redondear antes de tiempo."""
+    _validar(posiciones)
+    if dia < dia_base:
+        raise ValueError(f"{dia} es anterior al día base ({dia_base})")
+    curvas = _curvas(posiciones, cierres, dia_base)
+    filas = [(t, peso, redondear((curvas[t].en(dia) - 1) * _CIEN, 4),
+              redondear(peso * (curvas[t].en(dia) - 1), 4)) for t, peso in posiciones]
+    return sorted(filas, key=lambda f: (-f[3], f[0]))
+
+
 def pesos_mantenidos(posiciones: Sequence[Posicion], cierres: Mapping[str, list[Cierre]],
                      dia_base: date, dia_fin: date) -> list[Posicion]:
     """Los pesos con los que una estrategia «Mantenerla» empieza la jornada siguiente.

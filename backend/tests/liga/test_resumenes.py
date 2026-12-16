@@ -208,6 +208,8 @@ def test_traducciones(idioma):
 def test_contenido_de_cierre_compara_posiciones(monkeypatch, dos_jornadas):
     from datetime import date
 
+    monkeypatch.setattr(resumenes, '_extremos', lambda *a: (None, None))
+
     jornada = SimpleNamespace(id=2, numero=2, total=52, temporada_id=1, estado='cerrada',
                               dia_base=date(2027, 2, 1), sp_rentabilidad=2)
     class DbContenido:
@@ -217,7 +219,7 @@ def test_contenido_de_cierre_compara_posiciones(monkeypatch, dos_jornadas):
                 return _Resultado([jornada])
             if 'e.nombre, i.id as iid' in consulta:
                 return _Resultado([SimpleNamespace(eid='e1', nombre='Ejemplo', iid=20,
-                                                   rentabilidad=5)])
+                                                   rentabilidad=5, idea='Mi idea')])
             if 'from liga.v_clasificacion' in consulta:
                 return _Resultado([SimpleNamespace(eid='e1', creada=1, puntos=3, dif_sp=1,
                                                    _mapping={'eid': 'e1', 'creada': 1,
@@ -241,6 +243,7 @@ def test_contenido_de_cierre_compara_posiciones(monkeypatch, dos_jornadas):
     assert resultado['sp'] == 2
     assert resultado['provisional'] is False
     assert resultado['puesto_general'] == 1
+    assert resultado['idea'] == 'Mi idea'
     assert resultado['ligas'] == [{'nombre': 'Amigos', 'puesto': 1}]
     assert resultado['entran'] == (['AAA', 'ZZZ'] if dos_jornadas else [])
     assert resultado['salen'] == (['OLD'] if dos_jornadas else [])
@@ -279,3 +282,48 @@ def test_sin_cifras_el_asunto_es_el_de_siempre(buzon, datos):
     resumenes.enviar_lote(_Db([cuenta(1)]), 'mensual', 1)
     assert buzon[0][1] == 'Cierre de la jornada 1 de 52 en Vennett'
     assert 'Sin datos' in buzon[0][2]
+
+
+def test_extremos_dan_la_que_mas_suma_y_la_que_mas_resta(monkeypatch):
+    from datetime import date
+    from decimal import Decimal
+
+    from app.precios import Cierre
+
+    base, fin = date(2027, 2, 1), date(2027, 2, 5)
+    monkeypatch.setattr(resumenes.datos_liga, 'posiciones', lambda db, ids: {
+        7: [('XOM', Decimal('50')), ('EQNR', Decimal('50'))]})
+    monkeypatch.setattr(resumenes.precios, 'series', lambda *a, **k: {
+        'XOM': [Cierre(base, 100.0), Cierre(fin, 110.0)],
+        'EQNR': [Cierre(base, 100.0), Cierre(fin, 96.0)]})
+    monkeypatch.setattr(resumenes.estrategias, 'nombres_de_la_foto',
+                        lambda tickers: {'XOM': 'Exxon Mobil Corporation', 'EQNR': 'Equinor ASA'})
+    j = SimpleNamespace(dia_base=base, dia_fin=fin)
+    mejor, peor = resumenes._extremos(None, 7, j)
+    assert mejor == ('ExxonMobil', 5.0)
+    assert peor == ('Equinor', -2.0)
+
+
+def test_extremos_sin_cartera_o_sin_cierre_no_inventan(monkeypatch):
+    from datetime import date
+
+    j = SimpleNamespace(dia_base=date(2027, 2, 1), dia_fin=date(2027, 2, 5))
+    monkeypatch.setattr(resumenes.datos_liga, 'posiciones', lambda db, ids: {7: []})
+    assert resumenes._extremos(None, 7, j) == (None, None)
+    from decimal import Decimal
+    monkeypatch.setattr(resumenes.datos_liga, 'posiciones',
+                        lambda db, ids: {7: [('XOM', Decimal('50'))]})
+    monkeypatch.setattr(resumenes.precios, 'series', lambda *a, **k: {'XOM': []})
+    assert resumenes._extremos(None, 7, j) == (None, None)
+
+
+def test_el_correo_lleva_la_idea_y_lo_que_mas_sumo_y_resto(buzon, datos):
+    datos.update(idea='Rentables y sin deuda', mejor=('ExxonMobil', 0.82), peor=('Equinor', -0.51))
+    resumenes.enviar_lote(_Db([cuenta(1, idioma='es'), cuenta(2, idioma='en')]), 'mensual', 1)
+    es, en = buzon
+    assert 'Tu idea: «Rentables y sin deuda»' in es[2]
+    assert 'Lo que más sumó: ExxonMobil +0,82\u00a0pp' in es[2]
+    assert 'Lo que más restó: Equinor \u22120,51\u00a0pp' in es[2]
+    assert 'Your idea: “Rentables y sin deuda”' in en[2]
+    assert 'What added the most: ExxonMobil +0.82\u00a0pp' in en[2]
+    assert 'Tu idea' in es[3] and 'ExxonMobil' in es[3]

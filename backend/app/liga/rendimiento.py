@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import precios
 from app.i18n import current_locale, translate
+from app.liga.motor import rentabilidad
 from app.liga.motor.catalogo import CATALOGO_VERSION, regla_de, validar_reglas
 from app.liga.motor.mensajes import Regla, presentar
 from app.liga.procesos.comun import fabrica_sistema
@@ -203,6 +204,7 @@ def datos_ficha(db: Session,estrategia_id: str, usuario_id: str | None = None,
                           numeros=[j["jornada_numero"] for j in jornadas],
                           totales=[j["jornada_total"] for j in jornadas])
     out["compras"] = _compras(by_round, series)
+    out["aportes"] = _aportes_ultima(by_round, series, as_of, jornadas[-1])
     out["evidencia"] = None
     out["quitadas"] = []
     if usuario_id is not None and out.get("serie"):
@@ -564,7 +566,31 @@ def _serie_guardada(by_round: Sequence[tuple[date, date, bool, list[tuple[str, D
     }
 
 
+def _aportes_ultima(by_round: Sequence[tuple[date, date, bool, list[tuple[str, Decimal]]]],
+                    series: dict, as_of: date, jornada) -> dict | None:  # noqa: ANN001
+    """Qué sumó o restó cada empresa en la última jornada guardada, hasta el último cierre que
+    hay (el del fin si ya cerró, o el de hoy si sigue en curso). `None` si falta algún precio:
+    no se inventa."""
+    base, fin, oficial, holdings = by_round[-1]
+    if not holdings:
+        return None
+    tope = fin if oficial else min(fin, as_of)
+    dias = [c.dia for c in series.get(precios.REFERENCIA, []) if base <= c.dia <= tope]
+    if not dias:
+        return None
+    dia = max(dias)
+    try:
+        filas = rentabilidad.aportes(holdings, series, base, dia)
+    except ValueError:
+        return None
+    return {"numero": jornada["jornada_numero"], "total": jornada["jornada_total"],
+            "oficial": oficial, "dia": dia,
+            "rentabilidad": float(sum((f[3] for f in filas), Decimal(0))),
+            "filas": [{"ticker": t, "peso": float(w), "rentabilidad": float(r), "aporte": float(a)}
+                      for t, w, r, a in filas]}
+
+
 def _sin_datos() -> dict:
     return {"estado": "sin_datos", "metodologia": translate("liga_rend_sin_cierres"),
             "oficial_hasta": None, "provisional_hasta": None, "incompleta": False,
-            "serie": [], "metricas": None, "evidencia": None}
+            "serie": [], "metricas": None, "evidencia": None, "aportes": None}

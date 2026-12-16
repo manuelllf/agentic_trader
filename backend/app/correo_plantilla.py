@@ -19,6 +19,8 @@ _CELDA = "padding:7px 12px 7px 0;border-bottom:1px solid #EEF3F3;font-size:14px;
 _H1 = "margin:0 0 6px;font-size:20px;line-height:1.3;font-weight:600;color:#111315;"
 _META = "margin:0 0 20px;font-size:13px;line-height:1.5;color:#646D76;"
 _INTRO = "margin:0 0 16px;font-size:15px;line-height:1.6;color:#41464C;"
+_CITA = ("margin:0 0 16px;padding:8px 12px;border-left:3px solid #0B6E68;background:#EEF3F3;"
+         "border-radius:0 8px 8px 0;font-size:14px;line-height:1.5;color:#111315;")
 _ENLACE = "color:#0B6E68;font-weight:600;text-decoration:underline;"
 _PIE = ("margin:24px 0 0;padding-top:14px;border-top:1px solid #DCE4E4;font-size:12px;"
         "line-height:1.55;color:#646D76;")
@@ -28,6 +30,7 @@ _OSCURO = """  @media (prefers-color-scheme: dark) {
     .hoja { background: #161A1D !important; }
     .tinta { color: #F3F4F4 !important; }
     .tinta2 { color: #C9CDD1 !important; }
+    .cita { background: #1E2428 !important; border-color: #4FA39D !important; }
     .gris { color: #9AA1A8 !important; }
     .enlace { color: #4FA39D !important; }
     .linea { border-color: #2A2F34 !important; }
@@ -76,7 +79,7 @@ def _logo(base: str) -> str:
 def render(*, idioma: str, asunto: str, intro: str, enlace_texto: str, ruta: str, pie: str,
            ajustes_texto: str, legal_texto: str, meta: str = "", filas: Sequence[Fila] = (),
            columnas: tuple[str, str] = ("", ""), datos: Sequence[tuple[str, str]] = (),
-           ajustes_ruta: str = "/cuenta/avisos") -> tuple[str, str]:
+           cita: str = "", ajustes_ruta: str = "/cuenta/avisos") -> tuple[str, str]:
     """Devuelve (texto, html) del correo. `meta`, `filas` y `datos` son opcionales: sin ellas no hay
     fecha ni tablas."""
     base = settings.url_publica
@@ -85,7 +88,7 @@ def render(*, idioma: str, asunto: str, intro: str, enlace_texto: str, ruta: str
     dominio = base.removeprefix("https://")
     cifras = "\n".join(f"{etiqueta}: {valor}" for etiqueta, valor in datos)
     texto = "\n\n".join(p for p in (
-        asunto, meta, intro, cifras, lista, f"{enlace_texto}: {enlace}",
+        asunto, meta, cita, intro, cifras, lista, f"{enlace_texto}: {enlace}",
         f"{pie}\n{ajustes_texto}: {ajustes}\nVennett · {dominio}") if p) + "\n"
     e = escape
     html = "\n".join([
@@ -109,6 +112,7 @@ def render(*, idioma: str, asunto: str, intro: str, enlace_texto: str, ruta: str
         _logo(base),
         f'<h1 class="tinta" style="{_H1}">{e(asunto)}</h1>',
         f'<p class="gris" style="{_META}">{e(meta)}</p>',
+        f'<p class="cita tinta" style="{_CITA}">{e(cita)}</p>' if cita else "",
         f'<p class="tinta2" style="{_INTRO}">{e(intro)}</p>',
         _datos(datos) if datos else "",
         _tabla(filas, columnas) if filas else "",
