@@ -555,7 +555,8 @@ def test_esquema_ci_refleja_la_ultima_migracion_y_copia_excluye_caches():
     raiz = Path(__file__).resolve().parents[2]
     esquema = (raiz / "tests/esquema_ci.sql").read_text(encoding="utf-8")
     # El marcador sigue al último script de sql/liga (073 solo son datos del críptico).
-    assert esquema.splitlines()[0] == "-- migraciones-liga: 078"
+    assert esquema.splitlines()[0] == "-- migraciones-liga: 080"
+    assert "historial_desde date" in esquema
     assert "CREATE TABLE liga.mcp_permisos (" in esquema
     assert "CREATE TABLE liga.reglas_catalogo (" in esquema
     # pg_dump escribe las sentencias en mayúsculas: la comparación no distingue caja.
