@@ -10,7 +10,6 @@ import { SegmentoLiga } from "../liga/SegmentoLiga";
 import { TextoEstrategia } from "./TextoEstrategia";
 import type { EstadoEstudio } from "./estado";
 import { enLista, porcentajeSimple } from "./frase";
-import { cifra } from "./reglaTexto";
 
 const FORMAS: { valor: EscudoValor["forma"]; etiqueta: string }[] = [
   { valor: "circulo", etiqueta: "builder_shape_circle" },
@@ -59,6 +58,8 @@ export function FaseFirmar({
 }: Props) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
+  // Con miles también en español (5.692), como en el resto de la web.
+  const conMiles = (n: number) => new Intl.NumberFormat(locale === "es" ? "es-ES" : "en-US", { useGrouping: true }).format(n);
   const [editandoEscudo, setEditandoEscudo] = useState(false);
 
   const elegidas = previa?.elegidas ?? [];
@@ -91,15 +92,15 @@ export function FaseFirmar({
           {elegidas.length > 0
             ? t.rich("app_crear_embudo_frase", {
                 b: (x) => <b>{x}</b>,
-                total: cifra(total, locale),
-                cumplen: cifra(cumplen, locale),
+                total: conMiles(total),
+                cumplen: conMiles(cumplen),
                 entran: elegidas.length,
                 lista: listaNombres,
               })
             : t.rich("app_crear_embudo_sin_lista", {
                 b: (x) => <b>{x}</b>,
-                total: cifra(total, locale),
-                cumplen: cifra(cumplen, locale),
+                total: conMiles(total),
+                cumplen: conMiles(cumplen),
                 entran: 0,
               })}
         </p>
