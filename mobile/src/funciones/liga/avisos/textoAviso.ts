@@ -17,9 +17,14 @@ export function textoAviso(aviso: AvisoApp, t: T, locale: "es" | "en", zona?: st
   const numero = typeof datos.numero === "number" ? datos.numero : texto(datos.numero);
   const puesto = typeof datos.puesto_general === "number" ? datos.puesto_general : "-";
   const rent = cifra(datos.rentabilidad);
+  const lista = (v: unknown): string[] => Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  const nombradas = (l: string[]) => l.length === 0 ? "-" : l.length <= 3 ? l.join(", ") : `${l.slice(0, 3).join(", ")} ${locale === "es" ? "y" : "and"} ${l.length - 3} ${locale === "es" ? "más" : "more"}`;
   const sp = cifra(datos.sp);
   switch (aviso.tipo) {
     case "cartera_lista":
+      if (cierra && (lista(datos.entran).length || lista(datos.salen).length)) {
+        return { titulo: t("aviso_cartera_lista_cambios_t"), texto: t("aviso_cartera_lista_cambios_d", { entran: nombradas(lista(datos.entran)), salen: nombradas(lista(datos.salen)), fecha: fecha(cierra), hora: hora(cierra) }), ir: "cartera" };
+      }
       return cierra ? { titulo: t("aviso_cartera_lista_t", { mes: mes(cierra) }), texto: t("aviso_cartera_lista_d", { fecha: fecha(cierra), hora: hora(cierra) }), ir: "cartera" } : null;
     case "cambios_cierran":
       return cierra ? { titulo: t("aviso_cambios_cierran_t", { hora: hora(cierra) }), texto: t("aviso_cambios_cierran_d"), ir: "cartera" } : null;

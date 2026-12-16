@@ -116,6 +116,8 @@
   "aviso_bajo_sp_d": "{rent} frente al {sp}. Pasa con pocas empresas: te lo contamos en el correo.",
   "aviso_informe_tres_meses_t": "Tres meses con {nombre}",
   "aviso_informe_tres_meses_d": "Mira qué la movió.",
+  "aviso_cartera_lista_cambios_t": "Tu cartera cambia este mes",
+  "aviso_cartera_lista_cambios_d": "Entra {entran} y sale {salen}. Puedes cambiarla hasta el {fecha} a las {hora}.",
   "aviso_empieza_t": "Empieza la jornada",
   "aviso_empieza_d": "Tu cartera ya compite.",
   "aviso_quitadas_vaciadas_t": "Tus quitadas no se aplicaron",

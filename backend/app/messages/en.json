@@ -158,6 +158,8 @@
   "api_provider_not_configured": "Set ENABLE_LLM=true and the provider key ({provider}_API_KEY).",
   "push_cartera_lista_title": "Portfolio ready",
   "push_cartera_lista_body": "You can change it until {date} at {time}.",
+  "push_cartera_lista_cambios_title": "Your portfolio changes this month",
+  "push_cartera_lista_cambios_body": "{entran} comes in and {salen} goes out. You can change it until {date} at {time}.",
   "push_cambios_cierran_title": "60 minutes left",
   "push_cambios_cierran_body": "Change your portfolio before {time}.",
   "push_empieza_title": "The round has started",

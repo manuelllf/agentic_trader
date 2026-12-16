@@ -26,6 +26,15 @@ const aviso = (tipo: string, datos: Record<string, unknown> = {}): Aviso => ({
 });
 
 describe("textoAviso", () => {
+  it("la cartera lista cuenta lo que entra y sale cuando hay cambios", () => {
+    const cierra = "2026-12-21T14:00:00Z";
+    const con = textoAviso(aviso("cartera_lista", { cierra, entran: ["XOM"], salen: ["A", "B", "C", "D", "E"] }), t, "es", "Europe/Madrid");
+    expect(con?.titulo).toBe("Tu cartera cambia este mes");
+    expect(con?.texto).toContain("Entra XOM y sale A, B, C y 2 más.");
+    const sin = textoAviso(aviso("cartera_lista", { cierra, entran: [], salen: [] }), t, "es", "Europe/Madrid");
+    expect(sin?.titulo).not.toBe("Tu cartera cambia este mes");
+  });
+
   it("cuenta los momentos: primer resultado, primera vez por debajo del S&P y tres meses", () => {
     const datos = { numero: 3, nombre: "Foso", rentabilidad: -2.1, sp: -0.4 };
     const primero = textoAviso(aviso("primer_resultado", datos), t, "es");

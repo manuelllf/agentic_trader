@@ -148,7 +148,7 @@ def guardar(db: Session, usuario_id: str, tipo: str, datos: dict, caduca: dateti
 
 def avisar(db: Session, usuario_id: str, tipo: str, url: str = "/mias",
            cierra: datetime | None = None, caduca: datetime | None = None,
-           datos: dict | None = None, **valores: str) -> int:
+           datos: dict | None = None, clave: str | None = None, **valores: str) -> int:
     """Manda push y correo opcional; devuelve el total de push y poda las suscripciones de baja.
     Con `caduca`, primero lo guarda para el panel."""
     if caduca is not None:
@@ -159,8 +159,8 @@ def avisar(db: Session, usuario_id: str, tipo: str, url: str = "/mias",
     zona = _zona(db, usuario_id)
     if cierra is not None:
         valores = {**valores, "date": _fecha(cierra, idioma, zona), "time": _hora(cierra, zona)}
-    titulo = translate(f"push_{tipo}_title", idioma, **valores)
-    cuerpo = translate(f"push_{tipo}_body", idioma, **valores)
+    titulo = translate(f"push_{clave or tipo}_title", idioma, **valores)
+    cuerpo = translate(f"push_{clave or tipo}_body", idioma, **valores)
     enviados = 0
     if subs:
         carga = json.dumps({"title": titulo, "body": cuerpo, "url": url, "tag": f"vennett-{tipo}"})
@@ -225,6 +225,43 @@ def _cierre_de_cambios(dia_inicio) -> datetime:  # noqa: ANN001 — date
     return cierre_de_cambios(dia_inicio).astimezone(UTC)
 
 
+MAX_NOMBRADAS = 3
+
+
+def _cambios_de_cartera(db: Session, dueno: str, jornada_id: int) -> tuple[list[str], list[str]]:
+    """Qué empresas entran y cuáles salen respecto a la jornada anterior en la primera estrategia
+    de la cuenta. Vacío si no había jornada anterior o la cartera es la misma."""
+    fila = db.execute(text("""
+        select i.id as actual,
+               (select i2.id from liga.inscripciones i2
+                join liga.jornadas j2 on j2.id = i2.jornada_id
+                where i2.estrategia_id = i.estrategia_id and j2.dia_fin = j.dia_base
+                  and i2.estado in ('formada', 'cerrada') order by i2.id desc limit 1) as anterior
+        from liga.inscripciones i join liga.estrategias e on e.id = i.estrategia_id
+        join liga.jornadas j on j.id = i.jornada_id
+        where i.jornada_id = :j and e.dueno_id = cast(:u as uuid) and e.tipo = 'usuario'
+          and i.estado in ('formada', 'sin_empresas')
+        order by e.creada, e.id limit 1
+    """), {"j": jornada_id, "u": dueno}).one_or_none()
+    if fila is None or fila.anterior is None:
+        return [], []
+    def tickers(inscripcion: int) -> set[str]:
+        return set(db.execute(text("select ticker from liga.posiciones where inscripcion_id = :i"),
+                              {"i": inscripcion}).scalars().all())
+    ahora, antes = tickers(fila.actual), tickers(fila.anterior)
+    return sorted(ahora - antes), sorted(antes - ahora)
+
+
+def _nombradas(tickers: list[str], idioma: str) -> str:
+    """«XOM, EQNR y 2 más»: las primeras y cuántas quedan."""
+    visibles = ", ".join(tickers[:MAX_NOMBRADAS])
+    resto = len(tickers) - MAX_NOMBRADAS
+    if resto <= 0:
+        return visibles
+    union, mas = ("y", "más") if idioma == "es" else ("and", "more")
+    return f"{visibles} {union} {resto} {mas}"
+
+
 def avisar_formacion(jornada_id: int, fabrica: Fabrica = fabrica_sistema) -> int:
     """Tras formar la jornada, avisa de las incidencias: sin su pregunta o sin sus quitadas.
     Nunca lanza."""
@@ -248,8 +285,18 @@ def avisar_formacion(jornada_id: int, fabrica: Fabrica = fabrica_sistema) -> int
                                    datos={"jornada_id": jornada_id, "nombre": d.nombre})
             # «Tu cartera está lista»: una vez por cuenta, aunque tenga varias estrategias formadas.
             for dueno in _duenos(db, jornada_id):
-                enviados += avisar(db, dueno, "cartera_lista", cierra=cierra, caduca=cierra,
-                                   datos={"jornada_id": jornada_id})
+                entran, salen = _cambios_de_cartera(db, dueno, jornada_id)
+                if entran or salen:
+                    idioma, _ = _perfil(db, dueno)
+                    enviados += avisar(
+                        db, dueno, "cartera_lista", cierra=cierra, caduca=cierra,
+                        datos={"jornada_id": jornada_id, "entran": entran, "salen": salen},
+                        clave="cartera_lista_cambios",
+                        entran=_nombradas(entran, idioma) or "-",
+                        salen=_nombradas(salen, idioma) or "-")
+                else:
+                    enviados += avisar(db, dueno, "cartera_lista", cierra=cierra, caduca=cierra,
+                                       datos={"jornada_id": jornada_id})
     except Exception:
         logger.exception("No se pudieron mandar los avisos de la formación")
     return enviados

@@ -94,3 +94,42 @@ def test_pasadas_doce_horas_ya_no_avisa(mundo):
 def test_empieza_sale_por_la_app_y_por_correo():
     assert avisos.PREFERENCIA_APP["empieza"] == "cartera_lista"
     assert "empieza" in avisos._CON_CORREO
+
+
+class _FilaCambios:
+    """Dos inscripciones (la actual y la anterior) con sus posiciones."""
+
+    def __init__(self, actual, anterior, antes, ahora):
+        self.fila = SimpleNamespace(actual=1, anterior=2) if anterior else SimpleNamespace(
+            actual=1, anterior=None)
+        self.por_inscripcion = {1: ahora, 2: antes}
+
+    def execute(self, sql, parametros=None):
+        if "select i.id as actual" in str(sql):
+            return SimpleNamespace(one_or_none=lambda: self.fila)
+        tickers = self.por_inscripcion[parametros["i"]]
+        return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: list(tickers)))
+
+
+def test_cambios_de_cartera_entran_y_salen_ordenados():
+    db = _FilaCambios(1, 2, {"XOM", "EQNR", "AAA"}, {"XOM", "CVE", "BBB"})
+    assert avisos._cambios_de_cartera(db, "u", 9) == (["BBB", "CVE"], ["AAA", "EQNR"])
+
+
+def test_sin_jornada_anterior_o_sin_cambios_no_hay_cambios():
+    assert avisos._cambios_de_cartera(_FilaCambios(1, None, set(), {"A"}), "u", 9) == ([], [])
+    assert avisos._cambios_de_cartera(_FilaCambios(1, 2, {"A", "B"}, {"B", "A"}), "u", 9) == ([], [])
+
+
+def test_nombradas_corta_en_tres_y_cuenta_el_resto():
+    assert avisos._nombradas(["A", "B"], "es") == "A, B"
+    assert avisos._nombradas(["A", "B", "C", "D", "E"], "es") == "A, B, C y 2 más"
+    assert avisos._nombradas(["A", "B", "C", "D"], "en") == "A, B, C and 1 more"
+
+
+def test_la_cartera_lista_con_cambios_usa_su_propio_texto():
+    from app.i18n import translate
+    cuerpo = translate("push_cartera_lista_cambios_body", "es", entran="XOM", salen="EQNR",
+                       date="21 de diciembre", time="15:00")
+    assert cuerpo == ("Entra XOM y sale EQNR. Puedes cambiarla hasta el 21 de diciembre "
+                      "a las 15:00.")

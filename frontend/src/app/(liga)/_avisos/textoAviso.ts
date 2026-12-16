@@ -19,8 +19,13 @@ export function textoAviso(aviso: Aviso, t: T, locale: Locale, zona?: string): T
   const rent = cifra(aviso.datos.rentabilidad);
   const sp = cifra(aviso.datos.sp);
   const cartera: Destino = { ir: "cartera", href: "/mias" };
+  const lista = (v: unknown): string[] => Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  const nombradas = (l: string[]) => l.length === 0 ? "-" : l.length <= 3 ? l.join(", ") : `${l.slice(0, 3).join(", ")} ${locale === "es" ? "y" : "and"} ${l.length - 3} ${locale === "es" ? "más" : "more"}`;
   switch (aviso.tipo) {
     case "cartera_lista":
+      if (cierra && (lista(aviso.datos.entran).length || lista(aviso.datos.salen).length)) {
+        return { titulo: t("aviso_cartera_lista_cambios_t"), texto: t("aviso_cartera_lista_cambios_d", { entran: nombradas(lista(aviso.datos.entran)), salen: nombradas(lista(aviso.datos.salen)), fecha: fecha(cierra), hora: hora(cierra) }), destino: cartera };
+      }
       return cierra ? { titulo: t("aviso_cartera_lista_t", { mes: mes(cierra) }), texto: t("aviso_cartera_lista_d", { fecha: fecha(cierra), hora: hora(cierra) }), destino: cartera } : null;
     case "cambios_cierran":
       return cierra ? { titulo: t("aviso_cambios_cierran_t", { hora: hora(cierra) }), texto: t("aviso_cambios_cierran_d"), destino: cartera } : null;

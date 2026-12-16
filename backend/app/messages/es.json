@@ -158,6 +158,8 @@
   "api_provider_not_configured": "Configura ENABLE_LLM=true y la key del proveedor ({provider}_API_KEY).",
   "push_cartera_lista_title": "Cartera lista",
   "push_cartera_lista_body": "Puedes cambiarla hasta el {date} a las {time}.",
+  "push_cartera_lista_cambios_title": "Tu cartera cambia este mes",
+  "push_cartera_lista_cambios_body": "Entra {entran} y sale {salen}. Puedes cambiarla hasta el {date} a las {time}.",
   "push_cambios_cierran_title": "Quedan 60 minutos",
   "push_cambios_cierran_body": "Para cambiar tu cartera antes de las {time}.",
   "push_empieza_title": "Empieza la jornada",

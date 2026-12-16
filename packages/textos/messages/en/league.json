@@ -116,6 +116,8 @@
   "aviso_bajo_sp_d": "{rent} vs {sp}. It happens with few companies: we explain it in the email.",
   "aviso_informe_tres_meses_t": "Three months with {nombre}",
   "aviso_informe_tres_meses_d": "See what moved it.",
+  "aviso_cartera_lista_cambios_t": "Your portfolio changes this month",
+  "aviso_cartera_lista_cambios_d": "{entran} comes in and {salen} goes out. You can change it until {fecha} at {hora}.",
   "aviso_empieza_t": "The matchday starts",
   "aviso_empieza_d": "Your portfolio is now live.",
   "aviso_quitadas_vaciadas_t": "Your removals were not applied",
