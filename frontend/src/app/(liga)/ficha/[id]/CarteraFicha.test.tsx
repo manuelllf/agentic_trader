@@ -178,3 +178,12 @@ it("abre la hoja de la empresa con su nombre al tocar la fila", () => {
   const dialogo = Array.from(c.querySelectorAll("dialog")).find((d) => d.open)!;
   expect(dialogo.querySelector("h2")?.textContent).toBe("Alpha Corp");
 });
+
+it("muestra la fila de Caja cuando las posiciones suman menos de 100 % y la oculta al 100 %", () => {
+  const llena = pintar(base({ rendimiento: null, posiciones: [{ ticker: "AAA", nombre: "Alpha Corp", peso: 100 }] }));
+  expect(llena.textContent).not.toContain("Caja");
+
+  const conCaja = pintar(base({ rendimiento: null, posiciones: [{ ticker: "AAA", nombre: "Alpha Corp", peso: 60 }] }));
+  expect(conCaja.textContent).toContain("Caja");
+  expect(conCaja.textContent).toContain("Sin invertir · 0 %");
+});

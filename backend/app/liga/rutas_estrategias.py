@@ -740,8 +740,11 @@ def ficha(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
                j.sp_rentabilidad as sp500
         from liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id
         join liga.temporadas t on t.id = j.temporada_id
+        join liga.estrategias e on e.id = i.estrategia_id
         left join liga.resultados r on r.inscripcion_id = i.id
-        where i.estrategia_id = :i order by j.numero
+        where i.estrategia_id = :i
+          and (e.historial_desde is null or j.dia_base >= e.historial_desde)
+        order by j.numero
     """), {"i": id}).all()
     receta_out = None
     if f.receta_id is not None:

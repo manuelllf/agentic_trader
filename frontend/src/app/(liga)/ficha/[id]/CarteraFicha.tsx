@@ -230,6 +230,14 @@ export function CarteraFicha({
 
   const hayCompra = filas.some((x) => x.compraMedia != null);
   const hayColExtra = omega ? filas.some((x) => x.entrada != null) : filas.some((x) => x.vs != null);
+  const invertido = filas.reduce((a, x) => a + (Number.isFinite(x.peso) ? x.peso : 0), 0);
+  const caja = Math.max(0, 100 - invertido);
+  const hayCaja = !omega && caja > 0.1;
+  const valorCaja = dato === "peso"
+    ? `${uno.format(caja)}${NB}%`
+    : dato === "sem"
+      ? porcentaje(0, 1, locale)
+      : "-";
 
   return (
     <div className="fi-cartera">
@@ -290,6 +298,18 @@ export function CarteraFicha({
                 </button>
               );
             })}
+            {hayCaja && (
+              <div className="fi-tc-fila fi-tc-caja" role="row">
+                <span className="fi-tc-emp" role="cell">
+                  <b>{t("app_ficha_caja")}</b>
+                  <small>{t("app_ficha_caja_sub")}</small>
+                </span>
+                <span className="fi-tc-num num der" role="cell">-</span>
+                <span className="fi-tc-num num der" role="cell">{`${uno.format(caja)}${NB}%`}</span>
+                <span className="fi-tc-num num der" role="cell">{porcentaje(0, 1, locale)}</span>
+                {hayColExtra && <span className="fi-tc-num num der" role="cell">-</span>}
+              </div>
+            )}
           </div>
         </section>
       ) : (
@@ -325,6 +345,22 @@ export function CarteraFicha({
                 </li>
               );
             })}
+            {hayCaja && (
+              <li className="fi-emp-fila sep">
+                <div className="fi-emp-izq">
+                  <b>{t("app_ficha_caja")}</b>
+                  <small>{t("app_ficha_caja_sub")}</small>
+                </div>
+                <button
+                  type="button"
+                  className="lv-pildora"
+                  aria-label={`${valorCaja}, ${t("league_cambiar_dato")}`}
+                  onClick={() => setIndice(indice + 1)}
+                >
+                  {valorCaja}
+                </button>
+              </li>
+            )}
           </ul>
         </div>
       )}

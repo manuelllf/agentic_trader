@@ -76,6 +76,7 @@ def periodos_cerrados(db: Session, ids: list[str]) -> dict[str, list[dict]]:
         where e.id::text = any(cast(:ids as text[]))
           and j.estado = 'cerrada' and r.rentabilidad is not null
           and j.sp_rentabilidad is not null
+          and (e.historial_desde is null or j.dia_base >= e.historial_desde)
         order by e.id, j.dia_base, j.id, i.id
     """), {"ids": ids}).mappings().all()
     grouped: dict[str, list[dict]] = defaultdict(list)
@@ -263,6 +264,7 @@ def movimientos_clasificacion(db: Session, temporada_id: int) -> dict[str, int]:
         join liga.jornadas j on j.id = i.jornada_id
         join liga.estrategias e on e.id = i.estrategia_id
         where j.temporada_id = :temporada and j.estado = 'cerrada'
+          and (e.historial_desde is null or j.dia_base >= e.historial_desde)
         order by j.dia_fin, j.id, e.id
     """), {"temporada": temporada_id}).mappings().all()
     period_end_dates = db.execute(text("""
@@ -321,6 +323,7 @@ def movimientos_grupo(db: Session, temporada_id: int,
         join liga.jornadas j on j.id = i.jornada_id
         join liga.resultados r on r.inscripcion_id = i.id
         where j.temporada_id = :temporada and j.estado = 'cerrada'
+          and (e.historial_desde is null or j.dia_base >= e.historial_desde)
         order by j.dia_fin, j.id, miembro.alias
     """), {
         "temporada": temporada_id,

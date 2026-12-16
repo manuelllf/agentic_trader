@@ -177,7 +177,9 @@ def datos_ficha(db: Session,estrategia_id: str, usuario_id: str | None = None,
                i.id as inscripcion_id, i.receta_id, i.n_pasan
         from liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id
         join liga.temporadas t on t.id = j.temporada_id
+        join liga.estrategias e on e.id = i.estrategia_id
         where i.estrategia_id = :e and j.estado = any(:estados)
+          and (e.historial_desde is null or j.dia_base >= e.historial_desde)
         order by j.dia_base, j.id
     """), {"e": estrategia_id,
            "estados": ["cerrada"] if solo_cerradas else ["formada", "cerrada"]}).mappings().all()

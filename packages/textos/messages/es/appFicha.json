@@ -13,6 +13,8 @@
   "app_ficha_compra_media": "{ticker}, compra media {precio}",
   "app_ficha_precio_sub": "{ticker}, {precio}",
   "app_ficha_peso_sub": "{ticker}, {peso}",
+  "app_ficha_caja": "Caja",
+  "app_ficha_caja_sub": "Sin invertir · 0 %",
   "app_ficha_nueva_sub": "{ticker}, entra esta jornada",
   "app_ficha_cambiar_cartera": "Cambiar la cartera",
   "app_ficha_hasta_cierra": "Hasta el {cierra}",

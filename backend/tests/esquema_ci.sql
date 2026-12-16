@@ -1,4 +1,4 @@
--- migraciones-liga: 079
+-- migraciones-liga: 080
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -3000,6 +3000,7 @@ CREATE TABLE liga.estrategias (
     creado_por uuid DEFAULT auth.uid(),
     actualizado_por uuid,
     opta_premio boolean DEFAULT false NOT NULL,
+    historial_desde date,
     CONSTRAINT casa_coherente CHECK (((tipo = 'casa'::text) = (casa_clave IS NOT NULL))),
     CONSTRAINT casa_sin_dueno CHECK (((tipo = 'usuario'::text) OR (dueno_id IS NULL))),
     CONSTRAINT estrategias_cada_dia_1_check CHECK ((cada_dia_1 = ANY (ARRAY['revisar'::text, 'mantener'::text]))),
@@ -4044,11 +4045,12 @@ CREATE VIEW liga.v_clasificacion WITH (security_invoker='true') AS
     (count(*) FILTER (WHERE (r.puntos = 1)))::integer AS empatadas,
     (count(*) FILTER (WHERE (r.puntos = 0)))::integer AS perdidas,
     round(((exp(sum(ln(GREATEST(((1)::numeric + (r.rentabilidad / (100)::numeric)), 0.000000001)))) - exp(sum(ln(GREATEST(((1)::numeric + (j.sp_rentabilidad / (100)::numeric)), 0.000000001))))) * (100)::numeric), 4) AS dif_sp
-   FROM (((liga.resultados r
+   FROM ((((liga.resultados r
      JOIN liga.inscripciones i ON ((i.id = r.inscripcion_id)))
      JOIN liga.jornadas j ON ((j.id = i.jornada_id)))
      JOIN liga.temporadas t ON ((t.id = j.temporada_id)))
-  WHERE (t.cuenta AND (j.estado = 'cerrada'::text))
+     JOIN liga.estrategias e ON ((e.id = i.estrategia_id)))
+  WHERE (t.cuenta AND (j.estado = 'cerrada'::text) AND ((e.historial_desde IS NULL) OR (j.dia_base >= e.historial_desde)))
   GROUP BY i.estrategia_id, j.temporada_id;
 
 

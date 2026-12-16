@@ -251,14 +251,21 @@ def _detalle(db: Session, j: JornadaOut, con_id: bool) -> JornadaDetalle:
     filas = db.execute(text(f"""
         select i.id as iid, {_EQUIPO}, r.rentabilidad, r.puntos
         from liga.inscripciones i
+        join liga.jornadas j on j.id = i.jornada_id
         {_JOIN_EQUIPO.format(col="i.estrategia_id")}
         left join liga.resultados r on r.inscripcion_id = i.id
         where i.jornada_id = :j
+          and (e.historial_desde is null or j.dia_base >= e.historial_desde)
         order by r.puntos desc nulls last, r.rentabilidad desc nulls last, e.creada
         limit :tope
     """), {"j": j.id, "tope": _TOPE_VIVA if en_juego else _TOPE_FILAS_JORNADA}).all()
-    total = db.execute(text("select count(*) from liga.inscripciones where jornada_id = :j"),
-                       {"j": j.id}).scalar_one()
+    total = db.execute(text("""
+        select count(*) from liga.inscripciones i
+        join liga.jornadas j on j.id = i.jornada_id
+        join liga.estrategias e on e.id = i.estrategia_id
+        where i.jornada_id = :j
+          and (e.historial_desde is null or j.dia_base >= e.historial_desde)
+    """), {"j": j.id}).scalar_one()
     sp = j.sp_rentabilidad
     salida = [FilaJornada(equipo=_equipo(f, con_id), rentabilidad=f.rentabilidad, puntos=f.puntos,
                           dif_sp=(f.rentabilidad - sp) if f.rentabilidad is not None
@@ -462,7 +469,13 @@ def jornadas_recientes(cuantas: int = Query(10, ge=1, le=20),
                count(i.id) as total,
                count(i.id) filter (where r.rentabilidad > j.sp_rentabilidad) as ganan
         from liga.jornadas j
-        left join liga.inscripciones i on i.jornada_id = j.id
+        left join (
+            select i.id, i.jornada_id, i.estrategia_id, e.creada
+            from liga.inscripciones i
+            join liga.estrategias e on e.id = i.estrategia_id
+            join liga.jornadas j2 on j2.id = i.jornada_id
+            where e.historial_desde is null or j2.dia_base >= e.historial_desde
+        ) i on i.jornada_id = j.id
         left join liga.resultados r on r.inscripcion_id = i.id
         left join liga.estrategias e on e.id = i.estrategia_id
         where j.temporada_id = :t and j.estado = 'cerrada'

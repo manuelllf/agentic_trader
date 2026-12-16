@@ -13,6 +13,8 @@
   "app_ficha_compra_media": "{ticker}, avg. buy {precio}",
   "app_ficha_precio_sub": "{ticker}, {precio}",
   "app_ficha_peso_sub": "{ticker}, {peso}",
+  "app_ficha_caja": "Cash",
+  "app_ficha_caja_sub": "Uninvested · 0%",
   "app_ficha_nueva_sub": "{ticker}, enters this round",
   "app_ficha_cambiar_cartera": "Change portfolio",
   "app_ficha_hasta_cierra": "Until {cierra}",

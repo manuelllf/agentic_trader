@@ -185,6 +185,15 @@ export function CarteraFicha({ ficha, locale, cierreVentana }: {
     return t("app_ficha_peso_sub", { ticker: x.ticker, peso: `${uno.format(x.peso)}\u00A0%` });
   };
 
+  const invertido = filas.reduce((a, x) => a + (Number.isFinite(x.peso) ? x.peso : 0), 0);
+  const caja = Math.max(0, 100 - invertido);
+  const hayCaja = !omega && caja > 0.1;
+  const textoCaja = dato === "peso"
+    ? `${uno.format(caja)}\u00A0%`
+    : dato === "sem"
+      ? porcentaje(0, 1, locale)
+      : "-";
+
   return (
     <View style={styles.raiz}>
       <View>
@@ -218,6 +227,18 @@ export function CarteraFicha({ ficha, locale, cierreVentana }: {
             </View>
           );
         })}
+
+        {hayCaja && (
+          <View style={[styles.fila, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line }]}>
+            <View style={styles.ladoIzq}>
+              <Text numberOfLines={1} style={[styles.nombreEmp, { color: color.ink }]}>{t("app_ficha_caja")}</Text>
+              <Text numberOfLines={1} style={[styles.subEmp, { color: color.muted }]}>{t("app_ficha_caja_sub")}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={t(ETIQUETA_DATO[dato])} onPress={ciclar} hitSlop={6}>
+              <Pildora texto={textoCaja} tono="neutro" solida />
+            </Pressable>
+          </View>
+        )}
 
         {ficha.es_dueno && cierraTexto && (
           <Pressable

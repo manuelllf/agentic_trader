@@ -313,8 +313,10 @@ def _resultados_por_jornada(db: Session, temporada: int | None,
         from liga.resultados r
         join liga.inscripciones i on i.id = r.inscripcion_id
         join liga.jornadas j on j.id = i.jornada_id
+        join liga.estrategias e on e.id = i.estrategia_id
         where j.temporada_id = :t and j.estado = 'cerrada'
           and i.estrategia_id = any(cast(:ids as uuid[]))
+          and (e.historial_desde is null or j.dia_base >= e.historial_desde)
         order by j.numero
     """), {"t": temporada, "ids": ids}).all()
     out: dict[str, list[ResultadoJornadaOut]] = {}
