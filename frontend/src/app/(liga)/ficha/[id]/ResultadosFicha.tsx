@@ -132,6 +132,11 @@ export function BloqueJornadasFicha({
 
   const quitadas = rendimiento?.quitadas ?? [];
   const nombres = receta?.nombres ?? {};
+  // Las de la casa no traen nombres en la receta: se usan los de la cartera.
+  const nombresAportes: Record<string, string> = {
+    ...Object.fromEntries(ficha.posiciones.flatMap((p) => (p.nombre ? [[p.ticker, p.nombre]] : []))),
+    ...nombres,
+  };
 
   const textoQuitada = (q: Quitada) => {
     if (q.jornada == null) return t("app_ficha_quitada_proxima");
@@ -171,7 +176,7 @@ export function BloqueJornadasFicha({
 
   return (
     <div className="fi-jornadas-bloque">
-      <AportesFicha aportes={rendimiento?.aportes} nombres={nombres} />
+      <AportesFicha aportes={rendimiento?.aportes} nombres={nombresAportes} />
       {quitadas.length > 0 && (
         <section className="fi-sec">
           <h2 className="fi-h2">{t("app_ficha_quitadas_h")}</h2>

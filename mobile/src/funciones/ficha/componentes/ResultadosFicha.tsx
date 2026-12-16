@@ -128,6 +128,11 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
 
   const quitadas = rendimiento?.quitadas ?? [];
   const nombres = (ficha.receta?.nombres ?? {}) as Record<string, string>;
+  // Las de la casa no traen nombres en la receta: se usan los de la cartera.
+  const nombresAportes: Record<string, string> = {
+    ...Object.fromEntries(ficha.posiciones.flatMap((p) => (p.nombre ? [[p.ticker, p.nombre]] : []))),
+    ...nombres,
+  };
   const textoQuitada = (q: Quitada) => {
     if (q.jornada == null) return t("app_ficha_quitada_proxima");
     if (q.puntos != null) {
@@ -148,7 +153,7 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
     <View style={styles.raiz}>
       {bloqueSerie}
 
-      <AportesFicha aportes={rendimiento?.aportes} nombres={nombres} locale={locale} />
+      <AportesFicha aportes={rendimiento?.aportes} nombres={nombresAportes} locale={locale} />
 
       {quitadas.length > 0 && (
         <View style={styles.bloqueJornadas}>
