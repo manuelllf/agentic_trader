@@ -20,8 +20,8 @@ function montar(props: Partial<ComponentProps<typeof AvisosAltaVista>> = {}) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root!.render(<AvisosAltaVista variante="avisos" ocupado={false} error={null}
-    onActivar={() => {}} onSeguir={() => {}} {...props} />));
+  act(() => root!.render(<AvisosAltaVista variante="avisos" ocupado={false} error={null} correo
+    onCorreo={() => {}} onActivar={() => {}} onAhoraNo={() => {}} onSeguir={() => {}} {...props} />));
   return host;
 }
 afterEach(() => {
@@ -32,11 +32,17 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it("pide el permiso con un solo botón y ejecuta la acción", () => {
-  const onActivar = vi.fn(), onSeguir = vi.fn();
-  const el = montar({ onActivar, onSeguir });
-  const botones = el.querySelectorAll<HTMLButtonElement>(".acc-formulario button");
-  expect([...botones].map(b => b.textContent)).toEqual([es.account_avisos_alta_activar]);
+it("ofrece permitir, ahora no y el correo, y ejecuta cada acción", () => {
+  const onActivar = vi.fn(), onSeguir = vi.fn(), onAhoraNo = vi.fn(), onCorreo = vi.fn();
+  const el = montar({ onActivar, onSeguir, onAhoraNo, onCorreo });
+  const botones = el.querySelectorAll<HTMLButtonElement>(".acc-formulario button:not([role=switch])");
+  expect([...botones].map(b => b.textContent)).toEqual([es.account_avisos_alta_activar, es.account_avisos_alta_ahora_no]);
+  const interruptor = el.querySelector<HTMLButtonElement>("button[role=switch]")!;
+  expect(interruptor.getAttribute("aria-checked")).toBe("true");
+  act(() => interruptor.click());
+  expect(onCorreo).toHaveBeenCalledWith(false);
+  act(() => botones[1].click());
+  expect(onAhoraNo).toHaveBeenCalledOnce();
   expect(el.querySelector("h1")?.textContent).toBe(es.account_avisos_alta_titulo);
   expect(el.textContent).toContain(es.account_avisos_alta_texto);
   act(() => botones[0].click());
@@ -48,7 +54,7 @@ it("explica la instalación en iOS y permite continuar", () => {
   const onSeguir = vi.fn();
   const el = montar({ variante: "ios", onSeguir });
   expect(el.textContent).toContain(es.account_avisos_no_disponibles);
-  const botones = el.querySelectorAll<HTMLButtonElement>(".acc-formulario button");
+  const botones = el.querySelectorAll<HTMLButtonElement>(".acc-formulario button:not([role=switch])");
   expect(botones.length).toBe(1);
   expect(botones[0].textContent).toBe(es.account_avisos_alta_continuar);
   act(() => botones[0].click());
@@ -60,9 +66,16 @@ it("muestra el error como alerta", () => {
     .toBe(es.account_avisos_error);
 });
 
-it.each(["avisos", "ios"] as const)("deshabilita los botones de %s mientras está ocupado", variante => {
-  const onActivar = vi.fn(), onSeguir = vi.fn();
-  const botones = montar({ variante, ocupado: true, onActivar, onSeguir }).querySelectorAll<HTMLButtonElement>(".acc-formulario button");
+it("en la variante de solo correo no pide el permiso del dispositivo", () => {
+  const el = montar({ variante: "correo" });
+  expect(el.textContent).toContain(es.account_avisos_alta_texto_correo);
+  const botones = el.querySelectorAll<HTMLButtonElement>(".acc-formulario button:not([role=switch])");
+  expect([...botones].map(b => b.textContent)).toEqual([es.account_avisos_alta_continuar]);
+});
+
+it.each(["avisos", "ios", "correo"] as const)("deshabilita los botones de %s mientras está ocupado", variante => {
+  const onActivar = vi.fn(), onSeguir = vi.fn(), onAhoraNo = vi.fn();
+  const botones = montar({ variante, ocupado: true, onActivar, onSeguir, onAhoraNo }).querySelectorAll<HTMLButtonElement>(".acc-formulario button");
   expect([...botones].every(b => b.disabled)).toBe(true);
   act(() => botones.forEach(b => b.click()));
   expect(onActivar).not.toHaveBeenCalled();

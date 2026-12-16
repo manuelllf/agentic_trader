@@ -106,8 +106,10 @@ export default function Muestrario() {
           <CabeceraApp anio={2026} />
           <CabeceraApp titulo={t("private_leagues_title")} />
         </div>
-        <AvisosAltaVista variante="avisos" ocupado={false} error={null} onActivar={() => {}} onSeguir={() => {}} />
-        <AvisosAltaVista variante="ios" ocupado={false} error={null} onActivar={() => {}} onSeguir={() => {}} />
+        {(["avisos", "ios", "correo"] as const).map((variante) => (
+          <AvisosAltaVista key={variante} variante={variante} ocupado={false} error={null} correo
+            onCorreo={() => {}} onActivar={() => {}} onAhoraNo={() => {}} onSeguir={() => {}} />
+        ))}
         {PLANES_VISIBLES && <>
         <PlanCuentaVista yo={MUESTRA_PRO} suscripcion={MUESTRA_SUSCRIPCION} />
         <PlanCuentaVista yo={MUESTRA_PRO} suscripcion={{ ...MUESTRA_SUSCRIPCION,

@@ -118,6 +118,9 @@ html[data-theme="dark"] .lg main.acc.acc-v3 {
 .lg main.acc.acc-v3 .v3-ayuda b { font-weight: 400; }
 .lg main.acc.acc-v3 .v3-nota { font-size: 13px; line-height: 18px; color: var(--muted); }
 .lg main.acc.acc-v3 .v3-aviso { font-size: 15px; line-height: 20px; color: var(--bad); }
+.lg main.acc.acc-v3 .v3-opcion { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.lg main.acc.acc-v3 .v3-opcion b { font-size: 16px; font-weight: 600; color: var(--ink); }
+.lg main.acc.acc-v3 .v3-ayuda { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--muted); }
 .lg main.acc.acc-v3 .v3-texto { font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink2); }
 .lg main.acc.acc-v3 .v3-enviada { font-size: 20px; line-height: 25px; font-weight: 700; color: var(--ink); }
 

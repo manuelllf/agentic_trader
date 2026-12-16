@@ -17,6 +17,7 @@ import {
   type PreviewSeleccion,
   type RecetaEntrada,
 } from "@/lib/liga/api";
+import { destinoConAvisos } from "@/lib/liga/avisos";
 import { invalidar } from "@/lib/liga/cache";
 import { ajustarNEmpresas, escudoParaApi } from "./cartera";
 import {
@@ -294,7 +295,8 @@ export function useEstadoEstudio(opciones: Opciones) {
         return;
       }
       cerradoRef.current = true;
-      router.push("/mias");
+      // Quien dijo «ahora no» a los avisos en el alta los vuelve a ver aquí, con la estrategia ya apuntada.
+      router.push(await destinoConAvisos("estrategia", "/mias"));
     } finally {
       setOcupado(false);
     }

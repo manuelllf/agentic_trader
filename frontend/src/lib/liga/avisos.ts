@@ -72,6 +72,15 @@ export function yaPreguntado(): boolean {
   try { return localStorage.getItem("vennett.avisos.preguntado") === "1"; } catch { return false; }
 }
 
+/** «Ahora no» en el alta: se vuelve a ofrecer una sola vez, al apuntar la primera estrategia. */
+export function posponerAvisos() {
+  try { localStorage.setItem("vennett.avisos.pospuesto", "1"); } catch { /* Se seguirá sin recordarlo. */ }
+}
+
+export function avisosPospuestos(): boolean {
+  try { return localStorage.getItem("vennett.avisos.pospuesto") === "1"; } catch { return false; }
+}
+
 export function esIphoneFueraDeInicio(): boolean {
   if (typeof navigator === "undefined" || typeof window === "undefined") return false;
   return /iPad|iPhone|iPod/i.test(navigator.userAgent)
@@ -80,26 +89,33 @@ export function esIphoneFueraDeInicio(): boolean {
 }
 
 type ContextoAvisosAlta = {
-  origen: "confirmar" | "resto";
+  origen: "confirmar" | "resto" | "estrategia";
   destino: string;
   soportado: boolean;
   iphoneFuera: boolean;
   permiso: NotificationPermission | "no-disponible";
   preguntado: boolean;
+  pospuesto: boolean;
   suscrito: boolean;
 };
 
-export function pantallaAvisosAlta(c: ContextoAvisosAlta): "avisos" | "ios" | null {
+/** «avisos»: pide el permiso y el correo; «ios» y «correo»: solo el correo, porque este navegador
+ *  no puede o no quiere recibir avisos en el dispositivo. */
+export type PantallaAvisos = "avisos" | "ios" | "correo";
+
+export function pantallaAvisosAlta(c: ContextoAvisosAlta): PantallaAvisos | null {
   if (c.origen === "confirmar" && c.destino !== "/liga") return null;
   if (c.preguntado || c.suscrito) return null;
-  if (!c.soportado) return c.iphoneFuera ? "ios" : null;
-  if (c.permiso === "denied") return null;
+  // Tras apuntar la primera estrategia solo vuelve quien dijo «ahora no»; en el alta, quien no.
+  if (c.origen === "estrategia" ? !c.pospuesto : c.pospuesto) return null;
+  if (!c.soportado) return c.iphoneFuera ? "ios" : "correo";
+  if (c.permiso === "denied") return "correo";
   return "avisos";
 }
 
 export async function avisosAltaPara(
   origen: ContextoAvisosAlta["origen"], destino: string,
-): Promise<"avisos" | "ios" | null> {
+): Promise<PantallaAvisos | null> {
   const soportado = avisosSoportados();
   const permiso = typeof Notification === "undefined" ? "no-disponible" : Notification.permission;
   let suscrito = false;
@@ -110,10 +126,13 @@ export async function avisosAltaPara(
     }
   } catch { /* Si no se puede consultar, se permite preguntar. */ }
   return pantallaAvisosAlta({ origen, destino, soportado, permiso,
-    iphoneFuera: esIphoneFueraDeInicio(), preguntado: yaPreguntado(), suscrito });
+    iphoneFuera: esIphoneFueraDeInicio(), preguntado: yaPreguntado(),
+    pospuesto: avisosPospuestos(), suscrito });
 }
 
 export async function destinoConAvisos(origen: ContextoAvisosAlta["origen"], destino: string): Promise<string> {
   const variante = await avisosAltaPara(origen, destino);
-  return variante ? "/avisos-alta?next=" + encodeURIComponent(destino) : destino;
+  if (!variante) return destino;
+  const desde = origen === "estrategia" ? "&desde=estrategia" : "";
+  return "/avisos-alta?next=" + encodeURIComponent(destino) + desde;
 }

@@ -5,7 +5,7 @@ import * as avisos from "./avisos";
 vi.mock("./api", () => ({ llamar: vi.fn() }));
 const base: Parameters<typeof avisos.pantallaAvisosAlta>[0] = {
   origen: "confirmar", destino: "/liga", soportado: true, iphoneFuera: false,
-  permiso: "default", preguntado: false, suscrito: false,
+  permiso: "default", preguntado: false, pospuesto: false, suscrito: false,
 };
 
 afterEach(() => {
@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe("pantallaAvisosAlta", () => {
-  it.each<[string, Partial<typeof base>, "avisos" | "ios" | null]>([
+  it.each<[string, Partial<typeof base>, "avisos" | "ios" | "correo" | null]>([
     ["alta compatible", {}, "avisos"],
     ["confirmación hacia otra pantalla", { destino: "/completar" }, null],
     ["confirmación excluida antes de iOS", { destino: "/cuenta", soportado: false, iphoneFuera: true }, null],
@@ -24,10 +24,14 @@ describe("pantallaAvisosAlta", () => {
     ["ya suscrito", { suscrito: true }, null],
     ["preguntado antes de iOS", { preguntado: true, soportado: false, iphoneFuera: true }, null],
     ["suscrito antes de iOS", { suscrito: true, soportado: false, iphoneFuera: true }, null],
-    ["sin soporte", { soportado: false }, null],
+    ["sin soporte, solo correo", { soportado: false }, "correo"],
     ["iOS sin instalar", { soportado: false, iphoneFuera: true, permiso: "no-disponible" }, "ios"],
     ["iOS antes del permiso denegado", { soportado: false, iphoneFuera: true, permiso: "denied" }, "ios"],
-    ["permiso denegado", { permiso: "denied" }, null],
+    ["permiso denegado, solo correo", { permiso: "denied" }, "correo"],
+    ["ya dijo ahora no, no vuelve en el alta", { origen: "resto", pospuesto: true }, null],
+    ["tras la primera estrategia vuelve quien dijo ahora no", { origen: "estrategia", destino: "/mias", pospuesto: true }, "avisos"],
+    ["tras la primera estrategia no vuelve quien no lo pospuso", { origen: "estrategia", destino: "/mias" }, null],
+    ["tras la primera estrategia no vuelve si ya preguntó", { origen: "estrategia", destino: "/mias", pospuesto: true, preguntado: true }, null],
     ["permiso concedido", { permiso: "granted" }, "avisos"],
     ["permiso no disponible", { permiso: "no-disponible" }, "avisos"],
     ["iOS con soporte", { iphoneFuera: true }, "avisos"],
@@ -36,12 +40,44 @@ describe("pantallaAvisosAlta", () => {
   });
 });
 
+describe("avisos pospuestos", () => {
+  it("recuerda el «ahora no» en este dispositivo", () => {
+    expect(avisos.avisosPospuestos()).toBe(false);
+    avisos.posponerAvisos();
+    expect(avisos.avisosPospuestos()).toBe(true);
+  });
+});
+
 describe("destinoConAvisos", () => {
   afterEach(() => { delete (navigator as { serviceWorker?: unknown }).serviceWorker; });
 
-  it("devuelve el destino cuando no hay pantalla", async () => {
-    vi.stubGlobal("Notification", { permission: "denied" });
+  it("devuelve el destino cuando ya se preguntó", async () => {
+    vi.stubGlobal("Notification", { permission: "default" });
+    avisos.marcarAvisosPreguntados();
     expect(await avisos.destinoConAvisos("resto", "/liga")).toBe("/liga");
+  });
+
+  it("con el permiso denegado ofrece igualmente el correo", async () => {
+    vi.stubGlobal("Notification", { permission: "denied" });
+    vi.stubGlobal("PushManager", class {});
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { ready: Promise.resolve({ pushManager: { getSubscription: async () => null } }) },
+    });
+    expect(await avisos.destinoConAvisos("resto", "/liga")).toBe("/avisos-alta?next=%2Fliga");
+  });
+
+  it("marca de dónde viene cuando la pantalla se ofrece tras la primera estrategia", async () => {
+    vi.stubGlobal("Notification", { permission: "default" });
+    vi.stubGlobal("PushManager", class {});
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { ready: Promise.resolve({ pushManager: { getSubscription: async () => null } }) },
+    });
+    avisos.posponerAvisos();
+    expect(await avisos.destinoConAvisos("estrategia", "/mias")).toBe(
+      "/avisos-alta?next=" + encodeURIComponent("/mias") + "&desde=estrategia",
+    );
   });
 
   it("manda a la pantalla de avisos cuando la hay", async () => {
