@@ -1204,6 +1204,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/catalogo/validar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validar Receta Catalogo
+         * @description Comprueba si una receta es válida según el catálogo actual, sin guardarla.
+         */
+        post: operations["validar_receta_catalogo_liga_catalogo_validar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/convertir": {
         parameters: {
             query?: never;
@@ -1797,6 +1817,126 @@ export interface paths {
         post?: never;
         /** Salir */
         delete: operations["salir_liga_ligas__id__yo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/mcp-permisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Permisos Mcp */
+        get: operations["listar_permisos_mcp_liga_mcp_permisos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/mcp-permisos/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Guardar Permiso Mcp */
+        put: operations["guardar_permiso_mcp_liga_mcp_permisos__client_id__put"];
+        post?: never;
+        /** Borrar Permiso Mcp */
+        delete: operations["borrar_permiso_mcp_liga_mcp_permisos__client_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/mcp/borradores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crear Borrador Mcp */
+        post: operations["crear_borrador_mcp_liga_mcp_borradores_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/mcp/estrategias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Estrategias */
+        get: operations["listar_estrategias_liga_mcp_estrategias_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/mcp/estrategias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalle Estrategia */
+        get: operations["detalle_estrategia_liga_mcp_estrategias__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/mcp/posicion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posicion Propia */
+        get: operations["posicion_propia_liga_mcp_posicion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/mcp/resultados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resultados Propios */
+        get: operations["resultados_propios_liga_mcp_resultados_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2784,6 +2924,40 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** BorradorMcpIn */
+        BorradorMcpIn: {
+            /** Excluidas */
+            excluidas?: string[];
+            /** Idea */
+            idea?: string | null;
+            /** Max Por Sector */
+            max_por_sector: number;
+            /** N Empresas */
+            n_empresas: number;
+            /** Nombre */
+            nombre: string;
+            /** Pesos */
+            pesos: {
+                [key: string]: number;
+            };
+            /** Pregunta */
+            pregunta?: string | null;
+            /** Reglas */
+            reglas?: components["schemas"]["ReglaIn"][];
+            /** Reparto */
+            reparto: string;
+        };
+        /** BorradorMcpOut */
+        BorradorMcpOut: {
+            /** Estado */
+            estado: string;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Receta Id */
+            receta_id: number;
+        };
         /** BorradorOut */
         BorradorOut: {
             /**
@@ -3416,6 +3590,41 @@ export interface components {
             /** Nombre */
             nombre: string;
         };
+        /** EstrategiaDetalleMcpOut */
+        EstrategiaDetalleMcpOut: {
+            /** Estado */
+            estado: string;
+            /** Id */
+            id: string;
+            jornada_en_curso?: components["schemas"]["JornadaEnCursoMcp"] | null;
+            metricas: components["schemas"]["MetricasAcumuladasMcp"];
+            /** Nombre */
+            nombre: string;
+            /**
+             * Posiciones
+             * @default []
+             */
+            posiciones: components["schemas"]["PosicionCarteraMcp"][];
+            receta?: components["schemas"]["RecetaMcpOut"] | null;
+            /** Renueva Cada Dia 1 */
+            renueva_cada_dia_1: boolean;
+            /** Visibilidad */
+            visibilidad: string;
+        };
+        /** EstrategiaMcpOut */
+        EstrategiaMcpOut: {
+            /** Estado */
+            estado: string;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Renueva Cada Dia 1 */
+            renueva_cada_dia_1: boolean;
+            ultima_jornada?: components["schemas"]["ResumenJornadaMcp"] | null;
+            /** Visibilidad */
+            visibilidad: string;
+        };
         /** EstrategiaNovedadesOut */
         EstrategiaNovedadesOut: {
             /** Cambios */
@@ -3836,6 +4045,27 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** JornadaEnCursoMcp */
+        JornadaEnCursoMcp: {
+            /**
+             * Desde
+             * Format: date
+             */
+            desde: string;
+            /** Diferencia */
+            diferencia?: string | null;
+            /**
+             * Hasta
+             * Format: date
+             */
+            hasta: string;
+            /** Numero */
+            numero: number;
+            /** Rentabilidad */
+            rentabilidad?: string | null;
+            /** Sp500 */
+            sp500?: string | null;
+        };
         /** JornadaFichaOut */
         JornadaFichaOut: {
             /** Jornada Total */
@@ -4106,6 +4336,23 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** McpPermisoIn */
+        McpPermisoIn: {
+            /** Borradores */
+            borradores: boolean;
+        };
+        /** McpPermisoOut */
+        McpPermisoOut: {
+            /**
+             * Actualizado En
+             * Format: date-time
+             */
+            actualizado_en: string;
+            /** Borradores */
+            borradores: boolean;
+            /** Client Id */
+            client_id: string;
+        };
         /** MercadoAprenderOut */
         MercadoAprenderOut: {
             /** Foto Id */
@@ -4113,6 +4360,20 @@ export interface components {
             roe: components["schemas"]["RoeOut"];
             /** Total */
             total: number;
+        };
+        /** MetricasAcumuladasMcp */
+        MetricasAcumuladasMcp: {
+            acumulado?: components["schemas"]["RentabilidadAcumulada"] | null;
+            /** Empatadas */
+            empatadas: number;
+            /** Ganadas */
+            ganadas: number;
+            /** Jornadas */
+            jornadas: number;
+            /** Perdidas */
+            perdidas: number;
+            /** Puntos */
+            puntos: number;
         };
         /** MiembroLigaOut */
         MiembroLigaOut: {
@@ -4308,6 +4569,66 @@ export interface components {
             semana: components["schemas"]["SemanaDemo"] | null;
             /** Total */
             total: number;
+        };
+        /** PosicionCarteraMcp */
+        PosicionCarteraMcp: {
+            /** Fecha Entrada */
+            fecha_entrada?: string | null;
+            /** Nombre */
+            nombre: string;
+            /** Peso */
+            peso: string;
+            /** Ticker */
+            ticker: string;
+        };
+        /** PosicionEstrategiaMcp */
+        PosicionEstrategiaMcp: {
+            /** Dif Sp */
+            dif_sp: string;
+            /** Empatadas */
+            empatadas: number;
+            /** Estrategia Id */
+            estrategia_id: string;
+            /** Ganadas */
+            ganadas: number;
+            /** Jornadas */
+            jornadas: number;
+            /** Nombre */
+            nombre: string;
+            /** Perdidas */
+            perdidas: number;
+            /** Posicion */
+            posicion: number;
+            /**
+             * Provisional
+             * @default false
+             */
+            provisional: boolean;
+            /** Puntos */
+            puntos: number;
+            /** Rentabilidad Acumulada */
+            rentabilidad_acumulada?: string | null;
+        };
+        /** PosicionMcpOut */
+        PosicionMcpOut: {
+            /**
+             * Estrategias
+             * @default []
+             */
+            estrategias: components["schemas"]["PosicionEstrategiaMcp"][];
+            /** Jornada Provisional */
+            jornada_provisional?: number | null;
+            /** Sp Temporada */
+            sp_temporada?: string | null;
+            /** Temporada Id */
+            temporada_id?: number | null;
+            /** Temporada Nombre */
+            temporada_nombre?: string | null;
+            /**
+             * Total Equipos
+             * @default 0
+             */
+            total_equipos: number;
         };
         /** PosicionOut */
         PosicionOut: {
@@ -4554,6 +4875,42 @@ export interface components {
             /** Reparto */
             reparto: string;
         };
+        /** RecetaMcpOut */
+        RecetaMcpOut: {
+            /** Catalogo Version */
+            catalogo_version: number;
+            /**
+             * Creada
+             * Format: date-time
+             */
+            creada: string;
+            /** Excluidas */
+            excluidas: string[];
+            /** Id */
+            id: number;
+            /** Idea */
+            idea: string | null;
+            /** Max Por Sector */
+            max_por_sector: number;
+            /** N Empresas */
+            n_empresas: number;
+            /** Nombres */
+            nombres?: {
+                [key: string]: string;
+            } | null;
+            /** Pesos */
+            pesos: {
+                [key: string]: number;
+            };
+            /** Pregunta */
+            pregunta: string | null;
+            /** Reglas */
+            reglas: {
+                [key: string]: unknown;
+            }[];
+            /** Reparto */
+            reparto: string;
+        };
         /** RecetaOut */
         RecetaOut: {
             /** Catalogo Version */
@@ -4706,6 +5063,33 @@ export interface components {
              */
             tipo: "alias" | "estrategia" | "liga" | "pregunta";
         };
+        /** ResultadoJornadaMcp */
+        ResultadoJornadaMcp: {
+            /**
+             * Dia Base
+             * Format: date
+             */
+            dia_base: string;
+            /**
+             * Dia Fin
+             * Format: date
+             */
+            dia_fin: string;
+            /** Diferencia */
+            diferencia: string;
+            /** Estrategia Id */
+            estrategia_id: string;
+            /** Estrategia Nombre */
+            estrategia_nombre: string;
+            /** Jornada */
+            jornada: number;
+            /** Puntos */
+            puntos: number;
+            /** Rentabilidad */
+            rentabilidad: string;
+            /** Sp500 */
+            sp500: string;
+        };
         /** ResultadoJornadaOut */
         ResultadoJornadaOut: {
             /** Diferencia */
@@ -4746,6 +5130,29 @@ export interface components {
         ResumenIn: {
             /** Activo */
             activo: boolean;
+        };
+        /** ResumenJornadaMcp */
+        ResumenJornadaMcp: {
+            /**
+             * Dia Base
+             * Format: date
+             */
+            dia_base: string;
+            /**
+             * Dia Fin
+             * Format: date
+             */
+            dia_fin: string;
+            /** Diferencia */
+            diferencia: string;
+            /** Numero */
+            numero: number;
+            /** Puntos */
+            puntos: number;
+            /** Rentabilidad */
+            rentabilidad: string;
+            /** Sp500 */
+            sp500: string;
         };
         /** ResumenPanel */
         ResumenPanel: {
@@ -5114,6 +5521,15 @@ export interface components {
             roles: string[];
             /** Suspendido */
             suspendido: boolean;
+        };
+        /** ValidacionRecetaOut */
+        ValidacionRecetaOut: {
+            /** Catalogo Version */
+            catalogo_version: number;
+            /** Errores */
+            errores: string[];
+            /** Valida */
+            valida: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -7966,6 +8382,39 @@ export interface operations {
             };
         };
     };
+    validar_receta_catalogo_liga_catalogo_validar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecetaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidacionRecetaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     convertir_liga_convertir_post: {
         parameters: {
             query?: never;
@@ -9240,6 +9689,271 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_permisos_mcp_liga_mcp_permisos_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpPermisoOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guardar_permiso_mcp_liga_mcp_permisos__client_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpPermisoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpPermisoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    borrar_permiso_mcp_liga_mcp_permisos__client_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crear_borrador_mcp_liga_mcp_borradores_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BorradorMcpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BorradorMcpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_estrategias_liga_mcp_estrategias_get: {
+        parameters: {
+            query?: {
+                incluir_borradores?: boolean;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstrategiaMcpOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detalle_estrategia_liga_mcp_estrategias__id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstrategiaDetalleMcpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    posicion_propia_liga_mcp_posicion_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosicionMcpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resultados_propios_liga_mcp_resultados_get: {
+        parameters: {
+            query?: {
+                estrategia_id?: string | null;
+                limite?: number;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoJornadaMcp"][];
+                };
             };
             /** @description Validation Error */
             422: {

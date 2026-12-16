@@ -836,6 +836,116 @@
         "title": "BorradorIn",
         "type": "object"
       },
+      "BorradorMcpIn": {
+        "additionalProperties": false,
+        "properties": {
+          "excluidas": {
+            "items": {
+              "maxLength": 16,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Excluidas",
+            "type": "array"
+          },
+          "idea": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idea"
+          },
+          "max_por_sector": {
+            "title": "Max Por Sector",
+            "type": "integer"
+          },
+          "n_empresas": {
+            "title": "N Empresas",
+            "type": "integer"
+          },
+          "nombre": {
+            "maxLength": 28,
+            "minLength": 1,
+            "title": "Nombre",
+            "type": "string"
+          },
+          "pesos": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "maxProperties": 10,
+            "title": "Pesos",
+            "type": "object"
+          },
+          "pregunta": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pregunta"
+          },
+          "reglas": {
+            "items": {
+              "$ref": "#/components/schemas/ReglaIn"
+            },
+            "maxItems": 30,
+            "title": "Reglas",
+            "type": "array"
+          },
+          "reparto": {
+            "maxLength": 20,
+            "title": "Reparto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pesos",
+          "n_empresas",
+          "reparto",
+          "max_por_sector",
+          "nombre"
+        ],
+        "title": "BorradorMcpIn",
+        "type": "object"
+      },
+      "BorradorMcpOut": {
+        "properties": {
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "receta_id": {
+            "title": "Receta Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "estado",
+          "receta_id"
+        ],
+        "title": "BorradorMcpOut",
+        "type": "object"
+      },
       "BorradorOut": {
         "properties": {
           "actualizado": {
@@ -2703,6 +2813,114 @@
         "title": "EstrategiaCrear",
         "type": "object"
       },
+      "EstrategiaDetalleMcpOut": {
+        "properties": {
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "jornada_en_curso": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JornadaEnCursoMcp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metricas": {
+            "$ref": "#/components/schemas/MetricasAcumuladasMcp"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "posiciones": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PosicionCarteraMcp"
+            },
+            "title": "Posiciones",
+            "type": "array"
+          },
+          "receta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecetaMcpOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "renueva_cada_dia_1": {
+            "title": "Renueva Cada Dia 1",
+            "type": "boolean"
+          },
+          "visibilidad": {
+            "title": "Visibilidad",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "estado",
+          "visibilidad",
+          "renueva_cada_dia_1",
+          "metricas"
+        ],
+        "title": "EstrategiaDetalleMcpOut",
+        "type": "object"
+      },
+      "EstrategiaMcpOut": {
+        "properties": {
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "renueva_cada_dia_1": {
+            "title": "Renueva Cada Dia 1",
+            "type": "boolean"
+          },
+          "ultima_jornada": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResumenJornadaMcp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibilidad": {
+            "title": "Visibilidad",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "estado",
+          "visibilidad",
+          "renueva_cada_dia_1"
+        ],
+        "title": "EstrategiaMcpOut",
+        "type": "object"
+      },
       "EstrategiaNovedadesOut": {
         "properties": {
           "cambios": {
@@ -4000,6 +4218,67 @@
         "title": "JornadaDetalle",
         "type": "object"
       },
+      "JornadaEnCursoMcp": {
+        "properties": {
+          "desde": {
+            "format": "date",
+            "title": "Desde",
+            "type": "string"
+          },
+          "diferencia": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diferencia"
+          },
+          "hasta": {
+            "format": "date",
+            "title": "Hasta",
+            "type": "string"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "integer"
+          },
+          "rentabilidad": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rentabilidad"
+          },
+          "sp500": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sp500"
+          }
+        },
+        "required": [
+          "numero",
+          "desde",
+          "hasta"
+        ],
+        "title": "JornadaEnCursoMcp",
+        "type": "object"
+      },
       "JornadaFichaOut": {
         "properties": {
           "jornada_total": {
@@ -4787,6 +5066,44 @@
         "title": "ListaUsuarios",
         "type": "object"
       },
+      "McpPermisoIn": {
+        "additionalProperties": false,
+        "properties": {
+          "borradores": {
+            "title": "Borradores",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "borradores"
+        ],
+        "title": "McpPermisoIn",
+        "type": "object"
+      },
+      "McpPermisoOut": {
+        "properties": {
+          "actualizado_en": {
+            "format": "date-time",
+            "title": "Actualizado En",
+            "type": "string"
+          },
+          "borradores": {
+            "title": "Borradores",
+            "type": "boolean"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "borradores",
+          "actualizado_en"
+        ],
+        "title": "McpPermisoOut",
+        "type": "object"
+      },
       "MercadoAprenderOut": {
         "properties": {
           "foto_id": {
@@ -4807,6 +5124,49 @@
           "roe"
         ],
         "title": "MercadoAprenderOut",
+        "type": "object"
+      },
+      "MetricasAcumuladasMcp": {
+        "properties": {
+          "acumulado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RentabilidadAcumulada"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "empatadas": {
+            "title": "Empatadas",
+            "type": "integer"
+          },
+          "ganadas": {
+            "title": "Ganadas",
+            "type": "integer"
+          },
+          "jornadas": {
+            "title": "Jornadas",
+            "type": "integer"
+          },
+          "perdidas": {
+            "title": "Perdidas",
+            "type": "integer"
+          },
+          "puntos": {
+            "title": "Puntos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jornadas",
+          "puntos",
+          "ganadas",
+          "empatadas",
+          "perdidas"
+        ],
+        "title": "MetricasAcumuladasMcp",
         "type": "object"
       },
       "MiembroLigaOut": {
@@ -5342,6 +5702,177 @@
           "semana"
         ],
         "title": "PortadaOut",
+        "type": "object"
+      },
+      "PosicionCarteraMcp": {
+        "properties": {
+          "fecha_entrada": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Entrada"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "peso": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Peso",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "nombre",
+          "peso"
+        ],
+        "title": "PosicionCarteraMcp",
+        "type": "object"
+      },
+      "PosicionEstrategiaMcp": {
+        "properties": {
+          "dif_sp": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Dif Sp",
+            "type": "string"
+          },
+          "empatadas": {
+            "title": "Empatadas",
+            "type": "integer"
+          },
+          "estrategia_id": {
+            "title": "Estrategia Id",
+            "type": "string"
+          },
+          "ganadas": {
+            "title": "Ganadas",
+            "type": "integer"
+          },
+          "jornadas": {
+            "title": "Jornadas",
+            "type": "integer"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "perdidas": {
+            "title": "Perdidas",
+            "type": "integer"
+          },
+          "posicion": {
+            "title": "Posicion",
+            "type": "integer"
+          },
+          "provisional": {
+            "default": false,
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "puntos": {
+            "title": "Puntos",
+            "type": "integer"
+          },
+          "rentabilidad_acumulada": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rentabilidad Acumulada"
+          }
+        },
+        "required": [
+          "estrategia_id",
+          "nombre",
+          "posicion",
+          "puntos",
+          "jornadas",
+          "ganadas",
+          "empatadas",
+          "perdidas",
+          "dif_sp"
+        ],
+        "title": "PosicionEstrategiaMcp",
+        "type": "object"
+      },
+      "PosicionMcpOut": {
+        "properties": {
+          "estrategias": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PosicionEstrategiaMcp"
+            },
+            "title": "Estrategias",
+            "type": "array"
+          },
+          "jornada_provisional": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jornada Provisional"
+          },
+          "sp_temporada": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sp Temporada"
+          },
+          "temporada_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temporada Id"
+          },
+          "temporada_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temporada Nombre"
+          },
+          "total_equipos": {
+            "default": 0,
+            "title": "Total Equipos",
+            "type": "integer"
+          }
+        },
+        "title": "PosicionMcpOut",
         "type": "object"
       },
       "PosicionOut": {
@@ -6150,6 +6681,108 @@
         "title": "RecetaIn",
         "type": "object"
       },
+      "RecetaMcpOut": {
+        "properties": {
+          "catalogo_version": {
+            "title": "Catalogo Version",
+            "type": "integer"
+          },
+          "creada": {
+            "format": "date-time",
+            "title": "Creada",
+            "type": "string"
+          },
+          "excluidas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluidas",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "idea": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idea"
+          },
+          "max_por_sector": {
+            "title": "Max Por Sector",
+            "type": "integer"
+          },
+          "n_empresas": {
+            "title": "N Empresas",
+            "type": "integer"
+          },
+          "nombres": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombres"
+          },
+          "pesos": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Pesos",
+            "type": "object"
+          },
+          "pregunta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pregunta"
+          },
+          "reglas": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Reglas",
+            "type": "array"
+          },
+          "reparto": {
+            "title": "Reparto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "idea",
+          "reglas",
+          "excluidas",
+          "catalogo_version",
+          "pregunta",
+          "pesos",
+          "n_empresas",
+          "reparto",
+          "max_por_sector",
+          "creada"
+        ],
+        "title": "RecetaMcpOut",
+        "type": "object"
+      },
       "RecetaOut": {
         "properties": {
           "catalogo_version": {
@@ -6531,6 +7164,64 @@
         "title": "ReporteIn",
         "type": "object"
       },
+      "ResultadoJornadaMcp": {
+        "properties": {
+          "dia_base": {
+            "format": "date",
+            "title": "Dia Base",
+            "type": "string"
+          },
+          "dia_fin": {
+            "format": "date",
+            "title": "Dia Fin",
+            "type": "string"
+          },
+          "diferencia": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Diferencia",
+            "type": "string"
+          },
+          "estrategia_id": {
+            "title": "Estrategia Id",
+            "type": "string"
+          },
+          "estrategia_nombre": {
+            "title": "Estrategia Nombre",
+            "type": "string"
+          },
+          "jornada": {
+            "title": "Jornada",
+            "type": "integer"
+          },
+          "puntos": {
+            "title": "Puntos",
+            "type": "integer"
+          },
+          "rentabilidad": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Rentabilidad",
+            "type": "string"
+          },
+          "sp500": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sp500",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estrategia_id",
+          "estrategia_nombre",
+          "jornada",
+          "dia_base",
+          "dia_fin",
+          "rentabilidad",
+          "sp500",
+          "diferencia",
+          "puntos"
+        ],
+        "title": "ResultadoJornadaMcp",
+        "type": "object"
+      },
       "ResultadoJornadaOut": {
         "properties": {
           "diferencia": {
@@ -6652,6 +7343,54 @@
           "activo"
         ],
         "title": "ResumenIn",
+        "type": "object"
+      },
+      "ResumenJornadaMcp": {
+        "properties": {
+          "dia_base": {
+            "format": "date",
+            "title": "Dia Base",
+            "type": "string"
+          },
+          "dia_fin": {
+            "format": "date",
+            "title": "Dia Fin",
+            "type": "string"
+          },
+          "diferencia": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Diferencia",
+            "type": "string"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "integer"
+          },
+          "puntos": {
+            "title": "Puntos",
+            "type": "integer"
+          },
+          "rentabilidad": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Rentabilidad",
+            "type": "string"
+          },
+          "sp500": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sp500",
+            "type": "string"
+          }
+        },
+        "required": [
+          "numero",
+          "dia_base",
+          "dia_fin",
+          "rentabilidad",
+          "sp500",
+          "diferencia",
+          "puntos"
+        ],
+        "title": "ResumenJornadaMcp",
         "type": "object"
       },
       "ResumenPanel": {
@@ -7776,6 +8515,32 @@
           "creado"
         ],
         "title": "UsuarioOut",
+        "type": "object"
+      },
+      "ValidacionRecetaOut": {
+        "properties": {
+          "catalogo_version": {
+            "title": "Catalogo Version",
+            "type": "integer"
+          },
+          "errores": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errores",
+            "type": "array"
+          },
+          "valida": {
+            "title": "Valida",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valida",
+          "errores",
+          "catalogo_version"
+        ],
+        "title": "ValidacionRecetaOut",
         "type": "object"
       },
       "ValidationError": {
@@ -12718,6 +13483,49 @@
         ]
       }
     },
+    "/liga/catalogo/validar": {
+      "post": {
+        "description": "Comprueba si una receta es válida según el catálogo actual, sin guardarla.",
+        "operationId": "validar_receta_catalogo_liga_catalogo_validar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecetaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidacionRecetaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validar Receta Catalogo",
+        "tags": [
+          "liga",
+          "liga-estrategias"
+        ]
+      }
+    },
     "/liga/convertir": {
       "post": {
         "operationId": "convertir_liga_convertir_post",
@@ -14857,6 +15665,447 @@
         "tags": [
           "liga",
           "liga-ligas"
+        ]
+      }
+    },
+    "/liga/mcp-permisos": {
+      "get": {
+        "operationId": "listar_permisos_mcp_liga_mcp_permisos_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/McpPermisoOut"
+                  },
+                  "title": "Response Listar Permisos Mcp Liga Mcp Permisos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listar Permisos Mcp",
+        "tags": [
+          "liga",
+          "liga-mcp-permisos"
+        ]
+      }
+    },
+    "/liga/mcp-permisos/{client_id}": {
+      "delete": {
+        "operationId": "borrar_permiso_mcp_liga_mcp_permisos__client_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Borrar Permiso Mcp",
+        "tags": [
+          "liga",
+          "liga-mcp-permisos"
+        ]
+      },
+      "put": {
+        "operationId": "guardar_permiso_mcp_liga_mcp_permisos__client_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpPermisoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpPermisoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guardar Permiso Mcp",
+        "tags": [
+          "liga",
+          "liga-mcp-permisos"
+        ]
+      }
+    },
+    "/liga/mcp/borradores": {
+      "post": {
+        "operationId": "crear_borrador_mcp_liga_mcp_borradores_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BorradorMcpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BorradorMcpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crear Borrador Mcp",
+        "tags": [
+          "liga-mcp"
+        ]
+      }
+    },
+    "/liga/mcp/estrategias": {
+      "get": {
+        "operationId": "listar_estrategias_liga_mcp_estrategias_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "incluir_borradores",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Incluir Borradores",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EstrategiaMcpOut"
+                  },
+                  "title": "Response Listar Estrategias Liga Mcp Estrategias Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listar Estrategias",
+        "tags": [
+          "liga-mcp"
+        ]
+      }
+    },
+    "/liga/mcp/estrategias/{id}": {
+      "get": {
+        "operationId": "detalle_estrategia_liga_mcp_estrategias__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstrategiaDetalleMcpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Detalle Estrategia",
+        "tags": [
+          "liga-mcp"
+        ]
+      }
+    },
+    "/liga/mcp/posicion": {
+      "get": {
+        "operationId": "posicion_propia_liga_mcp_posicion_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosicionMcpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Posicion Propia",
+        "tags": [
+          "liga-mcp"
+        ]
+      }
+    },
+    "/liga/mcp/resultados": {
+      "get": {
+        "operationId": "resultados_propios_liga_mcp_resultados_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "estrategia_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estrategia Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "default": 12,
+              "maximum": 52,
+              "minimum": 1,
+              "title": "Limite",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResultadoJornadaMcp"
+                  },
+                  "title": "Response Resultados Propios Liga Mcp Resultados Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resultados Propios",
+        "tags": [
+          "liga-mcp"
         ]
       }
     },
