@@ -80,6 +80,8 @@ LAMBDA = ["ZQL", "ZQA", "ZQD", "ZQF", "ZQH"]
 # La cartera del agente al cierre del día de la foto: peso de cada posición sobre lo invertido.
 ALPHA = [("ZQB", Decimal("0.30")), ("ZQE", Decimal("0.25")), ("ZQG", Decimal("0.25")),
          ("ZQI", Decimal("0.10"))]
+# La cartera del agente sin caja: Alpha juega con esos pesos tal cual.
+_FOTO_ALPHA = FotoAgente(tuple(ALPHA), True, Decimal(0))
 # Alertas de Omega de enero: (ticker, instante UTC, caída). ZQA y ZQB llegan a la vez: gana la
 # caída más fuerte. La quinta espera a que un hueco quede libre.
 ALERTAS = [("ZQA", "2027-01-05 15:00+00", 30), ("ZQB", "2027-01-05 15:00+00", 40),
@@ -223,7 +225,7 @@ def _asegurar_foto_del_dia_base(fabrica, jornada_id: int) -> None:  # noqa: ANN0
 def mundo(fabrica, mercado, monkeypatch) -> dict:  # noqa: ANN001
     """Temporadas, una foto con su escaneo de decisión, la cartera del agente para Alpha, la
     cartera de Jev, Omega con una posición y tres estrategias de usuario."""
-    monkeypatch.setattr(alpha_agente, "leer", lambda fecha: FotoAgente(tuple(ALPHA), True))
+    monkeypatch.setattr(alpha_agente, "leer", lambda fecha: _FOTO_ALPHA)
     temporadas.ejecutar(fabrica, ahora=HOY_ALTA)
     db = fabrica()
     ids: dict = {}
@@ -1203,7 +1205,7 @@ def test_alpha_espera_al_agente_mientras_el_trabajo_automatico_reintenta(
         formar.ejecutar(ene, fabrica=fabrica, ahora=CORTE_ENERO + timedelta(minutes=5))
     assert _cuenta(fabrica, "select count(*) from liga.inscripciones") == 0   # no formó nada
     # Vuelve el agente dentro de la ventana: el siguiente intento ya forma con su cartera.
-    monkeypatch.setattr(alpha_agente, "leer", lambda fecha: FotoAgente(tuple(ALPHA), True))
+    monkeypatch.setattr(alpha_agente, "leer", lambda fecha: _FOTO_ALPHA)
     hecho = formar.ejecutar(ene, fabrica=fabrica, ahora=CORTE_ENERO + timedelta(minutes=10))
     assert hecho["estado"] == "formada"
     assert _inscripciones(fabrica, ene)["alpha"]["pos"]
@@ -1252,7 +1254,7 @@ def test_alpha_pide_el_dia_de_la_foto_de_la_jornada(
     foto.ejecutar(ene, fabrica=fabrica)
     pedidos: list[date] = []
     monkeypatch.setattr(alpha_agente, "leer",
-                        lambda fecha: pedidos.append(fecha) or FotoAgente(tuple(ALPHA), True))
+                        lambda fecha: pedidos.append(fecha) or _FOTO_ALPHA)
     formar.ejecutar(ene, fabrica=fabrica, ahora=ENERO)
     assert pedidos and set(pedidos) == {date(2026, 12, 31)}      # FOTO_FIN: 16:30 ET del 31-dic
 

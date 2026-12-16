@@ -36,6 +36,9 @@ CASAS: dict[str, tuple[str, str]] = {
     "lambda": ("Lambda", "#D8D4CB"),
 }
 _CIEN = Fraction(100)
+# Lo que dice el aviso de Alpha cuando no se pudo leer la caja del agente de ese día.
+SIN_CAJA = "No se pudo leer la caja del agente: Alpha juega solo con lo invertido"
+
 # Lo que dice el aviso de Alpha cuando el agente no guardó el cierre del día de la foto.
 CIERRE_VIEJO = "los pesos usan el último cierre que tenía"
 
@@ -183,9 +186,14 @@ def cartera_alpha(dia_foto: date | None, espera_agotada: bool,
         raise ErrorProceso(f"Alpha: {problema}. Se reintenta en unos minutos.")
     if foto is None:
         return _en_caja("alpha", f"{problema}: Alpha juega en caja.")
-    pesos = pesos_desde_porcentajes((t, p * 100) for t, p in foto.posiciones)
+    # Los pesos del agente van sobre lo invertido: con su caja, cada uno pesa lo que pesa en el
+    # valor total, y la caja rinde 0 como la de cualquier cartera.
+    invertido = 1 - foto.caja if foto.caja is not None else 1
+    pesos = pesos_desde_porcentajes((t, p * 100 * invertido) for t, p in foto.posiciones)
     if not pesos:
         return _en_caja("alpha", f"El agente no tenía posiciones el {dia_foto.isoformat()}: "
                                  "Alpha juega en caja.")
     avisos = (f"{problema}: {CIERRE_VIEJO}.",) if problema else ()
+    if foto.caja is None:
+        avisos += (SIN_CAJA,)
     return CarteraCasa("alpha", tuple(pesos), None, avisos)

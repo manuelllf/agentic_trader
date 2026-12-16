@@ -35,7 +35,7 @@
   "estr_alpha_p5_d": "Un segundo modelo, independiente del que decide, revisa cada movimiento antes de ejecutarlo. Los límites de riesgo están en código, fuera de su alcance.",
   "estr_alpha_fig_pie": "Ejemplo inventado. Cada barra es el peso de una posición en la cartera. La línea marca el 30 %, el tope al comprar.",
   "estr_alpha_liga_t": "Qué ve la clasificación",
-  "estr_alpha_liga_d": "Al empezar cada jornada, la liga toma la cartera de Alpha al cierre del día de la foto y compite con esos pesos durante la jornada. Alpha no sabe que la liga existe. No recibe nada de ella.",
+  "estr_alpha_liga_d": "Al empezar cada jornada, la liga toma la cartera de Alpha al cierre del día de la foto, con su caja incluida, y compite con esos pesos durante la jornada. Alpha no sabe que la liga existe. No recibe nada de ella.",
   "estr_alpha_no_t": "Lo que no hace",
   "estr_alpha_no1_t": "Usar dinero real",
   "estr_alpha_no1_d": "Su cartera es de papel y no mueve dinero de nadie.",

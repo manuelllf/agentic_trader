@@ -35,7 +35,7 @@
   "estr_alpha_p5_d": "A second model, independent of the one that decides, reviews each move before it is executed. The risk limits are in code, out of the agent's reach.",
   "estr_alpha_fig_pie": "Made-up example. Each bar is the weight of one position in the portfolio. The line marks 30 %, the cap when buying.",
   "estr_alpha_liga_t": "What the standings see",
-  "estr_alpha_liga_d": "At the start of each round, the league takes Alpha's portfolio at the close of the snapshot day and competes with those weights during the round. Alpha does not know the league exists. It receives nothing from it.",
+  "estr_alpha_liga_d": "At the start of each round, the league takes Alpha's portfolio at the close of the snapshot day, cash included, and competes with those weights during the round. Alpha does not know the league exists. It receives nothing from it.",
   "estr_alpha_no_t": "What it does not do",
   "estr_alpha_no1_t": "Use real money",
   "estr_alpha_no1_d": "Its portfolio is on paper and does not move anyone's money.",

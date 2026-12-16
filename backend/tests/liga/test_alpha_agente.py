@@ -25,10 +25,51 @@ def _falla(fecha: date) -> FotoAgente:
 
 
 def test_los_pesos_del_agente_pasan_a_porcentajes_de_la_casa() -> None:
-    foto = FotoAgente((("AAA", Decimal("0.6")), ("BBB", Decimal("0.4"))), cierre_guardado=True)
+    foto = FotoAgente((("AAA", Decimal("0.6")), ("BBB", Decimal("0.4"))), cierre_guardado=True,
+                      caja=Decimal("0"))
     c = casa.cartera_alpha(DIA, espera_agotada=False, leer=_lector(foto))
     assert dict(c.posiciones) == {"AAA": Decimal("60.0000"), "BBB": Decimal("40.0000")}
     assert c.avisos == () and c.motivo is None
+
+
+def test_la_caja_del_agente_cuenta_en_los_pesos_de_alpha() -> None:
+    # 76 % en caja: lo invertido (100 % repartido 60/40) pesa el 24 % del valor total.
+    foto = FotoAgente((("AAA", Decimal("0.6")), ("BBB", Decimal("0.4"))), True, Decimal("0.76"))
+    c = casa.cartera_alpha(DIA, espera_agotada=False, leer=_lector(foto))
+    assert dict(c.posiciones) == {"AAA": Decimal("14.4000"), "BBB": Decimal("9.6000")}
+    assert Decimal(100) - sum(p for _, p in c.posiciones) == Decimal("76.0000")
+    assert c.avisos == ()
+
+
+def test_sin_poder_leer_la_caja_juega_con_lo_invertido_y_lo_dice() -> None:
+    foto = FotoAgente((("AAA", Decimal("1")),), cierre_guardado=True)
+    c = casa.cartera_alpha(DIA, espera_agotada=False, leer=_lector(foto))
+    assert dict(c.posiciones) == {"AAA": Decimal("100.0000")}
+    assert c.avisos == (casa.SIN_CAJA,)
+
+
+def test_la_caja_del_agente_se_lee_aparte_y_no_se_inventa(monkeypatch) -> None:
+    class _Cx:
+        def __init__(self, valor):
+            self.valor = valor
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, params):
+            if isinstance(self.valor, Exception):
+                raise self.valor
+            return type("R", (), {"scalar_one": lambda s: self.valor})()
+
+    monkeypatch.setattr(settings, "agente_lectura_url", "postgresql://x")
+    for valor, esperado in ((0.76, Decimal("0.76")), (None, None),
+                            (OperationalError("s", {}, Exception("x")), None)):
+        monkeypatch.setattr(alpha_agente, "_motor",
+                            lambda url, v=valor: type("M", (), {"connect": lambda s: _Cx(v)})())
+        assert alpha_agente._caja(DIA) == esperado
 
 
 def test_pesos_que_no_suman_uno_por_redondeo_no_pasan_de_cien() -> None:
@@ -104,7 +145,9 @@ class _Conexion:
     def execute(self, consulta, params=None):
         sql = str(consulta)
         self.consultas.append((sql, params))
-        return _Resultado(self.respuestas["dia_cerrado" if "dia_cerrado" in sql else "foto"])
+        clave = ("dia_cerrado" if "dia_cerrado" in sql else
+                 "caja" if "caja_cartera" in sql else "foto")
+        return _Resultado(self.respuestas[clave])
 
 
 class _Motor:
@@ -115,16 +158,18 @@ class _Motor:
         return self.conexion
 
 
-def test_leer_pide_las_dos_funciones_del_dia_y_devuelve_los_pesos(monkeypatch) -> None:
-    cx = _Conexion({"dia_cerrado": [(True,)],
+def test_leer_pide_las_tres_funciones_del_dia_y_devuelve_los_pesos_y_la_caja(monkeypatch) -> None:
+    cx = _Conexion({"dia_cerrado": [(True,)], "caja": [(Decimal("0.76"),)],
                     "foto": [("AAA", Decimal("0.7")), ("BBB", Decimal("0.3"))]})
     monkeypatch.setattr(settings, "agente_lectura_url", "postgresql://u:clave@servidor/base")
     monkeypatch.setattr(alpha_agente, "_motor", lambda url: _Motor(cx))
     foto = alpha_agente.leer(DIA)
-    assert foto == FotoAgente((("AAA", Decimal("0.7")), ("BBB", Decimal("0.3"))), True)
-    assert [p for _, p in cx.consultas] == [{"f": DIA}, {"f": DIA}]
+    assert foto == FotoAgente((("AAA", Decimal("0.7")), ("BBB", Decimal("0.3"))), True,
+                              Decimal("0.76"))
+    assert [p for _, p in cx.consultas] == [{"f": DIA}] * 3
     assert "agente.dia_cerrado" in cx.consultas[0][0]
     assert "agente.foto_cartera" in cx.consultas[1][0]
+    assert "agente.caja_cartera" in cx.consultas[2][0]
 
 
 def test_leer_sin_url_dice_que_falta_la_conexion(monkeypatch) -> None:
