@@ -2,7 +2,7 @@
 
 import { useState, type Ref } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { normalizeLocale } from "@/i18n/locale";
+import { localeTag, normalizeLocale } from "@/i18n/locale";
 import type { Catalogo, PreviewSeleccion } from "@/lib/liga/api";
 import { Escudo, PALETA, escudoAleatorio, luminancia, type EscudoValor } from "../_ui/Escudo";
 import { Hoja } from "../_ui/Hoja";
@@ -59,7 +59,7 @@ export function FaseFirmar({
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
   // Con miles también en español (5.692), como en el resto de la web.
-  const conMiles = (n: number) => new Intl.NumberFormat(locale === "es" ? "es-ES" : "en-US", { useGrouping: true }).format(n);
+  const conMiles = (n: number) => new Intl.NumberFormat(localeTag(locale), { useGrouping: true }).format(n);
   const [editandoEscudo, setEditandoEscudo] = useState(false);
 
   const elegidas = previa?.elegidas ?? [];

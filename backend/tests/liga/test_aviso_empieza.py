@@ -118,7 +118,8 @@ def test_cambios_de_cartera_entran_y_salen_ordenados():
 
 def test_sin_jornada_anterior_o_sin_cambios_no_hay_cambios():
     assert avisos._cambios_de_cartera(_FilaCambios(1, None, set(), {"A"}), "u", 9) == ([], [])
-    assert avisos._cambios_de_cartera(_FilaCambios(1, 2, {"A", "B"}, {"B", "A"}), "u", 9) == ([], [])
+    iguales = _FilaCambios(1, 2, {"A", "B"}, {"B", "A"})
+    assert avisos._cambios_de_cartera(iguales, "u", 9) == ([], [])
 
 
 def test_nombradas_corta_en_tres_y_cuenta_el_resto():
