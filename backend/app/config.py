@@ -6,13 +6,16 @@ aquí permite tener un único punto de verdad y validación de tipos al arrancar
 
 from __future__ import annotations
 
+import os
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Las pruebas vacían `VENNETT_ENV_FILE` para no depender del `.env` de quien las corre.
+    model_config = SettingsConfigDict(
+        env_file=os.environ.get("VENNETT_ENV_FILE", ".env") or None, extra="ignore")
 
     # Base de datos: SQLite en local, Postgres (Supabase) en prod.
     database_url: str = "sqlite:///./agentic_trader.db"

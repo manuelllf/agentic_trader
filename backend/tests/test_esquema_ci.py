@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from app.liga import copia
+
 RAIZ = Path(__file__).resolve().parents[1]
 
 
@@ -26,6 +28,11 @@ def test_el_esquema_de_ci_incluye_la_ultima_migracion_de_la_liga() -> None:
     # El esquema puede incorporar cambios de BD cuyos scripts se conservan solo en local.
     assert int(_marca("migraciones-liga")) >= int(_ultima("liga")), (
         "Hay una migración nueva en sql/liga: ejecuta `bash scripts/generar_esquema_ci.sh`.")
+
+
+def test_la_copia_declara_la_ultima_migracion_de_la_liga() -> None:
+    # El manifiesto dice qué migraciones hacen falta antes de restaurar.
+    assert copia.VERSION_ESQUEMA == int(_ultima("liga"))
 
 
 def test_el_esquema_de_ci_incluye_la_ultima_migracion_de_saneamiento() -> None:

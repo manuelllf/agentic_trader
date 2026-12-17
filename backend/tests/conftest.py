@@ -1,6 +1,18 @@
 from __future__ import annotations
 
+import atexit
+import os
+import shutil
+import tempfile
+
 import pytest
+
+# Antes de importar `app`: ni el `.env` ni la base de quien corre las pruebas. Por variables de
+# entorno para que lo hereden también los procesos hijos.
+_TEMPORAL = tempfile.mkdtemp(prefix="vennett-pruebas-")
+atexit.register(shutil.rmtree, _TEMPORAL, ignore_errors=True)
+os.environ["VENNETT_ENV_FILE"] = ""
+os.environ["DATABASE_URL"] = f"sqlite:///{_TEMPORAL}/app.db"
 
 
 @pytest.fixture(autouse=True)

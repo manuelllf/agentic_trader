@@ -25,6 +25,15 @@ def test_el_workflow_define_todas_las_bases_que_piden_las_pruebas() -> None:
     assert sorted(v for v in pedidas if f"{v}: " not in workflow) == []
 
 
+def test_las_pruebas_no_leen_el_env_de_quien_las_corre() -> None:
+    from app.config import Settings, settings
+
+    assert Settings.model_config["env_file"] is None
+    # Tampoco la SQLite del desarrollador, que puede tener tablas y datos.
+    assert settings.database_url.startswith("sqlite:///")
+    assert "agentic_trader.db" not in settings.database_url
+
+
 def test_en_ci_las_bases_estan_puestas() -> None:
     if not os.environ.get("CI"):
         pytest.skip("Solo se exige en CI")

@@ -571,7 +571,7 @@ def test_esquema_ci_refleja_la_ultima_migracion_y_copia_excluye_caches():
     assert "CREATE FUNCTION liga.tiene_borrador" in esquema
     for tabla in ("actualizaciones", "notas_frescas", "respuestas_frescas", "omega_alertas"):
         assert f"CREATE TABLE liga.{tabla} (" in esquema
-    assert "actualizaciones" in copia.TABLAS and copia.VERSION_ESQUEMA == 79
+    assert "actualizaciones" in copia.TABLAS and copia.VERSION_ESQUEMA >= 79
     assert "mcp_permisos" in copia.TABLAS
     assert {"avisos", "avisos_admin"} <= set(copia.TABLAS)
     assert "omega_alertas" in copia.TABLAS
