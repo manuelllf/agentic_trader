@@ -2,17 +2,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { Catalogo, Mercado, PreviewSeleccion } from "@/lib/liga/api";
+import { convertirFrase, enviarIntencion, type Catalogo, type Mercado, type PreviewSeleccion } from "@/lib/liga/api";
 import { BarraInferior } from "./BarraInferior";
 import { BloqueElige } from "./BloqueElige";
 import { BloqueHoyEntran } from "./BloqueHoyEntran";
 import { FaseFirmar } from "./FaseFirmar";
+import { HojaAnadir } from "./HojaAnadir";
 import { ManifiestoEditable } from "./ManifiestoEditable";
 import { MuroEmpresas } from "./MuroEmpresas";
 import { PantallaInicioCrear } from "./PantallaInicioCrear";
 import { accionAlCerrarEstudio, estadoDePartida, estadoInicial, recetaDe } from "./estado";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+vi.mock("@/lib/liga/api", () => ({
+  convertirFrase: vi.fn(),
+  enviarIntencion: vi.fn(),
+  getCatalogoAmpliado: vi.fn(),
+  previsualizar: vi.fn().mockResolvedValue({ cumplen_reglas: 12 }),
+}));
 
 vi.mock("next-intl", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next-intl")>();
@@ -153,6 +161,7 @@ afterEach(() => {
   contenedor?.remove();
   raiz = null;
   contenedor = null;
+  vi.clearAllMocks();
 });
 
 describe("modelo del estudio", () => {
@@ -246,6 +255,62 @@ describe("PantallaInicioCrear", () => {
       div.querySelector<HTMLButtonElement>(".cr-desde-cero")?.click();
     });
     expect(abrir).toHaveBeenCalledWith({ idea: "", reglas: [], desdeCero: true });
+  });
+
+  it("propone reglas desde palabras con usePropuesta, muestra sin aplicar y abre al confirmar", async () => {
+    vi.mocked(convertirFrase).mockResolvedValue({
+      reglas: [{ clave: "barata", params: { max_per: 20 } }],
+      interpretacion: [],
+      propuesta: [
+        { clave: "barata", params: { max_per: 20 }, fragmento: "que no estén caras", detalle: "PER máximo 20" },
+      ],
+      sin_aplicar: ["de moda"],
+      cumplen: 18,
+      quedan: 4,
+      pesos: null,
+      pregunta: null,
+    });
+    const matchMediaOriginal = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+    try {
+      const abrir = vi.fn();
+      const div = montar(
+        <PantallaInicioCrear
+          catalogo={CATALOGO}
+          mercado={MERCADO}
+          borrador={null}
+          ideaInicial="Empresas que no estén caras y de moda"
+          tieneEstrategias
+          avisoExterno={null}
+          alLimpiarAviso={() => {}}
+          alRefrescarCatalogo={() => {}}
+          alAbrirEstudio={abrir}
+        />,
+      );
+
+      await act(async () => {
+        div.querySelector<HTMLButtonElement>(".cr-caja-btn")?.click();
+      });
+
+      expect(convertirFrase).toHaveBeenCalledWith(
+        "Empresas que no estén caras y de moda",
+        undefined,
+        expect.objectContaining({ ampliado: true }),
+      );
+      expect(div.querySelectorAll('[role="checkbox"]')).toHaveLength(1);
+      expect(div.textContent).toContain("de moda");
+      expect(abrir).not.toHaveBeenCalled();
+
+      act(() => {
+        div.querySelector<HTMLButtonElement>(".cr-prop-pie .cr-boton")?.click();
+      });
+      expect(abrir).toHaveBeenCalledWith(expect.objectContaining({
+        idea: "Empresas que no estén caras y de moda",
+        reglas: [{ clave: "barata", params: { max_per: 20 } }],
+      }));
+    } finally {
+      window.matchMedia = matchMediaOriginal;
+    }
   });
 });
 
@@ -358,5 +423,70 @@ describe("piezas del Estudio", () => {
     expect(div.textContent).toContain("app_crear_contesta_publicar");
     const btnFirmar = div.querySelector<HTMLButtonElement>(".cr-firmar-acciones-esc .cr-boton");
     expect(btnFirmar?.disabled).toBe(true);
+  });
+
+  it("HojaAnadir filtra reglas, oculta no ofrecidas y envía sugerencia de medida", async () => {
+    const catalogoConOculta: Catalogo = {
+      ...CATALOGO,
+      reglas: [
+        ...CATALOGO.reglas,
+        {
+          clave: "oculta",
+          titulo: "Oculta",
+          ofrecida: false,
+          grupo: "precio",
+          parametros: [],
+        },
+      ],
+    };
+    const alAnadir = vi.fn();
+    const alCambiarReglas = vi.fn();
+    const alAvisar = vi.fn();
+    const alCerrar = vi.fn();
+    const div = montar(
+      <HojaAnadir
+        abierta
+        catalogo={catalogoConOculta}
+        mercado={MERCADO}
+        reglas={[]}
+        alCerrar={alCerrar}
+        alAnadir={alAnadir}
+        alCambiarReglas={alCambiarReglas}
+        alAvisar={alAvisar}
+      />,
+    );
+
+    expect(div.querySelectorAll(".cr-hoja-fila-btn")).toHaveLength(2);
+    expect(div.textContent).not.toContain("Oculta");
+
+    const busca = div.querySelector<HTMLInputElement>(".cr-busca-campo")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(busca, "sectores");
+      busca.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(div.querySelectorAll(".cr-hoja-fila-btn")).toHaveLength(1);
+
+    act(() => div.querySelector<HTMLButtonElement>(".cr-hoja-fila-btn")?.click());
+    expect(alCambiarReglas).toHaveBeenCalledTimes(1);
+    expect(alAnadir).toHaveBeenCalledTimes(1);
+
+    act(() => div.querySelector<HTMLButtonElement>(".cr-accion-texto")?.click());
+    const area = div.querySelector<HTMLTextAreaElement>(".cr-medida-area")!;
+    const enviarBtn = div.querySelector<HTMLButtonElement>(".cr-medida-form .cr-boton")!;
+    expect(enviarBtn.disabled).toBe(true);
+
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "  Dividendos  ");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    vi.mocked(enviarIntencion).mockResolvedValueOnce("Límite diario alcanzado.");
+    await act(async () => enviarBtn.click());
+    expect(enviarIntencion).toHaveBeenCalledWith("Dividendos");
+    expect(div.querySelector('[role="alert"]')?.textContent).toBe("Límite diario alcanzado.");
+
+    vi.mocked(enviarIntencion).mockResolvedValueOnce(null);
+    await act(async () => enviarBtn.click());
+    expect(alCerrar).toHaveBeenCalled();
+    expect(alAvisar).toHaveBeenCalledWith("app_crear_medida_ok");
   });
 });

@@ -824,31 +824,6 @@ html[data-theme="dark"] .lg {
 .lg .board .r { text-align: right; padding: 4px 10px; border-radius: var(--control-radius); background: var(--bg); color: var(--ink); }
 .lg .board .r span { opacity: 1; color: var(--ink2); }
 
-.lg .lecturas-modal {
-  padding: 0; width: calc(100% - 24px); max-width: 760px; max-height: 82svh;
-  border: 1px solid var(--line2); border-top: 4px solid var(--accent); border-radius: var(--control-radius);
-  background: var(--bg); color: var(--ink); overflow: hidden;
-}
-.lg .lecturas-modal::backdrop { background: rgba(0, 0, 0, .55); }
-.lg .lecturas-cab { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
-.lg .lecturas-kicker { margin: 0 0 6px; color: var(--muted); font-size: 12px; letter-spacing: .09em; text-transform: uppercase; }
-.lg .lecturas-cab h2 { margin: 0; font-size: 22px; letter-spacing: -.03em; }
-.lg .lecturas-cerrar { min-width: 44px; min-height: 44px; border: 1px solid var(--line2); background: none; color: var(--ink); font: inherit; font-size: 28px; cursor: pointer; }
-.lg .lecturas-selector { display: flex; gap: 0; overflow-x: auto; padding: 0 20px; border-bottom: 1px solid var(--line); }
-.lg .lecturas-selector button { flex-shrink: 0; padding: 12px; min-height: 44px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
-.lg .lecturas-selector button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--ink); }
-.lg .lecturas-cuerpo { max-height: calc(82svh - 160px); overflow-y: auto; overscroll-behavior: contain; padding: 24px 20px; }
-.lg .lecturas-texto { max-width: 62ch; margin: auto; font-size: 16px; line-height: 1.75; overflow-wrap: anywhere; }
-.lg .lecturas-texto p { margin: 0 0 20px; white-space: pre-wrap; }
-.lg .lecturas-texto h3 { margin: 28px 0 12px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 18px; line-height: 1.3; }
-.lg .lecturas-texto table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.lg .lecturas-texto th, .lg .lecturas-texto td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; }
-.lg .lecturas-texto ul, .lg .lecturas-texto ol { padding-left: 22px; margin-bottom: 20px; }
-.lg .lecturas-nota { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
-.lg .lecturas-estado, .lg .lecturas-vacio { font-size: 14px; color: var(--ink2); }
-.lg .lecturas-error { font-size: 14px; color: var(--bad); }
-@media (min-width: 600px) { .lg .lecturas-cuerpo { padding: 28px 40px; } }
-
 .lg .grp { margin: 24px 0 2px; font-size: 16px; font-weight: var(--w-strong); color: var(--ink); }
 .lg .grp small { font-size: 14px; font-weight: 400; color: var(--muted); }
 

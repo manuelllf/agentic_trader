@@ -9,7 +9,7 @@
 .lg :where(.cr) :where(input, textarea) { font: inherit; color: inherit; }
 .lg .cr ol, .lg .cr ul { list-style: none; margin: 0; padding: 0; }
 .lg .cr :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.lg .cr :is(.cr-area, .cr-campo, .cr-busca-campo, .cr-firmar-nombre, .cr-rango):focus-visible { outline: none; }
+.lg .cr :is(.cr-area, .cr-busca-campo, .cr-firmar-nombre, .cr-rango):focus-visible { outline: none; }
 
 /* Botón principal: tinta blanca en claro y negra en oscuro, pastilla de 50 px y radio 25. */
 .lg .cr { --btn-ink: #FFFFFF; }

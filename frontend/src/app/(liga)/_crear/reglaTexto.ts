@@ -16,9 +16,6 @@ export function cifra(valor: number, locale: Locale): string {
   return signo(valor, decimales, locale).replace(/^\+/, "");
 }
 
-/** Las reglas con lista de sectores llevan un valor largo: en la celda va debajo del título. */
-export const tieneLista = (def: ReglaCatalogo) => def.parametros.some((p) => p.tipo === "sectores");
-
 /** El valor elegido en palabras cortas: «mín. 15 %», «máx. 25», «6 empresas» o «Sí». */
 export function valorRegla(
   def: ReglaCatalogo,
@@ -61,16 +58,4 @@ export function valorRegla(
   if (partes.length !== 1) return partes.join(", ");
   const esTope = def.tope ?? MAXIMOS.has(regla.clave);
   return t(esTope ? "builder_regla_maximo" : "builder_regla_minimo", { valor: partes[0] ?? "" });
-}
-
-/** La regla entera para leerla de un vistazo: título y, si tiene, su valor. */
-export function textoRegla(
-  def: ReglaCatalogo,
-  regla: ReglaElegida,
-  sectores: Record<string, string>,
-  t: Traducir,
-  locale: Locale = "es",
-): string {
-  const valor = valorRegla(def, regla, sectores, t, locale);
-  return valor ? `${def.titulo}: ${valor}` : def.titulo;
 }
