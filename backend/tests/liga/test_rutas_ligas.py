@@ -139,6 +139,17 @@ def test_cualquier_cuenta_crea_una_liga(api) -> None:  # noqa: ANN001
     assert any(x["id"] == liga["id"] for x in mias)
 
 
+def test_cupo_por_defecto_250_y_tope_250(api) -> None:  # noqa: ANN001
+    cliente, cab, usuario = api
+    duena = usuario(pro=True)
+    r = cliente.post("/liga/ligas", json={"nombre": "Grande"}, headers=cab(duena))
+    assert r.status_code == 201 and r.json()["cupo"] == 250, r.text
+    r = cliente.post("/liga/ligas", json={"nombre": "Al tope", "cupo": 250}, headers=cab(duena))
+    assert r.status_code == 201 and r.json()["cupo"] == 250, r.text
+    r = cliente.post("/liga/ligas", json={"nombre": "Pasada", "cupo": 251}, headers=cab(duena))
+    assert r.status_code == 422, r.text
+
+
 def test_flujo_unirse_ver_y_salir(api) -> None:  # noqa: ANN001
     cliente, cab, usuario = api
     duena = usuario(pro=True)

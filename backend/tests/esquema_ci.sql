@@ -1,4 +1,4 @@
--- migraciones-liga: 082
+-- migraciones-liga: 083
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -3224,14 +3224,14 @@ CREATE TABLE liga.ligas_privadas (
     dueno_id uuid DEFAULT auth.uid() NOT NULL,
     nombre text NOT NULL,
     codigo text NOT NULL,
-    cupo smallint DEFAULT 50 NOT NULL,
+    cupo smallint DEFAULT 250 NOT NULL,
     oculta boolean DEFAULT false NOT NULL,
     creada timestamp with time zone DEFAULT now() NOT NULL,
     creado_por uuid DEFAULT auth.uid(),
     actualizado_en timestamp with time zone,
     actualizado_por uuid,
     CONSTRAINT ligas_privadas_codigo_check CHECK ((codigo ~ '^[A-HJ-NP-Z2-9]{8}$'::text)),
-    CONSTRAINT ligas_privadas_cupo_check CHECK (((cupo >= 2) AND (cupo <= 200))),
+    CONSTRAINT ligas_privadas_cupo_check CHECK (((cupo >= 2) AND (cupo <= 250))),
     CONSTRAINT ligas_privadas_nombre_check CHECK (((length(nombre) >= 1) AND (length(nombre) <= 40)))
 );
 

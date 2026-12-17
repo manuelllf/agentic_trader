@@ -30,7 +30,7 @@ from app.liga.procesos import diario
 
 router = APIRouter(tags=["liga-ligas"])
 
-_CUPO_DEFECTO = 50
+_CUPO_DEFECTO = 250
 # Reportar es puntual (no es un bucle de la app, a diferencia de pruebas o el buscador): un tope
 # generoso solo para frenar el abuso, plan §14 (mismo estilo que `_LIMITE_PRUEBAS` de estrategias).
 _LIMITE_REPORTES = acceso.LimiteFrecuencia(tope=10, ventana_s=60 * 60)
@@ -41,7 +41,7 @@ _LIMITE_REPORTES = acceso.LimiteFrecuencia(tope=10, ventana_s=60 * 60)
 
 class LigaCrear(BaseModel):
     nombre: str = Field(min_length=1, max_length=40)
-    cupo: int = Field(default=_CUPO_DEFECTO, ge=2, le=200)
+    cupo: int = Field(default=_CUPO_DEFECTO, ge=2, le=250)
     # Con la que compite quien la crea; queda fija. Sin ella, la app elige como antes.
     estrategia_id: uuid.UUID | None = None
 

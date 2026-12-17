@@ -66,7 +66,7 @@ function useMutacionLiga<T, R = void>(
 }
 
 // El cupo por defecto del servidor; la app no pide otro.
-const CUPO_POR_DEFECTO = 50;
+const CUPO_POR_DEFECTO = 250;
 
 /** Crea una liga como dueño con la estrategia elegida. Devuelve la liga creada (con su id). */
 export function useCrearLiga() {
