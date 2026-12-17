@@ -1,0 +1,53 @@
+// Tema por ruta: lo público y los accesos siempre en claro; dentro de la cuenta, el sistema.
+// `data-theme="light"` es el sello que ya respetan todas las hojas (sin sello = el sistema manda).
+import { quitarIdioma } from "@/i18n/rutas";
+
+export type TemaRuta = "claro" | "segunSesion" | "sistema";
+
+// Prefijos de dentro: tras entrar con sesión, siguen el modo del sistema. Todo lo demás va en claro.
+const PREFIJOS_SISTEMA = ["/cuenta", "/crear", "/mias", "/privadas", "/admin"];
+const PREFIJOS_SESION = ["/ficha"];
+
+export function temaDeRuta(ruta: string): TemaRuta {
+  const limpia = ruta.length > 1 ? ruta.replace(/\/+$/, "") : ruta;
+  const base = quitarIdioma(limpia);
+  if (PREFIJOS_SISTEMA.some((p) => base === p || base.startsWith(`${p}/`))) return "sistema";
+  if (base === "/liga" || PREFIJOS_SESION.some((p) => base.startsWith(`${p}/`))) return "segunSesion";
+  return "claro";
+}
+
+/** El valor de `data-theme` en esa ruta: "light" para forzar claro, null para seguir al sistema. */
+export function atributoTema(ruta: string, conSesion: boolean): "light" | null {
+  const tema = temaDeRuta(ruta);
+  if (tema === "claro") return "light";
+  if (tema === "segunSesion") return conSesion ? null : "light";
+  return null;
+}
+
+// Misma clave que guarda la sesión de Supabase (lib/liga/supabase.ts): sin leerla, /liga saldría oscura con sesión.
+export const CLAVE_SESION = "liguilla-sesion";
+
+export function haySesionGuardada(): boolean {
+  try {
+    return localStorage.getItem(CLAVE_SESION) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function aplicarTema(ruta: string, conSesion: boolean): void {
+  if (typeof document === "undefined") return;
+  const valor = atributoTema(ruta, conSesion);
+  const raiz = document.documentElement;
+  if (valor) raiz.setAttribute("data-theme", valor);
+  else raiz.removeAttribute("data-theme");
+  // La barra del navegador acompaña: en claro forzado se apaga la meta de oscuro y sin forzar se restaura.
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+    const original = meta.dataset.mediaOriginal ?? meta.media;
+    meta.dataset.mediaOriginal = original;
+    meta.media = valor ? (original.includes("dark") ? "not all" : "all") : original;
+  });
+}
+
+// Antes de la primera pintura (script inline del layout raíz): misma regla, sin esperar a React.
+export const SCRIPT_TEMA_RUTA = `try{var p=location.pathname.replace(/\\/+$/,"")||"/";if(p==="/en")p="/";else if(p.startsWith("/en/"))p=p.slice(3);var s=${JSON.stringify(PREFIJOS_SISTEMA)};var f=${JSON.stringify(PREFIJOS_SESION)};var enSistema=s.some(function(x){return p===x||p.startsWith(x+"/")});var segun=p==="/liga"||f.some(function(x){return p.startsWith(x+"/")});var claro=!enSistema&&(!segun||!localStorage.getItem("${CLAVE_SESION}"));if(claro)document.documentElement.setAttribute("data-theme","light");else document.documentElement.removeAttribute("data-theme");}catch(e){}`;

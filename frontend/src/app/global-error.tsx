@@ -21,7 +21,6 @@ const CSS = `
 .ge .bt.tin{background:rgba(11,110,104,.12);color:#0B6E68}
 .ge .en{min-height:44px;border:0;background:transparent;font:inherit;font-size:17px;color:#0B6E68;cursor:pointer}
 .ge .en:disabled{color:#8E8E93;cursor:default}
-@media (prefers-color-scheme: dark){.ge{background:#000;color:#fff}.ge .bt.tin{background:rgba(79,163,157,.18);color:#4FA39D}.ge .en{color:#4FA39D}}
 `;
 
 const sinSuscripcion = () => () => {};
@@ -45,7 +44,7 @@ export default function ErrorGlobal({ error, reset }: {
   };
 
   return (
-    <html lang={locale}>
+    <html lang={locale} data-theme="light">
       <body className="ge">
         <style>{CSS}</style>
         <main>

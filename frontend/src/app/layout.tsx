@@ -6,6 +6,8 @@ import { loadMessages } from "@/i18n/messages";
 import { PANTALLAS_ARRANQUE } from "@/lib/pantallasArranque";
 import { URL_PUBLICA } from "@/lib/sitio";
 import AnaliticaPublica from "@/components/AnaliticaPublica";
+import TemaRuta from "@/components/TemaRuta";
+import { SCRIPT_TEMA_RUTA } from "@/lib/temaRuta";
 // Aquí y no en (liga)/layout: la 404 cuelga de este layout y, si no, sale sin estilos. Todo va
 // bajo .lg, así que las salas no se enteran.
 import "@vennett/tokens/css/liga-tokens.css";
@@ -53,13 +55,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // Solo el ámbito mínimo llega al cliente desde la raíz; cada sección añade sus dominios en su layout.
   const messages = await loadMessages(locale, "shell");
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
       <head>
+        {/* Tema por ruta antes de pintar: lo público y los accesos, siempre en claro (lib/temaRuta). */}
+        <script suppressHydrationWarning>{SCRIPT_TEMA_RUTA}</script>
         {PANTALLAS_ARRANQUE.map(({ ancho, alto, dpr }) => <link key={`${ancho}x${alto}`} rel="apple-touch-startup-image"
           href={`/apple-splash-${ancho}x${alto}.png`}
           media={`(device-width: ${ancho / dpr}px) and (device-height: ${alto / dpr}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait)`} />)}
       </head>
-      <body><LanguageProvider locale={locale} messages={messages}>{children}</LanguageProvider><AnaliticaPublica /></body>
+      <body><LanguageProvider locale={locale} messages={messages}>{children}</LanguageProvider><AnaliticaPublica /><TemaRuta /></body>
     </html>
   );
 }

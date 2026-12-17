@@ -16,6 +16,7 @@ import { getYo, type Yo } from "@/lib/liga/api";
 import { supabase, tokenSesion, useSupabase } from "@/lib/liga/supabase";
 import { limpiarPrivado, useCache } from "@/lib/liga/cache";
 import { useLanguage } from "@/i18n/Provider";
+import { aplicarTema } from "@/lib/temaRuta";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const INTERVALO_ACTIVIDAD_MS = 60_000;
@@ -145,6 +146,12 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     if (estado === "fuera") setAccount(null);
     else if (uid && yo) setAccount({ id: uid, locale: yo.idioma ?? null });
   }, [estado, uid, yo, setAccount]);
+
+  // Entrar o salir sin recargar (pestañas) mueve el tema de /liga y /ficha en el acto.
+  useEffect(() => {
+    if (estado === "cargando") return;
+    aplicarTema(pathname, estado === "dentro");
+  }, [estado, pathname]);
 
   useEffect(() => {
     if (estado === "dentro" && debeCompletarCuenta(yo?.pendiente === true, pathname)) {
