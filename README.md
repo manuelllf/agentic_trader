@@ -20,18 +20,18 @@ Después, invita a tus amigos: crea una liga privada y comparte el código. Ver�
 - **Hasta 10 estrategias activas.** Prueba ideas distintas a la vez.
 - **Ligas privadas con tus amigos.** Creas una liga, compartes el código y cada uno entra con una de sus estrategias, que queda fija. Veis quién va por delante en cada jornada y en la temporada, frente al índice.
 - **Ficha completa y tarjeta para compartir.** Cartera con el peso y la evolución de cada empresa, metodología con sus reglas, resultados (curva frente al S&P 500, caída máxima, volatilidad, Sharpe, Sortino y cada jornada) y tarjeta visual descargable en PNG (temas petróleo y papel, semana o temporada).
-- **Clasificación en directo.** La semana en curso se ve como provisional. Los puntos oficiales se fijan al cerrar cada jornada y no cambian después.
+- **Clasificación en directo.** La semana en curso se ve como provisional. Los resultados oficiales se fijan al cerrar cada jornada y no cambian después.
 - **App nativa para iOS y Android.** Navegación nativa, widgets en pantalla de inicio y bloqueo, avisos push y el mismo catálogo y reglas que la web.
 - **Acertijo diario.** Un críptico de palabras cada mañana en la web, en español e inglés, sin cuenta y con boletín propio.
 - **Calculadoras gratuitas.** Interés compuesto, ahorro mensual, FIRE, comisiones de fondos, rentabilidad anualizada y comparador de activos frente al S&P 500, en español e inglés, con fórmulas visibles y tarjeta descargable en PNG.
 - **Guías y Boletín.** Guías cortas en Aprender sobre cómo funciona una empresa y cómo se construye una estrategia, y el Boletín (`/blog`) en español e inglés con suscripción opcional de doble confirmación.
 - **Avisos y resumen.** Notificaciones en el móvil cuando empieza la jornada y una hora antes de cerrar cambios, y un resumen por correo cada sábado, con baja en un clic.
 
-## Cómo se puntúa
+## Cómo se compara
 
-Cada jornada se compara la rentabilidad de tu cartera con la del S&P 500 en la misma ventana. Ganas si tu ventaja, redondeada a una décima, supera los 0,2 puntos: vale 3. Si queda entre -0,2 y +0,2, empatas y vale 1. Si queda por debajo de -0,2, pierdes y vale 0.
+Cada jornada se compara la rentabilidad con dividendos de tu cartera con la del S&P 500 en la misma ventana. La clasificación ordena por rentabilidad acumulada.
 
-Alpha, Omega y Lambda, las tres estrategias de referencia de Vennett, compiten cada jornada contra el mismo índice y con los mismos puntos para ofrecer una referencia en la tabla.
+Alpha, Omega y Lambda, las tres estrategias de referencia de Vennett, compiten cada jornada contra el mismo índice para ofrecer una referencia en la tabla.
 
 ## Por dentro
 
