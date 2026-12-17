@@ -12,7 +12,8 @@ import { CabeceraPublica } from "../_ui/CabeceraPublica";
 import { PiePublico } from "../_ui/PiePublico";
 import { Demo } from "./Demo";
 import {
-  Banda, BoletinPortadaSeccion, Crucigrama, Hero, ReferenciasCasa, Semana, SuscripcionBoletin, type ArticuloPortada,
+  Banda, BoletinPortadaSeccion, Crucigrama, Hero, LigaSemana, PreguntasFrecuentes, ReferenciasCasa, Semana,
+  SuscripcionBoletin, type ArticuloPortada,
 } from "./Secciones";
 import type { Idioma } from "./formato";
 import "./portada.css";
@@ -42,8 +43,10 @@ export function Portada({ demo, criptico, articulos = [], conActivos = true }: P
         <Hero total={demo?.total ?? null} idioma={idioma} />
         <Banda total={demo?.total ?? null} idioma={idioma} />
         <Demo datos={demo} idioma={idioma} />
+        <LigaSemana idioma={idioma} />
         <ReferenciasCasa idioma={idioma} />
         <Semana semana={demo?.semana ?? null} idioma={idioma} />
+        <PreguntasFrecuentes />
         {articulos.length > 0 && <BoletinPortadaSeccion articulos={articulos} idioma={idioma} />}
         <SuscripcionBoletin idioma={idioma} />
         {criptico && <Crucigrama criptico={criptico} idioma={idioma} />}

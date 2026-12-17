@@ -123,7 +123,6 @@ export function ReferenciasCasa({ idioma }: { idioma: Idioma }) {
     <section className="seccion" aria-labelledby="casa-t">
       <div className="contenedor">
         <div className="cab-seccion">
-          <span className="ceja">{t("portada_casa_ceja")}</span>
           <h2 id="casa-t">{t("portada_casa_titulo")}<span className="punto">.</span></h2>
           <p className="bajada">{t("portada_casa_bajada")}</p>
         </div>
@@ -187,7 +186,7 @@ export function Semana({ semana, idioma }: { semana: SemanaDemo | null; idioma: 
   const num = (c: ReactNode) => <span className="num-d">{c}</span>;
 
   return (
-    <section className="seccion sand" id="semana" aria-labelledby="semana-t">
+    <section className="seccion" id="semana" aria-labelledby="semana-t">
       <div className="contenedor columna-texto">
         <h2 id="semana-t">{t("portada_semana_titulo", { n: ganan })}</h2>
         {datos.sp !== null && (
@@ -218,6 +217,56 @@ export function Semana({ semana, idioma }: { semana: SemanaDemo | null; idioma: 
   );
 }
 
+const PASOS_SEMANA = ["fija", "cambia", "resultado"] as const;
+
+export function LigaSemana({ idioma }: { idioma: Idioma }) {
+  const t = useTranslations();
+  return (
+    <section className="seccion" id="liga-semana" aria-labelledby="liga-semana-t">
+      <div className="contenedor">
+        <div className="cab-seccion">
+          <h2 id="liga-semana-t">{t("portada_liga_titulo")}<span className="punto">.</span></h2>
+        </div>
+        <ol className="linea-semana">
+          {PASOS_SEMANA.map((paso) => (
+            <li key={paso}>
+              <small>{t(`portada_liga_${paso}_dia`)}</small>
+              <h3>{t(`portada_liga_${paso}_titulo`)}</h3>
+              <p className="nota">{t(`portada_liga_${paso}_texto`)}</p>
+            </li>
+          ))}
+        </ol>
+        <Link className="linea-semana-mas" href={hrefPublico("/como-funciona", idioma)}>
+          {t("portada_liga_como")} →
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+const PREGUNTAS = ["precio", "dinero", "consejo", "cambios", "datos", "amigos"] as const;
+
+export function PreguntasFrecuentes() {
+  const t = useTranslations();
+  return (
+    <section className="seccion" id="faq" aria-labelledby="faq-t">
+      <div className="contenedor">
+        <div className="cab-seccion">
+          <h2 id="faq-t">{t("portada_faq_titulo")}<span className="punto">.</span></h2>
+        </div>
+        <div className="faq">
+          {PREGUNTAS.map((clave, i) => (
+            <details key={clave} open={i === 0}>
+              <summary>{t(`portada_faq_${clave}_p`)}</summary>
+              <p>{t(`portada_faq_${clave}_r`)}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function BoletinPortadaSeccion({ articulos, idioma }: { articulos: ArticuloPortada[]; idioma: Idioma }) {
   const t = useTranslations();
   const prefijo = idioma === "en" ? "/en" : "";
@@ -225,7 +274,6 @@ export function BoletinPortadaSeccion({ articulos, idioma }: { articulos: Articu
     <section className="seccion blog-portada" id="blog" aria-labelledby="blog-t">
       <div className="contenedor">
         <div className="cab-seccion">
-          <span className="ceja">{t("portada_boletin_ceja")}</span>
           <h2 id="blog-t">{t("portada_boletin_titulo")}</h2>
           <p className="bajada">{t("portada_boletin_bajada")}</p>
         </div>
@@ -343,7 +391,6 @@ export function Crucigrama({ criptico, idioma }: { criptico: Exclude<EstadoCript
       <div className="contenedor columna-texto cruci-grid">
         <div className="cruci-col">
           <div className="cab-seccion">
-            <span className="ceja">{t("portada_cruci_ceja")}</span>
             <h2 id="cruci-t">{t("portada_cruci_titulo")}<span className="punto">.</span></h2>
           </div>
           <p className="bajada">{bajada}</p>

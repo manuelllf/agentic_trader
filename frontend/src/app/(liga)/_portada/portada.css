@@ -21,6 +21,10 @@ html[data-con-sesion] .portada { opacity: 0; }
   --p-sombra: 0 1px 2px rgba(11, 27, 26, .04), 0 12px 32px rgba(11, 27, 26, .06);
   --p-sombra-mock: 0 24px 60px rgba(11, 27, 26, .12);
   color: var(--ink2);
+}
+
+/* El halo de fondo se queda en las páginas públicas; la portada va lisa. */
+.lg .bloque-pub {
   background-image:
     radial-gradient(900px 420px at 88% -40px, var(--p-petroleo-100) 0%, transparent 62%),
     radial-gradient(700px 360px at -10% 200px, #E9F3E8 0%, transparent 60%);
@@ -29,7 +33,7 @@ html[data-con-sesion] .portada { opacity: 0; }
 
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) .lg :is(.portada, .bloque-pub) {
-    --p-sand: #0C1F1E;
+    --p-sand: #0A1514;
     --p-sel: #0F2B29;
     --p-sel-activo: #16403D;
     --p-faint: #56706E;
@@ -39,12 +43,14 @@ html[data-con-sesion] .portada { opacity: 0; }
     --p-ejemplo-bg: #12302E;
     --p-sombra: none;
     --p-sombra-mock: none;
+  }
+  html:not([data-theme="light"]) .lg .bloque-pub {
     background-image: radial-gradient(900px 420px at 88% -40px, #0E2E2B 0%, transparent 62%);
   }
 }
 
 html[data-theme="dark"] .lg :is(.portada, .bloque-pub) {
-  --p-sand: #0C1F1E;
+  --p-sand: #0A1514;
   --p-sel: #0F2B29;
   --p-sel-activo: #16403D;
   --p-faint: #56706E;
@@ -54,6 +60,8 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) {
   --p-ejemplo-bg: #12302E;
   --p-sombra: none;
   --p-sombra-mock: none;
+}
+html[data-theme="dark"] .lg .bloque-pub {
   background-image: radial-gradient(900px 420px at 88% -40px, #0E2E2B 0%, transparent 62%);
 }
 
@@ -67,6 +75,50 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) {
 .lg :is(.portada, .bloque-pub) .seccion.sand { background: var(--p-sand); }
 .lg :is(.portada, .bloque-pub) #blog + .seccion,
 .lg :is(.portada, .bloque-pub) #crucigrama + .seccion { padding-top: 0; }
+/* Entre secciones sin fondo propio separa una línea; el boletín va pegado a sus artículos. */
+.lg .portada .seccion:not(.sand) + .seccion:not(.sand, #boletin) { padding-top: 0; }
+.lg .portada .seccion:not(.sand) + .seccion:not(.sand, #boletin) > .contenedor {
+  border-top: 1px solid var(--line); padding-top: 72px;
+}
+
+/* Semana de la liga */
+.lg .portada .linea-semana { list-style: none; margin: 0; padding: 0; display: grid; }
+.lg .portada .linea-semana li {
+  position: relative; padding: 0 0 24px 30px; border-left: 2px solid var(--line2);
+}
+.lg .portada .linea-semana li:last-child { padding-bottom: 0; border-color: transparent; }
+.lg .portada .linea-semana li::before {
+  content: ""; position: absolute; left: -8px; top: 3px; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--bg);
+}
+.lg .portada .linea-semana small {
+  display: block; font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 6px;
+}
+.lg .portada .linea-semana h3 { font-size: 18px; line-height: 24px; margin-bottom: 4px; }
+.lg .portada .linea-semana-mas {
+  display: inline-block; margin-top: 24px; font-size: 15px; font-weight: 700;
+  color: var(--accent); text-decoration: none;
+}
+@media (min-width: 720px) {
+  .lg .portada .linea-semana { grid-template-columns: repeat(3, 1fr); }
+  .lg .portada .linea-semana li { padding: 24px 32px 0 0; border-left: 0; border-top: 2px solid var(--line2); }
+  .lg .portada .linea-semana li::before { left: 0; top: -8px; }
+}
+
+/* Preguntas frecuentes */
+.lg .portada .faq {
+  max-width: 820px; overflow: hidden; border: 1px solid var(--line); border-radius: 24px;
+  background: var(--surface); box-shadow: var(--p-sombra);
+}
+.lg .portada .faq details + details { border-top: 1px solid var(--line); }
+.lg .portada .faq summary {
+  list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+  gap: 16px; padding: 18px 22px; font-size: 16px; font-weight: 700; color: var(--ink);
+}
+.lg .portada .faq summary::-webkit-details-marker { display: none; }
+.lg .portada .faq summary::after { content: "+"; color: var(--accent); font-size: 22px; font-weight: 600; }
+.lg .portada .faq details[open] summary::after { content: "\2212"; }
+.lg .portada .faq details p { padding: 0 22px 20px; font-size: 15px; line-height: 23px; color: var(--ink2); }
 .lg :is(.portada, .bloque-pub) h1,
 .lg :is(.portada, .bloque-pub) h2,
 .lg :is(.portada, .bloque-pub) h3 { color: var(--ink); margin: 0; font-weight: 700; }
@@ -448,6 +500,8 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .criba-num span { color: 
     padding-inline: max(48px, env(safe-area-inset-left, 0px)) max(48px, env(safe-area-inset-right, 0px));
   }
   .lg :is(.portada, .bloque-pub) .seccion { padding: 96px 0; }
+  .lg .portada .seccion:not(.sand) + .seccion:not(.sand, #boletin) { padding-top: 0; }
+  .lg .portada .seccion:not(.sand) + .seccion:not(.sand, #boletin) > .contenedor { padding-top: 96px; }
   .lg :is(.portada, .bloque-pub) .cab-seccion h2 { font-size: 44px; line-height: 50px; }
   .lg :is(.portada, .bloque-pub) .hero-portada { padding: 88px 0 48px; }
   .lg :is(.portada, .bloque-pub) .hero-grid { grid-template-columns: 1.05fr 0.95fr; gap: 64px; }

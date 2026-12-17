@@ -327,6 +327,20 @@ describe("Portada", () => {
     expect(ejemplo.querySelector("#semana .nota")?.textContent).toContain("Ejemplo ilustrativo");
   });
 
+  it.each(["es", "en"] as const)("explica la semana de la liga y las dudas en su sitio en %s", (idioma) => {
+    const el = pintarSsr({ idioma });
+    const prefijo = idioma === "en" ? "/en" : "";
+    const orden = [...el.querySelectorAll("main section.seccion")].map((s) => s.id || s.getAttribute("aria-labelledby"));
+    expect(orden.indexOf("liga-semana")).toBe(orden.indexOf("tu-idea") + 1);
+    expect(orden.indexOf("faq")).toBe(orden.indexOf("semana") + 1);
+    expect(el.querySelectorAll("#liga-semana li")).toHaveLength(3);
+    expect(el.querySelectorAll("#liga-semana .btn")).toHaveLength(0);
+    expect(el.querySelector("#liga-semana a")?.getAttribute("href")).toBe(`${prefijo}/como-funciona`);
+    expect(el.querySelectorAll("#faq details")).toHaveLength(6);
+    expect(el.querySelector("#semana")?.classList.contains("sand")).toBe(false);
+    expect(el.querySelectorAll("main section.seccion:not(#tu-idea) .ceja")).toHaveLength(0);
+  });
+
   it.each(["es", "en"] as const)("enlaza boletín y crucigrama en %s", (idioma) => {
     const el = pintarSsr({ idioma });
     const prefijo = idioma === "en" ? "/en" : "";
