@@ -22,7 +22,7 @@ from app import precios
 from app.liga import activos_catalogo
 from app.liga.models import Jornada
 from app.liga.motor import calendario
-from app.liga.motor.puntos import resultado_jornada
+from app.liga.motor.formato import redondear
 from app.liga.motor.rentabilidad import rentabilidad_cartera, rentabilidad_sp
 from app.liga.procesos import datos, omega
 from app.liga.procesos.comun import (
@@ -58,7 +58,7 @@ def ultimo_dia(db: Session, j: Jornada, hasta: date | None = None) -> date | Non
 def calcular(db: Session, j: Jornada, dia: date,
              cotizaciones: dict[str, list[precios.Cierre]] | None = None) -> dict:
     """Rentabilidad de cada inscripción y del S&P desde el cierre del día base hasta `dia`, con
-    el motor (`rentabilidad`) y su resultado contra el S&P (`puntos`)."""
+    el motor (`rentabilidad`) y su diferencia frente al S&P."""
     filas = db.execute(text("""
         select i.id, i.estrategia_id, i.estado, e.nombre, e.tipo, e.casa_clave
         from liga.inscripciones i join liga.estrategias e on e.id = i.estrategia_id
@@ -92,9 +92,11 @@ def calcular(db: Session, j: Jornada, dia: date,
         except ValueError as e:
             salida.append({**fila, "rentabilidad": None, "error": str(e)})
             continue
-        res = resultado_jornada(r, sp)
-        salida.append({**fila, "rentabilidad": r, "dif": res.dif, "letra": res.letra,
-                       "puntos": res.puntos, "sin_cierre": sin_cierre,
+        dif = redondear(r - sp, 1)
+        if dif == 0:
+            dif = abs(dif)  # nunca «−0,0»
+        salida.append({**fila, "rentabilidad": r, "dif": dif,
+                       "sin_cierre": sin_cierre,
                        "serie": _serie(db, j, f, pos[f.id], cierres, sesiones, cotizaciones)})
     salida.sort(key=lambda x: (x["rentabilidad"] is None, -(x["rentabilidad"] or 0)))
     return {"dia": dia, "sp_rentabilidad": sp, "filas": salida,
@@ -260,7 +262,7 @@ def job_precios_en_lote(fabrica: Fabrica = fabrica_sistema, ahora: datetime | No
 
 def vivo(jornada_id: int, fabrica: Fabrica = fabrica_sistema,
          reloj=time.monotonic) -> dict | None:  # noqa: ANN001 — reloj inyectable en pruebas
-    """Rentabilidad y puntos de cada inscripción de una jornada formada con el último cierre
+    """Rentabilidad de cada inscripción de una jornada formada con el último cierre
     guardado, para la clasificación pública del mes. `None` si la jornada no está en juego o no
     se pudo calcular (la web enseña entonces «sin resultados» en vez de fallar). Solo devuelve
     números por inscripción: las carteras no salen de aquí. Se guarda unos minutos en memoria."""

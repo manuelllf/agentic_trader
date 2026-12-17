@@ -192,7 +192,7 @@ def test_mcp_estrategias_y_detalle_proyectan_solo_campos_permitidos(monkeypatch)
     periodo = {
         "numero": 4, "dia_base": date(2026, 11, 2), "dia_fin": date(2026, 11, 30),
         "rentabilidad": Decimal("4.5000"), "sp500": Decimal("2.0000"),
-        "puntos": 3, "temporada_id": 1, "jornada_id": 10,
+        "temporada_id": 1, "jornada_id": 10,
     }
 
     monkeypatch.setattr(comparativa, "periodos_cerrados", lambda _db, _ids: {eid: [periodo]})
@@ -203,7 +203,7 @@ def test_mcp_estrategias_y_detalle_proyectan_solo_campos_permitidos(monkeypatch)
             "dia": date(2026, 12, 10),
             "sp": Decimal("1.2000"),
             "por_inscripcion": {
-                77: {"rentabilidad": Decimal("2.7000"), "dif": Decimal("1.5000"), "puntos": 3}
+                77: {"rentabilidad": Decimal("2.7000"), "dif": Decimal("1.5000")}
             },
         },
     )
@@ -256,7 +256,9 @@ def test_mcp_estrategias_y_detalle_proyectan_solo_campos_permitidos(monkeypatch)
     }]
     assert det["jornada_en_curso"]["rentabilidad"] == "2.7000"
     assert det["jornada_en_curso"]["sp500"] == "1.2000"
-    assert det["metricas"]["puntos"] == 3
+    assert det["metricas"]["jornadas"] == 1
+    assert "puntos" not in det["metricas"]
+    assert "ganadas" not in det["metricas"]
     assert det["metricas"]["acumulado"]["rentabilidad"] == "4.5000"
     assert not (_claves_recursivas(det) & CAMPOS_PROHIBIDOS)
 
@@ -303,16 +305,14 @@ def test_mcp_resultados_limites_y_posicion_solo_devuelve_propias(monkeypatch) ->
     f_ajena = SimpleNamespace(
         _mapping={
             "eid": ajena_id, "nombre": "Ajena", "creada": datetime(2026, 1, 1, tzinfo=UTC),
-            "puntos": 6, "jornadas": 2, "ganadas": 2, "empatadas": 0, "perdidas": 0,
-            "dif_sp": Decimal("7.0000"),
+            "jornadas": 2, "dif_sp": Decimal("7.0000"),
         }
     )
     f_ajena.eid = ajena_id
     f_mia = SimpleNamespace(
         _mapping={
             "eid": mia_id, "nombre": "Mia", "creada": datetime(2026, 1, 2, tzinfo=UTC),
-            "puntos": 3, "jornadas": 2, "ganadas": 1, "empatadas": 0, "perdidas": 1,
-            "dif_sp": Decimal("3.0000"),
+            "jornadas": 2, "dif_sp": Decimal("3.0000"),
         }
     )
     f_mia.eid = mia_id
@@ -653,7 +653,8 @@ def test_aislamiento_rls_usuario_a_no_ve_datos_de_usuario_b(api_mcp) -> None:  #
         r_propia = api_mcp.cliente.get(f"/liga/mcp/estrategias/{est_a}", headers=cab_a)
         assert r_propia.status_code == 200
         assert r_propia.json()["posiciones"][0]["ticker"] == "AAPL"
-        assert r_propia.json()["metricas"]["puntos"] == 3
+        assert r_propia.json()["metricas"]["jornadas"] == 1
+        assert "puntos" not in r_propia.json()["metricas"]
 
         # 4. Resultados de A nunca incluyen B; pedir resultados de B devuelve 404.
         r_res = api_mcp.cliente.get("/liga/mcp/resultados", headers=cab_a)

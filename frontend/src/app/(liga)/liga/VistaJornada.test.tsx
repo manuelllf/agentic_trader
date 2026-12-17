@@ -18,7 +18,7 @@ const fila = (id: string | null, dif: number | null, rentabilidad: number | null
   serie: number[] = []): FilaJornadaPublica => ({
   equipo: { id, nombre: `Estrategia ${id}`, casa: null, autor: "ana",
     escudo: { forma: "circulo", dibujo: "liso", color1: "#0B6E68", color2: null, iniciales: null } },
-  rentabilidad, dif_sp: dif, puntos: null, serie,
+  rentabilidad, dif_sp: dif, serie,
 });
 const detalle = (filas: FilaJornadaPublica[]): JornadaDetalle => ({
   jornada: { id: 1, temporada_id: 1, numero: 1, dia_inicio: "2026-10-01", dia_fin: "2026-10-30",

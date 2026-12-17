@@ -29,13 +29,12 @@ export function resultadoEnJornada(
   m: MiembroLiga,
   jornada: number | null,
   esActual: boolean,
-): { rentabilidad: number; diferencia: number | null; puntos: number | null } | null {
+): { rentabilidad: number; diferencia: number | null } | null {
   if (esActual || jornada === null) {
     if (m.rentabilidad_mes === null || m.rentabilidad_mes === undefined) return null;
     return {
       rentabilidad: Number(m.rentabilidad_mes),
       diferencia: m.diferencia_mes == null ? null : Number(m.diferencia_mes),
-      puntos: null,
     };
   }
   const encontrada = (m.por_jornada ?? []).find((j) => j.numero === jornada);
@@ -43,7 +42,6 @@ export function resultadoEnJornada(
   return {
     rentabilidad: Number(encontrada.rentabilidad),
     diferencia: encontrada.diferencia == null ? null : Number(encontrada.diferencia),
-    puntos: encontrada.puntos,
   };
 }
 

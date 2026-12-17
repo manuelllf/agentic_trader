@@ -18,7 +18,7 @@ def cliente(monkeypatch):
     filas = [SimpleNamespace(
         eid=eid, nombre=nombre, casa_clave=casa, alias=autor,
         forma="circulo", dibujo="liso", color1="#000000", color2="#ffffff",
-        iniciales=None, puntos=3, jornadas=1, ganadas=1, empatadas=0, perdidas=0,
+        iniciales=None, jornadas=1,
         dif_sp=Decimal("1"), rentabilidad=Decimal("2"), iid=i, pos=i + 1,
     ) for i, (eid, nombre, casa, autor) in enumerate([
         ("00000000-0000-0000-0000-000000000002", "Alpha", "alpha", None),
@@ -82,7 +82,7 @@ def test_uuid_solo_con_sesion(cliente, con_sesion, ruta):
         assert equipo == esperado
         assert equipo["autor"] == original.alias
         assert equipo["casa"] == original.casa_clave
-        assert fila["puntos"] == original.puntos
+        assert "puntos" not in fila
 
 
 @pytest.mark.parametrize("ruta", [

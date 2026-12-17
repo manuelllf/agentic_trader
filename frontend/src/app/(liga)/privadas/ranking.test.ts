@@ -15,7 +15,6 @@ function miembro(
     alias,
     es_yo: false,
     unido: "2026-11-01T10:00:00Z",
-    puntos: 0,
     jornadas: 0,
     dif_sp: null,
     acumulado: null,
@@ -35,29 +34,29 @@ describe("modelo de ranking por jornada de Privadas", () => {
     const marta = miembro("Marta", {
       rentabilidad_mes: 2.4,
       diferencia_mes: 0.8,
-      por_jornada: [{ numero: 5, rentabilidad: "-1.2", diferencia: "-2.0", puntos: 0 }],
+      por_jornada: [{ numero: 5, rentabilidad: "-1.2", diferencia: "-2.0" }],
     });
     const dani = miembro("Dani", {
       es_yo: true,
       rentabilidad_mes: 0.9,
       diferencia_mes: -0.7,
-      por_jornada: [{ numero: 5, rentabilidad: "3.5", diferencia: "2.7", puntos: 3 }],
+      por_jornada: [{ numero: 5, rentabilidad: "3.5", diferencia: "2.7" }],
     });
 
     expect(ordenJornada([marta, dani], 6, true).map((m) => m.alias)).toEqual(["Marta", "Dani"]);
     expect(ordenJornada([marta, dani], 5, false).map((m) => m.alias)).toEqual(["Dani", "Marta"]);
-    expect(resultadoEnJornada(dani, 5, false)).toEqual({ rentabilidad: 3.5, diferencia: 2.7, puntos: 3 });
+    expect(resultadoEnJornada(dani, 5, false)).toEqual({ rentabilidad: 3.5, diferencia: 2.7 });
   });
 
   it("calcula el puesto y margen en jornada actual y en jornada cerrada", () => {
     const marta = miembro("Marta", {
       rentabilidad_mes: 2.4,
-      por_jornada: [{ numero: 5, rentabilidad: "1.0", diferencia: "0.2", puntos: 1 }],
+      por_jornada: [{ numero: 5, rentabilidad: "1.0", diferencia: "0.2" }],
     });
     const yo = miembro("Yo", {
       es_yo: true,
       rentabilidad_mes: 0.9,
-      por_jornada: [{ numero: 5, rentabilidad: "3.5", diferencia: "2.7", puntos: 3 }],
+      por_jornada: [{ numero: 5, rentabilidad: "3.5", diferencia: "2.7" }],
     });
 
     const actual = ordenJornada([marta, yo], 6, true);
@@ -75,7 +74,7 @@ describe("modelo de ranking por jornada de Privadas", () => {
 
   it("distingue entre no estaba, esperando cierre y sin estrategia en pendientes", () => {
     const compitio = miembro("Ana", {
-      por_jornada: [{ numero: 4, rentabilidad: "1.0", diferencia: "0.5", puntos: 3 }],
+      por_jornada: [{ numero: 4, rentabilidad: "1.0", diferencia: "0.5" }],
     });
     const nueva = miembro("Luis", { por_jornada: [] });
     const sinEst = miembro("Carmen", { estNombre: null });

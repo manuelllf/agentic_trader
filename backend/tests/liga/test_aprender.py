@@ -113,7 +113,7 @@ def test_ciclo_sin_base_ni_liga_publica(cliente_aprender, monkeypatch):
     datos = respuesta.json()
     assert datos["jornada"]["numero"] == 2
     assert datos["corte"].startswith("2026-10-30T22:00")
-    assert datos["puntos"] == {"banda": "0.2", "gana": 3, "empata": 1, "pierde": 0}
+    assert "puntos" not in datos
     assert datos["premio"]["visible"] is False
     assert "max-age=300" in respuesta.headers["Cache-Control"]
 

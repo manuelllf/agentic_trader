@@ -74,14 +74,12 @@ class ResultadoJornadaOut(BaseModel):
     numero: int
     rentabilidad: Decimal
     diferencia: Decimal | None
-    puntos: int
 
 
 class MiembroLigaOut(BaseModel):
     alias: str
     es_yo: bool
     unido: datetime
-    puntos: int | None
     jornadas: int | None
     dif_sp: Decimal | None
     provisional: bool = False
@@ -208,12 +206,12 @@ def _miembros(db: Session, liga_ids: list, temporada: int | None, jornada_id: in
     return db.execute(text("""
         select m.liga_id::text as liga_id, p.alias, m.usuario_id::text as usuario_id, m.unido,
                m.estrategia_id is not null as estrategia_fija,
-               s.estrategia_id, s.puntos, s.jornadas, s.dif_sp, s.nombre, s.forma, s.dibujo,
+               s.estrategia_id, s.jornadas, s.dif_sp, s.nombre, s.forma, s.dibujo,
                s.color1, s.color2, s.iniciales, s.visibilidad, s.inscripcion_id
         from liga.miembros_liga m
         join liga.perfiles p on p.id = m.usuario_id
         left join lateral (
-            select e.id::text as estrategia_id, c.puntos, c.jornadas, c.dif_sp,
+            select e.id::text as estrategia_id, c.jornadas, c.dif_sp,
                    e.nombre, e.forma, e.dibujo, e.color1, e.color2, e.iniciales, e.visibilidad,
                    (select i.id from liga.inscripciones i
                     where i.estrategia_id = e.id and i.jornada_id = :j
@@ -252,7 +250,6 @@ def _aplicar_clasificacion_viva(filas, vivas: dict) -> list[SimpleNamespace]:  #
         miembro = SimpleNamespace(**fila._mapping, provisional=False)
         viva = vivas.get(miembro.estrategia_id)
         if viva is not None:
-            miembro.puntos = viva.puntos
             miembro.jornadas = viva.jornadas
             miembro.dif_sp = viva.dif_sp
             miembro.provisional = True
@@ -307,7 +304,7 @@ def _resultados_por_jornada(db: Session, temporada: int | None,
     if temporada is None or not ids:
         return {}
     filas = db.execute(text("""
-        select i.estrategia_id::text as estrategia_id, j.numero, r.rentabilidad, r.puntos,
+        select i.estrategia_id::text as estrategia_id, j.numero, r.rentabilidad,
                r.rentabilidad - j.sp_rentabilidad as diferencia
         from liga.resultados r
         join liga.inscripciones i on i.id = r.inscripcion_id
@@ -321,8 +318,7 @@ def _resultados_por_jornada(db: Session, temporada: int | None,
     out: dict[str, list[ResultadoJornadaOut]] = {}
     for f in filas:
         out.setdefault(f.estrategia_id, []).append(ResultadoJornadaOut(
-            numero=f.numero, rentabilidad=f.rentabilidad, diferencia=f.diferencia,
-            puntos=f.puntos))
+            numero=f.numero, rentabilidad=f.rentabilidad, diferencia=f.diferencia))
     return out
 
 
@@ -382,7 +378,7 @@ def ver_liga(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
         consultado=vivo.get("actualizado") if vivo else None,
         miembros=[
             MiembroLigaOut(alias=m.alias, es_yo=(m.usuario_id == ident.uid), unido=m.unido,
-                          puntos=m.puntos, jornadas=m.jornadas, dif_sp=m.dif_sp,
+                          jornadas=m.jornadas, dif_sp=m.dif_sp,
                           provisional=m.provisional,
                           acumulado=(RentabilidadAcumulada.model_validate(acumulados[m.estrategia_id])
                                      if m.estrategia_id in acumulados else None),

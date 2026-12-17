@@ -12,7 +12,6 @@ export type ResultadoJornada = {
   numero: number;
   rentabilidad: string;
   diferencia: string | null;
-  puntos: number;
 };
 
 export type JornadaLiga = {
@@ -34,7 +33,6 @@ export type Miembro = {
   serie_semana: string[];
   serie_temporada: string[];
   por_jornada?: ResultadoJornada[];
-  puntos: number | null;
   movimiento: number | null;
   dif_sp: string | null;
   acumulado: { rentabilidad: string; diferencia_pp: string } | null;
@@ -42,7 +40,7 @@ export type Miembro = {
 
 export type MiembroConEstrategia = Miembro & { estrategia: EstrategiaMiembro };
 export type Panel = "semana" | "tabla";
-export type Modo = "vs" | "rent" | "pts";
+export type Modo = "vs" | "rent";
 export type MotivoSinResultado = "no_estaba" | "esperando_cierre" | "sin_estrategia";
 export type PendienteJornada = { miembro: Miembro; motivo: MotivoSinResultado };
 
@@ -78,17 +76,16 @@ export function resultadoEnJornada(
   m: Miembro,
   jornada: number | null,
   esActual: boolean,
-): { rentabilidad: string; diferencia: string | null; puntos: number | null } | null {
+): { rentabilidad: string; diferencia: string | null } | null {
   if (esActual || jornada === null) {
     if (m.rentabilidad_mes === null) return null;
-    return { rentabilidad: m.rentabilidad_mes, diferencia: m.diferencia_mes, puntos: null };
+    return { rentabilidad: m.rentabilidad_mes, diferencia: m.diferencia_mes };
   }
   const encontrada = (m.por_jornada ?? []).find((j) => j.numero === jornada);
   if (!encontrada) return null;
   return {
     rentabilidad: encontrada.rentabilidad,
     diferencia: encontrada.diferencia,
-    puntos: encontrada.puntos,
   };
 }
 
@@ -164,23 +161,22 @@ export function valorEnJornada(
   modo: Modo,
   jornada: number | null,
   esActual: boolean,
-): { numero: number | null; porcentaje: string | null; puntos: number | null; signoValor: number | null } {
-  if (modo === "pts") return { numero: null, porcentaje: null, puntos: m.puntos, signoValor: null };
+): { numero: number | null; porcentaje: string | null; signoValor: number | null } {
   if (panel === "semana") {
     const r = resultadoEnJornada(m, jornada, esActual);
     if (modo === "vs") {
       const n = r?.diferencia == null ? null : Number(r.diferencia);
-      return { numero: n, porcentaje: null, puntos: null, signoValor: n };
+      return { numero: n, porcentaje: null, signoValor: n };
     }
     const p = r?.rentabilidad ?? null;
-    return { numero: null, porcentaje: p, puntos: null, signoValor: p == null ? null : Number(p) };
+    return { numero: null, porcentaje: p, signoValor: p == null ? null : Number(p) };
   }
   if (modo === "vs") {
     const n = m.acumulado ? Number(m.acumulado.diferencia_pp) : m.dif_sp === null ? null : Number(m.dif_sp);
-    return { numero: n, porcentaje: null, puntos: null, signoValor: n };
+    return { numero: n, porcentaje: null, signoValor: n };
   }
   const p = m.acumulado?.rentabilidad ?? null;
-  return { numero: null, porcentaje: p, puntos: null, signoValor: p == null ? null : Number(p) };
+  return { numero: null, porcentaje: p, signoValor: p == null ? null : Number(p) };
 }
 
 /** El número que se enseña en cada fila según el modo en la jornada actual. */
@@ -188,9 +184,9 @@ export function valorDe(
   m: Miembro,
   panel: Panel,
   modo: Modo,
-): { numero: number | null; porcentaje: string | null; puntos: number | null } {
-  const { numero, porcentaje, puntos } = valorEnJornada(m, panel, modo, null, true);
-  return { numero, porcentaje, puntos };
+): { numero: number | null; porcentaje: string | null } {
+  const { numero, porcentaje } = valorEnJornada(m, panel, modo, null, true);
+  return { numero, porcentaje };
 }
 
 /** Puesto grande y margen frente al líder o al segundo para la cabecera de una liga. */

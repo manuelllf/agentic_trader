@@ -45,15 +45,8 @@ export function CuerpoGuia({ clave, ciclo, mercado, t, locale, conActivos = true
     <Seccion t={t} titulo="learn_g3_porque_t" texto="learn_g3_porque_d" />
   </>;
   if (clave === "g4") {
-    const banda = ciclo ? new Intl.NumberFormat(locale).format(Number(ciclo.puntos.banda)) : "";
     return <>
       <Seccion t={t} titulo="learn_g4_rent_t" texto="learn_g4_rent_d" />
-      {ciclo && <>
-        <h2 className="pg-sec">{t("learn_g4_puntos_t")}</h2><p className="pg-txt">{t("learn_g4_puntos_intro")}</p>
-        <div className="pg-puntos" aria-hidden="true"><span className="p0">{ciclo.puntos.pierde}</span><span className="p1">{ciclo.puntos.empata}</span><span className="p3">{ciclo.puntos.gana}</span></div>
-        <div className="pg-puntos-eje"><span>{t("learn_g4_peor")}</span><span><i>{t("learn_g4_menos", { banda })}</i><i>{t("learn_g4_mas", { banda })}</i></span><span>{t("learn_g4_mejor")}</span></div>
-        <p className="pg-txt">{t.rich("learn_g4_puntos_d", { banda, gana: ciclo.puntos.gana, empata: ciclo.puntos.empata, pierde: ciclo.puntos.pierde, b: c => <b>{c}</b> })}</p>
-      </>}
       <Seccion t={t} titulo="learn_g4_jornadas_t" texto="learn_g4_jornadas_d" />
       <p className="cu-pie">{t("learn_g4_provisional")}</p>
       <ul className="cu-grupo"><li><Link className="cu-celda" href="/liga"><span>{t("learn_ir_clasificacion").replace(/\s*›$/, "")}</span><span /><Chevron /></Link></li></ul>

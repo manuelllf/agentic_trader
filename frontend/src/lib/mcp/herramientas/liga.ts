@@ -11,11 +11,7 @@ type Decimal = number | string;
 type Fila = {
   posicion: number;
   equipo: { nombre: string; casa: Casa | null };
-  puntos: number;
   jornadas: number;
-  ganadas: number;
-  empatadas: number;
-  perdidas: number;
   // La API manda las rentabilidades ya en porcentaje y los decimales como texto.
   acumulado: { rentabilidad: Decimal; sp500: Decimal; diferencia_pp: Decimal; hasta: string; incompleta: boolean } | null;
 };
@@ -42,11 +38,7 @@ function filaPublica(f: Fila) {
     position: f.posicion,
     strategy: f.equipo.nombre,
     house: f.equipo.casa,
-    points: f.puntos,
     rounds_played: f.jornadas,
-    won: f.ganadas,
-    drawn: f.empatadas,
-    lost: f.perdidas,
     return_pct: a ? redondear(Number(a.rentabilidad)) : null,
     sp500_return_pct: a ? redondear(Number(a.sp500)) : null,
     difference_vs_sp500_pp: a ? redondear(Number(a.diferencia_pp)) : null,

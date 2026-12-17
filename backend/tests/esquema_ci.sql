@@ -1,4 +1,4 @@
--- migraciones-liga: 080
+-- migraciones-liga: 081
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -3771,7 +3771,7 @@ ALTER TABLE liga.respuestas_ia ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY 
 CREATE TABLE liga.resultados (
     inscripcion_id bigint NOT NULL,
     rentabilidad numeric(10,4) NOT NULL,
-    puntos smallint NOT NULL,
+    puntos smallint,
     CONSTRAINT resultados_puntos_check CHECK ((puntos = ANY (ARRAY[0, 1, 3])))
 );
 

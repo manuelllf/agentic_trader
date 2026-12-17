@@ -24,7 +24,7 @@ beforeEach(() => { div = document.createElement("div"); document.body.appendChil
 afterEach(() => { act(() => root.unmount()); div.remove(); });
 
 const jornada = (numero: number, rentabilidad: number | null, sp500: number | null): JornadaFicha =>
-  ({ numero, jornada_total: 12, rentabilidad, puntos: null, sp500 });
+  ({ numero, jornada_total: 12, rentabilidad, sp500 });
 const base = {
   id: "e1", nombre: "Dividendo", escudo: { forma: "escudo", dibujo: "liso", color1: "#0B6E68" }, casa: null, autor: "ana",
   estado: "jugando", visibilidad: "publicada", es_dueno: false, jornadas: [], receta: null, posiciones: [],

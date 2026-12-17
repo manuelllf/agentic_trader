@@ -125,7 +125,7 @@ describe("MCP público", () => {
         sp_temporada: "1.0000",
         filas: [{
           posicion: 1, equipo: { id: "uuid-secreto", nombre: "Mi estrategia", casa: null, autor: "alias-privado" },
-          puntos: 3, jornadas: 1, ganadas: 1, empatadas: 0, perdidas: 0, dif_sp: 0.5,
+          jornadas: 1, dif_sp: 0.5,
           acumulado: { rentabilidad: "2.0000", sp500: "1.0000", diferencia_pp: "1.0000", hasta: "2026-12-12", periodos: 1, incompleta: false },
         }],
       })),
@@ -134,7 +134,10 @@ describe("MCP público", () => {
     const texto = JSON.stringify(cuerpo);
     expect(texto).not.toContain("alias-privado");
     expect(texto).not.toContain("uuid-secreto");
-    expect((cuerpo.result?.structuredContent.standings as { return_pct: number }[])[0].return_pct).toBe(2);
+    const fila = (cuerpo.result?.structuredContent.standings as Record<string, unknown>[])[0];
+    expect(fila.return_pct).toBe(2);
+    expect(fila).not.toHaveProperty("points");
+    expect(fila).not.toHaveProperty("won");
   });
 
   it("lista las guías y devuelve una en Markdown, en los dos idiomas", async () => {

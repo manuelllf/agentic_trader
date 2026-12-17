@@ -241,7 +241,7 @@ class Resultado(LigaBase):
     inscripcion_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("liga.inscripciones.id"), primary_key=True)
     rentabilidad: Mapped[Decimal] = mapped_column(Numeric(10, 4))
-    puntos: Mapped[int] = mapped_column(SmallInteger)
+    puntos: Mapped[int | None] = mapped_column(SmallInteger)
 
 
 class PremioTemporada(LigaBase):

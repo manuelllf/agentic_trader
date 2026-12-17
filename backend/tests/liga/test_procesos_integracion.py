@@ -27,7 +27,6 @@ from app.liga import cambios  # noqa: E402
 from app.liga.ia import comun as ia_comun  # noqa: E402
 from app.liga.models import Jornada  # noqa: E402
 from app.liga.motor import calendario  # noqa: E402
-from app.liga.motor.puntos import resultado_jornada  # noqa: E402
 from app.liga.motor.rentabilidad import pesos_mantenidos  # noqa: E402
 from app.liga.procesos import (  # noqa: E402
     alpha_agente,
@@ -372,6 +371,8 @@ def test_una_semana_entera_dos_veces_sin_duplicar(fabrica, mercado, mundo) -> No
     assert diario.ejecutar(fabrica)["filas"] > 0
     tabla = diario.tabla_provisional(ene, fabrica=fabrica)
     assert tabla["dia"] == "2027-01-06" and len(tabla["filas"]) == 6
+    # La diferencia con el S&P que ve el usuario va a una décima.
+    assert all(Decimal(f["dif"]).as_tuple().exponent == -1 for f in tabla["filas"])
     assert cerrar.vista_previa(ene, fabrica=fabrica)["listo"] is False
 
     mercado.hasta = date(2027, 1, 8)
@@ -390,7 +391,7 @@ def test_una_semana_entera_dos_veces_sin_duplicar(fabrica, mercado, mundo) -> No
         j_sp = db.execute(text("select sp_rentabilidad from liga.jornadas where id = :j"),
                           {"j": ene}).scalar()
     assert len(res) == 6 and j_sp == sp
-    assert all(p == resultado_jornada(r, sp).puntos for r, p in res)
+    assert all(p is None for _, p in res)
 
     # Y otra vez: nada nuevo.
     with pytest.raises(comun.ErrorProceso, match="cerrada"):

@@ -33,7 +33,6 @@ class SemanaOut(BaseModel):
     dia_fin: date
     rentabilidad: Decimal
     sp500: Decimal | None
-    puntos: int
     puesto: int | None
     de: int | None
     movimiento: int | None
@@ -158,7 +157,7 @@ def construir(db: Session, ahora: datetime | None = None) -> NovedadesOut | None
     for e in estrategias:
         jornada = db.execute(text("""
             select i.id as inscripcion_id, j.id, j.temporada_id, j.foto_id,
-                   j.dia_inicio, j.dia_fin, r.rentabilidad, r.puntos, j.sp_rentabilidad as sp500
+                   j.dia_inicio, j.dia_fin, r.rentabilidad, j.sp_rentabilidad as sp500
             from liga.jornadas j join liga.inscripciones i on i.jornada_id = j.id
             join liga.resultados r on r.inscripcion_id = i.id
             where i.estrategia_id = :e and j.estado = 'cerrada'
@@ -223,7 +222,7 @@ def construir(db: Session, ahora: datetime | None = None) -> NovedadesOut | None
                           .get(str(e.id))) if puesto is not None else None
             semana = SemanaOut(dia_inicio=jornada.dia_inicio, dia_fin=jornada.dia_fin,
                                rentabilidad=jornada.rentabilidad, sp500=jornada.sp500,
-                               puntos=jornada.puntos, puesto=puesto,
+                               puesto=puesto,
                                de=len(filas) if puesto is not None else None, movimiento=movimiento)
         salida.append(EstrategiaNovedadesOut(
             estrategia_id=e.id, nombre=e.nombre, semana=semana,

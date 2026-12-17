@@ -81,7 +81,7 @@ describe("MCP personal", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify([{
         id: ID, nombre: "Mi estrategia", estado: "jugando", visibilidad: "privada", renueva_cada_dia_1: true,
-        ultima_jornada: { numero: 3, dia_base: "2026-12-01", dia_fin: "2026-12-05", rentabilidad: "2.5000", sp500: "1.0000", diferencia: "1.5000", puntos: 3 },
+        ultima_jornada: { numero: 3, dia_base: "2026-12-01", dia_fin: "2026-12-05", rentabilidad: "2.5000", sp500: "1.0000", diferencia: "1.5000" },
       }])),
     );
     const { result } = await llamar("get_my_strategies");

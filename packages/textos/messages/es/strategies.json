@@ -64,7 +64,6 @@
   "strategies_no_visible_portfolio": "Todavía no hay una cartera visible para esta estrategia.",
   "strategies_house_portfolio_delay_note": "La cartera de la casa se publica cuando acaba la jornada.",
   "strategies_no_round_results": "Todavía no tiene resultados de jornadas.",
-  "strategies_points": "{count} pts",
   "strategies_user_strategy_disclaimer": "Estrategia de un usuario, en papel. No es una recomendación.",
   "strategies_copy_adjust": "Copiar y ajustar",
   "strategies_report": "Reportar",
@@ -274,7 +273,6 @@
   "ficha_tarjeta_de": "{a} de {b}",
   "ficha_tarjeta_reglas": "Reglas activas",
   "ficha_tarjeta_filtros": "{count, plural, one {# filtro} other {# filtros}}",
-  "ficha_tarjeta_puntos": "Puntos",
-  "ficha_tarjeta_pts": "{count} pts",
-  "ficha_tarjeta_empresas": "{count, plural, one {# empresa} other {# empresas}}"
+  "ficha_tarjeta_empresas": "{count, plural, one {# empresa} other {# empresas}}",
+  "ficha_tarjeta_jornadas": "Jornadas"
 }

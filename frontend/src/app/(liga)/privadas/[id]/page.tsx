@@ -330,7 +330,6 @@ export default function PrivadaDetalle() {
         serie: esActual ? m.serie_semana.map(Number) : [],
         vs: r?.diferencia ?? null,
         rentabilidad: r?.rentabilidad ?? null,
-        puntos: null,
         tuya: m.es_yo,
         onAbrir: () => abrir(m),
         alAcercar: precargar(m),
@@ -346,7 +345,6 @@ export default function PrivadaDetalle() {
       serie: m.serie_temporada.map(Number),
       vs: m.acumulado ? Number(m.acumulado.diferencia_pp) : m.dif_sp == null ? null : Number(m.dif_sp),
       rentabilidad: m.acumulado ? Number(m.acumulado.rentabilidad) : null,
-      puntos: m.puntos,
       tuya: m.es_yo,
       onAbrir: () => abrir(m),
       alAcercar: precargar(m),
@@ -485,7 +483,7 @@ export default function PrivadaDetalle() {
                         ? t("app_liga_privadas_con_resultado", { con: filas.length, total: detalle.n_miembros })
                         : t("app_liga_privadas_puntos_cerradas")}
                       modos={["rent", "vs"]}
-                      etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad"), pts: t("league_modo_puntos") } satisfies Record<ModoRanking, string>}
+                      etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad") } satisfies Record<ModoRanking, string>}
                       entradas={entradas}
                     />
                   )}

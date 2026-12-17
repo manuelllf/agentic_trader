@@ -1335,19 +1335,12 @@ html[data-theme="dark"] .lg {
   .lg .privada-detalle .jr .nm b { font-size: 16px; white-space: normal; overflow-wrap: anywhere; }
   .lg .ranking-lista .tr.financiero > .fila-res, .lg .liga-escritorio .jr > .fila-res,
   .lg .privada-detalle .jr > .fila-res { grid-column: 3; grid-row: 1; }
-  .lg .ranking-lista .tr.financiero > .resultado-puntos { grid-column: 4; white-space: normal; text-align: right; }
-  .lg .ranking-lista .resultado-puntos .ret { font-size: 19px; }
-  .lg .ranking-lista .resultado-puntos .vsp { overflow-wrap: anywhere; }
-  .lg .ranking-lista .retorno-escritorio[hidden] { display: grid !important; }
-  .lg .ranking-lista .puntos-escritorio[hidden] { display: block; grid-column: 4; grid-row: 1; text-align: right; font-size: 19px; font-weight: var(--w-num); }
-  .lg .ranking-lista .tr.financiero .puntos-sub { display: none; }
   .lg .ranking-lista .tr.financiero > .chev, .lg .liga-escritorio .jr > .chev,
   .lg .privada-detalle .jr > .chev { grid-column: 5; grid-row: 1; }
   .lg .liga-escritorio .puesto-escritorio[hidden] { display: grid !important; }
   .lg .liga-escritorio .diferencia-escritorio[hidden] { display: block; }
   .lg .ranking-lista .fila-res .ret, .lg .liga-escritorio .jr .ret,
   .lg .privada-detalle .jr .ret { font-size: 22px; }
-  .lg .ranking-lista .resultado-puntos .ret { font-size: 19px; }
   .lg .ranking-lista .me, .lg .liga-escritorio .jr.me, .lg .privada-detalle .jr.me { background: var(--accent-bg); }
   .lg .ranking-lista .gap { width: 100%; text-align: center; }
   .lg .liga-escritorio > .empty, .lg .privadas > .empty,

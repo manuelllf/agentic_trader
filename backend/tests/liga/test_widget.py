@@ -41,7 +41,7 @@ def test_widget_muestra_mis_estrategias_en_juego(
         ).all()]
     # La foto del día no depende del mercado de prueba: se fija con las inscripciones formadas.
     foto = {"dia": date(2027, 1, 4), "sp": Decimal("1.2"),
-            "por_inscripcion": {i: {"rentabilidad": 2.5, "puntos": 1} for i in ids}}
+            "por_inscripcion": {i: {"rentabilidad": 2.5} for i in ids}}
     monkeypatch.setattr(diario, "vivo", lambda jornada_id, *a, **kw: foto)
 
     with comun.sesion(fabrica) as db:

@@ -27,7 +27,7 @@ export type DatosTarjeta = {
   diffSub: string | null;
   etiquetaCartera: string;
   puntos: PuntoTarjeta[];
-  stats: [DatoTarjeta, DatoTarjeta, DatoTarjeta];
+  stats: DatoTarjeta[];
   tickers: string;
   dominio: string;
 };
@@ -126,6 +126,13 @@ function puntosTemporada(ficha: Ficha, resueltas: Ficha["jornadas"]): PuntoTarje
   return serieDesdeJornadas(resueltas);
 }
 
+/** Las tres casillas de la tarjeta: las primeras con dato, sin repetir ninguna. */
+function tresDatos(candidatos: (DatoTarjeta | false)[]): DatoTarjeta[] {
+  const unicos = new Map<string, DatoTarjeta>();
+  for (const d of candidatos) if (d && !unicos.has(d.etiqueta)) unicos.set(d.etiqueta, d);
+  return [...unicos.values()].slice(0, 3);
+}
+
 export function extraerDatosTarjeta(
   ficha: Ficha,
   modo: ModoTarjeta,
@@ -137,10 +144,13 @@ export function extraerDatosTarjeta(
   const ultima = ficha.jornadas.length ? ficha.jornadas[ficha.jornadas.length - 1] : null;
   const cerrada = resueltas.length ? resueltas[resueltas.length - 1] : null;
   const batidas = resueltas.filter((j) => j.rentabilidad != null && j.sp500 != null && j.rentabilidad > j.sp500).length;
-  const puntosTotales = resueltas.reduce((acc, j) => acc + (j.puntos ?? 0), 0);
   const nReglas = ficha.receta?.reglas.length ?? null;
   const nPosiciones = ficha.posiciones.length;
   const tickers = ficha.posiciones.slice(0, 5).map((p) => p.ticker).join(" · ");
+
+  const datoBatidas = { etiqueta: t("ficha_tarjeta_batidas"), valor: t("ficha_tarjeta_de", { a: batidas, b: resueltas.length }) };
+  const datoReglas = nReglas != null && { etiqueta: t("ficha_tarjeta_reglas"), valor: t("ficha_tarjeta_filtros", { count: nReglas }) };
+  const datoCartera = nPosiciones > 0 && { etiqueta: t("ficha_tarjeta_cartera"), valor: t("ficha_tarjeta_empresas", { count: nPosiciones }) };
 
   const etiquetaCartera = ficha.es_dueno ? t("ficha_tarjeta_tu_cartera") : t("ficha_tarjeta_cartera");
 
@@ -156,17 +166,13 @@ export function extraerDatosTarjeta(
       ? t("ficha_tarjeta_periodo_temp", { count: resueltas.length })
       : t("ficha_tarjeta_temporada");
 
-    const stat1: DatoTarjeta = resueltas.length > 0
-      ? { etiqueta: t("ficha_tarjeta_batidas"), valor: t("ficha_tarjeta_de", { a: batidas, b: resueltas.length }) }
-      : { etiqueta: t("ficha_tarjeta_sp"), valor: porcentaje(sp, 1, locale) };
-
-    const stat2: DatoTarjeta = nReglas != null
-      ? { etiqueta: t("ficha_tarjeta_reglas"), valor: t("ficha_tarjeta_filtros", { count: nReglas }) }
-      : { etiqueta: t("ficha_tarjeta_puntos"), valor: t("ficha_tarjeta_pts", { count: puntosTotales }) };
-
-    const stat3: DatoTarjeta = nPosiciones > 0
-      ? { etiqueta: t("ficha_tarjeta_cartera"), valor: t("ficha_tarjeta_empresas", { count: nPosiciones }) }
-      : { etiqueta: t("ficha_tarjeta_puntos"), valor: t("ficha_tarjeta_pts", { count: puntosTotales }) };
+    const stats = tresDatos([
+      resueltas.length > 0 && datoBatidas,
+      datoReglas,
+      datoCartera,
+      { etiqueta: t("ficha_tarjeta_sp"), valor: porcentaje(sp, 1, locale) },
+      resueltas.length > 0 && { etiqueta: t("ficha_tarjeta_jornadas"), valor: String(resueltas.length) },
+    ]);
 
     return {
       nombre: ficha.nombre,
@@ -180,7 +186,7 @@ export function extraerDatosTarjeta(
       diffSub: diff >= 0 ? t("ficha_tarjeta_sobre_sp") : t("ficha_tarjeta_frente_sp"),
       etiquetaCartera,
       puntos,
-      stats: [stat1, stat2, stat3],
+      stats,
       tickers: tickers || (ficha.autor ?? ""),
       dominio: "vennett.app",
     };
@@ -201,24 +207,14 @@ export function extraerDatosTarjeta(
   const puntos = puntosSemana(ficha, numJornada);
   const totalTemp = serie.length > 0 ? serie[serie.length - 1].estrategia : null;
 
-  const stat1: DatoTarjeta = totalTemp != null
-    ? { etiqueta: t("ficha_tarjeta_temporada"), valor: porcentaje(totalTemp, 1, locale) }
-    : sp != null
-      ? { etiqueta: t("ficha_tarjeta_sp"), valor: porcentaje(sp, 1, locale) }
-      : { etiqueta: t("ficha_tarjeta_cartera"), valor: t("ficha_tarjeta_empresas", { count: nPosiciones }) };
-
-  const stat2: DatoTarjeta = resueltas.length > 0
-    ? { etiqueta: t("ficha_tarjeta_batidas"), valor: t("ficha_tarjeta_de", { a: batidas, b: resueltas.length }) }
-    : nReglas != null
-      ? { etiqueta: t("ficha_tarjeta_reglas"), valor: t("ficha_tarjeta_filtros", { count: nReglas }) }
-      : { etiqueta: t("ficha_tarjeta_cartera"), valor: t("ficha_tarjeta_empresas", { count: nPosiciones }) };
-
-  const puntosJornada = !enVivo && cerrada?.puntos != null ? cerrada.puntos : null;
-  const stat3: DatoTarjeta = puntosJornada != null
-    ? { etiqueta: t("ficha_tarjeta_puntos"), valor: `+${puntosJornada} pts` }
-    : resueltas.length > 0
-      ? { etiqueta: t("ficha_tarjeta_puntos"), valor: t("ficha_tarjeta_pts", { count: puntosTotales }) }
-      : { etiqueta: t("ficha_tarjeta_cartera"), valor: t("ficha_tarjeta_empresas", { count: nPosiciones }) };
+  const stats = tresDatos([
+    totalTemp != null && { etiqueta: t("ficha_tarjeta_temporada"), valor: porcentaje(totalTemp, 1, locale) },
+    resueltas.length > 0 && datoBatidas,
+    datoCartera,
+    datoReglas,
+    sp != null && { etiqueta: t("ficha_tarjeta_sp"), valor: porcentaje(sp, 1, locale) },
+    resueltas.length > 0 && { etiqueta: t("ficha_tarjeta_jornadas"), valor: String(resueltas.length) },
+  ]);
 
   return {
     nombre: ficha.nombre,
@@ -232,7 +228,7 @@ export function extraerDatosTarjeta(
     diffSub: diff == null ? null : diff >= 0 ? t("ficha_tarjeta_sobre_sp") : t("ficha_tarjeta_frente_sp"),
     etiquetaCartera,
     puntos,
-    stats: [stat1, stat2, stat3],
+    stats,
     tickers: tickers || (ficha.autor ?? ""),
     dominio: "vennett.app",
   };

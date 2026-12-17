@@ -49,7 +49,7 @@ const ciclo: CicloAprender = {
   jornada: { numero: 2, dia_base: "2026-10-30", dia_inicio: "2026-11-02", dia_fin: "2026-11-30" },
   escaneo: "2026-10-30T20:45:00Z", cierre_jornada: "2026-10-30T21:30:00Z", corte: "2026-10-30T22:00:00Z",
   cierre_cambios: "2026-11-02T14:00:00Z", apertura: "2026-11-02T14:30:00Z",
-  puntos: { banda: "0.2", gana: 3, empata: 1, pierde: 0 }, premio: { visible: false },
+  premio: { visible: false },
 };
 let root: Root;
 let container: HTMLDivElement;
@@ -181,9 +181,9 @@ it("la guía 3 pinta el reloj", async () => {
   await pintarGuia("que-pasa-al-cierre");
   expect(container.querySelectorAll("ul.reloj").length).toBeGreaterThan(0);
 });
-it("la guía 4 pinta la banda del ciclo y el enlace a la liga", async () => {
+it("la guía 4 pinta la rentabilidad, las jornadas y el enlace a la liga sin bloque de puntos", async () => {
   await pintarGuia("leer-la-clasificacion");
-  expect(container.querySelector(".pg-puntos .p3")?.textContent).toBe("3");
+  expect(container.querySelector(".pg-puntos")).toBeNull();
   expect(container.querySelector('a.cu-celda[href="/liga"]')?.textContent).toBe("Ver la clasificación");
 });
 it("la guía del premio da 404", async () => {

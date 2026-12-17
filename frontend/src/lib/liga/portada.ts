@@ -11,7 +11,7 @@ export type EstiloDemo = {
   elegidas?: CincoDemo[];
   reglas: ReglaDemo[];
 };
-export type CasaSemana = { casa: "alpha" | "lambda" | "omega"; rentabilidad: number | null; dif_sp: number | null; puntos: number | null };
+export type CasaSemana = { casa: "alpha" | "lambda" | "omega"; rentabilidad: number | null; dif_sp: number | null };
 export type SemanaDemo = { dia_inicio: string; dia_fin: string; sp: number | null; casa: CasaSemana[] };
 export type PortadaDemo = {
   foto_id: number;

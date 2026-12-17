@@ -232,7 +232,7 @@ def test_detalle_muestra_equipo_formado_y_mes_sin_abrir_datos_privados(api, monk
                 llamadas.append(jid)
                 return {"dia": hoy, "sp": Decimal("1.2"), "en_vivo": True,
                         "por_inscripcion": {inscripcion: {
-                            "rentabilidad": Decimal("2.5"), "dif": Decimal("1.3"), "puntos": 0}}}
+                            "rentabilidad": Decimal("2.5"), "dif": Decimal("1.3")}}}
 
             monkeypatch.setattr(rutas_ligas.diario, "vivo", vivo)
             response = cliente.get(f"/liga/ligas/{liga['id']}", headers=cab(miembro))
@@ -246,7 +246,7 @@ def test_detalle_muestra_equipo_formado_y_mes_sin_abrir_datos_privados(api, monk
             assert equipo["estrategia"]["id"] == eid
             assert equipo["estrategia"]["nombre"] == "Foso ancho"
             assert "receta" not in equipo["estrategia"]
-            assert equipo["puntos"] == 0
+            assert "puntos" not in equipo
             assert equipo["provisional"] is True
             assert Decimal(equipo["rentabilidad_mes"]) == Decimal("2.5")
             assert Decimal(equipo["diferencia_mes"]) == Decimal("1.3")
@@ -389,7 +389,7 @@ def test_detalle_trae_cada_jornada_cerrada_de_la_estrategia_fija(api, monkeypatc
             yo = next(m for m in detalle["miembros"] if m["es_yo"])
             assert len(yo["por_jornada"]) == 1
             res = yo["por_jornada"][0]
-            assert res["numero"] == 1 and res["puntos"] == 3
+            assert res["numero"] == 1 and "puntos" not in res
             assert Decimal(res["rentabilidad"]) == Decimal("4")
             assert Decimal(res["diferencia"]) == Decimal("2.5")
         finally:

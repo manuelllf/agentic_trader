@@ -14,9 +14,9 @@ def _acumulado(retorno):
                 hasta=date(2026, 9, 30), periodos=1, incompleta=False)
 
 
-def _miembro(eid, puntos, dif):
+def _miembro(eid, dif):
     datos = dict(liga_id="liga", alias=eid, usuario_id=eid,
-                 unido=datetime(2026, 1, 1), estrategia_id=eid, puntos=puntos,
+                 unido=datetime(2026, 1, 1), estrategia_id=eid,
                  jornadas=1, dif_sp=Decimal(dif), nombre=eid, forma="escudo",
                  dibujo="liso", color1="#000000", color2="#ffffff", iniciales=None,
                  visibilidad="publicada", inscripcion_id=eid, estrategia_fija=True)
@@ -29,12 +29,12 @@ def escenario(monkeypatch):
     liga = SimpleNamespace(id=liga_id, dueno_id="a", nombre="Liga", codigo="ABC",
                            cupo=50, oculta=False, creada=datetime(2026, 1, 1))
     jornada = SimpleNamespace(id=2, numero=2, dia_base=date(2026, 9, 30), jornada_total=52)
-    miembros = [_miembro("a", 6, "2"), _miembro("b", 3, "1"), _miembro("c", 0, "-1")]
+    miembros = [_miembro("a", "2"), _miembro("b", "1"), _miembro("c", "-1")]
     cerrado = _acumulado("2")
     acumulado_vivo = _acumulado("12")
     vivas = {
-        "b": comparativa.FilaViva("b", 9, 2, 2, 0, 0, Decimal("5"), acumulado_vivo),
-        "c": comparativa.FilaViva("c", 0, 2, 0, 0, 2, Decimal("-2"), None),
+        "b": comparativa.FilaViva("b", 2, Decimal("5"), acumulado_vivo),
+        "c": comparativa.FilaViva("c", 2, Decimal("-2"), None),
     }
     vivo = dict(dia=date(2026, 10, 9), sp=Decimal("1"), en_vivo=True,
                 por_inscripcion={"b": {"rentabilidad": Decimal("4"), "dif": Decimal("3")}})
@@ -80,14 +80,14 @@ def test_detalle_aplica_cifras_orden_y_acumulados_vivos(escenario):
     assert [m.alias for m in detalle.miembros] == ["b", "a", "c"]
     b, a, c = detalle.miembros
     assert [m.provisional for m in detalle.miembros] == [True, False, True]
-    assert (b.puntos, b.jornadas, b.dif_sp) == (9, 2, Decimal("5"))
-    assert (c.puntos, c.jornadas, c.dif_sp) == (0, 2, Decimal("-2"))
+    assert (b.jornadas, b.dif_sp) == (2, Decimal("5"))
+    assert (c.jornadas, c.dif_sp) == (2, Decimal("-2"))
     assert b.acumulado.rentabilidad == Decimal("12")
     assert a.acumulado.rentabilidad == Decimal("2")
     assert c.acumulado is None
     assert b.movimiento == 1
     assert (b.rentabilidad_mes, b.diferencia_mes) == (Decimal("4"), Decimal("3"))
-    assert escenario.miembros[1].puntos == 3
+    assert escenario.miembros[1].jornadas == 1
     assert escenario.llamadas == [True]
 
 
@@ -105,7 +105,6 @@ def test_detalle_conserva_cifras_cerradas(escenario, caso):
         escenario.vivo = None
     miembros = escenario.respuesta().miembros
     assert [m.alias for m in miembros] == ["a", "b", "c"]
-    assert [m.puntos for m in miembros] == [6, 3, 0]
     assert [m.jornadas for m in miembros] == [1, 1, 1]
     assert [m.dif_sp for m in miembros] == [Decimal("2"), Decimal("1"), Decimal("-1")]
     assert all(not m.provisional for m in miembros)
@@ -117,16 +116,15 @@ def test_liga_sin_miembros_con_valor_vivo_conserva_orden(escenario):
     escenario.vivas = {"ajena": escenario.vivas["b"]}
     miembros = escenario.respuesta().miembros
     assert [m.alias for m in miembros] == ["a", "b", "c"]
-    assert [m.puntos for m in miembros] == [6, 3, 0]
     assert all(not m.provisional for m in miembros)
     assert all(m.acumulado.rentabilidad == Decimal("2") for m in miembros)
 
 
-def test_orden_por_liga_puntos_diferencia_y_alias():
-    filas = [_miembro("z", None, "0"), _miembro("b", 3, "2"),
-             _miembro("a", 3, "2"), _miembro("c", 3, "1")]
+def test_orden_por_liga_diferencia_y_alias():
+    filas = [_miembro("z", "0"), _miembro("b", "2"),
+             _miembro("a", "2"), _miembro("c", "1")]
     filas[0]._mapping["dif_sp"] = None
-    otra = _miembro("otra", 99, "99")
+    otra = _miembro("otra", "99")
     otra._mapping["liga_id"] = "otra"
     filas.append(otra)
     miembros = rutas_ligas._aplicar_clasificacion_viva(filas, {})

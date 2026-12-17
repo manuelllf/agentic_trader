@@ -10,7 +10,7 @@ import "./ranking.css";
 
 // Lista de la maqueta v12: filas a sangre con escudo, nombre, gráfica pequeña y una píldora que
 // cambia de dato al tocarla. El dato lo cambia la lista entera, no una sola fila.
-export type ModoRanking = "vs" | "rent" | "pts";
+export type ModoRanking = "vs" | "rent";
 
 export interface FilaRanking {
   clave: string;
@@ -26,7 +26,6 @@ export interface FilaRanking {
   /** Diferencia con el S&P en puntos porcentuales; `null` si aún no hay cifra. */
   vs: number | null;
   rentabilidad: number | null;
-  puntos: number | null;
   tuya?: boolean;
   onAbrir: () => void;
   alAcercar?: () => void;
@@ -35,9 +34,7 @@ export interface FilaRanking {
 /** Una fila, o un hueco («y 103 más») entre filas. */
 export type EntradaRanking = FilaRanking | { hueco: string };
 
-type Traduce = (clave: string, valores?: Record<string, number | string>) => string;
-
-/** Empate de la liga: a ±0,2 pp del S&P se gana o se pierde por poco y se suma 1 punto (motor/puntos.py). */
+/** Banda visual neutra (±0,2 pp del S&P) para no teñir diferencias mínimas. */
 const BANDA_EMPATE = 0.2;
 
 /** Color por resultado, no por signo: verde si gana, rojo si pierde y neutro dentro de la banda. */
@@ -53,8 +50,7 @@ function clasePorSigno(valor: number | null): "bien" | "mal" | "" {
   return s === "up" ? "bien" : s === "dn" ? "mal" : "";
 }
 
-function cifraDe(fila: FilaRanking, modo: ModoRanking, locale: Locale, t: Traduce): { texto: string; clase: string } {
-  if (modo === "pts" && fila.puntos != null) return { texto: t("strategies_points", { count: fila.puntos }), clase: "" };
+function cifraDe(fila: FilaRanking, modo: ModoRanking, locale: Locale): { texto: string; clase: string } {
   if (modo === "vs") return { texto: fila.vs == null ? "-" : signo(fila.vs, 1, locale), clase: claseDe(fila.vs) };
   return {
     texto: fila.rentabilidad == null ? "-" : porcentaje(fila.rentabilidad, 1, locale),
@@ -80,12 +76,12 @@ function GraficaSerie({ valores, vs }: { valores: number[]; vs: number | null })
   );
 }
 
-function FilaRankingItem({ fila, modo, onCiclar, conPuntos }: {
-  fila: FilaRanking; modo: ModoRanking; onCiclar: () => void; conPuntos: boolean;
+function FilaRankingItem({ fila, modo, onCiclar }: {
+  fila: FilaRanking; modo: ModoRanking; onCiclar: () => void;
 }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
-  const { texto, clase } = cifraDe(fila, modo, locale, (clave, valores) => t(clave, valores));
+  const { texto, clase } = cifraDe(fila, modo, locale);
   const movimiento = fila.movimiento ?? 0;
   return (
     <li className={`lv-fila${fila.tuya ? " tuya" : ""}`}>
@@ -110,18 +106,13 @@ function FilaRankingItem({ fila, modo, onCiclar, conPuntos }: {
         aria-label={`${texto}, ${t("league_cambiar_dato")}`}>
         {texto}
       </button>
-      {/* Escritorio: las tres cifras en columnas, sin botón de cambio. */}
+      {/* Escritorio: las dos cifras en columnas, sin botón de cambio. */}
       <span className={`lv-celda lv-c-rent${clasePorSigno(fila.rentabilidad) ? ` ${clasePorSigno(fila.rentabilidad)}` : ""}`}>
         {fila.rentabilidad == null ? "-" : porcentaje(fila.rentabilidad, 1, locale)}
       </span>
       <span className={`lv-celda lv-c-vs${claseDe(fila.vs) ? ` ${claseDe(fila.vs)}` : ""}`}>
         {fila.vs == null ? "-" : signo(fila.vs, 1, locale)}
       </span>
-      {conPuntos && (
-        <span className="lv-celda lv-c-pts">
-          {fila.puntos == null ? "-" : t("strategies_points", { count: fila.puntos })}
-        </span>
-      )}
     </li>
   );
 }
@@ -160,7 +151,6 @@ export function ListaRanking({
   const [indice, setIndice] = useState(0);
   const modo = modos[indice];
   const ciclar = () => setIndice((i) => (i + 1) % modos.length);
-  const conPuntos = modos.includes("pts");
   return (
     <>
       <p className="lv-lista-cab lv-cab-movil">
@@ -169,18 +159,15 @@ export function ListaRanking({
           ? <button type="button" className="lv-cab-ciclo" onClick={ciclar}><b>{etiquetas[modo]}</b></button>
           : <span><b>{etiquetas[modo]}</b></span>}
       </p>
-      {/* Sin modo de puntos (p. ej. «Este mes» de una privada), la tabla no pinta esa columna. */}
-      <div className={`lv-tabla-cab${conPuntos ? "" : " sin-pts"}`} aria-hidden="true">
+      <div className="lv-tabla-cab sin-pts" aria-hidden="true">
         <span className="lv-c-nombre">{cabecera}</span>
         <span className="lv-c-rent">{etiquetas.rent}</span>
         <span className="lv-c-vs">{etiquetas.vs}</span>
-        {conPuntos && <span className="lv-c-pts">{etiquetas.pts}</span>}
       </div>
-      <ul className={`lv-lista lv-tabla${conPuntos ? "" : " sin-pts"}`}>
+      <ul className="lv-lista lv-tabla sin-pts">
         {entradas.map((entrada, i) => ("hueco" in entrada
           ? <li key={`hueco-${i}`} className="lv-hueco">{entrada.hueco}</li>
-          : <FilaRankingItem key={entrada.clave} fila={entrada} modo={modo} onCiclar={ciclar}
-            conPuntos={conPuntos} />))}
+          : <FilaRankingItem key={entrada.clave} fila={entrada} modo={modo} onCiclar={ciclar} />))}
       </ul>
     </>
   );

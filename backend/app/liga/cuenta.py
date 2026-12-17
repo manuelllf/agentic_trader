@@ -77,7 +77,7 @@ def exportar(db: Session) -> dict:
     """)).all()
     inscripciones = db.execute(text("""
         select i.id, i.jornada_id, i.estrategia_id::text as estrategia_id, i.receta_id,
-               i.n_pasan, i.estado, i.optaba_premio, res.rentabilidad, res.puntos
+               i.n_pasan, i.estado, i.optaba_premio, res.rentabilidad
         from liga.inscripciones i
         join liga.estrategias e on e.id = i.estrategia_id
         left join liga.resultados res on res.inscripcion_id = i.id

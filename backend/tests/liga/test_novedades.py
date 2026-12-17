@@ -144,7 +144,7 @@ def test_semana_cerrada_con_movidas_y_puesto(mundo):
         salida = construir(db, mundo[3])
         assert salida is not None
         e = salida.estrategias[0]
-        assert e.semana.puntos == 3
+        assert not hasattr(e.semana, "puntos")
         assert e.semana.rentabilidad == Decimal("1.4")
         assert e.semana.sp500 == Decimal("0.8")
         assert e.semana.puesto == 1 and e.semana.de == 1

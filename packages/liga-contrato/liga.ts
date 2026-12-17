@@ -3040,8 +3040,6 @@ export interface components {
             casa: string;
             /** Dif Sp */
             dif_sp: string | null;
-            /** Puntos */
-            puntos: number | null;
             /** Rentabilidad */
             rentabilidad: string | null;
         };
@@ -3115,7 +3113,6 @@ export interface components {
             escaneo: string | null;
             jornada: components["schemas"]["JornadaCiclo"];
             premio: components["schemas"]["PremioOut"];
-            puntos: components["schemas"]["PuntosOut"];
         };
         /** Cinco */
         Cinco: {
@@ -3793,17 +3790,11 @@ export interface components {
             acumulado?: components["schemas"]["RentabilidadAcumulada"] | null;
             /** Dif Sp */
             dif_sp: string;
-            /** Empatadas */
-            empatadas: number;
             equipo: components["schemas"]["EquipoOut"];
-            /** Ganadas */
-            ganadas: number;
             /** Jornadas */
             jornadas: number;
             /** Movimiento */
             movimiento?: number | null;
-            /** Perdidas */
-            perdidas: number;
             /** Posicion */
             posicion: number;
             /**
@@ -3811,8 +3802,6 @@ export interface components {
              * @default false
              */
             provisional: boolean;
-            /** Puntos */
-            puntos: number;
             /**
              * Serie
              * @default []
@@ -3844,8 +3833,6 @@ export interface components {
             /** Dif Sp */
             dif_sp: string | null;
             equipo: components["schemas"]["EquipoOut"];
-            /** Puntos */
-            puntos: number | null;
             /** Rentabilidad */
             rentabilidad: string | null;
             /**
@@ -4071,8 +4058,6 @@ export interface components {
             jornada_total: number;
             /** Numero */
             numero: number;
-            /** Puntos */
-            puntos: number | null;
             /** Rentabilidad */
             rentabilidad: string | null;
             /** Sp500 */
@@ -4363,16 +4348,8 @@ export interface components {
         /** MetricasAcumuladasMcp */
         MetricasAcumuladasMcp: {
             acumulado?: components["schemas"]["RentabilidadAcumulada"] | null;
-            /** Empatadas */
-            empatadas: number;
-            /** Ganadas */
-            ganadas: number;
             /** Jornadas */
             jornadas: number;
-            /** Perdidas */
-            perdidas: number;
-            /** Puntos */
-            puntos: number;
         };
         /** MiembroLigaOut */
         MiembroLigaOut: {
@@ -4408,8 +4385,6 @@ export interface components {
              * @default false
              */
             provisional: boolean;
-            /** Puntos */
-            puntos: number | null;
             /** Rentabilidad Mes */
             rentabilidad_mes?: string | null;
             /**
@@ -4584,18 +4559,12 @@ export interface components {
         PosicionEstrategiaMcp: {
             /** Dif Sp */
             dif_sp: string;
-            /** Empatadas */
-            empatadas: number;
             /** Estrategia Id */
             estrategia_id: string;
-            /** Ganadas */
-            ganadas: number;
             /** Jornadas */
             jornadas: number;
             /** Nombre */
             nombre: string;
-            /** Perdidas */
-            perdidas: number;
             /** Posicion */
             posicion: number;
             /**
@@ -4603,8 +4572,6 @@ export interface components {
              * @default false
              */
             provisional: boolean;
-            /** Puntos */
-            puntos: number;
             /** Rentabilidad Acumulada */
             rentabilidad_acumulada?: string | null;
         };
@@ -4832,17 +4799,6 @@ export interface components {
             sin_peso: number;
             /** Sin Respuesta */
             sin_respuesta: number;
-        };
-        /** PuntosOut */
-        PuntosOut: {
-            /** Banda */
-            banda: string;
-            /** Empata */
-            empata: number;
-            /** Gana */
-            gana: number;
-            /** Pierde */
-            pierde: number;
         };
         /** QuitadaOut */
         QuitadaOut: {
@@ -5082,8 +5038,6 @@ export interface components {
             estrategia_nombre: string;
             /** Jornada */
             jornada: number;
-            /** Puntos */
-            puntos: number;
             /** Rentabilidad */
             rentabilidad: string;
             /** Sp500 */
@@ -5095,8 +5049,6 @@ export interface components {
             diferencia: string | null;
             /** Numero */
             numero: number;
-            /** Puntos */
-            puntos: number;
             /** Rentabilidad */
             rentabilidad: string;
         };
@@ -5146,8 +5098,6 @@ export interface components {
             diferencia: string;
             /** Numero */
             numero: number;
-            /** Puntos */
-            puntos: number;
             /** Rentabilidad */
             rentabilidad: string;
             /** Sp500 */
@@ -5303,8 +5253,6 @@ export interface components {
             movimiento: number | null;
             /** Puesto */
             puesto: number | null;
-            /** Puntos */
-            puntos: number;
             /** Rentabilidad */
             rentabilidad: string;
             /** Sp500 */

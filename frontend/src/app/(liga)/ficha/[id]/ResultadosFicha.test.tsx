@@ -28,10 +28,10 @@ const base = {
   escudo: { forma: "escudo", dibujo: "liso", color1: "#0B6E68" },
   receta: null, posiciones: [{ ticker: "AAA", peso: 40 }, { ticker: "BBB", peso: 35 }],
   jornadas: [
-    { numero: 1, jornada_total: 4, rentabilidad: 2, puntos: 1, sp500: 1 },
-    { numero: 2, jornada_total: 4, rentabilidad: -1, puntos: 0, sp500: 0.9 },
-    { numero: 3, jornada_total: 4, rentabilidad: 1.1, puntos: 1, sp500: 1 },
-    { numero: 4, jornada_total: 4, rentabilidad: null, puntos: null, sp500: null },
+    { numero: 1, jornada_total: 4, rentabilidad: 2, sp500: 1 },
+    { numero: 2, jornada_total: 4, rentabilidad: -1, sp500: 0.9 },
+    { numero: 3, jornada_total: 4, rentabilidad: 1.1, sp500: 1 },
+    { numero: 4, jornada_total: 4, rentabilidad: null, sp500: null },
   ],
   mercado: { desde: "2026-11-09", dia: "2026-11-10", consultado: null, en_vivo: false, rentabilidad: 0.5, sp500: 0.1, diferencia: 0.4, empresas: {} },
   rendimiento: {
@@ -94,7 +94,7 @@ describe("ResultadosFicha", () => {
   });
 
   it("sin S&P de la jornada la píldora vs no lleva color", () => {
-    pintar({ jornadas: [{ numero: 1, jornada_total: 4, rentabilidad: 2, puntos: 1, sp500: null }], mercado: null });
+    pintar({ jornadas: [{ numero: 1, jornada_total: 4, rentabilidad: 2, sp500: null }], mercado: null });
     act(() => pildoras()[0]!.click());
     expect(pildoras()[0]!.textContent).toBe("-");
     expect(pildoras()[0]!.className).toBe("lv-pildora");

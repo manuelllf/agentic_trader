@@ -56,7 +56,6 @@ class CasaSemana(BaseModel):
     casa: str
     rentabilidad: Decimal | None
     dif_sp: Decimal | None
-    puntos: int | None
 
 
 class SemanaDemo(BaseModel):
@@ -148,7 +147,7 @@ def _semana(db) -> SemanaDemo | None:
     if j is None:
         return None
     filas = db.execute(text("""
-        select e.casa_clave, r.rentabilidad, r.puntos
+        select e.casa_clave, r.rentabilidad
         from liga.inscripciones i
         join liga.estrategias e on e.id = i.estrategia_id
         left join liga.resultados r on r.inscripcion_id = i.id
@@ -158,8 +157,7 @@ def _semana(db) -> SemanaDemo | None:
     sp = j.sp_rentabilidad
     casa = [CasaSemana(casa=c, rentabilidad=por_casa[c].rentabilidad,
                        dif_sp=(por_casa[c].rentabilidad - sp)
-                       if por_casa[c].rentabilidad is not None and sp is not None else None,
-                       puntos=por_casa[c].puntos)
+                       if por_casa[c].rentabilidad is not None and sp is not None else None)
             for c in CASAS if c in por_casa]
     return SemanaDemo(dia_inicio=j.dia_inicio, dia_fin=j.dia_fin, sp=sp, casa=casa)
 

@@ -300,7 +300,7 @@ export type PreviewSeleccion = {
 export type PorQue = { ticker: string; motivo: string };
 export type EmpresaBusqueda = { ticker: string; nombre: string | null; corto?: string | null; sector: string | null };
 
-export type JornadaFicha = { numero: number; jornada_total: number; rentabilidad: number | null; puntos: number | null; sp500: number | null };
+export type JornadaFicha = { numero: number; jornada_total: number; rentabilidad: number | null; sp500: number | null };
 // Omega: sus cinco huecos pesan igual y llevan precio y rentabilidad desde la entrada.
 export type Posicion = {
   ticker: string; nombre?: string | null; peso: number | null; entrada_dia?: string | null;
@@ -755,7 +755,6 @@ export type FilaJornadaPublica = {
   equipo: EquipoPublico;
   rentabilidad: number | null;
   dif_sp: number | null;
-  puntos: number | null;
   /** Rentabilidad en cada sesión de la jornada en juego, desde 0 (vacía si está cerrada). */
   serie: number[];
 };
@@ -781,11 +780,7 @@ export type FilaClasificacion = {
   provisional?: boolean;
   posicion: number;
   equipo: EquipoPublico;
-  puntos: number;
   jornadas: number;
-  ganadas: number;
-  empatadas: number;
-  perdidas: number;
   dif_sp: number;
   acumulado: RentabilidadAcumulada | null;
   /** Places moved up since the immediately preceding completed period. */
@@ -877,7 +872,6 @@ export type ResultadoJornadaLiga = {
   numero: number;
   rentabilidad: number | string;
   diferencia: number | string | null;
-  puntos: number;
 };
 
 export type JornadaLiga = {
@@ -893,7 +887,6 @@ export type MiembroLiga = {
   alias: string;
   es_yo: boolean;
   unido: string;
-  puntos: number | null;
   jornadas: number | null;
   dif_sp: number | null;
   acumulado: RentabilidadAcumulada | null;

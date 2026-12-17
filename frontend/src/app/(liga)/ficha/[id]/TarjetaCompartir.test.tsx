@@ -25,9 +25,9 @@ const fichaBase: Ficha = {
   es_dueno: true,
   escudo: { forma: "escudo", dibujo: "liso", color1: "#0B6E68", color2: null, iniciales: null },
   jornadas: [
-    { numero: 1, jornada_total: 14, rentabilidad: 1.5, puntos: 3, sp500: 0.8 },
-    { numero: 2, jornada_total: 14, rentabilidad: -0.4, puntos: 0, sp500: 0.2 },
-    { numero: 3, jornada_total: 14, rentabilidad: 3.8, puntos: 3, sp500: 1.4 },
+    { numero: 1, jornada_total: 14, rentabilidad: 1.5, sp500: 0.8 },
+    { numero: 2, jornada_total: 14, rentabilidad: -0.4, sp500: 0.2 },
+    { numero: 3, jornada_total: 14, rentabilidad: 3.8, sp500: 1.4 },
   ],
   posiciones: [
     { ticker: "MU", peso: 20 },
@@ -93,7 +93,7 @@ describe("tarjetaDatos y TarjetaResultado", () => {
     expect(datos?.tickers).toBe("MU · TSM · ASML · NVO · COST");
     expect(datos?.dominio).toBe("vennett.app");
     expect(datos?.stats[1]).toEqual({ etiqueta: "Jornadas batidas", valor: "2 de 3" });
-    expect(datos?.stats[2]).toEqual({ etiqueta: "Puntos", valor: "+3 pts" });
+    expect(datos?.stats[2]).toEqual({ etiqueta: "Cartera", valor: "6 empresas" });
   });
 
   it("extrae datos reales para modo temporada con caída de mercado y alfa positivo", () => {
@@ -122,6 +122,15 @@ describe("tarjetaDatos y TarjetaResultado", () => {
     expect(htmlPaper).toContain('class="fi-tarj-delta pos"');
     expect(htmlPaper).toContain("MU · TSM · ASML · NVO · COST");
     expect(htmlPaper).toContain("vennett.app");
+  });
+
+  it("con la cartera y las reglas ocultas no repite ningún dato", () => {
+    const oculta: Ficha = { ...fichaBase, posiciones: [], receta: null };
+    for (const modo of ["semana", "temporada"] as const) {
+      const etiquetas = extraerDatosTarjeta(oculta, modo, "es", t)!.stats.map((s) => s.etiqueta);
+      expect(etiquetas).toHaveLength(3);
+      expect(new Set(etiquetas).size).toBe(3);
+    }
   });
 
   it("pinta la tarjeta en petróleo con gráfica SVG y marca Vennett", () => {

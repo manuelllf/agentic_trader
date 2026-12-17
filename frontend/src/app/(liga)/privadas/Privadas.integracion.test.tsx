@@ -84,7 +84,7 @@ const liga = (id: string, nombre: string, puesto: number | null, n: number): Lig
     n_miembros: n, mio: null, puesto, sp500_mes: null, lider: null } as unknown as LigaResumen);
 
 const miembro = (alias: string, est: string, mes: number | null, yo = false, sinEstrategia = false) => ({
-  alias, es_yo: yo, unido: "2026-11-01T10:00:00Z", puntos: 3, jornadas: 1, dif_sp: 0.5, provisional: false,
+  alias, es_yo: yo, unido: "2026-11-01T10:00:00Z", jornadas: 1, dif_sp: 0.5, provisional: false,
   acumulado: null, movimiento: null,
   estrategia: sinEstrategia ? null : { id: `${alias}-e`, nombre: est, visibilidad: "publicada", escudo },
   rentabilidad_mes: mes, diferencia_mes: mes == null ? null : mes + 1.6,
@@ -100,8 +100,8 @@ const detalleEjemplo = (id = "liga-1", nombre = "Los del martes"): LigaDetalle =
     { numero: 7, estado: "formada", sp_rentabilidad: "-1.6", dia_inicio: "2026-11-09", dia_fin: "2026-11-13" },
   ],
   miembros: [
-    { ...miembro("Marta", "Brújula verde", 2.4), por_jornada: [{ numero: 6, rentabilidad: "0.5", diferencia: "-0.7", puntos: 0 }] },
-    { ...miembro("Tú", "Mi cartera", -0.4, true), por_jornada: [{ numero: 6, rentabilidad: "3.1", diferencia: "1.9", puntos: 3 }] },
+    { ...miembro("Marta", "Brújula verde", 2.4), por_jornada: [{ numero: 6, rentabilidad: "0.5", diferencia: "-0.7" }] },
+    { ...miembro("Tú", "Mi cartera", -0.4, true), por_jornada: [{ numero: 6, rentabilidad: "3.1", diferencia: "1.9" }] },
     { ...miembro("Dani", "Cartera tranquila", 0.9), por_jornada: [] },
     miembro("Carmen", "", null, false, true),
   ],

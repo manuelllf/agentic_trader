@@ -25,9 +25,9 @@ const fichaBase = {
   es_dueno: true,
   escudo: { forma: "escudo", dibujo: "liso", color1: "#0B6E68", color2: null, iniciales: "CS" },
   jornadas: [
-    { numero: 1, jornada_total: 14, rentabilidad: "1.5", puntos: 3, sp500: "0.8" },
-    { numero: 2, jornada_total: 14, rentabilidad: "-0.4", puntos: 0, sp500: "0.2" },
-    { numero: 3, jornada_total: 14, rentabilidad: "3.8", puntos: 3, sp500: "1.4" },
+    { numero: 1, jornada_total: 14, rentabilidad: "1.5", sp500: "0.8" },
+    { numero: 2, jornada_total: 14, rentabilidad: "-0.4", sp500: "0.2" },
+    { numero: 3, jornada_total: 14, rentabilidad: "3.8", sp500: "1.4" },
   ],
   posiciones: [
     { ticker: "MU", nombre: "Micron", peso: "20" },

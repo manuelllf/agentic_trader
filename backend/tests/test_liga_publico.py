@@ -129,11 +129,13 @@ def test_clasificacion_y_jornada_como_las_ve_cualquiera(liga) -> None:  # noqa: 
 
     c = cliente.get(f"/liga/publico/clasificacion?temporada={tid}").json()
     assert c["total"] == 2   # la oculta no sale
-    assert [(f["posicion"], f["equipo"]["nombre"], f["puntos"]) for f in c["filas"]] == \
-        [(1, "Sin autor visible", 4), (2, "Foso ancho", 3)]
+    assert [(f["posicion"], f["equipo"]["nombre"]) for f in c["filas"]] == \
+        [(1, "Sin autor visible"), (2, "Foso ancho")]
+    assert "puntos" not in c["filas"][0]
+    assert "ganadas" not in c["filas"][0]
     assert c["filas"][0]["equipo"]["autor"] is None          # perfil oculto
     assert c["filas"][1]["equipo"]["autor"] == f"marta_{sufijo}"
-    assert c["filas"][1]["ganadas"] == 1 and c["filas"][1]["perdidas"] == 1
+    assert c["filas"][1]["jornadas"] == 2
 
     # Con página de una fila, las de un autor que quedan fuera vienen aparte y con su posición.
     pagina = cliente.get(f"/liga/publico/clasificacion?temporada={tid}&cuantos=1"
@@ -147,8 +149,9 @@ def test_clasificacion_y_jornada_como_las_ve_cualquiera(liga) -> None:  # noqa: 
                        ).json()["mias"] == []
 
     d = cliente.get(f"/liga/publico/jornada/{j2}").json()
-    assert [(f["equipo"]["nombre"], f["puntos"], f["dif_sp"]) for f in d["filas"]] == \
-        [("Sin autor visible", 3, "1.0000"), ("Foso ancho", 0, "-1.0000")]
+    assert [(f["equipo"]["nombre"], f["dif_sp"]) for f in d["filas"]] == \
+        [("Sin autor visible", "1.0000"), ("Foso ancho", "-1.0000")]
+    assert "puntos" not in d["filas"][0]
     assert cliente.get("/liga/publico/jornada/999999999").status_code == 404
 
     p = cliente.get("/liga/publico/portada").json()

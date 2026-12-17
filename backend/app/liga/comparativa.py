@@ -33,7 +33,6 @@ class PeriodoOficial:
     dia_fin: date
     rentabilidad: Decimal
     sp500: Decimal
-    puntos: int
     creada: datetime
 
 
@@ -50,11 +49,7 @@ def _diferencia_clasificacion(factor: Decimal, factor_sp: Decimal) -> Decimal:
 @dataclass(frozen=True)
 class FilaViva:
     estrategia_id: str
-    puntos: int
     jornadas: int
-    ganadas: int
-    empatadas: int
-    perdidas: int
     dif_sp: Decimal
     acumulado: dict | None
     provisional: bool = True
@@ -68,7 +63,7 @@ def periodos_cerrados(db: Session, ids: list[str]) -> dict[str, list[dict]]:
     rows = db.execute(text("""
         select e.id::text as estrategia_id, j.temporada_id, j.id as jornada_id, j.numero,
                j.dia_base, j.dia_fin, r.rentabilidad, j.sp_rentabilidad as sp500,
-               r.puntos, e.creada
+               e.creada
         from liga.resultados r
         join liga.inscripciones i on i.id = r.inscripcion_id
         join liga.jornadas j on j.id = i.jornada_id
@@ -83,7 +78,7 @@ def periodos_cerrados(db: Session, ids: list[str]) -> dict[str, list[dict]]:
     for row in rows:
         grouped[row["estrategia_id"]].append({
             campo: row[campo] for campo in (
-                "dia_base", "dia_fin", "rentabilidad", "sp500", "puntos",
+                "dia_base", "dia_fin", "rentabilidad", "sp500",
                 "temporada_id", "jornada_id", "numero")
         })
     return dict(grouped)
@@ -133,10 +128,8 @@ def clasificacion_viva(db: Session, temporada_id: int, vivo: dict,
                 factor *= _factor_clasificacion(Decimal(str(p["rentabilidad"])))
                 factor_sp *= _factor_clasificacion(Decimal(str(p["sp500"])))
             diferencia = _diferencia_clasificacion(factor, factor_sp)
-        puntos = [p["puntos"] for p in periodos] + [f["puntos"]]
         salida[eid] = FilaViva(
-            estrategia_id=eid, puntos=sum(puntos), jornadas=len(puntos),
-            ganadas=puntos.count(3), empatadas=puntos.count(1), perdidas=puntos.count(0),
+            estrategia_id=eid, jornadas=len(todos),
             dif_sp=diferencia, acumulado=acumular_periodos(
                 cerrados.get(eid, []) + [provisional]),
             serie=serie_acumulada(cerrados.get(eid, []) + [provisional]))
@@ -258,7 +251,7 @@ def movimientos_clasificacion(db: Session, temporada_id: int) -> dict[str, int]:
     """Compara los dos últimos cortes oficiales con los mismos desempates que la clasificación."""
     rows = db.execute(text("""
         select e.id::text as estrategia_id, e.creada, j.id as jornada_id, j.dia_fin,
-               r.puntos, r.rentabilidad, j.sp_rentabilidad
+               r.rentabilidad, j.sp_rentabilidad
         from liga.resultados r
         join liga.inscripciones i on i.id = r.inscripcion_id
         join liga.jornadas j on j.id = i.jornada_id
@@ -277,7 +270,6 @@ def movimientos_clasificacion(db: Session, temporada_id: int) -> dict[str, int]:
     previous_cutoff, current_cutoff = period_end_dates[-2:]
 
     def positions(cutoff: date) -> dict[str, int]:
-        points: dict[str, int] = defaultdict(int)
         ret_factor: dict[str, Decimal] = defaultdict(lambda: Decimal(1))
         sp_factor: dict[str, Decimal] = defaultdict(lambda: Decimal(1))
         created: dict[str, datetime] = {}
@@ -285,7 +277,6 @@ def movimientos_clasificacion(db: Session, temporada_id: int) -> dict[str, int]:
             if row["dia_fin"] > cutoff:
                 break
             key = row["estrategia_id"]
-            points[key] += row["puntos"]
             # Match v_clasificacion's exact tie-break math. The floor is only for
             # ranking positions; financial return values above remain unmodified.
             ret_factor[key] *= _factor_clasificacion(Decimal(row["rentabilidad"]))
@@ -294,7 +285,7 @@ def movimientos_clasificacion(db: Session, temporada_id: int) -> dict[str, int]:
         def diff(key: str) -> Decimal:
             return _diferencia_clasificacion(ret_factor[key], sp_factor[key])
         ordered = sorted(
-            points,
+            ret_factor,
             key=lambda key: (-ret_factor[key], -diff(key), created[key], key),
         )
         return {key: index + 1 for index, key in enumerate(ordered)}
@@ -318,7 +309,7 @@ def movimientos_grupo(db: Session, temporada_id: int,
         return {}
     previous_cutoff, current_cutoff = period_end_dates[-2:]
     rows = db.execute(text("""
-        select e.id::text as estrategia_id, miembro.alias, j.dia_fin, r.puntos,
+        select e.id::text as estrategia_id, miembro.alias, j.dia_fin,
                r.rentabilidad, j.sp_rentabilidad
         from jsonb_to_recordset(cast(:mapa as jsonb)) as miembro(estrategia_id text, alias text)
         join liga.estrategias e on e.id::text = miembro.estrategia_id
@@ -335,20 +326,18 @@ def movimientos_grupo(db: Session, temporada_id: int,
     }).mappings().all()
 
     def positions(cutoff: date) -> dict[str, int]:
-        points: dict[str, int] = defaultdict(int)
         ret_factor: dict[str, Decimal] = defaultdict(lambda: Decimal(1))
         sp_factor: dict[str, Decimal] = defaultdict(lambda: Decimal(1))
         for row in rows:
             if row["dia_fin"] > cutoff:
                 break
             alias = row["alias"]
-            points[alias] += row["puntos"]
             ret_factor[alias] *= _factor_clasificacion(Decimal(row["rentabilidad"]))
             sp_factor[alias] *= _factor_clasificacion(Decimal(row["sp_rentabilidad"]))
         def diff(alias: str) -> Decimal:
             return _diferencia_clasificacion(ret_factor[alias], sp_factor[alias])
         ordered = sorted(
-            points,
+            ret_factor,
             key=lambda alias: (-ret_factor[alias], -diff(alias), alias),
         )
         return {alias: index + 1 for index, alias in enumerate(ordered)}

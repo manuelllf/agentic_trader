@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import threading
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Response
@@ -29,7 +28,6 @@ from app.liga.motor.calendario import (
     jornada_semanal,
 )
 from app.liga.motor.catalogo import CATALOGO
-from app.liga.motor.puntos import BANDA, PUNTOS
 from app.liga.procesos import premio as premio_proceso
 from app.liga.rutas_publicas import PremioOut
 
@@ -43,13 +41,6 @@ class JornadaCiclo(BaseModel):
     dia_fin: date
 
 
-class PuntosOut(BaseModel):
-    banda: Decimal
-    gana: int
-    empata: int
-    pierde: int
-
-
 class CicloOut(BaseModel):
     jornada: JornadaCiclo
     escaneo: datetime | None
@@ -57,7 +48,6 @@ class CicloOut(BaseModel):
     corte: datetime
     cierre_cambios: datetime
     apertura: datetime
-    puntos: PuntosOut
     premio: PremioOut
 
 
@@ -112,13 +102,12 @@ def _jornada_de_calendario(hoy: date) -> dict:
 def ciclo(response: Response, db: Session = Depends(db_anon)) -> CicloOut:
     j = _proxima_jornada(db) or _jornada_de_calendario(datetime.now(TZ_NUEVA_YORK).date())
     horas = horas_del_ciclo(j["dia_base"], j["dia_inicio"], j["cierre_inscripcion"])
-    puntos = PuntosOut(banda=BANDA, gana=PUNTOS["G"], empata=PUNTOS["E"], pierde=PUNTOS["P"])
     premio = PremioOut(**premio_proceso.estado_publico())
     response.headers["Cache-Control"] = "public, max-age=300"
     return CicloOut(
         jornada=JornadaCiclo(numero=j["numero"], dia_base=j["dia_base"],
                              dia_inicio=j["dia_inicio"], dia_fin=j["dia_fin"]),
-        **horas, puntos=puntos, premio=premio)
+        **horas, premio=premio)
 
 
 def recuento_roe(empresas) -> RoeOut:

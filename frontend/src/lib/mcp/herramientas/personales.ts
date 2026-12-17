@@ -26,7 +26,7 @@ function sinDatos(lectura: Extract<LecturaBackend<unknown>, { ok: false }>, lang
   return { datos: conAviso({ error }, lang, url), error: true };
 }
 
-type JornadaApi = { numero: number; dia_base: string; dia_fin: string; rentabilidad: Decimal; sp500: Decimal; diferencia: Decimal; puntos: number };
+type JornadaApi = { numero: number; dia_base: string; dia_fin: string; rentabilidad: Decimal; sp500: Decimal; diferencia: Decimal };
 const jornada = (j: JornadaApi) => ({
   round: j.numero,
   from: j.dia_base,
@@ -34,7 +34,6 @@ const jornada = (j: JornadaApi) => ({
   return_pct: pct(j.rentabilidad),
   sp500_return_pct: pct(j.sp500),
   difference_vs_sp500_pp: pct(j.diferencia),
-  points: j.puntos,
 });
 
 const esquemaListado = z.strictObject({ include_drafts: z.boolean().default(true), lang: idiomaSchema });
@@ -77,7 +76,7 @@ type DetalleApi = {
   receta: { idea: string | null; reglas: Record<string, unknown>[]; excluidas: string[]; pregunta: string | null; n_empresas: number; reparto: string; max_por_sector: number; nombres?: Record<string, string> | null } | null;
   posiciones: { ticker: string; nombre: string; peso: Decimal; fecha_entrada: string | null }[];
   jornada_en_curso: { numero: number; desde: string; hasta: string; rentabilidad: Decimal | null; sp500: Decimal | null; diferencia: Decimal | null } | null;
-  metricas: { jornadas: number; puntos: number; ganadas: number; empatadas: number; perdidas: number; acumulado: { rentabilidad: Decimal; sp500: Decimal; diferencia_pp: Decimal; desde: string; hasta: string } | null };
+  metricas: { jornadas: number; acumulado: { rentabilidad: Decimal; sp500: Decimal; diferencia_pp: Decimal; desde: string; hasta: string } | null };
 };
 
 const detalleEstrategia: DefinicionHerramienta<typeof esquemaDetalle, ContextoPersonal> = {
@@ -121,10 +120,6 @@ const detalleEstrategia: DefinicionHerramienta<typeof esquemaDetalle, ContextoPe
           },
           cumulative: {
             rounds: d.metricas.jornadas,
-            points: d.metricas.puntos,
-            won: d.metricas.ganadas,
-            drawn: d.metricas.empatadas,
-            lost: d.metricas.perdidas,
             return_pct: pct(acumulado?.rentabilidad),
             sp500_return_pct: pct(acumulado?.sp500),
             difference_vs_sp500_pp: pct(acumulado?.diferencia_pp),
@@ -150,7 +145,7 @@ type ResultadoApi = JornadaApi & { estrategia_id: string; estrategia_nombre: str
 const resultadosPropios: DefinicionHerramienta<typeof esquemaResultados, ContextoPersonal> = {
   nombre: "get_my_jornada_results",
   titulo: "My round results",
-  descripcion: "Round-by-round results (strategy return, S&P 500 return, difference and points) of one or all strategies of the signed-in user, newest first.",
+  descripcion: "Round-by-round results (strategy return, S&P 500 return and difference) of one or all strategies of the signed-in user, newest first.",
   esquema: esquemaResultados,
   async ejecutar({ strategy_id, limit, lang }, { token }) {
     const url = urlPublica("/mias", lang);
@@ -176,13 +171,13 @@ const esquemaPosicion = z.strictObject({ lang: idiomaSchema });
 
 type PosicionApi = {
   temporada_nombre: string | null; total_equipos: number; jornada_provisional: number | null; sp_temporada: Decimal | null;
-  estrategias: { estrategia_id: string; nombre: string; posicion: number; puntos: number; jornadas: number; ganadas: number; empatadas: number; perdidas: number; rentabilidad_acumulada: Decimal | null; dif_sp: Decimal; provisional: boolean }[];
+  estrategias: { estrategia_id: string; nombre: string; posicion: number; jornadas: number; rentabilidad_acumulada: Decimal | null; dif_sp: Decimal; provisional: boolean }[];
 };
 
 const posicionEnLiga: DefinicionHerramienta<typeof esquemaPosicion, ContextoPersonal> = {
   nombre: "get_my_league_position",
   titulo: "My league position",
-  descripcion: "Standing of the signed-in user's own strategies in the active league season: position, points, record, cumulative return and difference versus the S&P 500.",
+  descripcion: "Standing of the signed-in user's own strategies in the active league season: position, rounds played, cumulative return and difference versus the S&P 500.",
   esquema: esquemaPosicion,
   async ejecutar({ lang }, { token }) {
     const url = urlPublica("/liga", lang);
@@ -199,11 +194,7 @@ const posicionEnLiga: DefinicionHerramienta<typeof esquemaPosicion, ContextoPers
             strategy_id: e.estrategia_id,
             name: e.nombre,
             position: e.posicion,
-            points: e.puntos,
             rounds_played: e.jornadas,
-            won: e.ganadas,
-            drawn: e.empatadas,
-            lost: e.perdidas,
             return_pct: pct(e.rentabilidad_acumulada),
             difference_vs_sp500_pp: pct(e.dif_sp),
             provisional: e.provisional,

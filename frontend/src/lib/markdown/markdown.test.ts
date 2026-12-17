@@ -59,7 +59,6 @@ const CICLO_DEMO: CicloAprender = {
   corte: "2026-12-12T00:00:00Z",
   cierre_cambios: "2026-12-14T14:00:00Z",
   apertura: "2026-12-14T14:30:00Z",
-  puntos: { banda: "0.5", gana: 3, empata: 1, pierde: 0 },
   premio: { visible: false },
 };
 

@@ -9,11 +9,11 @@ from app.liga import comparativa as cp
 from app.liga import rutas_publicas as rp
 
 
-def _periodo(retorno, puntos=3, base="2026-08-31", fin="2026-09-30", temporada=1):
+def _periodo(retorno, base="2026-08-31", fin="2026-09-30", temporada=1):
     return {
         "dia_base": date.fromisoformat(base), "dia_fin": date.fromisoformat(fin),
         "rentabilidad": Decimal(str(retorno)), "sp500": Decimal("1"),
-        "puntos": puntos, "temporada_id": temporada, "jornada_id": 1, "numero": 1,
+        "temporada_id": temporada, "jornada_id": 1, "numero": 1,
     }
 
 
@@ -34,12 +34,12 @@ class Resultado:
         return self.total
 
 
-def _equipo(eid, puntos=3, dif="1"):
+def _equipo(eid, dif="1"):
     datos = dict(
         eid=eid, nombre=eid, casa_clave=None, alias="ana",
         forma="circulo", dibujo="liso", color1="#000000", color2="#ffffff",
-        iniciales=None, creada=datetime(2026, 1, 1), puntos=puntos, jornadas=1,
-        ganadas=1, empatadas=0, perdidas=0, dif_sp=Decimal(dif),
+        iniciales=None, creada=datetime(2026, 1, 1), jornadas=1,
+        dif_sp=Decimal(dif),
     )
     return SimpleNamespace(**datos, _mapping=datos)
 
@@ -53,10 +53,10 @@ def _preparar(monkeypatch, formada=True, sp=Decimal("1")):
     vivo = {
         "dia": date(2026, 10, 9), "sp": sp,
         "por_inscripcion": {
-            10: {"rentabilidad": Decimal("-5"), "puntos": 0},
-            20: {"rentabilidad": Decimal("20"), "puntos": 3},
-            30: {"rentabilidad": None, "puntos": None},
-            40: {"rentabilidad": Decimal("3"), "puntos": 1},
+            10: {"rentabilidad": Decimal("-5")},
+            20: {"rentabilidad": Decimal("20")},
+            30: {"rentabilidad": None},
+            40: {"rentabilidad": Decimal("3")},
         },
     }
 
@@ -114,14 +114,13 @@ def test_periodo_provisional_compone_y_un_hueco_reinicia():
     assert resumen["periodos"] == 1 and resumen["incompleta"]
 
 
-def test_suma_puntos_categorias_y_solo_marca_las_filas_con_valor_vivo(monkeypatch):
+def test_cuenta_jornadas_y_solo_marca_las_filas_con_valor_vivo(monkeypatch):
     db, jornada, vivo, _ = _preparar(monkeypatch)
     filas = cp.clasificacion_viva(db, 1, vivo, jornada)
     assert set(filas) == {"a", "b", "d"}
-    assert (filas["a"].puntos, filas["a"].jornadas,
-            filas["a"].ganadas, filas["a"].perdidas) == (3, 2, 1, 1)
-    assert (filas["b"].puntos, filas["b"].ganadas) == (6, 2)
-    assert (filas["d"].puntos, filas["d"].empatadas, filas["d"].jornadas) == (1, 1, 1)
+    assert filas["a"].jornadas == 2
+    assert filas["b"].jornadas == 2
+    assert filas["d"].jornadas == 1
     assert all(f.provisional for f in filas.values())
     respuesta = _clasificacion(db)
     assert respuesta.total == 4 and respuesta.jornada_provisional == 2
@@ -152,7 +151,7 @@ def test_diferencia_usa_toda_la_temporada_aunque_haya_huecos(monkeypatch):
     assert fila.acumulado["rentabilidad"] == Decimal("-5.0000")
     assert fila.acumulado["incompleta"]
     assert fila.dif_sp == Decimal("2.4900")
-    assert fila.puntos == 3 and fila.jornadas == 2
+    assert fila.jornadas == 2
 
 
 def test_interruptor_apagado_conserva_la_respuesta_cerrada(monkeypatch):
@@ -165,7 +164,7 @@ def test_interruptor_apagado_conserva_la_respuesta_cerrada(monkeypatch):
     assert all(not f.provisional for f in respuesta.filas)
     esperado = ["a", "c", "b"]
     assert [f.equipo.nombre for f in respuesta.filas] == esperado
-    assert all(f.puntos == 3 and f.jornadas == 1 for f in respuesta.filas)
+    assert all(f.jornadas == 1 for f in respuesta.filas)
 
 
 @pytest.mark.parametrize("caso", ["sin_jornada", "sin_vivo", "sin_sp"])
@@ -234,12 +233,12 @@ def test_periodos_cerrados_conserva_filtros_orden_y_metadatos():
     assert len(llamadas) == 1
 
 
-def test_acumulado_contiguo_y_puntos_tienen_sus_ambitos(monkeypatch):
+def test_acumulado_contiguo_y_jornadas_tienen_sus_ambitos(monkeypatch):
     db, jornada, vivo, cerrados = _preparar(monkeypatch)
     cerrados["a"].insert(0, _periodo(
         10, base="2026-07-31", fin="2026-08-31", temporada=2))
     fila = cp.clasificacion_viva(db, 1, vivo, jornada)["a"]
     assert fila.acumulado["rentabilidad"] == Decimal("14.9500")
     assert fila.acumulado["periodos"] == 3
-    assert fila.puntos == 3 and fila.jornadas == 2
+    assert fila.jornadas == 2
     assert fila.dif_sp == Decimal("2.4900")

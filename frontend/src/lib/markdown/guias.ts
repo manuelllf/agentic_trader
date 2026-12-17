@@ -103,32 +103,14 @@ function cuerpoGuia({
   }
 
   if (clave === "g4") {
-    const bloques: string[] = [...seccion(t.t("learn_g4_rent_t"), t.t("learn_g4_rent_d"))];
-    if (ciclo) {
-      const banda = new Intl.NumberFormat(idioma).format(Number(ciclo.puntos.banda));
-      bloques.push(
-        `## ${t.t("learn_g4_puntos_t")}`,
-        "",
-        t.t("learn_g4_puntos_intro"),
-        "",
-        t.markup("learn_g4_puntos_d", {
-          banda,
-          gana: ciclo.puntos.gana,
-          empata: ciclo.puntos.empata,
-          pierde: ciclo.puntos.pierde,
-          ...NEGRITA_MD,
-        }),
-        "",
-      );
-    }
-    bloques.push(
+    return [
+      ...seccion(t.t("learn_g4_rent_t"), t.t("learn_g4_rent_d")),
       ...seccion(t.t("learn_g4_jornadas_t"), t.t("learn_g4_jornadas_d")),
       t.t("learn_g4_provisional"),
       "",
       `- [${t.t("learn_ir_clasificacion").replace(/\s*›$/, "")}](${urlHtml("/liga", idioma)})`,
       "",
-    );
-    return bloques;
+    ];
   }
 
   const secciones = SECCIONES_GUIA[clave];

@@ -70,15 +70,6 @@
 .lg .pg .cu-celda.ventana { display: block; padding: 10px 16px; background: var(--accent-bg); color: var(--accent); font-size: 15px; line-height: 20px; }
 
 /* Puntos de la jornada (guía 4): tres tramos con su color de resultado; la banda de empate en el centro. */
-.lg .pg-puntos { display: grid; grid-template-columns: 1fr .8fr 1fr; gap: 3px; margin-top: 12px; }
-.lg .pg-puntos span { display: grid; place-items: center; height: 36px; border-radius: 8px; color: #fff; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.lg .pg-puntos .p0 { background: var(--pill-bad); }
-.lg .pg-puntos .p1 { background: var(--surface2); color: var(--ink); }
-.lg .pg-puntos .p3 { background: var(--pill-good); }
-.lg .pg-puntos-eje { display: grid; grid-template-columns: 1fr .8fr 1fr; gap: 3px; margin-top: 6px; font-size: 13px; line-height: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.lg .pg-puntos-eje span:nth-child(2) { display: flex; justify-content: space-between; }
-.lg .pg-puntos-eje span:last-child { text-align: right; }
-.lg .pg-puntos-eje i { font-style: normal; }
 
 /* Premio: el dato de cuentas como en la Ficha (cifra de 34) y una barra de progreso con los dos umbrales. */
 .lg .pg-cifra { padding: 16px; }

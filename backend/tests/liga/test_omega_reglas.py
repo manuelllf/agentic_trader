@@ -94,11 +94,11 @@ def test_cierre_incluye_omega_sin_empresas(monkeypatch):
     monkeypatch.setattr(omega, "sincronizar", lambda *args: {})
     monkeypatch.setattr(cerrar, "calcular", lambda *args: {
         "sp_rentabilidad": Decimal(0), "filas": [{"inscripcion_id": 7,
-        "estado": "sin_empresas", "rentabilidad": Decimal("2.0000"), "puntos": 3}]})
+        "estado": "sin_empresas", "rentabilidad": Decimal("2.0000")}]})
     monkeypatch.setattr(cerrar, "auditar", lambda *args: None)
     cerrar._escribir(db, 1, None, False)
     resultados = [p for sql, p in db.escrituras if "insert into liga.resultados" in sql]
-    assert resultados == [{"i": 7, "r": Decimal("2.0000"), "p": 3}]
+    assert resultados == [{"i": 7, "r": Decimal("2.0000")}]
 
 
 def test_ficha_cartera_abierta_y_serie_de_huecos(monkeypatch):

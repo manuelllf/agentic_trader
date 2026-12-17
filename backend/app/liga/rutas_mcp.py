@@ -45,7 +45,6 @@ class ResumenJornadaMcp(BaseModel):
     rentabilidad: Decimal
     sp500: Decimal
     diferencia: Decimal
-    puntos: int
 
 
 class EstrategiaMcpOut(BaseModel):
@@ -90,10 +89,6 @@ class JornadaEnCursoMcp(BaseModel):
 
 class MetricasAcumuladasMcp(BaseModel):
     jornadas: int
-    puntos: int
-    ganadas: int
-    empatadas: int
-    perdidas: int
     acumulado: RentabilidadAcumulada | None = None
 
 
@@ -118,18 +113,13 @@ class ResultadoJornadaMcp(BaseModel):
     rentabilidad: Decimal
     sp500: Decimal
     diferencia: Decimal
-    puntos: int
 
 
 class PosicionEstrategiaMcp(BaseModel):
     estrategia_id: str
     nombre: str
     posicion: int
-    puntos: int
     jornadas: int
-    ganadas: int
-    empatadas: int
-    perdidas: int
     rentabilidad_acumulada: Decimal | None = None
     dif_sp: Decimal
     provisional: bool = False
@@ -168,7 +158,6 @@ def _resumen_jornada(periodo: dict) -> ResumenJornadaMcp:
         rentabilidad=periodo["rentabilidad"],
         sp500=periodo["sp500"],
         diferencia=periodo["rentabilidad"] - periodo["sp500"],
-        puntos=periodo["puntos"],
     )
 
 
@@ -176,10 +165,6 @@ def _metricas_de(periodos: list[dict]) -> MetricasAcumuladasMcp:
     acum = comparativa.acumular_periodos(periodos)
     return MetricasAcumuladasMcp(
         jornadas=len(periodos),
-        puntos=sum(p["puntos"] for p in periodos),
-        ganadas=sum(1 for p in periodos if p["puntos"] == 3),
-        empatadas=sum(1 for p in periodos if p["puntos"] == 1),
-        perdidas=sum(1 for p in periodos if p["puntos"] == 0),
         acumulado=RentabilidadAcumulada.model_validate(acum) if acum else None,
     )
 
@@ -379,7 +364,6 @@ def resultados_propios(
             rentabilidad=p["rentabilidad"],
             sp500=p["sp500"],
             diferencia=p["rentabilidad"] - p["sp500"],
-            puntos=p["puntos"],
         )
         for eid, p in todos[:limite]
     ]
@@ -403,11 +387,11 @@ def posicion_propia(
 
     oficiales = db.execute(text("""
         select e.id::text as eid, e.nombre, e.creada,
-               c.puntos, c.jornadas, c.ganadas, c.empatadas, c.perdidas, c.dif_sp
+               c.jornadas, c.dif_sp
         from liga.v_clasificacion c
         join liga.estrategias e on e.id = c.estrategia_id
         where c.temporada_id = :t
-        order by c.puntos desc, c.dif_sp desc, e.creada, e.id
+        order by c.dif_sp desc, e.creada, e.id
     """), {"t": temporada.id}).all()
 
     vivas: dict = {}
@@ -442,7 +426,7 @@ def posicion_propia(
         if eid not in filas:
             continue
         fila = filas[eid]
-        for campo in ("puntos", "jornadas", "ganadas", "empatadas", "perdidas", "dif_sp"):
+        for campo in ("jornadas", "dif_sp"):
             setattr(fila, campo, getattr(v, campo))
         acumulados.pop(eid, None)
         if v.acumulado is not None:
@@ -456,11 +440,7 @@ def posicion_propia(
             estrategia_id=f.eid,
             nombre=f.nombre,
             posicion=indice + 1,
-            puntos=f.puntos,
             jornadas=f.jornadas,
-            ganadas=f.ganadas,
-            empatadas=f.empatadas,
-            perdidas=f.perdidas,
             rentabilidad_acumulada=(
                 acumulados[f.eid]["rentabilidad"] if f.eid in acumulados else None
             ),

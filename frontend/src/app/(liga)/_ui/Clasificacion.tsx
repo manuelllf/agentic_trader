@@ -23,7 +23,6 @@ export function Clasificacion({ children, jornada_provisional, temporada }: Clas
         <span />
         <span>{t("strategies_strategy")}</span>
         <span>{t("league_orden_rentabilidad")}</span>
-        <span>{t("common_ranking_puntos_balance")}</span>
         <span />
       </div>
       {children}

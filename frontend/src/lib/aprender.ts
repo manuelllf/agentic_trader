@@ -22,7 +22,6 @@ export type CicloAprender = {
   corte: string;
   cierre_cambios: string;
   apertura: string;
-  puntos: { banda: string; gana: number; empata: number; pierde: number };
   premio: PremioPublico;
 };
 

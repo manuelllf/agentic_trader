@@ -1,5 +1,5 @@
 """Cerrar la jornada (formada → cerrada), plan §8: rentabilidad de cada inscripción y del S&P del
-día base al último día de bolsa, puntos con `motor.puntos`, y el registro oficial en
+día base al último día de bolsa, y el registro oficial en
 `liga.resultados` (solo añadir) y `jornadas.sp_rentabilidad`. Aunque luego se corrija un precio,
 lo cerrado no cambia.
 
@@ -126,9 +126,9 @@ def _escribir(db: Session, jornada_id: int, actor: str | None, aceptar_sin_cierr
             "o retirados), ciérrala aceptando su último cierre conocido.")
     for f in calculo["filas"]:
         db.execute(text("""
-            insert into liga.resultados (inscripcion_id, rentabilidad, puntos)
-            values (:i, :r, :p) on conflict (inscripcion_id) do nothing
-        """), {"i": f["inscripcion_id"], "r": f["rentabilidad"], "p": f["puntos"]})
+            insert into liga.resultados (inscripcion_id, rentabilidad)
+            values (:i, :r) on conflict (inscripcion_id) do nothing
+        """), {"i": f["inscripcion_id"], "r": f["rentabilidad"]})
     db.execute(text("update liga.inscripciones set estado = 'cerrada' where jornada_id = :j"),
                {"j": j.id})
     j.sp_rentabilidad = calculo["sp_rentabilidad"]

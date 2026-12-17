@@ -18,23 +18,23 @@ def _fila(nombre: str) -> rp.FilaJornada:
                           iniciales=None)
     return rp.FilaJornada(
         equipo=rp.EquipoOut(id=nombre, nombre=nombre, escudo=escudo, casa=None, autor=None),
-        rentabilidad=None, dif_sp=None, puntos=None)
+        rentabilidad=None, dif_sp=None)
 
 
-def _calculo(rentabilidad, dif=Decimal("0"), puntos=1) -> dict:
-    return {"rentabilidad": rentabilidad, "dif": dif, "puntos": puntos}
+def _calculo(rentabilidad, dif=Decimal("0")) -> dict:
+    return {"rentabilidad": rentabilidad, "dif": dif}
 
 
 def test_las_filas_vivas_van_de_mejor_a_peor_y_sin_calculo_al_final() -> None:
     vivo = {"por_inscripcion": {
-        1: _calculo(Decimal("1.0"), Decimal("0.2"), 1),
-        2: _calculo(Decimal("3.0"), Decimal("2.2"), 3),
+        1: _calculo(Decimal("1.0"), Decimal("0.2")),
+        2: _calculo(Decimal("3.0"), Decimal("2.2")),
         3: {"rentabilidad": None, "error": "sin cierre"},
     }}
     filas = rp._filas_vivas([_fila("a"), _fila("b"), _fila("c")], vivo, [1, 2, 3])
     assert [f.equipo.nombre for f in filas] == ["b", "a", "c"]
-    assert (filas[0].puntos, filas[0].dif_sp) == (3, Decimal("2.2"))
-    assert filas[2].rentabilidad is None and filas[2].puntos is None
+    assert filas[0].dif_sp == Decimal("2.2")
+    assert filas[2].rentabilidad is None and filas[2].dif_sp is None
 
 
 def _preparar(monkeypatch, llamadas: list) -> None:
@@ -47,7 +47,7 @@ def _preparar(monkeypatch, llamadas: list) -> None:
         return {"dia": dia, "sp_rentabilidad": Decimal("1.5"),
                 "por_ticker": {},
                 "filas": [{"inscripcion_id": 7, "rentabilidad": Decimal("2.0"),
-                           "dif": Decimal("0.5"), "puntos": 1}]}
+                           "dif": Decimal("0.5")}]}
 
     diario.olvidar_vivo()
     monkeypatch.setattr(diario, "_lanzar_cotizaciones", lambda *_a: None)
@@ -65,7 +65,7 @@ def test_la_tabla_viva_se_calcula_una_vez_por_ventana_de_tiempo(monkeypatch) -> 
     b = diario.vivo(1, reloj=lambda: ahora[0] + diario._VIVO_TTL - 1)
     assert a is b and len(llamadas) == 1
     assert a["dia"] == date(2026, 10, 9) and a["sp"] == Decimal("1.5")
-    assert a["por_inscripcion"][7]["puntos"] == 1
+    assert a["por_inscripcion"][7]["dif"] == Decimal("0.5")
     lanzamientos = []
     monkeypatch.setattr(diario, "_lanzar_cotizaciones", lambda *a: lanzamientos.append(a))
     assert diario.vivo(1, reloj=lambda: ahora[0] + diario._VIVO_TTL + 1) is a

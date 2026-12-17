@@ -6,7 +6,7 @@ import { Pildora, type Tono } from "@/compartido/ui/Pildora";
 type PropsCabecera = {
   izquierda: string;
   derecha: string;
-  /** Tocar el dato de la derecha cambia lo que mide la columna (rentabilidad, puntos…). */
+  /** Tocar el dato de la derecha cambia lo que mide la columna (rentabilidad o diferencia frente al S&P). */
   alPulsarDerecha?: () => void;
 };
 

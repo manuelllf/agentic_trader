@@ -12,7 +12,6 @@ const ANDROID = Platform.OS === "android";
 const ETIQUETA_MODO: Record<Modo, string> = {
   vs: "league_modo_vs",
   rent: "league_orden_rentabilidad",
-  pts: "league_modo_puntos",
 };
 
 /** Hoja «Qué se muestra» (maqueta HOJ.ordenar): radios para elegir la métrica de la columna. */

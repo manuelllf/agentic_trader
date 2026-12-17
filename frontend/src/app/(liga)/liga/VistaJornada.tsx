@@ -24,7 +24,7 @@ export function VistaJornada({
       </p>
     );
   }
-  // Solo el nombre: la tuya ya va enmarcada, las de la casa llevan su escudo y los puntos están en la píldora.
+  // Solo el nombre: la tuya ya va enmarcada y las de la casa llevan su escudo.
   const entradas: EntradaRanking[] = conDatos.map((f, i) => ({
     clave: f.equipo.id ?? `p${i}`,
     puesto: i + 1,
@@ -35,7 +35,6 @@ export function VistaJornada({
     serie: f.serie,
     vs: f.dif_sp == null ? null : Number(f.dif_sp),
     rentabilidad: Number(f.rentabilidad),
-    puntos: f.puntos,
     tuya: !f.equipo.casa && !!miAlias && f.equipo.autor === miAlias,
     onAbrir: () => onAbrir(f.equipo.id),
   }));
@@ -49,7 +48,7 @@ export function VistaJornada({
       <ListaRanking
         cabecera={sp == null ? t("league_este_mes") : t("app_liga_semana_sp", { sp: signo(Number(sp), 1, locale) })}
         modos={["rent", "vs"]}
-        etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad"), pts: t("league_modo_puntos") }}
+        etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad") }}
         entradas={entradas} />
       {pie && <p className="lv-pie">{pie}</p>}
     </>

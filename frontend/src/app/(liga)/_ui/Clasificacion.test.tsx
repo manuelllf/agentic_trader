@@ -17,7 +17,7 @@ it("conserva filas y huecos y oculta la cabecera en m?vil", () => {
   expect(salida).toContain('ranking-cabecera" hidden="" aria-hidden="true"');
   expect(salida).toContain('class="gap">105');
   expect(salida).toContain("league_orden_rentabilidad");
-  expect(salida).toContain("common_ranking_puntos_balance");
+  expect(salida).not.toContain("common_ranking_puntos_balance");
 });
 
 it("muestra la nota de la jornada provisional sin etiquetar cada fila", () => {
@@ -25,7 +25,7 @@ it("muestra la nota de la jornada provisional sin etiquetar cada fila", () => {
     <Clasificacion jornada_provisional={7} temporada={{ n_jornadas: 52 }}>
       <FilaEquipo puesto={1} nombre="Equipo"
         escudo={{ forma: "circulo", dibujo: "liso", color1: "#123456", color2: null, iniciales: null }}
-        etiqueta="Alias" vsIndice={0} puntos={3} acumulado={null} />
+        etiqueta="Alias" vsIndice={0} acumulado={null} />
     </Clasificacion>,
   );
   expect(salida).not.toContain(">Provisional</span>");

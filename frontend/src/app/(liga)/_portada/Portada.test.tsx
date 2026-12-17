@@ -102,9 +102,9 @@ const DEMO: PortadaDemo = {
     dia_fin: "2026-11-20",
     sp: -8.6,
     casa: [
-      { casa: "alpha", rentabilidad: -10.2, dif_sp: -1.6, puntos: 0 },
-      { casa: "lambda", rentabilidad: -18.5, dif_sp: -9.9, puntos: 0 },
-      { casa: "omega", rentabilidad: -49.2, dif_sp: -40.6, puntos: 0 },
+      { casa: "alpha", rentabilidad: -10.2, dif_sp: -1.6 },
+      { casa: "lambda", rentabilidad: -18.5, dif_sp: -9.9 },
+      { casa: "omega", rentabilidad: -49.2, dif_sp: -40.6 },
     ],
   },
 };

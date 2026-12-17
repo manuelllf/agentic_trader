@@ -188,10 +188,8 @@ export default function Muestrario() {
             puesto={1}
             nombre={t("strategies_showcase_wide_moat")}
             escudo={ESCUDO_A}
-            resultados={["G", "G", "E"]}
             etiqueta={t("strategies_showcase_published")}
             vsIndice={4.8}
-            puntos={7}
             acumulado={{rentabilidad: 9.8, sp500: 5, diferencia_pp: 4.8, desde: "2026-04-01", hasta: "2026-06-30", periodos: 3, incompleta: false}}
             movimiento={0}
           />
@@ -199,10 +197,8 @@ export default function Muestrario() {
             puesto={2}
             nombre="Alpha"
             escudo={escudoCasa("alpha")}
-            resultados={["G", "E", "G"]}
             etiqueta={t("strategies_showcase_home_team_label")}
             vsIndice={3.1}
-            puntos={7}
             tipo="casa"
             acumulado={{rentabilidad: 8.1, sp500: 5, diferencia_pp: 3.1, desde: "2026-04-01", hasta: "2026-06-30", periodos: 3, incompleta: false}}
             movimiento={2}
@@ -212,10 +208,8 @@ export default function Muestrario() {
             puesto={3}
             nombre={t("strategies_showcase_turtle")}
             escudo={ESCUDO_C}
-            resultados={["P", "E", "G"]}
             etiqueta={t("strategies_showcase_private")}
             vsIndice={-0.6}
-            puntos={4}
             acumulado={{rentabilidad: -1.6, sp500: -1, diferencia_pp: -.6, desde: "2026-04-01", hasta: "2026-06-30", periodos: 3, incompleta: false}}
             movimiento={-1}
           />
@@ -224,10 +218,8 @@ export default function Muestrario() {
             puesto={12}
             nombre={t("strategies_showcase_your_strategy")}
             escudo={ESCUDO_D}
-            resultados={["E", "P", "G"]}
             etiqueta={t("strategies_showcase_your_team_label")}
             vsIndice={1.1}
-            puntos={5}
             tipo="mia"
             acumulado={null}
             movimiento={null}
@@ -258,10 +250,8 @@ export default function Muestrario() {
                 puesto={1}
                 nombre={t("strategies_showcase_wide_moat")}
                 escudo={ESCUDO_A}
-                resultados={["G", "G", "E"]}
                 etiqueta={t("strategies_showcase_published")}
                 vsIndice={4.8}
-                puntos={7}
               />
             </Clasificacion>
           )}

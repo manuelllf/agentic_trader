@@ -16,12 +16,12 @@ vi.mock("next-intl", async () => {
 });
 
 const escudo = { forma: "circulo" as const, dibujo: "liso" as const, color1: "#0B6E68", color2: null, iniciales: null };
-const fila = (clave: string, nombre: string, vs: number, rentabilidad: number, puntos: number): FilaRanking => ({
-  clave, puesto: 1, nombre, sub: "Comunidad", escudo, serie: [0, 1, rentabilidad], vs, rentabilidad, puntos,
+const fila = (clave: string, nombre: string, vs: number, rentabilidad: number): FilaRanking => ({
+  clave, puesto: 1, nombre, sub: "Comunidad", escudo, serie: [0, 1, rentabilidad], vs, rentabilidad,
   onAbrir: () => {},
 });
 const modos = {
-  vs: "vs S&P", rent: "Rentabilidad", pts: "Puntos",
+  vs: "vs S&P", rent: "Rentabilidad",
 };
 
 let root: Root;
@@ -39,7 +39,7 @@ afterEach(() => {
   container.remove();
 });
 
-const pintar = (entradas: Parameters<typeof ListaRanking>[0]["entradas"], modosVisibles: ("vs" | "rent" | "pts")[]) => {
+const pintar = (entradas: Parameters<typeof ListaRanking>[0]["entradas"], modosVisibles: ("vs" | "rent")[]) => {
   act(() => {
     root.render(<ListaRanking cabecera="Temporada" modos={modosVisibles} etiquetas={modos} entradas={entradas} />);
   });
@@ -49,7 +49,7 @@ const cabecera = () => container.querySelector(".lv-lista-cab b")?.textContent;
 
 describe("ListaRanking", () => {
   it("la píldora cambia el dato de toda la lista a la vez y la cabecera dice cuál es", () => {
-    pintar([fila("a", "Alpha", 2.1, 6.2, 14), fila("b", "Lambda", -0.6, 2.9, 11)], ["vs", "rent"]);
+    pintar([fila("a", "Alpha", 2.1, 6.2), fila("b", "Lambda", -0.6, 2.9)], ["vs", "rent"]);
     expect(pildoras().map((b) => b.textContent)).toEqual(["+2,1", "−0,6"]);
     expect(cabecera()).toBe("vs S&P");
 
@@ -59,15 +59,6 @@ describe("ListaRanking", () => {
     expect(rentabilidades[0]).toMatch(/^\+6,2\s%$/);
     expect(rentabilidades[1]).toMatch(/^\+2,9\s%$/);
     expect(cabecera()).toBe("Rentabilidad");
-  });
-
-  it("con puntos, la tercera vuelta enseña los puntos y vuelve a la diferencia", () => {
-    pintar([fila("a", "Alpha", 2.1, 6.2, 14)], ["vs", "rent", "pts"]);
-    act(() => pildoras()[0].click());
-    act(() => pildoras()[0].click());
-    expect(pildoras()[0].textContent).toBe("14 pts");
-    expect(pildoras()[0].className).not.toContain("bien");
-    expect(cabecera()).toBe("Puntos");
 
     act(() => pildoras()[0].click());
     expect(pildoras()[0].textContent).toBe("+2,1");
@@ -75,15 +66,15 @@ describe("ListaRanking", () => {
 
   it("el color sigue el resultado: verde si gana, rojo si pierde, neutro dentro de la banda", () => {
     pintar([
-      fila("g", "Gana", 0.3, 1, 0),
-      fila("e", "Empata", 0.2, 1, 0),
-      fila("p", "Pierde", -0.3, 1, 0),
+      fila("g", "Gana", 0.3, 1),
+      fila("e", "Empata", 0.2, 1),
+      fila("p", "Pierde", -0.3, 1),
     ], ["vs"]);
     expect(pildoras().map((b) => b.className)).toEqual(["lv-pildora bien", "lv-pildora", "lv-pildora mal"]);
   });
 
   it("los huecos entre filas se pintan como texto y no como botones", () => {
-    pintar([fila("a", "Alpha", 2.1, 6.2, 14), { hueco: "y 103 más" }], ["vs", "rent"]);
+    pintar([fila("a", "Alpha", 2.1, 6.2), { hueco: "y 103 más" }], ["vs", "rent"]);
     expect(container.querySelector("li.lv-hueco")?.textContent).toBe("y 103 más");
     expect(pildoras()).toHaveLength(1);
   });

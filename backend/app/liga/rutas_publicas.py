@@ -1,6 +1,6 @@
 """API pública de la liga (`/liga/publico`): portada, clasificación y jornadas. Todo va como anon
 en Postgres, así que lo que no es público (borradores, ocultos, carteras) no sale ni por error.
-Las carteras de la casa no se publican nunca (D4): aquí solo hay resultados y puntos."""
+Las carteras de la casa no se publican nunca (D4): aquí solo hay resultados."""
 
 from __future__ import annotations
 
@@ -87,11 +87,7 @@ class JornadaOut(BaseModel):
 class FilaClasificacion(BaseModel):
     posicion: int
     equipo: EquipoOut
-    puntos: int
     jornadas: int
-    ganadas: int
-    empatadas: int
-    perdidas: int
     dif_sp: Decimal
     acumulado: RentabilidadAcumulada | None = None
     movimiento: int | None = None
@@ -114,7 +110,6 @@ class FilaJornada(BaseModel):
     equipo: EquipoOut
     rentabilidad: Decimal | None   # solo con la jornada cerrada
     dif_sp: Decimal | None
-    puntos: int | None
     serie: list[Decimal] = []      # rentabilidad en cada sesión de la jornada en juego, desde 0
 
 
@@ -190,8 +185,8 @@ def _fila(posicion: int, f, con_id: bool, acumulado: dict | None = None,
           provisional: bool = False,
           serie: list[Decimal] | None = None) -> FilaClasificacion:  # noqa: ANN001
     return FilaClasificacion(
-        posicion=posicion, equipo=_equipo(f, con_id), puntos=f.puntos, jornadas=f.jornadas,
-        ganadas=f.ganadas, empatadas=f.empatadas, perdidas=f.perdidas, dif_sp=f.dif_sp,
+        posicion=posicion, equipo=_equipo(f, con_id), jornadas=f.jornadas,
+        dif_sp=f.dif_sp,
         acumulado=RentabilidadAcumulada.model_validate(acumulado) if acumulado else None,
         movimiento=movimiento, provisional=provisional, serie=serie or [])
 
@@ -227,7 +222,7 @@ def _con_sp_vivo(j: JornadaOut) -> JornadaOut:
 
 
 def _filas_vivas(filas: list[FilaJornada], vivo: dict, ids: list) -> list[FilaJornada]:
-    """Las filas de una jornada en juego con la rentabilidad y los puntos provisionales, de
+    """Las filas de una jornada en juego con la rentabilidad provisional, de
     mejor a peor. Una inscripción sin cálculo (precio que falta) queda al final, sin cifras."""
     por = vivo["por_inscripcion"]
     salida = []
@@ -237,7 +232,7 @@ def _filas_vivas(filas: list[FilaJornada], vivo: dict, ids: list) -> list[FilaJo
             salida.append(fila)
             continue
         salida.append(fila.model_copy(update={
-            "rentabilidad": f["rentabilidad"], "dif_sp": f["dif"], "puntos": f["puntos"],
+            "rentabilidad": f["rentabilidad"], "dif_sp": f["dif"],
             "serie": f.get("serie", [])}))
     salida.sort(key=lambda f: (f.rentabilidad is None, -(f.rentabilidad or 0)))
     return salida
@@ -246,7 +241,7 @@ def _filas_vivas(filas: list[FilaJornada], vivo: dict, ids: list) -> list[FilaJo
 def _detalle(db: Session, j: JornadaOut, con_id: bool) -> JornadaDetalle:
     en_juego = j.estado == "formada"
     filas = db.execute(text(f"""
-        select i.id as iid, {_EQUIPO}, r.rentabilidad, r.puntos
+        select i.id as iid, {_EQUIPO}, r.rentabilidad
         from liga.inscripciones i
         join liga.jornadas j on j.id = i.jornada_id
         {_JOIN_EQUIPO.format(col="i.estrategia_id")}
@@ -264,7 +259,7 @@ def _detalle(db: Session, j: JornadaOut, con_id: bool) -> JornadaDetalle:
           and (e.historial_desde is null or j.dia_base >= e.historial_desde)
     """), {"j": j.id}).scalar_one()
     sp = j.sp_rentabilidad
-    salida = [FilaJornada(equipo=_equipo(f, con_id), rentabilidad=f.rentabilidad, puntos=f.puntos,
+    salida = [FilaJornada(equipo=_equipo(f, con_id), rentabilidad=f.rentabilidad,
                           dif_sp=(f.rentabilidad - sp) if f.rentabilidad is not None
                           and sp is not None else None)
               for f in filas]
@@ -288,8 +283,7 @@ def _general_viva(db: Session, t: TemporadaOut, jornada, vivo: dict,
                   con_id: bool) -> Clasificacion:
     vivas = clasificacion_viva(db, t.id, vivo, jornada)
     oficiales = db.execute(text(f"""
-        select {_EQUIPO}, e.creada, c.puntos, c.jornadas, c.ganadas,
-               c.empatadas, c.perdidas, c.dif_sp
+        select {_EQUIPO}, e.creada, c.jornadas, c.dif_sp
         from liga.v_clasificacion c
         {_JOIN_EQUIPO.format(col="c.estrategia_id")}
         where c.temporada_id = :t
@@ -310,7 +304,7 @@ def _general_viva(db: Session, t: TemporadaOut, jornada, vivo: dict,
         if eid not in filas:
             continue
         f = filas[eid]
-        for campo in ("puntos", "jornadas", "ganadas", "empatadas", "perdidas", "dif_sp"):
+        for campo in ("jornadas", "dif_sp"):
             setattr(f, campo, getattr(v, campo))
         acumulados.pop(eid, None)
         series.pop(eid, None)
@@ -363,7 +357,7 @@ def clasificacion(temporada: int | None = None, desde: int = Query(0, ge=0),
         where c.temporada_id = :t
     """
     total = db.execute(text(f"select count(*) {base}"), {"t": t.id}).scalar_one()
-    columnas = f"{_EQUIPO}, c.puntos, c.jornadas, c.ganadas, c.empatadas, c.perdidas, c.dif_sp"
+    columnas = f"{_EQUIPO}, c.jornadas, c.dif_sp"
     todas = db.execute(text(f"select {columnas} {base} order by c.dif_sp desc, e.creada, e.id"),
                        {"t": t.id}).all()
     acumulados = retornos_acumulados(db, [f.eid for f in todas])

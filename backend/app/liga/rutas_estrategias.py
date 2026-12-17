@@ -247,7 +247,6 @@ class JornadaFichaOut(BaseModel):
     numero: int
     jornada_total: int
     rentabilidad: Decimal | None
-    puntos: int | None
     sp500: Decimal | None = None
 
 
@@ -736,7 +735,7 @@ def ficha(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
     if f is None:
         raise HTTPException(404, "No existe esa estrategia.")
     jornadas = db.execute(text("""
-        select j.numero, r.rentabilidad, r.puntos, t.n_jornadas as jornada_total,
+        select j.numero, r.rentabilidad, t.n_jornadas as jornada_total,
                j.sp_rentabilidad as sp500
         from liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id
         join liga.temporadas t on t.id = j.temporada_id
@@ -818,7 +817,7 @@ def ficha(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
         casa=f.casa_clave, autor=f.alias, estado=f.estado, visibilidad=f.visibilidad,
         es_dueno=(f.dueno == ident.uid),
         jornadas=[JornadaFichaOut(numero=j.numero, jornada_total=j.jornada_total,
-                                  rentabilidad=j.rentabilidad, puntos=j.puntos,
+                                  rentabilidad=j.rentabilidad,
                                   sp500=j.sp500)
                  for j in jornadas],
         receta=receta_out,

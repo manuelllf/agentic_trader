@@ -9,7 +9,7 @@ import { escudoCasa } from "../_ui/Escudo";
 import { ListaRanking, type EntradaRanking, type FilaRanking } from "./ListaRanking";
 
 // La clasificación de la temporada (maqueta v12): las mismas filas que la semana, con el S&P de la
-// temporada en la cabecera, los puestos movidos y los huecos hasta la tuya. Los puntos van en la píldora.
+// temporada en la cabecera, los puestos movidos y los huecos hasta la tuya.
 export function ListaClasificacion({ clasificacion, miAlias, onAbrir }: {
   clasificacion: Clasificacion;
   miAlias: string | null;
@@ -36,7 +36,6 @@ export function ListaClasificacion({ clasificacion, miAlias, onAbrir }: {
       serie: f.serie,
       vs: f.acumulado ? Number(f.acumulado.diferencia_pp) : null,
       rentabilidad: f.acumulado ? Number(f.acumulado.rentabilidad) : null,
-      puntos: f.puntos,
       tuya: !f.equipo.casa && !!miAlias && f.equipo.autor === miAlias,
       onAbrir: () => onAbrir(id),
       alAcercar: id ? () => precargarFicha(id) : undefined,
@@ -60,7 +59,7 @@ export function ListaClasificacion({ clasificacion, miAlias, onAbrir }: {
         {t("liga_clasificacion_provisional_nota", { numero: clasificacion.jornada_provisional, total: clasificacion.temporada.n_jornadas })}
       </p>}
       <ListaRanking cabecera={cabecera} modos={["rent", "vs"]}
-        etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad"), pts: t("league_modo_puntos") }}
+        etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad") }}
         entradas={entradas} />
       <p className="lv-pie">{t("league_pie_orden")}</p>
     </>

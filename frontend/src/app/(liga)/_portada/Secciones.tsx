@@ -166,9 +166,9 @@ const SEMANA_EJEMPLO: SemanaDemo = {
   dia_fin: "2026-12-11",
   sp: 1.2,
   casa: [
-    { casa: "alpha", rentabilidad: 1.8, dif_sp: 0.6, puntos: 3 },
-    { casa: "omega", rentabilidad: 0.3, dif_sp: -0.9, puntos: 0 },
-    { casa: "lambda", rentabilidad: -0.2, dif_sp: -1.4, puntos: 0 },
+    { casa: "alpha", rentabilidad: 1.8, dif_sp: 0.6 },
+    { casa: "omega", rentabilidad: 0.3, dif_sp: -0.9 },
+    { casa: "lambda", rentabilidad: -0.2, dif_sp: -1.4 },
   ],
 };
 

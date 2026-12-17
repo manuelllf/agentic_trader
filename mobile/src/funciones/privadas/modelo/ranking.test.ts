@@ -29,7 +29,6 @@ function miembro(over: Partial<Miembro> & { alias: string }): Miembro {
     serie_semana: [],
     serie_temporada: [],
     por_jornada: [],
-    puntos: null,
     movimiento: null,
     dif_sp: null,
     acumulado: null,
@@ -56,9 +55,9 @@ describe("ordenSemana", () => {
 describe("ordenJornada", () => {
   it("en jornada cerrada ordena por por_jornada y deja fuera a quien no estuvo", () => {
     const lista = [
-      miembro({ alias: "ana", por_jornada: [{ numero: 5, rentabilidad: "2.1", diferencia: "0.5", puntos: 3 }] }),
-      miembro({ alias: "nacho", por_jornada: [{ numero: 5, rentabilidad: "3.6", diferencia: "2.0", puntos: 5 }] }),
-      miembro({ alias: "lucia", por_jornada: [{ numero: 6, rentabilidad: "4.0", diferencia: "2.4", puntos: 5 }] }),
+      miembro({ alias: "ana", por_jornada: [{ numero: 5, rentabilidad: "2.1", diferencia: "0.5" }] }),
+      miembro({ alias: "nacho", por_jornada: [{ numero: 5, rentabilidad: "3.6", diferencia: "2.0" }] }),
+      miembro({ alias: "lucia", por_jornada: [{ numero: 6, rentabilidad: "4.0", diferencia: "2.4" }] }),
     ];
     expect(ordenJornada(lista, 5, false).map((m) => m.alias)).toEqual(["nacho", "ana"]);
   });
@@ -96,8 +95,8 @@ describe("sinResultado y sinResultadoJornada", () => {
   it("en jornada cerrada marca no_estaba para quien tiene estrategia sin resultado y sin_estrategia al final", () => {
     const lista = [
       miembro({ alias: "pablo", estrategia: null }),
-      miembro({ alias: "ana", por_jornada: [{ numero: 5, rentabilidad: "1.5", diferencia: "0.2", puntos: 2 }] }),
-      miembro({ alias: "lucia", por_jornada: [{ numero: 6, rentabilidad: "0.9", diferencia: "0.1", puntos: 1 }] }),
+      miembro({ alias: "ana", por_jornada: [{ numero: 5, rentabilidad: "1.5", diferencia: "0.2" }] }),
+      miembro({ alias: "lucia", por_jornada: [{ numero: 6, rentabilidad: "0.9", diferencia: "0.1" }] }),
     ];
     const pend = sinResultadoJornada(lista, "semana", 5, false);
     expect(pend.map((p) => [p.miembro.alias, p.motivo])).toEqual([
@@ -120,7 +119,7 @@ describe("sinResultado y sinResultadoJornada", () => {
 
   it("quien ya compitió y no está en la jornada en curso no espera su primer cierre", () => {
     const leo = miembro({ alias: "leo", rentabilidad_mes: null,
-      por_jornada: [{ numero: 5, rentabilidad: "1.0", diferencia: "0.5", puntos: 1 }] });
+      por_jornada: [{ numero: 5, rentabilidad: "1.0", diferencia: "0.5" }] });
     expect(sinResultadoJornada([leo], "semana", 6, true).map((p) => p.motivo)).toEqual(["no_estaba"]);
   });
 });
@@ -143,27 +142,23 @@ describe("valorDe y valorEnJornada", () => {
       alias: "ana",
       diferencia_mes: "0.5",
       rentabilidad_mes: "2.1",
-      puntos: 7,
       dif_sp: "-1",
       acumulado: { rentabilidad: "4", diferencia_pp: "3" },
-      por_jornada: [{ numero: 5, rentabilidad: "-0.7", diferencia: "-1.3", puntos: 0 }],
+      por_jornada: [{ numero: 5, rentabilidad: "-0.7", diferencia: "-1.3" }],
     });
     expect(valorDe(m, "semana", "vs").numero).toBe(0.5);
     expect(valorDe(m, "semana", "rent").porcentaje).toBe("2.1");
     expect(valorDe(m, "tabla", "vs").numero).toBe(3);
     expect(valorDe(m, "tabla", "rent").porcentaje).toBe("4");
-    expect(valorDe(m, "tabla", "pts").puntos).toBe(7);
 
     expect(valorEnJornada(m, "semana", "rent", 5, false)).toEqual({
       numero: null,
       porcentaje: "-0.7",
-      puntos: null,
       signoValor: -0.7,
     });
     expect(valorEnJornada(m, "semana", "vs", 5, false)).toEqual({
       numero: -1.3,
       porcentaje: null,
-      puntos: null,
       signoValor: -1.3,
     });
   });
@@ -190,8 +185,8 @@ describe("resumenPuesto", () => {
 
   it("calcula la ventaja del líder sobre el segundo", () => {
     const lista = [
-      miembro({ alias: "manuel", es_yo: true, por_jornada: [{ numero: 5, rentabilidad: "3.5", diferencia: "1.0", puntos: 5 }] }),
-      miembro({ alias: "nacho", por_jornada: [{ numero: 5, rentabilidad: "2.0", diferencia: "-0.5", puntos: 3 }] }),
+      miembro({ alias: "manuel", es_yo: true, por_jornada: [{ numero: 5, rentabilidad: "3.5", diferencia: "1.0" }] }),
+      miembro({ alias: "nacho", por_jornada: [{ numero: 5, rentabilidad: "2.0", diferencia: "-0.5" }] }),
     ];
     const filas = ordenJornada(lista, 5, false);
     const res = resumenPuesto(filas, lista, "semana", 5, false);
@@ -206,7 +201,7 @@ describe("resumenPuesto", () => {
 
   it("en temporada calcula el margen por rentabilidad acumulada y devuelve no participa si no estás en la jornada", () => {
     const lista = [
-      miembro({ alias: "nacho", acumulado: { rentabilidad: "5.2", diferencia_pp: "1.0" }, por_jornada: [{ numero: 4, rentabilidad: "1.0", diferencia: "0.0", puntos: 2 }] }),
+      miembro({ alias: "nacho", acumulado: { rentabilidad: "5.2", diferencia_pp: "1.0" }, por_jornada: [{ numero: 4, rentabilidad: "1.0", diferencia: "0.0" }] }),
       miembro({ alias: "manuel", es_yo: true, acumulado: { rentabilidad: "3.8", diferencia_pp: "-0.4" }, por_jornada: [] }),
     ];
     const tabla = ordenTabla(lista);

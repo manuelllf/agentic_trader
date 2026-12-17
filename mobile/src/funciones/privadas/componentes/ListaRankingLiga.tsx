@@ -16,7 +16,6 @@ const TONO: Record<"up" | "dn" | "fl", Tono> = { up: "bien", dn: "mal", fl: "neu
 const ETIQUETA_MODO: Record<Modo, string> = {
   vs: "league_modo_vs",
   rent: "league_orden_rentabilidad",
-  pts: "league_modo_puntos",
 };
 
 type Props = {
@@ -65,12 +64,10 @@ export function ListaRankingLiga({
         const visible = puedeVerse(m);
         const val = valorEnJornada(m, panel, modoActivo, jornadaActiva, esActual);
         const clase = val.signoValor === null ? "fl" : claseSigno(val.signoValor);
-        const tono: Tono = modoActivo === "pts" ? "neutro" : TONO[clase];
-        const texto = modoActivo === "pts"
-          ? String(val.puntos ?? 0)
-          : modoActivo === "rent"
-            ? (val.porcentaje == null ? "-" : porcentaje(Number(val.porcentaje), 1, locale))
-            : (val.numero === null ? "-" : signo(val.numero, 1, locale));
+        const tono: Tono = TONO[clase];
+        const texto = modoActivo === "rent"
+          ? (val.porcentaje == null ? "-" : porcentaje(Number(val.porcentaje), 1, locale))
+          : (val.numero === null ? "-" : signo(val.numero, 1, locale));
         const sub = m.es_yo
           ? t("app_liga_privadas_tu")
           : visible

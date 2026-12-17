@@ -64,7 +64,6 @@
   "strategies_no_visible_portfolio": "No portfolio is visible for this strategy yet.",
   "strategies_house_portfolio_delay_note": "The house portfolio is published when the round ends.",
   "strategies_no_round_results": "It doesn't have any round results yet.",
-  "strategies_points": "{count} pts",
   "strategies_user_strategy_disclaimer": "A user's strategy, on paper. Not a recommendation.",
   "strategies_copy_adjust": "Copy and customize",
   "strategies_report": "Report",
@@ -274,7 +273,6 @@
   "ficha_tarjeta_de": "{a} of {b}",
   "ficha_tarjeta_reglas": "Active rules",
   "ficha_tarjeta_filtros": "{count, plural, one {# filter} other {# filters}}",
-  "ficha_tarjeta_puntos": "Points",
-  "ficha_tarjeta_pts": "{count} pts",
-  "ficha_tarjeta_empresas": "{count, plural, one {# company} other {# companies}}"
+  "ficha_tarjeta_empresas": "{count, plural, one {# company} other {# companies}}",
+  "ficha_tarjeta_jornadas": "Rounds"
 }

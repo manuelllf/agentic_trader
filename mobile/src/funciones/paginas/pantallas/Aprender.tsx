@@ -203,35 +203,8 @@ function CuerpoGuia({ clave, ciclo, mercado, idioma }: {
   return (
     <View style={styles.cuerpo}>
       {seccion("learn_g4_rent_t", "learn_g4_rent_d")}
-      {ciclo ? (
-        <View style={styles.bloque}>
-          <Subtitulo>{t("learn_g4_puntos_t")}</Subtitulo>
-          <Parrafo>{t("learn_g4_puntos_intro")}</Parrafo>
-          <View style={styles.chips}>
-            <Chip texto={String(ciclo.puntos.pierde)} tono="mal" />
-            <Chip texto={String(ciclo.puntos.empata)} tono="neutro" />
-            <Chip texto={String(ciclo.puntos.gana)} tono="bien" />
-          </View>
-          <View style={styles.extremos}>
-            <Text style={[styles.mini, { color: color.muted }]}>{t("learn_g4_peor")}</Text>
-            <Text style={[styles.mini, { color: color.muted }]}>{t("learn_g4_mejor")}</Text>
-          </View>
-          <Rico texto={t("learn_g4_puntos_d", { banda: ciclo.puntos.banda, gana: ciclo.puntos.gana, empata: ciclo.puntos.empata, pierde: ciclo.puntos.pierde })} />
-        </View>
-      ) : null}
       {seccion("learn_g4_jornadas_t", "learn_g4_jornadas_d")}
       <Text style={[styles.mini, { color: color.muted }]}>{t("learn_g4_provisional")}</Text>
-    </View>
-  );
-}
-
-function Chip({ texto, tono }: { texto: string; tono: "bien" | "mal" | "neutro" }) {
-  const { color } = useTema();
-  const fondo = tono === "bien" ? color.goodBg : tono === "mal" ? color.badBg : color.surface2;
-  const tinta = tono === "bien" ? color.good : tono === "mal" ? color.bad : color.ink;
-  return (
-    <View style={[styles.chip, { backgroundColor: fondo }]}>
-      <Text style={[styles.chipTexto, { color: tinta }]}>{texto}</Text>
     </View>
   );
 }
@@ -276,10 +249,6 @@ const styles = StyleSheet.create({
   cta: { marginTop: 12 },
   cuerpo: { gap: 12 },
   bloque: { gap: 6 },
-  chips: { flexDirection: "row", gap: 8 },
-  chip: { minWidth: 52, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 12, alignItems: "center" },
-  chipTexto: { fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  extremos: { flexDirection: "row", justifyContent: "space-between", maxWidth: 200 },
   simulador: { borderRadius: 16, padding: 16, gap: 8 },
   cifra: { fontSize: 26, fontWeight: "700", fontVariant: ["tabular-nums"] },
   cifraPeq: { fontSize: 22, fontWeight: "700", fontVariant: ["tabular-nums"] },

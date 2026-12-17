@@ -1178,17 +1178,6 @@
             ],
             "title": "Dif Sp"
           },
-          "puntos": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Puntos"
-          },
           "rentabilidad": {
             "anyOf": [
               {
@@ -1205,8 +1194,7 @@
         "required": [
           "casa",
           "rentabilidad",
-          "dif_sp",
-          "puntos"
+          "dif_sp"
         ],
         "title": "CasaSemana",
         "type": "object"
@@ -1370,9 +1358,6 @@
           },
           "premio": {
             "$ref": "#/components/schemas/PremioOut"
-          },
-          "puntos": {
-            "$ref": "#/components/schemas/PuntosOut"
           }
         },
         "required": [
@@ -1382,7 +1367,6 @@
           "corte",
           "cierre_cambios",
           "apertura",
-          "puntos",
           "premio"
         ],
         "title": "CicloOut",
@@ -3540,16 +3524,8 @@
             "title": "Dif Sp",
             "type": "string"
           },
-          "empatadas": {
-            "title": "Empatadas",
-            "type": "integer"
-          },
           "equipo": {
             "$ref": "#/components/schemas/EquipoOut"
-          },
-          "ganadas": {
-            "title": "Ganadas",
-            "type": "integer"
           },
           "jornadas": {
             "title": "Jornadas",
@@ -3566,10 +3542,6 @@
             ],
             "title": "Movimiento"
           },
-          "perdidas": {
-            "title": "Perdidas",
-            "type": "integer"
-          },
           "posicion": {
             "title": "Posicion",
             "type": "integer"
@@ -3578,10 +3550,6 @@
             "default": false,
             "title": "Provisional",
             "type": "boolean"
-          },
-          "puntos": {
-            "title": "Puntos",
-            "type": "integer"
           },
           "serie": {
             "default": [],
@@ -3596,11 +3564,7 @@
         "required": [
           "posicion",
           "equipo",
-          "puntos",
           "jornadas",
-          "ganadas",
-          "empatadas",
-          "perdidas",
           "dif_sp"
         ],
         "title": "FilaClasificacion",
@@ -3681,17 +3645,6 @@
           "equipo": {
             "$ref": "#/components/schemas/EquipoOut"
           },
-          "puntos": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Puntos"
-          },
           "rentabilidad": {
             "anyOf": [
               {
@@ -3717,8 +3670,7 @@
         "required": [
           "equipo",
           "rentabilidad",
-          "dif_sp",
-          "puntos"
+          "dif_sp"
         ],
         "title": "FilaJornada",
         "type": "object"
@@ -4289,17 +4241,6 @@
             "title": "Numero",
             "type": "integer"
           },
-          "puntos": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Puntos"
-          },
           "rentabilidad": {
             "anyOf": [
               {
@@ -4328,8 +4269,7 @@
         "required": [
           "numero",
           "jornada_total",
-          "rentabilidad",
-          "puntos"
+          "rentabilidad"
         ],
         "title": "JornadaFichaOut",
         "type": "object"
@@ -5138,33 +5078,13 @@
               }
             ]
           },
-          "empatadas": {
-            "title": "Empatadas",
-            "type": "integer"
-          },
-          "ganadas": {
-            "title": "Ganadas",
-            "type": "integer"
-          },
           "jornadas": {
             "title": "Jornadas",
-            "type": "integer"
-          },
-          "perdidas": {
-            "title": "Perdidas",
-            "type": "integer"
-          },
-          "puntos": {
-            "title": "Puntos",
             "type": "integer"
           }
         },
         "required": [
-          "jornadas",
-          "puntos",
-          "ganadas",
-          "empatadas",
-          "perdidas"
+          "jornadas"
         ],
         "title": "MetricasAcumuladasMcp",
         "type": "object"
@@ -5265,17 +5185,6 @@
             "title": "Provisional",
             "type": "boolean"
           },
-          "puntos": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Puntos"
-          },
           "rentabilidad_mes": {
             "anyOf": [
               {
@@ -5316,7 +5225,6 @@
           "alias",
           "es_yo",
           "unido",
-          "puntos",
           "jornadas",
           "dif_sp"
         ],
@@ -5747,17 +5655,9 @@
             "title": "Dif Sp",
             "type": "string"
           },
-          "empatadas": {
-            "title": "Empatadas",
-            "type": "integer"
-          },
           "estrategia_id": {
             "title": "Estrategia Id",
             "type": "string"
-          },
-          "ganadas": {
-            "title": "Ganadas",
-            "type": "integer"
           },
           "jornadas": {
             "title": "Jornadas",
@@ -5767,10 +5667,6 @@
             "title": "Nombre",
             "type": "string"
           },
-          "perdidas": {
-            "title": "Perdidas",
-            "type": "integer"
-          },
           "posicion": {
             "title": "Posicion",
             "type": "integer"
@@ -5779,10 +5675,6 @@
             "default": false,
             "title": "Provisional",
             "type": "boolean"
-          },
-          "puntos": {
-            "title": "Puntos",
-            "type": "integer"
           },
           "rentabilidad_acumulada": {
             "anyOf": [
@@ -5801,11 +5693,7 @@
           "estrategia_id",
           "nombre",
           "posicion",
-          "puntos",
           "jornadas",
-          "ganadas",
-          "empatadas",
-          "perdidas",
           "dif_sp"
         ],
         "title": "PosicionEstrategiaMcp",
@@ -6542,35 +6430,6 @@
         "title": "PruebaOut",
         "type": "object"
       },
-      "PuntosOut": {
-        "properties": {
-          "banda": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Banda",
-            "type": "string"
-          },
-          "empata": {
-            "title": "Empata",
-            "type": "integer"
-          },
-          "gana": {
-            "title": "Gana",
-            "type": "integer"
-          },
-          "pierde": {
-            "title": "Pierde",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "banda",
-          "gana",
-          "empata",
-          "pierde"
-        ],
-        "title": "PuntosOut",
-        "type": "object"
-      },
       "QuitadaOut": {
         "properties": {
           "corto": {
@@ -7193,10 +7052,6 @@
             "title": "Jornada",
             "type": "integer"
           },
-          "puntos": {
-            "title": "Puntos",
-            "type": "integer"
-          },
           "rentabilidad": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Rentabilidad",
@@ -7216,8 +7071,7 @@
           "dia_fin",
           "rentabilidad",
           "sp500",
-          "diferencia",
-          "puntos"
+          "diferencia"
         ],
         "title": "ResultadoJornadaMcp",
         "type": "object"
@@ -7240,10 +7094,6 @@
             "title": "Numero",
             "type": "integer"
           },
-          "puntos": {
-            "title": "Puntos",
-            "type": "integer"
-          },
           "rentabilidad": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Rentabilidad",
@@ -7253,8 +7103,7 @@
         "required": [
           "numero",
           "rentabilidad",
-          "diferencia",
-          "puntos"
+          "diferencia"
         ],
         "title": "ResultadoJornadaOut",
         "type": "object"
@@ -7366,10 +7215,6 @@
             "title": "Numero",
             "type": "integer"
           },
-          "puntos": {
-            "title": "Puntos",
-            "type": "integer"
-          },
           "rentabilidad": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Rentabilidad",
@@ -7387,8 +7232,7 @@
           "dia_fin",
           "rentabilidad",
           "sp500",
-          "diferencia",
-          "puntos"
+          "diferencia"
         ],
         "title": "ResumenJornadaMcp",
         "type": "object"
@@ -7868,10 +7712,6 @@
             ],
             "title": "Puesto"
           },
-          "puntos": {
-            "title": "Puntos",
-            "type": "integer"
-          },
           "rentabilidad": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Rentabilidad",
@@ -7895,7 +7735,6 @@
           "dia_fin",
           "rentabilidad",
           "sp500",
-          "puntos",
           "puesto",
           "de",
           "movimiento"
