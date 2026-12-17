@@ -16,6 +16,9 @@ describe("menú público", () => {
     expect(hrefPublico("/en/blog", "en")).toBe("/en/blog");
     expect(hrefPublico("/en/blog", "es")).toBe("/blog");
     expect(hrefPublico("/calculadoras/fire", "en")).toBe("/en/calculadoras/fire");
+    expect(hrefPublico("/criptico/12", "en")).toBe("/en/criptico/12");
+    expect(hrefPublico("/privadas", "en")).toBe("/privadas");
+    expect(hrefPublico("/crear", "en")).toBe("/crear");
   });
 
   it("marca la sección de la página, con o sin idioma, y ninguna en las demás", () => {
@@ -58,6 +61,11 @@ describe("pie público", () => {
 
   it("lleva lo legal aparte", () => {
     expect(ENLACES_LEGALES.map((e) => e.ruta)).toEqual(["/legal/terminos", "/legal/privacidad", "/legal/cookies", "/legal/aviso"]);
+  });
+
+  it("enlaza las ligas privadas en el grupo Vennett", () => {
+    const grupo = GRUPOS_PIE.find((g) => g.clave === "publico_pie_grupo_vennett");
+    expect(grupo?.enlaces.map((e) => [e.ruta, e.etiqueta])).toContainEqual(["/privadas", "publico_pie_privadas"]);
   });
 
   it("incluye el servidor MCP en el grupo Vennett solo cuando está activo", () => {

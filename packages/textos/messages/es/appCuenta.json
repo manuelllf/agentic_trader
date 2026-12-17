@@ -77,7 +77,7 @@
   "app_cuenta_asistentes_claude_p2": "Pega la dirección y pulsa «Continue».",
   "app_cuenta_asistentes_claude_p3": "Elige «Your own OAuth client», pega el identificador de cliente y pulsa «Add».",
   "app_cuenta_asistentes_claude_p4": "Entra en Vennett y revisa los permisos.",
-  "app_cuenta_asistentes_claude_nota": "El plan gratuito admite un solo conector propio.",
+  "app_cuenta_asistentes_claude_nota": "En el plan gratuito de Claude solo cabe un conector propio.",
   "app_cuenta_asistentes_openai_disp": "Planes Business, Enterprise y Edu",
   "app_cuenta_asistentes_openai_p1": "Pulsa «+» y «Add custom MCP server».",
   "app_cuenta_asistentes_openai_p2": "Pega la dirección y elige «OAuth».",

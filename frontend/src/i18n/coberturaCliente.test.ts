@@ -243,7 +243,7 @@ const CLAVES_DINAMICAS_AUDITADAS: Record<string, { domains?: readonly Domain[]; 
   },
   "app/(liga)/_ui/PiePublico.tsx::e.etiqueta": {
     keys: [
-      "publico_nav_inicio", "publico_nav_estrategias", "publico_nav_clasificacion",
+      "publico_nav_inicio", "publico_nav_estrategias", "publico_nav_clasificacion", "publico_pie_privadas",
       "publico_pie_primer_mes", "publico_pie_que_es", "publico_pie_como_funciona",
       "publico_nav_boletin", "publico_nav_criptico", "publico_pie_archivo",
       "publico_calc_interes", "publico_calc_ahorro", "publico_calc_fire",

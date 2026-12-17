@@ -181,6 +181,25 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
   </Context.Provider>;
 }
 
+// Catálogos completos por idioma: varios ámbitos en la misma navegación comparten la descarga.
+const catalogosCompletos = new Map<Locale, Promise<AbstractIntlMessages>>();
+
+function descargarCatalogo(locale: Locale): Promise<AbstractIntlMessages> {
+  const enCurso = catalogosCompletos.get(locale);
+  if (enCurso) return enCurso;
+  const descarga = fetch(`/api/i18n/catalog/${locale}`, { cache: "force-cache" })
+    .then(async (response) => {
+      if (!response.ok) throw new Error("Language catalog unavailable");
+      return response.json() as Promise<AbstractIntlMessages>;
+    })
+    .catch((error: unknown) => {
+      catalogosCompletos.delete(locale);
+      throw error;
+    });
+  catalogosCompletos.set(locale, descarga);
+  return descarga;
+}
+
 export function AmbitoMensajesCliente({
   locale: localeServidor,
   messages: mensajesExtra,
@@ -192,12 +211,26 @@ export function AmbitoMensajesCliente({
 }) {
   const { locale } = useLanguage();
   const mensajesPadre = useMessages();
-  // Si el usuario cambió de idioma en cliente antes de que llegue router.refresh(),
-  // LanguageProvider ya expone el catálogo completo del idioma nuevo en mensajesPadre.
-  const mensajes = useMemo(
-    () => (locale === localeServidor ? { ...mensajesPadre, ...mensajesExtra } : mensajesPadre),
-    [locale, localeServidor, mensajesPadre, mensajesExtra],
-  );
+  const [descargado, setDescargado] = useState<{ locale: Locale; mensajes: AbstractIntlMessages } | null>(null);
+  // Si el idioma visible venía ya puesto por el servidor, el padre puede traer solo el shell:
+  // el ámbito llega en otro idioma y sin su catálogo completo se verían las claves crudas.
+  const faltanClaves = locale !== localeServidor
+    && Object.keys(mensajesExtra).some((clave) => !(clave in mensajesPadre));
+  useEffect(() => {
+    if (!faltanClaves) return;
+    let vivo = true;
+    descargarCatalogo(locale)
+      .then((mensajes) => { if (vivo) setDescargado({ locale, mensajes }); })
+      .catch(() => { if (vivo) setDescargado(null); });
+    return () => { vivo = false; };
+  }, [faltanClaves, locale]);
+  const mensajes = useMemo(() => {
+    if (locale === localeServidor) return { ...mensajesPadre, ...mensajesExtra };
+    if (descargado?.locale === locale) return { ...mensajesPadre, ...descargado.mensajes };
+    // Mientras llega el catálogo, el ámbito del servidor hace de relleno: nunca una clave cruda.
+    if (faltanClaves) return { ...mensajesExtra, ...mensajesPadre };
+    return mensajesPadre;
+  }, [locale, localeServidor, mensajesPadre, mensajesExtra, descargado, faltanClaves]);
   return (
     <NextIntlClientProvider locale={locale} messages={mensajes} timeZone="America/New_York">
       {children}

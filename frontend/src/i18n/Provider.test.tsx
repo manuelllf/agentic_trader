@@ -236,4 +236,29 @@ describe("AmbitoMensajesCliente y recarga de catálogo completo", () => {
     await vi.waitFor(() => expect(contenedor?.textContent).toBe("Idioma|Extra ES"));
     expect(fetchMock).toHaveBeenCalledWith("/api/i18n/catalog/es", { cache: "force-cache" });
   });
+
+  it("con el idioma ya puesto por el servidor y un ámbito en otro idioma, descarga el catálogo de ese idioma y no muestra claves crudas", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith("/en")) {
+        return new Response(JSON.stringify({ common_idioma: "Language", extra_clave: "Extra EN" }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ common_idioma: "Idioma", extra_clave: "Extra ES" }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", "/entrar");
+    contenedor = document.createElement("div");
+    document.body.append(contenedor);
+    raiz = createRoot(contenedor);
+    await act(async () => {
+      raiz?.render(
+        <LanguageProvider locale="en" messages={{ common_idioma: "Language" }}>
+          <AmbitoMensajesCliente locale="es" messages={{ extra_clave: "Extra ES" }}>
+            <Lector />
+          </AmbitoMensajesCliente>
+        </LanguageProvider>,
+      );
+    });
+    await vi.waitFor(() => expect(contenedor?.textContent).toBe("Language|Extra EN"));
+    expect(fetchMock).toHaveBeenCalledWith("/api/i18n/catalog/en", { cache: "force-cache" });
+  });
 });

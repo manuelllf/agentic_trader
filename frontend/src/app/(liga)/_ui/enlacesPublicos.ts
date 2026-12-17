@@ -1,6 +1,6 @@
 // Menú y pie de la web pública: una sola fuente para la cabecera y el pie de todas las páginas públicas.
 import type { Locale } from "@/i18n/locale";
-import { quitarIdioma } from "@/i18n/rutas";
+import { esRutaTraducible, quitarIdioma } from "@/i18n/rutas";
 import { ORDEN_ESTILOS } from "@/lib/liga/portada";
 import { GUIAS } from "../aprender/guias";
 import { ESTRATEGIAS_CASA } from "../estrategias/casas";
@@ -24,10 +24,12 @@ export const MENU_PUBLICO = [
 
 export type SeccionPublica = (typeof MENU_PUBLICO)[number]["id"];
 
-/** La ruta en el idioma pedido. Todo lo del menú y del pie tiene versión `/en`, también el Boletín y el Críptico. */
+/** La ruta en el idioma pedido. Solo lleva `/en` quien tiene versión inglesa: las páginas de la app no, y darían 404. */
 export function hrefPublico(ruta: string, idioma: Locale): string {
   const base = quitarIdioma(ruta);
   if (idioma === "es") return base;
+  const tieneVersionEn = esRutaTraducible(base) || /^\/(blog|criptico)(\/|$)/.test(base);
+  if (!tieneVersionEn) return base;
   return base === "/" ? "/en" : `/en${base}`;
 }
 
@@ -56,6 +58,7 @@ export function gruposPie(conActivos = true, conMcp = asistentesMcpHabilitado())
       enlace("/", "publico_nav_inicio"),
       enlace("/estrategias", "publico_nav_estrategias"),
       enlace("/liga", "publico_nav_clasificacion"),
+      enlace("/privadas", "publico_pie_privadas"),
       ...(conMcp ? [enlace("/mcp", "publico_pie_servidor_mcp")] : []),
     ] },
     { clave: "publico_pie_grupo_casa", enlaces: ESTRATEGIAS_CASA.map((e) =>
