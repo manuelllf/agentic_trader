@@ -97,4 +97,17 @@ export const sesiones: Sesiones = {
   refrescar: async () => {
     await supabase.auth.refreshSession();
   },
+  asistentesConectados: async () => {
+    const { data, error } = await supabase.auth.oauth.listGrants();
+    if (error || !Array.isArray(data)) throw error ?? new Error("asistentes_sin_lista");
+    return data.map((grant) => ({
+      clientId: grant.client.id,
+      nombre: grant.client.name?.trim() ? grant.client.name : null,
+      conectadoEn: grant.granted_at,
+    }));
+  },
+  desconectarAsistente: async (clientId) => {
+    const { error } = await supabase.auth.oauth.revokeGrant({ clientId });
+    if (error) throw error;
+  },
 };

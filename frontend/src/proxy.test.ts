@@ -118,7 +118,8 @@ describe("proxy: idioma en las páginas públicas", () => {
     for (const [ruta, destino] of [["/en", "/"], ["/en/liga", "/liga"], ["/en/legal/terminos", "/legal/terminos"],
       ["/en/aprender/que-es-vennett", "/aprender/que-es-vennett"], ["/en/entrar", "/entrar"],
       ["/en/quienes-somos", "/quienes-somos"], ["/en/politica-editorial", "/politica-editorial"],
-      ["/en/calculadoras", "/calculadoras"], ["/en/calculadoras/interes-compuesto", "/calculadoras/interes-compuesto"]]) {
+      ["/en/calculadoras", "/calculadoras"], ["/en/calculadoras/interes-compuesto", "/calculadoras/interes-compuesto"],
+      ["/en/assistants", "/asistentes"]]) {
       const r = pedir(ruta);
       expect(r.headers.get("x-middleware-rewrite")).toBe(`https://vennett.app${destino}`);
       expect(r.headers.get("x-middleware-request-x-vennett-idioma")).toBe("en");
@@ -133,7 +134,7 @@ describe("proxy: idioma en las páginas públicas", () => {
   });
 
   it("en inglés lo que no es una página pública con versión no se reescribe: blog y críptico tienen sus ficheros", () => {
-    for (const ruta of ["/en/blog", "/en/blog/un-articulo", "/en/criptico", "/en/criptico/3", "/en/criptico/archivo", "/en/cuenta", "/en/admin"]) {
+    for (const ruta of ["/en/blog", "/en/blog/un-articulo", "/en/criptico", "/en/criptico/3", "/en/criptico/archivo", "/en/cuenta", "/en/admin", "/en/asistentes"]) {
       const r = pedir(ruta);
       expect(r.headers.get("x-middleware-rewrite")).toBeNull();
       expect(r.headers.get("x-middleware-request-x-vennett-idioma")).toBe("en");

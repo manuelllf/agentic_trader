@@ -52,6 +52,17 @@ export interface Sesiones {
   enlaceAcceso(correo: string): Promise<void>;
   /** Cambia el código de un enlace que abrió la app por una sesión. */
   canjearCodigo(codigo: string): Promise<void>;
+  /** Asistentes de IA con acceso concedido a la cuenta. Lanza si la lista no llega. */
+  asistentesConectados(): Promise<AsistenteConectado[]>;
+  /** Quita el acceso a un asistente. Lanza si Supabase no confirma la revocación. */
+  desconectarAsistente(clientId: string): Promise<void>;
+}
+
+/** Un asistente de IA conectado a la cuenta (su nombre puede faltar si el cliente no lo trae). */
+export interface AsistenteConectado {
+  clientId: string;
+  nombre: string | null;
+  conectadoEn: string;
 }
 
 export type NivelSesion = "aal1" | "aal2";

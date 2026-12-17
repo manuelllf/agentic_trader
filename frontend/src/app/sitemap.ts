@@ -7,6 +7,7 @@ import { ESTRATEGIAS_CASA } from "@/app/(liga)/estrategias/casas";
 import { ESTILOS, slugDeEstilo } from "@/app/(liga)/estrategias/estilos";
 import { listarPublicados as listarCripticos } from "@/lib/criptico/publico";
 import { activosDisponibles } from "@/lib/liga/activos";
+import { asistentesMcpHabilitado } from "@/app/(liga)/cuenta/asistentes/habilitado";
 
 // Se genera por petición: la compilación no tiene API. La caché de las llamadas dura cinco minutos.
 export const dynamic = "force-dynamic";
@@ -25,7 +26,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...ESTILOS.map(e => `/estrategias/${slugDeEstilo(e.clave)}`),
     ...rutasCalculadoras,
     "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga",
-    "/quienes-somos", "/politica-editorial"]
+    "/quienes-somos", "/politica-editorial",
+    ...(asistentesMcpHabilitado() ? ["/asistentes"] : [])]
     .flatMap(ruta => {
       // Cada página se lista en sus dos idiomas, y las dos entradas se anuncian entre sí.
       const urls = urlsDeIdiomas(URL_PUBLICA, ruta);

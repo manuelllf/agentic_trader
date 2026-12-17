@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { OAuthGrant } from "@supabase/supabase-js";
 import { useLocale, useTranslations } from "next-intl";
 import { PLANES_VISIBLES } from "@/lib/liga/planes";
 import { correoOculto } from "@/lib/liga/cuenta";
+import { useSupabase } from "@/lib/liga/supabase";
 import { useLanguage } from "@/i18n/Provider";
 import type { Locale } from "@/i18n/locale";
 import { useSesion } from "../_sesion/SesionContext";
@@ -23,6 +25,15 @@ import {
 } from "./marco";
 import { usePushDispositivo } from "./usePushDispositivo";
 import { asistentesMcpHabilitado } from "./asistentes/habilitado";
+import {
+  EVENTO_CAMBIO_ASISTENTES,
+  IconoVennett,
+  MarcaProveedor,
+  ORDEN_PROVEEDORES,
+  PROVEEDORES,
+  proveedorPorNombre,
+  type ProveedorId,
+} from "./asistentes/proveedores";
 
 /** Una sola fila de Avisos: resumen de push (este dispositivo) y correo; el detalle, dentro. */
 function CeldaAvisos({ correo }: { correo: boolean }) {
@@ -42,6 +53,85 @@ function CeldaAvisos({ correo }: { correo: boolean }) {
                 : "account_avisos_resumen_ninguno",
         );
   return <CeldaNav a="avisos" icono="avisos" texto={t("account_avisos")} valor={valor} />;
+}
+
+function unirNombres(nombres: string[], locale: string): string {
+  if (nombres.length <= 1) return nombres[0] ?? "";
+  if (typeof Intl !== "undefined" && "ListFormat" in Intl) {
+    return new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(nombres);
+  }
+  return nombres.join(", ");
+}
+
+/** Bloque destacado de asistentes de IA bajo el perfil (solo con el flag activo). */
+function BloqueAsistentes() {
+  const t = useTranslations();
+  const locale = useLocale();
+  const nav = useNavCuenta();
+  const sb = useSupabase();
+  const [grants, setGrants] = useState<OAuthGrant[]>([]);
+
+  useEffect(() => {
+    if (!sb) return;
+    let vivo = true;
+    const cargar = async () => {
+      try {
+        const res = await sb.auth.oauth.listGrants();
+        if (vivo && !res.error && Array.isArray(res.data)) setGrants(res.data);
+      } catch {
+        // Silencioso en el resumen de cuenta; el detalle gestiona el error.
+      }
+    };
+    void cargar();
+    const alCambiar = () => {
+      void cargar();
+    };
+    window.addEventListener(EVENTO_CAMBIO_ASISTENTES, alCambiar);
+    return () => {
+      vivo = false;
+      window.removeEventListener(EVENTO_CAMBIO_ASISTENTES, alCambiar);
+    };
+  }, [sb]);
+
+  const n = grants.length;
+  const conectados = new Set<ProveedorId>();
+  const nombres: string[] = [];
+  for (const grant of grants) {
+    const prov = proveedorPorNombre(grant.client?.name);
+    if (prov) conectados.add(prov);
+    const limpio = grant.client?.name?.trim();
+    nombres.push(limpio || (prov ? PROVEEDORES[prov].nombre : t("app_cuenta_asistentes_sin_nombre")));
+  }
+
+  const titulo =
+    n === 0
+      ? t("app_cuenta_asistentes_hero_titulo")
+      : n === 1
+        ? t("app_cuenta_asistentes_hero_uno")
+        : t("app_cuenta_asistentes_hero_varios", { count: String(n) });
+  const sub = n === 0 ? t("app_cuenta_asistentes_hero_sub") : unirNombres(nombres, locale);
+  const cta = n === 0 ? t("app_cuenta_asistentes_hero_conectar") : t("app_cuenta_asistentes_hero_gestionar");
+
+  return (
+    <button
+      type="button"
+      className="cu-asist-hero"
+      aria-current={nav.actual === "asistentes" ? "page" : undefined}
+      onClick={() => nav.ir("asistentes")}
+    >
+      <span className="cu-asist-hero-fila">
+        <IconoVennett />
+        <span className="cu-asist-pila">
+          {ORDEN_PROVEEDORES.map((id) => (
+            <MarcaProveedor key={id} proveedor={id} apagada={n > 0 && !conectados.has(id)} />
+          ))}
+        </span>
+      </span>
+      <b>{titulo}</b>
+      <span className="s">{sub}</span>
+      <span className="cta">{`${cta} ›`}</span>
+    </button>
+  );
 }
 
 /** Fila Idioma: navega y abre una hoja de acciones, igual que en la app. */
@@ -121,6 +211,8 @@ export function PanelCuenta() {
         </ul>
         <Pie>{t("app_cuenta_pie_yo")}</Pie>
 
+        {asistentesMcpHabilitado() && <BloqueAsistentes />}
+
         {yo.admin && (
           <Grupo iconos>
             <CeldaEnlace
@@ -145,9 +237,6 @@ export function PanelCuenta() {
             valor={yo.aal2 ? t("account_activada") : ""}
           />
           <CeldaNav a="clave" icono="clave" texto={t("account_clave")} />
-          {asistentesMcpHabilitado() && (
-            <CeldaNav a="asistentes" icono="asistentes" texto={t("app_cuenta_asistentes_titulo")} />
-          )}
         </Grupo>
 
         <Grupo iconos>

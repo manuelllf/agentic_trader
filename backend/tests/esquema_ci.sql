@@ -1,4 +1,4 @@
--- migraciones-liga: 081
+-- migraciones-liga: 082
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -1519,7 +1519,7 @@ CREATE FUNCTION liga.version_terminos() RETURNS text
     LANGUAGE sql IMMUTABLE
     SET search_path TO ''
     AS $$
-  select '6'::text;
+  select '7'::text;
 $$;
 
 

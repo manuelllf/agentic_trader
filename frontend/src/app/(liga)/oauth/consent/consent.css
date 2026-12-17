@@ -1,5 +1,130 @@
 /* OAuth consent layout inside MarcoAcceso: iOS grouped lists on mobile, subtle surface2 inside the desktop card. */
 
+/* Evita repetir la marca Vennett cuando el bloque de conexión ya muestra el icono unido al asistente. */
+.lg main.acc.acc-v3:has(.oauth-uni) .v3-cabecera {
+  display: none;
+}
+
+.lg main.acc.acc-v3:has(.oauth-uni) .acc-centro {
+  padding-top: 28px;
+}
+
+.lg main.acc.acc-v3 .oauth-uni {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 4px;
+}
+
+.lg main.acc.acc-v3 .oauth-uni-vennett {
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  display: block;
+  box-shadow: 0 0 0 1px var(--line);
+  flex: none;
+}
+
+.lg main.acc.acc-v3 .oauth-uni-enlace {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-bg);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.lg main.acc.acc-v3 .oauth-uni-enlace svg {
+  width: 15px;
+  height: 15px;
+}
+
+.lg main.acc.acc-v3 .oauth-uni-marca {
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  background: #FFFFFF;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1);
+  flex: none;
+}
+
+.lg main.acc.acc-v3 .oauth-uni-marca svg {
+  width: 30px;
+  height: 30px;
+}
+
+.lg main.acc.acc-v3 .oauth-uni-marca.neu {
+  background: var(--surface2);
+  color: var(--muted);
+  box-shadow: none;
+}
+
+.lg main.acc.acc-v3 .oauth-casilla {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 50px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.lg main.acc.acc-v3 .oauth-casilla.off {
+  opacity: .5;
+  pointer-events: none;
+}
+
+.lg main.acc.acc-v3 .oauth-casilla input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.lg main.acc.acc-v3 .oauth-casilla-box {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid var(--line2);
+  display: grid;
+  place-items: center;
+  transition: border-color .15s, background-color .15s;
+}
+
+.lg main.acc.acc-v3 .oauth-casilla-box svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0;
+  color: var(--btn-ink);
+}
+
+.lg main.acc.acc-v3 .oauth-casilla input:checked + .oauth-casilla-box {
+  background: var(--btn);
+  border-color: var(--btn);
+}
+
+.lg main.acc.acc-v3 .oauth-casilla input:checked + .oauth-casilla-box svg {
+  opacity: 1;
+}
+
+.lg main.acc.acc-v3 .oauth-casilla input:focus-visible + .oauth-casilla-box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lg main.acc.acc-v3 .oauth-casilla-ayuda {
+  padding: 0 2px 0 36px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+
 .lg main.acc.acc-v3 .oauth-resumen {
   font-size: 17px;
   line-height: 23px;
@@ -113,7 +238,16 @@
   background: var(--surface2);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .lg main.acc.acc-v3 .oauth-casilla-box {
+    transition: none;
+  }
+}
+
 @media (min-width: 1024px) {
+  .lg main.acc.acc-v3:has(.oauth-uni) .acc-centro {
+    padding-top: 32px;
+  }
   .lg main.acc.acc-v3 .oauth-lista,
   .lg main.acc.acc-v3 .oauth-esq-grupo {
     background: var(--surface2);

@@ -4,3 +4,6 @@ export { PantallaClave } from "./pantallas/PantallaClave";
 export { PantallaDosPasos } from "./pantallas/PantallaDosPasos";
 export { PantallaBorrar } from "./pantallas/PantallaBorrar";
 export { PantallaAvisosCuenta } from "./pantallas/PantallaAvisosCuenta";
+export { PantallaAsistentes } from "./pantallas/PantallaAsistentes";
+export { PantallaGuiaAsistente } from "./pantallas/PantallaGuiaAsistente";
+export { PantallaDetalleAsistente } from "./pantallas/PantallaDetalleAsistente";

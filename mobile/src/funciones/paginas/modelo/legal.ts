@@ -28,13 +28,13 @@ export const TITULAR = {
   domicilio: "Calle Luis de Requesens, 4" as string | null,
 };
 
-export const VERSION_LEGAL = "6";
-export const FECHA_LEGAL = "2026-11-14";
+export const VERSION_LEGAL = "7";
+export const FECHA_LEGAL = "2026-12-17";
 
 export const RESUMEN: Record<DocumentoLegal, string[]> = {
   aviso: [],
   terminos: ["legal_terms_summary_1", "legal_terms_summary_2", "legal_terms_summary_3"],
-  privacidad: ["legal_privacy_summary_1", "legal_privacy_summary_2", "legal_privacy_summary_3", "legal_privacy_summary_4", "legal_privacy_summary_5"],
+  privacidad: ["legal_privacy_summary_1", "legal_privacy_summary_2", "legal_privacy_summary_3", "legal_privacy_summary_4", "legal_privacy_summary_5", "legal_privacy_summary_6"],
   cookies: ["legal_cookies_summary_1", "legal_cookies_summary_2", "legal_cookies_summary_3"],
 };
 
@@ -77,6 +77,7 @@ const terminos: Bloque[] = [
   ] },
   { h2: "legal_terms_ai" },
   { p: ["legal_terms_ai_text", " ", { l: "privacidad" }, "."] },
+  { p: ["legal_terms_assistants"] },
   { h2: "legal_terms_credits_pro" },
   { ul: [[{ b: "legal_terms_credits" }]] },
   { p: ["legal_terms_past_payments", " ", { c: "general" }] },
@@ -100,6 +101,7 @@ const privacidad: Bloque[] = [
     [{ b: "legal_privacy_credits_plan" }, ": ", "legal_privacy_credits_plan_data"],
     [{ b: "legal_privacy_purchases" }, ": ", "legal_privacy_purchases_data"],
     [{ b: "legal_privacy_ai_usage" }, ": ", "legal_privacy_ai_usage_data"],
+    [{ b: "legal_privacy_assistant_connections" }, ": ", "legal_privacy_assistant_connections_data"],
     [{ b: "legal_privacy_reports_errors" }, ": ", "legal_privacy_reports_errors_data"],
     [{ b: "legal_privacy_records" }, ": ", "legal_privacy_records_data"],
     [{ b: "legal_privacy_newsletter" }, ": ", "legal_privacy_newsletter_data"],
@@ -117,6 +119,7 @@ const privacidad: Bloque[] = [
     [{ b: "legal_privacy_security" }, " (", "legal_gdpr_art_6_1_f", "): ", "legal_privacy_security_basis", " (", "legal_privacy_rights_ref", ")."],
     [{ b: "legal_privacy_web_measure" }, " (", "legal_gdpr_art_6_1_f", "): ", "legal_privacy_web_measure_basis"],
     [{ b: "legal_privacy_ai_features" }, " (", "legal_gdpr_art_6_1_a", "): ", "legal_privacy_ai_basis"],
+    [{ b: "legal_privacy_assistants_title" }, " (", "legal_gdpr_art_6_1_a", "): ", "legal_privacy_assistants_basis"],
     [{ b: "legal_privacy_legal_obligation" }, " (", "legal_gdpr_art_6_1_c", "): ", "legal_privacy_legal_basis"],
   ] },
   { h2: "legal_privacy_ai_transfers" },
@@ -124,6 +127,14 @@ const privacidad: Bloque[] = [
   { ul: [["legal_privacy_ai_deepseek"], ["legal_privacy_ai_jev"], ["legal_privacy_ai_readings_moderation"]] },
   { p: ["legal_privacy_deepseek_transfer"] },
   { p: ["legal_privacy_automated_decisions"] },
+  { h2: "legal_privacy_assistants_title" },
+  { p: ["legal_privacy_assistants_intro"] },
+  { ul: [
+    ["legal_privacy_assistants_data"],
+    ["legal_privacy_assistants_email"],
+    ["legal_privacy_assistants_provider"],
+    ["legal_privacy_assistants_control"],
+  ] },
   { h2: "legal_privacy_processors" },
   { p: ["legal_privacy_processors_intro"] },
   { ul: [
@@ -143,6 +154,7 @@ const privacidad: Bloque[] = [
     ["legal_privacy_retention_strategies"],
     ["legal_privacy_retention_reports"],
     ["legal_privacy_retention_logs"],
+    ["legal_privacy_retention_backups"],
   ] },
   { h2: "legal_privacy_rights" },
   { p: ["legal_privacy_rights_intro", " ", "legal_account_link", "legal_privacy_rights_account_actions", " ", { c: "legal" }, ". ", "legal_privacy_rights_authority"] },

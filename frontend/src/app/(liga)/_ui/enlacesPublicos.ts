@@ -87,7 +87,7 @@ export const ENLACES_LEGALES: EnlacePublico[] = [
   enlace("/legal/aviso", "publico_legal_aviso"),
 ];
 
-const PAGINAS_CON_MARCO = /^\/(como-funciona|quienes-somos|politica-editorial|estrategias|aprender|legal|calculadoras)(\/|$)/;
+const PAGINAS_CON_MARCO = /^\/(como-funciona|quienes-somos|politica-editorial|estrategias|aprender|legal|calculadoras|asistentes)(\/|$)/;
 
 /** Si la ruta es una página de la liga con la cabecera y el pie públicos (el resto de la liga es la app). */
 export function conMarcoPublico(pathname: string): boolean {

@@ -35,6 +35,13 @@ def test_la_copia_declara_la_ultima_migracion_de_la_liga() -> None:
     assert copia.VERSION_ESQUEMA == int(_ultima("liga"))
 
 
+def test_esquema_ci_refleja_082_terminos_v7() -> None:
+    texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
+    funcion = re.search(
+        r"CREATE FUNCTION liga\.version_terminos\(\).*?\$\$;", texto, re.DOTALL)
+    assert funcion and "select '7'::text;" in funcion.group()
+
+
 def test_el_esquema_de_ci_incluye_la_ultima_migracion_de_saneamiento() -> None:
     assert int(_marca("migraciones-saneamiento")) >= int(_ultima("saneamiento")), (
         "Hay una migración nueva en sql/saneamiento: ejecuta `bash scripts/generar_esquema_ci.sh`.")

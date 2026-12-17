@@ -64,7 +64,8 @@ describe("pie público", () => {
 describe("páginas de la liga con cabecera y pie públicos", () => {
   it("incluye lo público y las calculadoras, en los dos idiomas, y deja fuera la app", () => {
     for (const ruta of ["/estrategias", "/en/estrategias/alpha-agente-ia", "/aprender/crear-tu-estrategia", "/legal/terminos",
-      "/como-funciona", "/quienes-somos", "/politica-editorial", "/calculadoras", "/en/calculadoras/fire"]) {
+      "/como-funciona", "/quienes-somos", "/politica-editorial", "/calculadoras", "/en/calculadoras/fire",
+      "/asistentes", "/en/assistants"]) {
       expect(conMarcoPublico(ruta), ruta).toBe(true);
     }
     for (const ruta of ["/", "/liga", "/mias", "/cuenta", "/entrar", "/crear", "/privadas"]) {

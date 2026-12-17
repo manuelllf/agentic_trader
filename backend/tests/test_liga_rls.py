@@ -16,6 +16,8 @@ import pytest
 
 psycopg = pytest.importorskip("psycopg")
 
+from app.liga.registro import VERSION_TERMINOS  # noqa: E402
+
 URL = os.environ.get("LIGA_TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(
     not URL, reason="Sin BD de pruebas de la liga (LIGA_TEST_DATABASE_URL)")
@@ -48,7 +50,8 @@ def test_registro_mvp_confirmado_conserva_alias_consentimientos_y_bienvenida(cx)
     alias = "mvp_" + uid.hex[:10]
     cx.execute("insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) "
                "values (%s, %s, now(), %s)",
-               (uid, f"{uid.hex}@prueba.local", json.dumps({"alias": alias, "terminos_version": "6", "edad": 30})))
+               (uid, f"{uid.hex}@prueba.local",
+                json.dumps({"alias": alias, "terminos_version": VERSION_TERMINOS, "edad": 30})))
     assert _filas(cx, "select alias from liga.perfiles where id = %s", (uid,)) == [(alias,)]
     assert _filas(cx, "select count(*) from liga.consentimientos where usuario_id = %s", (uid,)) == [(2,)]
     assert _filas(cx, "select rol::text from liga.roles_usuario where usuario_id = %s", (uid,)) == [("usuario",)]

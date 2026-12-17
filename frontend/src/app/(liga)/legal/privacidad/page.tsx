@@ -19,7 +19,7 @@ export default async function Privacidad() {
       tituloCorto={t("legal_privacy_title")}
       actual="privacidad"
       resumen={[
-        t("legal_privacy_summary_1"), t("legal_privacy_summary_2"), t("legal_privacy_summary_3"), t("legal_privacy_summary_4"), t("legal_privacy_summary_5"),
+        t("legal_privacy_summary_1"), t("legal_privacy_summary_2"), t("legal_privacy_summary_3"), t("legal_privacy_summary_4"), t("legal_privacy_summary_5"), t("legal_privacy_summary_6"),
       ]}
     >
       <h2>{t("legal_privacy_controller")}</h2>
@@ -37,6 +37,7 @@ export default async function Privacidad() {
         <li><b>{t("legal_privacy_credits_plan")}</b>: {t("legal_privacy_credits_plan_data")}</li>
         <li><b>{t("legal_privacy_purchases")}</b>: {t("legal_privacy_purchases_data")}</li>
         <li><b>{t("legal_privacy_ai_usage")}</b>: {t("legal_privacy_ai_usage_data")}</li>
+        <li><b>{t("legal_privacy_assistant_connections")}</b>: {t("legal_privacy_assistant_connections_data")}</li>
         <li><b>{t("legal_privacy_reports_errors")}</b>: {t("legal_privacy_reports_errors_data")}</li>
         <li><b>{t("legal_privacy_records")}</b>: {t("legal_privacy_records_data")}</li>
         <li><b>{t("legal_privacy_newsletter")}</b>: {t("legal_privacy_newsletter_data")}</li>
@@ -57,6 +58,7 @@ export default async function Privacidad() {
         <li><b>{t("legal_privacy_security")}</b> ({t("legal_gdpr_art_6_1_f")}): {t("legal_privacy_security_basis")} <Link href="#derechos">{t("legal_privacy_rights_ref")}</Link>).</li>
         <li><b>{t("legal_privacy_web_measure")}</b> ({t("legal_gdpr_art_6_1_f")}): {t("legal_privacy_web_measure_basis")}</li>
         <li><b>{t("legal_privacy_ai_features")}</b> ({t("legal_gdpr_art_6_1_a")}): {t("legal_privacy_ai_basis")}</li>
+        <li><b>{t("legal_privacy_assistants_title")}</b> ({t("legal_gdpr_art_6_1_a")}): {t("legal_privacy_assistants_basis")}</li>
         <li><b>{t("legal_privacy_legal_obligation")}</b> ({t("legal_gdpr_art_6_1_c")}): {t("legal_privacy_legal_basis")}</li>
       </ul>
 
@@ -71,6 +73,15 @@ export default async function Privacidad() {
       <p>
         {t("legal_privacy_automated_decisions")}
       </p>
+
+      <h2>{t("legal_privacy_assistants_title")}</h2>
+      <p>{t("legal_privacy_assistants_intro")}</p>
+      <ul>
+        <li>{t("legal_privacy_assistants_data")}</li>
+        <li>{t("legal_privacy_assistants_email")}</li>
+        <li>{t("legal_privacy_assistants_provider")}</li>
+        <li>{t("legal_privacy_assistants_control")}</li>
+      </ul>
 
       <h2>{t("legal_privacy_processors")}</h2>
       <p>{t("legal_privacy_processors_intro")}</p>

@@ -53,6 +53,7 @@ export default async function Terminos() {
       <p>
         {t("legal_terms_ai_text")} <Link href="/legal/privacidad">{t("legal_privacy_policy")}</Link>.
       </p>
+      <p>{t("legal_terms_assistants")}</p>
 
       <h2>{t("legal_terms_credits_pro")}</h2>
       <ul>

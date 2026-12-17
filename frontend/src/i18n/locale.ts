@@ -1,4 +1,4 @@
-import { esRutaTraducible, quitarIdioma } from "./rutas";
+import { esRutaTraducible, quitarIdioma, rutaEnIngles } from "./rutas";
 
 export const LOCALES = ["es", "en"] as const;
 export type Locale = typeof LOCALES[number];
@@ -90,5 +90,5 @@ export function paginaPublicaIdioma(ruta: string): boolean {
 // Las dos versiones de la página actual, para el selector EN|ES.
 export function enlacesDeIdioma(ruta: string): Record<Locale, string> {
   const base = rutaSinIdioma(ruta);
-  return { es: base, en: base === "/" ? "/en" : `/en${base}` };
+  return { es: base, en: rutaEnIngles(base) };
 }

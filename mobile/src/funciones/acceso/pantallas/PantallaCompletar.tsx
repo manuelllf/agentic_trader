@@ -11,7 +11,7 @@ import { CampoAcceso, CasillaLegal } from "./PiezasAcceso";
 
 type Props = { pedirEdad: boolean; pedirTerminos: boolean };
 
-/** Completar la cuenta: edad y aceptación de términos con el lenguaje de la maqueta. */
+/** Completar la cuenta: edad y aceptación de términos; sin edad pendiente es el cambio de términos, como en la web. */
 export function PantallaCompletar({ pedirEdad, pedirTerminos }: Props) {
   const t = useTranslations();
   const router = useRouter();
@@ -42,9 +42,9 @@ export function PantallaCompletar({ pedirEdad, pedirTerminos }: Props) {
   };
 
   return (
-    <PaginaDetalle titulo={t("auth_completa_titulo")}>
+    <PaginaDetalle titulo={t(pedirEdad ? "auth_completa_titulo" : "auth_cambio_titulo")}>
       <View style={styles.bloque}>
-        <Text style={[styles.frase, { color: color.ink2 }]}>{t("auth_completa_texto")}</Text>
+        <Text style={[styles.frase, { color: color.ink2 }]}>{t(pedirEdad ? "auth_completa_texto" : "auth_cambio_texto")}</Text>
         {pedirEdad && (
           <CampoAcceso
             placeholder={t("auth_edad_etiqueta")}
@@ -64,7 +64,7 @@ export function PantallaCompletar({ pedirEdad, pedirTerminos }: Props) {
         )}
         <Mensaje texto={error} />
         <Boton
-          texto={completar.isPending ? t("auth_guardando") : t("auth_completa_guardar")}
+          texto={completar.isPending ? t("auth_guardando") : t(pedirEdad ? "auth_completa_guardar" : "auth_cambio_guardar")}
           onPress={enviar}
           deshabilitado={completar.isPending || !terminos}
         />

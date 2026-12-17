@@ -9,10 +9,11 @@ const estado = vi.hoisted(() => ({
   sb: null as unknown,
   listGrants: vi.fn(),
   revokeGrant: vi.fn(),
-  confirmar: vi.fn(),
   getPermisosMcp: vi.fn(),
   guardarPermisoMcp: vi.fn(),
   borrarPermisoMcp: vi.fn(),
+  clipboardWrite: vi.fn(),
+  windowOpen: vi.fn(),
 }));
 
 vi.mock("next-intl", async (importOriginal) => {
@@ -42,9 +43,6 @@ vi.mock("@/lib/liga/api", () => ({
   guardarPermisoMcp: (...args: unknown[]) => estado.guardarPermisoMcp(...args),
   borrarPermisoMcp: (...args: unknown[]) => estado.borrarPermisoMcp(...args),
 }));
-vi.mock("@/components/Confirmar", () => ({
-  useConfirmar: () => ({ confirmar: estado.confirmar, dialogo: null }),
-}));
 vi.mock("./asistentes/habilitado", () => ({
   asistentesMcpHabilitado: () => estado.habilitado,
 }));
@@ -56,6 +54,12 @@ const claudeGrant: OAuthGrant = {
   client: { id: "client-claude", name: "Claude", uri: "https://claude.ai", logo_uri: "" },
   scopes: ["read"],
   granted_at: "2026-06-15T10:00:00Z",
+};
+
+const mistralGrant: OAuthGrant = {
+  client: { id: "client-mistral", name: "Mistral Vibe", uri: "https://chat.mistral.ai", logo_uri: "" },
+  scopes: ["read"],
+  granted_at: "2026-12-03T10:00:00Z",
 };
 
 const sinNombreGrant: OAuthGrant = {
@@ -70,6 +74,12 @@ function clic(el: Element) {
   });
 }
 
+function botonConTexto(el: HTMLElement, texto: string): HTMLButtonElement {
+  const b = [...el.querySelectorAll<HTMLButtonElement>("button")].find((btn) => btn.textContent?.includes(texto));
+  if (!b) throw new Error(`Boton no encontrado: ${texto}`);
+  return b;
+}
+
 async function esperar() {
   await act(async () => {
     await Promise.resolve();
@@ -81,10 +91,11 @@ beforeEach(() => {
   estado.locale = "es";
   estado.listGrants.mockReset();
   estado.revokeGrant.mockReset();
-  estado.confirmar.mockReset();
   estado.getPermisosMcp.mockReset();
   estado.guardarPermisoMcp.mockReset();
   estado.borrarPermisoMcp.mockReset();
+  estado.clipboardWrite.mockReset().mockResolvedValue(undefined);
+  estado.windowOpen.mockReset();
   estado.getPermisosMcp.mockResolvedValue([]);
   estado.guardarPermisoMcp.mockResolvedValue({
     client_id: "client-claude",
@@ -92,6 +103,11 @@ beforeEach(() => {
     actualizado_en: "2026-12-15T20:00:00Z",
   });
   estado.borrarPermisoMcp.mockResolvedValue(true);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: estado.clipboardWrite },
+  });
+  vi.stubGlobal("open", estado.windowOpen);
   estado.sb = {
     auth: {
       oauth: {
@@ -102,7 +118,10 @@ beforeEach(() => {
   };
 });
 
-afterEach(desmontarCuenta);
+afterEach(() => {
+  vi.unstubAllGlobals();
+  desmontarCuenta();
+});
 
 describe("AsistentesCuenta", () => {
   it("no pinta nada si el flag esta desactivado", () => {
@@ -113,7 +132,7 @@ describe("AsistentesCuenta", () => {
     expect(estado.getPermisosMcp).not.toHaveBeenCalled();
   });
 
-  it("muestra esqueleto mientras carga y luego pinta filas, fecha y nota", async () => {
+  it("muestra esqueleto mientras carga y luego la lista de conectados y conectar otro", async () => {
     let resolver!: (v: { data: OAuthGrant[]; error: null }) => void;
     estado.listGrants.mockReturnValue(
       new Promise((r) => {
@@ -126,21 +145,78 @@ describe("AsistentesCuenta", () => {
     expect(el.querySelectorAll(".cu-esq").length).toBeGreaterThan(0);
 
     await act(async () => {
-      resolver({ data: [claudeGrant, sinNombreGrant], error: null });
+      resolver({ data: [claudeGrant, mistralGrant, sinNombreGrant], error: null });
     });
 
     expect(el.querySelector('[aria-busy="true"]')).toBeNull();
-    const filas = [...el.querySelectorAll("li.cu-fila-int")];
-    expect(filas).toHaveLength(2);
-    expect(filas[0].textContent).toContain("Claude");
-    expect(filas[0].textContent).toContain("Conectado el 15 de junio");
-    expect(filas[1].textContent).toContain("Asistente sin nombre");
-    expect(filas[1].textContent).toContain("Conectado el 1 de febrero de 2025");
-    expect(el.textContent).toContain("borradores");
-    expect(el.textContent).toContain("hasta una hora");
+    expect(el.textContent).toContain("Claude");
+    expect(el.textContent).toContain("Conectado el 15 de junio");
+    expect(el.textContent).toContain("Mistral Vibe");
+    expect(el.textContent).toContain("Asistente sin nombre");
+    expect(el.textContent).toContain("Conectado el 1 de febrero de 2025");
+    expect(el.textContent).toContain("Conectar otro");
+    expect(el.textContent).toContain("ChatGPT");
+    expect(el.textContent).toContain("Planes Business, Enterprise y Edu");
+    expect(el.textContent).toContain("Perplexity");
+    expect(el.textContent).toContain("Web y Mac");
+    // Marca oficial para conocidos y neutra para desconocidos.
+    expect(el.querySelector('[data-proveedor="claude"]')).not.toBeNull();
+    expect(el.querySelector('[data-proveedor="mistralai"]')).not.toBeNull();
+    expect(el.querySelector('[data-proveedor="otro"]')).not.toBeNull();
   });
 
-  it("refleja permisos de borradores por asistente y hace rollback si falla PUT", async () => {
+  it("sin conectados muestra los cuatro proveedores, nota de otros y direccion copiable", async () => {
+    estado.listGrants.mockResolvedValue({ data: [], error: null });
+    const { el } = montarEnCuenta(createElement(AsistentesCuenta));
+    await esperar();
+
+    expect(el.textContent).toContain("Claude");
+    expect(el.textContent).toContain("Todos los planes. Se añade desde la web");
+    expect(el.textContent).toContain("ChatGPT");
+    expect(el.textContent).toContain("Mistral Vibe");
+    expect(el.textContent).toContain("Perplexity");
+    expect(el.textContent).not.toContain("Conectar otro");
+    expect(el.textContent).toContain("Gemini");
+
+    const dirBtn = el.querySelector<HTMLButtonElement>(".cu-asist-dir")!;
+    expect(dirBtn.textContent).toContain("https://vennett.app/api/mcp/me");
+    await act(async () => {
+      clic(dirBtn);
+    });
+    expect(estado.clipboardWrite).toHaveBeenCalledWith("https://vennett.app/api/mcp/me");
+    expect(dirBtn.textContent).toContain("Copiada");
+  });
+
+  it("muestra la guia de Claude con Your own OAuth client y su identificador publico, sin inventar otros", async () => {
+    estado.listGrants.mockResolvedValue({ data: [], error: null });
+    const { el } = montarEnCuenta(createElement(AsistentesCuenta));
+    await esperar();
+
+    clic(botonConTexto(el, "Claude"));
+    expect(el.textContent).toContain("Your own OAuth client");
+    expect(el.textContent).toContain("dcb0bc49-b1b6-4b63-ab83-04b8163d3045");
+    expect(el.textContent).toContain("https://vennett.app/api/mcp/me");
+
+    await act(async () => {
+      clic(botonConTexto(el, "dcb0bc49-b1b6-4b63-ab83-04b8163d3045"));
+    });
+    expect(estado.clipboardWrite).toHaveBeenCalledWith("dcb0bc49-b1b6-4b63-ab83-04b8163d3045");
+
+    await act(async () => {
+      clic(botonConTexto(el, "Copiar y abrir claude.ai"));
+    });
+    expect(estado.clipboardWrite).toHaveBeenCalledWith("https://vennett.app/api/mcp/me");
+    expect(estado.windowOpen).toHaveBeenCalledWith("https://claude.ai", "_blank", "noopener,noreferrer");
+
+    // Volver y abrir ChatGPT: no inventa client_id.
+    clic(botonConTexto(el, "Asistentes"));
+    clic(botonConTexto(el, "ChatGPT"));
+    expect(el.textContent).toContain("Add custom MCP server");
+    expect(el.textContent).not.toContain("dcb0bc49-b1b6-4b63-ab83-04b8163d3045");
+    expect(el.textContent).not.toContain("Identificador de cliente");
+  });
+
+  it("muestra el detalle con permisos, interruptor de borradores con rollback y texto veraz de correo", async () => {
     estado.listGrants.mockResolvedValue({ data: [claudeGrant, sinNombreGrant], error: null });
     estado.getPermisosMcp.mockResolvedValue([
       { client_id: "client-claude", borradores: true, actualizado_en: "2026-12-15T20:00:00Z" },
@@ -148,10 +224,20 @@ describe("AsistentesCuenta", () => {
     const { el } = montarEnCuenta(createElement(AsistentesCuenta));
     await esperar();
 
-    const interruptores = [...el.querySelectorAll<HTMLButtonElement>('button[role="switch"]')];
-    expect(interruptores).toHaveLength(2);
-    expect(interruptores[0].getAttribute("aria-checked")).toBe("true");
-    expect(interruptores[1].getAttribute("aria-checked")).toBe("false");
+    clic(botonConTexto(el, "Claude"));
+    expect(el.textContent).toContain("Puede leer");
+    expect(el.textContent).toContain("Tus estrategias y posiciones");
+    expect(el.textContent).toContain("Puede escribir");
+    expect(el.textContent).toContain("Vennett no envía");
+    expect(el.textContent).not.toContain("Nunca ve");
+    const swClaude = el.querySelector<HTMLButtonElement>('button[role="switch"]')!;
+    expect(swClaude.getAttribute("aria-checked")).toBe("true");
+
+    // Volver y abrir el asistente sin nombre para probar rollback del interruptor.
+    clic(botonConTexto(el, "Asistentes"));
+    clic(botonConTexto(el, "Asistente sin nombre"));
+    const swAnon = el.querySelector<HTMLButtonElement>('button[role="switch"]')!;
+    expect(swAnon.getAttribute("aria-checked")).toBe("false");
 
     let resolverPut!: (v: unknown) => void;
     estado.guardarPermisoMcp.mockReturnValueOnce(
@@ -159,62 +245,40 @@ describe("AsistentesCuenta", () => {
         resolverPut = r;
       }),
     );
-    clic(interruptores[1]);
-    expect(interruptores[1].getAttribute("aria-checked")).toBe("true");
+    clic(swAnon);
+    expect(swAnon.getAttribute("aria-checked")).toBe("true");
     expect(estado.guardarPermisoMcp).toHaveBeenCalledWith("client-anon", true);
 
     await act(async () => {
       resolverPut("Error al guardar");
     });
-    expect(interruptores[1].getAttribute("aria-checked")).toBe("false");
+    expect(swAnon.getAttribute("aria-checked")).toBe("false");
     expect(el.querySelector('[role="alert"]')?.textContent).toContain("No se pudo guardar el permiso de borradores");
   });
 
-  it("muestra el estado vacio con la direccion MCP seleccionable", async () => {
-    estado.listGrants.mockResolvedValue({ data: [], error: null });
-    const { el } = montarEnCuenta(createElement(AsistentesCuenta));
-    await esperar();
-
-    expect(el.textContent).toContain("Ningún asistente conectado");
-    const url = el.querySelector(".cu-url-mcp");
-    expect(url?.textContent).toBe("https://vennett.app/api/mcp/me");
-  });
-
-  it("pide confirmacion antes de desconectar y respeta cancelar", async () => {
-    estado.listGrants.mockResolvedValue({ data: [claudeGrant], error: null });
-    estado.confirmar.mockResolvedValue(false);
-    const { el } = montarEnCuenta(createElement(AsistentesCuenta));
-    await esperar();
-
-    const btn = el.querySelector<HTMLButtonElement>("button.peligro")!;
-    await act(async () => {
-      clic(btn);
-    });
-
-    expect(estado.confirmar).toHaveBeenCalledWith(
-      expect.objectContaining({
-        titulo: "¿Desconectar Claude?",
-        texto: expect.stringContaining("dejará de leer tus datos al instante"),
-        aceptar: "Desconectar",
-        peligro: true,
-      }),
-    );
-    expect(estado.revokeGrant).not.toHaveBeenCalled();
-  });
-
-  it("revoca tras confirmar, borra permiso, refresca la lista y avisa", async () => {
+  it("pide confirmacion inline sin decir al instante, respeta cancelar y revoca al confirmar", async () => {
     estado.listGrants
       .mockResolvedValueOnce({ data: [claudeGrant], error: null })
       .mockResolvedValueOnce({ data: [], error: null });
-    estado.confirmar.mockResolvedValue(true);
     estado.revokeGrant.mockResolvedValue({ data: {}, error: null });
     const nav = navFalsa();
     const { el } = montarEnCuenta(createElement(AsistentesCuenta), nav);
     await esperar();
 
-    const btn = el.querySelector<HTMLButtonElement>("button.peligro")!;
+    clic(botonConTexto(el, "Claude"));
+    clic(botonConTexto(el, "Desconectar"));
+    expect(el.textContent).toContain("hasta una hora");
+    expect(el.textContent).not.toContain("al instante");
+    expect(estado.revokeGrant).not.toHaveBeenCalled();
+
+    // Cancelar cierra la confirmacion sin revocar.
+    clic(botonConTexto(el, "Cancelar"));
+    expect(estado.revokeGrant).not.toHaveBeenCalled();
+
+    // Confirmar revoca, borra permiso, refresca y avisa.
+    clic(botonConTexto(el, "Desconectar"));
     await act(async () => {
-      clic(btn);
+      clic(botonConTexto(el, "Desconectar Claude"));
     });
 
     expect(estado.revokeGrant).toHaveBeenCalledWith({ clientId: "client-claude" });
@@ -222,30 +286,29 @@ describe("AsistentesCuenta", () => {
     expect(estado.borrarPermisoMcp).toHaveBeenCalledTimes(1);
     expect(estado.listGrants).toHaveBeenCalledTimes(2);
     expect(nav.avisar).toHaveBeenCalledWith("Claude desconectado");
-    expect(el.textContent).toContain("Ningún asistente conectado");
+    expect(el.textContent).toContain("Todos los planes. Se añade desde la web");
   });
 
   it("reintenta una vez borrar permiso al desconectar y completa aunque DELETE falle", async () => {
     estado.listGrants
       .mockResolvedValueOnce({ data: [claudeGrant], error: null })
       .mockResolvedValueOnce({ data: [], error: null });
-    estado.confirmar.mockResolvedValue(true);
     estado.revokeGrant.mockResolvedValue({ data: {}, error: null });
     estado.borrarPermisoMcp.mockResolvedValue("Error de red");
     const nav = navFalsa();
     const { el } = montarEnCuenta(createElement(AsistentesCuenta), nav);
     await esperar();
 
-    const btn = el.querySelector<HTMLButtonElement>("button.peligro")!;
+    clic(botonConTexto(el, "Claude"));
+    clic(botonConTexto(el, "Desconectar"));
     await act(async () => {
-      clic(btn);
+      clic(botonConTexto(el, "Desconectar Claude"));
     });
 
     expect(estado.revokeGrant).toHaveBeenCalledWith({ clientId: "client-claude" });
     expect(estado.borrarPermisoMcp).toHaveBeenCalledTimes(2);
     expect(el.querySelector('[role="alert"]')).toBeNull();
     expect(nav.avisar).toHaveBeenCalledWith("Claude desconectado");
-    expect(el.textContent).toContain("Ningún asistente conectado");
   });
 
   it("muestra error inline y reintentar si falla la carga", async () => {
@@ -256,9 +319,8 @@ describe("AsistentesCuenta", () => {
     await esperar();
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain("No se pudieron cargar");
-    const reintentar = [...el.querySelectorAll("button")].find((b) => b.textContent === "Reintentar")!;
     await act(async () => {
-      clic(reintentar);
+      clic(botonConTexto(el, "Reintentar"));
     });
     expect(estado.listGrants).toHaveBeenCalledTimes(2);
     expect(el.textContent).toContain("Claude");
@@ -268,7 +330,6 @@ describe("AsistentesCuenta", () => {
     estado.listGrants
       .mockResolvedValueOnce({ data: [claudeGrant], error: null })
       .mockResolvedValueOnce({ data: [], error: null });
-    estado.confirmar.mockResolvedValue(true);
     estado.revokeGrant
       .mockResolvedValueOnce({ data: null, error: { message: "fail" } })
       .mockResolvedValueOnce({ data: {}, error: null });
@@ -276,19 +337,18 @@ describe("AsistentesCuenta", () => {
     const { el } = montarEnCuenta(createElement(AsistentesCuenta));
     await esperar();
 
+    clic(botonConTexto(el, "Claude"));
+    clic(botonConTexto(el, "Desconectar"));
     await act(async () => {
-      clic(el.querySelector("button.peligro")!);
+      clic(botonConTexto(el, "Desconectar Claude"));
     });
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain("No se pudo desconectar Claude");
-    const reintentar = [...el.querySelectorAll("button")].find((b) => b.textContent === "Reintentar")!;
     await act(async () => {
-      clic(reintentar);
+      clic(botonConTexto(el, "Reintentar"));
     });
 
     expect(estado.revokeGrant).toHaveBeenCalledTimes(2);
-    expect(estado.confirmar).toHaveBeenCalledTimes(1);
-    expect(el.textContent).toContain("Ningún asistente conectado");
   });
 
   it("protege contra doble clic mientras revoca", async () => {
@@ -296,7 +356,6 @@ describe("AsistentesCuenta", () => {
     estado.listGrants
       .mockResolvedValueOnce({ data: [claudeGrant], error: null })
       .mockResolvedValueOnce({ data: [], error: null });
-    estado.confirmar.mockResolvedValue(true);
     estado.revokeGrant.mockReturnValue(
       new Promise((r) => {
         finRevocar = r;
@@ -306,19 +365,20 @@ describe("AsistentesCuenta", () => {
     const { el } = montarEnCuenta(createElement(AsistentesCuenta));
     await esperar();
 
-    const btn = el.querySelector<HTMLButtonElement>("button.peligro")!;
+    clic(botonConTexto(el, "Claude"));
+    clic(botonConTexto(el, "Desconectar"));
+    const btnConfirmar = botonConTexto(el, "Desconectar Claude");
     await act(async () => {
-      btn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      btn.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      btnConfirmar.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      btnConfirmar.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    expect(estado.confirmar).toHaveBeenCalledTimes(1);
     expect(estado.revokeGrant).toHaveBeenCalledTimes(1);
-    expect(btn.disabled).toBe(true);
+    expect(btnConfirmar.disabled).toBe(true);
 
     await act(async () => {
       finRevocar({ data: {}, error: null });
     });
-    expect(el.textContent).toContain("Ningún asistente conectado");
+    expect(el.textContent).toContain("Todos los planes. Se añade desde la web");
   });
 });

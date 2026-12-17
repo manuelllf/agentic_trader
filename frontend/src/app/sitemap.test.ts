@@ -15,8 +15,12 @@ beforeEach(() => {
   vi.mocked(listarPublicados).mockReset();
   vi.mocked(leerCiclo).mockReset().mockResolvedValue(null);
   vi.mocked(activosDisponibles).mockReset().mockResolvedValue(true);
+  vi.stubEnv("NEXT_PUBLIC_MCP_PERSONAL_ENABLED", "false");
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 const FIJAS = [
   "/", "/como-funciona", "/aprender", ...todasLasGuias().map(g => `/aprender/${g.slug}`),
@@ -54,6 +58,37 @@ it("incluye las 7 rutas de calculadoras en español e inglés con lastModified y
         "x-default": `https://vennett.app${ruta}`,
       });
     }
+  }
+});
+
+it("no lista /asistentes ni /en/assistants mientras el MCP personal esté apagado", async () => {
+  vi.mocked(listarPublicados).mockResolvedValue([]);
+  const urls = await sitemap();
+  const locs = urls.map(item => item.url);
+  expect(urls).toHaveLength(TOTAL_BASE);
+  expect(locs).not.toContain("https://vennett.app/asistentes");
+  expect(locs).not.toContain("https://vennett.app/en/assistants");
+});
+
+it("lista /asistentes y /en/assistants con alternates cuando el MCP personal está activo", async () => {
+  vi.mocked(listarPublicados).mockResolvedValue([]);
+  vi.stubEnv("NEXT_PUBLIC_MCP_PERSONAL_ENABLED", "true");
+  const urls = await sitemap();
+  expect(urls).toHaveLength(TOTAL_BASE + 2);
+  const entradas = urls.filter(
+    item => item.url === "https://vennett.app/asistentes" || item.url === "https://vennett.app/en/assistants",
+  );
+  expect(entradas.map(item => item.url)).toEqual([
+    "https://vennett.app/asistentes",
+    "https://vennett.app/en/assistants",
+  ]);
+  for (const item of entradas) {
+    expect(item.lastModified).toBe(FECHA_SITIO);
+    expect(item.alternates?.languages).toEqual({
+      es: "https://vennett.app/asistentes",
+      en: "https://vennett.app/en/assistants",
+      "x-default": "https://vennett.app/asistentes",
+    });
   }
 });
 

@@ -10,11 +10,11 @@ import { ProveedorSesion } from "./sesion/SesionProvider";
 import { ProveedorToast } from "./toast/ProveedorToast";
 import { ProveedorPreferencias } from "./preferencias/Preferencias";
 
-export type Dependencias = { almacen: Almacen; red: Red; sesiones: Sesiones; versionApp: string; apiUrl: string };
+export type Dependencias = { almacen: Almacen; red: Red; sesiones: Sesiones; versionApp: string; apiUrl: string; webUrl: string };
 type Props = Dependencias & { alFallar: (reintentar: () => void) => ReactNode; children: ReactNode };
 
 /** Orden: errores fuera de todo, luego red, sesión, consultas e idioma; el toast va dentro de todo. */
-export function Proveedores({ almacen, red, sesiones, versionApp, apiUrl, alFallar, children }: Props) {
+export function Proveedores({ almacen, red, sesiones, versionApp, apiUrl, webUrl, alFallar, children }: Props) {
   const cliente = useMemo(() => crearClienteConsultas(), []);
   const persistidor = useMemo(() => crearPersistidor(almacen, versionApp), [almacen, versionApp]);
   const opcionesPersistencia = useMemo(
@@ -38,7 +38,7 @@ export function Proveedores({ almacen, red, sesiones, versionApp, apiUrl, alFall
           <PersistQueryClientProvider client={cliente} persistOptions={opcionesPersistencia}>
             <ProveedorPreferencias almacen={almacen}>
               <ProveedorIdioma>
-                <ProveedorApi apiUrl={apiUrl} sesiones={sesiones}>
+                <ProveedorApi apiUrl={apiUrl} sesiones={sesiones} webUrl={webUrl}>
                   <ProveedorToast>{children}</ProveedorToast>
                 </ProveedorApi>
               </ProveedorIdioma>

@@ -4,6 +4,7 @@ import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
 import { useTranslations } from "use-intl";
+import { useUrlWeb } from "@/compartido/api/Api";
 import { useIdiomaApp } from "@/compartido/idioma/Idioma";
 import { useAvisosSinLeer, useYo } from "@/compartido/liga/datos";
 import { useSesion, useSesiones } from "@/compartido/sesion/SesionProvider";
@@ -19,6 +20,7 @@ import { Vacio } from "@/compartido/ui/Vacio";
 import { correoOculto } from "../modelo/cuenta";
 import { useDescargarMisDatos } from "./exportar";
 import { Pie } from "./Marco";
+import { BloqueAsistentes } from "./BloqueAsistentes";
 import { IconoCuenta } from "./IconoCuenta";
 
 const VIDRIO = Platform.OS === "ios" && isLiquidGlassAvailable();
@@ -38,6 +40,7 @@ export function PantallaCuenta() {
   const yo = useYo(dentro);
   const sinLeer = useAvisosSinLeer(dentro);
   const datos = useDescargarMisDatos();
+  const WEB = useUrlWeb();
 
   const campana = <Campana sinLeer={sinLeer.data ?? 0} alPulsar={() => router.push("/avisos")} />;
 
@@ -106,6 +109,8 @@ export function PantallaCuenta() {
             </Pressable>
           </View>
           <Pie>{t("app_cuenta_pie_yo")}</Pie>
+
+          <BloqueAsistentes />
 
           {yo.data.admin && (
             <Grupo>
@@ -242,8 +247,6 @@ export function PantallaCuenta() {
 function Grupo({ children }: { children: ReactNode }) {
   return <View style={styles.separacion}>{children}</View>;
 }
-
-const WEB = "https://vennett.app";
 
 const styles = StyleSheet.create({
   grupo: { borderRadius: ANDROID ? 16 : 14, overflow: "hidden" },

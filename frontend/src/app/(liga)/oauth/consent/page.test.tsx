@@ -136,6 +136,26 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+describe("marca oficial en el consentimiento", () => {
+  const marca = async (redirect_uri: string) => {
+    mocks.getAuthorizationDetails.mockResolvedValue({ data: { ...DETALLES, redirect_uri }, error: null });
+    const el = await montar();
+    return el.querySelector(".oauth-uni-marca")?.getAttribute("data-proveedor");
+  };
+
+  it("sale cuando el acceso vuelve al dominio del proveedor", async () => {
+    expect(await marca("https://claude.ai/api/mcp/auth_callback")).toBe("claude");
+  });
+
+  it.each([
+    "https://claude.ai.example.com/callback",
+    "https://example.com/callback",
+    "http://localhost:3118/callback",
+  ])("un cliente que solo se llama Claude no la recibe: %s", async (uri) => {
+    expect(await marca(uri)).toBe("otro");
+  });
+});
+
 describe("oauth consent helpers", () => {
   it("accepts https and local http redirect URLs only", () => {
     expect(urlRedireccionSegura("https://claude.ai/cb?code=1")).toBe("https://claude.ai/cb?code=1");
@@ -199,19 +219,36 @@ describe("OAuthConsentPage", () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toBe(es.auth_oauth_error_redireccion);
   });
 
-  it("displays client details, host, privacy link and Allow/Cancel buttons", async () => {
+  it("displays client details, united logos, square drafts checkbox, host, privacy link and Allow/Cancel buttons", async () => {
     const el = await montar();
     expect(el.textContent).toContain("Claude");
     expect(el.textContent).toContain("claude.ai");
     expect(el.textContent).toContain(es.auth_oauth_comparte_datos);
+    expect(el.textContent).toContain(es.auth_oauth_solo_lectura);
     expect(el.textContent).toContain(es.auth_oauth_no_comparte_datos);
     expect(el.textContent).toContain(es.auth_oauth_aviso_proveedor);
+    expect(el.textContent).not.toContain("Nunca tu correo");
+    expect(el.textContent).not.toContain("no puede crear, cambiar ni borrar nada");
+    expect(el.querySelector(".oauth-uni")).not.toBeNull();
+    expect(el.querySelector(".oauth-uni-enlace")).not.toBeNull();
+    expect(el.querySelector('[data-proveedor="claude"]')).not.toBeNull();
+    expect(el.querySelector(".oauth-casilla-box")).not.toBeNull();
     const privacyLink = [...el.querySelectorAll(".acc-formulario a")].find(
       (a) => a.getAttribute("href") === "/legal/privacidad",
     );
     expect(privacyLink).toBeDefined();
     expect(botonPorTexto(el, es.auth_oauth_permitir)).toBeDefined();
     expect(botonPorTexto(el, es.auth_oauth_cancelar)).toBeDefined();
+  });
+
+  it("renders a neutral mark for unknown OAuth clients", async () => {
+    mocks.getAuthorizationDetails.mockResolvedValueOnce({
+      data: { ...DETALLES, redirect_uri: "https://example.com/callback",
+        client: { ...DETALLES.client, name: "Cliente propio" } },
+      error: null,
+    });
+    const el = await montar();
+    expect(el.querySelector('[data-proveedor="otro"]')).not.toBeNull();
   });
 
   it("approves authorization and redirects to the returned redirect_url", async () => {

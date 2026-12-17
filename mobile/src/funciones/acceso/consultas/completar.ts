@@ -16,6 +16,9 @@ export function useCompletarPerfil() {
         if (!response.ok) throw new ErrorApi(response.status);
       }
     },
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ["liga", "yo"] }),
+    // Se espera a que yo se relea antes de navegar, para que la guarda no vea el dato anterior.
+    onSuccess: async () => {
+      await cliente.invalidateQueries({ queryKey: ["liga", "yo"] });
+    },
   });
 }

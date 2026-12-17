@@ -3,7 +3,7 @@ import { act, createElement, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Yo } from "@/lib/liga/api";
 
-const { cerrarSesion, selectLocale, idioma, planes, exportar, push, asistentes } = vi.hoisted(() => ({
+const { cerrarSesion, selectLocale, idioma, planes, exportar, push, asistentes, listGrants, sb } = vi.hoisted(() => ({
   cerrarSesion: vi.fn().mockResolvedValue(undefined),
   selectLocale: vi.fn(),
   idioma: { locale: "es", changing: false, failure: false },
@@ -11,6 +11,8 @@ const { cerrarSesion, selectLocale, idioma, planes, exportar, push, asistentes }
   exportar: vi.fn(),
   push: { estado: "apagado" },
   asistentes: { habilitado: false },
+  listGrants: vi.fn(),
+  sb: { current: null as unknown },
 }));
 vi.mock("next-intl", async (importOriginal) => {
   const cuenta = (await import("@vennett/textos/messages/es/account.json")).default;
@@ -43,6 +45,7 @@ vi.mock("@/lib/liga/cuenta", async (importOriginal) => ({
 vi.mock("../_sesion/SesionContext", () => ({ useSesion: vi.fn() }));
 vi.mock("../_avisos/Campana", () => ({ Campana: () => null }));
 vi.mock("./usePushDispositivo", () => ({ usePushDispositivo: () => push }));
+vi.mock("@/lib/liga/supabase", () => ({ useSupabase: () => sb.current }));
 vi.mock("./asistentes/habilitado", () => ({ asistentesMcpHabilitado: () => asistentes.habilitado }));
 import { useSesion } from "../_sesion/SesionContext";
 import { PanelCuenta } from "./PanelCuenta";
@@ -73,6 +76,9 @@ beforeEach(() => {
   Object.assign(push, { estado: "apagado" });
   planes.visibles = false;
   asistentes.habilitado = false;
+  listGrants.mockReset();
+  listGrants.mockResolvedValue({ data: [], error: null });
+  sb.current = { auth: { oauth: { listGrants } } };
   exportar.mockReset();
   selectLocale.mockReset();
   cerrarSesion.mockClear();
@@ -261,14 +267,46 @@ describe("PanelCuenta", () => {
     expect(fila.querySelector(".valor")?.textContent).toBe("Opciones para crear ligas");
   });
 
-  it("oculta Asistentes de IA conectados con el flag apagado y lo muestra al activarlo", () => {
-    expect(boton(montar().el, "Asistentes de IA conectados")).toBeUndefined();
+  it("oculta el bloque destacado de asistentes con el flag apagado y lo muestra bajo el perfil al activarlo", async () => {
+    expect(montar().el.querySelector(".cu-asist-hero")).toBeNull();
     desmontarCuenta();
     asistentes.habilitado = true;
     const { el, nav } = montar();
-    const fila = boton(el, "Asistentes de IA conectados");
-    expect(fila).not.toBeUndefined();
-    clic(fila);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const hero = el.querySelector<HTMLButtonElement>(".cu-asist-hero");
+    expect(hero).not.toBeNull();
+    expect(hero!.textContent).toContain("Pregunta a tu IA por tus estrategias");
+    expect(hero!.textContent).toContain("Conectar");
+    expect(hero!.querySelectorAll(".cu-asist-pila .cu-asist-marca")).toHaveLength(4);
+    expect(hero!.querySelector(".cu-asist-logo")).not.toBeNull();
+    // Va justo debajo del bloque del perfil (primer ul.cu-grupo + pie).
+    const cuerpo = el.querySelector(".cu")!;
+    const hijos = [...cuerpo.children];
+    expect(hijos.indexOf(hero!)).toBe(2);
+    clic(hero!);
     expect(nav.ir).toHaveBeenCalledWith("asistentes");
+  });
+
+  it("muestra el resumen de asistentes conectados en el bloque destacado", async () => {
+    asistentes.habilitado = true;
+    listGrants.mockResolvedValue({
+      data: [
+        { client: { id: "c1", name: "Claude", uri: "", logo_uri: "" }, scopes: [], granted_at: "2026-12-12T10:00:00Z" },
+        { client: { id: "c2", name: "Mistral Vibe", uri: "", logo_uri: "" }, scopes: [], granted_at: "2026-12-03T10:00:00Z" },
+      ],
+      error: null,
+    });
+    const { el } = montar();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const hero = el.querySelector<HTMLButtonElement>(".cu-asist-hero")!;
+    expect(hero.textContent).toContain("2 asistentes conectados");
+    expect(hero.textContent).toContain("Claude");
+    expect(hero.textContent).toContain("Mistral Vibe");
+    expect(hero.textContent).toContain("Gestionar");
+    expect(hero.querySelectorAll(".cu-asist-pila .cu-asist-marca.off")).toHaveLength(2);
   });
 });

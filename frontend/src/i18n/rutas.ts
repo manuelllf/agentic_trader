@@ -15,22 +15,35 @@ export const RUTAS_CALCULADORAS = [
 
 const TRADUCIBLES = [
   /^\/$/,
-  /^\/(liga|como-funciona|entrar|registrar|recuperar|quienes-somos|politica-editorial)$/,
+  /^\/(liga|como-funciona|entrar|registrar|recuperar|quienes-somos|politica-editorial|asistentes)$/,
   /^\/aprender(?:\/[a-z0-9-]+)?$/,
   /^\/estrategias(?:\/[a-z0-9-]+)?$/,
   /^\/calculadoras(?:\/(?:interes-compuesto|ahorro-mensual-objetivo|fire|comisiones-fondos|rentabilidad-anualizada|activos))?$/,
   /^\/legal\/[a-z-]+$/,
 ];
 
+// Rutas públicas con slug propio en inglés: la española y la inglesa no comparten sufijo.
+const RUTAS_EN_ESPECIALES: Record<string, string> = { "/asistentes": "/en/assistants" };
+
 /** La ruta sin el prefijo de idioma: `/en` es la portada y `/en/liga` es `/liga`. */
 export function quitarIdioma(ruta: string): string {
   if (ruta === "/en") return "/";
+  if (ruta === "/en/assistants" || ruta === "/en/assistants/") return "/asistentes";
   return ruta.startsWith("/en/") ? ruta.slice(3) : ruta;
+}
+
+/** La ruta pública en inglés, respetando los slugs propios como `/en/assistants`. */
+export function rutaEnIngles(ruta: string): string {
+  const base = quitarIdioma(ruta);
+  return RUTAS_EN_ESPECIALES[base] ?? (base === "/" ? "/en" : `/en${base}`);
 }
 
 /** Si la ruta (sin query ni fragmento, con o sin `/en`) es una página pública con versión en cada idioma. */
 export function esRutaTraducible(ruta: string): boolean {
-  const base = quitarIdioma(ruta.length > 1 ? ruta.replace(/\/+$/, "") : ruta);
+  const limpia = ruta.length > 1 ? ruta.replace(/\/+$/, "") : ruta;
+  const base = quitarIdioma(limpia);
+  const inglesa = RUTAS_EN_ESPECIALES[base];
+  if ((limpia === "/en" || limpia.startsWith("/en/")) && inglesa && inglesa !== limpia) return false;
   return TRADUCIBLES.some(patron => patron.test(base));
 }
 
@@ -44,11 +57,11 @@ export function rutaEnIdioma(href: string, idioma: Locale): string {
   const [ruta, resto] = partir(href);
   if (!ruta.startsWith("/") || !esRutaTraducible(ruta)) return href;
   const base = quitarIdioma(ruta);
-  return `${idioma === "en" ? (base === "/" ? "/en" : `/en${base}`) : base}${resto}`;
+  return `${idioma === "en" ? rutaEnIngles(base) : base}${resto}`;
 }
 
 /** Los pares de URLs absolutas de una página pública, para canonical, hreflang y sitemap. */
 export function urlsDeIdiomas(origen: string, base: string): Record<Locale, string> {
   const ruta = quitarIdioma(base);
-  return { es: `${origen}${ruta}`, en: `${origen}${ruta === "/" ? "/en" : `/en${ruta}`}` };
+  return { es: `${origen}${ruta}`, en: `${origen}${rutaEnIngles(ruta)}` };
 }

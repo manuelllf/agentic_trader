@@ -2,7 +2,7 @@ import "@/compartido/ui/polyfillIntl";
 import { Platform } from "react-native";
 import type { ReactNode } from "react";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { Proveedores } from "@/compartido/Proveedores";
@@ -12,6 +12,9 @@ import "@/segundo-plano/tarea";
 import { instalarNotificaciones } from "@/compartido/avisos/puerto";
 import { notificaciones } from "@/infra/notificaciones";
 import { BandaSinRed } from "@/compartido/ui/BandaSinRed";
+import { useYo } from "@/compartido/liga/datos";
+import { debeCompletarCuenta } from "@/compartido/liga/completar";
+import { useSesion } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
 import { PantallaError } from "@/funciones/errores";
 import { almacen } from "@/infra/almacen";
@@ -47,6 +50,7 @@ export default function RaizLayout() {
       sesiones={sesiones}
       versionApp={entorno.versionApp}
       apiUrl={entorno.apiUrl}
+      webUrl={entorno.webUrl}
       alFallar={(reintentar) => <PantallaError onReintentar={reintentar} />}
     >
       <Contenido />
@@ -56,6 +60,17 @@ export default function RaizLayout() {
 
 function Contenido(): ReactNode {
   const { color, esquema } = useTema();
+  const router = useRouter();
+  const ruta = usePathname();
+  const sesion = useSesion();
+  const yo = useYo(sesion.estado === "dentro");
+  // Como la web: si la cuenta está pendiente, se pasa por completar salvo en las rutas exentas.
+  // Sin dato de yo no se redirige, para no entrar en bucle si la lectura falla.
+  useEffect(() => {
+    if (sesion.estado === "dentro" && yo.data && debeCompletarCuenta(yo.data.pendiente === true, ruta)) {
+      router.replace("/(acceso)/completar");
+    }
+  }, [sesion.estado, yo.data, ruta, router]);
   // Sin esto la navegación va siempre en claro y el cristal de las barras sale gris sobre negro.
   const base = esquema === "oscuro" ? DarkTheme : DefaultTheme;
   const tema = { ...base, colors: { ...base.colors, primary: color.accent, background: color.bg, text: color.ink } };

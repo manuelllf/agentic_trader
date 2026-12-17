@@ -9,6 +9,7 @@ import { guardarPermisoMcp } from "@/lib/liga/api";
 import { useSupabase } from "@/lib/liga/supabase";
 import { Boton } from "../../_ui/Boton";
 import { MarcoAcceso } from "../../_ui/MarcoAcceso";
+import { IconoVennett, MarcaProveedor, proveedorPorDestino } from "../../cuenta/asistentes/proveedores";
 import {
   esErrorRed,
   esErrorSesion,
@@ -181,6 +182,7 @@ export default function OAuthConsentPage() {
     estadoVisible.tipo === "listo" && estadoVisible.detalles.client.name.trim()
       ? estadoVisible.detalles.client.name.trim()
       : t("auth_oauth_cliente_sin_nombre");
+  const proveedor = estadoVisible.tipo === "listo" ? proveedorPorDestino(estadoVisible.detalles.redirect_uri) : null;
   const host = estadoVisible.tipo === "listo" ? hostDeRedireccion(estadoVisible.detalles.redirect_uri) : null;
 
   return (
@@ -204,7 +206,18 @@ export default function OAuthConsentPage() {
           </div>
         </div>
       ) : (
-        <div className="v3-estado">
+        <div className="v3-estado oauth-cuerpo">
+          <div className="oauth-uni" aria-hidden="true">
+            <IconoVennett className="oauth-uni-vennett" />
+            <span className="oauth-uni-enlace">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+              </svg>
+            </span>
+            <MarcaProveedor proveedor={proveedor} tam="xl" className="oauth-uni-marca" />
+          </div>
+
           <p className="oauth-resumen">{t("auth_oauth_resumen", { cliente })}</p>
 
           {host && (
@@ -225,7 +238,7 @@ export default function OAuthConsentPage() {
           </div>
 
           <div className="oauth-bloque">
-            <label className="v3-acepta">
+            <label className={`oauth-casilla${accion !== null ? " off" : ""}`}>
               <input
                 type="checkbox"
                 checked={permitirBorradores}
@@ -233,7 +246,7 @@ export default function OAuthConsentPage() {
                 aria-describedby="oauth-borradores-ayuda"
                 onChange={(e) => setPermitirBorradores(e.target.checked)}
               />
-              <span className="v3-marca-sel" aria-hidden="true">
+              <span className="oauth-casilla-box" aria-hidden="true">
                 <svg
                   viewBox="0 0 14 14"
                   fill="none"
@@ -248,7 +261,7 @@ export default function OAuthConsentPage() {
               </span>
               <span className="v3-txt">{t("auth_oauth_borradores_label")}</span>
             </label>
-            <p className="v3-ayuda" id="oauth-borradores-ayuda">
+            <p className="oauth-casilla-ayuda" id="oauth-borradores-ayuda">
               {t("auth_oauth_borradores_ayuda")}
             </p>
           </div>
