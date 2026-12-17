@@ -40,7 +40,6 @@ vi.mock("@/components/Enlace", () => ({
 }));
 
 import AsistentesPagina, { generateMetadata } from "./page";
-import { CapturaAsistente } from "./CapturaAsistente";
 
 const valorOriginal = process.env.NEXT_PUBLIC_MCP_PERSONAL_ENABLED;
 
@@ -78,10 +77,7 @@ describe("página pública de asistentes", () => {
     const html = await pintar("es");
     expect(html).toContain(`<h1>${asistentesEs.asistentes_titulo}</h1>`);
     expect(html).toContain(asistentesEs.asistentes_bajada);
-    expect(html).toContain(asistentesEs.asistentes_ejemplo_etiqueta);
-    expect(html).toContain(asistentesEs.asistentes_ejemplo_resultados_pregunta);
-    expect(html).toContain(asistentesEs.asistentes_ejemplo_posiciones_respuesta_1);
-    expect(html).toContain(asistentesEs.asistentes_ejemplo_borrador_respuesta_1);
+    expect(html).not.toContain("<img");
     expect(html).toContain(asistentesEs.asistentes_limites_titulo);
     expect(html).toContain(asistentesEs.asistentes_limites_leer_texto);
     expect(html).toContain(asistentesEs.asistentes_limites_escribir_texto);
@@ -118,41 +114,6 @@ describe("página pública de asistentes", () => {
     expect(html).toContain('href="/registrar?next=/crear"');
   });
 
-  it("deja dos huecos de captura pendientes sin inventar imágenes", async () => {
-    const html = await pintar("es");
-    const pendientes = html.match(new RegExp(asistentesEs.asistentes_captura_pendiente, "g")) ?? [];
-    expect(pendientes).toHaveLength(2);
-    expect(html).toContain("asist-captura-portatil");
-    expect(html).toContain("asist-captura-movil");
-    expect(html).not.toContain("<img");
-  });
-
-  it("el hueco de captura pinta la imagen cuando recibe una ruta", () => {
-    const conImagen = renderToStaticMarkup(
-      <CapturaAsistente
-        tipo="portatil"
-        src="/capturas/cuenta.png"
-        alt="Cuenta"
-        etiqueta="Vista en portátil"
-        pendiente="Captura pendiente"
-      />,
-    );
-    expect(conImagen).toContain('<img');
-    expect(conImagen).toContain('src="/capturas/cuenta.png"');
-    expect(conImagen).toContain('alt="Cuenta"');
-    expect(conImagen).not.toContain("Captura pendiente");
-
-    const sinImagen = renderToStaticMarkup(
-      <CapturaAsistente
-        tipo="movil"
-        alt="Cuenta"
-        etiqueta="Vista en móvil"
-        pendiente="Captura pendiente"
-      />,
-    );
-    expect(sinImagen).not.toContain("<img");
-    expect(sinImagen).toContain("Captura pendiente");
-  });
 });
 
 describe("metadatos y versión inglesa", () => {
@@ -179,9 +140,7 @@ describe("metadatos y versión inglesa", () => {
   it("pinta la página en inglés", async () => {
     const html = await pintar("en");
     expect(html).toContain(`<h1>${asistentesEn.asistentes_titulo}</h1>`);
-    expect(html).toContain(asistentesEn.asistentes_ejemplo_etiqueta);
     expect(html).toContain(asistentesEn.asistentes_limites_no_ver_texto);
-    expect(html).toContain(asistentesEn.asistentes_captura_pendiente);
     expect(html).toContain("Your own OAuth client");
     expect(html).toContain("dcb0bc49-b1b6-4b63-ab83-04b8163d3045");
   });
@@ -217,13 +176,6 @@ describe("interacción de la página", () => {
 
     const boton = (texto: string) =>
       [...host!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === texto);
-
-    await act(async () => {
-      boton("Borrador")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    expect(boton("Borrador")?.getAttribute("aria-pressed")).toBe("true");
-    expect(host.querySelector<HTMLElement>("#asist-hilo-borrador")?.hidden).toBe(false);
-    expect(host.querySelector<HTMLElement>("#asist-hilo-resultados")?.hidden).toBe(true);
 
     await act(async () => {
       boton("Copiar dirección")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));

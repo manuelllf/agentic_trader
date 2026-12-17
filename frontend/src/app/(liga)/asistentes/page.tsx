@@ -4,14 +4,8 @@ import Link from "@/components/Enlace";
 import { metadataCompartir } from "@/lib/sitio";
 import { asistentesMcpHabilitado } from "../cuenta/asistentes/habilitado";
 import { ORDEN_PROVEEDORES, PROVEEDORES, URL_MCP } from "../cuenta/asistentes/proveedores";
-import { CapturaAsistente } from "./CapturaAsistente";
-import { ConversacionEjemplo, type ConversacionEjemploDatos } from "./ConversacionEjemplo";
 import { GuiaAsistentes, type GuiaProveedor } from "./GuiaAsistentes";
 import "./asistentes.css";
-
-// Pendientes de capturas reales: al tenerlas, se pasa aquí su ruta pública.
-const CAPTURA_PORTATIL: string | undefined = undefined;
-const CAPTURA_MOVIL: string | undefined = undefined;
 
 const LIMITES = [
   ["asistentes_limites_leer_titulo", "asistentes_limites_leer_texto"],
@@ -51,27 +45,6 @@ export default async function AsistentesPagina() {
   if (!asistentesMcpHabilitado()) notFound();
   const t = await getTranslations();
 
-  const conversaciones: ConversacionEjemploDatos[] = [
-    {
-      id: "resultados",
-      etiqueta: t("asistentes_ejemplo_resultados_tab"),
-      pregunta: t("asistentes_ejemplo_resultados_pregunta"),
-      respuesta: [t("asistentes_ejemplo_resultados_respuesta_1"), t("asistentes_ejemplo_resultados_respuesta_2")],
-    },
-    {
-      id: "posiciones",
-      etiqueta: t("asistentes_ejemplo_posiciones_tab"),
-      pregunta: t("asistentes_ejemplo_posiciones_pregunta"),
-      respuesta: [t("asistentes_ejemplo_posiciones_respuesta_1"), t("asistentes_ejemplo_posiciones_respuesta_2")],
-    },
-    {
-      id: "borrador",
-      etiqueta: t("asistentes_ejemplo_borrador_tab"),
-      pregunta: t("asistentes_ejemplo_borrador_pregunta"),
-      respuesta: [t("asistentes_ejemplo_borrador_respuesta_1"), t("asistentes_ejemplo_borrador_respuesta_2")],
-    },
-  ];
-
   const proveedores: GuiaProveedor[] = ORDEN_PROVEEDORES.map((id) => {
     const prov = PROVEEDORES[id];
     return {
@@ -89,20 +62,13 @@ export default async function AsistentesPagina() {
     <main className="scroll lv-pagina pg-pagina asist-pagina">
       <div className="asist-hoja">
         <section className="asist-sec asist-hero">
-          <div className="asist-wrap asist-hero-grid">
-            <div>
-              <h1>{t("asistentes_titulo")}</h1>
-              <p className="asist-lead">{t("asistentes_bajada")}</p>
-              <div className="asist-hero-ctas">
-                <a className="asist-btn asist-btn-pri" href="#conectar">{t("asistentes_cta_conectar")}</a>
-                <a className="asist-btn asist-btn-sec" href="#permisos">{t("asistentes_cta_permisos")}</a>
-              </div>
+          <div className="asist-wrap">
+            <h1>{t("asistentes_titulo")}</h1>
+            <p className="asist-lead">{t("asistentes_bajada")}</p>
+            <div className="asist-hero-ctas">
+              <a className="asist-btn asist-btn-pri" href="#conectar">{t("asistentes_cta_conectar")}</a>
+              <a className="asist-btn asist-btn-sec" href="#permisos">{t("asistentes_cta_permisos")}</a>
             </div>
-            <ConversacionEjemplo
-              etiqueta={t("asistentes_ejemplo_etiqueta")}
-              ariaTema={t("asistentes_ejemplo_aria")}
-              conversaciones={conversaciones}
-            />
           </div>
         </section>
 
@@ -114,22 +80,6 @@ export default async function AsistentesPagina() {
               <Link className="asist-btn asist-btn-sec asist-btn-sm asist-cuenta-cta" href="/cuenta/asistentes">
                 {t("asistentes_cuenta_enlace")}
               </Link>
-            </div>
-            <div className="asist-capturas">
-              <CapturaAsistente
-                tipo="portatil"
-                src={CAPTURA_PORTATIL}
-                alt={t("asistentes_captura_portatil")}
-                etiqueta={t("asistentes_captura_portatil")}
-                pendiente={t("asistentes_captura_pendiente")}
-              />
-              <CapturaAsistente
-                tipo="movil"
-                src={CAPTURA_MOVIL}
-                alt={t("asistentes_captura_movil")}
-                etiqueta={t("asistentes_captura_movil")}
-                pendiente={t("asistentes_captura_pendiente")}
-              />
             </div>
           </div>
         </section>
