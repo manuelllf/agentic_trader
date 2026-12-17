@@ -66,7 +66,7 @@ def widget(db: Session = Depends(db_usuario)) -> WidgetOut:
     puestos: dict = {}
     if sp is not None:
         t = _temporada(db, en_juego.temporada_id)
-        clasificacion = _general_viva(db, t, en_juego, vivo, 0, 10_000, None, "rentabilidad", True)
+        clasificacion = _general_viva(db, t, en_juego, vivo, 0, 10_000, None, True)
         puestos = {f.equipo.id: f for f in clasificacion.filas}
 
     estrategias = []

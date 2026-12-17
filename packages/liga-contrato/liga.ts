@@ -2167,8 +2167,7 @@ export interface paths {
         };
         /**
          * Clasificacion
-         * @description Por defecto, rentabilidad acumulada de la temporada; con `orden=puntos`, puntos,
-         *     luego diferencia compuesta contra el S&P y fecha de alta.
+         * @description Rentabilidad acumulada de la temporada; empates por diferencia con el S&P y alta.
          */
         get: operations["clasificacion_liga_publico_clasificacion_get"];
         put?: never;
@@ -10341,7 +10340,6 @@ export interface operations {
                 desde?: number;
                 cuantos?: number;
                 alias?: string | null;
-                orden?: "rentabilidad" | "puntos";
             };
             header?: {
                 authorization?: string;

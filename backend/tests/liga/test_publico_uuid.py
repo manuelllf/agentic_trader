@@ -41,7 +41,6 @@ def cliente(monkeypatch):
     monkeypatch.setattr(rp, "_jornada", lambda _db, where, *_a:
                         jornada if where in ("id = :j", "estado = 'cerrada'") else None)
     monkeypatch.setattr(rp, "retornos_acumulados", lambda *_a: {})
-    monkeypatch.setattr(rp, "movimientos_clasificacion", lambda *_a: {})
     monkeypatch.setattr(rp, "movimientos_rentabilidad", lambda *_a: {})
     monkeypatch.setattr(rp, "series_acumuladas", lambda *_a: {})
     monkeypatch.setattr(rp, "rentabilidad_sp_temporada", lambda *_a: None)
@@ -57,8 +56,7 @@ def cliente(monkeypatch):
 
 @pytest.mark.parametrize("con_sesion", [False, True])
 @pytest.mark.parametrize("ruta", [
-    "/publico/clasificacion?orden=rentabilidad&cuantos=1&alias=ana",
-    "/publico/clasificacion?orden=puntos&cuantos=1&alias=ana",
+    "/publico/clasificacion?cuantos=1&alias=ana",
     "/publico/jornada/1", "/publico/portada",
 ])
 def test_uuid_solo_con_sesion(cliente, con_sesion, ruta):

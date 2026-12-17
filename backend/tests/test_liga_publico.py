@@ -187,7 +187,7 @@ def test_el_premio_solo_se_ve_si_se_enciende_y_no_nombra_a_nadie(liga) -> None: 
         cx.close()
 
 
-def test_la_clasificacion_se_ordena_por_rentabilidad_o_por_puntos(liga) -> None:  # noqa: ANN001
+def test_la_clasificacion_se_ordena_por_rentabilidad(liga) -> None:  # noqa: ANN001
     from decimal import Decimal
 
     cliente, usuario, estrategia, temporada, jornada, juega = liga
@@ -210,42 +210,27 @@ def test_la_clasificacion_se_ordena_por_rentabilidad_o_por_puntos(liga) -> None:
 
     url = f"/liga/publico/clasificacion?temporada={tid}"
     defecto = cliente.get(url).json()
-    rentabilidad = cliente.get(f"{url}&orden=rentabilidad").json()
-    for c in (defecto, rentabilidad):
-        assert c["total"] == 3
-        assert [f["equipo"]["nombre"] for f in c["filas"]] == [
-            "Golpe", "Constante", "Una sola"]
-        assert [f["posicion"] for f in c["filas"]] == [1, 2, 3]
-        assert [Decimal(f["acumulado"]["rentabilidad"]) for f in c["filas"]] == [
-            Decimal("9.0"), Decimal("1.5"), Decimal("1.0")]
-        # Puestos ganados o perdidos desde el corte anterior, también con el orden por rentabilidad.
-        assert [f["movimiento"] for f in c["filas"]] == [2, -1, -1]
+    assert defecto["total"] == 3
+    assert [f["equipo"]["nombre"] for f in defecto["filas"]] == [
+        "Golpe", "Constante", "Una sola"]
+    assert [f["posicion"] for f in defecto["filas"]] == [1, 2, 3]
+    assert [Decimal(f["acumulado"]["rentabilidad"]) for f in defecto["filas"]] == [
+        Decimal("9.0"), Decimal("1.5"), Decimal("1.0")]
+    # Puestos ganados o perdidos desde el corte anterior.
+    assert [f["movimiento"] for f in defecto["filas"]] == [2, -1, -1]
 
-    puntos = cliente.get(f"{url}&orden=puntos").json()
-    assert puntos["total"] == 3
-    assert [f["equipo"]["nombre"] for f in puntos["filas"]] == [
-        "Constante", "Golpe", "Una sola"]
-    assert [f["puntos"] for f in puntos["filas"]] == [6, 3, 1]
-    assert [f["movimiento"] for f in puntos["filas"]] == [0, 1, -1]
+    # Un cliente antiguo que aún pida el orden por puntos recibe la misma tabla.
+    assert cliente.get(f"{url}&orden=puntos").json()["filas"] == defecto["filas"]
 
-    pagina = cliente.get(
-        f"{url}&orden=rentabilidad&cuantos=1&alias=ana_{sufijo}").json()
+    pagina = cliente.get(f"{url}&cuantos=1&alias=ana_{sufijo}").json()
     assert pagina["total"] == 3
     assert [f["equipo"]["nombre"] for f in pagina["filas"]] == ["Golpe"]
     assert [(f["posicion"], f["equipo"]["nombre"]) for f in pagina["mias"]] == [
         (2, "Constante")]
     assert [f["movimiento"] for f in pagina["filas"] + pagina["mias"]] == [2, -1]
 
-    desplazada = cliente.get(f"{url}&orden=rentabilidad&desde=1&cuantos=1").json()
+    desplazada = cliente.get(f"{url}&desde=1&cuantos=1").json()
     assert desplazada["total"] == 3
     assert [(f["posicion"], f["equipo"]["nombre"]) for f in desplazada["filas"]] == [
         (2, "Constante")]
     assert [f["movimiento"] for f in desplazada["filas"]] == [-1]
-
-    pagina_puntos = cliente.get(
-        f"{url}&orden=puntos&cuantos=1&alias=beto_{sufijo}").json()
-    assert pagina_puntos["total"] == 3
-    assert [f["equipo"]["nombre"] for f in pagina_puntos["filas"]] == ["Constante"]
-    assert [(f["posicion"], f["equipo"]["nombre"]) for f in pagina_puntos["mias"]] == [
-        (2, "Golpe")]
-    assert cliente.get(f"{url}&orden=otra").status_code == 422

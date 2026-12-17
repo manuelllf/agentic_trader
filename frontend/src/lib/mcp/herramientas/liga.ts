@@ -26,9 +26,9 @@ type Clasificacion = {
   sp_temporada?: Decimal | null;
 };
 
-async function leerClasificacion(orden: "puntos" | "rentabilidad", cuantos: number): Promise<Clasificacion | null> {
+async function leerClasificacion(cuantos: number): Promise<Clasificacion | null> {
   try {
-    const r = await fetch(`${API_URL}/liga/publico/clasificacion?orden=${orden}&cuantos=${cuantos}`, { next: { revalidate: 600 } });
+    const r = await fetch(`${API_URL}/liga/publico/clasificacion?cuantos=${cuantos}`, { next: { revalidate: 600 } });
     return r.ok ? ((await r.json()) as Clasificacion) : null;
   } catch {
     return null;
@@ -65,7 +65,6 @@ function sinLiga(lang: Locale): Resultado {
 }
 
 const esquemaClasificacion = z.strictObject({
-  order_by: z.enum(["puntos", "rentabilidad"]).default("puntos").describe("Sort by points or by cumulative return."),
   limit: z.number().int().min(1).max(50).default(20),
   lang: idiomaSchema,
 });
@@ -74,10 +73,10 @@ export const clasificacionLiga: DefinicionHerramienta<typeof esquemaClasificacio
   nombre: "get_league_standings",
   titulo: "League standings",
   descripcion:
-    "Public Vennett league standings for the current season: strategy name, points, rounds and cumulative return versus the S&P 500. Paper trading (simulated money). No user aliases are returned.",
+    "Public Vennett league standings for the current season, ranked by cumulative return: strategy name, rounds and return versus the S&P 500. Paper trading (simulated money). No user aliases are returned.",
   esquema: esquemaClasificacion,
-  async ejecutar({ order_by, limit, lang }) {
-    const datos = await leerClasificacion(order_by, limit);
+  async ejecutar({ limit, lang }) {
+    const datos = await leerClasificacion(limit);
     if (!datos) return sinLiga(lang);
     return {
       datos: conAviso(
@@ -122,7 +121,7 @@ export const estrategiasDeLaCasa: DefinicionHerramienta<typeof esquemaCasa> = {
     "Cumulative results of Vennett's three house strategies (Alpha, Omega, Lambda) against the S&P 500, with a short description of each. Never returns individual holdings.",
   esquema: esquemaCasa,
   async ejecutar({ strategy, lang }) {
-    const datos = await leerClasificacion("puntos", 100);
+    const datos = await leerClasificacion(100);
     if (!datos) return sinLiga(lang);
     const casa = datos.filas.filter((f) => f.equipo.casa && (strategy === "all" || f.equipo.casa === strategy));
     return {

@@ -16746,7 +16746,7 @@
     },
     "/liga/publico/clasificacion": {
       "get": {
-        "description": "Por defecto, rentabilidad acumulada de la temporada; con `orden=puntos`, puntos,\nluego diferencia compuesta contra el S&P y fecha de alta.",
+        "description": "Rentabilidad acumulada de la temporada; empates por diferencia con el S&P y alta.",
         "operationId": "clasificacion_liga_publico_clasificacion_get",
         "parameters": [
           {
@@ -16804,20 +16804,6 @@
                 }
               ],
               "title": "Alias"
-            }
-          },
-          {
-            "in": "query",
-            "name": "orden",
-            "required": false,
-            "schema": {
-              "default": "rentabilidad",
-              "enum": [
-                "rentabilidad",
-                "puntos"
-              ],
-              "title": "Orden",
-              "type": "string"
             }
           },
           {

@@ -42,13 +42,12 @@ describe("language preference ownership", () => {
 });
 
 describe("getClasificacion", () => {
-  it("usa rentabilidad por defecto y acepta puntos", async () => {
+  it("pide la primera página sin opción de orden", async () => {
     const fetch = vi.fn().mockResolvedValue(new Response('{"filas":[]}', { status: 200 }));
     vi.stubGlobal("fetch", fetch);
     await getClasificacion();
-    expect(String(fetch.mock.calls[0][0])).toContain("orden=rentabilidad");
-    await getClasificacion({ orden: "puntos" });
-    expect(String(fetch.mock.calls[1][0])).toContain("orden=puntos");
+    expect(String(fetch.mock.calls[0][0])).toContain("/liga/publico/clasificacion?desde=0&cuantos=50");
+    expect(String(fetch.mock.calls[0][0])).not.toContain("orden=");
   });
 });
 

@@ -20,7 +20,6 @@ from app.liga.auth import Identidad, identidad_opcional
 from app.liga.comparativa import (
     RentabilidadAcumulada,
     clasificacion_viva,
-    movimientos_clasificacion,
     movimientos_rentabilidad,
     rentabilidad_sp_temporada,
     retornos_acumulados,
@@ -29,12 +28,10 @@ from app.liga.comparativa import (
 from app.liga.db import db_anon
 from app.liga.procesos import diario, premio, temporadas
 
-Orden = Literal["rentabilidad", "puntos"]
-
 
 def ordenar_por_rentabilidad(filas: list, acumulados: dict[str, dict]) -> list:
     """Mayor rentabilidad acumulada primero y sin acumulado al final; los empates siguen el
-    orden de entrada (puntos, diferencia, alta)."""
+    orden de entrada (diferencia, alta)."""
     return sorted(filas, key=lambda f: (
         f.eid not in acumulados,
         -acumulados[f.eid]["rentabilidad"] if f.eid in acumulados else Decimal(0)))
@@ -288,7 +285,7 @@ def _clasificacion_viva_activa() -> bool:
 
 def _general_viva(db: Session, t: TemporadaOut, jornada, vivo: dict,
                   desde: int, cuantos: int, alias: str | None,
-                  orden: Orden, con_id: bool) -> Clasificacion:
+                  con_id: bool) -> Clasificacion:
     vivas = clasificacion_viva(db, t.id, vivo, jornada)
     oficiales = db.execute(text(f"""
         select {_EQUIPO}, e.creada, c.puntos, c.jornadas, c.ganadas,
@@ -343,11 +340,9 @@ def _general_viva(db: Session, t: TemporadaOut, jornada, vivo: dict,
 def clasificacion(temporada: int | None = None, desde: int = Query(0, ge=0),
                   cuantos: int = Query(50, ge=1, le=100),
                   alias: str | None = Query(None, min_length=1, max_length=20),
-                  orden: Orden = Query("rentabilidad"),
                   db: Session = Depends(db_anon),
                   ident: Identidad | None = Depends(identidad_opcional)) -> Clasificacion:
-    """Por defecto, rentabilidad acumulada de la temporada; con `orden=puntos`, puntos,
-    luego diferencia compuesta contra el S&P y fecha de alta."""
+    """Rentabilidad acumulada de la temporada; empates por diferencia con el S&P y alta."""
     con_id = ident is not None
     t = _temporada(db, temporada)
     if t is None:
@@ -361,7 +356,7 @@ def clasificacion(temporada: int | None = None, desde: int = Query(0, ge=0),
         if en_juego is not None:
             vivo = diario.vivo(en_juego.id)
             if vivo and vivo.get("sp") is not None:
-                return _general_viva(db, t, en_juego, vivo, desde, cuantos, alias, orden, con_id)
+                return _general_viva(db, t, en_juego, vivo, desde, cuantos, alias, con_id)
     base = f"""
         from liga.v_clasificacion c
         {_JOIN_EQUIPO.format(col="c.estrategia_id")}
@@ -369,57 +364,22 @@ def clasificacion(temporada: int | None = None, desde: int = Query(0, ge=0),
     """
     total = db.execute(text(f"select count(*) {base}"), {"t": t.id}).scalar_one()
     columnas = f"{_EQUIPO}, c.puntos, c.jornadas, c.ganadas, c.empatadas, c.perdidas, c.dif_sp"
-    orden_sql = "c.dif_sp desc, e.creada, e.id"
-    consulta = f"select {columnas} {base} order by {orden_sql}"
-    if True:
-        todas = db.execute(text(consulta), {"t": t.id}).all()
-        acumulados = retornos_acumulados(db, [f.eid for f in todas])
-        series = series_acumuladas(db, [f.eid for f in todas])
-        movimientos = movimientos_rentabilidad(db, t.id)
-        ordenadas = ordenar_por_rentabilidad(todas, acumulados)
-        filas = ordenadas[desde:desde + cuantos]
-        mias = []
-        if alias:
-            mias = [
-                _fila(i + 1, f, con_id, acumulados.get(f.eid), movimientos.get(f.eid),
-                      serie=series.get(f.eid))
-                for i, f in enumerate(ordenadas)
-                if i >= desde + cuantos and f.alias == alias.strip().lower()
-            ][:10]
-        return Clasificacion(
-            temporada=t, total=total, sp_temporada=rentabilidad_sp_temporada(db, t.id, None),
-            filas=[_fila(desde + i + 1, f, con_id, acumulados.get(f.eid), movimientos.get(f.eid),
-                         serie=series.get(f.eid))
-                   for i, f in enumerate(filas)],
-            mias=mias)
-    filas = db.execute(text(f"""
-        {consulta}
-        offset :desde limit :cuantos
-    """), {"t": t.id, "desde": desde, "cuantos": cuantos}).all()
-    fuera = []
-    if alias:
-        fuera = db.execute(text(f"""
-            select * from (
-              select {columnas},
-                     row_number() over (
-                       order by {orden_sql}) as pos
-              {base}
-            ) r
-            where r.alias = :alias and r.pos > :ultima
-            order by r.pos limit 10
-        """), {"t": t.id, "alias": alias.strip().lower(), "ultima": desde + cuantos}).all()
-    visibles = [f.eid for f in filas] + [f.eid for f in fuera]
-    acumulados = retornos_acumulados(db, visibles)
-    series = series_acumuladas(db, visibles)
-    movimientos = movimientos_clasificacion(db, t.id)
+    todas = db.execute(text(f"select {columnas} {base} order by c.dif_sp desc, e.creada, e.id"),
+                       {"t": t.id}).all()
+    acumulados = retornos_acumulados(db, [f.eid for f in todas])
+    series = series_acumuladas(db, [f.eid for f in todas])
+    movimientos = movimientos_rentabilidad(db, t.id)
+    ordenadas = ordenar_por_rentabilidad(todas, acumulados)
+
+    def fila(i: int, f) -> FilaClasificacion:
+        return _fila(i + 1, f, con_id, acumulados.get(f.eid), movimientos.get(f.eid),
+                     serie=series.get(f.eid))
+
     return Clasificacion(
         temporada=t, total=total, sp_temporada=rentabilidad_sp_temporada(db, t.id, None),
-        filas=[_fila(desde + i + 1, f, con_id, acumulados.get(f.eid), movimientos.get(f.eid),
-                     serie=series.get(f.eid))
-               for i, f in enumerate(filas)],
-        mias=[_fila(f.pos, f, con_id, acumulados.get(f.eid), movimientos.get(f.eid),
-                    serie=series.get(f.eid))
-              for f in fuera])
+        filas=[fila(i, f) for i, f in enumerate(ordenadas) if desde <= i < desde + cuantos],
+        mias=[fila(i, f) for i, f in enumerate(ordenadas)
+              if i >= desde + cuantos and alias and f.alias == alias.strip().lower()][:10])
 
 
 @router.get("/jornada/{jornada_id}", response_model=JornadaDetalle)

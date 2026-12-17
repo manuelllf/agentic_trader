@@ -81,21 +81,19 @@ def _preparar(monkeypatch, formada=True, sp=Decimal("1")):
     monkeypatch.setattr(rp.diario, "vivo", lambda jid: vivo)
     monkeypatch.setattr(cp, "periodos_cerrados", lambda _db, ids: {
         eid: cerrados[eid] for eid in ids if eid in cerrados})
-    monkeypatch.setattr(rp, "movimientos_clasificacion", lambda *_a: {"a": 2})
     monkeypatch.setattr(rp, "movimientos_rentabilidad", lambda *_a: {"a": 2})
     monkeypatch.setattr(rp, "rentabilidad_sp_temporada", lambda *_a: Decimal("4.1"))
     return Db(), jornada, vivo, cerrados
 
 
-def _clasificacion(db, orden="rentabilidad", desde=0, cuantos=50, alias=None):
+def _clasificacion(db, desde=0, cuantos=50, alias=None):
     return rp.clasificacion(
-        temporada=1, desde=desde, cuantos=cuantos, alias=alias,
-        orden=orden, db=db, ident=None)
+        temporada=1, desde=desde, cuantos=cuantos, alias=alias, db=db, ident=None)
 
 
 def test_la_serie_acaba_en_el_acumulado_y_la_temporada_lleva_su_sp(monkeypatch):
     db, _jornada, _vivo, _cerrados = _preparar(monkeypatch)
-    resultado = _clasificacion(db, orden="rentabilidad")
+    resultado = _clasificacion(db)
     fila = next(f for f in resultado.filas if f.equipo.nombre == "a")
     assert fila.serie == [Decimal(0), Decimal("10.0000"), Decimal("4.5000")]
     assert fila.serie[-1] == fila.acumulado.rentabilidad
@@ -144,16 +142,6 @@ def test_el_provisional_puede_cambiar_el_lider_y_pagina_con_mias(monkeypatch):
     assert [f.posicion for f in desplazada.mias] == [1, 3, 4]
 
 
-def test_desempate_de_puntos_usa_diferencia_y_movimientos_oficiales(monkeypatch):
-    db, _, vivo, _ = _preparar(monkeypatch)
-    vivo["por_inscripcion"][10] = {"rentabilidad": Decimal("0"), "puntos": 3}
-    respuesta = _clasificacion(db, orden="puntos")
-    assert [f.equipo.nombre for f in respuesta.filas[:2]] == ["b", "a"]
-    assert [f.puntos for f in respuesta.filas[:2]] == [6, 6]
-    assert respuesta.filas[0].dif_sp > respuesta.filas[1].dif_sp
-    assert respuesta.filas[1].movimiento == 2
-
-
 def test_diferencia_usa_toda_la_temporada_aunque_haya_huecos(monkeypatch):
     db, jornada, vivo, cerrados = _preparar(monkeypatch)
     cerrados["a"] = [
@@ -167,12 +155,11 @@ def test_diferencia_usa_toda_la_temporada_aunque_haya_huecos(monkeypatch):
     assert fila.puntos == 3 and fila.jornadas == 2
 
 
-@pytest.mark.parametrize("orden", ["rentabilidad", "puntos"])
-def test_interruptor_apagado_conserva_la_respuesta_cerrada(monkeypatch, orden):
+def test_interruptor_apagado_conserva_la_respuesta_cerrada(monkeypatch):
     db, _, _, _ = _preparar(monkeypatch)
     monkeypatch.setattr(rp, "_clasificacion_viva_activa", lambda: False)
     monkeypatch.setattr(rp.diario, "vivo", lambda *_a: pytest.fail("vivo"))
-    respuesta = _clasificacion(db, orden=orden)
+    respuesta = _clasificacion(db)
     assert respuesta.total == 3
     assert respuesta.jornada_provisional is None
     assert all(not f.provisional for f in respuesta.filas)
