@@ -66,10 +66,11 @@ describe("MCP personal", () => {
     expect((await GET(new Request("https://vennett.app/api/mcp/me"))).status).toBe(401);
   });
 
-  it("lista las cinco herramientas personales: cuatro de lectura y una de escritura de borradores", async () => {
+  it("lista las herramientas personales: todo lectura salvo la de borradores", async () => {
     const cuerpo = (await (await pedir("tools/list", {}, "token-bueno")).json()) as { result: { tools: { name: string; annotations: unknown }[] } };
     expect(cuerpo.result.tools.map((t) => t.name)).toEqual([
-      "get_my_strategies", "get_my_strategy_detail", "get_my_jornada_results", "get_my_league_position", "create_strategy_draft",
+      "get_my_strategies", "get_my_strategy_detail", "get_my_jornada_results", "get_my_league_position",
+      "get_strategy_catalog", "check_strategy_draft", "create_strategy_draft",
     ]);
     for (const t of cuerpo.result.tools) {
       const escribe = t.name === "create_strategy_draft";
@@ -126,6 +127,14 @@ describe("MCP personal", () => {
     expect(JSON.parse(String(init.body))).toMatchObject({ nombre: "Poca deuda", reglas: [{ clave: "deuda" }], n_empresas: 5, max_por_sector: 0 });
     expect(result?.structuredContent).toMatchObject({ created: true, state: "borrador" });
     expect(String(result?.structuredContent.next_step)).toContain("borrador privado");
+  });
+
+  it("al validar, no dice que el asistente no puede crear la estrategia", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ valida: true, errores: [], catalogo_version: 1 })));
+    const { name: _nombre, ...receta } = borrador;
+    const { result } = await llamar("check_strategy_draft", receta);
+    expect(result?.structuredContent.valid).toBe(true);
+    expect(String(result?.structuredContent.next_step)).toContain("create_strategy_draft");
   });
 
   it("si el usuario no permitió borradores, devuelve el motivo del backend", async () => {

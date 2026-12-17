@@ -6,7 +6,7 @@ import { escribirPropio, leerPropio, type LecturaBackend } from "../backend";
 import { idiomaSchema, redondear } from "../comun";
 import { conAviso, urlPublica } from "../descargo";
 import { ESCRITURA_BORRADOR, type DefinicionHerramienta, type HerramientaAny, type Resultado } from "../herramienta";
-import { camposBorrador } from "./estrategias";
+import { camposBorrador, catalogoDeEstrategias, comprobarBorrador } from "./estrategias";
 
 export type ContextoPersonal = { token: string };
 
@@ -239,10 +239,33 @@ const crearBorrador: DefinicionHerramienta<typeof esquemaCrear, ContextoPersonal
   },
 };
 
+const catalogoPersonal: HerramientaAny<ContextoPersonal> = {
+  ...catalogoDeEstrategias,
+  ejecutar: (args: Parameters<typeof catalogoDeEstrategias.ejecutar>[0]) => catalogoDeEstrategias.ejecutar(args),
+};
+
+// Misma comprobación que la pública; aquí el siguiente paso puede ser crear el borrador.
+const comprobarPersonal: HerramientaAny<ContextoPersonal> = {
+  ...comprobarBorrador,
+  descripcion:
+    "Checks a draft strategy recipe against Vennett's engine WITHOUT saving anything. Returns whether it is valid and, if not, what to fix in plain language. Run it before create_strategy_draft.",
+  async ejecutar(args: Parameters<typeof comprobarBorrador.ejecutar>[0]) {
+    const r = await comprobarBorrador.ejecutar(args);
+    if (r.datos.valid) {
+      r.datos.next_step = args.lang === "en"
+        ? "The draft is valid. Create it with create_strategy_draft if the user allowed drafts; otherwise the user creates it in the web app."
+        : "El borrador es válido. Créalo con create_strategy_draft si el usuario permitió borradores; si no, lo crea en la web.";
+    }
+    return r;
+  },
+};
+
 export const HERRAMIENTAS_PERSONALES: HerramientaAny<ContextoPersonal>[] = [
   misEstrategias,
   detalleEstrategia,
   resultadosPropios,
   posicionEnLiga,
+  catalogoPersonal,
+  comprobarPersonal,
   crearBorrador,
 ];
