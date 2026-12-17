@@ -3265,6 +3265,19 @@ export interface components {
             /** Turnstile */
             turnstile?: string | null;
         };
+        /** CortePorQueOut */
+        CortePorQueOut: {
+            /** Nombre */
+            nombre: string;
+            /** Nota */
+            nota: number | null;
+            /** Peso */
+            peso: string;
+            /** Puesto */
+            puesto: number;
+            /** Ticker */
+            ticker: string;
+        };
         /** CosteIAOut */
         CosteIAOut: {
             /** Desglose */
@@ -4504,10 +4517,33 @@ export interface components {
         };
         /** PorQueOut */
         PorQueOut: {
+            /**
+             * Dia
+             * Format: date
+             */
+            dia: string;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "entra" | "corte" | "sector" | "regla" | "sin_dato" | "quitada" | "sin_peso" | "foto";
             /** Motivo */
             motivo: string;
+            /** N */
+            n: number;
+            /** Nombre */
+            nombre: string;
+            /** Nota */
+            nota: number | null;
+            /** Peso */
+            peso: string | null;
+            /** Puesto */
+            puesto: number | null;
+            /** Reglas */
+            reglas: components["schemas"]["ReglaPorQueOut"][];
             /** Ticker */
             ticker: string;
+            ultima: components["schemas"]["CortePorQueOut"] | null;
         };
         /** Portada */
         Portada: {
@@ -4941,6 +4977,15 @@ export interface components {
             params?: {
                 [key: string]: unknown;
             };
+        };
+        /** ReglaPorQueOut */
+        ReglaPorQueOut: {
+            /** Cumple */
+            cumple: boolean;
+            /** Detalle */
+            detalle: string;
+            /** Motivo */
+            motivo: string | null;
         };
         /** ReglaPreviewIn */
         ReglaPreviewIn: {

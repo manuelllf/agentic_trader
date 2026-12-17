@@ -1,5 +1,6 @@
 """La receta vigente se evalúa sobre la imagen global, sin necesitar inscripciones."""
 
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
@@ -58,6 +59,7 @@ def escenario(monkeypatch):
     receta_de = Mock(return_value=receta)
     monkeypatch.setattr(rutas, "_receta_de", receta_de)
     monkeypatch.setattr(estrategias, "respuestas_sistema", lambda *_: {})
+    monkeypatch.setattr(estrategias, "dia_de_foto", lambda foto: date(2026, 11, 30))
     monkeypatch.setattr(preview._LIMITE_PREVIEW, "permitido", lambda uid: True)
     usuario = Mock()
     eid = uuid4()
@@ -105,7 +107,9 @@ def test_formada_conserva_foto_y_escaneo_sin_inscripciones(escenario):
 def test_receta_es_la_ultima_de_la_estrategia(escenario):
     escenario.jornada(scan=200)
     antes = escenario.consultar()
-    escenario.receta_de.assert_called_once_with(escenario.usuario, escenario.eid)
+    escenario.receta_de.assert_called_once_with(escenario.usuario, escenario.eid,
+                                                dueno="usuario")
+    assert (antes.dia, antes.estado, antes.n) == (date(2026, 11, 30), "quitada", 3)
     escenario.receta.excluidas = []
     assert escenario.consultar().motivo != antes.motivo
 

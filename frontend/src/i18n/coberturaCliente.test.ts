@@ -292,6 +292,7 @@ const CLAVES_DINAMICAS_AUDITADAS: Record<string, { domains?: readonly Domain[]; 
   "app/(liga)/ficha/[id]/CarteraFicha.tsx::MOTIVOS[s.causa] ?? \"strategies_evidence_unavailable\"": { domains: ["strategies"] },
   "app/(liga)/ficha/[id]/CarteraFicha.tsx::ETIQUETA_DATO[dato]": { domains: ["appFicha", "strategies"] },
   "app/(liga)/ficha/[id]/CarteraFicha.tsx::ETIQUETA_PESO[k]": { domains: ["builder", "strategies"] },
+  "app/(liga)/ficha/[id]/PorQueFicha.tsx::f.clave": { domains: ["appFicha"] },
   "app/(liga)/ficha/[id]/FichaContenido.tsx::clave": {
     keys: ["app_ficha_motivo_ofensivo", "app_ficha_motivo_suplantacion", "app_ficha_motivo_spam", "app_ficha_motivo_otro"],
   },

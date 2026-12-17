@@ -21,9 +21,10 @@ import { useCatalogoFicha, useFicha, useVentanaFicha } from "../consultas/ficha"
 import { CarteraFicha } from "../componentes/CarteraFicha";
 import { HojaCompartir } from "../componentes/HojaCompartir";
 import { MetodologiaFicha } from "../componentes/MetodologiaFicha";
+import { PorQueFicha } from "../componentes/PorQueFicha";
 import { ResultadosFicha } from "../componentes/ResultadosFicha";
 import { puedeCompartirFicha } from "../modelo/tarjeta";
-import type { MercadoFicha } from "../modelo/tipos";
+import type { MercadoFicha, RendimientoFicha } from "../modelo/tipos";
 
 type Seccion = "cartera" | "metodologia" | "resultados";
 type PropsDetalle = ComponentProps<typeof PaginaDetalle> & { acciones?: AccionCabecera[] };
@@ -223,6 +224,16 @@ export function PantallaFicha({ id, compartirAlAbrir = false }: {
       <Segmento opciones={tabs} valor={seccion} alElegir={setSeccion} />
 
       {seccion === "cartera" && <CarteraFicha ficha={f} locale={locale} cierreVentana={cierreVentana} />}
+      {seccion === "cartera" && f.es_dueno && !f.casa && f.receta && (
+        <PorQueFicha
+          key={f.id}
+          id={f.id}
+          locale={locale}
+          pesos={new Map(((f.rendimiento as RendimientoFicha | null)?.evidencia?.posiciones ?? f.posiciones)
+            .map((p) => [p.ticker, Number(p.peso ?? 0)]))}
+          nombres={new Map(f.posiciones.flatMap((p) => (p.nombre ? [[p.ticker, p.nombre] as const] : [])))}
+        />
+      )}
       {seccion === "metodologia" && (
         <MetodologiaFicha
           ficha={f}

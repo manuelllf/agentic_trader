@@ -88,5 +88,21 @@
   "app_ficha_cartera_y_resultados": "Cartera y resultados",
   "app_ficha_empresa_col": "Empresa",
   "app_ficha_jornada_col": "Jornada",
-  "app_ficha_sp_col": "S&P 500"
+  "app_ficha_sp_col": "S&P 500",
+  "app_porque_buscar": "¿Por qué no está…?",
+  "app_porque_borrar": "Borrar",
+  "app_porque_fuera": "Fuera",
+  "app_porque_sin_resultados": "Solo miramos cotizadas en EE. UU.",
+  "app_porque_en_cartera": "{ticker} · en tu cartera",
+  "app_porque_entraria": "{ticker} · entraría ahora",
+  "app_porque_puesto": "{puesto}.ª · nota {nota}",
+  "app_porque_corte": "corte",
+  "app_porque_cumple": "{count, plural, one {Cumple tu regla} other {Cumple tus # reglas}}",
+  "app_porque_no_este_mes": "No está en la cartera de este mes",
+  "app_porque_y_mas": "{motivo} (y {count} más)",
+  "app_porque_ver": "Ver reglas",
+  "app_porque_ocultar": "Ocultar",
+  "app_porque_barra": "Cumple {ok} de {total} reglas",
+  "app_porque_fecha": "Datos del {fecha}",
+  "app_porque_si": "Cumple"
 }

@@ -129,3 +129,5 @@ export function fecha(valor: Date | string, ahora: Date = new Date(), locale: Lo
   const base = `${dia} de ${nombreMes(mes, locale)}`;
   return anio === anioActual ? base : `${base} de ${anio}`;
 }
+
+export * from "./porQue";

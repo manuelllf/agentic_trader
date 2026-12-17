@@ -13,6 +13,7 @@ import time
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass
+from datetime import date
 
 from fastapi import HTTPException
 from sqlalchemy import text
@@ -54,7 +55,7 @@ from app.liga.motor.seleccion import Receta as RecetaMotor
 from app.liga.motor.seleccion import validar_receta as _validar_receta_motor
 from app.liga.nombres_empresas import corto
 from app.liga.procesos import datos as procesos_datos
-from app.liga.procesos.comun import ErrorProceso, fabrica_sistema
+from app.liga.procesos.comun import TZ_BOLSA, ErrorProceso, fabrica_sistema
 from app.liga.procesos.foto import (  # noqa: PLC2701 — reuso deliberado (plan §7)
     _escaneo,
     _foto,
@@ -447,6 +448,15 @@ def foto_y_notas_jornada(foto_id: int, scan_run_id: int) -> Contexto:
     try:
         empresas, notas = _empresas_y_notas(db, foto_id, scan_run_id)
         return Contexto(foto_id, scan_run_id, False, empresas, notas)
+    finally:
+        db.close()
+
+
+def dia_de_foto(foto_id: int) -> date:
+    """El día de bolsa de la foto, para decir de cuándo son los datos."""
+    db = fabrica_sistema()
+    try:
+        return _foto(db, foto_id).fin.astimezone(TZ_BOLSA).date()
     finally:
         db.close()
 

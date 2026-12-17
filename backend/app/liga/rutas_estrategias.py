@@ -39,7 +39,7 @@ from app.liga.ia import pregunta as ia_pregunta
 from app.liga.models import Receta as RecetaModelo
 from app.liga.motor.catalogo import RecetaNoValida
 from app.liga.motor.mensajes import presentar, presentar_lista
-from app.liga.motor.seleccion import explicar, notas_en_cien, seleccionar
+from app.liga.motor.seleccion import diagnosticar, explicar, notas_en_cien, seleccionar
 from app.liga.nombres_empresas import corto
 from app.liga.preview_seleccion import PreviewSeleccionIn
 from app.liga.procesos import datos, diario, omega
@@ -231,9 +231,33 @@ class CostePreguntaOut(BaseModel):
     creditos: Decimal
 
 
+class ReglaPorQueOut(BaseModel):
+    detalle: str
+    cumple: bool
+    motivo: str | None
+
+
+class CortePorQueOut(BaseModel):
+    ticker: str
+    nombre: str
+    puesto: int
+    nota: float | None
+    peso: Decimal
+
+
 class PorQueOut(BaseModel):
     ticker: str
     motivo: str
+    estado: Literal["entra", "corte", "sector", "regla", "sin_dato", "quitada", "sin_peso",
+                    "foto"]
+    dia: date
+    nombre: str
+    puesto: int | None
+    n: int
+    nota: float | None
+    peso: Decimal | None
+    reglas: list[ReglaPorQueOut]
+    ultima: CortePorQueOut | None
 
 
 class EmpresaBusquedaOut(BaseModel):
@@ -701,11 +725,22 @@ def por_que(id: uuid.UUID, ticker: Ticker, ident: Identidad = Depends(require_us
             db: Session = Depends(db_usuario)) -> PorQueOut:
     _exigir_calculo_disponible(ident.uid)
     t = _ticker(ticker)
-    receta = _receta_de(db, id)
+    receta = _receta_de(db, id, dueno=ident.uid)
     ctx = estrategias.contexto_de_referencia()
     seleccion = _seleccionar_con(ctx, receta)
-    motivo = explicar(t, seleccion, datos.receta_motor(receta))
-    return PorQueOut(ticker=t, motivo=presentar(motivo, current_locale.get()))
+    motor = datos.receta_motor(receta)
+    d = diagnosticar(t, seleccion, motor)
+    idioma = current_locale.get()
+    return PorQueOut(
+        ticker=t, motivo=presentar(explicar(t, seleccion, motor), idioma), estado=d.estado,
+        dia=estrategias.dia_de_foto(ctx.foto_id), nombre=corto(t, d.nombre), puesto=d.puesto,
+        n=d.n, nota=d.nota, peso=d.peso,
+        reglas=[ReglaPorQueOut(
+            detalle=" · ".join(presentar(x, idioma) for x in r.detalle), cumple=r.cumple,
+            motivo=None if r.motivo is None else presentar(r.motivo, idioma)) for r in d.reglas],
+        ultima=None if d.ultima is None else CortePorQueOut(
+            ticker=d.ultima.ticker, nombre=corto(d.ultima.ticker, d.ultima.nombre),
+            puesto=d.ultima.puesto, nota=d.ultima.nota, peso=d.ultima.peso))
 
 
 # ---- Buscador del universo ----------------------------------------------------------------------

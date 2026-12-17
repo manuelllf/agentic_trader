@@ -1808,6 +1808,47 @@
         "title": "CorreoIn",
         "type": "object"
       },
+      "CortePorQueOut": {
+        "properties": {
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "peso": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Peso",
+            "type": "string"
+          },
+          "puesto": {
+            "title": "Puesto",
+            "type": "integer"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "nombre",
+          "puesto",
+          "nota",
+          "peso"
+        ],
+        "title": "CortePorQueOut",
+        "type": "object"
+      },
       "CosteIAOut": {
         "properties": {
           "desglose": {
@@ -5472,18 +5513,105 @@
       },
       "PorQueOut": {
         "properties": {
+          "dia": {
+            "format": "date",
+            "title": "Dia",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "entra",
+              "corte",
+              "sector",
+              "regla",
+              "sin_dato",
+              "quitada",
+              "sin_peso",
+              "foto"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
           "motivo": {
             "title": "Motivo",
             "type": "string"
           },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "peso": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peso"
+          },
+          "puesto": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Puesto"
+          },
+          "reglas": {
+            "items": {
+              "$ref": "#/components/schemas/ReglaPorQueOut"
+            },
+            "title": "Reglas",
+            "type": "array"
+          },
           "ticker": {
             "title": "Ticker",
             "type": "string"
+          },
+          "ultima": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CortePorQueOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "ticker",
-          "motivo"
+          "motivo",
+          "estado",
+          "dia",
+          "nombre",
+          "puesto",
+          "n",
+          "nota",
+          "peso",
+          "reglas",
+          "ultima"
         ],
         "title": "PorQueOut",
         "type": "object"
@@ -6842,6 +6970,36 @@
           "clave"
         ],
         "title": "ReglaIn",
+        "type": "object"
+      },
+      "ReglaPorQueOut": {
+        "properties": {
+          "cumple": {
+            "title": "Cumple",
+            "type": "boolean"
+          },
+          "detalle": {
+            "title": "Detalle",
+            "type": "string"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          }
+        },
+        "required": [
+          "detalle",
+          "cumple",
+          "motivo"
+        ],
+        "title": "ReglaPorQueOut",
         "type": "object"
       },
       "ReglaPreviewIn": {

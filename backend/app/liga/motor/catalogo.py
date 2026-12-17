@@ -803,6 +803,21 @@ def _fallo_de_las_que_suman(empresa: EmpresaFoto, suman: list[ReglaPreparada]) -
     return motivos[0] if len(motivos) == 1 else Texto("motor_fuera_de_todas")
 
 
+def comprobar(empresa: EmpresaFoto, preparadas: tuple[ReglaPreparada, ...]
+              ) -> list[tuple[tuple[str, ...], str | None]]:
+    """Cada regla con su detalle y su motivo de fallo; las que suman van juntas en una línea."""
+    suman = [r for r in preparadas if r.regla.suma]
+    resultado, vistas = [], False
+    for regla in preparadas:
+        if not regla.regla.suma:
+            resultado.append(((regla.regla.detalle(regla.params),), regla.evaluar(empresa)))
+        elif not vistas:
+            vistas = True
+            resultado.append((tuple(r.regla.detalle(r.params) for r in suman),
+                              _fallo_de_las_que_suman(empresa, suman)))
+    return resultado
+
+
 def solo_listas_cerradas(reglas: list[dict[str, Any]]) -> int | None:
     """Cuántas empresas hay como mucho si todo lo que suma son empresas con nombre; si no, None."""
     suman = [r for r in reglas if (d := regla_de(r.get("clave"))) is not None and d.suma]

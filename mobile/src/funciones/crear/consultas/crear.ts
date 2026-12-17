@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale } from "use-intl";
 import { ErrorApi, useApi } from "@/compartido/api/Api";
-import type { Catalogo, ContenidoBorrador, EmpresaBusqueda, Mercado, PreviewSeleccion, Receta } from "../modelo/tipos";
+import type { Catalogo, ContenidoBorrador, Mercado, PreviewSeleccion, Receta } from "../modelo/tipos";
 
 const CLAVE_NUEVA = "nueva";
 
@@ -174,24 +174,7 @@ export function usePorQue() {
   });
 }
 
-/** Busca empresas del universo por nombre o ticker. */
-export function useBuscarUniverso(texto: string) {
-  const api = useApi();
-  const q = texto.trim();
-  return useQuery({
-    queryKey: ["liga", "universo", q],
-    enabled: q.length > 0,
-    queryFn: async () => {
-      const { data, response } = await api.GET("/liga/universo/buscar", { params: { query: { q } } });
-      if (!data) throw new ErrorApi(response.status);
-      return data as EmpresaBusqueda[];
-    },
-    staleTime: 5 * 60_000,
-    gcTime: 5 * 60_000,
-    placeholderData: keepPreviousData,
-    meta: { persistir: false },
-  });
-}
+export { useBuscarUniverso } from "@/compartido/consultas/universo";
 
 /**
  * Convierte una frase libre en reglas propuestas, con cancelación. Devuelve también el catálogo con el que

@@ -444,3 +444,36 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
 .lg .fi .fi-aporte-barra i.dn { right: 50%; background: var(--bad); }
 .lg .fi .fi-aportes-suma { display: flex; justify-content: space-between; padding: 10px 0 0; margin-top: 4px; border-top: 1px solid var(--line2); font-weight: 600; color: var(--ink); }
 .lg .fi .fi-aportes-ver { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+
+/* «¿Por qué no está…?»: buscador del dueño bajo la cartera. */
+.lg .fi .fi-pq { display: flex; flex-direction: column; gap: 6px; }
+.lg .fi .fi-pq-campo {
+  display: flex; align-items: center; gap: 9px; min-height: 50px; padding: 0 14px; border-radius: 14px;
+  background: var(--surface2); border: 1.5px solid transparent; color: var(--muted);
+}
+.lg .fi .fi-pq-campo:focus-within { border-color: var(--accent); }
+.lg .fi .fi-pq-campo input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: none; appearance: none; font: inherit; font-size: 17px; color: var(--ink);
+}
+.lg .fi .fi-pq-campo input::-webkit-search-cancel-button { appearance: none; }
+.lg .fi .fi-pq-campo button { min-width: 28px; min-height: 44px; font-size: 20px; line-height: 1; text-align: center; }
+.lg .fi .lv-pildora.fi-pq-fuera { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line2); color: var(--muted); }
+.lg .fi .fi-pq-ultima { opacity: 0.55; }
+.lg .fi .fi-pq-corte {
+  display: flex; align-items: center; gap: 8px; color: var(--accent); font-size: 11px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.lg .fi .fi-pq-corte::before, .lg .fi .fi-pq-corte::after { content: ""; flex: 1; border-top: 1.5px dashed var(--accent); }
+.lg .fi .fi-pq-barra { display: flex; gap: 4px; padding: 10px 0; }
+.lg .fi .fi-pq-barra i { flex: 1; height: 5px; border-radius: 3px; background: var(--accent); }
+.lg .fi .fi-pq-barra i.x { background: var(--bad); }
+.lg .fi .fi-pq-linea { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 20px; color: var(--ink); }
+.lg .fi .fi-pq-linea button { flex: none; font-weight: 600; color: var(--accent); }
+.lg .fi .fi-pq-regla { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 15px; line-height: 20px; color: var(--ink); }
+.lg .fi .fi-pq-regla b { font-weight: 600; color: var(--muted); text-align: right; max-width: 55%; }
+.lg .fi .fi-pq-regla.no b { color: var(--bad); }
+.lg .fi .fi-pq-fecha { margin: 6px 0 0; font-size: 12px; color: var(--muted); text-align: right; }
+.lg .fi .fi-pq-vacio { margin: 8px 2px; font-size: 15px; line-height: 20px; color: var(--muted); }
+@media (min-width: 1024px) {
+  .lg .fi .fi-pq-res { padding: 6px 18px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+}

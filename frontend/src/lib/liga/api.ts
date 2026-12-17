@@ -2,6 +2,7 @@ import { obtener } from "./cache";
 import { browserText } from "../../i18n/browser";
 // Cliente de la API de la liga (`/liga/*`). Manda el token de Supabase; las salas usan lib/api.ts.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { components } from "@vennett/liga-contrato/liga";
 import type { EvidenciaFormacion } from "./evidencia";
 import { avisarError } from "./errores";
 import { sesionCaducada, tokenSesion } from "./supabase";
@@ -297,7 +298,7 @@ export type PreviewSeleccion = {
   conocidas?: EmpresaMuro[];
 };
 
-export type PorQue = { ticker: string; motivo: string };
+export type PorQue = components["schemas"]["PorQueOut"];
 export type EmpresaBusqueda = { ticker: string; nombre: string | null; corto?: string | null; sector: string | null };
 
 export type JornadaFicha = { numero: number; jornada_total: number; rentabilidad: number | null; sp500: number | null };
@@ -589,7 +590,7 @@ export async function costeProbarConPregunta(id: string): Promise<CostePregunta 
   return llamar<CostePregunta>(`/liga/estrategias/${id}/pruebas/coste`);
 }
 
-export async function porQueNoSale(id: string, ticker: string): Promise<PorQue | string> {
+export async function porQue(id: string, ticker: string): Promise<PorQue | string> {
   return llamar<PorQue>(`/liga/estrategias/${id}/por-que/${encodeURIComponent(ticker)}`);
 }
 

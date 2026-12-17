@@ -35,6 +35,7 @@ from app.liga.motor.catalogo import (
     EmpresaFoto,
     RecetaNoValida,
     ReglaPreparada,
+    comprobar,
     preparar,
     primer_fallo,
     solo_listas_cerradas,
@@ -462,6 +463,75 @@ def _porque(f: FilaSeleccion) -> Texto:
     if f.mejor_nota is not None:
         return Texto("motor_porque_destaca", peso=Peso(f.mejor_nota, minusculas=True), nota=nota)
     return nota
+
+
+@dataclass(frozen=True)
+class ReglaVista:
+    detalle: tuple[Texto, ...]
+    cumple: bool
+    motivo: Texto | None
+
+
+@dataclass(frozen=True)
+class EnCorte:
+    """La última empresa que entra, para dibujar la línea de corte."""
+
+    ticker: str
+    nombre: str | None
+    puesto: int
+    nota: float | None
+    peso: Decimal
+
+
+@dataclass(frozen=True)
+class Diagnostico:
+    estado: str
+    nombre: str | None
+    puesto: int | None
+    n: int
+    nota: float | None
+    peso: Decimal | None
+    reglas: tuple[ReglaVista, ...]
+    ultima: EnCorte | None
+
+
+def _sobre_cien(fila: FilaSeleccion) -> float | None:
+    return None if fila.nota_exacta is None else float(redondear(fila.nota_exacta * 10, 1))
+
+
+def diagnosticar(ticker: str, seleccion: Seleccion, receta: Receta) -> Diagnostico:
+    """Lo mismo que `explicar`, en datos: estado, puesto, regla a regla y corte."""
+    n = receta.n_empresas
+    fila = seleccion.fila(ticker)
+    if fila is None:
+        return Diagnostico("foto", None, None, n, None, None, (), None)
+    reglas = tuple(ReglaVista(d, m is None, m)
+                   for d, m in comprobar(fila.empresa, preparar(receta.reglas)))
+    puesto, peso, ultima = None, None, None
+    elegida = next(((i, e) for i, e in enumerate(seleccion.elegidas, 1) if e.ticker == ticker),
+                   None)
+    if fila.excluida:
+        estado = "quitada"
+    elif fila.fallo in (SIN_NOTAS, SIN_RESPUESTA):
+        estado = "sin_dato"
+    elif fila.fallo is not None:
+        estado = "regla"
+    elif elegida is not None:
+        estado, puesto, peso = "entra", elegida[0], elegida[1].peso
+    elif any(f.ticker == ticker for f in seleccion.saltadas_por_sector):
+        estado = "sector"
+    elif any(f.ticker == ticker for f in seleccion.sin_peso):
+        estado = "sin_peso"
+    else:
+        estado = "corte"
+        puestos = {f.ticker: i for i, f in enumerate(seleccion.pasan, 1)}
+        puesto = puestos[ticker]
+        if seleccion.elegidas:
+            u = seleccion.elegidas[-1]
+            ultima = EnCorte(u.ticker, u.fila.empresa.nombre, puestos[u.ticker],
+                             _sobre_cien(u.fila), u.peso)
+    return Diagnostico(estado, fila.empresa.nombre, puesto, n, _sobre_cien(fila), peso, reglas,
+                       ultima)
 
 
 def explicar(ticker: str, seleccion: Seleccion, receta: Receta) -> Texto:

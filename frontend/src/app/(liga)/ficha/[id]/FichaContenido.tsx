@@ -30,6 +30,7 @@ import { CarteraFicha } from "./CarteraFicha";
 import { MetodologiaFicha } from "./MetodologiaFicha";
 import { BloqueJornadasFicha, BloqueSerieFicha, ResultadosFicha } from "./ResultadosFicha";
 import { HojaCompartir } from "./HojaCompartir";
+import { PorQueFicha } from "./PorQueFicha";
 import { puedeCompartirFicha } from "./tarjetaDatos";
 import "../../liga/ranking.css";
 import "./ficha.css";
@@ -175,6 +176,17 @@ export function FichaContenido({ id }: { id: string }) {
     ? (lista.casa ? escudoCasa(lista.casa).color1 : tinteEscudo(lista.escudo))
     : null;
 
+  // Solo el dueño puede preguntar por sus reglas.
+  const enCartera = lista?.rendimiento?.evidencia?.posiciones ?? lista?.posiciones ?? [];
+  const buscador = lista?.es_dueno && !lista.casa && lista.receta ? (
+    <PorQueFicha
+      key={lista.id}
+      id={lista.id}
+      pesos={new Map(enCartera.map((p) => [p.ticker, Number(p.peso ?? 0)]))}
+      nombres={new Map(lista.posiciones.flatMap((p) => (p.nombre ? [[p.ticker, p.nombre]] : [])))}
+    />
+  ) : null;
+
   return (
     <main className="scroll lv-pagina fi">
       {colorHalo && !escritorio && (
@@ -250,6 +262,7 @@ export function FichaContenido({ id }: { id: string }) {
                     escritorio
                     tickerInicial={empresaInicial}
                   />
+                  {buscador}
                   <BloqueJornadasFicha ficha={lista} escritorio />
                 </div>
               ) : (
@@ -290,6 +303,7 @@ export function FichaContenido({ id }: { id: string }) {
                 tickerInicial={empresaInicial}
               />
             )}
+            {vista === "cartera" && buscador}
             {vista === "metodo" && (
               <MetodologiaFicha
                 ficha={lista}

@@ -88,5 +88,21 @@
   "app_ficha_cartera_y_resultados": "Portfolio and results",
   "app_ficha_empresa_col": "Company",
   "app_ficha_jornada_col": "Round",
-  "app_ficha_sp_col": "S&P 500"
+  "app_ficha_sp_col": "S&P 500",
+  "app_porque_buscar": "Why isn't it in…?",
+  "app_porque_borrar": "Clear",
+  "app_porque_fuera": "Out",
+  "app_porque_sin_resultados": "We only cover US-listed companies.",
+  "app_porque_en_cartera": "{ticker} · in your portfolio",
+  "app_porque_entraria": "{ticker} · would get in now",
+  "app_porque_puesto": "#{puesto} · score {nota}",
+  "app_porque_corte": "cutoff",
+  "app_porque_cumple": "{count, plural, one {Meets your rule} other {Meets your # rules}}",
+  "app_porque_no_este_mes": "Not in this month's portfolio",
+  "app_porque_y_mas": "{motivo} (and {count} more)",
+  "app_porque_ver": "See rules",
+  "app_porque_ocultar": "Hide",
+  "app_porque_barra": "Meets {ok} of {total} rules",
+  "app_porque_fecha": "Data as of {fecha}",
+  "app_porque_si": "Met"
 }

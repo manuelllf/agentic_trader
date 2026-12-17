@@ -193,6 +193,7 @@ export function PaginaDetalle({
           onScroll={alDesplazar}
           scrollEventThrottle={32}
           contentInsetAdjustmentBehavior="automatic"
+          automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.pagina, { paddingBottom: (conBarra ? 110 : 0) + zona.bottom + 24 }]}
         >
