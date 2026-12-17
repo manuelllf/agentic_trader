@@ -212,8 +212,22 @@ it("una guía general no tiene índice lateral ni siguiente, y vuelve a la lista
     "/aprender/que-son-las-comisiones-de-un-fondo", "/aprender/rentabilidad-anualizada-que-es", "/aprender/que-es-la-regla-del-4",
     "/aprender/que-es-la-capitalizacion-bursatil", "/aprender/etf-o-fondo-de-inversion", "/aprender/que-es-la-diversificacion",
     "/aprender/que-es-el-per", "/aprender/per-trailing-y-forward", "/aprender/dividendos-o-recompras-de-acciones",
-    "/aprender/que-es-el-drawdown", "/aprender/que-es-un-stop-loss",
+    "/aprender/que-es-el-drawdown", "/aprender/que-es-un-stop-loss", "/aprender/que-es-mcp",
   ]);
+});
+it("la guía de MCP enlaza a /mcp solo con el MCP personal activo", async () => {
+  try {
+    vi.stubEnv("NEXT_PUBLIC_MCP_PERSONAL_ENABLED", "false");
+    await pintarGuia("que-es-mcp");
+    expect(container.querySelectorAll(".pg-sec")).toHaveLength(5);
+    expect(container.querySelector('a.cu-celda.alta[href="/mcp"]')).toBeNull();
+
+    vi.stubEnv("NEXT_PUBLIC_MCP_PERSONAL_ENABLED", "true");
+    await pintarGuia("que-es-mcp");
+    expect(container.querySelector('a.cu-celda.alta[href="/mcp"]')?.textContent).toContain("Ver cómo conectar tu asistente");
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
 it("las guías de consulta con calculadora enlazan a la suya y tienen cinco secciones", async () => {
   const pares = [
@@ -236,7 +250,7 @@ it("las guías del PER se enlazan entre sí", async () => {
   expect(container.querySelector('a.cu-celda.alta[href="/aprender/que-es-el-per"]')).not.toBeNull();
 });
 it("cada guía pinta su cuerpo", () => {
-  for (const clave of ["g1", "g2", "g3", "g4", "g6", "g7", "g8", "g9", "g10", "g11", "g12", "g13", "g14", "g15", "g16", "g17", "g18", "g19", "g20"] as const) {
+  for (const clave of ["g1", "g2", "g3", "g4", "g6", "g7", "g8", "g9", "g10", "g11", "g12", "g13", "g14", "g15", "g16", "g17", "g18", "g19", "g20", "g21"] as const) {
     const div = document.createElement("div");
     const r = createRoot(div);
     act(() => { r.render(<NextIntlClientProvider locale="es" messages={messages}><CuerpoGuia clave={clave} ciclo={ciclo} mercado={mercado} t={tes as never} locale="es" /></NextIntlClientProvider>); });

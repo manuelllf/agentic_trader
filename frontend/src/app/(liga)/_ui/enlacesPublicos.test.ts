@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENLACES_LEGALES, GRUPOS_PIE, MENU_PUBLICO, conMarcoPublico, hrefPublico, seccionActiva } from "./enlacesPublicos";
+import { ENLACES_LEGALES, GRUPOS_PIE, MENU_PUBLICO, conMarcoPublico, gruposPie, hrefPublico, seccionActiva } from "./enlacesPublicos";
 
 describe("menú público", () => {
   it("tiene las siete entradas de la maqueta, en su orden, y el Boletín sigue en /blog", () => {
@@ -59,16 +59,23 @@ describe("pie público", () => {
   it("lleva lo legal aparte", () => {
     expect(ENLACES_LEGALES.map((e) => e.ruta)).toEqual(["/legal/terminos", "/legal/privacidad", "/legal/cookies", "/legal/aviso"]);
   });
+
+  it("incluye el servidor MCP en el grupo Vennett solo cuando está activo", () => {
+    const con = gruposPie(true, true).find((g) => g.clave === "publico_pie_grupo_vennett");
+    expect(con?.enlaces.map((e) => [e.ruta, e.etiqueta])).toContainEqual(["/mcp", "publico_pie_servidor_mcp"]);
+    const sin = gruposPie(true, false).find((g) => g.clave === "publico_pie_grupo_vennett");
+    expect(sin?.enlaces.map((e) => e.ruta)).not.toContain("/mcp");
+  });
 });
 
 describe("páginas de la liga con cabecera y pie públicos", () => {
   it("incluye lo público y las calculadoras, en los dos idiomas, y deja fuera la app", () => {
     for (const ruta of ["/estrategias", "/en/estrategias/alpha-agente-ia", "/aprender/crear-tu-estrategia", "/legal/terminos",
       "/como-funciona", "/quienes-somos", "/politica-editorial", "/calculadoras", "/en/calculadoras/fire",
-      "/asistentes", "/en/assistants"]) {
+      "/mcp", "/en/mcp"]) {
       expect(conMarcoPublico(ruta), ruta).toBe(true);
     }
-    for (const ruta of ["/", "/liga", "/mias", "/cuenta", "/entrar", "/crear", "/privadas"]) {
+    for (const ruta of ["/", "/liga", "/mias", "/cuenta", "/entrar", "/crear", "/privadas", "/asistentes"]) {
       expect(conMarcoPublico(ruta), ruta).toBe(false);
     }
   });

@@ -54,6 +54,7 @@
   "app_cuenta_asistentes_hero_varios": "{count} assistants connected",
   "app_cuenta_asistentes_hero_conectar": "Connect",
   "app_cuenta_asistentes_hero_gestionar": "Manage",
+  "app_cuenta_asistentes_ver_que_puede_hacer": "What it can do",
   "app_cuenta_asistentes_volver": "Assistants",
   "app_cuenta_asistentes_conectar_otro": "Connect another",
   "app_cuenta_asistentes_pie_otros": "Any other assistant that supports MCP servers with sign-in also works. For now, Gemini only allows this in the US and in English.",

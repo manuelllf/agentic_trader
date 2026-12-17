@@ -28,7 +28,7 @@ import { generateMetadata as metaCookies } from "@/app/(liga)/legal/cookies/page
 import { generateMetadata as metaLiga } from "@/app/(liga)/liga/layout";
 import { generateMetadata as metaQuienesSomos } from "@/app/(liga)/quienes-somos/page";
 import { generateMetadata as metaPoliticaEditorial } from "@/app/(liga)/politica-editorial/page";
-import { generateMetadata as metaAsistentes } from "@/app/(liga)/asistentes/page";
+import { generateMetadata as metaMcp } from "@/app/(liga)/mcp/page";
 import { metadataBlog } from "@/app/(blog)/_blog/paginas";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
 
@@ -94,7 +94,7 @@ async function metadataDeRuta(rutaBase: string, idioma: Locale): Promise<Metadat
     "/liga": metaLiga,
     "/quienes-somos": metaQuienesSomos,
     "/politica-editorial": metaPoliticaEditorial,
-    "/asistentes": metaAsistentes,
+    "/mcp": metaMcp,
     "/blog": () => metadataBlog(idioma),
   };
   if (rutaBase in mapaFijo) return mapaFijo[rutaBase]();

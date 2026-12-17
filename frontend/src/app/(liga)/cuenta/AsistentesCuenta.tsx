@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { OAuthGrant, SupabaseClient } from "@supabase/supabase-js";
 import { fecha, type Locale } from "@vennett/liga-dominio";
 import { useLocale, useTranslations } from "next-intl";
+import Link from "@/components/Enlace";
 import { borrarPermisoMcp, getPermisosMcp, guardarPermisoMcp } from "@/lib/liga/api";
 import { useSupabase } from "@/lib/liga/supabase";
 import { Interruptor } from "./Interruptor";
@@ -533,6 +534,11 @@ function AsistentesCuentaContenido() {
             copiado={copiadoUrl}
             onCopiar={() => void copiarDireccion()}
           />
+          {estado.grants.length === 0 && (
+            <p className="cu-asist-mcp-enlace">
+              <Link href="/mcp">{t("app_cuenta_asistentes_ver_que_puede_hacer")}</Link>
+            </p>
+          )}
         </div>
       );
     }

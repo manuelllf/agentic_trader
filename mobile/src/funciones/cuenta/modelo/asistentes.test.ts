@@ -8,6 +8,7 @@ import {
   proveedoresLibres,
   unirNombres,
   urlMcp,
+  urlPaginaMcp,
   urlRecurso,
 } from "./asistentes";
 
@@ -50,6 +51,11 @@ describe("direcciones sobre la web configurada", () => {
     expect(urlMcp("https://vennett.app/")).toBe("https://vennett.app/api/mcp/me");
     expect(urlRecurso("https://vennett.app")).toBe("https://vennett.app/api/mcp/recurso");
     expect(urlMcp("http://localhost:3000")).toBe("http://localhost:3000/api/mcp/me");
+  });
+
+  it("compone la página pública del MCP en el idioma de la app", () => {
+    expect(urlPaginaMcp("https://vennett.app/", "es")).toBe("https://vennett.app/mcp");
+    expect(urlPaginaMcp("https://vennett.app", "en")).toBe("https://vennett.app/en/mcp");
   });
 });
 

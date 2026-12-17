@@ -1,7 +1,7 @@
 {
-  "asistentes_meta_titulo": "Connect your AI to Vennett · MCP",
-  "asistentes_meta_descripcion": "Check your strategies, positions and results against the S&P 500 from Claude, ChatGPT, Mistral Vibe or Perplexity with your personal Vennett MCP server.",
-  "asistentes_titulo": "Connect your AI to Vennett",
+  "asistentes_meta_titulo": "Vennett MCP server: connect your AI",
+  "asistentes_meta_descripcion": "Personal Vennett MCP server: check your strategies and results against the S&P 500 from Claude, ChatGPT, Mistral Vibe or Perplexity.",
+  "asistentes_titulo": "Connect your AI to Vennett with MCP",
   "asistentes_bajada": "Check your strategies, your positions and your results against the S&P 500 from your assistant with your personal MCP server. If you enable the permission, it can also leave private drafts for you to review in Vennett.",
   "asistentes_cta_conectar": "How to connect",
   "asistentes_cta_permisos": "What it can do",
@@ -48,5 +48,8 @@
   "asistentes_faq_4_titulo": "Does Vennett send my email to the assistant?",
   "asistentes_faq_4_texto": "No. Vennett's tools do not send your email or your payment details. What is sent is detailed in the privacy policy.",
   "asistentes_faq_5_titulo": "Can it buy or sell for me?",
-  "asistentes_faq_5_texto": "No. It does not buy, sell or enter strategies in the league. You decide every change to your strategies in Vennett."
+  "asistentes_faq_5_texto": "No. It does not buy, sell or enter strategies in the league. You decide every change to your strategies in Vennett.",
+  "asistentes_faq_6_titulo": "What is MCP?",
+  "asistentes_faq_6_texto": "MCP (Model Context Protocol) is the open protocol that lets an assistant such as Claude or ChatGPT connect to tools and data with your permission. Vennett exposes it as a personal MCP server that you add from your assistant's connector settings.",
+  "asistentes_guia_mcp_enlace": "Guide: what MCP is and how it connects your AI"
 }

@@ -16,12 +16,14 @@ export interface DatosLlmsTxt {
   conActivos?: boolean;
   /** El MCP público está encendido: solo entonces se anuncia, para no apuntar a una dirección que da 404. */
   conMcp?: boolean;
+  /** El MCP personal está encendido: solo entonces se enlaza su página pública. */
+  conMcpPersonal?: boolean;
 }
 
 const urlEs = (ruta: string) => urlsDeIdiomas(URL_PUBLICA, ruta).es;
 const urlEn = (ruta: string) => urlsDeIdiomas(URL_PUBLICA, ruta).en;
 
-export function generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn, conActivos = true, conMcp = false }: DatosLlmsTxt): string {
+export function generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn, conActivos = true, conMcp = false, conMcpPersonal = false }: DatosLlmsTxt): string {
   const guias = todasLasGuias();
   const calculadoras = calculadorasPublicadas(conActivos);
 
@@ -53,6 +55,15 @@ export function generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn, conActivos 
       "",
       `Servidor MCP público de solo lectura (Streamable HTTP, sin cuenta): ${URL_PUBLICA}/api/mcp`,
       "Herramientas: clasificación de la liga, estrategias de la casa, calculadoras, blog, guías, catálogo de reglas y comprobación de borradores de estrategia. Información educativa y simulada, no asesoramiento.",
+      "",
+    );
+  }
+
+  if (conMcpPersonal) {
+    lineas.push(
+      "## MCP personal",
+      "",
+      `Página del servidor MCP personal de Vennett (conectar Claude, ChatGPT, Mistral Vibe o Perplexity): ${urlEs("/mcp")} · ${urlEn("/mcp")}`,
       "",
     );
   }

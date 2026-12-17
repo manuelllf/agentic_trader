@@ -63,7 +63,7 @@ describe("idioma al entrar en la cuenta", () => {
 });
 
 describe("páginas públicas con idioma fijo", () => {
-  it.each(["/", "/como-funciona", "/asistentes", "/en/assistants", "/aprender/que-pasa-al-cierre", "/legal/terminos", "/entrar", "/blog", "/blog/nuestra-historia", "/criptico", "/criptico/12", "/en/blog"])(
+  it.each(["/", "/como-funciona", "/mcp", "/en/mcp", "/aprender/que-pasa-al-cierre", "/legal/terminos", "/entrar", "/blog", "/blog/nuestra-historia", "/criptico", "/criptico/12", "/en/blog"])(
     "%s es pública con idioma fijo", (ruta) => { expect(paginaPublicaIdioma(ruta)).toBe(true); });
   it.each(["/liga", "/planes", "/cuenta", "/mias", "/auth/callback"])(
     "%s no es pública con idioma fijo", (ruta) => { expect(paginaPublicaIdioma(ruta)).toBe(false); });
@@ -71,8 +71,8 @@ describe("páginas públicas con idioma fijo", () => {
     expect(enlacesDeIdioma("/")).toEqual({ es: "/", en: "/en" });
     expect(enlacesDeIdioma("/como-funciona/")).toEqual({ es: "/como-funciona", en: "/en/como-funciona" });
     expect(enlacesDeIdioma("/en/blog/un-articulo")).toEqual({ es: "/blog/un-articulo", en: "/en/blog/un-articulo" });
-    expect(enlacesDeIdioma("/asistentes")).toEqual({ es: "/asistentes", en: "/en/assistants" });
-    expect(enlacesDeIdioma("/en/assistants")).toEqual({ es: "/asistentes", en: "/en/assistants" });
+    expect(enlacesDeIdioma("/mcp")).toEqual({ es: "/mcp", en: "/en/mcp" });
+    expect(enlacesDeIdioma("/en/mcp")).toEqual({ es: "/mcp", en: "/en/mcp" });
   });
 });
 

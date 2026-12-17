@@ -28,6 +28,11 @@ describe("proxy: redirecciones permanentes 308", () => {
     ["/en/aprender/que-es-la-liga", "https://vennett.app/en/aprender/que-es-vennett"],
     ["/en/aprender/que-es-la-liga/", "https://vennett.app/en/aprender/que-es-vennett"],
     ["/aprender/que-es-la-liga?utm_source=test", "https://vennett.app/aprender/que-es-vennett?utm_source=test"],
+    ["/asistentes", "https://vennett.app/mcp"],
+    ["/asistentes/", "https://vennett.app/mcp"],
+    ["/asistentes?utm_source=test", "https://vennett.app/mcp?utm_source=test"],
+    ["/en/assistants", "https://vennett.app/en/mcp"],
+    ["/en/assistants/", "https://vennett.app/en/mcp"],
   ])("%s redirige con 308 a %s", (origen, destino) => {
     const r = pedir(origen);
     expect(r.status).toBe(308);
@@ -119,7 +124,7 @@ describe("proxy: idioma en las páginas públicas", () => {
       ["/en/aprender/que-es-vennett", "/aprender/que-es-vennett"], ["/en/entrar", "/entrar"],
       ["/en/quienes-somos", "/quienes-somos"], ["/en/politica-editorial", "/politica-editorial"],
       ["/en/calculadoras", "/calculadoras"], ["/en/calculadoras/interes-compuesto", "/calculadoras/interes-compuesto"],
-      ["/en/assistants", "/asistentes"]]) {
+      ["/en/mcp", "/mcp"]]) {
       const r = pedir(ruta);
       expect(r.headers.get("x-middleware-rewrite")).toBe(`https://vennett.app${destino}`);
       expect(r.headers.get("x-middleware-request-x-vennett-idioma")).toBe("en");

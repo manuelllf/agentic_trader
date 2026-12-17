@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "@/components/Enlace";
+import { normalizeLocale } from "@/i18n/locale";
+import { JsonLd, migasJsonLd } from "@/lib/jsonLd";
 import { metadataCompartir } from "@/lib/sitio";
 import { asistentesMcpHabilitado } from "../cuenta/asistentes/habilitado";
 import { ORDEN_PROVEEDORES, PROVEEDORES, URL_MCP } from "../cuenta/asistentes/proveedores";
@@ -28,6 +30,7 @@ const FAQ = [
   ["asistentes_faq_3_titulo", "asistentes_faq_3_texto"],
   ["asistentes_faq_4_titulo", "asistentes_faq_4_texto"],
   ["asistentes_faq_5_titulo", "asistentes_faq_5_texto"],
+  ["asistentes_faq_6_titulo", "asistentes_faq_6_texto"],
 ] as const;
 
 export async function generateMetadata() {
@@ -37,13 +40,26 @@ export async function generateMetadata() {
     titulo: t("asistentes_meta_titulo"),
     descripcion: t("asistentes_meta_descripcion"),
     idioma,
-    ruta: "/asistentes",
+    ruta: "/mcp",
   });
 }
 
-export default async function AsistentesPagina() {
+export default async function McpPagina() {
   if (!asistentesMcpHabilitado()) notFound();
-  const t = await getTranslations();
+  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
+  const idioma = normalizeLocale(locale) ?? "es";
+  const datos = [
+    migasJsonLd(idioma, [{ nombre: t("asistentes_titulo"), ruta: "/mcp" }]),
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: FAQ.map(([titulo, texto]) => ({
+        "@type": "Question",
+        name: t(titulo),
+        acceptedAnswer: { "@type": "Answer", text: t(texto) },
+      })),
+    },
+  ];
 
   const proveedores: GuiaProveedor[] = ORDEN_PROVEEDORES.map((id) => {
     const prov = PROVEEDORES[id];
@@ -60,6 +76,7 @@ export default async function AsistentesPagina() {
 
   return (
     <main className="scroll lv-pagina pg-pagina asist-pagina">
+      <JsonLd datos={datos} />
       <div className="asist-hoja">
         <section className="asist-sec asist-hero">
           <div className="asist-wrap">
@@ -128,6 +145,11 @@ export default async function AsistentesPagina() {
                 </div>
               ))}
             </dl>
+            <p className="asist-guia-extra">
+              <Link className="asist-a" href="/aprender/que-es-mcp">
+                {t("asistentes_guia_mcp_enlace")}
+              </Link>
+            </p>
           </div>
         </section>
 

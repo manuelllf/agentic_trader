@@ -4,6 +4,7 @@ import { urlsDeIdiomas } from "@/i18n/rutas";
 import { pasanConRoe, type CicloAprender, type MercadoAprender } from "@/lib/aprender";
 import { AUTOR_PUBLICO, LINKEDIN_AUTOR, URL_PUBLICA } from "@/lib/sitio";
 import { CALCULADORA_GUIA, GUIAS_GENERALES, GUIA_RELACIONADA, SECCIONES_GUIA, guiasVisibles, todasLasGuias, type Guia } from "@/app/(liga)/aprender/guias";
+import { asistentesMcpHabilitado } from "@/app/(liga)/cuenta/asistentes/habilitado";
 import type { TraductorMd } from "./traductor";
 
 // Mismas fuentes que `CuerpoGuia` en aprender/_ui/Guias.tsx.
@@ -118,6 +119,9 @@ function cuerpoGuia({
     const cuerpo = Array.from({ length: secciones }, (_, i) => i + 1).flatMap((i) =>
       seccion(t.t(`learn_${clave}_s${i}_t`), t.t(`learn_${clave}_s${i}_d`)),
     );
+    if (clave === "g21" && asistentesMcpHabilitado()) {
+      cuerpo.push(`- [${t.t("learn_g21_cta_t")}](${urlHtml("/mcp", idioma)}): ${t.t("learn_g21_cta_d")}`, "");
+    }
     const hermana = GUIAS_GENERALES.find((g) => g.clave === GUIA_RELACIONADA[clave]);
     if (hermana) {
       cuerpo.push(`- [${t.t(`learn_${hermana.clave}_t`)}](${urlHtml(`/aprender/${hermana.slug}`, idioma)}): ${t.t(`learn_${clave}_rel_d`)}`, "");

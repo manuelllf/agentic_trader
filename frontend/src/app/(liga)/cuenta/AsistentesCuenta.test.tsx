@@ -185,6 +185,22 @@ describe("AsistentesCuenta", () => {
     });
     expect(estado.clipboardWrite).toHaveBeenCalledWith("https://vennett.app/api/mcp/me");
     expect(dirBtn.textContent).toContain("Copiada");
+    expect(el.querySelector('a[href="/mcp"]')?.textContent).toBe("Qué puede hacer");
+  });
+
+  it("en inglés enlaza a /en/mcp", async () => {
+    estado.locale = "en";
+    estado.listGrants.mockResolvedValue({ data: [], error: null });
+    const { el } = montarEnCuenta(createElement(AsistentesCuenta));
+    await esperar();
+    expect(el.querySelector('a[href="/en/mcp"]')?.textContent).toBe("What it can do");
+  });
+
+  it("no muestra el enlace si ya hay conectados", async () => {
+    estado.listGrants.mockResolvedValue({ data: [claudeGrant], error: null });
+    const { el } = montarEnCuenta(createElement(AsistentesCuenta));
+    await esperar();
+    expect(el.querySelector('a[href="/mcp"]')).toBeNull();
   });
 
   it("muestra la guia de Claude con Your own OAuth client y su identificador publico, sin inventar otros", async () => {

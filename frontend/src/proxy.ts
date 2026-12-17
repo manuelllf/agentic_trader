@@ -43,12 +43,14 @@ function comoWebSocket(httpsUrl: string): string | null {
 // Páginas que existieron y ya no están: se contestan 410 para que los buscadores las saquen del índice.
 const RETIRADAS = /^(?:\/en)?\/(?:planes|premios?|premio-anual)(?:\/.*)?$/;
 
-// Guías renombradas: 308 permanente para conservar el posicionamiento y no romper enlaces.
+// Rutas renombradas: 308 permanente para conservar el posicionamiento y no romper enlaces.
 const REDIRECCIONES: Record<string, string> = {
   "/aprender/que-es-la-liga": "/aprender/que-es-vennett",
   "/en/aprender/que-es-la-liga": "/en/aprender/que-es-vennett",
   "/aprender/que-es-la-liga.md": "/aprender/que-es-vennett.md",
   "/en/aprender/que-es-la-liga.md": "/en/aprender/que-es-vennett.md",
+  "/asistentes": "/mcp",
+  "/en/assistants": "/en/mcp",
 };
 
 export function proxy(request: NextRequest) {

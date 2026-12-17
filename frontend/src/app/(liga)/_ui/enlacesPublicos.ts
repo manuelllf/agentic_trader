@@ -5,6 +5,7 @@ import { ORDEN_ESTILOS } from "@/lib/liga/portada";
 import { GUIAS } from "../aprender/guias";
 import { ESTRATEGIAS_CASA } from "../estrategias/casas";
 import { slugDeEstilo } from "../estrategias/estilos";
+import { asistentesMcpHabilitado } from "../cuenta/asistentes/habilitado";
 import { CASA } from "./casa";
 
 export type EnlacePublico = { ruta: string; etiqueta: string; traducir: boolean };
@@ -41,7 +42,7 @@ export function seccionActiva(pathname: string): SeccionPublica | null {
 const enlace = (ruta: string, etiqueta: string, traducir = true): EnlacePublico => ({ ruta, etiqueta, traducir });
 
 /** Los siete grupos del pie. `etiqueta` es una clave de texto, salvo en los nombres propios (`traducir: false`). */
-export function gruposPie(conActivos = true): GrupoPie[] {
+export function gruposPie(conActivos = true, conMcp = asistentesMcpHabilitado()): GrupoPie[] {
   const calculadoras = [
     enlace("/calculadoras/interes-compuesto", "publico_calc_interes"),
     enlace("/calculadoras/ahorro-mensual-objetivo", "publico_calc_ahorro"),
@@ -55,6 +56,7 @@ export function gruposPie(conActivos = true): GrupoPie[] {
       enlace("/", "publico_nav_inicio"),
       enlace("/estrategias", "publico_nav_estrategias"),
       enlace("/liga", "publico_nav_clasificacion"),
+      ...(conMcp ? [enlace("/mcp", "publico_pie_servidor_mcp")] : []),
     ] },
     { clave: "publico_pie_grupo_casa", enlaces: ESTRATEGIAS_CASA.map((e) =>
       enlace(`/estrategias/${e.slug}`, CASA[e.clave].nombre, false)) },
@@ -87,7 +89,7 @@ export const ENLACES_LEGALES: EnlacePublico[] = [
   enlace("/legal/aviso", "publico_legal_aviso"),
 ];
 
-const PAGINAS_CON_MARCO = /^\/(como-funciona|quienes-somos|politica-editorial|estrategias|aprender|legal|calculadoras|asistentes)(\/|$)/;
+const PAGINAS_CON_MARCO = /^\/(como-funciona|quienes-somos|politica-editorial|estrategias|aprender|legal|calculadoras|mcp)(\/|$)/;
 
 /** Si la ruta es una página de la liga con la cabecera y el pie públicos (el resto de la liga es la app). */
 export function conMarcoPublico(pathname: string): boolean {

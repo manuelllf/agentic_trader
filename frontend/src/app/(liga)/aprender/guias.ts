@@ -23,11 +23,12 @@ export const GUIAS_GENERALES = [
   { slug: "dividendos-o-recompras-de-acciones", clave: "g18", minutos: 3 },
   { slug: "que-es-el-drawdown", clave: "g19", minutos: 3 },
   { slug: "que-es-un-stop-loss", clave: "g20", minutos: 3 },
+  { slug: "que-es-mcp", clave: "g21", minutos: 4 },
 ] as const;
 
 // Secciones de las guías de texto corrido y la calculadora a la que enlazan, si la hay.
 export const SECCIONES_GUIA: Partial<Record<Guia["clave"], number>> = {
-  g7: 4, g8: 4, g9: 5, g10: 5, g11: 5, g12: 5, g13: 5, g14: 5, g15: 5, g16: 5, g17: 5, g18: 5, g19: 5, g20: 5,
+  g7: 4, g8: 4, g9: 5, g10: 5, g11: 5, g12: 5, g13: 5, g14: 5, g15: 5, g16: 5, g17: 5, g18: 5, g19: 5, g20: 5, g21: 5,
 };
 export const CALCULADORA_GUIA: Partial<Record<Guia["clave"], string>> = {
   g8: "activos", g9: "interes-compuesto", g10: "comisiones-fondos", g11: "rentabilidad-anualizada", g12: "fire",

@@ -45,6 +45,7 @@ afterEach(() => {
   contenedor.remove();
   document.body.classList.remove("cp-sin-scroll");
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("CabeceraPublica", () => {
@@ -160,5 +161,17 @@ describe("PiePublico", () => {
       "/calculadoras/rentabilidad-anualizada",
     ]);
     expect(contenedor.querySelector('a[href="/calculadoras/activos"]')).toBeNull();
+  });
+
+  it("añade el servidor MCP en el grupo Vennett solo con el flag activo y en el idioma de la página", () => {
+    pintar("es", "/", <PiePublico />);
+    expect(contenedor.querySelector('.pp-grupos a[href="/mcp"]')).toBeNull();
+
+    vi.stubEnv("NEXT_PUBLIC_MCP_PERSONAL_ENABLED", "true");
+    pintar("es", "/", <PiePublico />);
+    expect(textos('.pp-grupos nav')[0]).toContain("Servidor MCP");
+    expect(contenedor.querySelector('.pp-grupos a[href="/mcp"]')?.textContent).toBe("Servidor MCP");
+    pintar("en", "/en/blog", <PiePublico />);
+    expect(contenedor.querySelector('.pp-grupos a[href="/en/mcp"]')?.textContent).toBe("MCP server");
   });
 });

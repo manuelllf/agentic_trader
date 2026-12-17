@@ -63,7 +63,7 @@ async function pintar(locale: "es" | "en" = "es"): Promise<string> {
     .replaceAll("&quot;", '"');
 }
 
-describe("página pública de asistentes", () => {
+describe("página pública del servidor MCP", () => {
   it("responde 404 si el MCP personal no está activo", async () => {
     delete process.env.NEXT_PUBLIC_MCP_PERSONAL_ENABLED;
     await expect(AsistentesPagina()).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
@@ -105,13 +105,35 @@ describe("página pública de asistentes", () => {
     expect(html).toContain("Vale cualquier otro cliente que admita servidores MCP");
   });
 
-  it("enlaza la privacidad, la gestión en Cuenta y el alta de estrategia", async () => {
+  it("enlaza la privacidad, la gestión en Cuenta, la guía y el alta de estrategia", async () => {
     const html = await pintar("es");
     expect(html).toContain(asistentesEs.asistentes_cuenta_titulo);
     expect(html).toContain('href="/legal/privacidad"');
     expect(html).toContain('href="/cuenta/asistentes"');
     expect(html).toContain(asistentesEs.asistentes_cuenta_enlace);
+    expect(html).toContain(asistentesEs.asistentes_guia_mcp_enlace);
+    expect(html).toContain('href="/aprender/que-es-mcp"');
     expect(html).toContain('href="/registrar?next=/crear"');
+  });
+
+  it("declara migas de pan y las seis preguntas frecuentes en datos estructurados", async () => {
+    const html = await pintar("es");
+    const scripts = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)].flatMap((m) => {
+      const parsed = JSON.parse(m[1].replaceAll("&quot;", '"').replaceAll("&amp;", "&")) as Record<string, unknown> | Record<string, unknown>[];
+      return Array.isArray(parsed) ? parsed : [parsed];
+    });
+    const migas = scripts.find((s) => s["@type"] === "BreadcrumbList");
+    expect(migas?.itemListElement).toEqual([
+      { "@type": "ListItem", position: 1, name: "Vennett", item: "https://vennett.app/" },
+      { "@type": "ListItem", position: 2, name: asistentesEs.asistentes_titulo, item: "https://vennett.app/mcp" },
+    ]);
+    const faq = scripts.find((s) => s["@type"] === "FAQPage") as { mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }> };
+    expect(faq.mainEntity).toHaveLength(6);
+    expect(faq.mainEntity[5]).toEqual({
+      "@type": "Question",
+      name: asistentesEs.asistentes_faq_6_titulo,
+      acceptedAnswer: { "@type": "Answer", text: asistentesEs.asistentes_faq_6_texto },
+    });
   });
 
 });
@@ -120,20 +142,20 @@ describe("metadatos y versión inglesa", () => {
   it("declara canónica y hreflang español e inglés", async () => {
     idioma.valor = "es";
     const es = await generateMetadata();
-    expect(es.alternates?.canonical).toBe("https://vennett.app/asistentes");
+    expect(es.alternates?.canonical).toBe("https://vennett.app/mcp");
     expect(es.alternates?.languages).toEqual({
-      es: "https://vennett.app/asistentes",
-      en: "https://vennett.app/en/assistants",
-      "x-default": "https://vennett.app/asistentes",
+      es: "https://vennett.app/mcp",
+      en: "https://vennett.app/en/mcp",
+      "x-default": "https://vennett.app/mcp",
     });
 
     idioma.valor = "en";
     const en = await generateMetadata();
-    expect(en.alternates?.canonical).toBe("https://vennett.app/en/assistants");
+    expect(en.alternates?.canonical).toBe("https://vennett.app/en/mcp");
     expect(en.alternates?.languages).toEqual({
-      es: "https://vennett.app/asistentes",
-      en: "https://vennett.app/en/assistants",
-      "x-default": "https://vennett.app/asistentes",
+      es: "https://vennett.app/mcp",
+      en: "https://vennett.app/en/mcp",
+      "x-default": "https://vennett.app/mcp",
     });
   });
 

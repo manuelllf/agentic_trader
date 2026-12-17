@@ -119,6 +119,12 @@ export function urlMcp(webUrl: string): string {
   return `${webUrl.replace(/\/+$/, "")}/api/mcp/me`;
 }
 
+/** Página pública del servidor MCP en el idioma de la app. */
+export function urlPaginaMcp(webUrl: string, idioma: Locale): string {
+  const base = webUrl.replace(/\/+$/, "");
+  return `${base}${idioma === "en" ? "/en" : ""}/mcp`;
+}
+
 /** Dirección de metadatos del recurso: su 200 enciende el bloque de Cuenta. */
 export function urlRecurso(webUrl: string): string {
   return `${webUrl.replace(/\/+$/, "")}/api/mcp/recurso`;

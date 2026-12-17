@@ -4,7 +4,7 @@ import { esRutaTraducible, quitarIdioma, rutaEnIdioma, urlsDeIdiomas } from "./r
 describe("quitarIdioma", () => {
   it.each([
     ["/en", "/"], ["/en/liga", "/liga"], ["/en/aprender/uno", "/aprender/uno"],
-    ["/en/assistants", "/asistentes"],
+    ["/en/mcp", "/mcp"],
     ["/", "/"], ["/liga", "/liga"], ["/entrar", "/entrar"], ["/english", "/english"], ["/en-curso", "/en-curso"],
   ])("%s queda como %s", (ruta, esperado) => {
     expect(quitarIdioma(ruta)).toBe(esperado);
@@ -25,7 +25,7 @@ describe("esRutaTraducible", () => {
     "/calculadoras/comisiones-fondos", "/en/calculadoras/comisiones-fondos",
     "/calculadoras/rentabilidad-anualizada", "/en/calculadoras/rentabilidad-anualizada",
     "/calculadoras/activos", "/en/calculadoras/activos",
-    "/asistentes", "/en/assistants",
+    "/mcp", "/en/mcp",
   ])("%s tiene versión en cada idioma", (ruta) => {
     expect(esRutaTraducible(ruta)).toBe(true);
   });
@@ -36,7 +36,7 @@ describe("esRutaTraducible", () => {
     "/blog", "/en/blog", "/criptico", "/criptico/archivo", "/en/criptico/archivo", "/premio/estrategia", "/api/x", "/en/en/liga",
     "/estrategias/alpha-agente-ia/dos",
     "/calculadoras/otra", "/en/calculadoras/otra", "/calculadoras/fire/extra",
-    "/en/asistentes", "/assistants",
+    "/asistentes", "/en/assistants", "/assistants",
   ])("%s no la tiene", (ruta) => {
     expect(esRutaTraducible(ruta)).toBe(false);
   });
@@ -50,16 +50,16 @@ describe("rutaEnIdioma", () => {
     expect(rutaEnIdioma("/entrar?next=/crear", "en")).toBe("/en/entrar?next=/crear");
     expect(rutaEnIdioma("/legal/privacidad#derechos", "en")).toBe("/en/legal/privacidad#derechos");
     expect(rutaEnIdioma("/aprender/que-es-la-liga", "en")).toBe("/en/aprender/que-es-la-liga");
-    expect(rutaEnIdioma("/asistentes", "en")).toBe("/en/assistants");
-    expect(rutaEnIdioma("/asistentes?v=1#conectar", "en")).toBe("/en/assistants?v=1#conectar");
-    expect(rutaEnIdioma("/en/assistants", "en")).toBe("/en/assistants");
+    expect(rutaEnIdioma("/mcp", "en")).toBe("/en/mcp");
+    expect(rutaEnIdioma("/mcp?v=1#conectar", "en")).toBe("/en/mcp?v=1#conectar");
+    expect(rutaEnIdioma("/en/mcp", "en")).toBe("/en/mcp");
   });
 
   it("en español quita el prefijo", () => {
     expect(rutaEnIdioma("/en/liga", "es")).toBe("/liga");
     expect(rutaEnIdioma("/en", "es")).toBe("/");
     expect(rutaEnIdioma("/en/entrar?next=/crear", "es")).toBe("/entrar?next=/crear");
-    expect(rutaEnIdioma("/en/assistants", "es")).toBe("/asistentes");
+    expect(rutaEnIdioma("/en/mcp", "es")).toBe("/mcp");
   });
 
   it("no toca lo que no es una página pública traducible", () => {
@@ -82,9 +82,9 @@ describe("urlsDeIdiomas", () => {
     expect(urlsDeIdiomas("https://vennett.app", "/")).toEqual({ es: "https://vennett.app/", en: "https://vennett.app/en" });
   });
 
-  it("respeta el slug inglés propio de asistentes", () => {
-    const esperado = { es: "https://vennett.app/asistentes", en: "https://vennett.app/en/assistants" };
-    expect(urlsDeIdiomas("https://vennett.app", "/asistentes")).toEqual(esperado);
-    expect(urlsDeIdiomas("https://vennett.app", "/en/assistants")).toEqual(esperado);
+  it("comparte el slug /mcp en los dos idiomas", () => {
+    const esperado = { es: "https://vennett.app/mcp", en: "https://vennett.app/en/mcp" };
+    expect(urlsDeIdiomas("https://vennett.app", "/mcp")).toEqual(esperado);
+    expect(urlsDeIdiomas("https://vennett.app", "/en/mcp")).toEqual(esperado);
   });
 });

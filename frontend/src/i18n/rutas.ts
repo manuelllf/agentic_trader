@@ -15,35 +15,29 @@ export const RUTAS_CALCULADORAS = [
 
 const TRADUCIBLES = [
   /^\/$/,
-  /^\/(liga|como-funciona|entrar|registrar|recuperar|quienes-somos|politica-editorial|asistentes)$/,
+  /^\/(liga|como-funciona|entrar|registrar|recuperar|quienes-somos|politica-editorial|mcp)$/,
   /^\/aprender(?:\/[a-z0-9-]+)?$/,
   /^\/estrategias(?:\/[a-z0-9-]+)?$/,
   /^\/calculadoras(?:\/(?:interes-compuesto|ahorro-mensual-objetivo|fire|comisiones-fondos|rentabilidad-anualizada|activos))?$/,
   /^\/legal\/[a-z-]+$/,
 ];
 
-// Rutas públicas con slug propio en inglés: la española y la inglesa no comparten sufijo.
-const RUTAS_EN_ESPECIALES: Record<string, string> = { "/asistentes": "/en/assistants" };
-
 /** La ruta sin el prefijo de idioma: `/en` es la portada y `/en/liga` es `/liga`. */
 export function quitarIdioma(ruta: string): string {
   if (ruta === "/en") return "/";
-  if (ruta === "/en/assistants" || ruta === "/en/assistants/") return "/asistentes";
   return ruta.startsWith("/en/") ? ruta.slice(3) : ruta;
 }
 
-/** La ruta pública en inglés, respetando los slugs propios como `/en/assistants`. */
+/** La ruta pública en inglés: `/liga` pasa a `/en/liga` y la portada a `/en`. */
 export function rutaEnIngles(ruta: string): string {
   const base = quitarIdioma(ruta);
-  return RUTAS_EN_ESPECIALES[base] ?? (base === "/" ? "/en" : `/en${base}`);
+  return base === "/" ? "/en" : `/en${base}`;
 }
 
 /** Si la ruta (sin query ni fragmento, con o sin `/en`) es una página pública con versión en cada idioma. */
 export function esRutaTraducible(ruta: string): boolean {
   const limpia = ruta.length > 1 ? ruta.replace(/\/+$/, "") : ruta;
   const base = quitarIdioma(limpia);
-  const inglesa = RUTAS_EN_ESPECIALES[base];
-  if ((limpia === "/en" || limpia.startsWith("/en/")) && inglesa && inglesa !== limpia) return false;
   return TRADUCIBLES.some(patron => patron.test(base));
 }
 

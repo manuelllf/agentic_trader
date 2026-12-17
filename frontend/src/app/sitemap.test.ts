@@ -61,33 +61,33 @@ it("incluye las 7 rutas de calculadoras en español e inglés con lastModified y
   }
 });
 
-it("no lista /asistentes ni /en/assistants mientras el MCP personal esté apagado", async () => {
+it("no lista /mcp ni /en/mcp mientras el MCP personal esté apagado", async () => {
   vi.mocked(listarPublicados).mockResolvedValue([]);
   const urls = await sitemap();
   const locs = urls.map(item => item.url);
   expect(urls).toHaveLength(TOTAL_BASE);
-  expect(locs).not.toContain("https://vennett.app/asistentes");
-  expect(locs).not.toContain("https://vennett.app/en/assistants");
+  expect(locs).not.toContain("https://vennett.app/mcp");
+  expect(locs).not.toContain("https://vennett.app/en/mcp");
 });
 
-it("lista /asistentes y /en/assistants con alternates cuando el MCP personal está activo", async () => {
+it("lista /mcp y /en/mcp con alternates cuando el MCP personal está activo", async () => {
   vi.mocked(listarPublicados).mockResolvedValue([]);
   vi.stubEnv("NEXT_PUBLIC_MCP_PERSONAL_ENABLED", "true");
   const urls = await sitemap();
   expect(urls).toHaveLength(TOTAL_BASE + 2);
   const entradas = urls.filter(
-    item => item.url === "https://vennett.app/asistentes" || item.url === "https://vennett.app/en/assistants",
+    item => item.url === "https://vennett.app/mcp" || item.url === "https://vennett.app/en/mcp",
   );
   expect(entradas.map(item => item.url)).toEqual([
-    "https://vennett.app/asistentes",
-    "https://vennett.app/en/assistants",
+    "https://vennett.app/mcp",
+    "https://vennett.app/en/mcp",
   ]);
   for (const item of entradas) {
     expect(item.lastModified).toBe(FECHA_SITIO);
     expect(item.alternates?.languages).toEqual({
-      es: "https://vennett.app/asistentes",
-      en: "https://vennett.app/en/assistants",
-      "x-default": "https://vennett.app/asistentes",
+      es: "https://vennett.app/mcp",
+      en: "https://vennett.app/en/mcp",
+      "x-default": "https://vennett.app/mcp",
     });
   }
 });

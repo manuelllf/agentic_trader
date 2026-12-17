@@ -325,6 +325,13 @@ html[data-theme="dark"] .lg .cu-hoja { --cu-fondo: var(--surface); --cu-celda: v
   overflow-wrap: anywhere; text-align: left;
 }
 .lg .cu .cu-asist-dir span { color: var(--accent); font-size: 14px; font-weight: 600; white-space: nowrap; flex: none; }
+.lg .cu .cu-asist-mcp-enlace { margin-top: 8px; text-align: right; }
+.lg .cu .cu-asist-mcp-enlace a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 6px 2px;
+  color: var(--accent); font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none;
+}
+.lg .cu .cu-asist-mcp-enlace a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.lg .cu .cu-asist-mcp-enlace a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 .lg .cu .cu-asist-cliente { margin-top: 14px; }
 .lg .cu .cu-asist-cliente .cu-cab { margin: 0 4px 6px; }
 .lg .cu .cu-asist-cliente .cu-asist-dir { margin-top: 0; }

@@ -13,7 +13,7 @@ export const URL_PUBLICA = "https://vennett.app";
 // Día de la última revisión de la política editorial: se cambia al tocar su contenido.
 export const FECHA_EDITORIAL = "2026-11-17";
 // Fecha de la última tanda de cambios en las páginas fijas: la que indica el sitemap.
-export const FECHA_SITIO = "2026-12-15";
+export const FECHA_SITIO = "2026-12-17";
 
 const MAX_TITULO_SEO = 60;
 

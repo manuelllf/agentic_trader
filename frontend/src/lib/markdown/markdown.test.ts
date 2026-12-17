@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CicloAprender, MercadoAprender } from "@/lib/aprender";
 import type { Articulo } from "@/lib/blog/publico";
 import type { ResultadoActivos } from "@/lib/liga/activos";
@@ -170,6 +170,24 @@ describe("markdownGuia", () => {
     const t = await traductorMarkdown("es");
     expect(markdownGuia({ slug: "inexistente", idioma: "es", t })).toBeNull();
   });
+
+  it("la guía de MCP enlaza a /mcp solo con el MCP personal activo", async () => {
+    const t = await traductorMarkdown("es");
+    try {
+      vi.stubEnv("NEXT_PUBLIC_MCP_PERSONAL_ENABLED", "false");
+      const sin = markdownGuia({ slug: "que-es-mcp", idioma: "es", t });
+      expect(sin).toContain("## Qué es MCP");
+      expect(sin).not.toContain("https://vennett.app/mcp");
+
+      vi.stubEnv("NEXT_PUBLIC_MCP_PERSONAL_ENABLED", "true");
+      const con = markdownGuia({ slug: "que-es-mcp", idioma: "es", t });
+      expect(con).toContain("[Ver cómo conectar tu asistente](https://vennett.app/mcp)");
+      const en = markdownGuia({ slug: "que-es-mcp", idioma: "en", t: await traductorMarkdown("en") });
+      expect(en).toContain("https://vennett.app/en/mcp");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe("markdownArticulo", () => {
@@ -212,5 +230,11 @@ describe("generarLlmsTxt", () => {
     expect(con).toContain("## MCP");
     expect(con).toContain("https://vennett.app/api/mcp");
     expect(con).not.toContain("/api/mcp/me");
+    expect(con).not.toContain("https://vennett.app/mcp");
+
+    const personal = generarLlmsTxt({ articulosEs: [], articulosEn: [], tEs, tEn, conMcpPersonal: true });
+    expect(personal).toContain("## MCP personal");
+    expect(personal).toContain("https://vennett.app/mcp");
+    expect(personal).toContain("https://vennett.app/en/mcp");
   });
 });

@@ -1,4 +1,5 @@
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
 import { useLocale, useTranslations } from "use-intl";
 import { useUrlWeb } from "@/compartido/api/Api";
@@ -17,6 +18,7 @@ import {
   proveedorPorNombre,
   proveedoresLibres,
   urlMcp,
+  urlPaginaMcp,
 } from "../modelo/asistentes";
 import { BotonCopiarDireccion, CabeceraGrupo, EspacioGrupo, useCopiar } from "./ComponentesAsistentes";
 import { MarcoCuenta, Pie } from "./Marco";
@@ -42,6 +44,7 @@ export function PantallaAsistentes() {
   const locale = useLocale() === "en" ? "en" : "es";
   const router = useRouter();
   const webUrl = useUrlWeb();
+  const { color } = useTema();
   const dentro = useSesion().estado === "dentro";
   const recurso = useRecursoMcp();
   const datos = useAsistentes(dentro && recurso.data === true);
@@ -115,6 +118,18 @@ export function PantallaAsistentes() {
           copiado={copiado}
           alCopiar={() => void copiar(urlMcp(webUrl))}
         />
+        {asistentes.length === 0 && (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => void WebBrowser.openBrowserAsync(urlPaginaMcp(webUrl, locale))}
+            hitSlop={8}
+            style={({ pressed }) => [styles.enlace, !pressed ? undefined : { opacity: 0.65 }]}
+          >
+            <Text style={[styles.enlaceTexto, { color: color.accent }]}>
+              {t("app_cuenta_asistentes_ver_que_puede_hacer")}
+            </Text>
+          </Pressable>
+        )}
       </View>
     );
   }
@@ -130,4 +145,6 @@ const styles = StyleSheet.create({
   esqueleto: { borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, gap: 14, marginTop: 20 },
   esqueletoFila: { gap: 8 },
   error: { gap: 12, marginTop: 20 },
+  enlace: { alignSelf: "flex-end", marginTop: 6, minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+  enlaceTexto: { fontSize: 16, lineHeight: 21, fontWeight: "600" },
 });
