@@ -20,6 +20,22 @@ const LIMITES = [
   ["asistentes_limites_no_ver_titulo", "asistentes_limites_no_ver_texto"],
 ] as const;
 
+const PREGUNTAS = [
+  "asistentes_preguntas_1",
+  "asistentes_preguntas_2",
+  "asistentes_preguntas_3",
+  "asistentes_preguntas_4",
+  "asistentes_preguntas_5",
+] as const;
+
+const FAQ = [
+  ["asistentes_faq_1_titulo", "asistentes_faq_1_texto"],
+  ["asistentes_faq_2_titulo", "asistentes_faq_2_texto"],
+  ["asistentes_faq_3_titulo", "asistentes_faq_3_texto"],
+  ["asistentes_faq_4_titulo", "asistentes_faq_4_texto"],
+  ["asistentes_faq_5_titulo", "asistentes_faq_5_texto"],
+] as const;
+
 export async function generateMetadata() {
   if (!asistentesMcpHabilitado()) notFound();
   const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
@@ -126,6 +142,36 @@ export default async function AsistentesPagina() {
             </div>
             <dl className="asist-limites">
               {LIMITES.map(([titulo, texto]) => (
+                <div key={titulo} className="asist-lim-fila">
+                  <dt>{t(titulo)}</dt>
+                  <dd>{t(texto)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <section className="asist-sec">
+          <div className="asist-wrap">
+            <div className="asist-sec-head">
+              <h2>{t("asistentes_preguntas_titulo")}</h2>
+              <p>{t("asistentes_preguntas_intro")}</p>
+            </div>
+            <ul className="asist-preguntas">
+              {PREGUNTAS.map((clave) => (
+                <li key={clave}>{t(clave)}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="asist-sec asist-sand" id="faq">
+          <div className="asist-wrap">
+            <div className="asist-sec-head">
+              <h2>{t("asistentes_faq_titulo")}</h2>
+            </div>
+            <dl className="asist-limites">
+              {FAQ.map(([titulo, texto]) => (
                 <div key={titulo} className="asist-lim-fila">
                   <dt>{t(titulo)}</dt>
                   <dd>{t(texto)}</dd>

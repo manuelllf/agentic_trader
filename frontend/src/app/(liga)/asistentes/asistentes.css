@@ -282,3 +282,12 @@ html[data-theme="dark"] .lg .asist-pagina {
 @media (max-width: 640px) {
   .lg .asist-pagina .asist-cierre .asist-btn { width: 100%; }
 }
+
+/* Ejemplos de preguntas */
+.lg .asist-pagina .asist-preguntas {
+  margin: 0; padding: 0; list-style: none; display: grid; gap: 10px;
+}
+.lg .asist-pagina .asist-preguntas li {
+  padding: 13px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  font-size: 15px; line-height: 1.5; color: var(--ink);
+}
