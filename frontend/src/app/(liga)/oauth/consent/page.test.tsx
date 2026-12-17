@@ -227,6 +227,7 @@ describe("OAuthConsentPage", () => {
     expect(el.textContent).toContain(es.auth_oauth_solo_lectura);
     expect(el.textContent).toContain(es.auth_oauth_no_comparte_datos);
     expect(el.textContent).toContain(es.auth_oauth_aviso_proveedor);
+    expect(el.textContent).toContain("sí puede consultar tu correo");
     expect(el.textContent).not.toContain("Nunca tu correo");
     expect(el.textContent).not.toContain("no puede crear, cambiar ni borrar nada");
     expect(el.querySelector(".oauth-uni")).not.toBeNull();

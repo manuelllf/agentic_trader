@@ -245,6 +245,7 @@ describe("AsistentesCuenta", () => {
     expect(el.textContent).toContain("Tus estrategias y posiciones");
     expect(el.textContent).toContain("Puede escribir");
     expect(el.textContent).toContain("Vennett no envía");
+    expect(el.textContent).toContain("la credencial de acceso sí puede consultarlo");
     expect(el.textContent).not.toContain("Nunca ve");
     const swClaude = el.querySelector<HTMLButtonElement>('button[role="switch"]')!;
     expect(swClaude.getAttribute("aria-checked")).toBe("true");

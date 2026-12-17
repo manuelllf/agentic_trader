@@ -70,7 +70,7 @@
   "app_cuenta_asistentes_borradores_titulo": "Crear borradores",
   "app_cuenta_asistentes_borradores_desc": "Privados. No puede apuntarlos, publicarlos ni cambiar lo que ya existe.",
   "app_cuenta_asistentes_no_envia_titulo": "Vennett no envía",
-  "app_cuenta_asistentes_no_envia_datos": "Tu correo, datos de pago, otros usuarios ni las carteras de la casa",
+  "app_cuenta_asistentes_no_envia_datos": "Tus datos de pago, otros usuarios ni las carteras de la casa. Tu correo no va en las respuestas de las herramientas, pero la credencial de acceso sí puede consultarlo",
   "app_cuenta_asistentes_desconectar_nombre": "Desconectar {nombre}",
   "app_cuenta_asistentes_claude_disp": "Todos los planes. Se añade desde la web",
   "app_cuenta_asistentes_claude_p1": "Pulsa «+ Add» y «Add custom connector».",

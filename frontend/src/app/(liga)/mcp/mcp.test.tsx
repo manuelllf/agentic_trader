@@ -87,6 +87,8 @@ describe("página pública del servidor MCP", () => {
     expect(html).toContain(asistentesEs.asistentes_guia_extra);
     expect(html).toContain(asistentesEs.asistentes_privacidad_texto);
     expect(html).toContain(asistentesEs.asistentes_crear_titulo);
+    expect(html).toContain("sí puede consultarlo en tu cuenta");
+    expect(html).not.toContain("Las herramientas de Vennett no envían tu correo");
     expect(html).not.toContain("todavía no está disponible");
     expect(html).not.toContain("próximamente");
   });

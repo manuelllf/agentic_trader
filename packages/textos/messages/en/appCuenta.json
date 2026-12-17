@@ -70,7 +70,7 @@
   "app_cuenta_asistentes_borradores_titulo": "Create drafts",
   "app_cuenta_asistentes_borradores_desc": "Private. It cannot enter them, publish them or change what already exists.",
   "app_cuenta_asistentes_no_envia_titulo": "Vennett does not send",
-  "app_cuenta_asistentes_no_envia_datos": "Your email, billing data, other users or the house strategies' holdings",
+  "app_cuenta_asistentes_no_envia_datos": "Billing data, other users or the house strategies' holdings. Your email is not in tool responses, but the access credential can look it up",
   "app_cuenta_asistentes_desconectar_nombre": "Disconnect {nombre}",
   "app_cuenta_asistentes_claude_disp": "All plans. Added from the web",
   "app_cuenta_asistentes_claude_p1": "Click \"+ Add\" and \"Add custom connector\".",

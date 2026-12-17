@@ -46,7 +46,7 @@
   "asistentes_faq_3_titulo": "What happens if I disconnect it?",
   "asistentes_faq_3_texto": "It can no longer sign in. An access it already received may keep working for up to 1 hour.",
   "asistentes_faq_4_titulo": "Does Vennett send my email to the assistant?",
-  "asistentes_faq_4_texto": "No. Vennett's tools do not send your email or your payment details. What is sent is detailed in the privacy policy.",
+  "asistentes_faq_4_texto": "The tools do not include your email in their responses. The access credential the assistant receives can look it up in your account. The privacy policy has the detail.",
   "asistentes_faq_5_titulo": "Can it buy or sell for me?",
   "asistentes_faq_5_texto": "No. It does not buy, sell or enter strategies in the league. You decide every change to your strategies in Vennett.",
   "asistentes_faq_6_titulo": "What is MCP?",

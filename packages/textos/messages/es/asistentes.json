@@ -46,7 +46,7 @@
   "asistentes_faq_3_titulo": "¿Qué pasa si lo desconecto?",
   "asistentes_faq_3_texto": "Deja de poder entrar. Un acceso ya emitido puede seguir funcionando hasta 1 hora.",
   "asistentes_faq_4_titulo": "¿Vennett envía mi correo al asistente?",
-  "asistentes_faq_4_texto": "No. Las herramientas de Vennett no envían tu correo ni tus datos de pago. Lo que sí se envía está detallado en la política de privacidad.",
+  "asistentes_faq_4_texto": "Las herramientas no incluyen tu correo en sus respuestas. La credencial de acceso que recibe el asistente sí puede consultarlo en tu cuenta. El detalle está en la política de privacidad.",
   "asistentes_faq_5_titulo": "¿Puede comprar o vender por mí?",
   "asistentes_faq_5_texto": "No. No compra, no vende y no apunta estrategias a la liga. Lo que cambie tus estrategias lo decides tú en Vennett.",
   "asistentes_faq_6_titulo": "¿Qué es MCP?",
