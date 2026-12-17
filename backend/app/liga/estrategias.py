@@ -639,9 +639,11 @@ def buscar_universo(q: str, limite: int = 20) -> list[dict]:
                 where s.foto_id = :f and (s.ticker ilike :q or s.name ilike :q)
                 order by s.ticker, s.id desc
             ) u
-            order by u.ticker
+            order by upper(u.ticker) = upper(:t) desc, u.ticker ilike :p desc,
+                     u.name ilike :p desc, u.ticker
             limit :lim
-        """), {"f": foto.id, "q": f"%{termino}%", "lim": limite}).all()
+        """), {"f": foto.id, "q": f"%{termino}%", "t": termino, "p": f"{termino}%",
+               "lim": limite}).all()
         return [{"ticker": f.ticker, "nombre": f.name, "sector": f.sector,
                  "corto": corto(f.ticker, f.name)} for f in filas]
     finally:

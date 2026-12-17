@@ -20,8 +20,9 @@ export type VistaPorQue = {
 
 const mayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** `peso`: el que tiene hoy en la cartera, o `null` si no está en ella. */
-export function vistaPorQue(d: DatosPorQue, peso: number | null, locale: "es" | "en"): VistaPorQue {
+/** `peso`: el que tiene en la cartera, o `null`. `formada`: si ya hay cartera de este mes. */
+export function vistaPorQue(d: DatosPorQue, peso: number | null, locale: "es" | "en",
+                            formada = true): VistaPorQue {
   const fallan = d.reglas.filter((r) => !r.cumple);
   const primero = fallan[0] && mayuscula(fallan[0].motivo ?? d.motivo);
   const fallo: Frase | null = primero === undefined ? null
@@ -40,7 +41,7 @@ export function vistaPorQue(d: DatosPorQue, peso: number | null, locale: "es" | 
   if (d.estado === "entra" && d.puesto != null) {
     return { pildora: { puesto: d.puesto },
              sub: { clave: "app_porque_entraria", valores: { ticker: d.ticker } },
-             linea: { clave: "app_porque_no_este_mes" } };
+             linea: formada ? { clave: "app_porque_no_este_mes" } : cumple };
   }
   if (d.estado === "corte" && d.puesto != null) {
     return { pildora: "fuera", sub: subPuesto(d.puesto, d.nota, locale), linea: cumple };

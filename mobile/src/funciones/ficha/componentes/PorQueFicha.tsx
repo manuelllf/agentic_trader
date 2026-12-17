@@ -93,7 +93,7 @@ export function PorQueFicha({ id, locale, pesos, nombres }: Props) {
   const explicacion = () => {
     const d = porQue.data!;
     const mio = pesos.get(d.ticker) ?? null;
-    const vista = vistaPorQue(d, mio, locale);
+    const vista = vistaPorQue(d, mio, locale, pesos.size > 0);
     const pildora = vista.pildora === "fuera" ? t("app_porque_fuera")
       : "peso" in vista.pildora ? peso(vista.pildora.peso)
         : locale === "en" ? `#${vista.pildora.puesto}` : `${vista.pildora.puesto}.ª`;

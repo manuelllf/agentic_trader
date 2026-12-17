@@ -25,6 +25,12 @@ describe("vistaPorQue", () => {
     expect(v.pildora).toBe("fuera");
     expect(v.linea).toEqual({ texto: "PER de 36, pides 25" });
   });
+  it("sin cartera formada no habla de la de este mes", () => {
+    const d = { ...base, estado: "entra" as const, puesto: 3,
+      reglas: [{ detalle: "x", cumple: true, motivo: null }] };
+    expect(vistaPorQue(d, null, "es").linea).toEqual({ clave: "app_porque_no_este_mes" });
+    expect(vistaPorQue(d, null, "es", false).linea).toEqual({ clave: "app_porque_cumple", valores: { count: 1 } });
+  });
   it("si la tiene enseña su peso", () => {
     const v = vistaPorQue({ ...base, estado: "entra", puesto: 1, reglas: [] }, 20, "es");
     expect(v.pildora).toEqual({ peso: 20 });

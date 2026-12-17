@@ -429,6 +429,14 @@ def test_prueba_por_que_y_buscador(api) -> None:  # noqa: ANN001
     assert set(r.json()[0]) == {"ticker", "nombre", "sector", "corto"}
 
 
+def test_buscador_pone_primero_el_ticker_exacto(api) -> None:  # noqa: ANN001
+    cliente, cab, usuario, foto_con_escaneo, _jornada, _cx = api
+    foto_con_escaneo([(t, "Technology", "Software - Application", (900, 800, 700, 600))
+                      for t in ("AZQ", "BZQ", "CZQ", "ZQ", "ZQB")])
+    r = cliente.get("/liga/universo/buscar", params={"q": "zq"}, headers=cab(usuario()))
+    assert [f["ticker"] for f in r.json()] == ["ZQ", "ZQB", "AZQ", "BZQ", "CZQ"]
+
+
 # ---- ficha: qué ve cada uno ----------------------------------------------------------------------
 
 
