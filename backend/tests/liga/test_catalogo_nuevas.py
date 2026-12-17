@@ -7,7 +7,7 @@ import pytest
 
 from app.i18n import MESSAGES, present_catalog
 from app.liga.estrategias import catalogo_payload
-from app.liga.ia.conversor import _catalogo_para_prompt
+from app.liga.ia.propuesta import system_prompt
 from app.liga.motor.catalogo import CATALOGO, EmpresaFoto, fallo, regla_por_defecto, validar_reglas
 from app.liga.motor.mensajes import presentar
 from app.liga.motor.seleccion import NotasJev, Receta, seleccionar, validar_receta
@@ -91,7 +91,7 @@ def test_catalogo_ofrecido_con_grupos_y_listas_y_prompt():
                 assert p["valores"] == list(CATALOGO[r["clave"]].parametros[
                     [x.nombre for x in CATALOGO[r["clave"]].parametros].index(p["nombre"])].valores)
     assert present_catalog(payload, "en")["reglas"]
-    prompt = _catalogo_para_prompt()
+    prompt = system_prompt()
     assert "- grandes:" not in prompt and "- castigadas:" not in prompt
     assert "- tamano:" in prompt and "one of" in prompt
 

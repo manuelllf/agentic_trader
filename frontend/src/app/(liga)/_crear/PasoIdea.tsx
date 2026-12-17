@@ -42,39 +42,6 @@ type Props = {
   actualizarB: (cambios: Cambios) => void;
   irReglas: () => void;
 };
-const MARCAS = { exacta: "✓", aproximada: "≈", no_disponible: "–" };
-
-/** Lo que el conversor entendió (usado también en la hoja de añadir reglas de PasoReglas). */
-export function Propuesta({ propuesta, alUsar }: { propuesta: ConvertirResultado; alUsar: () => void }) {
-  const t = useTranslations();
-  return (
-    <section className="cr-fundido" aria-label={t("builder_idea_interpretation")}>
-      <CabGrupo>{t("builder_idea_entendido")}</CabGrupo>
-      <div className="cr-grupo">
-        {propuesta.interpretacion.map((item, i) => (
-          <div className="cr-celda con-marca" key={i}>
-            <span className={`cr-marca ${item.tipo}`} aria-label={t(`builder_idea_${item.tipo}`)}>
-              {MARCAS[item.tipo]}
-            </span>
-            <span className="t">
-              <b>{item.intencion}</b>
-              <small>{item.motivo}</small>
-            </span>
-          </div>
-        ))}
-      </div>
-      <p className="cr-pie">{t("builder_idea_leyenda")}</p>
-      {propuesta.reglas.length > 0 && (
-        <div className="cr-bloque-boton">
-          <button type="button" className="cr-boton" onClick={alUsar}>
-            {t("builder_idea_usar")}
-          </button>
-        </div>
-      )}
-    </section>
-  );
-}
-
 /** Frase del usuario con los fragmentos aplicados resaltados. */
 function FraseMarcada({ frase, fragmentos }: { frase: string; fragmentos?: readonly (string | null | undefined)[] }) {
   const segmentos = useMemo(() => {

@@ -4,8 +4,9 @@ import logging
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import Literal
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -13,13 +14,19 @@ from sqlalchemy.orm import Session
 from app.liga.models import IntencionSinRegla
 from app.liga.procesos.comun import auditar
 
-if TYPE_CHECKING:
-    from app.liga.ia.conversor import Interpretacion
-
 logger = logging.getLogger("app.liga.intenciones")
 
 # Limita el abuso sin vincular las intenciones anónimas al usuario.
 LIMITE_SOLICITUDES_DIA = 3
+
+
+@dataclass(frozen=True)
+class Interpretacion:
+    """Una frase que ninguna regla cubre del todo, para saber qué falta en el catálogo."""
+
+    intencion: str
+    tipo: Literal["exacta", "aproximada", "no_disponible"]
+    regla: str | None
 
 
 def contar_solicitudes(db: Session, usuario_id: str) -> int:
@@ -53,7 +60,7 @@ def normalizar(intencion: str) -> str:
     return " ".join("".join(c for c in texto if not unicodedata.combining(c)).split())
 
 
-def guardar(interpretacion: Iterable["Interpretacion"], idioma: str,
+def guardar(interpretacion: Iterable[Interpretacion], idioma: str,
             fabrica: Callable[[], Session]) -> None:
     vistas = set()
     filas = []

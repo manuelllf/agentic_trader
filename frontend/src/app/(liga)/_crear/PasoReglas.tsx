@@ -1,14 +1,14 @@
 "use client";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { convertirFrase, type Catalogo, type Mercado, type ParametroRegla, type PreviewSeleccion,
+import { convertirFrase, getCatalogoAmpliado, type Catalogo, type Mercado, type ParametroRegla, type PreviewSeleccion,
   type ReglaElegida, type ConvertirResultado, type InterpretacionIdea } from "@/lib/liga/api";
+import { invalidar, obtener } from "@/lib/liga/cache";
 import { miles } from "@vennett/liga-dominio";
 import { normalizeLocale } from "@/i18n/locale";
 import { Hoja } from "../_ui/Hoja";
 import { SegmentoLiga } from "../liga/SegmentoLiga";
 import { Histograma, posicion } from "./Histograma";
-import { Propuesta } from "./PasoIdea";
 import { CabGrupo, Chevron, Deslizador, IconoLupa, IconoMas, Marca } from "./piezas";
 import { MAXIMOS, PORCENTAJES, cifra, tieneLista, valorRegla } from "./reglaTexto";
 
@@ -167,8 +167,14 @@ function HojaAnadir({ abierta, catalogo, reglas, mercado, estrategiaId, quedan, 
   async function proponer() {
     setOcupado(true); alCambiarOcupado(true); setError(null); setPropuesta(null);
     try {
-      const r = await convertirFrase(busca.trim(), estrategiaId);
-      if (typeof r === "string") setError(r); else { setPropuesta(r); alCambiarQuedan(r.quedan); }
+      const r = await convertirFrase(busca.trim(), estrategiaId, { ampliado: true });
+      if (typeof r === "string") { setError(r); return; }
+      // Un tema recién activado puede no estar aún en el catálogo de esta pestaña.
+      if (r.reglas.some(n => !catalogo.reglas.some(c => c.clave === n.clave))) {
+        invalidar("catalogo-ampliado");
+        await obtener("catalogo-ampliado", getCatalogoAmpliado);
+      }
+      setPropuesta(r); alCambiarQuedan(r.quedan);
     } catch { setError(t("builder_idea_error")); }
     finally { setOcupado(false); alCambiarOcupado(false); }
   }
@@ -183,11 +189,20 @@ function HojaAnadir({ abierta, catalogo, reglas, mercado, estrategiaId, quedan, 
             {quedan !== null && <small>{t("builder_idea_quedan", { count: Math.max(0, quedan) })}</small>}</span>
         </button></div>}
       {error && <p className="cr-pie mal" role="alert">{error}</p>}
-      {propuesta && <Propuesta propuesta={propuesta} alUsar={() => {
-        actualizarB({ reglas: [...reglas, ...propuesta.reglas.filter(r => !reglas.some(e => e.clave === r.clave)
-          && catalogo.reglas.some(c => c.clave === r.clave && c.ofrecida !== false))], interpretacion: propuesta.interpretacion });
-        onCerrar();
-      }} />}
+      {propuesta && <section className="cr-fundido" aria-label={t("builder_idea_interpretation")}>
+        {(propuesta.propuesta ?? []).length > 0 && <>
+          <CabGrupo>{t("builder_idea_entendido")}</CabGrupo>
+          <div className="cr-grupo">{(propuesta.propuesta ?? []).map(r => <div className="cr-celda" key={r.clave}>
+            <span className="t"><b>{catalogo.reglas.find(c => c.clave === r.clave)?.titulo ?? r.detalle}</b>
+              {r.detalle && <small>{r.detalle}</small>}</span></div>)}</div>
+        </>}
+        {!!propuesta.sin_aplicar?.length && <p className="cr-pie">{t("app_crear_sin_aplicar", { lista: propuesta.sin_aplicar.join(", ") })}</p>}
+        {propuesta.reglas.length > 0 && <div className="cr-bloque-boton"><button type="button" className="cr-boton" onClick={() => {
+          actualizarB({ reglas: [...reglas, ...propuesta.reglas.filter(r => !reglas.some(e => e.clave === r.clave)
+            && catalogo.reglas.some(c => c.clave === r.clave))] });
+          onCerrar();
+        }}>{t("builder_idea_usar")}</button></div>}
+      </section>}
       {Array.from(new Set(disponibles.map(r => r.grupo ?? "otros"))).map(grupo => <div className="reglas-grupo" key={grupo}>
         <CabGrupo derecha={mercado ? t("builder_anadir_sola") : undefined}>{t(`builder_grupo_${grupo}`)}</CabGrupo>
         <div className="cr-grupo">{disponibles.filter(r => (r.grupo ?? "otros") === grupo).map(r => <button type="button"

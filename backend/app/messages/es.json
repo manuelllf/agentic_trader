@@ -368,7 +368,6 @@
   "liga_rend_sin_cierres": "Aún no hay cierres guardados suficientes.",
   "liga_rend_metodologia": "Cierres guardados; dividendos reinvertidos y splits incluidos. Cada jornada mantiene sus pesos y la caja rinde 0 %. Métricas con sesiones US consecutivas y datos completos de cartera y SPY; rf/MAR 0 %, anualización 252 sesiones; mínimo 60 retornos diarios.",
   "liga_rend_privado": "La serie diaria la ve solo la persona propietaria y quien tenga acceso ampliado en estrategias publicadas.",
-  "liga_conv_no_disponible": "No hay una regla del catálogo que represente esta intención.",
   "liga_casa_alpha_resumen": "Alpha la gestiona un agente de IA de forma autónoma: cada día de bolsa revisa precios, cuentas y noticias y decide si compra, vende o espera. Una vez al mes, la liga toma la foto de su cartera, con su caja, y la mantiene el resto del mes.",
   "liga_casa_alpha_paso_1_titulo": "Revisión diaria",
   "liga_casa_alpha_paso_1_texto": "Cada sesión tras el cierre, el agente actualiza precios, fundamentales y noticias de las empresas que sigue. No rota por calendario: puede operar o no hacer nada.",

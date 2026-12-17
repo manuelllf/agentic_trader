@@ -17,8 +17,8 @@ from sqlalchemy.orm import Session
 from app.liga import acceso, estrategias, limites
 from app.liga.auth import Identidad, require_jugador, require_usuario
 from app.liga.db import db_usuario
-from app.liga.ia import conversor, lectura, propuesta
-from app.liga.ia.conversor import LARGO_FRASE
+from app.liga.ia import lectura, propuesta
+from app.liga.ia.propuesta import LARGO_FRASE
 
 router = APIRouter(tags=["liga-ia"])
 
@@ -52,7 +52,7 @@ class ConvertirOut(BaseModel):
     pregunta: str | None
     interpretacion: list[InterpretacionOut] = Field(default_factory=list, max_length=12)
     quedan: int   # usos que le quedan en esta estrategia y este mes, el menor de los dos
-    # Solo con `ampliado`: lo que la app enseña al proponer.
+    # Lo que se enseña al proponer. `pesos`, `pregunta` e `interpretacion` quedan para apps viejas.
     propuesta: list[ReglaPropuestaOut] = Field(default_factory=list)
     sin_aplicar: list[str] = Field(default_factory=list)
     cumplen: int | None = None
@@ -62,21 +62,14 @@ class ConvertirOut(BaseModel):
 @router.post("/convertir", response_model=ConvertirOut, dependencies=[Depends(acceso.ocupar_ia)])
 def convertir(body: ConvertirIn, ident: Identidad = Depends(require_usuario)) -> ConvertirOut:
     estrategia_id = str(body.estrategia_id) if body.estrategia_id else None
-    if body.ampliado:
-        p, usos = propuesta.proponer(ident.uid, body.frase, estrategia_id)
-        return ConvertirOut(
-            reglas=[ReglaSugeridaOut(clave=r.clave, params=r.params) for r in p.reglas],
-            pesos=None, pregunta=None, quedan=usos.quedan, sin_aplicar=p.sin_aplicar,
-            propuesta=[ReglaPropuestaOut(clave=r.clave, params=r.params, fragmento=r.fragmento,
-                                         detalle=r.detalle) for r in p.reglas],
-            cumplen=p.cumplen, nombres=p.nombres)
-    sugerencia, usos = conversor.convertir(ident.uid, body.frase, estrategia_id)
+    # Siempre este: no enseña texto redactado por la IA. `ampliado` llega de clientes antiguos.
+    p, usos = propuesta.proponer(ident.uid, body.frase, estrategia_id)
     return ConvertirOut(
-        reglas=[ReglaSugeridaOut(**r) for r in sugerencia.reglas], pesos=sugerencia.pesos,
-        pregunta=sugerencia.pregunta, quedan=usos.quedan,
-        interpretacion=[InterpretacionOut(
-            intencion=i.intencion, tipo=i.tipo, regla=i.regla, motivo=i.motivo,
-        ) for i in sugerencia.interpretacion])
+        reglas=[ReglaSugeridaOut(clave=r.clave, params=r.params) for r in p.reglas],
+        pesos=None, pregunta=None, quedan=usos.quedan, sin_aplicar=p.sin_aplicar,
+        propuesta=[ReglaPropuestaOut(clave=r.clave, params=r.params, fragmento=r.fragmento,
+                                     detalle=r.detalle) for r in p.reglas],
+        cumplen=p.cumplen, nombres=p.nombres)
 
 
 # ---- «Leer a fondo» / «Leer mi cartera» (F6-B) --------------------------------------------------

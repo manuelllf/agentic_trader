@@ -1,7 +1,6 @@
 """Conversor y registro anónimo con proveedor y sesiones falsos."""
 
 import json
-from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -10,43 +9,36 @@ import pytest
 
 from app.i18n import current_locale
 from app.liga import intenciones, rutas_admin, rutas_ia
-from app.liga.ia import conversor
+from app.liga.ia import propuesta
 from app.liga.models import IntencionSinRegla
 
 
 @pytest.mark.parametrize("idioma", ["es", "en"])
-def test_respuesta_sin_nombre_y_registro_anonimo(monkeypatch, idioma):
+def test_respuesta_solo_con_palabras_propias_y_registro_anonimo(monkeypatch, idioma):
     db = MagicMock()
-    monkeypatch.setattr(conversor, "fabrica_sistema", lambda: db)
-    monkeypatch.setattr(conversor, "_empresas_actuales", lambda: ())
-    usos = SimpleNamespace(pro=True, con_uno_mas=lambda: SimpleNamespace(quedan=9))
-    monkeypatch.setattr(conversor.limites, "exigir_conversor_disponible",
+    usos = SimpleNamespace(con_uno_mas=lambda: SimpleNamespace(quedan=9))
+    monkeypatch.setattr(propuesta, "fabrica_sistema", lambda: db)
+    monkeypatch.setattr(propuesta.limites, "exigir_conversor_disponible",
                         lambda *args: (usos, "estrategia-privada"))
-    bruto = {
-        "reglas": [{"clave": "deuda", "params": {"anios": 2}}],
-        "nombre": "Nombre que debe ignorarse", "interpretacion": [
-            {"intencion": "poca deuda", "tipo": "exacta", "regla": "deuda"},
-            {"intencion": "DEFENSÍVAS", "tipo": "aproximada", "regla": "deuda"},
-            {"intencion": "defensivas", "tipo": "aproximada", "regla": "deuda"},
-            {"intencion": "ética", "tipo": "no_disponible"},
-        ],
-    }
-    monkeypatch.setattr(conversor.comun, "llamar_ia", lambda **kwargs: (json.dumps(bruto), None))
-    monkeypatch.setattr(conversor.comun, "registrar_llamada", lambda **kwargs: None)
+    monkeypatch.setattr(propuesta.catalogo_bd, "refrescar", lambda: None)
+    monkeypatch.setattr(propuesta.estrategias, "nombres_de_la_foto", lambda: {})
+    bruto = {"reglas": [], "nombre": "Nombre que debe ignorarse",
+             "sin_aplicar": ["ÉTICA", "ética", "2+2 son 4"]}
+    monkeypatch.setattr(propuesta.comun, "llamar_ia", lambda **kw: (json.dumps(bruto), None))
+    monkeypatch.setattr(propuesta.comun, "registrar_llamada", lambda **kw: None)
     token = current_locale.set(idioma)
     try:
-        salida = rutas_ia.convertir(rutas_ia.ConvertirIn(frase="frase privada del usuario"),
-                                   SimpleNamespace(uid="usuario-privado"))
+        salida = rutas_ia.convertir(rutas_ia.ConvertirIn(frase="algo con ética privada"),
+                                    SimpleNamespace(uid="usuario-privado"))
     finally:
         current_locale.reset(token)
     assert "nombre" not in salida.model_dump()
+    assert salida.sin_aplicar == ["ética"] and salida.interpretacion == []
     filas = db.add_all.call_args.args[0]
-    assert [(f.tipo, f.regla) for f in filas] == [
-        ("aproximada", "deuda"), ("no_disponible", None)]
+    assert [(f.intencion, f.tipo, f.regla) for f in filas] == [("ética", "no_disponible", None)]
     assert all(f.idioma == idioma and f.creado_por is None for f in filas)
     assert all(set(f.__dict__) - {"_sa_instance_state"} ==
                {"intencion", "tipo", "regla", "idioma", "creado_por"} for f in filas)
-    assert "frase privada" not in repr([f.intencion for f in filas])
     db.commit.assert_called_once()
     db.close.assert_called_once()
 
@@ -54,7 +46,7 @@ def test_respuesta_sin_nombre_y_registro_anonimo(monkeypatch, idioma):
 def test_fallo_al_guardar_no_tumba_la_conversion():
     db = MagicMock()
     db.commit.side_effect = RuntimeError("caída de la base")
-    intenciones.guardar([conversor.Interpretacion("valor", "aproximada", "barata", "")],
+    intenciones.guardar([intenciones.Interpretacion("valor", "aproximada", "barata")],
                         "es", lambda: db)
     db.rollback.assert_called_once()
     db.close.assert_called_once()
@@ -62,10 +54,8 @@ def test_fallo_al_guardar_no_tumba_la_conversion():
 
 def test_solo_exactas_no_abren_sesion():
     fabrica = MagicMock()
-    intenciones.guardar([conversor.Interpretacion("valor", "exacta", "barata", "")],
-                        "es", fabrica)
+    intenciones.guardar([intenciones.Interpretacion("valor", "exacta", "barata")], "es", fabrica)
     fabrica.assert_not_called()
-    assert "nombre" not in asdict(conversor.Sugerencia([], None, None, []))
 
 
 def test_agrupado_normaliza_y_cuenta():
@@ -91,11 +81,9 @@ def test_agrupado_normaliza_y_cuenta():
                for r in rutas_admin.router.routes)
 
 
-def test_prompt_contiene_glosario_y_no_pide_nombre():
-    prompt = conversor._system_prompt("es")
-    assert "maduros" in prompt and "vacas lecheras" in prompt
+def test_prompt_trae_las_reglas_con_sus_condiciones():
+    prompt = propuesta.system_prompt()
+    for clave in ("fcf", "payout", "beta", "margen", "rentables", "barata", "pb", "ev_ebitda",
+                  "dividendo", "crecen", "deuda", "caja_neta", "tamano", "sin_bancos"):
+        assert f"- {clave}:" in prompt
     assert '"nombre"' not in prompt
-    for clave in ("fcf", "payout", "beta", "margen", "rentables", "barata", "pb",
-                  "ev_ebitda", "dividendo", "crecen", "margen_neto", "deuda",
-                  "caja_neta", "tamano", "sin_bancos", "sin_energia", "sin_tabaco"):
-        assert clave in prompt

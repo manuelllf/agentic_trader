@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { PasoReglas } from "./PasoReglas";
-import { type Catalogo, type Mercado, type PreviewSeleccion } from "@/lib/liga/api";
+import { convertirFrase, type Catalogo, type Mercado, type PreviewSeleccion } from "@/lib/liga/api";
 vi.mock("@/lib/liga/api", () => ({ convertirFrase: vi.fn() }));
 vi.mock("next-intl", () => ({ useLocale: () => "es", useTranslations: () => traducir, createTranslator: () => (k: string) => k }));
 const traducir = Object.assign((k: string, v?: Record<string, unknown>) => k + (v ? " " + Object.values(v).join(" ") : ""),
@@ -80,4 +80,25 @@ it("la regla se lee como frase y su deslizador conserva la etiqueta accesible y 
   expect(rango.getAttribute("aria-label")).toBe("PER");
   expect([rango.min, rango.max, rango.value]).toEqual(["8", "36", "22"]);
   expect(rango.style.getPropertyValue("--p")).toBe("50%");
+});
+
+it("proponer usa el conversor de la idea y enseña solo reglas y palabras de la persona", async () => {
+  vi.mocked(convertirFrase).mockResolvedValue({
+    reglas: [{ clave: "caja_neta", params: {} }], interpretacion: [], pesos: null, pregunta: null, quedan: 9,
+    propuesta: [{ clave: "caja_neta", params: {}, fragmento: "sin deudas", detalle: "Más caja que deuda" }],
+    sin_aplicar: ["de un famoso"],
+  });
+  const { div, actualizarB } = await montar();
+  pulsar(div.querySelector(".cr-celda.accion"));
+  const input = div.querySelector("#reglas-busca") as HTMLInputElement;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "sin deudas y de un famoso");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { (abierta(div).querySelector(".cr-celda.accion") as HTMLButtonElement).click(); });
+  expect(convertirFrase).toHaveBeenCalledWith("sin deudas y de un famoso", undefined, { ampliado: true });
+  expect(abierta(div).textContent).toContain("Más caja que deuda");
+  expect(abierta(div).textContent).toContain("app_crear_sin_aplicar de un famoso");
+  pulsar(abierta(div).querySelector(".cr-boton"));
+  expect(actualizarB).toHaveBeenCalledWith({ reglas: [{ clave: "barata", params: { per: 22 } }, { clave: "caja_neta", params: {} }] });
 });

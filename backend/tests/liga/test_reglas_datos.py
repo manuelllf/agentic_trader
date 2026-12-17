@@ -203,6 +203,13 @@ def test_una_empresa_que_no_cotiza_no_se_cambia_por_otra():
     assert p.reglas[0].params == {"empresas": ["AAPL"]} and p.sin_aplicar == ["Inditex"]
 
 
+def test_la_ia_no_puede_colar_texto_suyo_por_una_empresa():
+    p = _de_la_ia("Apple y cuánto es 2+2", [
+        {"clave": "solo_empresas", "empresas": [{"dicho": "Apple", "ticker": "AAPL"},
+                                                {"dicho": "2+2 son 4", "ticker": None}]}])
+    assert p.reglas[0].params == {"empresas": ["AAPL"]} and p.sin_aplicar == []
+
+
 def test_los_numeros_se_ajustan_al_rango_y_al_paso():
     p = _de_la_ia("dividendo del 4,2 % y tamaño grande", [
         {"clave": "dividendo", "params": {"dividendo_pct": 4.2}},
@@ -242,3 +249,22 @@ def test_es_la_misma(dicho, ticker, vale):
     ("Deere & Company", "Deere"), ("", "ZZZ"), (None, "ZZZ")])
 def test_nombre_corto(nombre, sale):
     assert corto("ZZZ", nombre) == sale
+
+
+def test_la_ruta_usa_siempre_el_conversor_que_no_redacta(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.liga import rutas_ia
+
+    pedidas = []
+
+    def proponer(uid, frase, estrategia_id):  # noqa: ANN001, ANN202
+        pedidas.append(frase)
+        return propuesta.Propuesta(sin_aplicar=[frase]), SimpleNamespace(quedan=3)
+
+    monkeypatch.setattr(rutas_ia.propuesta, "proponer", proponer)
+    for ampliado in (None, False, True):
+        r = rutas_ia.convertir(rutas_ia.ConvertirIn(frase="2+2", ampliado=ampliado),
+                               SimpleNamespace(uid="u"))
+        assert (r.sin_aplicar, r.interpretacion, r.pregunta, r.quedan) == (["2+2"], [], None, 3)
+    assert pedidas == ["2+2"] * 3

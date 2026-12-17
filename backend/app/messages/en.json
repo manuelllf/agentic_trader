@@ -368,7 +368,6 @@
   "liga_rend_sin_cierres": "There are not enough saved closes yet.",
   "liga_rend_metodologia": "Saved closes; dividends reinvested and splits included. Each round keeps its weights and cash earns 0%. Metrics use consecutive US sessions with complete portfolio and SPY data; rf/MAR 0%, annualized over 252 sessions; at least 60 daily returns.",
   "liga_rend_privado": "The daily series is for the owner and for accounts with extended access to published strategies.",
-  "liga_conv_no_disponible": "No catalog rule represents this intent.",
   "liga_casa_alpha_resumen": "Alpha is run autonomously by an AI agent: every trading day it reviews prices, accounts and news and decides whether to buy, sell or wait. Once a month, the league takes a snapshot of its portfolio, cash included, and keeps it for the rest of the month.",
   "liga_casa_alpha_paso_1_titulo": "Daily review",
   "liga_casa_alpha_paso_1_texto": "After every market close, the agent updates prices, fundamentals and news for the companies it tracks. It does not rotate on a fixed schedule: it may trade or do nothing.",
