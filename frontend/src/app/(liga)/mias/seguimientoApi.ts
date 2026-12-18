@@ -1,0 +1,172 @@
+import type { components } from "@vennett/liga-contrato/liga";
+import { llamar } from "@/lib/liga/api";
+import { browserLocale } from "@/i18n/locale";
+import { browserText } from "@/i18n/browser";
+import { sesionCaducada, tokenSesion } from "@/lib/liga/supabase";
+
+// Cliente de Seguimiento propio: carteras, listas, compras e importación de operaciones.
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+export type SeguimientoResumen = components["schemas"]["app__liga__rutas_seguimiento__SeguimientoOut"];
+export type CarteraResumen = components["schemas"]["CarteraResumenOut"];
+export type ListaResumen = components["schemas"]["ListaResumenOut"];
+export type CarteraDetalle = components["schemas"]["CarteraDetalleOut"];
+export type Posicion = components["schemas"]["app__liga__rutas_seguimiento__PosicionOut"];
+export type Compra = components["schemas"]["CompraOut"];
+export type SerieCartera = components["schemas"]["SerieOut"];
+export type ImportarResultado = components["schemas"]["ImportarOut"];
+export type RechazoImportacion = components["schemas"]["RechazoOut"];
+export type PeriodoSerie = "total" | "semana";
+
+export type FilaImportacionOk = {
+  fila: number;
+  ticker: string;
+  acciones: string;
+  precio: string;
+  fecha: string;
+};
+
+export type FilaImportacionError = { fila: number; motivo: string };
+
+export type PrevisualizacionImportacion = {
+  separador: string | null;
+  codificacion: string | null;
+  filas_ok: FilaImportacionOk[];
+  filas_error: FilaImportacionError[];
+  duplicadas: number[];
+  error: string | null;
+};
+
+type IdOut = components["schemas"]["app__liga__rutas_seguimiento__IdOut"];
+type OkOut = components["schemas"]["OkOut"];
+
+export function getResumenSeguimiento(): Promise<SeguimientoResumen | string> {
+  return llamar<SeguimientoResumen>("/liga/yo/seguimiento");
+}
+
+export function crearCartera(nombre: string, estrategiaId: string | null): Promise<IdOut | string> {
+  return llamar<IdOut>("/liga/yo/seguimiento/carteras", {
+    method: "POST",
+    body: JSON.stringify({ nombre, estrategia_id: estrategiaId }),
+  });
+}
+
+export function editarCartera(
+  id: string, cambios: { nombre?: string; estrategia_id?: string | null },
+): Promise<OkOut | string> {
+  return llamar<OkOut>(`/liga/yo/seguimiento/carteras/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(cambios),
+  });
+}
+
+export function borrarCartera(id: string): Promise<OkOut | string> {
+  return llamar<OkOut>(`/liga/yo/seguimiento/carteras/${id}`, { method: "DELETE" });
+}
+
+export function getDetalleCartera(id: string): Promise<CarteraDetalle | string> {
+  return llamar<CarteraDetalle>(`/liga/yo/seguimiento/carteras/${id}`);
+}
+
+export function getSerieCartera(id: string, per: PeriodoSerie): Promise<SerieCartera | string> {
+  return llamar<SerieCartera>(`/liga/yo/seguimiento/carteras/${id}/serie?per=${per}`);
+}
+
+export function crearCompra(
+  carteraId: string, datos: { ticker: string; acciones: string; precio: string; fecha: string },
+): Promise<IdOut | string> {
+  return llamar<IdOut>(`/liga/yo/seguimiento/carteras/${carteraId}/compras`, {
+    method: "POST",
+    body: JSON.stringify(datos),
+  });
+}
+
+export function editarCompra(
+  carteraId: string,
+  compraId: string,
+  datos: { acciones: string; precio: string; fecha: string },
+): Promise<OkOut | string> {
+  return llamar<OkOut>(`/liga/yo/seguimiento/carteras/${carteraId}/compras/${compraId}`, {
+    method: "PATCH",
+    body: JSON.stringify(datos),
+  });
+}
+
+export function borrarCompra(carteraId: string, compraId: string): Promise<OkOut | string> {
+  return llamar<OkOut>(`/liga/yo/seguimiento/carteras/${carteraId}/compras/${compraId}`, {
+    method: "DELETE",
+  });
+}
+
+export function crearLista(nombre: string): Promise<IdOut | string> {
+  return llamar<IdOut>("/liga/yo/seguimiento/listas", {
+    method: "POST",
+    body: JSON.stringify({ nombre }),
+  });
+}
+
+export function editarLista(id: string, nombre: string): Promise<OkOut | string> {
+  return llamar<OkOut>(`/liga/yo/seguimiento/listas/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ nombre }),
+  });
+}
+
+export function borrarLista(id: string): Promise<OkOut | string> {
+  return llamar<OkOut>(`/liga/yo/seguimiento/listas/${id}`, { method: "DELETE" });
+}
+
+export function anadirItem(listaId: string, ticker: string): Promise<OkOut | string> {
+  return llamar<OkOut>(`/liga/yo/seguimiento/listas/${listaId}/items`, {
+    method: "POST",
+    body: JSON.stringify({ ticker }),
+  });
+}
+
+export function quitarItem(listaId: string, ticker: string): Promise<OkOut | string> {
+  return llamar<OkOut>(`/liga/yo/seguimiento/listas/${listaId}/items/${encodeURIComponent(ticker)}`, {
+    method: "DELETE",
+  });
+}
+
+/** Sube el CSV o Excel como multipart; devuelve la vista previa o el mensaje de error. */
+export async function previsualizarImportacion(
+  fichero: File,
+): Promise<PrevisualizacionImportacion | string> {
+  const sesion = await tokenSesion();
+  if (!sesion) return browserText("system_session_expired");
+  try {
+    const cuerpo = new FormData();
+    cuerpo.append("fichero", fichero);
+    const res = await fetch(`${API_URL}/liga/yo/seguimiento/importar/previsualizar`, {
+      method: "POST",
+      body: cuerpo,
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${sesion.token}`, "Accept-Language": browserLocale() },
+    });
+    if (res.status === 401) {
+      void sesionCaducada();
+      return browserText("system_session_expired");
+    }
+    const datos = await res.json().catch(() => null) as unknown;
+    if (res.ok) return datos as PrevisualizacionImportacion;
+    const detalle = (datos as { detail?: unknown } | null)?.detail;
+    return typeof detalle === "string" ? detalle : browserText("system_offline");
+  } catch {
+    return browserText("system_offline");
+  }
+}
+
+export function confirmarImportacion(
+  nombre: string, filas: readonly FilaImportacionOk[],
+): Promise<ImportarResultado | string> {
+  return llamar<ImportarResultado>("/liga/yo/seguimiento/importar", {
+    method: "POST",
+    body: JSON.stringify({
+      nombre,
+      filas: filas.map((f) => ({
+        fila: f.fila, ticker: f.ticker, acciones: f.acciones, precio: f.precio, fecha: f.fecha,
+      })),
+    }),
+  });
+}

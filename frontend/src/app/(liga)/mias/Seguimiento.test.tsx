@@ -1,0 +1,361 @@
+// @vitest-environment jsdom
+import type { ReactNode } from "react";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Estrategia } from "@/lib/liga/api";
+import { invalidar, limpiarPrivado } from "@/lib/liga/cache";
+import type { CarteraDetalle, CarteraResumen, ListaResumen, SeguimientoResumen, SerieCartera } from "./seguimientoApi";
+
+const estado = vi.hoisted(() => ({
+  llamar: vi.fn(),
+  buscar: vi.fn(),
+  resumen: null as unknown,
+  detalle: null as unknown,
+  serieSemana: null as unknown,
+}));
+
+function traducir(catalogo: Record<string, string>, clave: string, valores?: Record<string, string | number>) {
+  let texto = catalogo[clave] ?? clave;
+  texto = texto.replace(/\{(\w+), plural, one \{([^}]*)\} other \{([^}]*)\}\}/g, (_, nombre: string, uno: string, otros: string) => {
+    const n = Number(valores?.[nombre] ?? 0);
+    return (n === 1 ? uno : otros).replace(/#/g, String(n));
+  });
+  return texto.replace(/\{(\w+)\}/g, (_, nombre: string) => String(valores?.[nombre] ?? `{${nombre}}`));
+}
+
+vi.mock("next-intl", async (importOriginal) => {
+  const [seguimiento, comun, appMias, app, strategies, league] = await Promise.all([
+    import("@vennett/textos/messages/es/seguimiento.json"),
+    import("@vennett/textos/messages/es/common.json"),
+    import("@vennett/textos/messages/es/appMias.json"),
+    import("@vennett/textos/messages/es/app.json"),
+    import("@vennett/textos/messages/es/strategies.json"),
+    import("@vennett/textos/messages/es/league.json"),
+  ]);
+  const catalogo = {
+    ...(comun.default as Record<string, string>),
+    ...(app.default as Record<string, string>),
+    ...(appMias.default as Record<string, string>),
+    ...(strategies.default as Record<string, string>),
+    ...(league.default as Record<string, string>),
+    ...(seguimiento.default as Record<string, string>),
+  };
+  return {
+    ...(await importOriginal<object>()),
+    useLocale: () => "es",
+    useTranslations: () => (clave: string, valores?: Record<string, string | number>) => traducir(catalogo, clave, valores),
+  };
+});
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/mias",
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => <a href={href} {...rest}>{children}</a>,
+}));
+vi.mock("../_ui", () => ({
+  BarraPestanas: () => null,
+  CabeceraApp: ({ titulo, derecha }: { titulo?: string; derecha?: ReactNode }) => (
+    <header><h1>{titulo}</h1><div className="cab-der">{derecha}</div></header>
+  ),
+  Escudo: () => null,
+  cierreDeCambios: () => ({ dia: "", hora: "" }),
+}));
+vi.mock("../_ui/useMedia", () => ({
+  useMedia: () => false,
+  useMediaResuelta: () => false,
+}));
+vi.mock("../_sesion/SesionContext", () => ({
+  useSesionRequerida: () => ({ estado: "dentro", yo: { alias: "prueba" } }),
+}));
+vi.mock("@/components/Confirmar", () => ({
+  useConfirmar: () => ({ confirmar: vi.fn(async () => true), dialogo: null }),
+}));
+vi.mock("@/lib/liga/ficha", () => ({ precargarFicha: vi.fn() }));
+vi.mock("@/lib/liga/api", () => ({
+  llamar: (...args: unknown[]) => estado.llamar(...args),
+  buscarUniverso: (...args: unknown[]) => estado.buscar(...args),
+  misEstrategias: vi.fn(async () => []),
+  leerBorrador: vi.fn(async () => null),
+  getCatalogoAmpliado: vi.fn(async () => ({})),
+  getPortada: vi.fn(async () => ({ temporada: null, proxima: null, en_juego: null, ultima_cerrada: null })),
+  getClasificacion: vi.fn(async () => ({})),
+  getJornadaPublica: vi.fn(async () => ({})),
+  miVentana: vi.fn(async () => []),
+  getFicha: vi.fn(async () => null),
+  previsualizarSeleccion: vi.fn(async () => null),
+  apuntar: vi.fn(async () => null),
+  desapuntar: vi.fn(async () => null),
+  cadaDia1: vi.fn(async () => null),
+  borrarEstrategia: vi.fn(async () => true),
+  borrarBorrador: vi.fn(async () => true),
+}));
+
+import { VistaSeguimiento, type VistaSeguimientoProps } from "./Seguimiento";
+import Mias from "./page";
+
+const ESTRATEGIA: Estrategia = {
+  id: "e1",
+  nombre: "Calidad y baja de deuda",
+  escudo: { forma: "escudo", dibujo: "liso", color1: "#0B6E68", color2: null, iniciales: null },
+  visibilidad: "privada",
+  declara_posiciones: null,
+  destacable: false,
+  estado: "borrador",
+  cada_dia_1: "revisar",
+  oculta: false,
+  receta_id: null,
+  opta_premio: false,
+  creada: "2026-11-01",
+  actualizada: "2026-11-01",
+};
+
+const SERIE_TOTAL: SerieCartera = {
+  c: ["0", "1", "2.5"],
+  s: ["0", "0.5", "1"],
+  e: ["0", "0.4", "1.5"],
+};
+
+const SERIE_SEMANA: SerieCartera = {
+  c: ["0", "0.5", "1.1"],
+  s: ["0", "0.1", "0.3"],
+  e: ["0", "0.2", "0.6"],
+};
+
+const CARTERA: CarteraResumen = {
+  id: "c1", nombre: "Mi criterio", estrategia_id: "e1", empresas: 2, valor: "3700", dif: "1.0",
+};
+
+const LISTA: ListaResumen = {
+  id: "l1", nombre: "Para vigilar", empresas: 2, items: ["NVDA", "MSFT"],
+};
+
+const RESUMEN: SeguimientoResumen = {
+  carteras: [CARTERA],
+  listas: [LISTA],
+  hora_consulta: "10:30",
+};
+
+const DETALLE: CarteraDetalle = {
+  id: "c1",
+  nombre: "Mi criterio",
+  estrategia_id: "e1",
+  valor: "3700",
+  hora_consulta: "10:30",
+  posiciones: [
+    {
+      ticker: "NVDA", acciones: "10", precio_medio: "150", valor: "1800",
+      hoy_pct: "1.8", total_pct: "20",
+      compras: [{ id: "co1", acciones: "10", precio: "150", fecha: "2026-11-12", origen: "manual" }],
+    },
+    {
+      ticker: "MSFT", acciones: "5", precio_medio: "400", valor: "1900",
+      hoy_pct: "-0.4", total_pct: "-5",
+      compras: [{ id: "co2", acciones: "5", precio: "400", fecha: "2026-11-12", origen: "manual" }],
+    },
+  ],
+  serie: SERIE_TOTAL,
+};
+
+let raiz: Root;
+let caja: HTMLDivElement;
+
+async function flush() {
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+    await Promise.resolve();
+  });
+}
+
+async function esperar() {
+  await flush();
+  await flush();
+}
+
+function montarVista(cambios: Partial<VistaSeguimientoProps> = {}) {
+  const props: VistaSeguimientoProps = {
+    escritorio: true,
+    estrategias: [ESTRATEGIA],
+    avisar: vi.fn(),
+    abrirNuevo: false,
+    onCerrarNuevo: vi.fn(),
+    ...cambios,
+  };
+  act(() => raiz.render(<VistaSeguimiento {...props} />));
+  return props;
+}
+
+function fijarValor(input: HTMLInputElement, valor: string) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, valor);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+beforeEach(() => {
+  (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+  caja = document.createElement("div");
+  document.body.appendChild(caja);
+  raiz = createRoot(caja);
+  estado.resumen = RESUMEN;
+  estado.detalle = DETALLE;
+  estado.serieSemana = SERIE_SEMANA;
+  estado.llamar.mockReset();
+  estado.buscar.mockReset();
+  estado.buscar.mockImplementation(async (q: string) => {
+    const ticker = String(q).toUpperCase();
+    const nombres: Record<string, string> = { NVDA: "Nvidia", MSFT: "Microsoft" };
+    return [{ ticker, nombre: nombres[ticker] ?? ticker, corto: nombres[ticker] ?? ticker, sector: null }];
+  });
+  estado.llamar.mockImplementation((ruta: string, opciones?: RequestInit) => {
+    const metodo = (opciones?.method ?? "GET").toUpperCase();
+    if (ruta === "/liga/yo/seguimiento") return Promise.resolve(estado.resumen);
+    if (ruta === "/liga/yo/seguimiento/carteras/c1" && metodo === "GET") return Promise.resolve(estado.detalle);
+    if (ruta.startsWith("/liga/yo/seguimiento/carteras/c1/serie")) {
+      return Promise.resolve(ruta.includes("per=semana") ? estado.serieSemana : (estado.detalle as CarteraDetalle).serie);
+    }
+    if (ruta === "/liga/yo/seguimiento/carteras/c1/compras/co1" && (metodo === "PATCH" || metodo === "DELETE")) {
+      return Promise.resolve({ ok: true });
+    }
+    if (ruta === "/liga/seguimiento") return Promise.resolve([]);
+    return Promise.resolve({ ok: true });
+  });
+});
+
+afterEach(() => {
+  act(() => raiz.unmount());
+  caja.remove();
+  limpiarPrivado();
+  invalidar("borrador:nueva", "catalogo-ampliado", "portada", "ventana");
+});
+
+describe("Mías con Seguimiento", () => {
+  it("cambia de Estrategias a Seguimiento y pinta una lista única con baldosas de cartera y lista", async () => {
+    act(() => raiz.render(<Mias />));
+    await esperar();
+    const botonVista = (texto: string) => [...caja.querySelectorAll("button")]
+      .find((b) => b.textContent?.trim() === texto) as HTMLButtonElement | undefined;
+    expect(botonVista("Estrategias")?.getAttribute("aria-pressed")).toBe("true");
+    expect(caja.textContent).toContain("Todavía no tienes estrategias");
+
+    act(() => botonVista("Seguimiento")!.click());
+    await esperar();
+    expect(botonVista("Seguimiento")?.getAttribute("aria-pressed")).toBe("true");
+    const lista = caja.querySelector(".sg-lista")!;
+    expect(lista).toBeTruthy();
+    expect(lista.querySelectorAll(".lv-fila")).toHaveLength(2);
+    expect(lista.querySelectorAll(".sg-tile")).toHaveLength(2);
+    expect(lista.querySelectorAll(".sg-tile.lista")).toHaveLength(1);
+    expect(lista.textContent).toContain("Mi criterio");
+    expect(lista.textContent).toContain("Para vigilar");
+    expect(lista.textContent).toContain("2 empresas");
+    expect(caja.textContent).toContain("Cotizaciones consultadas a las 10:30.");
+    expect(caja.querySelector(".sg-sec")).toBeNull();
+    expect(caja.textContent).not.toContain("Carteras");
+    expect(caja.textContent).not.toContain("Todavía no tienes estrategias");
+  });
+});
+
+describe("VistaSeguimiento", () => {
+  it("abre la cartera con Diario por defecto, Hoy y píldoras con color; Total cambia a Resultado", async () => {
+    montarVista();
+    await esperar();
+    const pagina = () => caja.querySelector(".sg-pag")!;
+    const botonModo = (texto: string) => [...pagina().querySelectorAll(".sg-modpos button")]
+      .find((b) => b.textContent?.trim() === texto) as HTMLButtonElement;
+    expect(botonModo("Diario").getAttribute("aria-pressed")).toBe("true");
+    expect(botonModo("Total").getAttribute("aria-pressed")).toBe("false");
+    expect(pagina().querySelector(".sg-emp-cab span:last-child")?.textContent).toBe("Hoy");
+    const pildoras = () => [...pagina().querySelectorAll(".fi-lista-plana .lv-pildora")];
+    expect(pildoras().map((p) => p.textContent)).toEqual([
+      expect.stringContaining("+1,8"),
+      expect.stringContaining("0,4"),
+    ]);
+    expect(pildoras()[0]!.classList.contains("bien")).toBe(true);
+    expect(pildoras()[1]!.classList.contains("mal")).toBe(true);
+
+    act(() => botonModo("Total").click());
+    await flush();
+    expect(botonModo("Diario").getAttribute("aria-pressed")).toBe("false");
+    expect(botonModo("Total").getAttribute("aria-pressed")).toBe("true");
+    expect(pagina().querySelector(".sg-emp-cab span:last-child")?.textContent).toBe("Resultado");
+    expect(pildoras().map((p) => p.textContent)).toEqual([
+      expect.stringContaining("+20,0"),
+      expect.stringContaining("5,0"),
+    ]);
+  });
+
+  it("editar compra envía un PATCH con el precio nuevo y vuelve a pedir el detalle", async () => {
+    montarVista();
+    await esperar();
+    const filaPosicion = [...caja.querySelectorAll("button.fi-emp-fila")]
+      .find((b) => b.textContent?.includes("Nvidia")) as HTMLButtonElement;
+    act(() => filaPosicion.click());
+    await esperar();
+    const filaCompra = caja.querySelector("button.sg-compra") as HTMLButtonElement;
+    expect(filaCompra).toBeTruthy();
+    act(() => filaCompra.click());
+    await esperar();
+    const dialogo = [...document.querySelectorAll("dialog.hoja-liga")]
+      .find((d) => d.hasAttribute("open")) as HTMLDialogElement;
+    expect(dialogo).toBeTruthy();
+    const campos = dialogo.querySelectorAll("input");
+    expect(campos).toHaveLength(3);
+    const precio = campos[1] as HTMLInputElement;
+    expect(precio.value).toBe("150");
+    act(() => fijarValor(precio, "160"));
+    await flush();
+    const llamadasAntes = estado.llamar.mock.calls.length;
+    await act(async () => {
+      (dialogo.querySelector(".hoja-liga-acc.der") as HTMLButtonElement).click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await esperar();
+    const patch = estado.llamar.mock.calls.find(([ruta, opciones]) =>
+      ruta === "/liga/yo/seguimiento/carteras/c1/compras/co1"
+      && (opciones as RequestInit | undefined)?.method === "PATCH");
+    expect(patch).toBeTruthy();
+    expect(JSON.parse((patch![1] as RequestInit).body as string)).toMatchObject({ precio: "160" });
+    const nuevas = estado.llamar.mock.calls.slice(llamadasAntes);
+    expect(nuevas.some(([ruta, opciones]) =>
+      ruta === "/liga/yo/seguimiento/carteras/c1"
+      && ((opciones as RequestInit | undefined)?.method ?? "GET") === "GET")).toBe(true);
+  });
+
+  it("pinta el estado vacío sin carteras ni listas", async () => {
+    estado.resumen = { carteras: [], listas: [], hora_consulta: "10:30" };
+    montarVista({ escritorio: false });
+    await esperar();
+    expect(caja.textContent).toContain("Tu seguimiento");
+    expect(caja.textContent).toContain("Crea una cartera con las acciones que tienes");
+  });
+
+  it("pinta el estado vacío de una cartera sin posiciones", async () => {
+    estado.resumen = {
+      carteras: [{ id: "c1", nombre: "Vacía", estrategia_id: null, empresas: 0, valor: "0", dif: null }],
+      listas: [],
+      hora_consulta: "10:30",
+    };
+    estado.detalle = {
+      id: "c1", nombre: "Vacía", estrategia_id: null, valor: "0", hora_consulta: "10:30",
+      posiciones: [], serie: { c: [], s: [], e: [] },
+    };
+    montarVista({ escritorio: true });
+    await esperar();
+    expect(caja.textContent).toContain("Añade tu primera posición");
+    expect(caja.querySelector(".mi-boton-pri")?.textContent).toContain("Añadir posición");
+  });
+
+  it("al cambiar a semana pide la serie semanal", async () => {
+    montarVista();
+    await esperar();
+    const periodo = caja.querySelector(".mi-periodo") as HTMLButtonElement;
+    expect(periodo.textContent).toBe("Total");
+    act(() => periodo.click());
+    await esperar();
+    expect(estado.llamar.mock.calls.some(([ruta]) =>
+      String(ruta).includes("/carteras/c1/serie?per=semana"))).toBe(true);
+    expect((caja.querySelector(".mi-periodo") as HTMLButtonElement).textContent).toBe("Semana");
+  });
+});

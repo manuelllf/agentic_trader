@@ -35,6 +35,7 @@ from app.liga import (
     rutas_mcp_permisos,
     rutas_novedades,
     rutas_publicas,
+    rutas_seguimiento,
     seguimiento,
     visitas,
     widget,
@@ -46,6 +47,7 @@ from app.liga.procesos import premio
 
 router = APIRouter(prefix="/liga", tags=["liga"])
 router.include_router(rutas_publicas.router)
+router.include_router(rutas_seguimiento.router)
 router.include_router(rutas_aprender.router)
 router.include_router(rutas_estrategias.router)
 router.include_router(rutas_avisos.router)

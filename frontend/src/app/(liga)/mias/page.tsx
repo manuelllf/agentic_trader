@@ -45,10 +45,12 @@ import {
   type PeriodoMias,
 } from "./modelo";
 import { PaginaJugando, PaginaTexto, type AccionesElemento } from "./PaginaMias";
+import { VistaSeguimiento } from "./Seguimiento";
 import "../liga/ranking.css";
 import "./mias.css";
 
 type ListaEstrategias = Estrategia[] | string;
+type VistaMias = "estrategias" | "seguimiento";
 
 const FILTROS: readonly [FiltroMias, string][] = [
   ["todas", "mias_filtro_todas"],
@@ -128,6 +130,8 @@ export default function Mias() {
   const { datos: ventanas, fallo: falloVentanas } = useCache<Ventana[] | string>(dentro ? "ventana" : null, miVentana);
 
   const [filtro, setFiltro] = useState<FiltroMias>("todas");
+  const [vista, setVista] = useState<VistaMias>("estrategias");
+  const [crearSeguimiento, setCrearSeguimiento] = useState(false);
   const [pagina, setPagina] = useState(0);
   const [periodo, setPeriodo] = useState<PeriodoMias>("T");
   const [ocupada, setOcupada] = useState<string | null>(null);
@@ -283,8 +287,27 @@ export default function Mias() {
   };
 
   const opcionesFiltro = FILTROS.map(([valor, clave]) => ({ valor, etiqueta: t(clave) }));
+  const opcionesVista = [
+    { valor: "estrategias" as const, etiqueta: t("seguimiento_vista_estrategias") },
+    { valor: "seguimiento" as const, etiqueta: t("seguimiento_vista_seguimiento") },
+  ];
+  const cambiarVista = (nueva: VistaMias) => {
+    setVista(nueva);
+    setCrearSeguimiento(false);
+  };
+  const selectorVistaDesk = (
+    <SegmentoLiga
+      className="mi-filtro-desk mi-vista-desk"
+      etiquetaGrupo={t("seguimiento_vista_aria")}
+      valor={vista}
+      opciones={opcionesVista}
+      onChange={cambiarVista}
+    />
+  );
   const seleccionada = filtradas.length > 0 ? filtradas[paginaSegura] ?? null : null;
-  const colorHalo = !escritorio && seleccionada ? tinteEscudo(seleccionada.escudo) : null;
+  const colorHalo = !escritorio
+    ? (vista === "seguimiento" ? "var(--accent)" : seleccionada ? tinteEscudo(seleccionada.escudo) : null)
+    : null;
   const mostrarFiltro = listo && !fallo && typeof estrategias !== "string" && todas.length > 0;
   const conNovedad = lista.filter((e) => e.estado === "jugando" && novedadDe(e.id)).length;
   const sp = jornadaObj ? jornadaObj.jornada.sp_rentabilidad : null;
@@ -321,6 +344,7 @@ export default function Mias() {
     contenido = (
       <div className="mi-desk">
         <div className="mi-desk-barra">
+          {selectorVistaDesk}
           <SegmentoLiga
             className="mi-filtro-desk"
             etiquetaGrupo={t("mias_filtro_aria")}
@@ -508,6 +532,29 @@ export default function Mias() {
     );
   }
 
+  if (vista === "seguimiento") {
+    contenido = (
+      <VistaSeguimiento
+        escritorio={escritorio}
+        estrategias={lista}
+        avisar={avisar}
+        abrirNuevo={crearSeguimiento}
+        onCerrarNuevo={() => setCrearSeguimiento(false)}
+        selectorVista={escritorio ? selectorVistaDesk : undefined}
+      />
+    );
+  }
+
+  const estrategiasConBarra = listo && !fallo && typeof estrategias !== "string" && todas.length > 0;
+  if (escritorio && vista === "estrategias" && !estrategiasConBarra) {
+    contenido = (
+      <div className="mi-desk">
+        <div className="mi-desk-barra">{selectorVistaDesk}</div>
+        {contenido}
+      </div>
+    );
+  }
+
   return (
     <main className="scroll lv-pagina mi">
       {colorHalo && (
@@ -516,15 +563,24 @@ export default function Mias() {
       <CabeceraApp
         titulo={t("mias_titulo")}
         derecha={escritorio ? (
-          <button type="button" className="mi-nueva-btn" onClick={() => router.push("/crear")}>
+          <button
+            type="button"
+            className="mi-nueva-btn"
+            onClick={() => (vista === "seguimiento" ? setCrearSeguimiento(true) : router.push("/crear"))}
+          >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
               strokeLinecap="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14" />
             </svg>
-            <span>{t("mias_nueva")}</span>
+            <span>{t(vista === "seguimiento" ? "seguimiento_nueva" : "mias_nueva")}</span>
           </button>
         ) : (
-          <button type="button" className="mi-crear" aria-label={t("app_mias_crear")} onClick={() => router.push("/crear")}>
+          <button
+            type="button"
+            className="mi-crear"
+            aria-label={t(vista === "seguimiento" ? "seguimiento_crear_aria" : "app_mias_crear")}
+            onClick={() => (vista === "seguimiento" ? setCrearSeguimiento(true) : router.push("/crear"))}
+          >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
               strokeLinecap="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14" />
@@ -532,7 +588,16 @@ export default function Mias() {
           </button>
         )}
       />
-      {!escritorio && mostrarFiltro && (
+      {!escritorio && dentro && (
+        <SegmentoLiga
+          className="mi-filtro"
+          etiquetaGrupo={t("seguimiento_vista_aria")}
+          valor={vista}
+          opciones={opcionesVista}
+          onChange={cambiarVista}
+        />
+      )}
+      {!escritorio && vista === "estrategias" && mostrarFiltro && (
         <SegmentoLiga
           className="mi-filtro"
           etiquetaGrupo={t("mias_filtro_aria")}

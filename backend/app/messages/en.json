@@ -579,5 +579,19 @@
   "api_error_limite_borradores_por_hora_asistentes": "You have reached the limit of 5 drafts per hour from assistants. Wait a little.",
   "api_error_db_como_mucho_20_asistentes_por_cuenta": "At most 20 assistants configured per account",
   "api_error_comentario_vacio": "Write your comment before sending.",
-  "api_error_comentario_largo": "The comment cannot be longer than 2000 characters."
+  "api_error_comentario_largo": "The comment cannot be longer than 2000 characters.",
+  "api_error_seg_nombre_vacio": "Enter a name to save.",
+  "api_error_seg_nombre_largo": "The name cannot be longer than 60 characters.",
+  "api_error_seg_ticker": "That company is not in the catalog.",
+  "api_error_seg_numero": "Shares and price must be greater than zero.",
+  "api_error_seg_fecha": "Choose a valid date that is not in the future.",
+  "api_error_seg_limite": "You have reached the tracking limit.",
+  "api_error_seg_duplicada": "That company is already in the list.",
+  "api_error_seg_estrategia": "Choose one of your strategies.",
+  "api_error_seg_fichero_grande": "The file exceeds the 2 MB limit.",
+  "api_error_seg_demasiadas_filas": "The file has more than 1000 rows.",
+  "api_error_seg_formato": "We could not read the file. Check the format.",
+  "api_error_seg_cabecera": "The first row must be a header with company, shares and price.",
+  "api_error_seg_separador": "We could not detect the file separator.",
+  "api_error_seg_separador_ambiguo": "The file separator is ambiguous. Export it again from the spreadsheet."
 }

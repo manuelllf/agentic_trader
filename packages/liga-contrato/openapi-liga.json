@@ -818,6 +818,20 @@
         "title": "AvisosCorreo",
         "type": "object"
       },
+      "Body_previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post": {
+        "properties": {
+          "fichero": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Fichero",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fichero"
+        ],
+        "title": "Body_previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post",
+        "type": "object"
+      },
       "BorradorIn": {
         "properties": {
           "contenido": {
@@ -1158,6 +1172,165 @@
           "alias"
         ],
         "title": "CambioYo",
+        "type": "object"
+      },
+      "CarteraDetalleOut": {
+        "properties": {
+          "estrategia_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estrategia Id"
+          },
+          "hora_consulta": {
+            "title": "Hora Consulta",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "posiciones": {
+            "items": {
+              "$ref": "#/components/schemas/app__liga__rutas_seguimiento__PosicionOut"
+            },
+            "title": "Posiciones",
+            "type": "array"
+          },
+          "serie": {
+            "$ref": "#/components/schemas/SerieOut"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "estrategia_id",
+          "valor",
+          "hora_consulta",
+          "posiciones",
+          "serie"
+        ],
+        "title": "CarteraDetalleOut",
+        "type": "object"
+      },
+      "CarteraIn": {
+        "additionalProperties": false,
+        "properties": {
+          "estrategia_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estrategia Id"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre"
+        ],
+        "title": "CarteraIn",
+        "type": "object"
+      },
+      "CarteraPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "estrategia_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estrategia Id"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          }
+        },
+        "title": "CarteraPatch",
+        "type": "object"
+      },
+      "CarteraResumenOut": {
+        "properties": {
+          "dif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dif"
+          },
+          "empresas": {
+            "title": "Empresas",
+            "type": "integer"
+          },
+          "estrategia_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estrategia Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "estrategia_id",
+          "empresas",
+          "valor"
+        ],
+        "title": "CarteraResumenOut",
         "type": "object"
       },
       "CasaSemana": {
@@ -1515,6 +1688,180 @@
           "texto"
         ],
         "title": "ComentarioIn",
+        "type": "object"
+      },
+      "CompraIn": {
+        "additionalProperties": false,
+        "properties": {
+          "acciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Acciones"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Precio"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "acciones",
+          "precio",
+          "fecha"
+        ],
+        "title": "CompraIn",
+        "type": "object"
+      },
+      "CompraOut": {
+        "properties": {
+          "acciones": {
+            "title": "Acciones",
+            "type": "string"
+          },
+          "fecha": {
+            "format": "date",
+            "title": "Fecha",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "origen": {
+            "title": "Origen",
+            "type": "string"
+          },
+          "precio": {
+            "title": "Precio",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "acciones",
+          "precio",
+          "fecha",
+          "origen"
+        ],
+        "title": "CompraOut",
+        "type": "object"
+      },
+      "CompraPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "acciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acciones"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          }
+        },
+        "title": "CompraPatch",
         "type": "object"
       },
       "ConocidaOut": {
@@ -3360,7 +3707,7 @@
           },
           "posiciones": {
             "items": {
-              "$ref": "#/components/schemas/PosicionOut"
+              "$ref": "#/components/schemas/app__liga__rutas_estrategias__PosicionOut"
             },
             "title": "Posiciones",
             "type": "array"
@@ -3681,6 +4028,81 @@
           "bajo_objetivo"
         ],
         "title": "FilaCosteIA",
+        "type": "object"
+      },
+      "FilaImportIn": {
+        "properties": {
+          "acciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Acciones"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "fila": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fila"
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Precio"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "acciones",
+          "precio",
+          "fecha"
+        ],
+        "title": "FilaImportIn",
         "type": "object"
       },
       "FilaJornada": {
@@ -4027,6 +4449,61 @@
         "title": "IAPanel",
         "type": "object"
       },
+      "ImportarIn": {
+        "additionalProperties": false,
+        "properties": {
+          "filas": {
+            "items": {
+              "$ref": "#/components/schemas/FilaImportIn"
+            },
+            "title": "Filas",
+            "type": "array"
+          },
+          "nombre": {
+            "default": "Cartera importada",
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filas"
+        ],
+        "title": "ImportarIn",
+        "type": "object"
+      },
+      "ImportarOut": {
+        "properties": {
+          "cartera_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cartera Id"
+          },
+          "importadas": {
+            "title": "Importadas",
+            "type": "integer"
+          },
+          "rechazadas": {
+            "items": {
+              "$ref": "#/components/schemas/RechazoOut"
+            },
+            "title": "Rechazadas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cartera_id",
+          "importadas",
+          "rechazadas"
+        ],
+        "title": "ImportarOut",
+        "type": "object"
+      },
       "InterpretacionBorrador": {
         "properties": {
           "intencion": {
@@ -4121,6 +4598,20 @@
           }
         },
         "title": "Interruptores",
+        "type": "object"
+      },
+      "ItemIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker"
+        ],
+        "title": "ItemIn",
         "type": "object"
       },
       "JornadaCiclo": {
@@ -4956,6 +5447,20 @@
         "title": "ListaAvisosOut",
         "type": "object"
       },
+      "ListaIn": {
+        "additionalProperties": false,
+        "properties": {
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre"
+        ],
+        "title": "ListaIn",
+        "type": "object"
+      },
       "ListaMovimientos": {
         "properties": {
           "filas": {
@@ -5019,6 +5524,24 @@
         "title": "ListaPanel",
         "type": "object"
       },
+      "ListaPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          }
+        },
+        "title": "ListaPatch",
+        "type": "object"
+      },
       "ListaReportes": {
         "properties": {
           "filas": {
@@ -5038,6 +5561,37 @@
           "filas"
         ],
         "title": "ListaReportes",
+        "type": "object"
+      },
+      "ListaResumenOut": {
+        "properties": {
+          "empresas": {
+            "title": "Empresas",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "empresas",
+          "items"
+        ],
+        "title": "ListaResumenOut",
         "type": "object"
       },
       "ListaUsuarios": {
@@ -5396,6 +5950,19 @@
           "reporte_id"
         ],
         "title": "OcultarIn",
+        "type": "object"
+      },
+      "OkOut": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "OkOut",
         "type": "object"
       },
       "OperacionOut": {
@@ -5903,54 +6470,6 @@
           }
         },
         "title": "PosicionMcpOut",
-        "type": "object"
-      },
-      "PosicionOut": {
-        "properties": {
-          "entrada_dia": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Entrada Dia"
-          },
-          "nombre": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nombre"
-          },
-          "peso": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Peso"
-          },
-          "ticker": {
-            "title": "Ticker",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ticker"
-        ],
-        "title": "PosicionOut",
         "type": "object"
       },
       "PremioOut": {
@@ -6886,6 +7405,24 @@
         "title": "RecetaOut",
         "type": "object"
       },
+      "RechazoOut": {
+        "properties": {
+          "fila": {
+            "title": "Fila",
+            "type": "integer"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fila",
+          "motivo"
+        ],
+        "title": "RechazoOut",
+        "type": "object"
+      },
       "RegistroIn": {
         "properties": {
           "acepta_terminos": {
@@ -7653,151 +8190,6 @@
         "title": "RolIn",
         "type": "object"
       },
-      "SeguimientoOut": {
-        "properties": {
-          "acumulado": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RentabilidadAcumulada"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "cambio_cartera": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CambioCartera"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "cambio_desde_revision": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CambioCartera"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "estado": {
-            "title": "Estado",
-            "type": "string"
-          },
-          "estrategia_id": {
-            "title": "Estrategia Id",
-            "type": "string"
-          },
-          "nombre": {
-            "title": "Nombre",
-            "type": "string"
-          },
-          "primera_revision": {
-            "title": "Primera Revision",
-            "type": "boolean"
-          },
-          "quitadas_vaciadas": {
-            "default": false,
-            "title": "Quitadas Vaciadas",
-            "type": "boolean"
-          },
-          "resultado": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ResultadoReciente"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "resultado_nuevo": {
-            "title": "Resultado Nuevo",
-            "type": "boolean"
-          },
-          "sin_pregunta": {
-            "anyOf": [
-              {
-                "enum": [
-                  "sin_ia",
-                  "tope",
-                  "incompleta",
-                  "tiempo"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sin Pregunta"
-          },
-          "ultima_inscripcion_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ultima Inscripcion Id"
-          },
-          "ultima_revision_inscripcion_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ultima Revision Inscripcion Id"
-          },
-          "ultima_revision_resultado_inscripcion_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ultima Revision Resultado Inscripcion Id"
-          },
-          "ultimo_resultado_inscripcion_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ultimo Resultado Inscripcion Id"
-          }
-        },
-        "required": [
-          "estrategia_id",
-          "nombre",
-          "estado",
-          "primera_revision",
-          "resultado_nuevo",
-          "ultima_inscripcion_id",
-          "ultimo_resultado_inscripcion_id",
-          "ultima_revision_inscripcion_id",
-          "ultima_revision_resultado_inscripcion_id",
-          "resultado",
-          "cambio_cartera"
-        ],
-        "title": "SeguimientoOut",
-        "type": "object"
-      },
       "SemanaDemo": {
         "properties": {
           "casa": {
@@ -7912,6 +8304,38 @@
           "movimiento"
         ],
         "title": "SemanaOut",
+        "type": "object"
+      },
+      "SerieOut": {
+        "properties": {
+          "c": {
+            "items": {
+              "type": "string"
+            },
+            "title": "C",
+            "type": "array"
+          },
+          "e": {
+            "items": {
+              "type": "string"
+            },
+            "title": "E",
+            "type": "array"
+          },
+          "s": {
+            "items": {
+              "type": "string"
+            },
+            "title": "S",
+            "type": "array"
+          }
+        },
+        "required": [
+          "c",
+          "s",
+          "e"
+        ],
+        "title": "SerieOut",
         "type": "object"
       },
       "Sesion": {
@@ -9220,6 +9644,54 @@
         "title": "AvisoOut",
         "type": "object"
       },
+      "app__liga__rutas_estrategias__PosicionOut": {
+        "properties": {
+          "entrada_dia": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrada Dia"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "peso": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peso"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker"
+        ],
+        "title": "PosicionOut",
+        "type": "object"
+      },
       "app__liga__rutas_gestion__MovimientoOut": {
         "properties": {
           "creado": {
@@ -9442,6 +9914,260 @@
           "creado"
         ],
         "title": "ReporteOut",
+        "type": "object"
+      },
+      "app__liga__rutas_seguimiento__IdOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "IdOut",
+        "type": "object"
+      },
+      "app__liga__rutas_seguimiento__PosicionOut": {
+        "properties": {
+          "acciones": {
+            "title": "Acciones",
+            "type": "string"
+          },
+          "compras": {
+            "items": {
+              "$ref": "#/components/schemas/CompraOut"
+            },
+            "title": "Compras",
+            "type": "array"
+          },
+          "hoy_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoy Pct"
+          },
+          "precio_medio": {
+            "title": "Precio Medio",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "total_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Pct"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          }
+        },
+        "required": [
+          "ticker",
+          "acciones",
+          "precio_medio",
+          "valor",
+          "hoy_pct",
+          "total_pct",
+          "compras"
+        ],
+        "title": "PosicionOut",
+        "type": "object"
+      },
+      "app__liga__rutas_seguimiento__SeguimientoOut": {
+        "properties": {
+          "carteras": {
+            "items": {
+              "$ref": "#/components/schemas/CarteraResumenOut"
+            },
+            "title": "Carteras",
+            "type": "array"
+          },
+          "hora_consulta": {
+            "title": "Hora Consulta",
+            "type": "string"
+          },
+          "listas": {
+            "items": {
+              "$ref": "#/components/schemas/ListaResumenOut"
+            },
+            "title": "Listas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "carteras",
+          "listas",
+          "hora_consulta"
+        ],
+        "title": "SeguimientoOut",
+        "type": "object"
+      },
+      "app__liga__seguimiento__SeguimientoOut": {
+        "properties": {
+          "acumulado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RentabilidadAcumulada"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cambio_cartera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CambioCartera"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cambio_desde_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CambioCartera"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "estrategia_id": {
+            "title": "Estrategia Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "primera_revision": {
+            "title": "Primera Revision",
+            "type": "boolean"
+          },
+          "quitadas_vaciadas": {
+            "default": false,
+            "title": "Quitadas Vaciadas",
+            "type": "boolean"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultadoReciente"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resultado_nuevo": {
+            "title": "Resultado Nuevo",
+            "type": "boolean"
+          },
+          "sin_pregunta": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sin_ia",
+                  "tope",
+                  "incompleta",
+                  "tiempo"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sin Pregunta"
+          },
+          "ultima_inscripcion_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Inscripcion Id"
+          },
+          "ultima_revision_inscripcion_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Revision Inscripcion Id"
+          },
+          "ultima_revision_resultado_inscripcion_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Revision Resultado Inscripcion Id"
+          },
+          "ultimo_resultado_inscripcion_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultimo Resultado Inscripcion Id"
+          }
+        },
+        "required": [
+          "estrategia_id",
+          "nombre",
+          "estado",
+          "primera_revision",
+          "resultado_nuevo",
+          "ultima_inscripcion_id",
+          "ultimo_resultado_inscripcion_id",
+          "ultima_revision_inscripcion_id",
+          "ultima_revision_resultado_inscripcion_id",
+          "resultado",
+          "cambio_cartera"
+        ],
+        "title": "SeguimientoOut",
         "type": "object"
       },
       "app__liga__visitas__ActividadOut": {
@@ -17245,7 +17971,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/SeguimientoOut"
+                    "$ref": "#/components/schemas/app__liga__seguimiento__SeguimientoOut"
                   },
                   "title": "Response Mis Seguimientos Liga Seguimiento Get",
                   "type": "array"
@@ -18080,6 +18806,947 @@
         "summary": "Primeros Pasos",
         "tags": [
           "liga"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento": {
+      "get": {
+        "operationId": "resumen_seguimiento_liga_yo_seguimiento_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__liga__rutas_seguimiento__SeguimientoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resumen Seguimiento",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/carteras": {
+      "post": {
+        "operationId": "crear_cartera_liga_yo_seguimiento_carteras_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarteraIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__liga__rutas_seguimiento__IdOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crear Cartera",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/carteras/{id}": {
+      "delete": {
+        "operationId": "borrar_cartera_liga_yo_seguimiento_carteras__id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Borrar Cartera",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      },
+      "get": {
+        "operationId": "detalle_cartera_liga_yo_seguimiento_carteras__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarteraDetalleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Detalle Cartera",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      },
+      "patch": {
+        "operationId": "editar_cartera_liga_yo_seguimiento_carteras__id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarteraPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Editar Cartera",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/carteras/{id}/compras": {
+      "post": {
+        "operationId": "crear_compra_liga_yo_seguimiento_carteras__id__compras_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompraIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__liga__rutas_seguimiento__IdOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crear Compra",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/carteras/{id}/compras/{compra_id}": {
+      "delete": {
+        "operationId": "borrar_compra_liga_yo_seguimiento_carteras__id__compras__compra_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "compra_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Compra Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Borrar Compra",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      },
+      "patch": {
+        "operationId": "editar_compra_liga_yo_seguimiento_carteras__id__compras__compra_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "compra_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Compra Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompraPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Editar Compra",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/carteras/{id}/serie": {
+      "get": {
+        "operationId": "serie_cartera_liga_yo_seguimiento_carteras__id__serie_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per",
+            "required": false,
+            "schema": {
+              "default": "total",
+              "enum": [
+                "total",
+                "semana"
+              ],
+              "title": "Per",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SerieOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Serie Cartera",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/importar": {
+      "post": {
+        "operationId": "confirmar_importacion_liga_yo_seguimiento_importar_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportarIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirmar Importacion",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/importar/previsualizar": {
+      "post": {
+        "operationId": "previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Previsualizar Importacion Liga Yo Seguimiento Importar Previsualizar Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Previsualizar Importacion",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/listas": {
+      "post": {
+        "operationId": "crear_lista_liga_yo_seguimiento_listas_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__liga__rutas_seguimiento__IdOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crear Lista",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/listas/{id}": {
+      "delete": {
+        "operationId": "borrar_lista_liga_yo_seguimiento_listas__id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Borrar Lista",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      },
+      "patch": {
+        "operationId": "editar_lista_liga_yo_seguimiento_listas__id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListaPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Editar Lista",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/listas/{id}/items": {
+      "post": {
+        "operationId": "anadir_item_liga_yo_seguimiento_listas__id__items_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Anadir Item",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/listas/{id}/items/{ticker}": {
+      "delete": {
+        "operationId": "borrar_item_liga_yo_seguimiento_listas__id__items__ticker__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "title": "Ticker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Borrar Item",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
         ]
       }
     },

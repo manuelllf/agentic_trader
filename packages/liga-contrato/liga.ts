@@ -2610,6 +2610,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/yo/seguimiento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resumen Seguimiento */
+        get: operations["resumen_seguimiento_liga_yo_seguimiento_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/carteras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crear Cartera */
+        post: operations["crear_cartera_liga_yo_seguimiento_carteras_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/carteras/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalle Cartera */
+        get: operations["detalle_cartera_liga_yo_seguimiento_carteras__id__get"];
+        put?: never;
+        post?: never;
+        /** Borrar Cartera */
+        delete: operations["borrar_cartera_liga_yo_seguimiento_carteras__id__delete"];
+        options?: never;
+        head?: never;
+        /** Editar Cartera */
+        patch: operations["editar_cartera_liga_yo_seguimiento_carteras__id__patch"];
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/carteras/{id}/compras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crear Compra */
+        post: operations["crear_compra_liga_yo_seguimiento_carteras__id__compras_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/carteras/{id}/compras/{compra_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Borrar Compra */
+        delete: operations["borrar_compra_liga_yo_seguimiento_carteras__id__compras__compra_id__delete"];
+        options?: never;
+        head?: never;
+        /** Editar Compra */
+        patch: operations["editar_compra_liga_yo_seguimiento_carteras__id__compras__compra_id__patch"];
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/carteras/{id}/serie": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Serie Cartera */
+        get: operations["serie_cartera_liga_yo_seguimiento_carteras__id__serie_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirmar Importacion */
+        post: operations["confirmar_importacion_liga_yo_seguimiento_importar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/importar/previsualizar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Previsualizar Importacion */
+        post: operations["previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/listas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crear Lista */
+        post: operations["crear_lista_liga_yo_seguimiento_listas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/listas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Borrar Lista */
+        delete: operations["borrar_lista_liga_yo_seguimiento_listas__id__delete"];
+        options?: never;
+        head?: never;
+        /** Editar Lista */
+        patch: operations["editar_lista_liga_yo_seguimiento_listas__id__patch"];
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/listas/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anadir Item */
+        post: operations["anadir_item_liga_yo_seguimiento_listas__id__items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/listas/{id}/items/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Borrar Item */
+        delete: operations["borrar_item_liga_yo_seguimiento_listas__id__items__ticker__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/yo/terminos": {
         parameters: {
             query?: never;
@@ -2937,6 +3145,11 @@ export interface components {
             /** Correo */
             correo?: string | null;
         };
+        /** Body_previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post */
+        Body_previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post: {
+            /** Fichero */
+            fichero: string;
+        };
         /** BorradorIn */
         BorradorIn: {
             contenido: components["schemas"]["ContenidoBorrador"];
@@ -3053,6 +3266,51 @@ export interface components {
         CambioYo: {
             /** Alias */
             alias: string;
+        };
+        /** CarteraDetalleOut */
+        CarteraDetalleOut: {
+            /** Estrategia Id */
+            estrategia_id: string | null;
+            /** Hora Consulta */
+            hora_consulta: string;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Posiciones */
+            posiciones: components["schemas"]["app__liga__rutas_seguimiento__PosicionOut"][];
+            serie: components["schemas"]["SerieOut"];
+            /** Valor */
+            valor: string;
+        };
+        /** CarteraIn */
+        CarteraIn: {
+            /** Estrategia Id */
+            estrategia_id?: string | null;
+            /** Nombre */
+            nombre: string;
+        };
+        /** CarteraPatch */
+        CarteraPatch: {
+            /** Estrategia Id */
+            estrategia_id?: string | null;
+            /** Nombre */
+            nombre?: string | null;
+        };
+        /** CarteraResumenOut */
+        CarteraResumenOut: {
+            /** Dif */
+            dif?: string | null;
+            /** Empresas */
+            empresas: number;
+            /** Estrategia Id */
+            estrategia_id: string | null;
+            /** Id */
+            id: string;
+            /** Nombre */
+            nombre: string;
+            /** Valor */
+            valor: string;
         };
         /** CasaSemana */
         CasaSemana: {
@@ -3187,6 +3445,44 @@ export interface components {
         ComentarioIn: {
             /** Texto */
             texto: string;
+        };
+        /** CompraIn */
+        CompraIn: {
+            /** Acciones */
+            acciones: string | number;
+            /** Fecha */
+            fecha: string;
+            /** Precio */
+            precio: string | number;
+            /** Ticker */
+            ticker: string;
+        };
+        /** CompraOut */
+        CompraOut: {
+            /** Acciones */
+            acciones: string;
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /** Id */
+            id: string;
+            /** Origen */
+            origen: string;
+            /** Precio */
+            precio: string;
+        };
+        /** CompraPatch */
+        CompraPatch: {
+            /** Acciones */
+            acciones?: string | number | null;
+            /** Fecha */
+            fecha?: string | null;
+            /** Precio */
+            precio?: string | number | null;
+            /** Ticker */
+            ticker?: string | null;
         };
         /** ConocidaOut */
         ConocidaOut: {
@@ -3771,7 +4067,7 @@ export interface components {
             /** Nombre */
             nombre: string;
             /** Posiciones */
-            posiciones: components["schemas"]["PosicionOut"][];
+            posiciones: components["schemas"]["app__liga__rutas_estrategias__PosicionOut"][];
             receta: components["schemas"]["RecetaOut"] | null;
             /** Rendimiento */
             rendimiento?: {
@@ -3865,6 +4161,19 @@ export interface components {
             pagado_usd: string;
             /** Ratio */
             ratio: string | null;
+        };
+        /** FilaImportIn */
+        FilaImportIn: {
+            /** Acciones */
+            acciones: string | number;
+            /** Fecha */
+            fecha: string;
+            /** Fila */
+            fila?: number | null;
+            /** Precio */
+            precio: string | number;
+            /** Ticker */
+            ticker: string;
         };
         /** FilaJornada */
         FilaJornada: {
@@ -3986,6 +4295,25 @@ export interface components {
             historico_usd: string;
             mes: components["schemas"]["IAMesPanel"];
         };
+        /** ImportarIn */
+        ImportarIn: {
+            /** Filas */
+            filas: components["schemas"]["FilaImportIn"][];
+            /**
+             * Nombre
+             * @default Cartera importada
+             */
+            nombre: string;
+        };
+        /** ImportarOut */
+        ImportarOut: {
+            /** Cartera Id */
+            cartera_id: string | null;
+            /** Importadas */
+            importadas: number;
+            /** Rechazadas */
+            rechazadas: components["schemas"]["RechazoOut"][];
+        };
         /** InterpretacionBorrador */
         InterpretacionBorrador: {
             /** Intencion */
@@ -4021,6 +4349,11 @@ export interface components {
              * @default true
              */
             avisos: boolean;
+        };
+        /** ItemIn */
+        ItemIn: {
+            /** Ticker */
+            ticker: string;
         };
         /** JornadaCiclo */
         JornadaCiclo: {
@@ -4323,6 +4656,11 @@ export interface components {
             /** Sin Leer */
             sin_leer: number;
         };
+        /** ListaIn */
+        ListaIn: {
+            /** Nombre */
+            nombre: string;
+        };
         /** ListaMovimientos */
         ListaMovimientos: {
             /** Filas */
@@ -4344,12 +4682,28 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ListaPatch */
+        ListaPatch: {
+            /** Nombre */
+            nombre?: string | null;
+        };
         /** ListaReportes */
         ListaReportes: {
             /** Filas */
             filas: components["schemas"]["app__liga__rutas_gestion__ReporteOut"][];
             /** Total */
             total: number;
+        };
+        /** ListaResumenOut */
+        ListaResumenOut: {
+            /** Empresas */
+            empresas: number;
+            /** Id */
+            id: string;
+            /** Items */
+            items: string[];
+            /** Nombre */
+            nombre: string;
         };
         /** ListaUsuarios */
         ListaUsuarios: {
@@ -4486,6 +4840,11 @@ export interface components {
         OcultarIn: {
             /** Reporte Id */
             reporte_id: number;
+        };
+        /** OkOut */
+        OkOut: {
+            /** Ok */
+            ok: boolean;
         };
         /** OperacionOut */
         OperacionOut: {
@@ -4656,17 +5015,6 @@ export interface components {
              * @default 0
              */
             total_equipos: number;
-        };
-        /** PosicionOut */
-        PosicionOut: {
-            /** Entrada Dia */
-            entrada_dia?: string | null;
-            /** Nombre */
-            nombre?: string | null;
-            /** Peso */
-            peso?: string | null;
-            /** Ticker */
-            ticker: string;
         };
         /**
          * PremioOut
@@ -4963,6 +5311,13 @@ export interface components {
             /** Reparto */
             reparto: string;
         };
+        /** RechazoOut */
+        RechazoOut: {
+            /** Fila */
+            fila: number;
+            /** Motivo */
+            motivo: string;
+        };
         /** RegistroIn */
         RegistroIn: {
             /** Acepta Terminos */
@@ -5256,38 +5611,6 @@ export interface components {
              */
             rol: "usuario" | "moderador" | "admin";
         };
-        /** SeguimientoOut */
-        SeguimientoOut: {
-            acumulado?: components["schemas"]["RentabilidadAcumulada"] | null;
-            cambio_cartera: components["schemas"]["CambioCartera"] | null;
-            cambio_desde_revision?: components["schemas"]["CambioCartera"] | null;
-            /** Estado */
-            estado: string;
-            /** Estrategia Id */
-            estrategia_id: string;
-            /** Nombre */
-            nombre: string;
-            /** Primera Revision */
-            primera_revision: boolean;
-            /**
-             * Quitadas Vaciadas
-             * @default false
-             */
-            quitadas_vaciadas: boolean;
-            resultado: components["schemas"]["ResultadoReciente"] | null;
-            /** Resultado Nuevo */
-            resultado_nuevo: boolean;
-            /** Sin Pregunta */
-            sin_pregunta?: ("sin_ia" | "tope" | "incompleta" | "tiempo") | null;
-            /** Ultima Inscripcion Id */
-            ultima_inscripcion_id: number | null;
-            /** Ultima Revision Inscripcion Id */
-            ultima_revision_inscripcion_id: number | null;
-            /** Ultima Revision Resultado Inscripcion Id */
-            ultima_revision_resultado_inscripcion_id: number | null;
-            /** Ultimo Resultado Inscripcion Id */
-            ultimo_resultado_inscripcion_id: number | null;
-        };
         /** SemanaDemo */
         SemanaDemo: {
             /** Casa */
@@ -5327,6 +5650,15 @@ export interface components {
             rentabilidad: string;
             /** Sp500 */
             sp500: string | null;
+        };
+        /** SerieOut */
+        SerieOut: {
+            /** C */
+            c: string[];
+            /** E */
+            e: string[];
+            /** S */
+            s: string[];
         };
         /** Sesion */
         Sesion: {
@@ -5805,6 +6137,17 @@ export interface components {
             /** Tipo */
             tipo: string;
         };
+        /** PosicionOut */
+        app__liga__rutas_estrategias__PosicionOut: {
+            /** Entrada Dia */
+            entrada_dia?: string | null;
+            /** Nombre */
+            nombre?: string | null;
+            /** Peso */
+            peso?: string | null;
+            /** Ticker */
+            ticker: string;
+        };
         /** MovimientoOut */
         app__liga__rutas_gestion__MovimientoOut: {
             /**
@@ -5894,6 +6237,69 @@ export interface components {
             objeto_id: string;
             /** Tipo */
             tipo: string;
+        };
+        /** IdOut */
+        app__liga__rutas_seguimiento__IdOut: {
+            /** Id */
+            id: string;
+        };
+        /** PosicionOut */
+        app__liga__rutas_seguimiento__PosicionOut: {
+            /** Acciones */
+            acciones: string;
+            /** Compras */
+            compras: components["schemas"]["CompraOut"][];
+            /** Hoy Pct */
+            hoy_pct: string | null;
+            /** Precio Medio */
+            precio_medio: string;
+            /** Ticker */
+            ticker: string;
+            /** Total Pct */
+            total_pct: string | null;
+            /** Valor */
+            valor: string | null;
+        };
+        /** SeguimientoOut */
+        app__liga__rutas_seguimiento__SeguimientoOut: {
+            /** Carteras */
+            carteras: components["schemas"]["CarteraResumenOut"][];
+            /** Hora Consulta */
+            hora_consulta: string;
+            /** Listas */
+            listas: components["schemas"]["ListaResumenOut"][];
+        };
+        /** SeguimientoOut */
+        app__liga__seguimiento__SeguimientoOut: {
+            acumulado?: components["schemas"]["RentabilidadAcumulada"] | null;
+            cambio_cartera: components["schemas"]["CambioCartera"] | null;
+            cambio_desde_revision?: components["schemas"]["CambioCartera"] | null;
+            /** Estado */
+            estado: string;
+            /** Estrategia Id */
+            estrategia_id: string;
+            /** Nombre */
+            nombre: string;
+            /** Primera Revision */
+            primera_revision: boolean;
+            /**
+             * Quitadas Vaciadas
+             * @default false
+             */
+            quitadas_vaciadas: boolean;
+            resultado: components["schemas"]["ResultadoReciente"] | null;
+            /** Resultado Nuevo */
+            resultado_nuevo: boolean;
+            /** Sin Pregunta */
+            sin_pregunta?: ("sin_ia" | "tope" | "incompleta" | "tiempo") | null;
+            /** Ultima Inscripcion Id */
+            ultima_inscripcion_id: number | null;
+            /** Ultima Revision Inscripcion Id */
+            ultima_revision_inscripcion_id: number | null;
+            /** Ultima Revision Resultado Inscripcion Id */
+            ultima_revision_resultado_inscripcion_id: number | null;
+            /** Ultimo Resultado Inscripcion Id */
+            ultimo_resultado_inscripcion_id: number | null;
         };
         /** ActividadOut */
         app__liga__visitas__ActividadOut: {
@@ -10681,7 +11087,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SeguimientoOut"][];
+                    "application/json": components["schemas"]["app__liga__seguimiento__SeguimientoOut"][];
                 };
             };
             /** @description Validation Error */
@@ -11222,6 +11628,567 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrimerosPasos"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resumen_seguimiento_liga_yo_seguimiento_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__liga__rutas_seguimiento__SeguimientoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crear_cartera_liga_yo_seguimiento_carteras_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CarteraIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__liga__rutas_seguimiento__IdOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detalle_cartera_liga_yo_seguimiento_carteras__id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarteraDetalleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    borrar_cartera_liga_yo_seguimiento_carteras__id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editar_cartera_liga_yo_seguimiento_carteras__id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CarteraPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crear_compra_liga_yo_seguimiento_carteras__id__compras_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompraIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__liga__rutas_seguimiento__IdOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    borrar_compra_liga_yo_seguimiento_carteras__id__compras__compra_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+                compra_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editar_compra_liga_yo_seguimiento_carteras__id__compras__compra_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+                compra_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompraPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    serie_cartera_liga_yo_seguimiento_carteras__id__serie_get: {
+        parameters: {
+            query?: {
+                per?: "total" | "semana";
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerieOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmar_importacion_liga_yo_seguimiento_importar_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportarIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crear_lista_liga_yo_seguimiento_listas_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__liga__rutas_seguimiento__IdOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    borrar_lista_liga_yo_seguimiento_listas__id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editar_lista_liga_yo_seguimiento_listas__id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListaPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    anadir_item_liga_yo_seguimiento_listas__id__items_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    borrar_item_liga_yo_seguimiento_listas__id__items__ticker__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
                 };
             };
             /** @description Validation Error */

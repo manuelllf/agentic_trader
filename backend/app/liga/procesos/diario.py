@@ -155,9 +155,60 @@ def tabla_provisional(jornada_id: int, fabrica: Fabrica = fabrica_sistema,
 
 _VIVO_TTL = 120.0   # segundos: la tabla pública no recalcula en cada visita
 _vivo_cache: dict[int, tuple[float, dict | None]] = {}
+_cache_tickers: dict[str, tuple[float, list[precios.Cierre]]] = {}
 _vivo_candado = threading.Lock()
 _vivo_en_vuelo: set[int] = set()
 _vivo_generacion = 0
+
+
+def cotizaciones_recientes(tickers: list[str]) -> dict[str, list[precios.Cierre]]:
+    """Cotizaciones de los últimos días por ticker, en caché compartida durante `_VIVO_TTL`.
+    Los tickers que faltan se piden todos juntos en una sola descarga; nunca lanza."""
+    unicos = sorted({t for t in tickers if t})
+    if not unicos:
+        return {}
+    hoy = datetime.now(UTC).astimezone(calendario.TZ_NUEVA_YORK).date()
+    with _vivo_candado:
+        ahora = time.monotonic()
+        faltan = [t for t in unicos
+                  if t not in _cache_tickers or ahora - _cache_tickers[t][0] >= _VIVO_TTL]
+        if faltan:
+            try:
+                nuevas = precios.descargar(faltan, hoy - timedelta(days=7))
+            except Exception:
+                logger.exception("No se pudieron descargar cotizaciones recientes")
+            else:
+                marca = time.monotonic()
+                for t in faltan:
+                    _cache_tickers[t] = (marca, nuevas.get(t, []))
+        return {t: _cache_tickers[t][1] for t in unicos if t in _cache_tickers}
+
+
+def vivo_tickers(tickers: list[str]) -> dict[str, dict]:
+    """Precio y cambio del día por ticker con las cotizaciones recientes compartidas.
+    Omite los tickers sin barra hasta hoy y nunca lanza."""
+    salida: dict[str, dict] = {}
+    try:
+        cotizaciones = cotizaciones_recientes(tickers)
+    except Exception:
+        logger.exception("No se pudieron leer las cotizaciones recientes")
+        return salida
+    hoy = datetime.now(UTC).astimezone(calendario.TZ_NUEVA_YORK).date()
+    for ticker, serie in cotizaciones.items():
+        try:
+            ordenada = sorted(serie, key=lambda c: c.dia)
+            validos = [c for c in ordenada if c.dia <= hoy]
+            if not validos:
+                continue
+            ultimo = validos[-1]
+            hoy_pct = Decimal(0)
+            if len(validos) >= 2:
+                anterior = validos[-2]
+                hoy_pct = rentabilidad_sp(ordenada, anterior.dia, ultimo.dia)
+            salida[ticker] = {"precio": ultimo.cierre, "hoy_pct": hoy_pct, "dia": ultimo.dia}
+        except Exception:
+            logger.exception("No se pudo calcular el precio de %s", ticker)
+    return salida
 
 
 def superponer(cierres: dict[str, list[precios.Cierre]],
@@ -201,7 +252,7 @@ def _actualizar_cotizaciones(jornada_id: int, fabrica: Fabrica, generacion: int)
                            if o.entrada_dia <= hoy and (o.salida_dia is None or o.salida_dia > hoy))
             dia_fin = j.dia_fin
         # Yahoo entrega la barra diaria en curso; descargar conserva dividendos y splits.
-        cotizaciones = precios.descargar(sorted(tickers), hoy - timedelta(days=7))
+        cotizaciones = cotizaciones_recientes(sorted(tickers))
         dias_sp = [c.dia for c in cotizaciones.get(SPY, []) if c.dia <= min(hoy, dia_fin)]
         if not dias_sp:
             return
@@ -236,6 +287,14 @@ def _horario_de_mercado(ahora: datetime) -> bool:
             and hora_del_dia(9, 30) <= local.time() < hora_del_dia(16, 0))
 
 
+def _tickers_seguimiento(db: Session) -> list[str]:
+    """Tickers de compras y listas de Seguimiento, únicos y ordenados."""
+    return sorted(str(t) for t in db.execute(text(
+        "select distinct ticker from liga.compras "
+        "union select distinct ticker from liga.listas_items"
+    )).scalars())
+
+
 def job_precios_en_lote(fabrica: Fabrica = fabrica_sistema, ahora: datetime | None = None) -> int:
     """Cada 2 minutos en horario de mercado: mantiene fresca la caché de cada jornada formada, sin
     esperar a una visita. Las visitas siguen leyendo esa caché. Apagado por defecto (interruptor en
@@ -254,6 +313,12 @@ def job_precios_en_lote(fabrica: Fabrica = fabrica_sistema, ahora: datetime | No
             ).scalars())
         for jornada_id in ids:
             vivo(jornada_id, fabrica)
+        try:
+            with sesion(fabrica) as db:
+                tickers_seguimiento = _tickers_seguimiento(db)
+            cotizaciones_recientes(tickers_seguimiento)
+        except Exception:
+            logger.exception("No se pudieron refrescar los precios de Seguimiento en lote")
         return len(ids)
     except Exception:
         logger.exception("No se pudieron refrescar los precios en lote")
@@ -301,6 +366,7 @@ def olvidar_vivo() -> None:
     with _vivo_candado:
         _vivo_generacion += 1
         _vivo_cache.clear()
+        _cache_tickers.clear()
 
 
 # --- El proceso ----------------------------------------------------------------------------------

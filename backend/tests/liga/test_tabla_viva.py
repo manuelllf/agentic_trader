@@ -4,7 +4,7 @@ cierre, no espera al cierre de la jornada, y se guarda unos minutos en memoria. 
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -138,3 +138,95 @@ def test_precio_bruto_y_retorno_total_sin_inventar_cotizaciones() -> None:
     assert valores["ATRASADA"]["rentabilidad"] is None
     assert valores["SIN_BASE"]["precio"] == 20
     assert valores["SIN_BASE"]["rentabilidad"] is None
+
+
+def test_cotizaciones_recientes_deduplica_y_respeta_ttl(monkeypatch) -> None:  # noqa: ANN001
+    diario.olvidar_vivo()
+    reloj = [1000.0]
+    monkeypatch.setattr(diario.time, "monotonic", lambda: reloj[0])
+    pedidos = []
+
+    def descargar(tickers, desde):  # noqa: ANN001, ANN202
+        pedidos.append((list(tickers), desde))
+        return {t: [precios.Cierre(desde, 10.0)] for t in tickers}
+
+    monkeypatch.setattr(precios, "descargar", descargar)
+    hoy = datetime.now(UTC).astimezone(diario.calendario.TZ_NUEVA_YORK).date()
+    diario.cotizaciones_recientes(["NVDA", "MSFT", "NVDA"])
+    assert pedidos == [(["MSFT", "NVDA"], hoy - timedelta(days=7))]
+    reloj[0] += diario._VIVO_TTL - 1
+    resultado = diario.cotizaciones_recientes(["NVDA", "AAPL", "MSFT", "AAPL"])
+    assert pedidos[-1] == (["AAPL"], hoy - timedelta(days=7))
+    assert len(pedidos) == 2
+    assert set(resultado) == {"AAPL", "MSFT", "NVDA"}
+    reloj[0] += 2
+    diario.cotizaciones_recientes(["NVDA"])
+    assert pedidos[-1] == (["NVDA"], hoy - timedelta(days=7))
+    assert len(pedidos) == 3
+    diario.olvidar_vivo()
+
+
+def test_vivo_tickers_usa_la_barra_de_hoy_y_omite_sin_barras(monkeypatch) -> None:  # noqa: ANN001
+    diario.olvidar_vivo()
+    hoy = datetime.now(UTC).astimezone(diario.calendario.TZ_NUEVA_YORK).date()
+    ayer = date(2026, 12, 17)
+    monkeypatch.setattr(precios, "descargar", lambda tickers, desde: {
+        "NVDA": [precios.Cierre(ayer, 100.0), precios.Cierre(hoy, 105.0)],
+        "SOLO": [precios.Cierre(ayer, 50.0)],
+        "VACIO": [],
+    })
+    resultado = diario.vivo_tickers(["NVDA", "SOLO", "VACIO"])
+    assert set(resultado) == {"NVDA", "SOLO"}
+    assert resultado["NVDA"]["dia"] == hoy
+    assert Decimal(str(resultado["NVDA"]["precio"])) == Decimal("105.0")
+    assert resultado["NVDA"]["hoy_pct"] == Decimal("5.0000")
+    assert resultado["SOLO"]["dia"] == ayer
+    assert resultado["SOLO"]["hoy_pct"] == Decimal(0)
+    diario.olvidar_vivo()
+
+
+def test_precios_en_lote_calienta_la_cache_de_seguimiento(monkeypatch) -> None:  # noqa: ANN001
+    from app.liga import gestion
+
+    class Db:
+        def execute(self, *_args, **_kwargs):  # noqa: ANN002, ANN003, ANN202
+            return SimpleNamespace(scalars=lambda: [7])
+
+    @contextmanager
+    def sesion(_fabrica):
+        yield Db()
+
+    monkeypatch.setattr(gestion, "_ajuste_booleano", lambda clave, por_defecto: True)
+    monkeypatch.setattr(diario, "sesion", sesion)
+    vividos = []
+    monkeypatch.setattr(diario, "vivo", lambda jid, *a, **kw: vividos.append(jid))
+    monkeypatch.setattr(diario, "_tickers_seguimiento", lambda db: ["AAPL", "NVDA"])
+    llamadas = []
+    monkeypatch.setattr(diario, "cotizaciones_recientes",
+                        lambda tickers: llamadas.append(list(tickers)) or {})
+    ahora = datetime(2027, 1, 5, 15, 0, tzinfo=UTC)
+    assert diario.job_precios_en_lote(ahora=ahora) == 1
+    assert vividos == [7]
+    assert llamadas == [["AAPL", "NVDA"]]
+
+
+def test_precios_en_lote_sigue_si_falla_seguimiento(monkeypatch) -> None:  # noqa: ANN001
+    from app.liga import gestion
+
+    class Db:
+        def execute(self, *_args, **_kwargs):  # noqa: ANN002, ANN003, ANN202
+            return SimpleNamespace(scalars=lambda: [7])
+
+    @contextmanager
+    def sesion(_fabrica):
+        yield Db()
+
+    monkeypatch.setattr(gestion, "_ajuste_booleano", lambda clave, por_defecto: True)
+    monkeypatch.setattr(diario, "sesion", sesion)
+    vividos = []
+    monkeypatch.setattr(diario, "vivo", lambda jid, *a, **kw: vividos.append(jid))
+    monkeypatch.setattr(diario, "_tickers_seguimiento",
+                        lambda db: (_ for _ in ()).throw(RuntimeError("sin tablas")))
+    ahora = datetime(2027, 1, 5, 15, 0, tzinfo=UTC)
+    assert diario.job_precios_en_lote(ahora=ahora) == 1
+    assert vividos == [7]

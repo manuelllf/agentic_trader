@@ -3,7 +3,7 @@ import type { Locale } from "./locale";
 
 export const PUBLIC_DOMAINS = ["common", "landing", "auth", "league", "strategies", "builder",
   "app", "appBase", "appCuenta", "appFicha", "appMias", "appCrear", "appLiga",
-  "privateLeagues", "account", "planes", "legal", "help", "blog", "criptico", "system", "meta", "learn", "editorial", "estrategias", "calculadoras", "activos", "asistentes"] as const;
+  "privateLeagues", "account", "planes", "legal", "help", "blog", "criptico", "system", "meta", "learn", "editorial", "estrategias", "calculadoras", "activos", "asistentes", "seguimiento"] as const;
 
 export const ADMIN_DOMAINS = ["admin", "blogAdmin", "alpha", "alphaOperations", "beta", "omega",
   "panelLiga", "panelPersonas", "panelContenido", "panelSistema", "panelOmega", "panelDatos", "panelAgente"] as const;
@@ -72,7 +72,7 @@ export const MESSAGE_SCOPES = {
   avisosAlta: { domains: ["auth", "account"] },
   cuenta: { domains: CUENTA_DOMAINS, keys: CUENTA_KEYS },
   liga: { domains: [...CUENTA_DOMAINS, "strategies"], keys: CUENTA_KEYS },
-  mias: { domains: [...CUENTA_DOMAINS, "appCrear", "appMias", "builder", "strategies"], keys: CUENTA_KEYS },
+  mias: { domains: [...CUENTA_DOMAINS, "appCrear", "appMias", "builder", "strategies", "seguimiento"], keys: CUENTA_KEYS },
   crear: { domains: [...CUENTA_DOMAINS, "appCrear", "builder", "strategies"], keys: CUENTA_KEYS },
   ficha: { domains: ["app", "appCrear", "appFicha", "appLiga", "appMias", "builder", "league", "strategies"] },
   privadas: { domains: [...CUENTA_DOMAINS, "privateLeagues", "strategies"], keys: CUENTA_KEYS },

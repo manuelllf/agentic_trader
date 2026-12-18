@@ -579,5 +579,19 @@
   "api_error_limite_borradores_por_hora_asistentes": "Has alcanzado el límite de 5 borradores por hora desde asistentes. Espera un poco.",
   "api_error_db_como_mucho_20_asistentes_por_cuenta": "Como mucho 20 asistentes configurados por cuenta",
   "api_error_comentario_vacio": "Escribe tu comentario antes de enviar.",
-  "api_error_comentario_largo": "El comentario no puede tener más de 2000 caracteres."
+  "api_error_comentario_largo": "El comentario no puede tener más de 2000 caracteres.",
+  "api_error_seg_nombre_vacio": "Escribe un nombre para guardar.",
+  "api_error_seg_nombre_largo": "El nombre no puede tener más de 60 caracteres.",
+  "api_error_seg_ticker": "Esa empresa no está en el catálogo.",
+  "api_error_seg_numero": "Las acciones y el precio tienen que ser mayores que cero.",
+  "api_error_seg_fecha": "Elige una fecha válida que no sea futura.",
+  "api_error_seg_limite": "Has alcanzado el límite de elementos de seguimiento.",
+  "api_error_seg_duplicada": "Esa empresa ya está en la lista.",
+  "api_error_seg_estrategia": "Elige una estrategia tuya.",
+  "api_error_seg_fichero_grande": "El fichero supera el máximo de 2 MB.",
+  "api_error_seg_demasiadas_filas": "El fichero tiene más de 1000 filas.",
+  "api_error_seg_formato": "No hemos podido leer el fichero. Revisa el formato.",
+  "api_error_seg_cabecera": "La primera fila tiene que ser una cabecera con empresa, acciones y precio.",
+  "api_error_seg_separador": "No hemos podido reconocer el separador del fichero.",
+  "api_error_seg_separador_ambiguo": "El separador del fichero es ambiguo. Reexpórtalo desde la hoja de cálculo."
 }
