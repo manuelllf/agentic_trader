@@ -43,7 +43,7 @@ html[data-theme="dark"] .lg .mi .mi-halo {
 .lg .mi .mi-filtro button { text-align: center; }
 
 /* Paginador horizontal deslizable (móvil y tablet): encaja en la pantalla sin huecos muertos. */
-.lg .mi .mi-movil { display: flex; flex-direction: column; height: calc(100svh - 196px); min-height: 460px; }
+.lg .mi .mi-movil { display: flex; flex-direction: column; height: calc(100svh - 236px); min-height: 0; }
 /* A sangre: cada página lleva su propio margen, así la curva llega al borde y no asoma la siguiente. */
 .lg .mi .mi-paginador {
   display: flex; flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden;
