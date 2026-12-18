@@ -2499,6 +2499,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/yo/comentarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar Comentario
+         * @description Texto libre privado: se guarda tal cual, sin estados ni publicación.
+         */
+        post: operations["enviar_comentario_liga_yo_comentarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/yo/edad": {
         parameters: {
             query?: never;
@@ -3162,6 +3182,11 @@ export interface components {
              * Format: date
              */
             semana: string;
+        };
+        /** ComentarioIn */
+        ComentarioIn: {
+            /** Texto */
+            texto: string;
         };
         /** ConocidaOut */
         ConocidaOut: {
@@ -10995,6 +11020,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvisosCorreo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enviar_comentario_liga_yo_comentarios_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComentarioIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

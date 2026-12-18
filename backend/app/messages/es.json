@@ -577,5 +577,7 @@
   "api_error_ruta_solo_de_asistente_conectado": "Esta ruta solo puede usarla un asistente conectado.",
   "api_error_asistente_sin_permiso_de_borradores": "No has dado permiso a este asistente para crear borradores. Puedes cambiarlo en Tu cuenta.",
   "api_error_limite_borradores_por_hora_asistentes": "Has alcanzado el límite de 5 borradores por hora desde asistentes. Espera un poco.",
-  "api_error_db_como_mucho_20_asistentes_por_cuenta": "Como mucho 20 asistentes configurados por cuenta"
+  "api_error_db_como_mucho_20_asistentes_por_cuenta": "Como mucho 20 asistentes configurados por cuenta",
+  "api_error_comentario_vacio": "Escribe tu comentario antes de enviar.",
+  "api_error_comentario_largo": "El comentario no puede tener más de 2000 caracteres."
 }

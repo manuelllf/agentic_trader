@@ -253,6 +253,7 @@
   "POST /liga/seleccion/actualizar",
   "POST /liga/seleccion/preview",
   "POST /liga/visitas/actividad",
+  "POST /liga/yo/comentarios",
   "POST /liga/yo/terminos",
   "POST /momentum/admin/candidatos-detectar",
   "POST /momentum/admin/probar-aviso",

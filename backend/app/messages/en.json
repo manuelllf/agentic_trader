@@ -577,5 +577,7 @@
   "api_error_ruta_solo_de_asistente_conectado": "This route can only be used by a connected assistant.",
   "api_error_asistente_sin_permiso_de_borradores": "You haven't allowed this assistant to create drafts. You can change that in Your account.",
   "api_error_limite_borradores_por_hora_asistentes": "You have reached the limit of 5 drafts per hour from assistants. Wait a little.",
-  "api_error_db_como_mucho_20_asistentes_por_cuenta": "At most 20 assistants configured per account"
+  "api_error_db_como_mucho_20_asistentes_por_cuenta": "At most 20 assistants configured per account",
+  "api_error_comentario_vacio": "Write your comment before sending.",
+  "api_error_comentario_largo": "The comment cannot be longer than 2000 characters."
 }
