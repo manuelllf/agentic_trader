@@ -18,7 +18,7 @@ Después, invita a tus amigos: crea una liga privada y comparte el código. Ver�
 
 - **Compite cada semana contra el mercado.** Cada jornada compara la rentabilidad con dividendos de tu cartera con la del S&P 500 en la misma ventana.
 - **Hasta 10 estrategias activas.** Prueba ideas distintas a la vez.
-- **Ligas privadas con tus amigos.** Creas una liga, compartes el código y cada uno entra con una de sus estrategias, que queda fija. Veis quién va por delante en cada jornada y en la temporada, frente al índice.
+- **Ligas privadas con tus amigos, hasta 250 personas.** Creas una liga, compartes el código y cada uno entra con una de sus estrategias, que queda fija. Veis quién va por delante en cada jornada y en la temporada, frente al índice.
 - **Ficha completa y tarjeta para compartir.** Cartera con el peso y la evolución de cada empresa, metodología con sus reglas, resultados (curva frente al S&P 500, caída máxima, volatilidad, Sharpe, Sortino y cada jornada) y tarjeta visual descargable en PNG (temas petróleo y papel, semana o temporada).
 - **Clasificación en directo.** La semana en curso se ve como provisional. Los resultados oficiales se fijan al cerrar cada jornada y no cambian después.
 - **App nativa para iOS y Android.** Navegación nativa, widgets en pantalla de inicio y bloqueo, avisos push y el mismo catálogo y reglas que la web.
@@ -26,6 +26,7 @@ Después, invita a tus amigos: crea una liga privada y comparte el código. Ver�
 - **Calculadoras gratuitas.** Interés compuesto, ahorro mensual, FIRE, comisiones de fondos, rentabilidad anualizada y comparador de activos frente al S&P 500, en español e inglés, con fórmulas visibles y tarjeta descargable en PNG.
 - **Guías y Boletín.** Guías cortas en Aprender sobre cómo funciona una empresa y cómo se construye una estrategia, y el Boletín (`/blog`) en español e inglés con suscripción opcional de doble confirmación.
 - **Avisos y resumen.** Notificaciones en el móvil cuando empieza la jornada y una hora antes de cerrar cambios, y un resumen por correo cada sábado, con baja en un clic.
+- **Tu asistente de IA, conectado por MCP.** Lee tus estrategias y resultados desde Claude, ChatGPT, Mistral Vibe o Perplexity, crea borradores solo si le das permiso y lo desconectas cuando quieras desde Cuenta, en la web y en la app.
 
 ## Cómo se compara
 
@@ -53,7 +54,7 @@ Todo el dinero (tamaños, caja, rentabilidad) lo calcula el código con aritmét
 |---|---|
 | Monorepo | npm workspaces (`frontend/`, `mobile/`, `packages/*`) · Node 26 |
 | Paquetes compartidos | `@vennett/textos` (i18n ES/EN) · `@vennett/tokens` · `@vennett/liga-dominio` · `@vennett/liga-contrato` (OpenAPI) |
-| Web | Next.js 16.5 (Turbopack) · React 19 · TypeScript · next-intl · Tailwind v4 · PWA |
+| Web | Next.js 16.5 · React 19 · TypeScript · next-intl · Tailwind v4 · PWA |
 | App nativa | Expo 58 · React Native 0.88 · Expo Router · TanStack Query · WidgetKit (iOS) · Glance (Android) |
 | Backend | Python 3.12 · FastAPI · SQLAlchemy 2 · Pydantic v2 · APScheduler |
 | Base de datos | Postgres (Supabase) con seguridad a nivel de fila (RLS) |
