@@ -74,7 +74,7 @@ class CompraOut(BaseModel):
     origen: str
 
 
-class PosicionOut(BaseModel):
+class PosicionSeguimientoOut(BaseModel):
     ticker: str
     acciones: str
     precio_medio: str
@@ -96,7 +96,7 @@ class CarteraDetalleOut(BaseModel):
     estrategia_id: str | None
     valor: str
     hora_consulta: str
-    posiciones: list[PosicionOut]
+    posiciones: list[PosicionSeguimientoOut]
     serie: SerieOut
 
 
@@ -734,7 +734,7 @@ def detalle_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
         hoy_pct = datos.get("hoy_pct")
         if valor is not None:
             valor_total += valor
-        posiciones.append(PosicionOut(
+        posiciones.append(PosicionSeguimientoOut(
             ticker=ticker, acciones=_fmt(acciones), precio_medio=_fmt(medio),
             valor=_fmt(valor) if valor is not None else None,
             hoy_pct=_fmt_pct(_decimal_de(hoy_pct)) if hoy_pct is not None else None,

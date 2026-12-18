@@ -3278,7 +3278,7 @@ export interface components {
             /** Nombre */
             nombre: string;
             /** Posiciones */
-            posiciones: components["schemas"]["app__liga__rutas_seguimiento__PosicionOut"][];
+            posiciones: components["schemas"]["PosicionSeguimientoOut"][];
             serie: components["schemas"]["SerieOut"];
             /** Valor */
             valor: string;
@@ -4067,7 +4067,7 @@ export interface components {
             /** Nombre */
             nombre: string;
             /** Posiciones */
-            posiciones: components["schemas"]["app__liga__rutas_estrategias__PosicionOut"][];
+            posiciones: components["schemas"]["PosicionOut"][];
             receta: components["schemas"]["RecetaOut"] | null;
             /** Rendimiento */
             rendimiento?: {
@@ -5015,6 +5015,34 @@ export interface components {
              * @default 0
              */
             total_equipos: number;
+        };
+        /** PosicionOut */
+        PosicionOut: {
+            /** Entrada Dia */
+            entrada_dia?: string | null;
+            /** Nombre */
+            nombre?: string | null;
+            /** Peso */
+            peso?: string | null;
+            /** Ticker */
+            ticker: string;
+        };
+        /** PosicionSeguimientoOut */
+        PosicionSeguimientoOut: {
+            /** Acciones */
+            acciones: string;
+            /** Compras */
+            compras: components["schemas"]["CompraOut"][];
+            /** Hoy Pct */
+            hoy_pct: string | null;
+            /** Precio Medio */
+            precio_medio: string;
+            /** Ticker */
+            ticker: string;
+            /** Total Pct */
+            total_pct: string | null;
+            /** Valor */
+            valor: string | null;
         };
         /**
          * PremioOut
@@ -6137,17 +6165,6 @@ export interface components {
             /** Tipo */
             tipo: string;
         };
-        /** PosicionOut */
-        app__liga__rutas_estrategias__PosicionOut: {
-            /** Entrada Dia */
-            entrada_dia?: string | null;
-            /** Nombre */
-            nombre?: string | null;
-            /** Peso */
-            peso?: string | null;
-            /** Ticker */
-            ticker: string;
-        };
         /** MovimientoOut */
         app__liga__rutas_gestion__MovimientoOut: {
             /**
@@ -6242,23 +6259,6 @@ export interface components {
         app__liga__rutas_seguimiento__IdOut: {
             /** Id */
             id: string;
-        };
-        /** PosicionOut */
-        app__liga__rutas_seguimiento__PosicionOut: {
-            /** Acciones */
-            acciones: string;
-            /** Compras */
-            compras: components["schemas"]["CompraOut"][];
-            /** Hoy Pct */
-            hoy_pct: string | null;
-            /** Precio Medio */
-            precio_medio: string;
-            /** Ticker */
-            ticker: string;
-            /** Total Pct */
-            total_pct: string | null;
-            /** Valor */
-            valor: string | null;
         };
         /** SeguimientoOut */
         app__liga__rutas_seguimiento__SeguimientoOut: {

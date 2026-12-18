@@ -1201,7 +1201,7 @@
           },
           "posiciones": {
             "items": {
-              "$ref": "#/components/schemas/app__liga__rutas_seguimiento__PosicionOut"
+              "$ref": "#/components/schemas/PosicionSeguimientoOut"
             },
             "title": "Posiciones",
             "type": "array"
@@ -3707,7 +3707,7 @@
           },
           "posiciones": {
             "items": {
-              "$ref": "#/components/schemas/app__liga__rutas_estrategias__PosicionOut"
+              "$ref": "#/components/schemas/PosicionOut"
             },
             "title": "Posiciones",
             "type": "array"
@@ -6470,6 +6470,121 @@
           }
         },
         "title": "PosicionMcpOut",
+        "type": "object"
+      },
+      "PosicionOut": {
+        "properties": {
+          "entrada_dia": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrada Dia"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "peso": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peso"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker"
+        ],
+        "title": "PosicionOut",
+        "type": "object"
+      },
+      "PosicionSeguimientoOut": {
+        "properties": {
+          "acciones": {
+            "title": "Acciones",
+            "type": "string"
+          },
+          "compras": {
+            "items": {
+              "$ref": "#/components/schemas/CompraOut"
+            },
+            "title": "Compras",
+            "type": "array"
+          },
+          "hoy_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoy Pct"
+          },
+          "precio_medio": {
+            "title": "Precio Medio",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "total_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Pct"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          }
+        },
+        "required": [
+          "ticker",
+          "acciones",
+          "precio_medio",
+          "valor",
+          "hoy_pct",
+          "total_pct",
+          "compras"
+        ],
+        "title": "PosicionSeguimientoOut",
         "type": "object"
       },
       "PremioOut": {
@@ -9644,54 +9759,6 @@
         "title": "AvisoOut",
         "type": "object"
       },
-      "app__liga__rutas_estrategias__PosicionOut": {
-        "properties": {
-          "entrada_dia": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Entrada Dia"
-          },
-          "nombre": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nombre"
-          },
-          "peso": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Peso"
-          },
-          "ticker": {
-            "title": "Ticker",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ticker"
-        ],
-        "title": "PosicionOut",
-        "type": "object"
-      },
       "app__liga__rutas_gestion__MovimientoOut": {
         "properties": {
           "creado": {
@@ -9927,73 +9994,6 @@
           "id"
         ],
         "title": "IdOut",
-        "type": "object"
-      },
-      "app__liga__rutas_seguimiento__PosicionOut": {
-        "properties": {
-          "acciones": {
-            "title": "Acciones",
-            "type": "string"
-          },
-          "compras": {
-            "items": {
-              "$ref": "#/components/schemas/CompraOut"
-            },
-            "title": "Compras",
-            "type": "array"
-          },
-          "hoy_pct": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hoy Pct"
-          },
-          "precio_medio": {
-            "title": "Precio Medio",
-            "type": "string"
-          },
-          "ticker": {
-            "title": "Ticker",
-            "type": "string"
-          },
-          "total_pct": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total Pct"
-          },
-          "valor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Valor"
-          }
-        },
-        "required": [
-          "ticker",
-          "acciones",
-          "precio_medio",
-          "valor",
-          "hoy_pct",
-          "total_pct",
-          "compras"
-        ],
-        "title": "PosicionOut",
         "type": "object"
       },
       "app__liga__rutas_seguimiento__SeguimientoOut": {
