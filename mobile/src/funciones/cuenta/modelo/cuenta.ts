@@ -22,3 +22,9 @@ export function correoOculto(email: string): string {
 export function aliasLimpio(valor: string): string {
   return valor.trim().toLowerCase();
 }
+
+/** Texto de un comentario listo para enviar, o null si está vacío o solo tiene espacios. */
+export function comentarioListo(valor: string): string | null {
+  const limpio = valor.trim();
+  return limpio ? limpio : null;
+}

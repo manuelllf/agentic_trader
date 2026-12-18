@@ -24,6 +24,7 @@ import {
   useNavCuenta,
 } from "./marco";
 import { usePushDispositivo } from "./usePushDispositivo";
+import { FilaComentarios, HojaComentarios } from "./ComentariosCuenta";
 import { asistentesMcpHabilitado } from "./asistentes/habilitado";
 import {
   EVENTO_CAMBIO_ASISTENTES,
@@ -159,6 +160,7 @@ export function PanelCuenta() {
   const { locale: idiomaActual, changing, failure, selectLocale } = useLanguage();
   const { descargando, error, descargar } = useDescargarDatos();
   const [hojaIdioma, setHojaIdioma] = useState(false);
+  const [hojaComentarios, setHojaComentarios] = useState(false);
 
   if (!yo) return null;
 
@@ -276,6 +278,7 @@ export function PanelCuenta() {
           <CeldaEnlace href="/aprender" icono="aprender" texto={t("app_cuenta_aprender")} />
           <CeldaEnlace href="/estrategias" icono="estrategias" texto={t("app_cuenta_estrategias")} />
           <CeldaNav a="legal" icono="legal" texto={t("account_legal")} />
+          <FilaComentarios onAbrir={() => setHojaComentarios(true)} />
         </Grupo>
 
         <CabGrupo>{t("app_cuenta_web_titulo")}</CabGrupo>
@@ -317,6 +320,7 @@ export function PanelCuenta() {
           },
         ]}
       />
+      <HojaComentarios abierta={hojaComentarios} onCerrar={() => setHojaComentarios(false)} />
     </>
   );
 }

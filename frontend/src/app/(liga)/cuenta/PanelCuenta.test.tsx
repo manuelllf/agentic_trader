@@ -106,7 +106,7 @@ describe("PanelCuenta", () => {
       ["Verificación en dos pasos", "Contraseña"],
       ["AvisosDesactivados", "IdiomaEspañol"],
       ["Descargar mis datos", "Borrar mi cuenta"],
-      ["Cómo funciona", "Aprender", "Estrategias de la casa", "Legal"],
+      ["Cómo funciona", "Aprender", "Estrategias de la casa", "Legal", "Enviar comentarios"],
       ["Web", "El blog", "El críptico del día"],
       ["Salir"],
     ]);

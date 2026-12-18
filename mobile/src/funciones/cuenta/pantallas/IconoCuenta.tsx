@@ -13,7 +13,8 @@ export type NombreIcono =
   | "borrar"
   | "metodo"
   | "aprender"
-  | "legal";
+  | "legal"
+  | "bug";
 
 const SF: Record<NombreIcono, SFSymbol> = {
   panel: "square.grid.2x2",
@@ -26,6 +27,7 @@ const SF: Record<NombreIcono, SFSymbol> = {
   metodo: "questionmark.circle",
   aprender: "book",
   legal: "doc.text",
+  bug: "ladybug",
 };
 
 /** Dibujos de la maqueta (`IC` en `vCuenta`), trazo de 1.9 en rejilla de 24 para Android y respaldo. */
@@ -42,6 +44,7 @@ function Dibujo({ nombre, color }: { nombre: NombreIcono; color: string }) {
     case "metodo": return <><Circle {...trazo} cx="12" cy="12" r="8" /><Path {...trazo} d="M9.7 9.6a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.4v.5M12 16.5v.3" /></>;
     case "aprender": return <Path {...trazo} d="M4.5 6h5.5a2 2 0 0 1 2 2v11a2 2 0 0 0-2-2H4.5zM19.5 6H14a2 2 0 0 0-2 2v11a2 2 0 0 1 2-2h5.5z" />;
     case "legal": return <><Path {...trazo} d="M7 4h6.5L17.5 8v12H7z" /><Path {...trazo} d="M13.5 4v4h4M9.5 12.5h5.5M9.5 15.5h5.5" /></>;
+    case "bug": return <><Path {...trazo} d="M8 9.5a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0z" /><Path {...trazo} d="M12 9.8V19M8.3 11 4.5 9.5M15.7 11 19.5 9.5M8.5 16.5 5 18.5M15.5 16.5 19 18.5M12 5.6V3.5M9.5 4.5 7.5 3M14.5 4.5 16.5 3" /></>;
   }
 }
 

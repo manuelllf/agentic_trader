@@ -293,6 +293,12 @@ const GLIFOS = {
     </>
   ),
   panel: <path d="M4.5 5h6v8h-6zM13.5 5h6v4.5h-6zM13.5 12.5h6V19h-6zM4.5 16h6v3h-6z" />,
+  bug: (
+    <>
+      <path d="M8 9.5a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0z" />
+      <path d="M12 9.8V19M8.3 11 4.5 9.5M15.7 11 19.5 9.5M8.5 16.5 5 18.5M15.5 16.5 19 18.5M12 5.6V3.5M9.5 4.5 7.5 3M14.5 4.5 16.5 3" />
+    </>
+  ),
 };
 export type Glifo = keyof typeof GLIFOS;
 

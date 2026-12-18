@@ -120,5 +120,12 @@
   "account_volver_aria": "Volver a {destino}",
   "account_cargando_aria": "Cargando tu cuenta",
   "account_descargado": "Descargado: {archivo}",
-  "account_avisos_probando": "Enviando…"
+  "account_avisos_probando": "Enviando…",
+  "account_enviar_comentarios": "Enviar comentarios",
+  "account_comentario_ph": "Cuéntanos qué falla o qué mejorarías",
+  "account_comentario_aria": "Tu comentario",
+  "account_comentario_enviado": "Comentario enviado",
+  "account_comentario_vacio": "Escribe tu comentario antes de enviar.",
+  "account_comentario_error": "No se pudo enviar el comentario. Inténtalo de nuevo.",
+  "account_comentario_pie": "Se envía solo a Vennett, sin publicarse."
 }

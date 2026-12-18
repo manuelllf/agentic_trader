@@ -120,5 +120,12 @@
   "account_volver_aria": "Back to {destino}",
   "account_cargando_aria": "Loading your account",
   "account_descargado": "Downloaded: {archivo}",
-  "account_avisos_probando": "Sending…"
+  "account_avisos_probando": "Sending…",
+  "account_enviar_comentarios": "Send comments",
+  "account_comentario_ph": "Tell us what is wrong or what you would improve",
+  "account_comentario_aria": "Your comment",
+  "account_comentario_enviado": "Comment sent",
+  "account_comentario_vacio": "Write your comment before sending.",
+  "account_comentario_error": "Could not send your comment. Please try again.",
+  "account_comentario_pie": "It is sent only to Vennett and is not published."
 }

@@ -1503,6 +1503,20 @@
         "title": "CohorteOut",
         "type": "object"
       },
+      "ComentarioIn": {
+        "additionalProperties": false,
+        "properties": {
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "texto"
+        ],
+        "title": "ComentarioIn",
+        "type": "object"
+      },
       "ConocidaOut": {
         "properties": {
           "estado": {
@@ -17769,6 +17783,62 @@
           }
         },
         "summary": "Cambiar Avisos Correo",
+        "tags": [
+          "liga"
+        ]
+      }
+    },
+    "/liga/yo/comentarios": {
+      "post": {
+        "description": "Texto libre privado: se guarda tal cual, sin estados ni publicación.",
+        "operationId": "enviar_comentario_liga_yo_comentarios_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComentarioIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Enviar Comentario Liga Yo Comentarios Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enviar Comentario",
         "tags": [
           "liga"
         ]

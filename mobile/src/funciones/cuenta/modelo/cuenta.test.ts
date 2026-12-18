@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aliasLimpio, claveValida, correoOculto, requisitosClave } from "./cuenta";
+import { aliasLimpio, claveValida, comentarioListo, correoOculto, requisitosClave } from "./cuenta";
 
 describe("claveValida", () => {
   it("pide ocho caracteres, una mayúscula y un símbolo", () => {
@@ -23,5 +23,13 @@ describe("correoOculto", () => {
 describe("aliasLimpio", () => {
   it("quita espacios y pasa a minúsculas", () => {
     expect(aliasLimpio("  Ana  ")).toBe("ana");
+  });
+});
+
+describe("comentarioListo", () => {
+  it("recorta el texto válido y rechaza vacío o solo espacios", () => {
+    expect(comentarioListo("  El gráfico se corta  ")).toBe("El gráfico se corta");
+    expect(comentarioListo("")).toBeNull();
+    expect(comentarioListo("   \n\t ")).toBeNull();
   });
 });

@@ -310,6 +310,27 @@ def cambiar_avisos_correo(body: AvisosCorreo, db: Session = Depends(db_usuario))
     return AvisosCorreo(activo=body.activo, correo=correo)
 
 
+class ComentarioIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    texto: str
+
+
+@router.post("/yo/comentarios", status_code=201)
+def enviar_comentario(body: ComentarioIn, ident: Identidad = Depends(require_usuario),
+                      db: Session = Depends(db_usuario)) -> dict:
+    """Texto libre privado: se guarda tal cual, sin estados ni publicación."""
+    texto = body.texto.strip()
+    if not texto:
+        raise HTTPException(422, "Escribe tu comentario antes de enviar.")
+    if len(texto) > 2000:
+        raise HTTPException(422, "El comentario no puede tener más de 2000 caracteres.")
+    db.execute(text("""
+        insert into liga.comentarios (usuario_id, texto)
+        values (cast(:u as uuid), :texto)
+    """), {"u": ident.uid, "texto": texto})
+    return {"ok": True}
+
+
 class EdadDeclarada(BaseModel):
     model_config = ConfigDict(extra="forbid")
     edad: int

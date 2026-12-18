@@ -21,6 +21,7 @@ import { correoOculto } from "../modelo/cuenta";
 import { useDescargarMisDatos } from "./exportar";
 import { Pie } from "./Marco";
 import { BloqueAsistentes } from "./BloqueAsistentes";
+import { HojaComentarios } from "./HojaComentarios";
 import { IconoCuenta } from "./IconoCuenta";
 
 const VIDRIO = Platform.OS === "ios" && isLiquidGlassAvailable();
@@ -32,6 +33,7 @@ export function PantallaCuenta() {
   const router = useRouter();
   const { idioma, preferencia, elegir } = useIdiomaApp();
   const [hojaIdioma, setHojaIdioma] = useState(false);
+  const [hojaComentarios, setHojaComentarios] = useState(false);
   const sesiones = useSesiones();
   const sesion = useSesion();
   const aviso = useToast();
@@ -203,6 +205,12 @@ export function PantallaCuenta() {
                 final={<Chevron />}
                 alPulsar={() => router.push("/cuenta/legal")}
               />
+              <Fila
+                titulo={t("account_enviar_comentarios")}
+                inicio={<IconoCuenta nombre="bug" />}
+                final={<Chevron />}
+                alPulsar={() => setHojaComentarios(true)}
+              />
             </Lista>
           </Grupo>
 
@@ -239,6 +247,7 @@ export function PantallaCuenta() {
         ]}
         onCerrar={() => setHojaIdioma(false)}
       />
+      <HojaComentarios visible={hojaComentarios} onCerrar={() => setHojaComentarios(false)} />
     </PaginaNivel>
   );
 }
