@@ -4511,8 +4511,8 @@
       "LigaCrear": {
         "properties": {
           "cupo": {
-            "default": 50,
-            "maximum": 200.0,
+            "default": 250,
+            "maximum": 250.0,
             "minimum": 2.0,
             "title": "Cupo",
             "type": "integer"
