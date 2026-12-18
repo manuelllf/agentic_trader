@@ -4153,7 +4153,7 @@ export interface components {
         LigaCrear: {
             /**
              * Cupo
-             * @default 50
+             * @default 250
              */
             cupo: number;
             /** Estrategia Id */
