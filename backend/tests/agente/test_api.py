@@ -12,7 +12,14 @@ from sqlalchemy import text
 
 from app.agente import api, base, libro, servicio
 from app.agente.config import ajustes
-from app.agente.models import Decision, Ejecucion, FichaMejora, LlamadaModelo, PlaybookVersion
+from app.agente.models import (
+    Decision,
+    Ejecucion,
+    Ficha,
+    FichaMejora,
+    LlamadaModelo,
+    PlaybookVersion,
+)
 from app.supabase_auth import Identidad
 
 ADMIN = "11111111-1111-1111-1111-111111111111"
@@ -302,3 +309,35 @@ def test_agente_diario_y_fichas_sin_datos(cliente: TestClient,
     assert len(cliente.get("/v1/diario?q=RRR", headers=cab).json()["items"]) == 1
     assert cliente.get("/v1/diario?q=100%25", headers=cab).json()["items"] == []
     assert cliente.get("/v1/fichas/nada", headers=cab).status_code == 404
+
+
+def test_ficha_con_contenido_objeto_lo_devuelve_como_texto(
+        cliente: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    with base.sesion() as s:
+        s.add(Ficha(ticker="OBJ", contenido={"tesis": "crece con el gasto en nube",
+                                              "salidas": ["vender", "esperar"],
+                                              "objetivo": 120}))
+    try:
+        r = cliente.get("/v1/fichas/obj", headers=_como(monkeypatch, ADMIN))
+        assert r.status_code == 200
+        contenido = r.json()["contenido"]
+        assert isinstance(contenido, str)
+        assert "## tesis\ncrece con el gasto en nube" in contenido
+        assert "## salidas\n- vender\n- esperar" in contenido
+        assert "## objetivo\n120" in contenido
+    finally:
+        with base.sesion() as s:
+            s.execute(text("delete from agente.fichas where ticker = 'OBJ'"))
+
+
+def test_ficha_con_contenido_texto_lo_devuelve_igual(
+        cliente: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    with base.sesion() as s:
+        s.add(Ficha(ticker="TXT", contenido="texto plano de la ficha"))
+    try:
+        r = cliente.get("/v1/fichas/txt", headers=_como(monkeypatch, ADMIN))
+        assert r.status_code == 200
+        assert r.json()["contenido"] == "texto plano de la ficha"
+    finally:
+        with base.sesion() as s:
+            s.execute(text("delete from agente.fichas where ticker = 'TXT'"))

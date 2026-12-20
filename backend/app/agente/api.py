@@ -4,6 +4,7 @@ La identidad es la de Vennett (JWT de Supabase): aquí solo firma, 2FA y lista d
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -329,6 +330,24 @@ def diario(q: str = Query("", max_length=200),
     return {"items": [_resumen(f) for f in filas]}
 
 
+def _contenido_ficha(contenido: Any) -> str:  # noqa: ANN401
+    """El panel pinta la ficha como markdown: un objeto guardado se vuelve texto."""
+    if isinstance(contenido, str):
+        return contenido
+    if isinstance(contenido, dict):
+        secciones = []
+        for clave, valor in contenido.items():
+            if isinstance(valor, str):
+                cuerpo = valor
+            elif isinstance(valor, list | tuple):
+                cuerpo = "\n".join(f"- {v}" for v in valor)
+            else:
+                cuerpo = json.dumps(valor, ensure_ascii=False)
+            secciones.append(f"## {clave}\n{cuerpo}")
+        return "\n\n".join(secciones)
+    return json.dumps(contenido, ensure_ascii=False)
+
+
 @router.get("/fichas/{ticker}")
 def ficha(ticker: str, _: Identidad = Depends(admin_agente)) -> dict[str, Any]:
     with base.sesion() as s:
@@ -337,7 +356,7 @@ def ficha(ticker: str, _: Identidad = Depends(admin_agente)) -> dict[str, Any]:
                "from agente.fichas where ticker = :t", t=ticker.upper())
     if not filas:
         raise HTTPException(404, "Not Found")
-    return filas[0]
+    return {**filas[0], "contenido": _contenido_ficha(filas[0]["contenido"])}
 
 
 def _control(s: Session) -> dict[str, Any]:
