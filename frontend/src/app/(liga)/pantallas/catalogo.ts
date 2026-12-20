@@ -103,12 +103,12 @@ export const PANTALLAS: readonly PantallaCatalogo[] = [
   },
   {
     id: "top500", slug: "mejores-sp500",
-    slugEn: "top-rated-sp500-stocks", familia: "ranking", disponible: false,
+    slugEn: "top-rated-sp500-stocks", familia: "ranking", disponible: true,
     relacionadas: ["mayores-subidas-nota-mes", "mayores-bajadas-nota-mes", "mas-usadas-estrategias-vennett"],
   },
   {
     id: "low500", slug: "peores-sp500",
-    slugEn: "lowest-rated-sp500-stocks", familia: "ranking", disponible: false,
+    slugEn: "lowest-rated-sp500-stocks", familia: "ranking", disponible: true,
     relacionadas: ["mayores-subidas-nota-mes", "mayores-bajadas-nota-mes", "mas-usadas-estrategias-vennett"],
   },
   {

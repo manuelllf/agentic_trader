@@ -104,9 +104,7 @@ describe("catálogo y rutas de pantallas", () => {
         expect(PANTALLAS.some((x) => x.slug === rel && x.slug !== p.slug)).toBe(true);
       }
     }
-    expect(PANTALLAS.filter((p) => !p.disponible).map((p) => p.slug)).toEqual([
-      "mejores-sp500", "peores-sp500",
-    ]);
+    expect(PANTALLAS.filter((p) => !p.disponible)).toEqual([]);
   });
 
   it("usa el marco público y añade Pantallas al pie", () => {
@@ -163,7 +161,8 @@ describe("render de servidor", () => {
     expect(html).toContain('"@type":"ItemList"');
     expect(html).toContain('href="/screener/acciones-per-bajo-eeuu"');
     expect(html).toContain("<h3>Semiconductores baratos frente a su sector</h3>");
-    expect(html).toContain(pantEs.pantallas_pendiente);
+    expect(html).not.toContain(pantEs.pantallas_pendiente);
+    expect(html).toContain('href="/screener/mejores-sp500"');
     expect(html).toContain(pantEs.pantallas_aviso_legal);
     expect(html).not.toContain("calc-tile");
     expect(html.match(/class="tile"/g) ?? []).toHaveLength(PANTALLAS.length);
@@ -331,13 +330,15 @@ describe("render de servidor", () => {
     expect(html).toContain("Regla ES acciones-per-bajo-eeuu");
   });
 
-  it("detalle pendiente del S&P 500 muestra el motivo y ninguna tabla", async () => {
+  it("detalle del S&P 500 sin snapshot muestra el estado vacío, sin motivo de no disponible", async () => {
     mocks.detalle = { pantalla: meta(pTop), snapshot: null };
     const html = renderToStaticMarkup(await DetallePantalla({ params: Promise.resolve({ slug: pTop.slug }) }));
-    expect(html).toContain(pantEs.pantalla_no_disponible_titulo);
-    expect(html).toContain("Motivo ES");
+    expect(html).not.toContain(pantEs.pantalla_no_disponible_titulo);
+    expect(html).not.toContain("Motivo ES");
+    expect(html).toContain(pantEs.pantalla_sin_snapshot);
     expect(html).not.toContain("filas-casa");
     expect(html).not.toContain("banda-grid");
+    expect(html).toContain("Regla ES mejores-sp500");
   });
 
   it("slug desconocido lanza notFound", async () => {
@@ -357,7 +358,7 @@ describe("sitemap-screens.xml", () => {
     expect(xml).toContain("<loc>https://vennett.app/screener/acciones-per-bajo-eeuu</loc>");
     expect(xml).toContain("<loc>https://vennett.app/en/screener/low-pe-us-stocks</loc>");
     expect(xml).toContain('hreflang="x-default" href="https://vennett.app/screener/acciones-per-bajo-eeuu"');
-    expect(xml).not.toContain("top-rated-sp500-stocks");
-    expect((xml.match(/<url>/g) ?? [])).toHaveLength(2 + 16 * 2);
+    expect(xml).toContain("top-rated-sp500-stocks");
+    expect((xml.match(/<url>/g) ?? [])).toHaveLength(2 + 18 * 2);
   });
 });

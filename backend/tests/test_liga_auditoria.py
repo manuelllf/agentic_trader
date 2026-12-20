@@ -25,6 +25,7 @@ RASTRO = {
     "mcp_permisos": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
     "foto_publica": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
     "pantallas_snapshot": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
+    "membresia_sp500": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
     "notas_frescas": ("creado_en", "creado_por", None, None),
     "respuestas_frescas": ("creado_en", "creado_por", None, None),
     "intenciones_sin_regla": ("creado_en", "creado_por", None, None),  # solo_anadir

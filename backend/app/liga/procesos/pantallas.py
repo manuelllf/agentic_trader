@@ -29,6 +29,7 @@ from app.liga.procesos.comun import (
     fabrica_sistema,
     sesion,
 )
+from app.liga.procesos.membresia import tickers_sp500
 
 FILAS_PUBLICAS = 25          # filas que sirve la API pública (el snapshot guarda hasta 50)
 TOPE_FILAS = 50
@@ -286,32 +287,18 @@ REGISTRO: tuple[Pantalla, ...] = (
     _p(
         "mejores-sp500", "top-rated-sp500-stocks", "ranking",
         "Mejores notas del S&P 500", "Top-rated S&P 500 stocks",
-        "Las notas combinadas más altas de las empresas del S&P 500. Pendiente de una fuente "
-        "confirmada de membresía del índice: no se publica una lista inventada ni parcial.",
-        "The highest combined scores of S&P 500 companies. Pending a confirmed index membership "
-        "source: no invented or partial list is published.",
+        "Las notas combinadas más altas de las empresas del S&P 500.",
+        "The highest combined scores of S&P 500 companies.",
         "Nota combinada descendente.", "Descending Vennett score.",
-        disponible=False,
-        motivo_es="Hoy no hay una fuente de membresía del S&P 500 en el catálogo. No se estima "
-                  "ni se aproxima el índice.",
-        motivo_en="There is no S&P 500 membership source in the catalogue today. The index is "
-                  "not estimated or approximated.",
         relacionadas=("mayores-subidas-nota-mes", "mayores-bajadas-nota-mes",
                       "mas-usadas-estrategias-vennett"),
     ),
     _p(
         "peores-sp500", "lowest-rated-sp500-stocks", "ranking",
         "Peores notas del S&P 500", "Lowest-rated S&P 500 stocks",
-        "Las notas combinadas más bajas de las empresas del S&P 500. Pendiente de una fuente "
-        "confirmada de membresía del índice: no se publica una lista inventada ni parcial.",
-        "The lowest combined scores of S&P 500 companies. Pending a confirmed index membership "
-        "source: no invented or partial list is published.",
+        "Las notas combinadas más bajas de las empresas del S&P 500.",
+        "The lowest combined scores of S&P 500 companies.",
         "Nota combinada ascendente.", "Ascending Vennett score.",
-        disponible=False,
-        motivo_es="Hoy no hay una fuente de membresía del S&P 500 en el catálogo. No se estima "
-                  "ni se aproxima el índice.",
-        motivo_en="There is no S&P 500 membership source in the catalogue today. The index is "
-                  "not estimated or approximated.",
         relacionadas=("mayores-subidas-nota-mes", "mayores-bajadas-nota-mes",
                       "mas-usadas-estrategias-vennett"),
     ),
@@ -489,6 +476,8 @@ class Contexto:
     prev_miembros: dict[str, set[str]] | None = None
     posiciones: dict[str, tuple[int, int]] = field(default_factory=dict)
     posiciones_resumen: dict[str, int] = field(default_factory=dict)
+    sp500: set[str] | None = None
+    sp500_fecha: date | None = None
 
 
 def _per_valido(fila: Mapping[str, Any]) -> bool:
@@ -638,6 +627,16 @@ def _evaluar_bajadas(filas: list[dict[str, Any]], ctx: Contexto) -> list[dict[st
         (_delta(f, ctx.prev_por_ticker.get(f["ticker"])) or Decimal(0)), f["ticker"]))
 
 
+def _evaluar_sp500(filas: list[dict[str, Any]], ctx: Contexto,
+                   descendente: bool) -> list[dict[str, Any]]:
+    if not ctx.sp500:
+        return []
+    pasan = [f for f in filas if f["ticker"] in ctx.sp500]
+    if descendente:
+        return sorted(pasan, key=_orden_nota)
+    return sorted(pasan, key=lambda f: (f["nota"], f["ticker"]))
+
+
 def _evaluar_mas_usadas(filas: list[dict[str, Any]], ctx: Contexto) -> list[dict[str, Any]]:
     pasan = [f for f in filas if ctx.posiciones.get(f["ticker"], (0, 0))[0] > 0]
     return sorted(pasan, key=lambda f: (
@@ -664,6 +663,8 @@ EVALUADORES: dict[str, Callable[..., list[dict[str, Any]]]] = {
     "mayores-subidas-nota-mes": _evaluar_subidas,
     "mayores-bajadas-nota-mes": _evaluar_bajadas,
     "mas-usadas-estrategias-vennett": _evaluar_mas_usadas,
+    "mejores-sp500": lambda filas, ctx: _evaluar_sp500(filas, ctx, descendente=True),
+    "peores-sp500": lambda filas, ctx: _evaluar_sp500(filas, ctx, descendente=False),
 }
 for _clave_sector in (
     "semiconductores-baratas-sector", "software-infravalorado-por-per", "salud-infravalorada",
@@ -750,6 +751,11 @@ def _metricas_resumen(pantalla: Pantalla, filas: list[dict[str, Any]],
         "total_salidas": salidas,
         "con_anterior": ctx.prev_miembros is not None,
     }
+    if pantalla.clave in ("mejores-sp500", "peores-sp500"):
+        salida.update({
+            "miembros_sp500": len(ctx.sp500 or set()),
+            "membresia_fecha": ctx.sp500_fecha.isoformat() if ctx.sp500_fecha else None,
+        })
     if pantalla.clave in ("mayores-subidas-nota-mes", "mayores-bajadas-nota-mes"):
         comunes: list[tuple[dict[str, Any], Decimal]] = []
         for f in filas:
@@ -929,9 +935,11 @@ def generar_para_escaneo(scan_run_id: int, db: Session, actor: str | None = None
         raise ErrorProceso(f"El escaneo {scan_run_id} no tiene notas de Jev para copiar.")
     prev_por_ticker, prev_miembros = _cargar_previo(db, scan_run_id, scan_at)
     posiciones, posiciones_resumen = _cargar_posiciones(db)
+    sp500, sp500_fecha = tickers_sp500(db)
     ctx = Contexto(filas=filas, pesos=pesos, prev_por_ticker=prev_por_ticker,
                    prev_miembros=prev_miembros, posiciones=posiciones,
-                   posiciones_resumen=posiciones_resumen)
+                   posiciones_resumen=posiciones_resumen, sp500=sp500 or None,
+                   sp500_fecha=sp500_fecha)
     db.execute(text("delete from liga.foto_publica where scan_run_id = :s"),
                {"s": scan_run_id})
     db.execute(text("delete from liga.pantallas_snapshot where scan_run_id = :s"),

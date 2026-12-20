@@ -59,14 +59,11 @@ it("anuncia los slugs ingleses nuevos en guías, estrategias, calculadoras y leg
     "https://vennett.app/legal/borrar-cuenta", "https://vennett.app/en/legal/delete-account",
     "https://vennett.app/screener/acciones-per-bajo-eeuu",
   ]) expect(locs).toContain(url);
-  // Las pantallas no disponibles no se anuncian, igual que en sitemap-screens.xml.
-  for (const url of ["https://vennett.app/screener/mejores-sp500", "https://vennett.app/en/screener/top-rated-sp500-stocks",
-    "https://vennett.app/screener/peores-sp500", "https://vennett.app/en/screener/lowest-rated-sp500-stocks"]) {
-    expect(locs).not.toContain(url);
-  }
   for (const url of [
     "https://vennett.app/screener", "https://vennett.app/en/screener",
     "https://vennett.app/en/screener/low-pe-us-stocks",
+    "https://vennett.app/screener/mejores-sp500", "https://vennett.app/en/screener/top-rated-sp500-stocks",
+    "https://vennett.app/screener/peores-sp500", "https://vennett.app/en/screener/lowest-rated-sp500-stocks",
   ]) expect(locs).toContain(url);
 });
 

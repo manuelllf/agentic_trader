@@ -42,6 +42,13 @@ def test_esquema_ci_refleja_082_terminos_v7() -> None:
     assert funcion and "select '7'::text;" in funcion.group()
 
 
+def test_esquema_ci_refleja_087_membresia_sp500() -> None:
+    texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
+    assert "CREATE TABLE liga.membresia_sp500 (" in texto
+    assert "ticker_universo text NOT NULL" in texto
+    assert "create policy leer on liga.membresia_sp500" in texto.lower()
+
+
 def test_esquema_ci_refleja_086_pantallas_publicas() -> None:
     texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
     assert "CREATE TABLE liga.foto_publica (" in texto

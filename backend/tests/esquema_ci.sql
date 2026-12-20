@@ -1,4 +1,4 @@
--- migraciones-liga: 086
+-- migraciones-liga: 087
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -14699,6 +14699,29 @@ ALTER TABLE liga.foto_publica ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE liga.foto_publica FROM public, anon, authenticated;
 GRANT SELECT ON TABLE liga.foto_publica TO anon, authenticated;
 CREATE POLICY leer ON liga.foto_publica FOR SELECT TO anon, authenticated USING (true);
+
+CREATE TABLE liga.membresia_sp500 (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  fuente text NOT NULL CHECK (fuente = btrim(fuente) AND char_length(fuente) BETWEEN 1 AND 32),
+  fecha_corte date NOT NULL,
+  ticker_fuente text NOT NULL CHECK (ticker_fuente = btrim(ticker_fuente) AND char_length(ticker_fuente) BETWEEN 1 AND 12),
+  ticker_universo text NOT NULL CHECK (ticker_universo = btrim(ticker_universo) AND char_length(ticker_universo) BETWEEN 1 AND 12),
+  nombre text,
+  cusip text,
+  creado_en timestamp with time zone NOT NULL DEFAULT now(),
+  creado_por uuid DEFAULT auth.uid() REFERENCES auth.users (id) ON DELETE SET NULL,
+  actualizado_en timestamp with time zone,
+  actualizado_por uuid REFERENCES auth.users (id) ON DELETE SET NULL,
+  UNIQUE (fuente, fecha_corte, ticker_fuente)
+);
+CREATE INDEX membresia_sp500_fecha ON liga.membresia_sp500 (fecha_corte DESC);
+CREATE TRIGGER traza BEFORE UPDATE ON liga.membresia_sp500
+  FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
+
+ALTER TABLE liga.membresia_sp500 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE liga.membresia_sp500 FROM public, anon, authenticated;
+GRANT SELECT ON TABLE liga.membresia_sp500 TO anon, authenticated;
+CREATE POLICY leer ON liga.membresia_sp500 FOR SELECT TO anon, authenticated USING (true);
 
 CREATE TABLE liga.pantallas_snapshot (
   clave text NOT NULL CHECK (clave ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),

@@ -650,3 +650,21 @@ class PantallaSnapshot(LigaBase):
     creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
     actualizado_en: Mapped[datetime | None] = mapped_column(TSTZ)
     actualizado_por: Mapped[uuid.UUID | None] = mapped_column(UUID)
+
+
+class MembresiaSp500(LigaBase):
+    """Membresía del S&P 500 según SPY, mapeada al ticker de nuestro universo por fecha de corte."""
+
+    __tablename__ = "membresia_sp500"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    fuente: Mapped[str] = mapped_column(Text)
+    fecha_corte: Mapped[date] = mapped_column(Date)
+    ticker_fuente: Mapped[str] = mapped_column(Text)
+    ticker_universo: Mapped[str] = mapped_column(Text)
+    nombre: Mapped[str | None] = mapped_column(Text)
+    cusip: Mapped[str | None] = mapped_column(Text)
+    creado_en: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
+    creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
+    actualizado_en: Mapped[datetime | None] = mapped_column(TSTZ)
+    actualizado_por: Mapped[uuid.UUID | None] = mapped_column(UUID)

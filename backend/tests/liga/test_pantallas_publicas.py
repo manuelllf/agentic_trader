@@ -14,7 +14,6 @@ from fastapi.testclient import TestClient
 from app.liga import rutas_publicas
 from app.liga.db import db_anon
 from app.liga.procesos import pantallas as p
-from app.liga.procesos.comun import ErrorProceso
 
 PESOS = {"fundamentals": 0.25, "valuation": 0.25, "financing": 0.25, "catalyst": 0.25}
 
@@ -64,9 +63,8 @@ def test_registro_declara_las_pantallas_de_la_maqueta_con_slugs_unicos() -> None
         assert x.regla_es and x.regla_en and x.orden_es and x.orden_en
         assert len(x.relacionadas) == 3 and set(x.relacionadas) <= claves
         assert x.clave not in x.relacionadas
-    pendientes = [x.clave for x in p.REGISTRO if not x.disponible]
-    assert set(pendientes) == {"mejores-sp500", "peores-sp500"}
-    assert all(x.motivo_es and x.motivo_en for x in p.REGISTRO if not x.disponible)
+    assert all(x.disponible for x in p.REGISTRO)
+    assert all(x.motivo_es is None and x.motivo_en is None for x in p.REGISTRO)
     assert p.meta_por_slug("low-pe-us-stocks")["slug_es"] == "acciones-per-bajo-eeuu"
     assert p.meta_por_slug("no-existe") is None
 
@@ -258,10 +256,49 @@ def test_mas_usadas_en_estrategias_ordena_por_veces_y_estrategias() -> None:
     assert snapshot["resumen"]["posiciones_filas"] == 13
 
 
-def test_pantalla_no_disponible_no_tiene_evaluador_ni_snapshot() -> None:
-    pantalla = p.REGISTRO_POR_CLAVE["mejores-sp500"]
-    with pytest.raises(ErrorProceso):
-        p.evaluar_pantalla(pantalla, p.Contexto(filas=[], pesos=PESOS))
+def test_sp500_filtra_por_membresia_y_ordena_por_nota() -> None:
+    crudos = [
+        _crudo("AAA", notes=(600, 600, 600, 600)),
+        _crudo("BBB", notes=(400, 400, 400, 400)),
+        _crudo("CCC", notes=(900, 900, 900, 900)),
+    ]
+    assert _tickers(_snapshot("mejores-sp500", *crudos, sp500={"AAA", "BBB"})) == ["AAA", "BBB"]
+    assert _tickers(_snapshot("peores-sp500", *crudos, sp500={"AAA", "BBB"})) == ["BBB", "AAA"]
+    assert _tickers(_snapshot("mejores-sp500", *crudos)) == []
+
+
+def test_parsear_holdings_spy_acepta_punto_y_descarta_caja() -> None:
+    import io
+
+    from openpyxl import Workbook
+
+    from app.liga.procesos.membresia import parsear_holdings
+
+    libro = Workbook()
+    hoja = libro.active
+    hoja.append(["Fund Name:", "State Street SPY"])
+    hoja.append(["Holdings:", "As of 17-Dec-2026"])
+    hoja.append([])
+    hoja.append(["Name", "Ticker", "Identifier", "SEDOL", "Weight", "Sector"])
+    hoja.append(["BRK B", "BRK.B", "084670702", "BH5990", "1.5", "-"])
+    hoja.append(["US DOLLAR", "-", None, None, "0.26", "-"])
+    hoja.append(["APPLE INC", "AAPL", "037833100", "2046251", "7.7", "-"])
+    buf = io.BytesIO()
+    libro.save(buf)
+    fecha, filas = parsear_holdings(buf.getvalue())
+    assert fecha.isoformat() == "2026-12-17"
+    assert [f["ticker_fuente"] for f in filas] == ["BRK.B", "AAPL"]
+
+
+def test_mapeo_membresia_formato_y_clases_dobles() -> None:
+    from app.liga.procesos.membresia import mapear_ticker
+
+    assert mapear_ticker("BF.B") == "BF-B"
+    assert mapear_ticker("BRK.B") == "BRK-B"
+    assert mapear_ticker("GOOG") == "GOOGL"
+    assert mapear_ticker("FOX") == "FOXA"
+    assert mapear_ticker("NWS") == "NWSA"
+    assert mapear_ticker("aapl") == "AAPL"
 
 
 # ---- API pública de solo lectura ----------------------------------------------------------------
@@ -312,8 +349,7 @@ def test_indice_sin_snapshot_declara_disponibilidad_y_fecha_nula() -> None:
     assert cuerpo["ultimo_escaneo"] is None
     assert len(cuerpo["pantallas"]) == 18
     assert all(item["tiene_snapshot"] is False for item in cuerpo["pantallas"])
-    assert {item["clave"] for item in cuerpo["pantallas"] if not item["disponible"]} == {
-        "mejores-sp500", "peores-sp500"}
+    assert all(item["disponible"] for item in cuerpo["pantallas"])
 
 
 def test_indice_y_detalle_leen_el_snapshot_y_cortan_filas_publicas() -> None:
@@ -349,13 +385,12 @@ def test_indice_y_detalle_leen_el_snapshot_y_cortan_filas_publicas() -> None:
     assert snap["entradas"][0]["ticker"] == "AAA" and len(snap["salidas"]) == 1
 
 
-def test_detalle_pendiente_sin_snapshot_y_slug_desconocido_404() -> None:
+def test_detalle_sin_snapshot_y_slug_desconocido_404() -> None:
     db = _Db()
     cliente = _cliente(db)
     r = cliente.get("/liga/publico/pantallas/top-rated-sp500-stocks")
     assert r.status_code == 200
-    assert r.json()["snapshot"] is None and r.json()["pantalla"]["disponible"] is False
-    assert db.consultas == []      # una pantalla pendiente ni siquiera consulta la tabla
+    assert r.json()["snapshot"] is None and r.json()["pantalla"]["disponible"] is True
 
     r = cliente.get("/liga/publico/pantallas/no-existe")
     assert r.status_code == 404
@@ -399,7 +434,7 @@ def test_generador_y_lectura_anonima_contra_postgres(monkeypatch) -> None:  # no
     try:
         with fabrica() as db:
             resultado = p.generar_para_escaneo(rid, db)
-        assert resultado["foto_publica"] == 3 and resultado["pantallas"] == 16
+        assert resultado["foto_publica"] == 3 and resultado["pantallas"] == 18
         with fabrica() as db:
             filas = db.execute(text(
                 "select ticker, nota_combinada, per, per_percentil, rango_cap "
@@ -409,7 +444,7 @@ def test_generador_y_lectura_anonima_contra_postgres(monkeypatch) -> None:  # no
             snap = db.execute(text(
                 "select clave, resumen from liga.pantallas_snapshot where scan_run_id = :s"),
                 {"s": rid}).all()
-            assert len(snap) == 16
+            assert len(snap) == 18
             for r in snap:
                 resumen = r[1] if isinstance(r[1], dict) else json.loads(r[1])
                 assert "total_puntuadas" in resumen
