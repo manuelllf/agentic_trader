@@ -3,7 +3,7 @@
   "pantallas_indice_meta_descripcion": "Tablas vivas de la foto mensual que alimenta la liga: reglas exactas, nota combinada de Vennett y mediana de PER, en español e inglés.",
   "pantallas_indice_titulo": "Screener de acciones",
   "pantallas_indice_bajada": "Tablas vivas de la misma foto mensual que alimenta la liga. Cada regla es exacta, cada cifra lleva su fecha y las primeras filas son públicas sin registro.",
-  "pantallas_indice_aviso_datos": "Último escaneo de decisión: {fecha}. Los datos no son en directo.",
+  "pantallas_indice_aviso_datos": "Último escaneo de decisión: {fecha}.",
   "pantallas_indice_aviso_sin_datos": "Todavía no hay snapshot publicado de las pantallas. Se calcula al cerrar el siguiente escaneo de decisión.",
   "pantallas_indice_sin_conexion": "No se ha podido cargar el estado de los snapshots ahora mismo. Las pantallas siguen disponibles abajo.",
   "pantallas_ver_pantalla": "Ver pantalla",

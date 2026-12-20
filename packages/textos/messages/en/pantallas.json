@@ -3,7 +3,7 @@
   "pantallas_indice_meta_descripcion": "Live tables from the monthly photo that feeds the league: exact rules, Vennett combined score and median P/E, in Spanish and English.",
   "pantallas_indice_titulo": "Stock screener",
   "pantallas_indice_bajada": "Live tables from the same monthly photo that feeds the league. Every rule is exact, every figure carries its date and the first rows are public without signing up.",
-  "pantallas_indice_aviso_datos": "Latest decision scan: {fecha}. Data is not live.",
+  "pantallas_indice_aviso_datos": "Latest decision scan: {fecha}.",
   "pantallas_indice_aviso_sin_datos": "No screen snapshot has been published yet. It is calculated when the next decision scan closes.",
   "pantallas_indice_sin_conexion": "The snapshot status could not be loaded right now. The screens are still available below.",
   "pantallas_ver_pantalla": "View screen",
