@@ -18240,7 +18240,7 @@
     },
     "/liga/publico/pantallas": {
       "get": {
-        "description": "Registro de pantallas con su disponibilidad y la fecha del último snapshot.",
+        "description": "Registro de pantallas con su disponibilidad y la fecha del último escaneo vigente.",
         "operationId": "pantallas_indice_liga_publico_pantallas_get",
         "responses": {
           "200": {
@@ -18262,7 +18262,7 @@
     },
     "/liga/publico/pantallas/{slug}": {
       "get": {
-        "description": "Detalle de una pantalla: regla del registro y último snapshot (o null si no hay).",
+        "description": "Detalle de una pantalla: regla del registro y cálculo al vuelo (o null si no hay).",
         "operationId": "pantalla_detalle_liga_publico_pantallas__slug__get",
         "parameters": [
           {

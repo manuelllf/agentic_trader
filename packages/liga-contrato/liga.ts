@@ -2215,6 +2215,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/publico/pantallas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pantallas Indice
+         * @description Registro de pantallas con su disponibilidad y la fecha del último escaneo vigente.
+         */
+        get: operations["pantallas_indice_liga_publico_pantallas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/publico/pantallas/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pantalla Detalle
+         * @description Detalle de una pantalla: regla del registro y cálculo al vuelo (o null si no hay).
+         */
+        get: operations["pantalla_detalle_liga_publico_pantallas__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/publico/portada": {
         parameters: {
             query?: never;
@@ -4216,6 +4256,34 @@ export interface components {
             /** Visitas Total */
             visitas_total: number;
         };
+        /** FilaPantallaOut */
+        FilaPantallaOut: {
+            /** Delta */
+            delta?: number | null;
+            /**
+             * Metricas
+             * @default {}
+             */
+            metricas: {
+                [key: string]: unknown;
+            };
+            /** Nombre */
+            nombre?: string | null;
+            /** Nota */
+            nota: number;
+            /** Nota Previa */
+            nota_previa?: number | null;
+            /** Nueva */
+            nueva?: boolean | null;
+            /** Per */
+            per?: number | null;
+            /** Per Percentil */
+            per_percentil?: number | null;
+            /** Sector */
+            sector?: string | null;
+            /** Ticker */
+            ticker: string;
+        };
         /** FilaVisita */
         FilaVisita: {
             /**
@@ -4860,6 +4928,113 @@ export interface components {
             fecha_pedida: string;
             /** Precio */
             precio: number;
+        };
+        /** PantallaDetalleOut */
+        PantallaDetalleOut: {
+            pantalla: components["schemas"]["PantallaMetaOut"];
+            snapshot: components["schemas"]["PantallaSnapshotOut"] | null;
+        };
+        /** PantallaIndexItemOut */
+        PantallaIndexItemOut: {
+            /** Clave */
+            clave: string;
+            /** Disponible */
+            disponible: boolean;
+            /** Familia */
+            familia: string;
+            /** Motivo En */
+            motivo_en?: string | null;
+            /** Motivo Es */
+            motivo_es?: string | null;
+            /** Orden En */
+            orden_en: string;
+            /** Orden Es */
+            orden_es: string;
+            /** Regla En */
+            regla_en: string;
+            /** Regla Es */
+            regla_es: string;
+            /**
+             * Relacionadas
+             * @default []
+             */
+            relacionadas: string[];
+            /** Scan Fecha */
+            scan_fecha?: string | null;
+            /** Slug En */
+            slug_en: string;
+            /** Slug Es */
+            slug_es: string;
+            /**
+             * Tiene Snapshot
+             * @default false
+             */
+            tiene_snapshot: boolean;
+            /** Titulo En */
+            titulo_en: string;
+            /** Titulo Es */
+            titulo_es: string;
+        };
+        /** PantallaMetaOut */
+        PantallaMetaOut: {
+            /** Clave */
+            clave: string;
+            /** Disponible */
+            disponible: boolean;
+            /** Familia */
+            familia: string;
+            /** Motivo En */
+            motivo_en?: string | null;
+            /** Motivo Es */
+            motivo_es?: string | null;
+            /** Orden En */
+            orden_en: string;
+            /** Orden Es */
+            orden_es: string;
+            /** Regla En */
+            regla_en: string;
+            /** Regla Es */
+            regla_es: string;
+            /**
+             * Relacionadas
+             * @default []
+             */
+            relacionadas: string[];
+            /** Slug En */
+            slug_en: string;
+            /** Slug Es */
+            slug_es: string;
+            /** Titulo En */
+            titulo_en: string;
+            /** Titulo Es */
+            titulo_es: string;
+        };
+        /** PantallaSnapshotOut */
+        PantallaSnapshotOut: {
+            /** Entradas */
+            entradas: components["schemas"]["FilaPantallaOut"][];
+            /** Filas */
+            filas: components["schemas"]["FilaPantallaOut"][];
+            resumen: components["schemas"]["ResumenPantallaOut"];
+            /** Salidas */
+            salidas: components["schemas"]["FilaPantallaOut"][];
+            /**
+             * Scan At
+             * Format: date-time
+             */
+            scan_at: string;
+            /**
+             * Scan Fecha
+             * Format: date
+             */
+            scan_fecha: string;
+        };
+        /** PantallasIndexOut */
+        PantallasIndexOut: {
+            /** Pantallas */
+            pantallas: components["schemas"]["PantallaIndexItemOut"][];
+            /** Ultimo Escaneo */
+            ultimo_escaneo?: string | null;
         };
         /** ParteCosteIA */
         ParteCosteIA: {
@@ -5576,6 +5751,52 @@ export interface components {
             tope_mensual_usd: string | null;
             /** Visitas 7D */
             visitas_7d: number;
+        };
+        /** ResumenPantallaOut */
+        ResumenPantallaOut: {
+            /** Bajaron */
+            bajaron?: number | null;
+            /** Cambio Mediano */
+            cambio_mediano?: number | null;
+            /** Comparadas */
+            comparadas?: number | null;
+            /**
+             * Con Anterior
+             * @default false
+             */
+            con_anterior: boolean;
+            /** Mayor Movimiento */
+            mayor_movimiento?: {
+                [key: string]: unknown;
+            } | null;
+            /** Per Mediana */
+            per_mediana?: number | null;
+            /** Per Mercado Mediana */
+            per_mercado_mediana?: number | null;
+            /** Per Vs Mercado Pct */
+            per_vs_mercado_pct?: number | null;
+            /** Posiciones Empresas */
+            posiciones_empresas?: number | null;
+            /** Posiciones Filas */
+            posiciones_filas?: number | null;
+            /** Posiciones Inscripciones */
+            posiciones_inscripciones?: number | null;
+            /** Subieron */
+            subieron?: number | null;
+            /**
+             * Total Entradas
+             * @default 0
+             */
+            total_entradas: number;
+            /** Total Pasan */
+            total_pasan: number;
+            /** Total Puntuadas */
+            total_puntuadas: number;
+            /**
+             * Total Salidas
+             * @default 0
+             */
+            total_salidas: number;
         };
         /** ResumenPruebaIn */
         ResumenPruebaIn: {
@@ -10844,6 +11065,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JornadasRecientesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pantallas_indice_liga_publico_pantallas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantallasIndexOut"];
+                };
+            };
+        };
+    };
+    pantalla_detalle_liga_publico_pantallas__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantallaDetalleOut"];
                 };
             };
             /** @description Validation Error */
