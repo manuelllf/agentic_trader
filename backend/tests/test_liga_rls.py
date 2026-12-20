@@ -824,7 +824,9 @@ def test_anon_solo_lee_lo_publico(cx):
           and has_table_privilege('anon', c.oid, p.privilege_type)""")}
     assert concedido == {f"{t}:SELECT" for t in (
         "perfiles", "temporadas", "jornadas", "estrategias", "inscripciones", "resultados",
-        "premios_temporada", "v_clasificacion", "componentes_sp500")}
+        "premios_temporada", "v_clasificacion", "componentes_sp500",
+        "v_pantallas_escaneos", "v_pantallas_escaneadas", "v_pantallas_fundamentales",
+        "v_pantallas_posiciones", "v_pantallas_totales")}
     en_public = _filas(cx, """
         select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relkind = 'r'
