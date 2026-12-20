@@ -652,10 +652,10 @@ class PantallaSnapshot(LigaBase):
     actualizado_por: Mapped[uuid.UUID | None] = mapped_column(UUID)
 
 
-class MembresiaSp500(LigaBase):
-    """Membresía del S&P 500 según SPY, mapeada al ticker de nuestro universo por fecha de corte."""
+class ComponentesSp500(LigaBase):
+    """Componentes del S&P 500 según SPY, mapeados al ticker del universo por fecha de corte."""
 
-    __tablename__ = "membresia_sp500"
+    __tablename__ = "componentes_sp500"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     fuente: Mapped[str] = mapped_column(Text)

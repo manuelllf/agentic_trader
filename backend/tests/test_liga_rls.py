@@ -825,7 +825,7 @@ def test_anon_solo_lee_lo_publico(cx):
     assert concedido == {f"{t}:SELECT" for t in (
         "perfiles", "temporadas", "jornadas", "estrategias", "inscripciones", "resultados",
         "premios_temporada", "v_clasificacion", "foto_publica", "pantallas_snapshot",
-        "membresia_sp500")}
+        "componentes_sp500")}
     en_public = _filas(cx, """
         select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relkind = 'r'

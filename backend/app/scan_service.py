@@ -683,10 +683,11 @@ def run_scan_and_store(db: Session, sample_size: int | None = None,
         except Exception:
             logger.exception("No se pudo designar la foto automática de la liga (no aborta).")
         try:
-            from app.liga.procesos.membresia import refrescar_en_sesion_propia
+            from app.liga.procesos.componentes import refrescar_en_sesion_propia
             refrescar_en_sesion_propia()
         except Exception:
-            logger.exception("No se pudo refrescar la membresía del S&P 500 (se usa la guardada).")
+            logger.exception(
+                "No se pudieron refrescar los componentes del S&P 500 (se usa la guardada).")
         try:
             from app.liga.procesos import pantallas as liga_pantallas
             liga_pantallas.generar_en_sesion_propia(scan_run_id)

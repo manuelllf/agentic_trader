@@ -1,4 +1,4 @@
--- migraciones-liga: 087
+-- migraciones-liga: 088
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -14700,7 +14700,7 @@ REVOKE ALL ON TABLE liga.foto_publica FROM public, anon, authenticated;
 GRANT SELECT ON TABLE liga.foto_publica TO anon, authenticated;
 CREATE POLICY leer ON liga.foto_publica FOR SELECT TO anon, authenticated USING (true);
 
-CREATE TABLE liga.membresia_sp500 (
+CREATE TABLE liga.componentes_sp500 (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   fuente text NOT NULL CHECK (fuente = btrim(fuente) AND char_length(fuente) BETWEEN 1 AND 32),
   fecha_corte date NOT NULL,
@@ -14712,16 +14712,16 @@ CREATE TABLE liga.membresia_sp500 (
   creado_por uuid DEFAULT auth.uid() REFERENCES auth.users (id) ON DELETE SET NULL,
   actualizado_en timestamp with time zone,
   actualizado_por uuid REFERENCES auth.users (id) ON DELETE SET NULL,
-  UNIQUE (fuente, fecha_corte, ticker_fuente)
+  CONSTRAINT componentes_sp500_fuente_fecha_corte_ticker_fuente_key UNIQUE (fuente, fecha_corte, ticker_fuente)
 );
-CREATE INDEX membresia_sp500_fecha ON liga.membresia_sp500 (fecha_corte DESC);
-CREATE TRIGGER traza BEFORE UPDATE ON liga.membresia_sp500
+CREATE INDEX componentes_sp500_fecha ON liga.componentes_sp500 (fecha_corte DESC);
+CREATE TRIGGER traza BEFORE UPDATE ON liga.componentes_sp500
   FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
 
-ALTER TABLE liga.membresia_sp500 ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE liga.membresia_sp500 FROM public, anon, authenticated;
-GRANT SELECT ON TABLE liga.membresia_sp500 TO anon, authenticated;
-CREATE POLICY leer ON liga.membresia_sp500 FOR SELECT TO anon, authenticated USING (true);
+ALTER TABLE liga.componentes_sp500 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE liga.componentes_sp500 FROM public, anon, authenticated;
+GRANT SELECT ON TABLE liga.componentes_sp500 TO anon, authenticated;
+CREATE POLICY leer ON liga.componentes_sp500 FOR SELECT TO anon, authenticated USING (true);
 
 CREATE TABLE liga.pantallas_snapshot (
   clave text NOT NULL CHECK (clave ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),

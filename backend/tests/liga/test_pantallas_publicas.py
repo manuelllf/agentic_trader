@@ -256,14 +256,16 @@ def test_mas_usadas_en_estrategias_ordena_por_veces_y_estrategias() -> None:
     assert snapshot["resumen"]["posiciones_filas"] == 13
 
 
-def test_sp500_filtra_por_membresia_y_ordena_por_nota() -> None:
+def test_sp500_filtra_por_componentes_y_ordena_por_nota() -> None:
     crudos = [
         _crudo("AAA", notes=(600, 600, 600, 600)),
         _crudo("BBB", notes=(400, 400, 400, 400)),
         _crudo("CCC", notes=(900, 900, 900, 900)),
     ]
-    assert _tickers(_snapshot("mejores-sp500", *crudos, sp500={"AAA", "BBB"})) == ["AAA", "BBB"]
-    assert _tickers(_snapshot("peores-sp500", *crudos, sp500={"AAA", "BBB"})) == ["BBB", "AAA"]
+    ganadoras = _snapshot("mejores-sp500", *crudos, componentes_sp500={"AAA", "BBB"})
+    assert _tickers(ganadoras) == ["AAA", "BBB"]
+    perdedoras = _snapshot("peores-sp500", *crudos, componentes_sp500={"AAA", "BBB"})
+    assert _tickers(perdedoras) == ["BBB", "AAA"]
     assert _tickers(_snapshot("mejores-sp500", *crudos)) == []
 
 
@@ -272,7 +274,7 @@ def test_parsear_holdings_spy_acepta_punto_y_descarta_caja() -> None:
 
     from openpyxl import Workbook
 
-    from app.liga.procesos.membresia import parsear_holdings
+    from app.liga.procesos.componentes import parsear_holdings
 
     libro = Workbook()
     hoja = libro.active
@@ -290,8 +292,8 @@ def test_parsear_holdings_spy_acepta_punto_y_descarta_caja() -> None:
     assert [f["ticker_fuente"] for f in filas] == ["BRK.B", "AAPL"]
 
 
-def test_mapeo_membresia_formato_y_clases_dobles() -> None:
-    from app.liga.procesos.membresia import mapear_ticker
+def test_mapeo_componentes_formato_y_clases_dobles() -> None:
+    from app.liga.procesos.componentes import mapear_ticker
 
     assert mapear_ticker("BF.B") == "BF-B"
     assert mapear_ticker("BRK.B") == "BRK-B"
