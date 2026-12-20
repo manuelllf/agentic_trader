@@ -809,6 +809,8 @@ def evaluar_pantalla(pantalla: Pantalla, ctx: Contexto) -> dict[str, Any]:
 
 
 # ---- Lectura al vuelo del escaneo vigente --------------------------------------------------------
+# Las vistas liga.v_pantallas_* permiten a anon calcular sin permisos sobre las tablas
+# del escaneo.
 
 def _cargar_escaneadas(db: Session, scan_run_id: int) -> list[dict[str, Any]]:
     filas = db.execute(text("""
@@ -817,7 +819,7 @@ def _cargar_escaneadas(db: Session, scan_run_id: int) -> list[dict[str, Any]]:
                jev_valuation, jev_valuation_conf,
                jev_financing, jev_financing_conf,
                jev_catalyst, jev_catalyst_conf
-        from scan_audit
+        from liga.v_pantallas_escaneadas
         where scan_run_id = :s
           and jev_fundamentals is not null and jev_valuation is not null
           and jev_financing is not null and jev_catalyst is not null
@@ -830,7 +832,7 @@ def _cargar_fundamentales(db: Session, foto_id: int) -> dict[str, dict[str, Any]
     filas = db.execute(text("""
         select distinct on (ticker) ticker, name, sector, industry, pe_trailing, price,
                market_cap_usd, metricas
-        from fundamentals_snapshot
+        from liga.v_pantallas_fundamentales
         where foto_id = :f
         order by ticker, id desc
     """), {"f": foto_id}).mappings().all()
@@ -852,19 +854,17 @@ def _cargar_posiciones(db: Session) -> tuple[dict[str, tuple[int, int]], dict[st
     if jornada is None:
         return {}, {}
     filas = db.execute(text("""
-        select p.ticker, count(*) as veces, count(distinct i.estrategia_id) as estrategias
-        from liga.posiciones p
-        join liga.inscripciones i on i.id = p.inscripcion_id
-        where i.jornada_id = :j
-        group by p.ticker
+        select ticker, veces, estrategias
+        from liga.v_pantallas_posiciones
+        where jornada_id = :j
     """), {"j": jornada}).mappings().all()
     totales = db.execute(text("""
-        select count(*) as filas, count(distinct p.ticker) as empresas,
-               count(distinct i.id) as inscripciones
-        from liga.posiciones p
-        join liga.inscripciones i on i.id = p.inscripcion_id
-        where i.jornada_id = :j
-    """), {"j": jornada}).mappings().one()
+        select filas, empresas, inscripciones
+        from liga.v_pantallas_totales
+        where jornada_id = :j
+    """), {"j": jornada}).mappings().one_or_none()
+    if totales is None:
+        totales = {"filas": 0, "empresas": 0, "inscripciones": 0}
     return ({f["ticker"]: (int(f["veces"]), int(f["estrategias"])) for f in filas},
             {"posiciones_filas": int(totales["filas"]),
              "posiciones_empresas": int(totales["empresas"]),
@@ -874,8 +874,7 @@ def _cargar_posiciones(db: Session) -> tuple[dict[str, tuple[int, int]], dict[st
 def escaneo_vigente(db: Session) -> Mapping[str, Any] | None:
     """Último escaneo de decisión sin error, o None si aún no hay ninguno."""
     return db.execute(text("""
-        select id, scan_at, foto_id from scan_runs
-        where decide = true and error is null
+        select id, scan_at, foto_id from liga.v_pantallas_escaneos
         order by scan_at desc, id desc limit 1
     """)).mappings().one_or_none()
 
@@ -883,9 +882,8 @@ def escaneo_vigente(db: Session) -> Mapping[str, Any] | None:
 def _escaneo_anterior(db: Session, scan_at: datetime,
                       scan_run_id: int) -> Mapping[str, Any] | None:
     return db.execute(text("""
-        select id, scan_at, foto_id from scan_runs
-        where decide = true and error is null
-          and (scan_at < :t or (scan_at = :t and id < :s))
+        select id, scan_at, foto_id from liga.v_pantallas_escaneos
+        where (scan_at < :t or (scan_at = :t and id < :s))
         order by scan_at desc, id desc limit 1
     """), {"t": scan_at, "s": scan_run_id}).mappings().one_or_none()
 

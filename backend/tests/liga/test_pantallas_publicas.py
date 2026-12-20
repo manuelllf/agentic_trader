@@ -326,11 +326,12 @@ class _Db:
     def execute(self, sql, params=None):  # noqa: ANN001, ANN201
         norm = " ".join(str(sql).split()).lower()
         self.consultas.append(norm)
-        if "from scan_runs" in norm:
+        if "from liga.v_pantallas_escaneos" in norm:
             if "scan_at < :t" in norm:
                 return _Respuesta([])
             return _Respuesta([self.vigente] if self.vigente else [])
-        if "from scan_audit" in norm or "from fundamentals_snapshot" in norm:
+        if "from liga.v_pantallas_escaneadas" in norm or (
+                "from liga.v_pantallas_fundamentales" in norm):
             return _Respuesta([])
         raise AssertionError(f"SQL inesperado: {norm}")
 
