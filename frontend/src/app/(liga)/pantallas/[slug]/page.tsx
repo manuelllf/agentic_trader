@@ -161,12 +161,6 @@ export default async function DetallePantalla({ params }: Props) {
             </>
           )}
 
-          {detalle && disponible && !snapshot && (
-            <div className="pant-caja">
-              <p className="pant-txt">{t("pantalla_sin_snapshot")}</p>
-            </div>
-          )}
-
           {snapshot && res && (
             <>
               <p className="calc-aviso-datos">

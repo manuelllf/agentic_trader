@@ -63,24 +63,6 @@ export default async function IndicePantallas() {
           <p className="calc-bajada">{t("pantallas_indice_bajada")}</p>
           <p className="calc-aviso-datos">{avisoDatos}</p>
           {!datos && <p className="calc-nota">{t("pantallas_indice_sin_conexion")}</p>}
-          {datos && (
-            <section className="banda" aria-label={t("pantallas_indice_titulo")}>
-              <div className="banda-grid">
-                <div>
-                  <b className="cifra">{datos.pantallas.filter((item) => item.disponible).length}</b>
-                  <span>{t("pantallas_banda_disponibles")}</span>
-                </div>
-                <div>
-                  <b className="cifra">{datos.pantallas.length}</b>
-                  <span>{t("pantallas_banda_total")}</span>
-                </div>
-                <div>
-                  <b className="cifra">{FAMILIAS.length}</b>
-                  <span>{t("pantallas_banda_familias")}</span>
-                </div>
-              </div>
-            </section>
-          )}
           {FAMILIAS.map((familia) => (
             <section key={familia.clave} className="calc-relacionadas" aria-labelledby={`fam-${familia.clave}`}>
               <h2 id={`fam-${familia.clave}`}>{t(familia.claveTitulo)}</h2>

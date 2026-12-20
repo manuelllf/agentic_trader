@@ -150,7 +150,7 @@ describe("metadatos canónicos y hreflang", () => {
 });
 
 describe("render de servidor", () => {
-  it("índice lista las pantallas con tarjetas, banda y JSON-LD", async () => {
+  it("índice lista las pantallas con tarjetas y JSON-LD, sin banda de cifras", async () => {
     mocks.indice = {
       ...mocks.indice!,
       pantallas: mocks.indice!.pantallas.map((p) => p.clave === pPerBajo.slug ? { ...p, tiene_snapshot: false } : p),
@@ -321,10 +321,10 @@ describe("render de servidor", () => {
     expect(indice).toContain(pantEn.pantallas_aviso_legal);
   });
 
-  it("detalle disponible sin snapshot muestra estado vacío honesto con reglas", async () => {
+  it("detalle disponible sin snapshot muestra solo las reglas, sin etiqueta de vacío", async () => {
     mocks.detalle = { pantalla: meta(pPerBajo), snapshot: null };
     const html = renderToStaticMarkup(await DetallePantalla({ params: Promise.resolve({ slug: pPerBajo.slug }) }));
-    expect(html).toContain(pantEs.pantalla_sin_snapshot);
+    expect(html).not.toContain("Todavía no hay snapshot publicado");
     expect(html).not.toContain("filas-casa");
     expect(html).not.toContain("banda-grid");
     expect(html).toContain("Regla ES acciones-per-bajo-eeuu");
@@ -335,7 +335,7 @@ describe("render de servidor", () => {
     const html = renderToStaticMarkup(await DetallePantalla({ params: Promise.resolve({ slug: pTop.slug }) }));
     expect(html).not.toContain(pantEs.pantalla_no_disponible_titulo);
     expect(html).not.toContain("Motivo ES");
-    expect(html).toContain(pantEs.pantalla_sin_snapshot);
+    expect(html).not.toContain("Todavía no hay snapshot publicado");
     expect(html).not.toContain("filas-casa");
     expect(html).not.toContain("banda-grid");
     expect(html).toContain("Regla ES mejores-sp500");
