@@ -7,7 +7,7 @@ import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { FAMILIAS, PANTALLAS, claveTexto } from "./catalogo";
 import { leerIndicePantallas } from "./datos";
 import { formatearMesAnio } from "./_ui/formato";
-import { IconoFamilia } from "./_ui/Icono";
+import { IconoPantalla } from "./_ui/Icono";
 
 export async function generateMetadata() {
   const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
@@ -92,7 +92,7 @@ export default async function IndicePantallas() {
                     <Link key={p.slug} className={`calc-tarjeta${disponible ? "" : " pant-pendiente"}`}
                       href={`/screener/${p.slug}`}>
                       <div className="pant-tarjeta-cab">
-                        <IconoFamilia familia={p.familia} />
+                        <IconoPantalla id={p.id} />
                         <h3>{t(claveTexto(p.id, "titulo"))}</h3>
                       </div>
                       <p>{t(claveTexto(p.id, "descripcion"))}</p>

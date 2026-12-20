@@ -12,6 +12,7 @@ import type {
   PantallaMeta,
 } from "./datos";
 import IndicePantallas, { generateMetadata as metaIndice } from "./page";
+import { IconoPantalla } from "./_ui/Icono";
 import DetallePantalla, { generateMetadata as metaDetalle } from "./[slug]/page";
 import { GET as getSitemapScreens } from "../../sitemap-screens.xml/route";
 
@@ -171,6 +172,12 @@ describe("render de servidor", () => {
     expect(html).not.toContain(pantEs.pantallas_como_titulo);
     expect(html).not.toContain(pantEs.pantallas_como_nota);
     expect(html).not.toMatch(/pantalla_[a-z_]+/);
+  });
+
+  it("cada pantalla tiene un icono propio y distinto", () => {
+    const iconos = PANTALLAS.map((p) => renderToStaticMarkup(<IconoPantalla id={p.id} />));
+    expect(new Set(iconos).size).toBe(PANTALLAS.length);
+    expect(iconos.every((h) => h.includes('class="tile"'))).toBe(true);
   });
 
   it("índice sin conexión avisa y no inventa cifras", async () => {

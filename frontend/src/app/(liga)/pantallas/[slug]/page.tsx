@@ -12,7 +12,7 @@ import {
   etiquetaSector, formatearDelta, formatearFecha, formatearMesAnio, formatearMetrica, formatearNumero,
   type Traductor,
 } from "../_ui/formato";
-import { IconoFamilia } from "../_ui/Icono";
+import { IconoPantalla } from "../_ui/Icono";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -37,7 +37,7 @@ function TarjetaPantalla({ p, t }: { p: PantallaCatalogo; t: Traductor }) {
   return (
     <Link className="calc-tarjeta" href={`/screener/${p.slug}`}>
       <div className="pant-tarjeta-cab">
-        <IconoFamilia familia={p.familia} />
+        <IconoPantalla id={p.id} />
         <h3>{t(claveTexto(p.id, "titulo"))}</h3>
       </div>
       <p>{t(claveTexto(p.id, "descripcion"))}</p>
