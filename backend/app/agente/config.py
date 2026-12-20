@@ -22,9 +22,13 @@ class AgenteSettings(BaseSettings):
     hora_despertar: time = time(17, 30)
     # A las 23:30 de NY caería en hora punta de DeepSeek con el horario de verano.
     hora_consolidacion: time = time(19, 30)
+    # Sesión semanal de exploración del universo, solo los viernes.
+    hora_exploracion: time = time(18, 30)
 
     # Base propia del agente: pooler de sesión (puerto 5432), nunca el de transacciones.
     database_url: str = ""
+    # Base de solo lectura de Vennett: de su última foto salen los fundamentales del universo.
+    lectura_url: str = ""
 
     # Uuids de Supabase (los de Vennett) con acceso al panel, separados por comas.
     admin_ids: str = ""
@@ -36,6 +40,8 @@ class AgenteSettings(BaseSettings):
     modelo: str = "deepseek-flash"
     # Bajo: menos vueltas sobre lo mismo; las cuentas y los datos ya los dan las herramientas.
     razonamiento: str = "low"
+    # La sesión semanal de exploración piensa más a fondo; el ciclo diario sigue en low.
+    razonamiento_exploracion: str = "high"
     # Valores nativos de DeepSeek: none, low, high, max ("medium" lo mapea a "high").
     razonamiento_revisor: str = "high"
     # Flash también para el revisor: el modelo Pro lo sirve Flash desde el 14-sep.

@@ -18,7 +18,7 @@ from app.agente import avisos, base, datos, despertares, libro, vigia
 from app.agente.config import ajustes
 from app.agente.datos import Barra, Extendido, Franja
 from app.agente.models import Ejecucion, Estado, Evento, Fundamentales, Orden, Seguimiento
-from app.agente.reloj import Tarea
+from app.agente.reloj import Tarea, en_hora_punta_deepseek
 from app.ledger.money import D
 
 logger = logging.getLogger(__name__)
@@ -141,8 +141,16 @@ def hacer_preparacion(s: Session, ej: Ejecucion, hoy: date,
                       leer: LeerFundamentales | None = None) -> None:
     """Una hora antes del despertar: precios y fundamentales de la watchlist, ya guardados, para
     que `screen` enseñe las empresas enteras sin descargar nada en mitad del ciclo."""
-    from app.agente import herramientas
+    from app.agente import herramientas, universo_foto
 
+    estado_universo: dict[str, Any] = {}
+    try:
+        estado_universo = universo_foto.refrescar_si_hay_foto_nueva(s)
+    except Exception as exc:  # noqa: BLE001 - el universo nunca tumba la preparación
+        logger.exception("No se pudo refrescar el universo")
+        estado_universo = {"estado": "error", "error": f"{type(exc).__name__}: {exc}"[:200]}
+    if estado_universo.get("estado") in ("refrescado", "error"):
+        evento(s, "sistema", "universo_foto", datos=estado_universo, ejecucion_id=ej.id)
     tickers = tickers_vigilados(s)
     if not tickers:
         evento(s, "sistema", "preparacion", datos={"empresas": 0}, ejecucion_id=ej.id)
@@ -263,6 +271,22 @@ def _lanzar_ciclo(s: Session, ej: Ejecucion, hoy: date) -> None:
                         candidata=prueba[1])
 
 
+def hacer_exploracion(s: Session, ej: Ejecucion, hoy: date,
+                      ahora: datetime | None = None) -> None:
+    """Sesión semanal de exploración del universo; un Fallo del ciclo tumba la tarea entera."""
+    _ = ahora
+    if not ajustes.ia_activa:
+        evento(s, "sistema", "ia_apagada", ejecucion_id=ej.id)
+        return
+    from app.agente import busqueda, ciclo, herramientas
+
+    ctx = herramientas.Contexto(hoy=hoy, ejecucion_id=ej.id,
+                                buscar=busqueda.buscador(s, hoy, ej.id))
+    d = ciclo.exploracion(s, hoy, ctx)
+    evento(s, "sistema", "exploracion", datos={"decision_id": d.id, "tipo": d.tipo},
+           ejecucion_id=ej.id)
+
+
 def _modelos() -> tuple[Any, Any]:
     from app.llm import get_llm
 
@@ -372,6 +396,14 @@ def correr(tarea: Tarea, fecha: date, ahora: datetime,
 def _hacer(tarea: Tarea, fecha: date, ahora: datetime, descargar: Descargar,
            extendido: DescargarExtendido | None) -> bool:
     """Reclama y hace la tarea; si falla, deshace lo hecho y la deja `fallida`."""
+    if tarea in (Tarea.DESPERTAR, Tarea.EXPLORACION, Tarea.CONSOLIDACION) \
+            and en_hora_punta_deepseek(ahora):
+        logger.info("Tarea %s de %s en hora punta de DeepSeek: se pospone",
+                    tarea.value, fecha)
+        return False
+    if tarea is Tarea.EXPLORACION and fecha.weekday() != 4:
+        logger.info("Tarea exploracion de %s no es viernes: se omite", fecha)
+        return False
     error = ""
     with base.con_actor("agente"):
         with base.sesion() as s:
@@ -385,6 +417,8 @@ def _hacer(tarea: Tarea, fecha: date, ahora: datetime, descargar: Descargar,
             try:
                 if tarea is Tarea.DESPERTAR:
                     hacer_despertar(s, ej, fecha, descargar, extendido)
+                elif tarea is Tarea.EXPLORACION:
+                    hacer_exploracion(s, ej, fecha, ahora)
                 elif tarea is Tarea.EJECUCION:
                     hacer_ejecucion(s, ej, fecha, ahora, descargar)
                 elif tarea is Tarea.PREPARACION:

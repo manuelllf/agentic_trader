@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -544,6 +544,24 @@ def test_correr_hecha_y_no_se_repite(base_real: None) -> None:
         assert _cuenta(s, "valor_diario") == 1
 
 
+def test_debe_reintentar_solo_tareas_ia_en_hora_punta() -> None:
+    madrugada = datetime(D2.year, D2.month, D2.day, 2, 30, tzinfo=UTC)
+    assert servicio.debe_reintentar(Tarea.DESPERTAR, madrugada) is True
+    assert servicio.debe_reintentar(Tarea.EJECUCION, madrugada) is False
+    assert servicio.debe_reintentar(Tarea.DESPERTAR, _ahora(D2, 17, 30)) is False
+
+
+def test_correr_en_hora_punta_deepseek_no_reclama_ni_llama(base_real: None) -> None:
+    # 03:00 en Nueva York de un miércoles es 08:00 UTC, hora punta de DeepSeek.
+    assert tareas.correr(Tarea.DESPERTAR, D2, _ahora(D2, 3, 0), _no_debe_llamarse) is False
+    with base.sesion() as s:
+        assert _cuenta(s, "ejecuciones") == 0
+    assert tareas.correr(Tarea.DESPERTAR, D2, _ahora(D2, 17, 30), _no_debe_llamarse) is True
+    with base.sesion() as s:
+        fila = s.execute(text("select tarea, estado from agente.ejecuciones")).one()
+        assert (fila.tarea, fila.estado) == ("despertar", "hecha")
+
+
 def test_recuperar_perdidas_llama_solo_lo_que_falta(
         base_real: None, monkeypatch: pytest.MonkeyPatch) -> None:
     llamadas: list = []
@@ -554,12 +572,17 @@ def test_recuperar_perdidas_llama_solo_lo_que_falta(
                              Tarea.DESPERTAR)])
     ahora = _ahora(D1, 18, 0)
     servicio.recuperar_perdidas(ahora)
-    assert llamadas == [(Tarea.CONSOLIDACION, date(2026, 11, 16))]
+    assert llamadas == [(Tarea.EXPLORACION, date(2026, 11, 13)),
+                        (Tarea.CONSOLIDACION, date(2026, 11, 16))]
 
     llamadas.clear()
     with base.sesion() as s:
-        s.add(Ejecucion(tarea=Tarea.CONSOLIDACION.value, fecha_ny=date(2026, 11, 16),
-                        estado="hecha"))
+        s.add_all([
+            Ejecucion(tarea=Tarea.CONSOLIDACION.value, fecha_ny=date(2026, 11, 16),
+                      estado="hecha"),
+            Ejecucion(tarea=Tarea.EXPLORACION.value, fecha_ny=date(2026, 11, 13),
+                      estado="hecha"),
+        ])
     servicio.recuperar_perdidas(ahora)
     assert llamadas == []
 

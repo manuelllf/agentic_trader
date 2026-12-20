@@ -6,6 +6,7 @@ ni toca límites."""
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -49,7 +50,9 @@ RECORTE_RAZONAMIENTO = 600
 RECORTE_RESUMEN = 240
 _TICKER = re.compile(r"^[A-Z0-9.\-]{1,12}$")
 _OPCIONALES = {"weeks", "limit", "levels", "years", "discount_rate", "target_margin",
-               "dividend_per_share", "freshness", "sort"}
+               "dividend_per_share", "freshness", "sort", "sector", "industry",
+               "min_market_cap_bn", "max_pe_ratio_sector", "min_operating_margin_pct",
+               "min_revenue_growth_pct", "max_debt_to_equity"}
 _CERTEZAS = ("confirmada", "conjetura")
 
 # Descargador de barras; las pruebas lo sustituyen para no usar la red.
@@ -302,6 +305,10 @@ def _card_write(s: Session, a: dict, ctx: Contexto) -> dict:
         raise ValueError("content must be a non-empty object")
     if certeza not in _CERTEZAS:
         raise ValueError("certainty must be confirmada or conjetura")
+    ruptura = contenido.get("ruptura") or contenido.get("break") or ""
+    if not isinstance(ruptura, str) or len(ruptura.strip()) < 40:
+        raise ValueError("ruptura is too short: name the strongest bear case with a figure from "
+                         "your data (at least 40 characters)")
     if ctx.solo_lectura:
         ctx.fichas_temporales[t] = dict(contenido)
         return {"ticker": t, "version": 0, "certainty": certeza, "temporary": True}
@@ -384,6 +391,8 @@ def _unwatch(s: Session, a: dict, ctx: Contexto) -> dict:
     f = _activo(s, t)
     if f is None:
         return {"ticker": t, "watching": False, "note": "was not on the watchlist"}
+    if t in libro.estado_posiciones(s, ctx.hoy):
+        raise ValueError(f"{t} is a current position and cannot be unwatched")
     f.hasta = max(ctx.hoy, f.desde)
     f.motivo = f"{f.motivo} | Fin: {str(a['reason']).strip()}"
     s.flush()
@@ -506,8 +515,16 @@ def _screen(s: Session, a: dict, ctx: Contexto) -> dict:
     if orden not in _ORDENES:
         raise ValueError(f"sort must be one of {', '.join(_ORDENES)}")
     s.flush()
-    tickers = [r[0] for r in s.execute(text(
-        "select ticker from agente.seguimiento where hasta is null order by ticker")).all()]
+    # Nombres conocidos primero: con ficha, luego con niveles, luego el resto.
+    filas_t = s.execute(text(
+        "select g.ticker, case "
+        "when f.ticker is not null then 0 "
+        "when coalesce(jsonb_array_length(case when jsonb_typeof(g.niveles) = 'array' "
+        "then g.niveles end), 0) > 0 then 1 else 2 end as tier "
+        "from agente.seguimiento g left join agente.fichas f on f.ticker = g.ticker "
+        "where g.hasta is null order by tier, g.ticker")).all()
+    tickers = [r.ticker for r in filas_t]
+    tier_de = {r.ticker: r.tier for r in filas_t}
     filas = s.execute(text(
         "select ticker, fecha, cierre from agente.precios where ticker = any(:t) and fecha >= :d "
         "order by ticker, fecha"), {"t": tickers, "d": ctx.hoy - timedelta(days=400)}).all()
@@ -528,6 +545,7 @@ def _screen(s: Session, a: dict, ctx: Contexto) -> dict:
             continue
         con_datos.append({
             "ticker": t,
+            "tier": tier_de[t],
             "last_close": _r(c[-1], 2),
             "change_1m": _variacion(c, SESIONES_MES),
             "rsi14": _r(calculos.rsi(c, 14), 2),
@@ -535,6 +553,7 @@ def _screen(s: Session, a: dict, ctx: Contexto) -> dict:
         })
     clave, descendente = _ORDENES[orden]
     con_datos.sort(key=lambda x: (clave(x) is None, clave(x) or 0), reverse=descendente)
+    con_datos.sort(key=lambda x: x["tier"])
     guardados = _guardados(s, [x["ticker"] for x in con_datos], ctx.hoy)
     fechas = sorted({f.isoformat() for f, _ in guardados.values()})
     return {"universe": len(tickers), "sort": orden, "shown": len(con_datos),
@@ -617,6 +636,139 @@ def _search_universe(s: Session, a: dict, ctx: Contexto) -> dict:  # noqa: ARG00
                 "fundamentals for those, and watch to follow one."}
 
 
+def _screen_universe(s: Session, a: dict, ctx: Contexto) -> dict:
+    """Cribado determinista del universo copiado desde la última foto de fundamentales."""
+    ordenes = ("pe_bajo", "crecimiento", "margen", "tamano")
+    orden = str(a.get("sort") or "pe_bajo")
+    if orden not in ordenes:
+        raise ValueError(f"sort must be one of {', '.join(ordenes)}")
+
+    def opcional(campo: str) -> float | None:
+        v = a.get(campo)
+        return None if v is None else valoracion.numero(v, campo)
+
+    min_cap_bn = opcional("min_market_cap_bn")
+    max_pe_sector = opcional("max_pe_ratio_sector")
+    min_margin = opcional("min_operating_margin_pct")
+    min_growth = opcional("min_revenue_growth_pct")
+    max_deuda = opcional("max_debt_to_equity")
+    limite = _entero(a.get("limit"), MAX_LOTE, 1, MAX_LOTE)
+    sector = str(a.get("sector") or "").strip()
+    industria = str(a.get("industry") or "").strip()
+    s.flush()
+    total, foto_fecha = s.execute(text(
+        "select count(*), max(fuente_fecha) from agente.universo")).one()
+    medianas = {sec: float(med) for sec, med in s.execute(text(
+        "select sector, percentile_cont(0.5) within group "
+        "(order by per_trailing::double precision) "
+        "from agente.universo where per_trailing > 0 and sector is not null "
+        "group by sector")).all()}
+    filas = s.execute(text(
+        "select u.ticker, u.sector, u.capitalizacion_usd, u.per_trailing, u.metricas "
+        "from agente.universo u "
+        "where (:sec = '' or u.sector ilike :sq) and (:ind = '' or u.industria ilike :iq) "
+        "and (cast(:cap as numeric) is null or u.capitalizacion_usd >= cast(:cap as numeric)) "
+        "and (cast(:margen as double precision) is null or ("
+        "(u.metricas->>'operatingMargins') ~ '^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$' "
+        "and cast(u.metricas->>'operatingMargins' as double precision) * 100 "
+        ">= cast(:margen as double precision))) "
+        "and (cast(:crec as double precision) is null or ("
+        "(u.metricas->>'revenueGrowth') ~ '^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$' "
+        "and cast(u.metricas->>'revenueGrowth' as double precision) * 100 "
+        ">= cast(:crec as double precision))) "
+        "and (cast(:deuda as double precision) is null or ("
+        "(u.metricas->>'debtToEquity') ~ '^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$' "
+        "and cast(u.metricas->>'debtToEquity' as double precision) "
+        "<= cast(:deuda as double precision))) "
+        "order by u.ticker"),
+        {"sec": sector, "sq": _como(sector), "ind": industria, "iq": _como(industria),
+         "cap": None if min_cap_bn is None else min_cap_bn * 1e9,
+         "margen": min_margin, "crec": min_growth, "deuda": max_deuda}).all()
+
+    def metrica(m: dict, clave: str) -> float | None:
+        v = m.get(clave)
+        if isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v):
+            return None
+        return float(v)
+
+    registros = []
+    for f in filas:
+        m = f.metricas
+        if isinstance(m, str):
+            try:
+                m = json.loads(m)
+            except ValueError:
+                m = {}
+        if not isinstance(m, dict):
+            m = {}
+        pe = None if f.per_trailing is None else float(f.per_trailing)
+        cap = None if f.capitalizacion_usd is None else float(f.capitalizacion_usd)
+        reg = {
+            "ticker": f.ticker, "sector": f.sector, "cap": cap, "pe": pe,
+            "margen": metrica(m, "operatingMargins"),
+            "crecimiento": metrica(m, "revenueGrowth"),
+            "roe": metrica(m, "returnOnEquity"),
+            "deuda": metrica(m, "debtToEquity"),
+        }
+        if max_pe_sector is not None:
+            mediana = medianas.get(reg["sector"])
+            if pe is None or pe <= 0 or mediana is None or pe > max_pe_sector * mediana:
+                continue
+        registros.append(reg)
+    claves = {
+        "pe_bajo": lambda r: (r["pe"] is None, r["pe"] if r["pe"] is not None else 0.0),
+        "crecimiento": lambda r: (r["crecimiento"] is None,
+                                  -(r["crecimiento"] if r["crecimiento"] is not None else 0.0)),
+        "margen": lambda r: (r["margen"] is None,
+                             -(r["margen"] if r["margen"] is not None else 0.0)),
+        "tamano": lambda r: (r["cap"] is None, -(r["cap"] if r["cap"] is not None else 0.0)),
+    }
+    registros.sort(key=claves[orden])
+    mostrados = registros[:limite]
+
+    def num(v: float | None, por: float = 1.0, signo: bool = False, dec: int = 1) -> str:
+        if v is None:
+            return "n/a"
+        valor = v * por
+        return f"{valor:+.{dec}f}" if signo else f"{valor:.{dec}f}"
+
+    def linea(r: dict) -> str:
+        mediana = medianas.get(r["sector"])
+        vs = None
+        if r["pe"] is not None and r["pe"] > 0 and mediana:
+            vs = (r["pe"] / mediana - 1.0) * 100
+        vs_txt = "n/a" if vs is None else f"{round(vs):+d}"
+        return " ".join([
+            r["ticker"], num(r["cap"], 1 / 1e9), num(r["pe"]), vs_txt,
+            num(r["margen"], 100, True), num(r["crecimiento"], 100, True),
+            num(r["roe"], 100, True), num(r["deuda"]),
+        ])
+
+    partes = [
+        "Deterministic screen of the whole copied universe from the latest fundamentals photo. "
+        "cap_bn is market cap in USD billions; pe is trailing P/E; pe_vs_sector_pct compares pe "
+        "with the median positive P/E of its sector; operating_margin_pct, revenue_growth_pct "
+        "and roe_pct are in percent (positive has +); debt_to_equity is in percent, as Yahoo "
+        "gives it; n/a means missing."
+    ]
+    if not total:
+        partes.append("The universe copy is empty: daily preparation refreshes it from the latest "
+                      "fundamentals photo; use search_universe only for identities.")
+    if foto_fecha is not None and (ctx.hoy - foto_fecha).days > 10:
+        partes.append(f"The photo is {(ctx.hoy - foto_fecha).days} days old: treat the figures "
+                      "as stale.")
+    return {
+        "photo_date": foto_fecha.isoformat() if foto_fecha is not None else None,
+        "universe": int(total),
+        "matched": len(registros),
+        "shown": len(mostrados),
+        "columns": "ticker cap_bn pe pe_vs_sector_pct operating_margin_pct revenue_growth_pct "
+                   "roe_pct debt_to_equity",
+        "rows": [linea(r) for r in mostrados],
+        "note": " ".join(partes),
+    }
+
+
 def _h(nombre: str, descripcion: str, parametros: dict[str, str], funcion: Callable,
        escritura: bool = False) -> Herramienta:
     return Herramienta(nombre, descripcion, parametros, escritura, funcion)
@@ -657,6 +809,24 @@ CATALOGO: dict[str, Herramienta] = {h.nombre: h for h in (
         "sector": "string, optional, e.g. Technology",
         "industry": "string, optional, e.g. Semiconductors",
         "limit": "integer, optional, default 10, max 20"}, _search_universe),
+    _h("screen_universe", "Deterministic screen of the whole copied universe from the latest "
+       "fundamentals photo, one compact line per company, filtered and sorted in code. Use it to "
+       "find candidates across the market before looking closer. Unlike search_universe (which "
+       "only identifies companies) and screen (which covers only your watchlist), it returns "
+       "figures for companies outside your list.",
+       {"sector": "string, optional, partial match, e.g. Technology",
+        "industry": "string, optional, partial match, e.g. Semiconductors",
+        "min_market_cap_bn": "number, optional, minimum market cap in USD billions",
+        "max_pe_ratio_sector": "number, optional, trailing P/E at most this multiple of its "
+                               "sector median (positive P/E only), e.g. 0.8",
+        "min_operating_margin_pct": "number, optional, minimum operating margin in percent",
+        "min_revenue_growth_pct": "number, optional, minimum revenue growth in percent",
+        "max_debt_to_equity": "number, optional, maximum debt to equity in percent as Yahoo "
+                              "gives it",
+        "sort": "string, optional, pe_bajo (lowest P/E first, default) | crecimiento (highest "
+                "revenue growth first) | margen (highest operating margin first) | tamano "
+                "(biggest market cap first)",
+        "limit": "integer, optional, default 20, max 20"}, _screen_universe),
     _h("watchlist", "List the companies you are following, with their price levels.",
        {}, _watchlist),
     _h("watch", "Follow a company with a reason and optional price levels. A ticker with no price "
@@ -672,7 +842,8 @@ CATALOGO: dict[str, Herramienta] = {h.nombre: h for h in (
        "publication date: check it against today's date and do not treat old news as current. "
        "Use specific queries (company name or ticker plus the topic, e.g. 'ASML earnings "
        "guidance'). Each search counts against a daily limit, so search when the news could "
-       "change your decision, not by routine. Results are cached for 30 days.",
+       "change your decision, not by routine. Results are cached only for a few hours; check "
+       "each result's publication date.",
        {"query": "string, search text",
         "freshness": "string, optional, day | week | month | year, default month"}, _news),
     _h("valuation", "Scenario valuation computed by code from your assumptions: final price = "

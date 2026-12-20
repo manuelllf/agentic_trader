@@ -5,9 +5,10 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -27,6 +28,32 @@ logger = logging.getLogger(__name__)
 
 DIAS_RECUPERACION = 12
 ULTIMAS_EN_SALUD = 8
+REINTENTO_PUNTA_MINUTOS = 10
+REINTENTO_PUNTA_MAXIMO = 4 * 60
+_TAREAS_EN_PUNTA = (Tarea.DESPERTAR, Tarea.EXPLORACION, Tarea.CONSOLIDACION)
+
+
+def debe_reintentar(tarea: Tarea, ahora: datetime) -> bool:
+    """Si la tarea se pospuso por hora punta de DeepSeek y toca reintentarla."""
+    return tarea in _TAREAS_EN_PUNTA and reloj.en_hora_punta_deepseek(ahora)
+
+
+def _reintentar_en_hora_punta(tarea: Tarea, fecha: date) -> None:
+    """Espera a que acabe la hora punta el mismo día de Nueva York y corre una vez."""
+    for _ in range(REINTENTO_PUNTA_MAXIMO // REINTENTO_PUNTA_MINUTOS):
+        time.sleep(REINTENTO_PUNTA_MINUTOS * 60)
+        ahora = datetime.now(TZ_NUEVA_YORK)
+        if ahora.date() != fecha:
+            return
+        if debe_reintentar(tarea, ahora):
+            continue
+        if not es_dia_de_bolsa(fecha):
+            return
+        try:
+            correr(tarea, fecha, ahora)
+        except Exception:
+            logger.exception("Fallo inesperado en el reintento de la tarea %s", tarea.value)
+        return
 
 
 def _trabajo(tarea: Tarea) -> None:
@@ -35,9 +62,13 @@ def _trabajo(tarea: Tarea) -> None:
     if not es_dia_de_bolsa(hoy):
         return
     try:
-        correr(tarea, hoy, ahora)
+        hecha = correr(tarea, hoy, ahora)
     except Exception:
         logger.exception("Fallo inesperado en la tarea %s", tarea.value)
+        return
+    if not hecha and debe_reintentar(tarea, ahora):
+        threading.Thread(target=_reintentar_en_hora_punta, args=(tarea, hoy),
+                         name=f"agente-reintento-{tarea.value}", daemon=True).start()
 
 
 def crear_planificador(ajustes: AgenteSettings = ajustes) -> BackgroundScheduler:

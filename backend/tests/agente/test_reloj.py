@@ -55,7 +55,32 @@ def test_programa_de_un_dia_normal_tiene_cinco_tareas_en_orden() -> None:
     assert all(momento.tzinfo is TZ_NUEVA_YORK for _, momento in programa)
 
 
-@pytest.mark.parametrize("dia", [date(2026, 12, 15), date(2026, 7, 15)])
+def test_programa_del_viernes_incluye_exploracion_en_su_hora() -> None:
+    programa = programa_del_dia(VIERNES)
+
+    assert [tarea for tarea, _ in programa] == [
+        Tarea.VIGIA_PREVIO,
+        Tarea.EJECUCION,
+        Tarea.PREPARACION,
+        Tarea.DESPERTAR,
+        Tarea.EXPLORACION,
+        Tarea.CONSOLIDACION,
+    ]
+    assert dict(programa)[Tarea.EXPLORACION] == ny(2026, 11, 13, 18, 30)
+
+
+def test_programa_del_lunes_no_incluye_exploracion() -> None:
+    assert Tarea.EXPLORACION not in [tarea for tarea, _ in programa_del_dia(LUNES)]
+
+
+def test_exploracion_respeta_la_hora_configurada() -> None:
+    programa = programa_del_dia(VIERNES, AgenteSettings(hora_exploracion=time(18, 15)))
+
+    assert dict(programa)[Tarea.EXPLORACION] == ny(2026, 11, 13, 18, 15)
+
+
+@pytest.mark.parametrize("dia", [date(2026, 12, 15), date(2026, 7, 15),
+                                 date(2026, 12, 18), date(2026, 7, 17)])
 def test_ninguna_tarea_cae_en_hora_punta_de_deepseek(dia: date) -> None:
     # Invierno y verano: las horas de Nueva York deben aguantar el cambio de horario.
     for _, momento in programa_del_dia(dia):
@@ -87,6 +112,7 @@ def test_pendientes_del_lunes_al_mediodia_sin_nada_hecho() -> None:
 
     assert pendientes == [
         (Tarea.DESPERTAR, VIERNES),
+        (Tarea.EXPLORACION, VIERNES),
         (Tarea.CONSOLIDACION, VIERNES),
         (Tarea.VIGIA_PREVIO, LUNES),
         (Tarea.EJECUCION, LUNES),
@@ -98,6 +124,7 @@ def test_sin_pendientes_si_todo_esta_hecho() -> None:
         clave(Tarea.VIGIA_PREVIO, LUNES),
         clave(Tarea.EJECUCION, LUNES),
         clave(Tarea.DESPERTAR, VIERNES),
+        clave(Tarea.EXPLORACION, VIERNES),
         clave(Tarea.CONSOLIDACION, VIERNES),
     }
 
@@ -119,10 +146,11 @@ def test_recupera_la_preparacion_de_hoy_pero_no_la_de_ayer() -> None:
 
 
 def test_tras_un_festivo_recupera_el_ultimo_dia_de_bolsa() -> None:
-    # Jueves festivo: lo último programado es el miércoles 25 a las 23:30.
+    # Jueves festivo: recupera el miércoles 25 y la exploración del viernes 20.
     pendientes = pendientes_al_arrancar(ny(2026, 11, 26, 12, 0), set())
 
     assert pendientes == [
+        (Tarea.EXPLORACION, date(2026, 11, 20)),
         (Tarea.VIGIA_PREVIO, date(2026, 11, 25)),
         (Tarea.DESPERTAR, date(2026, 11, 25)),
         (Tarea.CONSOLIDACION, date(2026, 11, 25)),

@@ -24,10 +24,13 @@ HOY = date(2026, 11, 17)
 SIGUIENTE = date(2026, 11, 18)
 NY = ZoneInfo("America/New_York")
 FILOSOFIA = json.dumps({"philosophy": "# Filosofía v1\nElijo poco y con calma."})
+CONTRA = "El margen operativo puede caer por debajo del 15% si sube el coste de la deuda."
+RUPTURA = "Si el margen operativo cae por debajo del 10% en dos trimestres seguidos."
 OPERAR = {"decision": {
     "tipo": "operar", "razonamiento": "porque sí",
     "operaciones": [{"ticker": "AAA", "lado": "compra", "importe": "1000", "tesis": "t",
                      "supuestos": "s", "salidas": "si baja", "ruptura": "si miente",
+                     "contraargumento": CONTRA,
                      "prevision_12m": "sube", "proximo_evento": None}]}}
 NADA = {"decision": {"tipo": "nada", "razonamiento": "sin novedades"}}
 APRUEBA = {"verdict": "approve", "reason": "coherente"}
@@ -175,18 +178,18 @@ def test_la_decision_y_sus_llamadas_comparten_ciclo(sesion_agente: Session) -> N
     _preparar(s)
     # Sin ejecución: el registro escribe en otra conexión y no vería una sin confirmar.
     ctx = herramientas.Contexto(hoy=HOY)
-    _despertar(s, ctx, Falso([FILOSOFIA, OPERAR]), Falso([APRUEBA]))
+    _despertar(s, ctx, Falso([FILOSOFIA, OPERAR]), Falso([APRUEBA, APRUEBA]))
     c = _una(s, "select ciclo from agente.decisiones").ciclo
     etapas = s.execute(text("select etapa from agente.llamadas_modelo where ciclo = :c "
                             "order by id"), {"c": c}).scalars().all()
     assert c is not None
-    assert etapas == ["nacimiento", "agente", "revisor"]
+    assert etapas == ["nacimiento", "agente", "revisor", "revisor"]
 
 
 def test_operar_aprobado_en_sombra_no_crea_ordenes(sesion_agente: Session) -> None:
     s = sesion_agente
     ctx = _preparar(s)
-    d = _despertar(s, ctx, Falso([FILOSOFIA, OPERAR]), Falso([APRUEBA]), sombra=True)
+    d = _despertar(s, ctx, Falso([FILOSOFIA, OPERAR]), Falso([APRUEBA, APRUEBA]), sombra=True)
     assert d is not None
     fila = _una(s, "select revisor_veredicto, sombra from agente.decisiones")
     assert (fila.revisor_veredicto, fila.sombra) == ("aprobada", True)
@@ -196,7 +199,7 @@ def test_operar_aprobado_en_sombra_no_crea_ordenes(sesion_agente: Session) -> No
 def test_operar_aprobado_sin_sombra_crea_la_orden_del_siguiente_dia(sesion_agente: Session) -> None:
     s = sesion_agente
     ctx = _preparar(s)
-    d = _despertar(s, ctx, Falso([FILOSOFIA, OPERAR]), Falso([APRUEBA]), sombra=False)
+    d = _despertar(s, ctx, Falso([FILOSOFIA, OPERAR]), Falso([APRUEBA, APRUEBA]), sombra=False)
     assert d is not None
     o = _una(s, "select ticker, lado, importe_objetivo, fecha_objetivo, decision_id, estado "
                 "from agente.ordenes")
@@ -256,7 +259,7 @@ def test_revisor_pide_corregir_y_la_segunda_version_se_aprueba(sesion_agente: Se
     chica = json.loads(json.dumps(OPERAR))
     chica["decision"]["operaciones"][0]["importe"] = "500"
     agente = Falso([FILOSOFIA, OPERAR, chica])
-    revisor = Falso([{"verdict": "revise", "reason": "menos tamaño"}, APRUEBA])
+    revisor = Falso([{"verdict": "revise", "reason": "menos tamaño"}, APRUEBA, APRUEBA])
     d = _despertar(s, ctx, agente, revisor, sombra=False)
     assert d is not None and d.operaciones[0].importe == Decimal("500")
     assert "menos tamaño" in agente.llamadas[2][1]
@@ -284,15 +287,41 @@ def test_presupuesto_agotado_no_llama_al_modelo(sesion_agente: Session) -> None:
     assert _eventos(s) == ["presupuesto_agotado", "aviso"]
 
 
+def test_el_gasto_sobrevive_a_un_ciclo_fallido(sesion_agente: Session) -> None:
+    from app.agente import base
+
+    s = sesion_agente
+    hoy = date(2027, 3, 1)
+
+    class FallaDespues(Falso):
+        def chat_con_herramientas(self, mensajes, herramientas=None, **kw):  # noqa: ANN001, ANN003, ANN202
+            if not self.respuestas:
+                raise TimeoutError("sin red")
+            return super().chat_con_herramientas(mensajes, herramientas, **kw)
+
+    agente = FallaDespues([FILOSOFIA], coste=0.02)
+    assert ciclo.despertar(s, hoy, llm=agente, revisor_llm=Falso([]),
+                           ctx=herramientas.Contexto(hoy=hoy)) is None
+    with Session(base.motor()) as t:
+        total = t.execute(text(
+            "select coalesce(sum(coste_usd), 0) from agente.gasto "
+            "where fecha_ny = :h and tipo = 'ia'"), {"h": hoy}).scalar_one()
+    assert total == Decimal("0.02")
+
+
 def test_el_gasto_queda_apuntado(sesion_agente: Session) -> None:
     s = sesion_agente
     ctx = _preparar(s)
-    _despertar(s, ctx, Falso([FILOSOFIA, OPERAR], coste=0.02), Falso([APRUEBA], coste=0.05))
+    _despertar(s, ctx, Falso([FILOSOFIA, OPERAR], coste=0.02),
+               Falso([APRUEBA, APRUEBA], coste=0.05))
     filas = s.execute(text(
-        "select tipo, proveedor, modelo, coste_usd from agente.gasto order by id")).all()
+        "select tipo, proveedor, modelo, coste_usd from agente.gasto "
+        "where fecha_ny = :h and ejecucion_id = :e order by id"),
+        {"h": ctx.hoy, "e": ctx.ejecucion_id}).all()
     assert [(f.tipo, f.proveedor, f.modelo, f.coste_usd) for f in filas] == [
         ("ia", "deepseek", ajustes.modelo, Decimal("0.02")),
         ("ia", "deepseek", ajustes.modelo, Decimal("0.02")),
+        ("ia", "deepseek", ajustes.modelo_revisor, Decimal("0.05")),
         ("ia", "deepseek", ajustes.modelo_revisor, Decimal("0.05"))]
 
 
@@ -342,7 +371,7 @@ def test_la_candidata_decide_con_su_filosofia_y_nunca_crea_ordenes(sesion_agente
     ctx = replace(_preparar(s), solo_lectura=True)
     cand = _candidata(s)
     agente = Falso([OPERAR])
-    d = _despertar(s, ctx, agente, Falso([APRUEBA]), sombra=False, candidata=cand)
+    d = _despertar(s, ctx, agente, Falso([APRUEBA, APRUEBA]), sombra=False, candidata=cand)
     assert d is not None
     assert "# Candidata" in agente.llamadas[0][1]
     fila = _una(s, "select playbook_version_id, sombra from agente.decisiones")
@@ -409,7 +438,10 @@ def test_tres_fallos_abren_el_interruptor_y_dejan_de_llamar(sesion_agente: Sessi
                      "proveedor_en_pausa"]
     assert _avisos(s) == ["agente_ciclo_fallido", "agente_ciclo_fallido",
                           "agente_proveedor_pausado", "agente_ciclo_fallido"]
-    assert _una(s, "select count(*) as n from agente.gasto").n == 0
+    gasto = s.execute(text(
+        "select count(*) from agente.gasto where fecha_ny = :h and ejecucion_id = :e"),
+        {"h": ctx.hoy, "e": ctx.ejecucion_id}).scalar_one()
+    assert gasto == 0
 
 
 def test_json_de_saca_el_objeto_aunque_venga_envuelto() -> None:
@@ -684,7 +716,8 @@ def test_nada_con_ficha_de_una_posicion_reescrita_pasa_por_el_revisor(
     s = sesion_agente
     ctx = _con_posicion(s)
     _escribe_de_verdad(monkeypatch)
-    floja = {**FICHA_ANTES, "ruptura": "Cualquier cosa que preocupe al mercado."}
+    floja = {**FICHA_ANTES,
+             "ruptura": "Cualquier cosa que preocupe al mercado en cualquier momento."}
     agente = Falso([FILOSOFIA, _escribir_ficha(floja), NADA])
     revisor = Falso([{"verdict": "reject", "reason": "afloja la ruptura sin hechos nuevos"}])
     assert _despertar(s, ctx, agente, revisor, sombra=False) is not None
@@ -713,11 +746,12 @@ def test_la_ficha_de_una_empresa_que_no_se_tiene_no_pasa_por_el_revisor(
     s = sesion_agente
     ctx = _con_posicion(s)
     _escribe_de_verdad(monkeypatch)
-    agente = Falso([FILOSOFIA, _escribir_ficha({"tesis": "me interesa"}, "BBB"), NADA])
+    nueva = {"tesis": "me interesa", "ruptura": RUPTURA}
+    agente = Falso([FILOSOFIA, _escribir_ficha(nueva, "BBB"), NADA])
     revisor = Falso([])
     assert _despertar(s, ctx, agente, revisor, sombra=False) is not None
     assert revisor.llamadas == []
-    assert _ficha_guardada(s, "BBB").contenido == {"tesis": "me interesa"}
+    assert _ficha_guardada(s, "BBB").contenido == nueva
 
 
 def test_el_revisor_recibe_la_ficha_de_antes_y_la_de_ahora(sesion_agente: Session,
@@ -741,6 +775,261 @@ def test_el_revisor_recibe_la_ficha_de_antes_y_la_de_ahora(sesion_agente: Sessio
 def test_la_compra_no_necesita_condicion_cumplida(sesion_agente: Session) -> None:
     s = sesion_agente
     ctx = _preparar(s)
-    assert _despertar(s, ctx, Falso([FILOSOFIA, OPERAR]), Falso([APRUEBA])) is not None
+    assert _despertar(s, ctx, Falso([FILOSOFIA, OPERAR]),
+                      Falso([APRUEBA, APRUEBA])) is not None
     fila = _una(s, "select revisor_veredicto from agente.decisiones")
     assert fila.revisor_veredicto == "aprobada"
+
+
+def test_compra_sin_contraargumento_viola_y_se_corrige(sesion_agente: Session) -> None:
+    s = sesion_agente
+    ctx = _preparar(s)
+    sin = json.loads(json.dumps(OPERAR))
+    sin["decision"]["operaciones"][0]["contraargumento"] = ""
+    agente = Falso([FILOSOFIA, sin, OPERAR])
+    d = _despertar(s, ctx, agente, Falso([APRUEBA, APRUEBA]), sombra=False)
+    assert d is not None
+    assert "AAA:compra_sin_contraargumento" in agente.llamadas[2][1]
+    fila = _una(s, "select revisor_veredicto from agente.decisiones")
+    assert fila.revisor_veredicto == "aprobada"
+    assert _una(s, "select count(*) as n from agente.ordenes").n == 1
+
+
+def test_compra_con_contraargumento_pasa_violaciones(sesion_agente: Session) -> None:
+    s = sesion_agente
+    _preparar(s)
+    d = ciclo.Decision.model_validate(OPERAR["decision"])
+    assert ciclo._violaciones(s, d, HOY) == []
+    sin = json.loads(json.dumps(OPERAR["decision"]))
+    sin["operaciones"][0]["contraargumento"] = "para"
+    v = ciclo._violaciones(s, ciclo.Decision.model_validate(sin), HOY)
+    assert {x["codigo"] for x in v} == {"AAA:compra_sin_contraargumento"}
+
+
+def test_segunda_revision_rechaza_compra_y_pide_corregir(sesion_agente: Session) -> None:
+    s = sesion_agente
+    ctx = _preparar(s)
+    agente = Falso([FILOSOFIA, OPERAR, OPERAR])
+    rechazo = {"verdict": "reject", "reason": "contraargumento decorativo"}
+    revisor = Falso([APRUEBA, rechazo, APRUEBA, rechazo])
+    d = _despertar(s, ctx, agente, revisor, sombra=False)
+    assert d is not None
+    assert "segunda revision: contraargumento decorativo" in agente.llamadas[2][1]
+    assert len(revisor.llamadas) == 4
+    assert "Datos:" in revisor.llamadas[1][1] and "Filosofía:" in revisor.llamadas[1][1]
+    assert "contraargumento" in revisor.llamadas[1][1]
+    fila = _una(s, "select revisor_veredicto, revisor_motivo from agente.decisiones")
+    assert fila.revisor_veredicto == "rechazada"
+    assert "segunda revision: contraargumento decorativo" in fila.revisor_motivo
+    assert _una(s, "select count(*) as n from agente.ordenes").n == 0
+
+
+def test_la_segunda_revision_recibe_los_datos_de_las_herramientas(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    datos = {"portfolio": {"caja": "5000", "posiciones": []},
+             "fundamentals": {"margen": "marca-solo-herramienta-7f3a"}}
+
+    def ejecutar(s, nombre, args, ctx):  # noqa: ANN001, ARG001
+        return datos.get(nombre, {"error": "desconocida"})
+    monkeypatch.setattr(herramientas, "ejecutar", ejecutar)
+    ctx = _preparar(s)
+    agente = Falso([FILOSOFIA, {"tool": "fundamentals", "args": {"ticker": "AAA"}}, OPERAR])
+    revisor = Falso([APRUEBA, APRUEBA])
+    d = _despertar(s, ctx, agente, revisor, sombra=False)
+    assert d is not None
+    assert len(revisor.llamadas) == 2
+    assert "datos_herramientas" in revisor.llamadas[1][1]
+    assert "marca-solo-herramienta-7f3a" in revisor.llamadas[1][1]
+
+
+def test_venta_sola_no_hace_segunda_revision(sesion_agente: Session) -> None:
+    s = sesion_agente
+    ctx = _con_posicion(s)
+    revisor = Falso([APRUEBA])
+    d = _despertar(s, ctx, Falso([FILOSOFIA, _venta(CITA)]), revisor, sombra=False)
+    assert d is not None
+    assert len(revisor.llamadas) == 1
+    fila = _una(s, "select revisor_veredicto from agente.decisiones "
+                   "where fecha_ny = '2026-11-17'")
+    assert fila.revisor_veredicto == "aprobada"
+
+
+# --- Exploración semanal del universo ---------------------------------------------------
+
+REVISION = {"decision": {"tipo": "revision", "razonamiento": "dejo BBB en seguimiento"}}
+
+
+def _preparar_exploracion(s: Session) -> herramientas.Contexto:
+    libro.abrir_libro(s, HOY)
+    ej = tareas.reclamar(s, Tarea.EXPLORACION, HOY)
+    assert ej is not None
+    return herramientas.Contexto(hoy=HOY, ejecucion_id=ej.id)
+
+
+def test_exploracion_con_screen_y_ficha_guarda_revision_sin_ordenes(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    ciclo.nacer(s, Falso([FILOSOFIA]))
+    _escribe_de_verdad(monkeypatch)
+    ctx = _preparar_exploracion(s)
+    agente = Falso([
+        {"tool": "screen_universe", "args": {"sector": "Technology", "limit": 5}},
+        _escribir_ficha({"tesis": "t", "ruptura": RUPTURA}, "BBB"),
+        REVISION,
+    ])
+    d = ciclo.exploracion(s, HOY, ctx, None, llm=agente)
+    assert d.tipo == "revision" and d.operaciones == [] and d.id is not None
+    fila = _una(s, "select tipo, sombra, revisor_veredicto, propuesta from agente.decisiones")
+    assert (fila.tipo, fila.sombra, fila.revisor_veredicto) == ("revision", False, None)
+    assert fila.propuesta["operaciones"] == []
+    assert [h["nombre"] for h in fila.propuesta["herramientas"]] == [
+        "screen_universe", "card_write"]
+    assert _una(s, "select count(*) as n from agente.ordenes").n == 0
+    assert _ficha_guardada(s, "BBB").contenido["tesis"] == "t"
+    primero = json.loads(agente.llamadas[0][1])
+    assert "never places" in primero[0]["content"]
+    assert "Deep-dive at most 5 candidates" in primero[0]["content"]
+    assert "## Your assigned sectors this session" in primero[1]["content"]
+
+
+def test_exploracion_sin_screen_universe_falla_y_deshace(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    ciclo.nacer(s, Falso([FILOSOFIA]))
+    _escribe_de_verdad(monkeypatch)
+    ctx = replace(_preparar_exploracion(s), ejecucion_id=None)
+    agente = Falso([_escribir_ficha({"tesis": "t", "ruptura": RUPTURA}, "BBB"), REVISION])
+    with pytest.raises(ciclo.Fallo, match="screen_universe"):
+        ciclo.exploracion(s, HOY, ctx, None, llm=agente)
+    assert _una(s, "select count(*) as n from agente.decisiones").n == 0
+    assert s.execute(text("select 1 from agente.fichas where ticker = 'BBB'")).first() is None
+    total = s.execute(text(
+        "select coalesce(sum(coste_usd), 0) from agente.gasto "
+        "where fecha_ny = :h and ejecucion_id is null"), {"h": HOY}).scalar_one()
+    assert total == Decimal("0.02")
+
+
+def test_exploracion_sin_cambio_tampoco_vale(sesion_agente: Session) -> None:
+    s = sesion_agente
+    ciclo.nacer(s, Falso([FILOSOFIA]))
+    ctx = _preparar_exploracion(s)
+    agente = Falso([{"tool": "screen_universe", "args": {"sector": "Technology"}}, REVISION])
+    with pytest.raises(ciclo.Fallo, match="debe dejar"):
+        ciclo.exploracion(s, HOY, ctx, None, llm=agente)
+    assert _una(s, "select count(*) as n from agente.decisiones").n == 0
+
+
+def test_exploracion_con_operaciones_falla(sesion_agente: Session) -> None:
+    s = sesion_agente
+    ciclo.nacer(s, Falso([FILOSOFIA]))
+    ctx = _preparar_exploracion(s)
+    agente = Falso([
+        {"tool": "screen_universe", "args": {"sector": "Technology"}},
+        _escribir_ficha({"tesis": "t", "ruptura": RUPTURA}, "BBB"),
+        OPERAR,
+    ])
+    with pytest.raises(ciclo.Fallo, match="operaciones"):
+        ciclo.exploracion(s, HOY, ctx, None, llm=agente)
+    assert _una(s, "select count(*) as n from agente.decisiones").n == 0
+    assert _una(s, "select count(*) as n from agente.ordenes").n == 0
+
+
+def test_el_razonamiento_del_mensaje_vuelve_en_la_siguiente_vuelta(
+        sesion_agente: Session) -> None:
+    s = sesion_agente
+    hoy = date(2027, 1, 8)
+
+    class ConRazonamientoRegistro(ConRazonamiento):
+        def __init__(self, respuestas: list) -> None:
+            super().__init__(respuestas)
+            self.primer_mensaje: dict | None = None
+
+        def chat_con_herramientas(self, mensajes, herramientas=None, **kw):  # noqa: ANN001, ANN003, ANN202
+            r = super().chat_con_herramientas(mensajes, herramientas, **kw)
+            if self.primer_mensaje is None:
+                self.primer_mensaje = r["mensaje"]
+            return r
+
+    llm = ConRazonamientoRegistro(['{"tool": "portfolio", "args": {}}',
+                                   '{"decision": {"tipo": "nada", "razonamiento": "espero"}}'])
+    g = ciclo.Presupuesto(s, hoy, None, Decimal("0"))
+    ciclo._bucle(s, g, llm, herramientas.Contexto(hoy=hoy), "base", [])
+    assert llm.primer_mensaje is not None
+    segundo = json.loads(llm.llamadas[1][1])
+    assert llm.primer_mensaje in segundo
+    assert llm.primer_mensaje["reasoning_content"] == "pienso en voz alta"
+
+
+def test_la_correccion_de_json_devuelve_el_razonamiento(sesion_agente: Session) -> None:
+    s = sesion_agente
+    llm = ConRazonamiento(["esto no es json", NADA])
+    g = ciclo.Presupuesto(s, HOY, None, Decimal("0"))
+    d = ciclo._bucle(s, g, llm, herramientas.Contexto(hoy=HOY), "base", [])
+    assert d.tipo == "nada"
+    segundo = json.loads(llm.llamadas[1][1])
+    asistente = next(m for m in segundo if m.get("role") == "assistant")
+    assert asistente["content"] == "esto no es json"
+    assert asistente["reasoning_content"] == "pienso en voz alta"
+
+
+def test_cobertura_cuenta_screen_universe_y_exploraciones(sesion_agente: Session) -> None:
+    from app.agente import memoria
+    from app.agente.models import LlamadaModelo
+
+    s = sesion_agente
+    libro.abrir_libro(s, HOY)
+    s.add_all([
+        LlamadaModelo(etapa="agente", paso=1, modelo="m", enviado=[], respuesta="ok",
+                      herramientas_pedidas=[{"function": {"name": "screen_universe"}}],
+                      coste_usd=Decimal("0.01")),
+        Ejecucion(tarea="exploracion", fecha_ny=HOY, estado="hecha"),
+    ])
+    s.flush()
+    cobertura = memoria.rendimiento_resumen(s, HOY)["coverage"]
+    assert cobertura["days_since_universe_search"] is not None
+    assert cobertura["exploraciones_30d"] == 1
+
+
+def test_el_ciclo_recibe_tramos_de_seguimiento_y_no_la_lista_entera(
+        sesion_agente: Session) -> None:
+    s = sesion_agente
+    ctx = _preparar(s)
+    ciclo.nacer(s, Falso([FILOSOFIA]))
+    s.add(Seguimiento(ticker="BBB", motivo="motivo-semilla-xyz"))
+    s.flush()
+    agente = Falso([NADA])
+    _despertar(s, ctx, agente, Falso([]))
+    usuario = json.loads(agente.llamadas[0][1])[1]["content"]
+    assert "follow_up_tiers" in usuario
+    assert "motivo-semilla-xyz" not in usuario
+    linea = next(x for x in usuario.splitlines() if x.startswith('{"follow_up_tiers"'))
+    tiers = json.loads(linea)["follow_up_tiers"]
+    assert set(tiers) == {"posiciones", "con_ficha", "con_niveles", "resto", "total"}
+    assert tiers["resto"] == 1 and tiers["total"] == 1
+
+
+def test_rendimiento_resumen_incluye_dias_vigente_y_fichas_seguimiento(
+        sesion_agente: Session) -> None:
+    from app.agente import memoria
+    from app.agente.models import Ficha, Precio
+
+    s = sesion_agente
+    libro.abrir_libro(s, HOY)
+    s.add(PlaybookVersion(version=1, contenido="f", motivo="m", estado="vigente",
+                          adoptada_en=datetime(2026, 11, 10, 12, tzinfo=NY)))
+    s.add(Ficha(ticker="AAA", contenido={"tesis": "t"},
+                creado=datetime(2026, 11, 10, 12, tzinfo=NY),
+                actualizado_en=datetime(2026, 11, 14, 12, tzinfo=NY)))
+    s.add_all([
+        Precio(ticker="AAA", fecha=date(2026, 11, 10), cierre=Decimal("100")),
+        Precio(ticker="AAA", fecha=HOY, cierre=Decimal("110")),
+    ])
+    s.flush()
+    res = memoria.rendimiento_resumen(s, HOY)
+    assert res["philosophy"]["dias_vigente"] == 7
+    assert res["fichas_seguimiento"] == [{
+        "ticker": "AAA",
+        "dias_desde_actualizacion": 3,
+        "retorno_desde_escritura_pct": 10.0,
+    }]

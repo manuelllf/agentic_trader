@@ -57,6 +57,7 @@ class Operacion(BaseModel):
     supuestos: str = ""
     salidas: str = ""
     ruptura: str = ""
+    contraargumento: str = ""
     prevision_12m: str = ""
     proximo_evento: date | None = None
     condicion_cumplida: str = ""  # solo ventas: frase de la ficha previa que ya se cumple
@@ -153,6 +154,8 @@ class Presupuesto:
         # Hasta dónde se ha registrado de la lista de mensajes que se está usando ahora.
         self._lista: list[dict] | None = None
         self._visto = 0
+        # Llamadas correctas del ciclo, para poder apuntarlas si el ciclo falla y se deshace.
+        self.gastos: list[tuple[str, Decimal]] = []
 
     def llamar(self, llm: Any, modelo: str, system: str, user: str,  # noqa: ANN401
                etapa: str = "revisor") -> str:
@@ -229,12 +232,26 @@ class Presupuesto:
         self.corte.exito()
         coste = estimado if coste is None else coste
         self._anotar(etapa, modelo, enviado, extraer(resultado), coste, inicio, None)
+        self.gastos.append((modelo, coste))
         self.s.add(Gasto(fecha_ny=self.hoy, tipo="ia", proveedor=PROVEEDOR, modelo=modelo,
                          coste_usd=coste, ejecucion_id=self.ejecucion_id))
         self.s.flush()
         self.gastado += coste
         self.gastado_ciclo += coste
         return resultado
+
+
+def _persistir_gastos(g: Presupuesto, hoy: date, ejecucion_id: int | None) -> None:
+    """Apunta en su propia conexión el gasto del ciclo: sobrevive si el ciclo deshace lo suyo."""
+    if not g.gastos:
+        return
+    try:
+        with base.sesion() as t:
+            for modelo, coste in g.gastos:
+                t.add(Gasto(fecha_ny=hoy, tipo="ia", proveedor=PROVEEDOR, modelo=modelo,
+                            coste_usd=coste, ejecucion_id=ejecucion_id))
+    except Exception:
+        logger.exception("No se pudieron apuntar los gastos del ciclo")
 
 
 class Medido:
@@ -307,10 +324,38 @@ def _alertas_de_hoy(s: Session, hoy: date) -> list[dict]:
     return [{"tipo": f.tipo, "ticker": f.ticker, "datos": f.datos} for f in filas]
 
 
-def _seguimiento(s: Session) -> list[dict]:
+def _seguimiento_niveles(s: Session, hoy: date) -> dict:
+    """Resumen por tramos de la lista de seguimiento para aligerar el contexto diario."""
+    s.flush()
+    posiciones = sorted(libro.estado_posiciones(s, hoy))
+    fichas = set(s.execute(text("select ticker from agente.fichas")).scalars())
     filas = s.execute(select(Seguimiento).where(Seguimiento.hasta.is_(None))
                       .order_by(Seguimiento.ticker)).scalars()
-    return [{"ticker": f.ticker, "motivo": f.motivo, "niveles": f.niveles} for f in filas]
+    con_ficha, con_niveles, resto, total = [], [], 0, 0
+    for f in filas:
+        total += 1
+        if f.ticker in fichas:
+            con_ficha.append(f.ticker)
+        elif f.niveles:
+            con_niveles.append(f.ticker)
+        else:
+            resto += 1
+    return {"posiciones": posiciones, "con_ficha": con_ficha, "con_niveles": con_niveles,
+            "resto": resto, "total": total}
+
+
+def _sectores_asignados(s: Session, hoy: date) -> list[str]:
+    """Dos sectores distintos por semana, rotando por el número de semana ISO."""
+    s.flush()
+    sectores = list(s.execute(text(
+        "select distinct sector from agente.universo where sector is not null "
+        "order by sector")).scalars())
+    if not sectores:
+        return []
+    iso = hoy.isocalendar()
+    n = len(sectores)
+    i = ((iso.year * 52 + iso.week) * 2) % n
+    return [sectores[i], sectores[(i + 1) % n]]
 
 
 def _json_de(texto: str) -> object:
@@ -362,7 +407,8 @@ def _decision_de(texto: str) -> Decision:
 
 
 def _bucle(s: Session, g: Presupuesto, llm: Any, ctx: herramientas.Contexto,  # noqa: ANN401
-           base: str, rastro: list[dict], nota: str | None = None) -> Decision:
+           base: str, rastro: list[dict], nota: str | None = None, *,
+           system: str = prompts.SYSTEM_AGENTE) -> Decision:
     """Hasta `max_pasos` turnos con llamadas NATIVAS a herramientas: el modelo pide herramientas
     por la API y el resultado vuelve como mensaje de herramienta. Su respuesta de texto solo se
     acepta como decisión final. Respuesta vacía: se repite la misma llamada (hasta dos veces).
@@ -370,7 +416,7 @@ def _bucle(s: Session, g: Presupuesto, llm: Any, ctx: herramientas.Contexto,  # 
     hay herramientas."""
     herr = herramientas.esquemas_nativos()
     mensajes: list[dict] = [
-        {"role": "system", "content": prompts.SYSTEM_AGENTE},
+        {"role": "system", "content": system},
         {"role": "user", "content": _usuario(base, rastro, nota)},
     ]
     avisos, vacias = 0, 0
@@ -416,7 +462,14 @@ def _bucle(s: Session, g: Presupuesto, llm: Any, ctx: herramientas.Contexto,  # 
                 raise Fallo(f"respuesta inválida dos veces: {exc}; empieza así: {texto[:200]!r}"
                             ) from exc
             avisos = 1
-            mensajes.append({"role": "assistant", "content": texto})
+            # DeepSeek exige devolver el reasoning_content de todos los turnos si hay herramientas.
+            correccion: dict[str, Any] = {"role": "assistant", "content": texto}
+            mensaje = r.get("mensaje")
+            razonamiento = (mensaje.get("reasoning_content")
+                            if isinstance(mensaje, dict) else None)
+            if razonamiento:
+                correccion["reasoning_content"] = razonamiento
+            mensajes.append(correccion)
             mensajes.append({"role": "user", "content": (
                 f"Your last reply was invalid ({exc}). Reply with exactly one JSON object: "
                 '{"decision": {...}}. Use the tools if you still need data.')})
@@ -545,6 +598,11 @@ def _violaciones(s: Session, d: Decision, hoy: date,
                   + limites.comprobar_compra(limites.PropuestaCompra(
                       ticker, importe, precio, op.salidas, op.ruptura, op.proximo_evento),
                       cartera, hoy, parada))
+            if len(op.contraargumento.strip()) < 20:
+                vs.append(limites.Violacion(
+                    f"{ticker}:compra_sin_contraargumento",
+                    f"En contraargumento escribe el caso más fuerte contra la compra de {ticker} "
+                    "con una cifra de los datos; no basta una preocupación genérica."))
             if not vs:
                 cartera = _simular_compra(cartera, ticker, importe, precio)
         else:
@@ -598,14 +656,17 @@ def despertar(s: Session, hoy: date, *, llm: Any, revisor_llm: Any,  # noqa: ANN
             return _ciclo(s, hoy, g, llm, revisor_llm, ctx, sombra or candidata is not None,
                           candidata)
     except SinPresupuesto:
+        _persistir_gastos(g, hoy, ctx.ejecucion_id)
         datos = {"gastado_usd": str(g.gastado)}
         _evento(s, "presupuesto_agotado", ctx.ejecucion_id, datos)
         avisos.avisar(s, "agente_presupuesto_agotado", datos, ctx.ejecucion_id)
     except EnPausa as exc:
+        _persistir_gastos(g, hoy, ctx.ejecucion_id)
         # Ya se avisó al abrirse el interruptor: aquí solo queda constancia.
         _evento(s, "proveedor_en_pausa", ctx.ejecucion_id,
                 {"segundos_restantes": round(exc.segundos_restantes)})
     except Fallo as exc:
+        _persistir_gastos(g, hoy, ctx.ejecucion_id)
         if g.pausado_datos is not None:
             _evento(s, "proveedor_pausado", ctx.ejecucion_id, g.pausado_datos)
             avisos.avisar(s, "agente_proveedor_pausado", g.pausado_datos, ctx.ejecucion_id)
@@ -613,6 +674,75 @@ def despertar(s: Session, hoy: date, *, llm: Any, revisor_llm: Any,  # noqa: ANN
         _evento(s, "ciclo_fallido", ctx.ejecucion_id, datos)
         avisos.avisar(s, "agente_ciclo_fallido", {"motivo": str(exc)[:200]}, ctx.ejecucion_id)
     return None
+
+
+def _guardar_decision(s: Session, d: Decision, *, hoy: date, ejecucion_id: int | None,
+                      playbook: PlaybookVersion | None, propuesta: dict,
+                      revisor_veredicto: str | None, revisor_motivo: str | None,
+                      sombra: bool, ciclo_id: uuid.UUID | None) -> DecisionFila:
+    """Guarda la decisión en el diario y devuelve la fila; no llama al revisor ni crea órdenes."""
+    fila = DecisionFila(
+        ejecucion_id=ejecucion_id, fecha_ny=hoy, tipo=d.tipo, sombra=sombra,
+        playbook_version_id=None if playbook is None else playbook.id, propuesta=propuesta,
+        razonamiento=d.razonamiento, previsiones=d.previsiones,
+        revisor_veredicto=revisor_veredicto, revisor_motivo=revisor_motivo,
+        modelo=ajustes.modelo, ciclo=ciclo_id)
+    s.add(fila)
+    s.flush()
+    d.id = fila.id
+    return fila
+
+
+def exploracion(s: Session, hoy: date, ctx: herramientas.Contexto,
+                corte: Interruptor | None = None, gastado_mes: Decimal | None = None,
+                *, llm: Any | None = None) -> Decision:
+    """Sesión semanal de exploración: sin operaciones ni revisor, exige screen_universe y al
+    menos un cambio (ficha, watch, unwatch o despertar). Un Fallo tumba la tarea entera."""
+    if gastado_mes is None:
+        gastado_mes = _gastado_del_mes(s, hoy)
+    g = Presupuesto(s, hoy, ctx.ejecucion_id, D(str(gastado_mes)), corte)
+    if llm is None:
+        from app.llm import get_llm
+
+        llm = get_llm(model=ajustes.modelo,
+                      reasoning_effort=ajustes.razonamiento_exploracion,
+                      stage="agente_exploracion", timeout=ajustes.timeout_llm_s)
+    try:
+        with s.begin_nested():
+            filosofia = filosofia_vigente(s)
+            if filosofia is None:
+                filosofia = nacer(s, Medido(g, llm, ajustes.modelo, "nacimiento"))
+            playbook = _playbook_vigente(s)
+            posee = set(libro.estado_posiciones(s, hoy))
+            sectores = _sectores_asignados(s, hoy)
+            sesiones_previas = int(s.execute(text(
+                "select count(*) from agente.ejecuciones "
+                "where tarea = 'exploracion' and estado = 'hecha'")).scalar_one())
+            base = prompts.usuario_exploracion(
+                s, hoy, filosofia, memoria.lecciones_aprobadas(s), sectores, sesiones_previas,
+                memoria.rendimiento_resumen(s, hoy), memoria.indice_fichas(s, posee))
+            rastro: list[dict] = []
+            d = _bucle(s, g, llm, ctx, base, rastro, system=prompts.SYSTEM_EXPLORACION)
+            if d.tipo not in ("revision", "nada") or d.operaciones:
+                raise Fallo("la exploración solo admite decisiones sin operaciones")
+            usadas = {r["tool"] for r in rastro}
+            if "screen_universe" not in usadas:
+                raise Fallo("la exploración debe usar screen_universe")
+            if not usadas & {"card_write", "watch", "unwatch", "schedule_wakeup"}:
+                raise Fallo("la exploración debe dejar al menos una ficha, watch, unwatch o "
+                            "despertar")
+            propuesta = d.model_dump(mode="json")
+            propuesta["operaciones"] = []
+            propuesta["violaciones"] = []
+            propuesta["herramientas"] = [{"nombre": r["tool"], "args": r["args"]}
+                                         for r in rastro]
+            _guardar_decision(s, d, hoy=hoy, ejecucion_id=ctx.ejecucion_id, playbook=playbook,
+                              propuesta=propuesta, revisor_veredicto=None, revisor_motivo=None,
+                              sombra=False, ciclo_id=g.ciclo)
+    except Fallo:
+        _persistir_gastos(g, hoy, ctx.ejecucion_id)
+        raise
+    return d
 
 
 def _ciclo(s: Session, hoy: date, g: Presupuesto, llm: Any, revisor_llm: Any,  # noqa: ANN401
@@ -628,7 +758,7 @@ def _ciclo(s: Session, hoy: date, g: Presupuesto, llm: Any, revisor_llm: Any,  #
     cartera = herramientas.ejecutar(s, "portfolio", {}, ctx)
     posee = set(libro.estado_posiciones(s, hoy))
     base = prompts.usuario_ciclo(
-        hoy, filosofia, cartera, _alertas_de_hoy(s, hoy), _seguimiento(s), "",
+        hoy, filosofia, cartera, _alertas_de_hoy(s, hoy), _seguimiento_niveles(s, hoy), "",
         memoria.lecciones_aprobadas(s), memoria.decisiones_recientes(s, hoy=hoy),
         despertares.razones_de(s, ctx.ejecucion_id),
         despertares.pendientes(s), despertares.topes(s, hoy),
@@ -640,8 +770,9 @@ def _ciclo(s: Session, hoy: date, g: Presupuesto, llm: Any, revisor_llm: Any,  #
     d = _bucle(s, g, llm, ctx, base, rastro)
     viol = _violaciones(s, d, hoy, previas, ctx)
     reescritas = _reescritas_de_posiciones(s, previas, posee)
-    veredicto, motivo = _juzgar(g, d, viol, filosofia, rastro, revisor_llm,
-                                _fichas_del_ciclo(s, previas, d), bool(reescritas))
+    veredicto, motivo = _juzgar_con_compras(
+        s, ctx, g, d, viol, filosofia, rastro, revisor_llm,
+        _fichas_del_ciclo(s, previas, d), bool(reescritas))
 
     if veredicto == "corregir":
         previa = json.dumps(d.model_dump(mode="json"), ensure_ascii=False)
@@ -651,8 +782,9 @@ def _ciclo(s: Session, hoy: date, g: Presupuesto, llm: Any, revisor_llm: Any,  #
             d = _bucle(s, g, llm, ctx, base, rastro, nota)
             viol = _violaciones(s, d, hoy, previas, ctx)
             reescritas = _reescritas_de_posiciones(s, previas, posee)
-            veredicto, motivo = _juzgar(g, d, viol, filosofia, rastro, revisor_llm,
-                                        _fichas_del_ciclo(s, previas, d), bool(reescritas))
+            veredicto, motivo = _juzgar_con_compras(
+                s, ctx, g, d, viol, filosofia, rastro, revisor_llm,
+                _fichas_del_ciclo(s, previas, d), bool(reescritas))
         except Fallo as exc:
             veredicto, motivo = "rechazada", f"corrección fallida: {exc}"
         if veredicto == "corregir":
@@ -665,14 +797,9 @@ def _ciclo(s: Session, hoy: date, g: Presupuesto, llm: Any, revisor_llm: Any,  #
     propuesta = d.model_dump(mode="json")
     propuesta["violaciones"] = viol
     propuesta["herramientas"] = [{"nombre": r["tool"], "args": r["args"]} for r in rastro]
-    fila = DecisionFila(
-        ejecucion_id=ctx.ejecucion_id, fecha_ny=hoy, tipo=d.tipo, sombra=sombra,
-        playbook_version_id=None if playbook is None else playbook.id, propuesta=propuesta,
-        razonamiento=d.razonamiento, previsiones=d.previsiones, revisor_veredicto=veredicto,
-        revisor_motivo=motivo, modelo=ajustes.modelo, ciclo=g.ciclo)
-    s.add(fila)
-    s.flush()
-    d.id = fila.id
+    fila = _guardar_decision(s, d, hoy=hoy, ejecucion_id=ctx.ejecucion_id, playbook=playbook,
+                             propuesta=propuesta, revisor_veredicto=veredicto,
+                             revisor_motivo=motivo, sombra=sombra, ciclo_id=g.ciclo)
     _evento(s, "decision", ctx.ejecucion_id, {"decision_id": fila.id, "veredicto": veredicto})
     if not sombra and candidata is None and veredicto == "aprobada" and d.tipo == "operar":
         _crear_ordenes(s, d, fila.id, hoy)
@@ -694,3 +821,42 @@ def _juzgar(g: Presupuesto, d: Decision, viol: list[dict], filosofia: str,
     medido = Medido(g, revisor_llm, ajustes.modelo_revisor)
     return revisor.revisar({**d.model_dump(mode="json"), "violaciones": viol}, filosofia, datos,
                            medido, fichas)
+
+
+def _juzgar_compras(s: Session, ctx: herramientas.Contexto, g: Presupuesto,
+                    revisor_llm: Any, d: Decision,  # noqa: ANN401
+                    filosofia: str, rastro: list[dict]) -> tuple[str, str]:
+    """Segunda revisión independiente de las compras, con su ficha actual y los datos leídos."""
+    compras = [op for op in d.operaciones if op.lado == "compra"]
+    s.flush()
+    fichas: dict[str, Any] = {}
+    for ticker in sorted({op.ticker.upper() for op in compras}):
+        if ctx.solo_lectura and ticker in ctx.fichas_temporales:
+            fichas[ticker] = ctx.fichas_temporales[ticker]
+        else:
+            f = s.get(Ficha, ticker)
+            fichas[ticker] = None if f is None else f.contenido
+    datos_herramientas = [{"tool": r["tool"], "args": r["args"], "resultado": r["resultado"]}
+                          for r in rastro]
+    datos = json.dumps(
+        {"compras": [op.model_dump(mode="json") for op in compras], "fichas": fichas,
+         "datos_herramientas": datos_herramientas},
+        ensure_ascii=False, default=str, separators=(",", ":"))
+    medido = Medido(g, revisor_llm, ajustes.modelo_revisor, "revisor")
+    usuario = f"Datos: {datos}\n\nFilosofía: {filosofia}"
+    return revisor.juzgar(prompts.SYSTEM_REVISOR, usuario, medido, admite_corregir=True)
+
+
+def _juzgar_con_compras(s: Session, ctx: herramientas.Contexto, g: Presupuesto,
+                        d: Decision, viol: list[dict], filosofia: str,
+                        rastro: list[dict], revisor_llm: Any,  # noqa: ANN401
+                        fichas: dict[str, dict],
+                        reescribe_posicion: bool) -> tuple[str, str]:
+    veredicto, motivo = _juzgar(g, d, viol, filosofia, rastro, revisor_llm, fichas,
+                                reescribe_posicion)
+    if (veredicto == "aprobada" and d.tipo == "operar"
+            and any(op.lado == "compra" for op in d.operaciones)):
+        v2, m2 = _juzgar_compras(s, ctx, g, revisor_llm, d, filosofia, rastro)
+        if v2 != "aprobada":
+            return "corregir", f"segunda revision: {m2}"
+    return veredicto, motivo

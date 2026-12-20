@@ -19,6 +19,7 @@ class Tarea(StrEnum):
     PREPARACION = "preparacion"
     DESPERTAR = "despertar"
     CONSOLIDACION = "consolidacion"
+    EXPLORACION = "exploracion"
 
 
 _CAMPO_HORA: dict[Tarea, str] = {
@@ -27,6 +28,7 @@ _CAMPO_HORA: dict[Tarea, str] = {
     Tarea.PREPARACION: "hora_preparacion",
     Tarea.DESPERTAR: "hora_despertar",
     Tarea.CONSOLIDACION: "hora_consolidacion",
+    Tarea.EXPLORACION: "hora_exploracion",
 }
 
 
@@ -43,6 +45,7 @@ def programa_del_dia(
     programa = [
         (tarea, datetime.combine(d, hora_de(tarea, ajustes), tzinfo=TZ_NUEVA_YORK))
         for tarea in Tarea
+        if tarea is not Tarea.EXPLORACION or d.weekday() == 4  # exploración solo los viernes
     ]
     return sorted(programa, key=lambda par: par[1])
 

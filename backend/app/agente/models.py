@@ -370,6 +370,8 @@ class Universo(Base):
     sector: Mapped[str | None] = mapped_column(Text)
     industria: Mapped[str | None] = mapped_column(Text)
     capitalizacion_usd: Mapped[Decimal | None] = mapped_column(Numeric(asdecimal=True))
+    per_trailing: Mapped[Decimal | None] = mapped_column(Numeric(asdecimal=True))
+    metricas: Mapped[Any] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     fuente_fecha: Mapped[date] = mapped_column(Date)
     creado: Mapped[datetime] = _creado()
     creado_por: Mapped[str] = _creado_por()

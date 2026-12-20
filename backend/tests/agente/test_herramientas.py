@@ -12,6 +12,7 @@ from app.agente import datos, herramientas, libro, vigia
 from app.agente.herramientas import Contexto, ejecutar
 
 HOY = date(2026, 6, 30)
+RUPTURA = "Si el margen operativo cae por debajo del 10% en dos trimestres seguidos."
 
 
 def _barras(n: int, ultimo: str = "120") -> list[datos.Barra]:
@@ -134,18 +135,33 @@ def test_price_y_fundamentals_por_lotes(sesion_agente):
 
 def test_card_write_dos_veces_sube_version_y_deja_evento(sesion_agente):
     ctx = Contexto(hoy=HOY)
+    uno = {"tesis": "uno", "ruptura": RUPTURA}
+    dos = {"tesis": "dos", "ruptura": RUPTURA}
     r1 = ejecutar(sesion_agente, "card_write",
-                  {"ticker": "DDD", "content": {"tesis": "uno"}, "certainty": "conjetura"}, ctx)
+                  {"ticker": "DDD", "content": uno, "certainty": "conjetura"}, ctx)
     r2 = ejecutar(sesion_agente, "card_write",
-                  {"ticker": "DDD", "content": {"tesis": "dos"}, "certainty": "confirmada"}, ctx)
+                  {"ticker": "DDD", "content": dos, "certainty": "confirmada"}, ctx)
     assert (r1["version"], r2["version"]) == (1, 2)
     lectura = ejecutar(sesion_agente, "card_read", {"ticker": "DDD"}, ctx)
-    assert lectura["content"] == {"tesis": "dos"} and lectura["version"] == 2
+    assert lectura["content"] == dos and lectura["version"] == 2
     ev = sesion_agente.execute(text(
         "select origen, datos from agente.eventos where tipo = 'ficha_reescrita' "
         "and ticker = 'DDD'")).all()
     assert len(ev) == 1 and ev[0].origen == "memoria"
-    assert ev[0].datos["version"] == 1 and ev[0].datos["contenido"] == {"tesis": "uno"}
+    assert ev[0].datos["version"] == 1 and ev[0].datos["contenido"] == uno
+
+
+def test_card_write_rechaza_ruptura_corta_y_no_escribe_ficha(sesion_agente):
+    ctx = Contexto(hoy=HOY)
+    r = ejecutar(sesion_agente, "card_write",
+                 {"ticker": "GGG", "content": {"tesis": "t", "ruptura": "cae mucho"},
+                  "certainty": "conjetura"}, ctx)
+    assert r["error"].startswith("ValueError")
+    assert "at least 40 characters" in r["error"]
+    assert ejecutar(sesion_agente, "card_read", {"ticker": "GGG"}, ctx)["exists"] is False
+    n = sesion_agente.execute(text(
+        "select count(*) from agente.fichas where ticker = 'GGG'")).scalar_one()
+    assert n == 0
 
 
 def _con_precios(monkeypatch, tickers_con_datos):
@@ -180,6 +196,34 @@ def test_watch_con_niveles_legibles_por_el_vigia(sesion_agente, monkeypatch):
     ejecutar(sesion_agente, "unwatch", {"ticker": "EEE", "reason": "ya no"}, ctx)
     lista = ejecutar(sesion_agente, "watchlist", {}, ctx)["watching"]
     assert all(x["ticker"] != "EEE" for x in lista)
+
+
+def test_unwatch_rechaza_una_posicion_abierta(sesion_agente, monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from app.agente.models import Decision, Ejecutada
+
+    s = sesion_agente
+    libro.abrir_libro(s, HOY)
+    d = Decision(fecha_ny=HOY, tipo="operar", propuesta={}, razonamiento="r", modelo="m")
+    s.add(d)
+    s.flush()
+    o = libro.crear_orden(s, d.id, "AAA", "compra", HOY, acciones=Decimal("10"))
+    s.add(Ejecutada(orden_id=o.id,
+                    ejecutada_en=datetime(2026, 6, 30, 9, 35, tzinfo=ZoneInfo("America/New_York")),
+                    acciones=Decimal("10"), precio=Decimal("100"), comision=Decimal("1")))
+    o.estado = "ejecutada"
+    s.flush()
+    _con_precios(monkeypatch, {"AAA"})
+    ctx = Contexto(hoy=HOY)
+    assert ejecutar(s, "watch", {"ticker": "AAA", "reason": "m"}, ctx)["watching"] is True
+    r = ejecutar(s, "unwatch", {"ticker": "AAA", "reason": "ya no"}, ctx)
+    assert r["error"].startswith("ValueError")
+    assert "current position" in r["error"]
+    hasta = s.execute(text(
+        "select hasta from agente.seguimiento where ticker = 'AAA'")).scalar_one()
+    assert hasta is None
 
 
 def test_news_sin_buscador_y_con_buscador_sin_duplicar(sesion_agente):
@@ -223,7 +267,8 @@ def test_ejecutar_nunca_lanza(sesion_agente, monkeypatch):
 def test_salida_se_recorta_a_4000(sesion_agente):
     ctx = Contexto(hoy=HOY)
     ejecutar(sesion_agente, "card_write",
-             {"ticker": "FFF", "content": {"tesis": "x" * 6000}, "certainty": "conjetura"}, ctx)
+             {"ticker": "FFF", "content": {"tesis": "x" * 6000, "ruptura": RUPTURA},
+              "certainty": "conjetura"}, ctx)
     r = ejecutar(sesion_agente, "card_read", {"ticker": "FFF"}, ctx)
     assert r["truncated"] is True and len(r["data"]) == 4000
     assert len(json.dumps(r)) < 4100
@@ -248,6 +293,24 @@ def test_screen_mira_solo_la_lista_de_seguimiento(sesion_agente):
     assert all("n/a" not in " ".join(x.split()[:5]) for x in r["rows"])
     assert r["fundamentals_date"] is None
     assert "error" in ejecutar(sesion_agente, "screen", {"sort": "precio"}, ctx)
+
+
+def test_screen_ordena_por_tramos_conocidos_primero(sesion_agente):
+    from app.agente.models import Ficha, Seguimiento
+
+    sesion_agente.add_all([
+        Seguimiento(ticker="AAA", motivo="m"),
+        Seguimiento(ticker="BBB", motivo="m"),
+        Seguimiento(ticker="MMM", motivo="m", niveles=[
+            {"precio": "105", "direccion": "arriba", "motivo": "ruptura"}]),
+        Seguimiento(ticker="ZZZ", motivo="m"),
+        Ficha(ticker="ZZZ", contenido={"tesis": "t"}),
+    ])
+    sesion_agente.flush()
+    for t in ("AAA", "BBB", "MMM", "ZZZ"):
+        _sembrar(sesion_agente, t, _barras(260))
+    r = ejecutar(sesion_agente, "screen", {}, Contexto(hoy=HOY))
+    assert [x.split()[0] for x in r["rows"]] == ["ZZZ", "MMM", "AAA", "BBB"]
 
 
 def _universo(s) -> None:
@@ -350,3 +413,116 @@ def test_screen_devuelve_las_102_con_sus_fundamentales_en_una_sola_respuesta(ses
     campos = r["rows"][0].split()
     assert len(campos) == len(r["columns"].split())
     assert campos[5:] == ["123.5", "-98.8", "-98.8", "1234.6", "2027-01-27", "12.3", "-12.3"]
+
+
+def _universo_screen(s) -> None:
+    from app.agente.models import Universo
+
+    fecha = HOY - timedelta(days=2)
+    s.add_all([
+        Universo(ticker="AAA", nombre="Tech One", sector="Technology",
+                 industria="Semiconductors", capitalizacion_usd=1_000_000_000_000,
+                 per_trailing=Decimal("20"), fuente_fecha=fecha,
+                 metricas={"operatingMargins": 0.30, "revenueGrowth": 0.15,
+                           "returnOnEquity": 0.25, "debtToEquity": 40.0}),
+        Universo(ticker="BBB", nombre="Tech Two", sector="Technology",
+                 industria="Software", capitalizacion_usd=500_000_000_000,
+                 per_trailing=Decimal("40"), fuente_fecha=fecha,
+                 metricas={"operatingMargins": 0.10, "revenueGrowth": 0.05,
+                           "returnOnEquity": 0.12, "debtToEquity": 80.0}),
+        Universo(ticker="CCC", nombre="Energy One", sector="Energy",
+                 industria="Oil & Gas", capitalizacion_usd=200_000_000_000,
+                 per_trailing=Decimal("10"), fuente_fecha=fecha,
+                 metricas={"operatingMargins": "n/d", "revenueGrowth": 0.20,
+                           "returnOnEquity": 0.18, "debtToEquity": 35.5}),
+        Universo(ticker="DDD", nombre="Energy Two", sector="Energy",
+                 industria="Oil & Gas", capitalizacion_usd=100_000_000_000,
+                 fuente_fecha=fecha),
+        Universo(ticker="EEE", nombre="Tech Three", sector="Technology",
+                 industria="Semiconductors", per_trailing=Decimal("15"),
+                 fuente_fecha=fecha,
+                 metricas={"operatingMargins": -0.05, "revenueGrowth": -0.10,
+                           "returnOnEquity": 0.05, "debtToEquity": 120.0}),
+    ])
+    s.flush()
+
+
+def test_screen_universe_ordena_por_pe_y_formatea_lineas(sesion_agente):
+    _universo_screen(sesion_agente)
+    r = ejecutar(sesion_agente, "screen_universe", {}, Contexto(hoy=HOY))
+    assert r["photo_date"] == (HOY - timedelta(days=2)).isoformat()
+    assert (r["universe"], r["matched"], r["shown"]) == (5, 5, 5)
+    assert len(r["columns"].split()) == 8
+    assert all(len(x.split()) == 8 for x in r["rows"])
+    assert [x.split()[0] for x in r["rows"]] == ["CCC", "EEE", "AAA", "BBB", "DDD"]
+    fila = {x.split()[0]: x for x in r["rows"]}
+    assert fila["AAA"] == "AAA 1000.0 20.0 +0 +30.0 +15.0 +25.0 40.0"
+    assert fila["BBB"] == "BBB 500.0 40.0 +100 +10.0 +5.0 +12.0 80.0"
+    assert fila["CCC"] == "CCC 200.0 10.0 +0 n/a +20.0 +18.0 35.5"
+    assert fila["DDD"] == "DDD 100.0 n/a n/a n/a n/a n/a n/a"
+    assert fila["EEE"] == "EEE n/a 15.0 -25 -5.0 -10.0 +5.0 120.0"
+    assert "stale" not in r["note"]
+
+
+def test_screen_universe_filtra_sector_industria_cap_y_metricas(sesion_agente):
+    _universo_screen(sesion_agente)
+    ctx = Contexto(hoy=HOY)
+
+    def tickers(**a):
+        r = ejecutar(sesion_agente, "screen_universe", a, ctx)
+        return sorted(x.split()[0] for x in r["rows"])
+
+    assert tickers(sector="tech") == ["AAA", "BBB", "EEE"]
+    assert tickers(industry="semi") == ["AAA", "EEE"]
+    assert tickers(min_market_cap_bn=500) == ["AAA", "BBB"]
+    assert tickers(max_pe_ratio_sector=0.8) == ["EEE"]
+    assert tickers(min_operating_margin_pct=15) == ["AAA"]
+    assert tickers(min_revenue_growth_pct=12) == ["AAA", "CCC"]
+    assert tickers(max_debt_to_equity=50) == ["AAA", "CCC"]
+
+
+def test_screen_universe_ordena_por_crecimiento_margen_tamano_y_limita(sesion_agente):
+    _universo_screen(sesion_agente)
+    ctx = Contexto(hoy=HOY)
+
+    def tickers(**a):
+        return [x.split()[0] for x in
+                ejecutar(sesion_agente, "screen_universe", a, ctx)["rows"]]
+
+    assert tickers(sort="crecimiento") == ["CCC", "AAA", "BBB", "EEE", "DDD"]
+    assert tickers(sort="margen") == ["AAA", "BBB", "EEE", "CCC", "DDD"]
+    assert tickers(sort="tamano") == ["AAA", "BBB", "CCC", "DDD", "EEE"]
+    r = ejecutar(sesion_agente, "screen_universe", {"limit": 2}, ctx)
+    assert (r["matched"], r["shown"], len(r["rows"])) == (5, 2, 2)
+
+
+def test_screen_universe_copia_vacia_avisa_y_errores_de_parametros(sesion_agente):
+    ctx = Contexto(hoy=HOY)
+    r = ejecutar(sesion_agente, "screen_universe", {}, ctx)
+    assert (r["photo_date"], r["universe"], r["matched"], r["shown"], r["rows"]) == (
+        None, 0, 0, 0, [])
+    assert "empty" in r["note"].lower()
+    mal = ejecutar(sesion_agente, "screen_universe", {"sort": "precio"}, ctx)
+    assert mal["error"].startswith("ValueError") and "sort must be one of" in mal["error"]
+    mal_num = ejecutar(sesion_agente, "screen_universe", {"min_market_cap_bn": "mucho"}, ctx)
+    assert mal_num["error"].startswith("ValueError")
+    assert "min_market_cap_bn must be a number" in mal_num["error"]
+
+
+def test_screen_universe_avisa_si_la_foto_es_vieja(sesion_agente):
+    from app.agente.models import Universo
+
+    sesion_agente.add(Universo(
+        ticker="VIEJO", nombre="Old Co", sector="Technology",
+        fuente_fecha=HOY - timedelta(days=20), per_trailing=Decimal("10"),
+        capitalizacion_usd=1_000_000_000))
+    sesion_agente.flush()
+    r = ejecutar(sesion_agente, "screen_universe", {}, Contexto(hoy=HOY))
+    assert r["photo_date"] == (HOY - timedelta(days=20)).isoformat()
+    assert "20 days old" in r["note"] and "stale" in r["note"]
+
+
+def test_screen_universe_parametros_son_opcionales_en_esquema():
+    esq = next(e["function"] for e in herramientas.esquemas_nativos()
+               if e["function"]["name"] == "screen_universe")
+    assert esq["parameters"]["required"] == []

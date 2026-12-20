@@ -150,14 +150,36 @@ def rendimiento_resumen(s: Session, hoy: date) -> dict:
         "select count(*) from agente.seguimiento where hasta is null")).scalar_one())
     ult_expl = s.execute(text(
         "select max(creado)::date from agente.llamadas_modelo "
-        "where herramientas_pedidas::text like '%search_universe%'")).scalar_one()
+        "where herramientas_pedidas::text ilike '%search_universe%' "
+        "or herramientas_pedidas::text ilike '%screen_universe%'")).scalar_one()
     dias_expl = None if ult_expl is None else (hoy - ult_expl).days
+    exploraciones_30d = int(s.execute(text(
+        "select count(*) from agente.ejecuciones where tarea = 'exploracion' "
+        "and estado = 'hecha' and creado >= now() - interval '30 days'")).scalar_one())
     pb = s.execute(text(
         "select version, coalesce(adoptada_en, creado)::date as desde "
         "from agente.playbook_versiones where estado = 'vigente' limit 1")).first()
     en_prueba = s.execute(text(
         "select id, estado, sombra_hasta from agente.fichas_mejora "
         "where estado in ('propuesta', 'en_sombra') limit 1")).first()
+    fichas = s.execute(text(
+        "select ticker, creado, coalesce(actualizado_en, creado) as act "
+        "from agente.fichas order by coalesce(actualizado_en, creado) desc limit 20")).all()
+    fichas_seguimiento = []
+    for f in fichas:
+        then = _cierre_en(s, f.ticker, f.creado.date())
+        fila_now = s.execute(text(
+            "select cierre from agente.precios where ticker = :t "
+            "order by fecha desc limit 1"), {"t": f.ticker}).first()
+        now = None if fila_now is None else float(fila_now.cierre)
+        ret = None
+        if then is not None and now is not None and then > 0:
+            ret = round((now / then - 1.0) * 100.0, 1)
+        fichas_seguimiento.append({
+            "ticker": f.ticker,
+            "dias_desde_actualizacion": (hoy - f.act.date()).days,
+            "retorno_desde_escritura_pct": ret,
+        })
     return {
         "portfolio_return_from_5000_pct": round((total / 5000.0 - 1.0) * 100.0, 2),
         "closed_trades": _operaciones_cerradas(s),
@@ -167,10 +189,13 @@ def rendimiento_resumen(s: Session, hoy: date) -> dict:
             "positions": f"{len(c.posiciones)}/5",
             "cash_pct": caja_pct,
             "days_since_universe_search": dias_expl,
+            "exploraciones_30d": exploraciones_30d,
         },
+        "fichas_seguimiento": fichas_seguimiento,
         "philosophy": {
             "version": None if pb is None else pb.version,
             "days_active": None if (pb is None or pb.desde is None) else (hoy - pb.desde).days,
+            "dias_vigente": None if (pb is None or pb.desde is None) else (hoy - pb.desde).days,
             "active_proposal": None if en_prueba is None else {
                 "id": en_prueba.id, "status": en_prueba.estado,
                 "shadow_until": (en_prueba.sombra_hasta.isoformat()

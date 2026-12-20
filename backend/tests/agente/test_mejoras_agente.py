@@ -72,7 +72,9 @@ def test_candidata_sombra_escribe_ficha_temporal_en_memoria(sesion_agente: Sessi
     ctx = herramientas.Contexto(hoy=HOY, solo_lectura=True)
     res = herramientas.ejecutar(
         sesion_agente, "card_write",
-        {"ticker": "NEWCO", "content": {"tesis": "ok", "salidas": "PER > 30"},
+        {"ticker": "NEWCO", "content": {
+            "tesis": "ok", "salidas": "PER > 30",
+            "ruptura": "Si el margen operativo cae por debajo del 10% en dos trimestres seguidos."},
          "certainty": "conjetura"},
         ctx,
     )
@@ -121,9 +123,13 @@ def test_simulacion_secuencial_rebalanceo_y_tope_compras(sesion_agente: Session)
         "razonamiento": "dos compras",
         "operaciones": [
             {"ticker": "AAA", "lado": "compra", "importe": 1400, "tesis": "t",
-             "supuestos": "s", "salidas": "sal", "ruptura": "rup", "prevision_12m": "p"},
+             "supuestos": "s", "salidas": "sal", "ruptura": "rup",
+             "contraargumento": "El margen puede caer por debajo del 15% si sube el coste.",
+             "prevision_12m": "p"},
             {"ticker": "BBB", "lado": "compra", "importe": 4000, "tesis": "t",
-             "supuestos": "s", "salidas": "sal", "ruptura": "rup", "prevision_12m": "p"},
+             "supuestos": "s", "salidas": "sal", "ruptura": "rup",
+             "contraargumento": "El margen puede caer por debajo del 15% si sube el coste.",
+             "prevision_12m": "p"},
         ],
     })
     viol = ciclo._violaciones(s, d, HOY)
