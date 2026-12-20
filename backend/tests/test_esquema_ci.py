@@ -50,13 +50,12 @@ def test_esquema_ci_refleja_088_componentes_sp500() -> None:
     assert "membresia_sp500" not in texto
 
 
-def test_esquema_ci_refleja_086_pantallas_publicas() -> None:
+def test_esquema_ci_refleja_089_sin_copias_pantallas() -> None:
     texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
-    assert "CREATE TABLE liga.foto_publica (" in texto
-    assert "CREATE TABLE liga.pantallas_snapshot (" in texto
-    assert "nota_combinada numeric(5,2)" in texto
-    assert "create policy leer on liga.foto_publica" in texto.lower()
-    assert "create policy leer on liga.pantallas_snapshot" in texto.lower()
+    assert "CREATE TABLE liga.foto_publica (" not in texto
+    assert "CREATE TABLE liga.pantallas_snapshot (" not in texto
+    assert "CREATE TABLE liga.componentes_sp500 (" in texto
+    assert "create policy leer on liga.componentes_sp500" in texto.lower()
 
 
 def test_el_esquema_de_ci_incluye_la_ultima_migracion_de_saneamiento() -> None:

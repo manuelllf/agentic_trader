@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -320,18 +319,19 @@ class _Respuesta:
 
 
 class _Db:
-    def __init__(self, indice: list | None = None, detalle: dict | None = None) -> None:
-        self.indice = indice or []
-        self.detalle = detalle
+    def __init__(self, vigente: dict | None = None) -> None:
+        self.vigente = vigente
         self.consultas: list[str] = []
 
     def execute(self, sql, params=None):  # noqa: ANN001, ANN201
         norm = " ".join(str(sql).split()).lower()
         self.consultas.append(norm)
-        if "select distinct on (clave) clave, scan_at" in norm:
-            return _Respuesta(self.indice)
-        if "from liga.pantallas_snapshot" in norm:
-            return _Respuesta([self.detalle] if self.detalle else [])
+        if "from scan_runs" in norm:
+            if "scan_at < :t" in norm:
+                return _Respuesta([])
+            return _Respuesta([self.vigente] if self.vigente else [])
+        if "from scan_audit" in norm or "from fundamentals_snapshot" in norm:
+            return _Respuesta([])
         raise AssertionError(f"SQL inesperado: {norm}")
 
 
@@ -343,7 +343,7 @@ def _cliente(db: _Db):  # noqa: ANN201
     return TestClient(app)
 
 
-def test_indice_sin_snapshot_declara_disponibilidad_y_fecha_nula() -> None:
+def test_indice_sin_vigente_declara_disponibilidad_y_fecha_nula() -> None:
     cliente = _cliente(_Db())
     r = cliente.get("/liga/publico/pantallas")
     assert r.status_code == 200
@@ -351,10 +351,25 @@ def test_indice_sin_snapshot_declara_disponibilidad_y_fecha_nula() -> None:
     assert cuerpo["ultimo_escaneo"] is None
     assert len(cuerpo["pantallas"]) == 18
     assert all(item["tiene_snapshot"] is False for item in cuerpo["pantallas"])
+    assert all(item["scan_fecha"] is None for item in cuerpo["pantallas"])
     assert all(item["disponible"] for item in cuerpo["pantallas"])
 
 
-def test_indice_y_detalle_leen_el_snapshot_y_cortan_filas_publicas() -> None:
+def test_indice_con_vigente_sin_notas_usa_su_fecha_y_sin_snapshot() -> None:
+    scan_at = datetime(2026, 11, 30, 23, 0, tzinfo=UTC)
+    db = _Db(vigente={"id": 10, "scan_at": scan_at, "foto_id": 1})
+    cliente = _cliente(db)
+    indice = cliente.get("/liga/publico/pantallas").json()
+    assert indice["ultimo_escaneo"] == "2026-11-30"
+    assert all(item["tiene_snapshot"] is False for item in indice["pantallas"])
+    assert all(item["scan_fecha"] is None for item in indice["pantallas"])
+
+    detalle = cliente.get("/liga/publico/pantallas/acciones-per-bajo-eeuu")
+    assert detalle.status_code == 200
+    assert detalle.json()["snapshot"] is None
+
+
+def test_indice_y_detalle_usan_calculo_y_cortan_filas_publicas(monkeypatch) -> None:  # noqa: ANN001
     scan_at = datetime(2026, 11, 30, 23, 0, tzinfo=UTC)
     fila = {
         "ticker": "AAA", "nombre": "Alfa", "sector": "Technology", "nota": 70.0,
@@ -364,27 +379,36 @@ def test_indice_y_detalle_leen_el_snapshot_y_cortan_filas_publicas() -> None:
     filas = [{**fila, "ticker": f"T{i:02d}"} for i in range(30)]
     resumen = {"total_puntuadas": 100, "total_pasan": 30, "per_mediana": 14.0,
                "per_mercado_mediana": 16.3, "per_vs_mercado_pct": -14.1,
-               "total_entradas": 2, "total_salidas": 1}
-    db = _Db(indice=[("acciones-per-bajo-eeuu", scan_at)],
-             detalle={"scan_at": scan_at, "resumen": resumen, "filas_top": filas,
-                      "entradas": [fila], "salidas": [{**fila, "nota_previa": None,
-                                                        "delta": None, "nueva": None}]})
+               "total_entradas": 2, "total_salidas": 1, "componentes_sp500": 500}
+    snap = {
+        "clave": "acciones-per-bajo-eeuu", "slug_es": "acciones-per-bajo-eeuu",
+        "slug_en": "low-pe-us-stocks", "resumen": resumen, "miembros": [],
+        "filas_top": filas, "entradas": [fila],
+        "salidas": [{**fila, "nota_previa": None, "delta": None, "nueva": None}],
+    }
+    monkeypatch.setattr(p, "calcular_pantallas", lambda db: {
+        "scan_run_id": 10, "scan_at": scan_at,
+        "por_clave": {"acciones-per-bajo-eeuu": snap}})
+    db = _Db(vigente={"id": 10, "scan_at": scan_at, "foto_id": 1})
     cliente = _cliente(db)
     indice = cliente.get("/liga/publico/pantallas").json()
     assert indice["ultimo_escaneo"] == "2026-11-30"
     item = next(x for x in indice["pantallas"] if x["clave"] == "acciones-per-bajo-eeuu")
     assert item["tiene_snapshot"] is True and item["scan_fecha"] == "2026-11-30"
+    otro = next(x for x in indice["pantallas"] if x["clave"] == "mejores-sp500")
+    assert otro["tiene_snapshot"] is False and otro["scan_fecha"] is None
     assert item["regla_es"] and item["regla_en"]
 
     detalle = cliente.get("/liga/publico/pantallas/acciones-per-bajo-eeuu")
     assert detalle.status_code == 200
     cuerpo = detalle.json()
     assert cuerpo["pantalla"]["clave"] == "acciones-per-bajo-eeuu"
-    snap = cuerpo["snapshot"]
-    assert snap["scan_fecha"] == "2026-11-30"
-    assert len(snap["filas"]) == 25
-    assert {k: snap["resumen"][k] for k in resumen} == resumen
-    assert snap["entradas"][0]["ticker"] == "AAA" and len(snap["salidas"]) == 1
+    snap_out = cuerpo["snapshot"]
+    assert snap_out["scan_fecha"] == "2026-11-30"
+    assert len(snap_out["filas"]) == 25
+    assert snap_out["resumen"]["total_puntuadas"] == 100
+    assert "componentes_sp500" not in snap_out["resumen"]
+    assert snap_out["entradas"][0]["ticker"] == "AAA" and len(snap_out["salidas"]) == 1
 
 
 def test_detalle_sin_snapshot_y_slug_desconocido_404() -> None:
@@ -405,9 +429,9 @@ pytestmark_db = pytest.mark.skipif(not URL, reason="Sin BD de pruebas (LIGA_TEST
 
 
 @pytestmark_db
-def test_generador_y_lectura_anonima_contra_postgres(monkeypatch) -> None:  # noqa: ANN001
+def test_calculo_y_lectura_anonima_contra_postgres() -> None:
     psycopg = pytest.importorskip("psycopg")
-    from sqlalchemy import create_engine, text
+    from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
     cx = psycopg.connect(URL, autocommit=True)
@@ -433,39 +457,33 @@ def test_generador_y_lectura_anonima_contra_postgres(monkeypatch) -> None:  # no
             "insert into scan_audit (scan_at, ticker, scan_run_id, decide, jev_fundamentals, "
             "jev_valuation, jev_financing, jev_catalyst) values (%s, %s, %s, true, %s, %s, %s, %s)",
             (fin, ticker, rid, 600 + i * 100, 500, 700, 400))
+    cx.execute(
+        "insert into liga.componentes_sp500 (fuente, fecha_corte, ticker_fuente, ticker_universo) "
+        "values ('SPY', %s, 'ZA1', 'ZA1')", (fin.date(),))
     try:
+        p._CACHE.clear()
         with fabrica() as db:
-            resultado = p.generar_para_escaneo(rid, db)
-        assert resultado["foto_publica"] == 3 and resultado["pantallas"] == 18
+            resultado = p.calcular_pantallas(db)
+        assert resultado["scan_run_id"] == rid
+        assert len(resultado["por_clave"]) == 18
+        assert "total_puntuadas" in resultado["por_clave"]["acciones-per-bajo-eeuu"]["resumen"]
+        assert "ZA1" in resultado["por_clave"]["mejores-sp500"]["miembros"]
         with fabrica() as db:
-            filas = db.execute(text(
-                "select ticker, nota_combinada, per, per_percentil, rango_cap "
-                "from liga.foto_publica where scan_run_id = :s order by ticker"), {"s": rid}).all()
-            assert [f[0] for f in filas] == list(tickers)
-            assert [f[4] for f in filas] == [3, 2, 1]
-            snap = db.execute(text(
-                "select clave, resumen from liga.pantallas_snapshot where scan_run_id = :s"),
-                {"s": rid}).all()
-            assert len(snap) == 18
-            for r in snap:
-                resumen = r[1] if isinstance(r[1], dict) else json.loads(r[1])
-                assert "total_puntuadas" in resumen
-        cx.execute("set role anon")
-        assert cx.execute("select count(*) from liga.foto_publica where scan_run_id = %s",
-                          (rid,)).fetchone()[0] == 3
-        with pytest.raises(psycopg.Error):
-            cx.execute("insert into liga.foto_publica (scan_run_id, scan_at, ticker, "
-                       "jev_fundamentals, jev_valuation, jev_financing, jev_catalyst, pesos, "
-                       "nota_combinada) values (%s, now(), 'X', 1, 1, 1, 1, '{}', 10)", (rid,))
-        cx.execute("reset role")
+            detalle = rutas_publicas.pantalla_detalle("acciones-per-bajo-eeuu", db=db)
+        assert detalle.snapshot is not None
+        assert [f.ticker for f in detalle.snapshot.filas] == list(tickers)
+        p._CACHE.clear()
+        with fabrica() as db:
+            cliente = _cliente(db)
+            r = cliente.get("/liga/publico/pantallas/acciones-per-bajo-eeuu")
+        assert r.status_code == 200
+        cuerpo = r.json()
+        assert cuerpo["snapshot"] is not None
+        assert [f["ticker"] for f in cuerpo["snapshot"]["filas"]] == list(tickers)
     finally:
-        cx.execute("reset role")
-        cx.execute("set session_replication_role = replica")
-        cx.execute("delete from liga.auditoria where accion = 'proceso.pantallas' "
-                   "and objeto = %s", (f"escaneo:{rid}",))
-        cx.execute("set session_replication_role = origin")
-        cx.execute("delete from liga.pantallas_snapshot where scan_run_id = %s", (rid,))
-        cx.execute("delete from liga.foto_publica where scan_run_id = %s", (rid,))
+        p._CACHE.clear()
+        cx.execute("delete from liga.componentes_sp500 where fuente = 'SPY' "
+                   "and fecha_corte = %s and ticker_universo = 'ZA1'", (fin.date(),))
         cx.execute("delete from scan_audit where scan_run_id = %s", (rid,))
         cx.execute("delete from scan_runs where id = %s", (rid,))
         cx.execute("delete from fundamentals_snapshot where foto_id = %s", (fid,))

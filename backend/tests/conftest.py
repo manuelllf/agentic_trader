@@ -133,7 +133,6 @@ def _sin_designacion_de_la_liga_en_el_escaneo(request, monkeypatch) -> None:  # 
     el escaneo no debe abrir esa conexión; esos tests la prueban por su cuenta."""
     if "liga" in request.node.path.parts:
         return
-    from app.liga.procesos import foto, pantallas
+    from app.liga.procesos import foto
 
     monkeypatch.setattr(foto, "auto_desde_escaneo", lambda scan_run_id, **kw: None)
-    monkeypatch.setattr(pantallas, "generar_en_sesion_propia", lambda scan_run_id, **kw: None)

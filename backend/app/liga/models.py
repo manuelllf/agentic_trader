@@ -17,7 +17,6 @@ from sqlalchemy import (
     Date,
     DateTime,
     FetchedValue,
-    Float,
     ForeignKey,
     Identity,
     Integer,
@@ -587,66 +586,6 @@ class OmegaAlerta(LigaBase):
     market_cap_usd: Mapped[Decimal | None] = mapped_column(Numeric)
     capturada_en: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
     creado: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
-    creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
-    actualizado_en: Mapped[datetime | None] = mapped_column(TSTZ)
-    actualizado_por: Mapped[uuid.UUID | None] = mapped_column(UUID)
-
-
-class FotoPublica(LigaBase):
-    """Copia pública mensual por ticker de un escaneo de decisión (apps de pantallas y fichas)."""
-
-    __tablename__ = "foto_publica"
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
-    scan_run_id: Mapped[int] = mapped_column(BigInteger)
-    scan_at: Mapped[datetime] = mapped_column(TSTZ)
-    ticker: Mapped[str] = mapped_column(Text)
-    nombre: Mapped[str | None] = mapped_column(Text)
-    sector: Mapped[str | None] = mapped_column(Text)
-    industria: Mapped[str | None] = mapped_column(Text)
-    jev_fundamentals: Mapped[Decimal] = mapped_column(Numeric(4, 2))
-    jev_fundamentals_conf: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
-    jev_valuation: Mapped[Decimal] = mapped_column(Numeric(4, 2))
-    jev_valuation_conf: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
-    jev_financing: Mapped[Decimal] = mapped_column(Numeric(4, 2))
-    jev_financing_conf: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
-    jev_catalyst: Mapped[Decimal] = mapped_column(Numeric(4, 2))
-    jev_catalyst_conf: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
-    pesos: Mapped[dict] = mapped_column(JSONB)
-    nota_combinada: Mapped[Decimal] = mapped_column(Numeric(5, 2))
-    per: Mapped[float | None] = mapped_column(Float)
-    per_percentil: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
-    capitalizacion_usd: Mapped[Decimal | None] = mapped_column(Numeric(22, 2))
-    rango_cap: Mapped[int | None] = mapped_column(Integer)
-    roe: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
-    deuda_pn_pct: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
-    margen_neto: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
-    crecimiento_ventas: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
-    caja_total: Mapped[Decimal | None] = mapped_column(Numeric(24, 2))
-    deuda_total: Mapped[Decimal | None] = mapped_column(Numeric(24, 2))
-    beneficio_neto: Mapped[Decimal | None] = mapped_column(Numeric(24, 2))
-    creado_en: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
-    creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
-    actualizado_en: Mapped[datetime | None] = mapped_column(TSTZ)
-    actualizado_por: Mapped[uuid.UUID | None] = mapped_column(UUID)
-
-
-class PantallaSnapshot(LigaBase):
-    """Snapshot precalculado de una pantalla pública en un escaneo de decisión."""
-
-    __tablename__ = "pantallas_snapshot"
-
-    clave: Mapped[str] = mapped_column(Text, primary_key=True)
-    scan_run_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    scan_at: Mapped[datetime] = mapped_column(TSTZ)
-    slug_es: Mapped[str] = mapped_column(Text)
-    slug_en: Mapped[str] = mapped_column(Text)
-    resumen: Mapped[dict] = mapped_column(JSONB)
-    miembros: Mapped[list] = mapped_column(JSONB)
-    filas_top: Mapped[list] = mapped_column(JSONB)
-    entradas: Mapped[list] = mapped_column(JSONB)
-    salidas: Mapped[list] = mapped_column(JSONB)
-    creado_en: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
     creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
     actualizado_en: Mapped[datetime | None] = mapped_column(TSTZ)
     actualizado_por: Mapped[uuid.UUID | None] = mapped_column(UUID)

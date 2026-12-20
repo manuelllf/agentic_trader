@@ -1,14 +1,14 @@
-"""Pantallas públicas de datos: registro declarativo, evaluación determinista y snapshot mensual.
+"""Pantallas públicas de datos: registro declarativo y evaluación determinista al vuelo.
 
-Cada pantalla es una regla exacta sobre la copia pública del escaneo de decisión. El generador
-corre en Python puro sobre lo ya guardado (sin LLM, sin red): copia la foto por ticker, calcula
-nota combinada, percentil de PER y rango de capitalización, y guarda resumen, Top 50 y altas/bajas
-por pantalla. Las páginas leen solo ese snapshot.
+Cada pantalla es una regla exacta sobre el escaneo de decisión guardado. El cálculo corre en Python
+puro (sin LLM, sin red) desde scan_runs, scan_audit, fundamentals_snapshot y las tablas de la liga,
+sin copias ni escrituras al cerrar el escaneo. La API pública cachea el resultado en memoria.
 """
 
 from __future__ import annotations
 
-import json
+import threading
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -22,14 +22,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.liga.procesos import datos as procesos_datos
 from app.liga.procesos.componentes import tickers_componentes_sp500
-from app.liga.procesos.comun import (
-    TZ_BOLSA,
-    ErrorProceso,
-    Fabrica,
-    auditar,
-    fabrica_sistema,
-    sesion,
-)
+from app.liga.procesos.comun import TZ_BOLSA, ErrorProceso
 
 FILAS_PUBLICAS = 25          # filas que sirve la API pública (el snapshot guarda hasta 50)
 TOPE_FILAS = 50
@@ -785,12 +778,6 @@ def _metricas_resumen(pantalla: Pantalla, filas: list[dict[str, Any]],
     return salida
 
 
-def _fila_desde_bd(datos: Mapping[str, Any]) -> dict[str, Any]:
-    fila = dict(datos)
-    fila["nota"] = fila.pop("nota_combinada", fila.get("nota"))
-    return fila
-
-
 def evaluar_pantalla(pantalla: Pantalla, ctx: Contexto) -> dict[str, Any]:
     """Devuelve el snapshot serializable de una pantalla disponible."""
     if not pantalla.disponible:
@@ -821,7 +808,7 @@ def evaluar_pantalla(pantalla: Pantalla, ctx: Contexto) -> dict[str, Any]:
     }
 
 
-# ---- Generador mensual ---------------------------------------------------------------------------
+# ---- Lectura al vuelo del escaneo vigente --------------------------------------------------------
 
 def _cargar_escaneadas(db: Session, scan_run_id: int) -> list[dict[str, Any]]:
     filas = db.execute(text("""
@@ -857,39 +844,6 @@ def _cargar_fundamentales(db: Session, foto_id: int) -> dict[str, dict[str, Any]
     }
 
 
-def _cargar_previo(db: Session, scan_run_id: int, scan_at: datetime) -> tuple[
-        dict[str, dict[str, Any]], dict[str, set[str]] | None]:
-    previo = db.execute(text("""
-        select scan_run_id from liga.pantallas_snapshot
-        where scan_at < :t or (scan_at = :t and scan_run_id < :s)
-        order by scan_at desc, scan_run_id desc limit 1
-    """), {"t": scan_at, "s": scan_run_id}).scalar()
-    if previo is None:
-        return {}, None
-    filas_prev = db.execute(text("""
-        select ticker, nombre, sector, industria,
-               jev_fundamentals, jev_fundamentals_conf,
-               jev_valuation, jev_valuation_conf,
-               jev_financing, jev_financing_conf,
-               jev_catalyst, jev_catalyst_conf,
-               pesos, nota_combinada, per, per_percentil, capitalizacion_usd, rango_cap,
-               roe, deuda_pn_pct, margen_neto, crecimiento_ventas, caja_total, deuda_total,
-               beneficio_neto
-        from liga.foto_publica where scan_run_id = :p
-    """), {"p": previo}).mappings().all()
-    por_ticker = {f["ticker"]: _fila_desde_bd(f) for f in filas_prev}
-    miembros = db.execute(text(
-        "select clave, miembros from liga.pantallas_snapshot where scan_run_id = :p"),
-        {"p": previo}).mappings().all()
-    prev_miembros: dict[str, set[str]] = {}
-    for m in miembros:
-        valor = m["miembros"]
-        if isinstance(valor, str):
-            valor = json.loads(valor)
-        prev_miembros[m["clave"]] = {str(t) for t in (valor or [])}
-    return por_ticker, prev_miembros
-
-
 def _cargar_posiciones(db: Session) -> tuple[dict[str, tuple[int, int]], dict[str, int]]:
     jornada = db.execute(text("""
         select id from liga.jornadas where estado = 'formada'
@@ -917,113 +871,111 @@ def _cargar_posiciones(db: Session) -> tuple[dict[str, tuple[int, int]], dict[st
              "posiciones_inscripciones": int(totales["inscripciones"])})
 
 
-def generar_para_escaneo(scan_run_id: int, db: Session, actor: str | None = None) -> dict[str, Any]:
-    """Copia la foto pública del escaneo y guarda el snapshot de las pantallas disponibles."""
-    escaneo = db.execute(text(
-        "select id, scan_at, foto_id, decide, error from scan_runs where id = :s"),
-        {"s": scan_run_id}).mappings().one_or_none()
-    if escaneo is None:
-        raise ErrorProceso(f"No existe el escaneo {scan_run_id}.")
-    if not escaneo["decide"] or escaneo["error"] is not None:
-        raise ErrorProceso(f"El escaneo {scan_run_id} no es de decisión o terminó con error.")
-    if escaneo["foto_id"] is None:
-        raise ErrorProceso(f"El escaneo {scan_run_id} no apunta a ninguna foto.")
-    scan_at: datetime = escaneo["scan_at"]
-    pesos = dict(settings.jev_pesos)
-    filas = construir_foto(_cargar_escaneadas(db, scan_run_id),
-                           _cargar_fundamentales(db, int(escaneo["foto_id"])), pesos)
-    if not filas:
-        raise ErrorProceso(f"El escaneo {scan_run_id} no tiene notas de Jev para copiar.")
-    prev_por_ticker, prev_miembros = _cargar_previo(db, scan_run_id, scan_at)
-    posiciones, posiciones_resumen = _cargar_posiciones(db)
-    componentes, componentes_fecha = tickers_componentes_sp500(db)
-    ctx = Contexto(filas=filas, pesos=pesos, prev_por_ticker=prev_por_ticker,
-                   prev_miembros=prev_miembros, posiciones=posiciones,
-                   posiciones_resumen=posiciones_resumen,
-                   componentes_sp500=componentes or None,
-                   componentes_fecha=componentes_fecha)
-    db.execute(text("delete from liga.foto_publica where scan_run_id = :s"),
-               {"s": scan_run_id})
-    db.execute(text("delete from liga.pantallas_snapshot where scan_run_id = :s"),
-               {"s": scan_run_id})
-    for fila in filas:
-        params = {
-            "scan_run_id": scan_run_id, "scan_at": scan_at,
-            "ticker": fila["ticker"], "nombre": fila["nombre"], "sector": fila["sector"],
-            "industria": fila["industria"],
-            "jev_fundamentals": fila["jev_fundamentals"],
-            "jev_fundamentals_conf": fila["jev_fundamentals_conf"],
-            "jev_valuation": fila["jev_valuation"],
-            "jev_valuation_conf": fila["jev_valuation_conf"],
-            "jev_financing": fila["jev_financing"],
-            "jev_financing_conf": fila["jev_financing_conf"],
-            "jev_catalyst": fila["jev_catalyst"],
-            "jev_catalyst_conf": fila["jev_catalyst_conf"],
-            "pesos": json.dumps(fila["pesos"], sort_keys=True),
-            "nota_combinada": fila["nota"], "per": fila["per"],
-            "per_percentil": fila["per_percentil"],
-            "capitalizacion_usd": fila["capitalizacion_usd"], "rango_cap": fila["rango_cap"],
-            "roe": fila["roe"], "deuda_pn_pct": fila["deuda_pn_pct"],
-            "margen_neto": fila["margen_neto"],
-            "crecimiento_ventas": fila["crecimiento_ventas"],
-            "caja_total": fila["caja_total"], "deuda_total": fila["deuda_total"],
-            "beneficio_neto": fila["beneficio_neto"],
+def escaneo_vigente(db: Session) -> Mapping[str, Any] | None:
+    """Último escaneo de decisión sin error, o None si aún no hay ninguno."""
+    return db.execute(text("""
+        select id, scan_at, foto_id from scan_runs
+        where decide = true and error is null
+        order by scan_at desc, id desc limit 1
+    """)).mappings().one_or_none()
+
+
+def _escaneo_anterior(db: Session, scan_at: datetime,
+                      scan_run_id: int) -> Mapping[str, Any] | None:
+    return db.execute(text("""
+        select id, scan_at, foto_id from scan_runs
+        where decide = true and error is null
+          and (scan_at < :t or (scan_at = :t and id < :s))
+        order by scan_at desc, id desc limit 1
+    """), {"t": scan_at, "s": scan_run_id}).mappings().one_or_none()
+
+
+def _filas_de_escaneo(db: Session, scan_run_id: int, foto_id: int | None) -> list[dict[str, Any]]:
+    if foto_id is None:
+        return []
+    return construir_foto(_cargar_escaneadas(db, scan_run_id),
+                          _cargar_fundamentales(db, int(foto_id)), dict(settings.jev_pesos))
+
+
+def _cargar_previo(db: Session, previo: Mapping[str, Any],
+                   posiciones: dict[str, tuple[int, int]],
+                   posiciones_resumen: dict[str, int],
+                   componentes: set[str] | None, componentes_fecha: date | None) -> tuple[
+        dict[str, dict[str, Any]], dict[str, set[str]] | None]:
+    """Foto y miembros del escaneo de decisión anterior, calculados con las mismas reglas."""
+    filas_prev = _filas_de_escaneo(db, int(previo["id"]), previo["foto_id"])
+    if not filas_prev:
+        return {}, None
+    por_ticker = {str(f["ticker"]): f for f in filas_prev}
+    prevprev = _escaneo_anterior(db, previo["scan_at"], int(previo["id"]))
+    prevprev_por_ticker: dict[str, dict[str, Any]] = {}
+    if prevprev is not None:
+        prevprev_por_ticker = {
+            str(f["ticker"]): f
+            for f in _filas_de_escaneo(db, int(prevprev["id"]), prevprev["foto_id"])
         }
-        db.execute(text("""
-            insert into liga.foto_publica (
-                scan_run_id, scan_at, ticker, nombre, sector, industria,
-                jev_fundamentals, jev_fundamentals_conf,
-                jev_valuation, jev_valuation_conf,
-                jev_financing, jev_financing_conf,
-                jev_catalyst, jev_catalyst_conf,
-                pesos, nota_combinada, per, per_percentil, capitalizacion_usd, rango_cap,
-                roe, deuda_pn_pct, margen_neto, crecimiento_ventas,
-                caja_total, deuda_total, beneficio_neto
-            ) values (
-                :scan_run_id, :scan_at, :ticker, :nombre, :sector, :industria,
-                :jev_fundamentals, :jev_fundamentals_conf,
-                :jev_valuation, :jev_valuation_conf,
-                :jev_financing, :jev_financing_conf,
-                :jev_catalyst, :jev_catalyst_conf,
-                cast(:pesos as jsonb), :nota_combinada, :per, :per_percentil,
-                :capitalizacion_usd, :rango_cap,
-                :roe, :deuda_pn_pct, :margen_neto, :crecimiento_ventas,
-                :caja_total, :deuda_total, :beneficio_neto
-            )
-        """), params)
-    procesadas = 0
+    ctx_prev = Contexto(
+        filas=filas_prev, pesos=dict(settings.jev_pesos),
+        prev_por_ticker=prevprev_por_ticker, prev_miembros=None,
+        posiciones=posiciones, posiciones_resumen=posiciones_resumen,
+        componentes_sp500=componentes or None, componentes_fecha=componentes_fecha)
+    miembros: dict[str, set[str]] = {}
     for pantalla in REGISTRO:
         if not pantalla.disponible:
             continue
-        snapshot = evaluar_pantalla(pantalla, ctx)
-        procesadas += 1
-        db.execute(text("""
-            insert into liga.pantallas_snapshot (
-                clave, scan_run_id, scan_at, slug_es, slug_en, resumen, miembros,
-                filas_top, entradas, salidas
-            ) values (
-                :clave, :scan_run_id, :scan_at, :slug_es, :slug_en,
-                cast(:resumen as jsonb), cast(:miembros as jsonb),
-                cast(:filas_top as jsonb), cast(:entradas as jsonb), cast(:salidas as jsonb)
-            )
-        """), {
-            "clave": snapshot["clave"], "scan_run_id": scan_run_id, "scan_at": scan_at,
-            "slug_es": snapshot["slug_es"], "slug_en": snapshot["slug_en"],
-            "resumen": json.dumps(snapshot["resumen"], sort_keys=True),
-            "miembros": json.dumps(snapshot["miembros"]),
-            "filas_top": json.dumps(snapshot["filas_top"], ensure_ascii=False),
-            "entradas": json.dumps(snapshot["entradas"], ensure_ascii=False),
-            "salidas": json.dumps(snapshot["salidas"], ensure_ascii=False),
-        })
-    auditar(db, "proceso.pantallas", f"escaneo:{scan_run_id}",
-            {"foto_publica": len(filas), "pantallas": procesadas}, actor)
-    db.commit()
-    return {"scan_run_id": scan_run_id, "fecha": _fecha_bolsa(scan_at).isoformat(),
-            "foto_publica": len(filas), "pantallas": procesadas}
+        miembros[pantalla.clave] = {
+            str(t) for t in evaluar_pantalla(pantalla, ctx_prev)["miembros"]}
+    return por_ticker, miembros
 
 
-def generar_en_sesion_propia(scan_run_id: int, fabrica: Fabrica = fabrica_sistema,
-                             actor: str | None = None) -> dict[str, Any]:
-    """Entrada para el cierre del escaneo (sesión de sistema propia, como `foto.auto_...`)."""
-    with sesion(fabrica) as db:
-        return generar_para_escaneo(scan_run_id, db, actor=actor)
+_CACHE: dict[tuple[int, int], tuple[float, dict[str, Any]]] = {}
+_CACHE_LOCK = threading.Lock()
+_CACHE_TTL = 3600.0
+
+
+def calcular_pantallas(db: Session) -> dict[str, Any]:
+    """Evalúa las pantallas disponibles sobre el escaneo vigente, con caché en memoria."""
+    vigente = escaneo_vigente(db)
+    if vigente is None:
+        return {"scan_run_id": None, "scan_at": None, "por_clave": {}}
+    scan_run_id = int(vigente["id"])
+    scan_at: datetime = vigente["scan_at"]
+    if vigente["foto_id"] is None:
+        return {"scan_run_id": scan_run_id, "scan_at": scan_at, "por_clave": {}}
+    previo = _escaneo_anterior(db, scan_at, scan_run_id)
+    clave_cache = (scan_run_id, int(previo["id"]) if previo is not None else 0)
+    ahora = time.monotonic()
+    with _CACHE_LOCK:
+        entrada = _CACHE.get(clave_cache)
+        if entrada is not None and ahora - entrada[0] < _CACHE_TTL:
+            guardado = entrada[1]
+            return {**guardado, "por_clave": dict(guardado["por_clave"])}
+    filas = _filas_de_escaneo(db, scan_run_id, vigente["foto_id"])
+    if not filas:
+        return {"scan_run_id": scan_run_id, "scan_at": scan_at, "por_clave": {}}
+    posiciones, posiciones_resumen = _cargar_posiciones(db)
+    componentes, componentes_fecha = tickers_componentes_sp500(db)
+    if previo is None:
+        prev_por_ticker, prev_miembros = {}, None
+    else:
+        prev_por_ticker, prev_miembros = _cargar_previo(
+            db, previo, posiciones, posiciones_resumen, componentes, componentes_fecha)
+    ctx = Contexto(
+        filas=filas, pesos=dict(settings.jev_pesos), prev_por_ticker=prev_por_ticker,
+        prev_miembros=prev_miembros, posiciones=posiciones,
+        posiciones_resumen=posiciones_resumen, componentes_sp500=componentes or None,
+        componentes_fecha=componentes_fecha)
+    por_clave: dict[str, dict[str, Any]] = {}
+    for pantalla in REGISTRO:
+        if not pantalla.disponible:
+            continue
+        por_clave[pantalla.clave] = evaluar_pantalla(pantalla, ctx)
+    resultado = {"scan_run_id": scan_run_id, "scan_at": scan_at, "por_clave": por_clave}
+    with _CACHE_LOCK:
+        _CACHE[clave_cache] = (time.monotonic(), resultado)
+    return resultado
+
+
+def detalle_pantalla(db: Session, clave: str) -> dict[str, Any] | None:
+    """Snapshot calculado de una pantalla, o None si no hay datos del escaneo vigente."""
+    return calcular_pantallas(db)["por_clave"].get(clave)

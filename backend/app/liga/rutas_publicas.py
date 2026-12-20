@@ -4,7 +4,6 @@ Las carteras de la casa no se publican nunca (D4): aquí solo hay resultados."""
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
@@ -566,52 +565,40 @@ def _fecha_bolsa(momento: datetime) -> date:
     return momento.astimezone(TZ_BOLSA).date()
 
 
-def _json_pantalla(valor: Any) -> Any:
-    return json.loads(valor) if isinstance(valor, str) else valor
-
-
 @router.get("/pantallas", response_model=PantallasIndexOut)
 def pantallas_indice(db: Session = Depends(db_anon)) -> PantallasIndexOut:
-    """Registro de pantallas con su disponibilidad y la fecha del último snapshot."""
-    filas = db.execute(text("""
-        select distinct on (clave) clave, scan_at from liga.pantallas_snapshot
-        order by clave, scan_at desc, scan_run_id desc
-    """)).all()
-    fechas = {f[0]: f[1] for f in filas}
-    ultimo = max(fechas.values()) if fechas else None
+    """Registro de pantallas con su disponibilidad y la fecha del último escaneo vigente."""
+    vigente = procesos_pantallas.escaneo_vigente(db)
+    fecha = _fecha_bolsa(vigente["scan_at"]) if vigente is not None else None
+    por_clave = (procesos_pantallas.calcular_pantallas(db)["por_clave"]
+                 if vigente is not None else {})
     pantallas = []
     for meta in procesos_pantallas.registro_publico():
-        fecha = fechas.get(meta["slug_es"]) or fechas.get(meta["clave"])
-        pantallas.append({**meta, "tiene_snapshot": fecha is not None,
-                          "scan_fecha": _fecha_bolsa(fecha) if fecha else None})
-    return PantallasIndexOut(ultimo_escaneo=_fecha_bolsa(ultimo) if ultimo else None,
-                             pantallas=pantallas)
+        tiene = meta["clave"] in por_clave
+        pantallas.append({**meta, "tiene_snapshot": tiene,
+                          "scan_fecha": fecha if tiene else None})
+    return PantallasIndexOut(ultimo_escaneo=fecha, pantallas=pantallas)
 
 
 @router.get("/pantallas/{slug}", response_model=PantallaDetalleOut)
 def pantalla_detalle(slug: str, db: Session = Depends(db_anon)) -> PantallaDetalleOut:
-    """Detalle de una pantalla: regla del registro y último snapshot (o null si no hay)."""
+    """Detalle de una pantalla: regla del registro y cálculo al vuelo (o null si no hay)."""
     meta = procesos_pantallas.meta_por_slug(slug)
     if meta is None:
         raise HTTPException(404, translate("api_error_pantalla_no_encontrada"))
     if not meta["disponible"]:
         return PantallaDetalleOut(pantalla=meta, snapshot=None)
-    fila = db.execute(text("""
-        select scan_at, resumen, filas_top, entradas, salidas
-        from liga.pantallas_snapshot
-        where clave = :c
-        order by scan_at desc, scan_run_id desc limit 1
-    """), {"c": meta["clave"]}).mappings().one_or_none()
-    if fila is None:
+    datos = procesos_pantallas.calcular_pantallas(db)
+    snap = datos["por_clave"].get(meta["clave"])
+    if snap is None:
         return PantallaDetalleOut(pantalla=meta, snapshot=None)
-    filas = _json_pantalla(fila["filas_top"]) or []
-    entradas = _json_pantalla(fila["entradas"]) or []
-    salidas = _json_pantalla(fila["salidas"]) or []
+    resumen = {k: v for k, v in snap["resumen"].items()
+               if k in ResumenPantallaOut.model_fields}
     snapshot = PantallaSnapshotOut(
-        scan_fecha=_fecha_bolsa(fila["scan_at"]), scan_at=fila["scan_at"],
-        resumen=ResumenPantallaOut(**_json_pantalla(fila["resumen"])),
-        filas=filas[:procesos_pantallas.FILAS_PUBLICAS],
-        entradas=entradas[:procesos_pantallas.TOPE_MOVIMIENTOS],
-        salidas=salidas[:procesos_pantallas.TOPE_MOVIMIENTOS],
+        scan_fecha=_fecha_bolsa(datos["scan_at"]), scan_at=datos["scan_at"],
+        resumen=ResumenPantallaOut(**resumen),
+        filas=snap["filas_top"][:procesos_pantallas.FILAS_PUBLICAS],
+        entradas=snap["entradas"][:procesos_pantallas.TOPE_MOVIMIENTOS],
+        salidas=snap["salidas"][:procesos_pantallas.TOPE_MOVIMIENTOS],
     )
     return PantallaDetalleOut(pantalla=meta, snapshot=snapshot)
