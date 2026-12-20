@@ -101,7 +101,7 @@ describe("LanguageProvider en las páginas públicas con una URL por idioma", ()
     vi.mocked(guardarIdioma).mockResolvedValueOnce("sin conexión");
     await act(async () => { await contexto?.selectLocale("en"); });
     expect(cookie("vennett_visitor_locale")).toBe("en");
-    expect(cargarDocumento).toHaveBeenCalledWith("/en/como-funciona");
+    expect(cargarDocumento).toHaveBeenCalledWith("/en/how-it-works");
   });
 
   it("fuera de esas páginas cambia el idioma en el sitio, sin cambiar de URL", async () => {

@@ -25,18 +25,66 @@ describe("proxy: redirecciones permanentes 308", () => {
   it.each([
     ["/aprender/que-es-la-liga", "https://vennett.app/aprender/que-es-vennett"],
     ["/aprender/que-es-la-liga/", "https://vennett.app/aprender/que-es-vennett"],
-    ["/en/aprender/que-es-la-liga", "https://vennett.app/en/aprender/que-es-vennett"],
-    ["/en/aprender/que-es-la-liga/", "https://vennett.app/en/aprender/que-es-vennett"],
+    ["/en/aprender/que-es-la-liga", "https://vennett.app/en/learn/what-is-vennett"],
+    ["/en/aprender/que-es-la-liga/", "https://vennett.app/en/learn/what-is-vennett"],
     ["/aprender/que-es-la-liga?utm_source=test", "https://vennett.app/aprender/que-es-vennett?utm_source=test"],
     ["/asistentes", "https://vennett.app/mcp"],
     ["/asistentes/", "https://vennett.app/mcp"],
     ["/asistentes?utm_source=test", "https://vennett.app/mcp?utm_source=test"],
     ["/en/assistants", "https://vennett.app/en/mcp"],
     ["/en/assistants/", "https://vennett.app/en/mcp"],
+    ["/pantallas", "https://vennett.app/screener"],
+    ["/pantallas/", "https://vennett.app/screener"],
+    ["/pantallas?utm_source=test", "https://vennett.app/screener?utm_source=test"],
+    ["/pantallas/acciones-per-bajo-eeuu", "https://vennett.app/screener/acciones-per-bajo-eeuu"],
+    ["/en/screens", "https://vennett.app/en/screener"],
+    ["/en/screens/", "https://vennett.app/en/screener"],
+    ["/en/screens?utm_source=test", "https://vennett.app/en/screener?utm_source=test"],
+    ["/en/screens/low-pe-us-stocks", "https://vennett.app/en/screener/low-pe-us-stocks"],
+    ["/en/pantallas", "https://vennett.app/en/screener"],
   ])("%s redirige con 308 a %s", (origen, destino) => {
     const r = pedir(origen);
     expect(r.status).toBe(308);
     expect(r.headers.get("location")).toBe(destino);
+  });
+
+  it.each([
+    ["/en/como-funciona", "https://vennett.app/en/how-it-works"],
+    ["/en/entrar", "https://vennett.app/en/sign-in"],
+    ["/en/registrar", "https://vennett.app/en/sign-up"],
+    ["/en/recuperar", "https://vennett.app/en/recover"],
+    ["/en/quienes-somos", "https://vennett.app/en/about-us"],
+    ["/en/politica-editorial", "https://vennett.app/en/editorial-policy"],
+    ["/en/aprender", "https://vennett.app/en/learn"],
+    ["/en/aprender/que-es-vennett", "https://vennett.app/en/learn/what-is-vennett"],
+    ["/en/estrategias/alpha-agente-ia", "https://vennett.app/en/strategies/alpha-ai-agent"],
+    ["/en/estrategias/estrategia-calidad", "https://vennett.app/en/strategies/strategy-quality"],
+    ["/en/calculadoras", "https://vennett.app/en/calculators"],
+    ["/en/calculadoras/interes-compuesto", "https://vennett.app/en/calculators/compound-interest"],
+    ["/en/calculadoras/activos?x=1", "https://vennett.app/en/calculators/assets?x=1"],
+    ["/en/legal/aviso", "https://vennett.app/en/legal/notice"],
+    ["/en/legal/privacidad", "https://vennett.app/en/legal/privacy"],
+    ["/en/legal/terminos", "https://vennett.app/en/legal/terms"],
+    ["/en/legal/borrar-cuenta", "https://vennett.app/en/legal/delete-account"],
+    ["/en/blog/boletin", "https://vennett.app/en/blog/newsletter"],
+    ["/en/blog/boletin/baja?token=x", "https://vennett.app/en/blog/newsletter/unsubscribe?token=x"],
+    ["/en/blog/boletin/confirmar", "https://vennett.app/en/blog/newsletter/confirm"],
+    ["/en/criptico/archivo", "https://vennett.app/en/criptico/archive"],
+    ["/en/criptico/baja?token=x", "https://vennett.app/en/criptico/unsubscribe?token=x"],
+    ["/en/criptico/confirmar", "https://vennett.app/en/criptico/confirm"],
+  ])("%s redirige con 308 al slug inglés canónico %s", (origen, destino) => {
+    const r = pedir(origen);
+    expect(r.status).toBe(308);
+    expect(r.headers.get("location")).toBe(destino);
+  });
+
+  it.each(["/en", "/en/liga", "/en/how-it-works", "/en/learn/what-is-vennett", "/en/calculators/fire",
+    "/en/screener", "/en/screener/low-pe-us-stocks",
+    "/en/legal/cookies", "/en/blog", "/en/blog/un-articulo", "/en/criptico/3", "/en/criptico/archive",
+    "/en/blog/newsletter/unsubscribe", "/en/mcp"])("%s no redirige", (ruta) => {
+    const r = pedir(ruta);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("location")).toBeNull();
   });
 });
 
@@ -120,16 +168,27 @@ describe("proxy: idioma en las páginas públicas", () => {
   });
 
   it("/en/<página pública> sirve la página española con el idioma marcado como inglés", () => {
-    for (const [ruta, destino] of [["/en", "/"], ["/en/liga", "/liga"], ["/en/legal/terminos", "/legal/terminos"],
-      ["/en/aprender/que-es-vennett", "/aprender/que-es-vennett"], ["/en/entrar", "/entrar"],
-      ["/en/quienes-somos", "/quienes-somos"], ["/en/politica-editorial", "/politica-editorial"],
-      ["/en/calculadoras", "/calculadoras"], ["/en/calculadoras/interes-compuesto", "/calculadoras/interes-compuesto"],
+    for (const [ruta, destino] of [["/en", "/"], ["/en/liga", "/liga"], ["/en/legal/terms", "/legal/terminos"],
+      ["/en/learn/what-is-vennett", "/aprender/que-es-vennett"], ["/en/sign-in", "/entrar"],
+      ["/en/about-us", "/quienes-somos"], ["/en/editorial-policy", "/politica-editorial"],
+      ["/en/calculators", "/calculadoras"], ["/en/calculators/compound-interest", "/calculadoras/interes-compuesto"],
+      ["/en/screener", "/pantallas"], ["/en/screener/low-pe-us-stocks", "/pantallas/acciones-per-bajo-eeuu"],
       ["/en/mcp", "/mcp"]]) {
       const r = pedir(ruta);
       expect(r.headers.get("x-middleware-rewrite")).toBe(`https://vennett.app${destino}`);
       expect(r.headers.get("x-middleware-request-x-vennett-idioma")).toBe("en");
       expect(r.headers.get("content-language")).toBe("en");
     }
+  });
+
+  it("la URL pública /screener reescribe a la carpeta /pantallas sin cambiar la barra ni el idioma", () => {
+    const r = pedir("/screener");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("location")).toBeNull();
+    expect(r.headers.get("x-middleware-rewrite")).toBe("https://vennett.app/pantallas");
+    expect(r.headers.get("content-language")).toBe("es");
+    const detalle = pedir("/screener/acciones-per-bajo-eeuu?fila=2");
+    expect(detalle.headers.get("x-middleware-rewrite")).toBe("https://vennett.app/pantallas/acciones-per-bajo-eeuu?fila=2");
   });
 
   it("el idioma de la ruta gana a la cookie y al dispositivo", () => {
@@ -139,7 +198,7 @@ describe("proxy: idioma en las páginas públicas", () => {
   });
 
   it("en inglés lo que no es una página pública con versión no se reescribe: blog y críptico tienen sus ficheros", () => {
-    for (const ruta of ["/en/blog", "/en/blog/un-articulo", "/en/criptico", "/en/criptico/3", "/en/criptico/archivo", "/en/cuenta", "/en/admin", "/en/asistentes"]) {
+    for (const ruta of ["/en/blog", "/en/blog/un-articulo", "/en/blog/newsletter/unsubscribe", "/en/criptico", "/en/criptico/3", "/en/criptico/archive", "/en/cuenta", "/en/admin", "/en/asistentes"]) {
       const r = pedir(ruta);
       expect(r.headers.get("x-middleware-rewrite")).toBeNull();
       expect(r.headers.get("x-middleware-request-x-vennett-idioma")).toBe("en");
@@ -150,11 +209,11 @@ describe("proxy: idioma en las páginas públicas", () => {
 describe("proxy: versiones Markdown (.md)", () => {
   it.each([
     ["/calculadoras.md", "/md/calculadoras", "es"],
-    ["/en/calculadoras.md", "/md/calculadoras", "en"],
+    ["/en/calculators.md", "/md/calculadoras", "en"],
     ["/calculadoras/interes-compuesto.md", "/md/calculadoras/interes-compuesto", "es"],
-    ["/en/calculadoras/fire.md", "/md/calculadoras/fire", "en"],
+    ["/en/calculators/fire.md", "/md/calculadoras/fire", "en"],
     ["/aprender/que-es-vennett.md", "/md/aprender/que-es-vennett", "es"],
-    ["/en/aprender/leer-un-10-q.md", "/md/aprender/leer-un-10-q", "en"],
+    ["/en/learn/reading-a-10-q.md", "/md/aprender/leer-un-10-q", "en"],
     ["/blog/un-articulo.md", "/md/blog/un-articulo", "es"],
     ["/en/blog/un-articulo.md", "/md/blog/un-articulo", "en"],
   ])("%s reescribe a %s con idioma %s y conserva CSP con nonce", (ruta, destino, idioma) => {
@@ -174,7 +233,11 @@ describe("proxy: versiones Markdown (.md)", () => {
 
     const rEn = pedir("/en/aprender/que-es-la-liga.md");
     expect(rEn.status).toBe(308);
-    expect(rEn.headers.get("location")).toBe("https://vennett.app/en/aprender/que-es-vennett.md");
+    expect(rEn.headers.get("location")).toBe("https://vennett.app/en/learn/what-is-vennett.md");
+
+    const rViejoEn = pedir("/en/calculadoras/fire.md?x=1");
+    expect(rViejoEn.status).toBe(308);
+    expect(rViejoEn.headers.get("location")).toBe("https://vennett.app/en/calculators/fire.md?x=1");
   });
 
   it("no reescribe rutas .md fuera del conjunto público permitido", () => {
@@ -186,7 +249,7 @@ describe("proxy: versiones Markdown (.md)", () => {
 
 describe("proxy: Vary", () => {
   it("no varía por idioma ni cookie cuando la URL fija el idioma, un .md o llms.txt (la CDN los comparte)", () => {
-    for (const ruta of ["/en/calculadoras/fire", "/calculadoras/fire.md", "/en/calculadoras/fire.md", "/llms.txt"]) {
+    for (const ruta of ["/en/calculators/fire", "/calculadoras/fire.md", "/en/calculators/fire.md", "/llms.txt"]) {
       expect(pedir(ruta).headers.get("vary") ?? "", ruta).not.toContain("Cookie");
     }
   });

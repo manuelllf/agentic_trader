@@ -3,13 +3,11 @@
   --font-sistema: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-lg: var(--font-sistema); --font-display: var(--font-sistema); --font-data: var(--font-sistema);
   --font-serif-blog: ui-serif, "New York", Georgia, serif;
-  --bg: #F2F2F7; --surface: #FFFFFF; --surface2: #E9E9EF; --raised: #FFFFFF;
-  --line: #D8D8DC; --line2: #C7C7CC; --ink2: #3C3C43; --muted: #6E6E73;
 }
 .blog-publico{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);min-height:100vh;font-family:var(--font-sistema);font-size:17px;line-height:1.5;overflow-wrap:anywhere}
 .blog-publico .blog-contenido{flex:1;padding:0 16px}
 .blog-publico *{box-sizing:border-box;min-width:0}
-.blog-publico main{max-width:680px;margin:0 auto;padding-bottom:40px}
+.blog-publico main{max-width:680px;margin:0 auto;padding:32px 0 48px}
 .blog-publico a{color:inherit;text-underline-offset:3px}
 .blog-publico a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .blog-publico h1,.blog-publico h2{margin:0}
@@ -19,6 +17,7 @@
 
 /* Títulos y bajadas. */
 .blog-publico .blog-titulo-grande{font-size:34px;line-height:41px;font-weight:700;letter-spacing:-.02em;margin:8px 0 12px;text-wrap:balance}
+.blog-publico main > h1:not(.blog-titulo-grande){font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
 .blog-publico .blog-bajada{font-size:17px;line-height:22px;color:var(--muted);margin:0 0 20px}
 .blog-publico .blog-etiqueta{font-size:15px;line-height:20px;color:var(--muted)}
 .blog-publico .blog-meta{font-size:13px;line-height:18px;color:var(--muted)}
@@ -26,7 +25,7 @@
 .blog-publico .blog-resumen{font-size:15px;line-height:20px;color:var(--ink2)}
 
 /* Listas agrupadas: celdas de fondo surface, separadores con sangría de 16 pt (DESIGN §7). */
-.blog-publico .blog-destacado{position:relative;display:flex;flex-direction:column;gap:4px;margin-top:20px;padding:16px;border-radius:10px;background:var(--surface);color:var(--ink);text-decoration:none}
+.blog-publico .blog-destacado{position:relative;display:flex;flex-direction:column;gap:4px;margin-top:20px;padding:24px;border-radius:10px;background:var(--surface);color:var(--ink);text-decoration:none}
 .blog-publico .blog-destacado .blog-titulo{font-size:22px;line-height:28px;font-weight:700;letter-spacing:-.01em;margin-top:4px}
 .blog-publico .blog-destacado .blog-resumen{font-size:17px;line-height:22px;color:var(--ink2)}
 .blog-publico .blog-destacado .blog-fecha{margin-top:8px}
@@ -47,7 +46,7 @@
 
 /* Suscripción: fila de formulario de iOS, con el botón de tinte debajo. */
 .blog-publico .blog-suscribir{margin-top:20px}
-.blog-publico .blog-suscribir h2{font-size:20px;line-height:25px;font-weight:600;margin:0 0 6px}
+.blog-publico .blog-suscribir h2{font-size:20px;line-height:25px;font-weight:600;margin:0 0 16px}
 .blog-publico .blog-suscribir p{margin:0 0 12px;font-size:15px;line-height:20px;color:var(--muted)}
 .blog-publico .blog-suscribir [role="alert"]{color:var(--bad)}
 .blog-publico .blog-suscribir-form{display:flex;flex-direction:column;gap:12px}
@@ -62,12 +61,13 @@
 .blog-publico button.blog-boton:disabled{opacity:.4;cursor:default}
 
 /* Artículo. */
-.blog-publico .blog-articulo h1{font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.01em;margin:8px 0 8px}
+.blog-publico .blog-articulo h1{font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.01em;margin:8px 0 12px}
 .blog-publico .blog-articulo .blog-meta{margin-bottom:0}
 .blog-publico .blog-entradilla{font-family:var(--font-serif-blog);font-size:19px;line-height:27px;color:var(--ink2);margin:12px 0 0}
 .blog-publico .blog-markdown{font-size:17px;line-height:27px;color:var(--ink);margin-top:20px}
 .blog-publico .blog-markdown p{margin:0 0 18px}
-.blog-publico .blog-markdown h2{font-size:22px;line-height:28px;font-weight:700;margin:34px 0 12px;text-wrap:balance}
+.blog-publico .blog-markdown h2{font-size:22px;line-height:28px;font-weight:700;margin:40px 0 16px;text-wrap:balance}
+.blog-publico .blog-markdown h3{font-size:19px;line-height:26px;font-weight:600;margin:40px 0 16px;text-wrap:balance}
 .blog-publico .blog-markdown li{margin:8px 0}
 .blog-publico .blog-markdown a{color:var(--accent)}
 .blog-publico .blog-markdown blockquote{font-size:20px;line-height:28px;font-weight:600;color:var(--accent);border-left:3px solid var(--accent);margin:26px 0;padding:2px 0 2px 16px}
@@ -105,19 +105,20 @@ html:has(.blog-publico)[data-desplazando]::-webkit-scrollbar-thumb { background:
 @media (min-width: 768px){
   .blog-publico .blog-contenido{padding:0 24px}
   .blog-publico .blog-articulo h1{font-size:34px;line-height:40px}
+  .blog-publico main > h1:not(.blog-titulo-grande){font-size:34px;line-height:40px}
   .blog-publico .blog-markdown{font-size:18px;line-height:29px}
 }
 
 /* Escritorio: listado en rejilla de 1216 px; artículo con su columna de lectura y aire bajo cabecera. */
 @media (min-width: 1024px) {
   .blog-publico .blog-contenido { padding: 0; }
-  .blog-publico main { max-width: 720px; padding: 28px 0 56px; }
+  .blog-publico main { max-width: 720px; padding: 32px 0 48px; }
   .blog-publico .blog-meta,
   .blog-publico .blog-markdown .blog-fig-pie { font-size: 14px; line-height: 20px; }
 
   .blog-publico main.blog-listado {
     max-width: 1280px;
-    padding: 32px max(48px, env(safe-area-inset-right, 0px)) 64px max(48px, env(safe-area-inset-left, 0px));
+    padding: 32px max(48px, env(safe-area-inset-right, 0px)) 48px max(48px, env(safe-area-inset-left, 0px));
   }
   .blog-publico main.blog-listado .blog-titulo-grande {
     font-size: 42px;
@@ -127,7 +128,7 @@ html:has(.blog-publico)[data-desplazando]::-webkit-scrollbar-thumb { background:
   }
   .blog-publico main.blog-listado .blog-suscribir {
     margin-top: 20px;
-    padding: 20px 24px;
+    padding: 24px;
     border: 1px solid var(--line);
     border-radius: 16px;
     background: var(--surface);
@@ -156,7 +157,7 @@ html:has(.blog-publico)[data-desplazando]::-webkit-scrollbar-thumb { background:
     gap: 32px;
     align-items: center;
     margin-top: 28px;
-    padding: 32px;
+    padding: 24px;
     border: 1px solid var(--line);
     border-radius: 16px;
     background: var(--surface);
@@ -217,7 +218,7 @@ html:has(.blog-publico)[data-desplazando]::-webkit-scrollbar-thumb { background:
   .blog-publico main.blog-listado .blog-lista {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    gap: 16px;
     margin-top: 24px;
     background: transparent;
     border-radius: 0;
@@ -277,7 +278,3 @@ html:has(.blog-publico)[data-desplazando]::-webkit-scrollbar-thumb { background:
   .blog-publico main.blog-listado .blog-fila > a { transition: none; }
 }
 
-@media (prefers-color-scheme: dark){
-  html:not([data-theme="light"]) .lg.blog-publico { --bg: #000000; --surface: #1C1C1E; --surface2: #2C2C2E; --raised: #3A3A3C; --line: #38383A; --line2: #48484A; --ink2: #C7C7CC; --muted: #8E8E93; }
-}
-html[data-theme="dark"] .lg.blog-publico { --bg: #000000; --surface: #1C1C1E; --surface2: #2C2C2E; --raised: #3A3A3C; --line: #38383A; --line2: #48484A; --ink2: #C7C7CC; --muted: #8E8E93; }

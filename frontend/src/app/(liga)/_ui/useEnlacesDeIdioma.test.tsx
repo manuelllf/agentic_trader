@@ -35,13 +35,13 @@ it("cambiar de idioma conserva la consulta, como el token del correo del boletí
   window.history.replaceState(null, "", "/blog/boletin/baja?token=abc%20123");
   ruta.valor = "/blog/boletin/baja";
   act(() => root.render(<Prueba />));
-  expect(enlaces()).toEqual(["/blog/boletin/baja?token=abc%20123", "/en/blog/boletin/baja?token=abc%20123"]);
+  expect(enlaces()).toEqual(["/blog/boletin/baja?token=abc%20123", "/en/blog/newsletter/unsubscribe?token=abc%20123"]);
 });
 
 it("sin consulta, los enlaces son solo la ruta en cada idioma", () => {
-  ruta.valor = "/en/criptico/archivo";
+  ruta.valor = "/en/criptico/archive";
   act(() => root.render(<Prueba />));
-  expect(enlaces()).toEqual(["/criptico/archivo", "/en/criptico/archivo"]);
+  expect(enlaces()).toEqual(["/criptico/archivo", "/en/criptico/archive"]);
 });
 
 it("la portada pasa de / a /en", () => {

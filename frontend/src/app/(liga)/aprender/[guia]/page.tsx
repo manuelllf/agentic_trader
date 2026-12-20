@@ -43,14 +43,13 @@ export default async function PaginaGuia({ params }: Props) {
   const g = candidata;
   const siguiente = indice >= 0 ? visibles[indice + 1] : undefined;
   const idioma = normalizeLocale(locale) ?? "es";
-  const prefijo = idioma === "en" ? "/en" : "";
   const urlGuia = urlsDeIdiomas(URL_PUBLICA, `/aprender/${g.slug}`)[idioma];
   const datos = [
     {
       "@context": "https://schema.org", "@type": "Article",
       headline: t(`learn_${g.clave}_t`), description: t(`learn_${g.clave}_lead`),
       inLanguage: locale, mainEntityOfPage: urlGuia,
-      author: { "@type": "Person", name: AUTOR_PUBLICO, url: `${URL_PUBLICA}${prefijo}/quienes-somos`, sameAs: PERFILES_PUBLICOS },
+      author: { "@type": "Person", name: AUTOR_PUBLICO, url: urlsDeIdiomas(URL_PUBLICA, "/quienes-somos")[idioma], sameAs: PERFILES_PUBLICOS },
       publisher: { "@type": "Organization", name: "Vennett", url: URL_PUBLICA, logo: { "@type": "ImageObject", url: `${URL_PUBLICA}/icon-512.png` } },
     },
     migasJsonLd(idioma, [

@@ -2,6 +2,7 @@ import Link from "@/components/Enlace";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
+import { urlsDeIdiomas } from "@/i18n/rutas";
 import { MensajesCliente } from "@/i18n/MensajesCliente";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
@@ -51,15 +52,14 @@ export default async function PaginaEstrategia({ params }: Props) {
   if (!e) notFound();
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const idioma = normalizeLocale(locale) ?? "es";
-  const prefijo = idioma === "en" ? "/en" : "";
-  const url = `${URL_PUBLICA}${prefijo}/estrategias/${e.slug}`;
+  const url = urlsDeIdiomas(URL_PUBLICA, `/estrategias/${e.slug}`)[idioma];
   const nombre = CASA[e.clave].nombre;
   const datos = [
     {
       "@context": "https://schema.org", "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
-        { "@type": "ListItem", position: 2, name: t("estr_cabecera"), item: `${URL_PUBLICA}${prefijo}/estrategias` },
+        { "@type": "ListItem", position: 1, name: "Vennett", item: urlsDeIdiomas(URL_PUBLICA, "/")[idioma] },
+        { "@type": "ListItem", position: 2, name: t("estr_cabecera"), item: urlsDeIdiomas(URL_PUBLICA, "/estrategias")[idioma] },
         { "@type": "ListItem", position: 3, name: nombre, item: url },
       ],
     },

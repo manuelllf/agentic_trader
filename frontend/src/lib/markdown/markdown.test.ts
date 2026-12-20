@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CicloAprender, MercadoAprender } from "@/lib/aprender";
 import type { Articulo } from "@/lib/blog/publico";
 import type { ResultadoActivos } from "@/lib/liga/activos";
+import { rutaEnIngles } from "@/i18n/rutas";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
 import { CALCULADORAS } from "@/app/(liga)/calculadoras/catalogo";
 import { markdownArticulo } from "./blog";
@@ -71,18 +72,18 @@ const MERCADO_DEMO: MercadoAprender = {
 describe("destinoMarkdown", () => {
   it.each([
     ["/calculadoras.md", "/md/calculadoras"],
-    ["/en/calculadoras.md", "/md/calculadoras"],
+    ["/en/calculators.md", "/md/calculadoras"],
     ["/calculadoras/interes-compuesto.md", "/md/calculadoras/interes-compuesto"],
-    ["/en/calculadoras/fire.md", "/md/calculadoras/fire"],
+    ["/en/calculators/fire.md", "/md/calculadoras/fire"],
     ["/aprender/que-es-vennett.md", "/md/aprender/que-es-vennett"],
-    ["/en/aprender/leer-un-10-q.md", "/md/aprender/leer-un-10-q"],
+    ["/en/learn/reading-a-10-q.md", "/md/aprender/leer-un-10-q"],
     ["/blog/mi-articulo.md", "/md/blog/mi-articulo"],
     ["/en/blog/mi-articulo.md", "/md/blog/mi-articulo"],
   ])("reescribe %s a %s", (entrada, esperado) => {
     expect(destinoMarkdown(entrada)).toBe(esperado);
   });
 
-  it.each(["/calculadoras", "/en/calculadoras/fire", "/cuenta.md", "/en/admin.md", "/blog/boletin/confirmar.md"])(
+  it.each(["/calculadoras", "/en/calculators/fire", "/cuenta.md", "/en/admin.md", "/blog/boletin/confirmar.md"])(
     "ignora %s",
     (entrada) => {
       expect(destinoMarkdown(entrada)).toBeNull();
@@ -94,11 +95,11 @@ describe("markdownIndiceCalculadoras", () => {
   it.each(["es", "en"] as const)("genera el índice en %s con las seis calculadoras", async (idioma) => {
     const t = await traductorMarkdown(idioma);
     const md = markdownIndiceCalculadoras({ idioma, t });
-    const prefijo = idioma === "en" ? "/en" : "";
+    const ruta = (original: string) => idioma === "en" ? rutaEnIngles(original) : original;
     expect(md).toContain(`# ${t.t("calc_indice_titulo")}`);
-    expect(md).toContain(`HTML: https://vennett.app${prefijo}/calculadoras`);
+    expect(md).toContain(`HTML: https://vennett.app${ruta("/calculadoras")}`);
     for (const calc of CALCULADORAS) {
-      expect(md).toContain(`https://vennett.app${prefijo}${calc.ruta}.md`);
+      expect(md).toContain(`https://vennett.app${ruta(calc.ruta)}.md`);
     }
   });
 
@@ -123,7 +124,8 @@ describe("markdownCalculadora", () => {
       expect(texto).toContain(`## ${t.t("calc_como_titulo")}`);
       expect(texto).toContain(`## ${t.t("calc_relacionadas_titulo")}`);
       expect(texto).not.toContain("<sup>");
-      expect(texto).toContain(`https://vennett.app${idioma === "en" ? "/en" : ""}/calculadoras/${slug}`);
+      const ruta = `/calculadoras/${slug}`;
+      expect(texto).toContain(`https://vennett.app${idioma === "en" ? rutaEnIngles(ruta) : ruta}`);
     },
   );
 
@@ -162,7 +164,8 @@ describe("markdownGuia", () => {
       expect(texto).toMatch(/^# .+/);
       expect(texto).not.toContain("<b>");
       expect(texto).not.toContain("<articulo>");
-      expect(texto).toContain(`HTML: https://vennett.app${idioma === "en" ? "/en" : ""}/aprender/${slug}`);
+      const ruta = `/aprender/${slug}`;
+      expect(texto).toContain(`HTML: https://vennett.app${idioma === "en" ? rutaEnIngles(ruta) : ruta}`);
     },
   );
 
@@ -215,12 +218,12 @@ describe("generarLlmsTxt", () => {
     const [tEs, tEn] = await Promise.all([traductorMarkdown("es"), traductorMarkdown("en")]);
     const con = generarLlmsTxt({ articulosEs: [], articulosEn: [], tEs, tEn, conActivos: true });
     expect(con).toContain("https://vennett.app/calculadoras/activos.md");
-    expect(con).toContain("https://vennett.app/en/calculadoras/activos.md");
+    expect(con).toContain("https://vennett.app/en/calculators/assets.md");
 
     const sin = generarLlmsTxt({ articulosEs: [], articulosEn: [], tEs, tEn, conActivos: false });
     expect(sin).not.toContain("/calculadoras/activos.md");
     expect(sin).toContain("https://vennett.app/calculadoras/fire.md");
-    expect(sin).toContain("https://vennett.app/en/calculadoras/fire.md");
+    expect(sin).toContain("https://vennett.app/en/calculators/fire.md");
   });
 
   it("anuncia el MCP solo cuando está encendido", async () => {

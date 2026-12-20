@@ -4,16 +4,18 @@ Las carteras de la casa no se publican nunca (D4): aquí solo hay resultados."""
 
 from __future__ import annotations
 
-from datetime import date, datetime
+import json
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.i18n import translate
 from app.liga import estrategias, gestion, rutas_activos
 from app.liga.actividad import ActividadOut, actividad
 from app.liga.auth import Identidad, identidad_opcional
@@ -27,6 +29,8 @@ from app.liga.comparativa import (
 )
 from app.liga.db import db_anon
 from app.liga.procesos import diario, premio, temporadas
+from app.liga.procesos import pantallas as procesos_pantallas
+from app.liga.procesos.comun import TZ_BOLSA
 
 
 def ordenar_por_rentabilidad(filas: list, acumulados: dict[str, dict]) -> list:
@@ -479,3 +483,135 @@ def actividad_de_la_liga(temporada: int | None = None,
     """Lo último que ha cambiado en la liga: cambios de cartera publicados y saltos de puesto."""
     t = _temporada(db, temporada)
     return actividad(db, t.id if t else None, limite)
+
+
+# ---- Pantallas públicas ---------------------------------------------------------
+
+class PantallaMetaOut(BaseModel):
+    clave: str
+    slug_es: str
+    slug_en: str
+    familia: str
+    titulo_es: str
+    titulo_en: str
+    regla_es: str
+    regla_en: str
+    orden_es: str
+    orden_en: str
+    disponible: bool
+    motivo_es: str | None = None
+    motivo_en: str | None = None
+    relacionadas: list[str] = []
+
+
+class PantallaIndexItemOut(PantallaMetaOut):
+    tiene_snapshot: bool = False
+    scan_fecha: date | None = None
+
+
+class PantallasIndexOut(BaseModel):
+    ultimo_escaneo: date | None = None
+    pantallas: list[PantallaIndexItemOut]
+
+
+class FilaPantallaOut(BaseModel):
+    ticker: str
+    nombre: str | None = None
+    sector: str | None = None
+    nota: float
+    nota_previa: float | None = None
+    delta: float | None = None
+    nueva: bool | None = None
+    per: float | None = None
+    per_percentil: float | None = None
+    metricas: dict[str, Any] = {}
+
+
+class ResumenPantallaOut(BaseModel):
+    total_puntuadas: int
+    total_pasan: int
+    per_mediana: float | None = None
+    per_mercado_mediana: float | None = None
+    per_vs_mercado_pct: float | None = None
+    total_entradas: int = 0
+    total_salidas: int = 0
+    con_anterior: bool = False
+    comparadas: int | None = None
+    subieron: int | None = None
+    bajaron: int | None = None
+    cambio_mediano: float | None = None
+    mayor_movimiento: dict[str, Any] | None = None
+    posiciones_filas: int | None = None
+    posiciones_empresas: int | None = None
+    posiciones_inscripciones: int | None = None
+
+
+class PantallaSnapshotOut(BaseModel):
+    scan_fecha: date
+    scan_at: datetime
+    resumen: ResumenPantallaOut
+    filas: list[FilaPantallaOut]
+    entradas: list[FilaPantallaOut]
+    salidas: list[FilaPantallaOut]
+
+
+class PantallaDetalleOut(BaseModel):
+    pantalla: PantallaMetaOut
+    snapshot: PantallaSnapshotOut | None
+
+
+def _fecha_bolsa(momento: datetime) -> date:
+    if momento.tzinfo is None:
+        momento = momento.replace(tzinfo=UTC)
+    return momento.astimezone(TZ_BOLSA).date()
+
+
+def _json_pantalla(valor: Any) -> Any:
+    return json.loads(valor) if isinstance(valor, str) else valor
+
+
+@router.get("/pantallas", response_model=PantallasIndexOut)
+def pantallas_indice(db: Session = Depends(db_anon)) -> PantallasIndexOut:
+    """Registro de pantallas con su disponibilidad y la fecha del último snapshot."""
+    filas = db.execute(text("""
+        select distinct on (clave) clave, scan_at from liga.pantallas_snapshot
+        order by clave, scan_at desc, scan_run_id desc
+    """)).all()
+    fechas = {f[0]: f[1] for f in filas}
+    ultimo = max(fechas.values()) if fechas else None
+    pantallas = []
+    for meta in procesos_pantallas.registro_publico():
+        fecha = fechas.get(meta["slug_es"]) or fechas.get(meta["clave"])
+        pantallas.append({**meta, "tiene_snapshot": fecha is not None,
+                          "scan_fecha": _fecha_bolsa(fecha) if fecha else None})
+    return PantallasIndexOut(ultimo_escaneo=_fecha_bolsa(ultimo) if ultimo else None,
+                             pantallas=pantallas)
+
+
+@router.get("/pantallas/{slug}", response_model=PantallaDetalleOut)
+def pantalla_detalle(slug: str, db: Session = Depends(db_anon)) -> PantallaDetalleOut:
+    """Detalle de una pantalla: regla del registro y último snapshot (o null si no hay)."""
+    meta = procesos_pantallas.meta_por_slug(slug)
+    if meta is None:
+        raise HTTPException(404, translate("api_error_pantalla_no_encontrada"))
+    if not meta["disponible"]:
+        return PantallaDetalleOut(pantalla=meta, snapshot=None)
+    fila = db.execute(text("""
+        select scan_at, resumen, filas_top, entradas, salidas
+        from liga.pantallas_snapshot
+        where clave = :c
+        order by scan_at desc, scan_run_id desc limit 1
+    """), {"c": meta["clave"]}).mappings().one_or_none()
+    if fila is None:
+        return PantallaDetalleOut(pantalla=meta, snapshot=None)
+    filas = _json_pantalla(fila["filas_top"]) or []
+    entradas = _json_pantalla(fila["entradas"]) or []
+    salidas = _json_pantalla(fila["salidas"]) or []
+    snapshot = PantallaSnapshotOut(
+        scan_fecha=_fecha_bolsa(fila["scan_at"]), scan_at=fila["scan_at"],
+        resumen=ResumenPantallaOut(**_json_pantalla(fila["resumen"])),
+        filas=filas[:procesos_pantallas.FILAS_PUBLICAS],
+        entradas=entradas[:procesos_pantallas.TOPE_MOVIMIENTOS],
+        salidas=salidas[:procesos_pantallas.TOPE_MOVIMIENTOS],
+    )
+    return PantallaDetalleOut(pantalla=meta, snapshot=snapshot)

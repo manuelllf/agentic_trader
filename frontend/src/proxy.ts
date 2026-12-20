@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { acceptLanguage, CABECERA_IDIOMA_RUTA, idiomaDeRuta, LOCALE_COOKIE, normalizeLocale, paginaPublicaIdioma } from "./i18n/locale";
-import { esRutaTraducible, quitarIdioma } from "./i18n/rutas";
+import { esRutaTraducible, quitarIdioma, rutaCanonicaEnIngles } from "./i18n/rutas";
 import { clasificarBotIA } from "./lib/botsIA";
 import { destinoMarkdown } from "./lib/markdown/rutas";
 
@@ -46,12 +46,26 @@ const RETIRADAS = /^(?:\/en)?\/(?:planes|premios?|premio-anual)(?:\/.*)?$/;
 // Rutas renombradas: 308 permanente para conservar el posicionamiento y no romper enlaces.
 const REDIRECCIONES: Record<string, string> = {
   "/aprender/que-es-la-liga": "/aprender/que-es-vennett",
-  "/en/aprender/que-es-la-liga": "/en/aprender/que-es-vennett",
+  "/en/aprender/que-es-la-liga": "/en/learn/what-is-vennett",
   "/aprender/que-es-la-liga.md": "/aprender/que-es-vennett.md",
-  "/en/aprender/que-es-la-liga.md": "/en/aprender/que-es-vennett.md",
+  "/en/aprender/que-es-la-liga.md": "/en/learn/what-is-vennett.md",
   "/asistentes": "/mcp",
   "/en/assistants": "/en/mcp",
 };
+
+// Prefijos renombrados con subrutas: el índice cambia de ruta y el detalle conserva su slug.
+const PREFIJOS_REDIRECCION: Record<string, string> = {
+  "/pantallas": "/screener",
+  "/en/pantallas": "/en/screener",
+  "/en/screens": "/en/screener",
+};
+
+// La página vive en la carpeta /pantallas, pero su URL pública es /screener.
+function destinoPantallas(ruta: string): string | null {
+  if (ruta === "/screener") return "/pantallas";
+  if (ruta.startsWith("/screener/")) return `/pantallas${ruta.slice("/screener".length)}`;
+  return null;
+}
 
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -66,6 +80,18 @@ export function proxy(request: NextRequest) {
   const destinoRedireccion = REDIRECCIONES[sinBarra];
   if (destinoRedireccion) {
     const url = new URL(destinoRedireccion, request.url);
+    url.search = request.nextUrl.search;
+    return NextResponse.redirect(url, 308);
+  }
+  const prefijo = Object.keys(PREFIJOS_REDIRECCION).find((p) => sinBarra === p || sinBarra.startsWith(`${p}/`));
+  if (prefijo) {
+    const url = new URL(`${PREFIJOS_REDIRECCION[prefijo]}${sinBarra.slice(prefijo.length)}`, request.url);
+    url.search = request.nextUrl.search;
+    return NextResponse.redirect(url, 308);
+  }
+  const rutaCanonica = rutaCanonicaEnIngles(sinBarra);
+  if (rutaCanonica) {
+    const url = new URL(rutaCanonica, request.url);
     url.search = request.nextUrl.search;
     return NextResponse.redirect(url, 308);
   }
@@ -116,8 +142,11 @@ export function proxy(request: NextRequest) {
 
   // Las páginas públicas con versión en inglés comparten fichero con la española: `/en/liga` sirve `/liga`
   // con el idioma marcado en la cabecera. Lo que no está en la lista da 404 en inglés.
-  const reescrita = rutaMd
+  const baseReescrita = rutaMd
     ?? (idiomaRuta && esRutaTraducible(pathname) ? quitarIdioma(pathname) : null);
+  const reescrita = baseReescrita
+    ? destinoPantallas(baseReescrita) ?? baseReescrita
+    : idiomaRuta ? null : destinoPantallas(pathname);
   let response: NextResponse;
   if (reescrita) {
     const url = request.nextUrl.clone();

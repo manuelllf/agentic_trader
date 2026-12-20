@@ -6,3 +6,6 @@ export function traductor(idioma: Idioma, textos: Textos): Traducir {
 }
 
 export const ruta = (idioma: Idioma) => idioma === "es" ? "/criptico" : "/en/criptico";
+export const rutaArchivo = (idioma: Idioma) => idioma === "es" ? "/criptico/archivo" : "/en/criptico/archive";
+export const rutaToken = (idioma: Idioma, accion: "confirmar" | "baja") =>
+  idioma === "es" ? `/criptico/${accion}` : `/en/criptico/${accion === "confirmar" ? "confirm" : "unsubscribe"}`;

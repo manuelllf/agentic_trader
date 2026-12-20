@@ -1,6 +1,6 @@
 /* Figuras de las estrategias. El movimiento enseña un recorrido (un hueco) o una elección (Lambda); con movimiento
    reducido, todo queda en su posición final. Solo viven dentro de .lg, como el resto de páginas públicas. */
-.lg .est-fig { margin: 16px 0 0; padding: 16px; border-radius: 10px; background: var(--surface); }
+.lg .est-fig { margin: 16px 0 0; padding: 24px; border-radius: 10px; background: var(--surface); }
 .lg .est-fig figcaption { margin-top: 12px; font-size: 13px; line-height: 18px; color: var(--muted); }
 .lg .est-fig svg { display: block; width: 100%; height: auto; }
 
@@ -38,12 +38,14 @@
 .lg .est-ficha-clave,
 .lg .est-solo-desk { display: none; }
 
+.lg .est-pagina .cu-cab { margin: 40px 0 16px; }
+
 /* Escritorio (desde 1024 px): rejilla de 1216 px alineada con la cabecera y el pie. */
 @media (min-width: 1024px) {
-  .lg main.scroll.pg-pagina.est-pagina { padding-left: 0; padding-right: 0; padding-bottom: 64px; }
+  .lg main.scroll.pg-pagina.est-pagina { padding-left: 0; padding-right: 0; padding-bottom: 48px; }
   .lg main.pg-pagina.est-pagina > .pg {
     max-width: 1280px; width: 100%; box-sizing: border-box;
-    padding: 36px max(48px, env(safe-area-inset-right, 0px)) 0 max(48px, env(safe-area-inset-left, 0px));
+    padding: 32px max(48px, env(safe-area-inset-right, 0px)) 0 max(48px, env(safe-area-inset-left, 0px));
   }
   .lg .est-pagina .pg > :first-child { margin-top: 0; }
   .lg .est-pagina .pg h1 {
@@ -51,10 +53,10 @@
     letter-spacing: -.025em; max-width: 760px;
   }
   .lg .est-pagina .pg-lead {
-    margin-top: 14px; font-size: 18px; line-height: 28px; color: var(--ink2); max-width: 720px;
+    margin-top: 12px; font-size: 18px; line-height: 28px; color: var(--ink2); max-width: 720px;
   }
   .lg .est-pagina .pg h2.pg-sec {
-    margin: 48px 0 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.015em;
+    margin: 40px 0 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.015em;
   }
   .lg .est-pagina .pg-txt { margin-top: 12px; font-size: 17px; line-height: 28px; }
   .lg .est-pagina .pg-de { font-size: 14px; line-height: 20px; }
@@ -62,7 +64,7 @@
     margin-top: 48px; font-size: 14px; line-height: 20px; text-align: left; max-width: 760px;
   }
   .lg .est-pagina .cu-cab {
-    margin: 48px 0 16px; font-size: 20px; line-height: 26px; font-weight: 600; color: var(--ink);
+    margin: 40px 0 16px; font-size: 20px; line-height: 26px; font-weight: 600; color: var(--ink);
   }
 
   /* Índice: tres tarjetas para la casa y rejilla de cuatro columnas para los estilos. */
@@ -70,12 +72,12 @@
   .lg .est-pagina .cu-grupo.est-estilos,
   .lg .est-pagina .cu-grupo.est-otras,
   .lg .est-pagina .cu-grupo.est-guias {
-    display: grid; margin-top: 20px; background: transparent; border-radius: 0;
+    display: grid; margin-top: 16px; background: transparent; border-radius: 0;
   }
-  .lg .est-pagina .cu-grupo.est-casas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .lg .est-pagina .cu-grupo.est-casas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .lg .est-pagina .cu-grupo.est-estilos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-  .lg .est-pagina .cu-grupo.est-otras { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 0; }
-  .lg .est-pagina .cu-grupo.est-guias { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 0; }
+  .lg .est-pagina .cu-grupo.est-otras { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 0; }
+  .lg .est-pagina .cu-grupo.est-guias { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 0; }
 
   .lg .est-pagina .cu-grupo:is(.est-casas, .est-estilos, .est-otras, .est-guias) > li { display: flex; }
   .lg .est-pagina .cu-grupo:is(.est-casas, .est-estilos, .est-otras, .est-guias) > li + li::before { display: none; }
@@ -86,7 +88,7 @@
     border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
     transition: border-color .15s ease;
   }
-  .lg .est-pagina .cu-grupo.est-estilos > li > a.cu-celda.alta { padding: 20px; }
+  .lg .est-pagina .cu-grupo.est-estilos > li > a.cu-celda.alta { padding: 24px; }
   .lg .est-pagina .cu-grupo:is(.est-casas, .est-estilos, .est-otras) > li > a.cu-celda.alta:hover {
     border-color: var(--accent);
   }
@@ -189,7 +191,7 @@
   .lg .est-detalle .est-fig figcaption { margin-top: 16px; font-size: 14px; line-height: 20px; }
 
   .lg .est-detalle .lo-esencial { margin-top: 24px; padding: 24px; border-radius: 16px; font-size: 17px; line-height: 27px; }
-  .lg .est-detalle .cuadro-resultado { margin-top: 28px; padding: 28px; border-radius: 16px; box-shadow: none; }
+  .lg .est-detalle .cuadro-resultado { margin-top: 32px; padding: 24px; border-radius: 16px; box-shadow: none; }
   .lg .est-detalle .cuadro-resultado-cab h2 { font-size: 22px; line-height: 28px; }
   .lg .est-detalle .etiqueta-ej { font-size: 14px; line-height: 20px; padding: 4px 12px; }
   .lg .est-detalle .cuadro-resultado-cifras small { font-size: 14px; line-height: 20px; }
@@ -197,7 +199,7 @@
   .lg .est-detalle .horquilla { height: 220px; }
   .lg .est-detalle .mock-leyenda { font-size: 14px; line-height: 20px; margin-top: 14px; }
 
-  .lg .est-detalle .criba-seccion { margin-top: 44px; }
+  .lg .est-detalle .criba-seccion { margin-top: 40px; }
   .lg .est-detalle .criba-seccion h2 { font-size: 26px; line-height: 32px; }
   .lg .est-detalle .criba-bajada { font-size: 17px; line-height: 27px; }
   .lg .est-detalle .criba-num span { font-size: 14px; line-height: 18px; }
@@ -212,7 +214,7 @@
   .lg .est-detalle .est-peso { padding: 14px 20px; }
   .lg .est-detalle .est-peso-fila { font-size: 16px; line-height: 24px; }
 
-  .lg .est-detalle .pg > .grid-tarjetas.t3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 20px; }
+  .lg .est-detalle .pg > .grid-tarjetas.t3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
   .lg .est-detalle a.tarjeta.enlace-tarjeta {
     padding: 24px; border-radius: 16px; box-shadow: none; gap: 10px;
     transition: border-color .15s ease;

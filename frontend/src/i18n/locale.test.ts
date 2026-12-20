@@ -69,7 +69,10 @@ describe("páginas públicas con idioma fijo", () => {
     "%s no es pública con idioma fijo", (ruta) => { expect(paginaPublicaIdioma(ruta)).toBe(false); });
   it("las dos versiones de la página actual para el selector", () => {
     expect(enlacesDeIdioma("/")).toEqual({ es: "/", en: "/en" });
-    expect(enlacesDeIdioma("/como-funciona/")).toEqual({ es: "/como-funciona", en: "/en/como-funciona" });
+    expect(enlacesDeIdioma("/como-funciona/")).toEqual({ es: "/como-funciona", en: "/en/how-it-works" });
+    expect(enlacesDeIdioma("/en/learn/what-is-vennett")).toEqual({ es: "/aprender/que-es-vennett", en: "/en/learn/what-is-vennett" });
+    expect(enlacesDeIdioma("/blog/boletin/baja")).toEqual({ es: "/blog/boletin/baja", en: "/en/blog/newsletter/unsubscribe" });
+    expect(enlacesDeIdioma("/en/criptico/archive")).toEqual({ es: "/criptico/archivo", en: "/en/criptico/archive" });
     expect(enlacesDeIdioma("/en/blog/un-articulo")).toEqual({ es: "/blog/un-articulo", en: "/en/blog/un-articulo" });
     expect(enlacesDeIdioma("/mcp")).toEqual({ es: "/mcp", en: "/en/mcp" });
     expect(enlacesDeIdioma("/en/mcp")).toEqual({ es: "/mcp", en: "/en/mcp" });

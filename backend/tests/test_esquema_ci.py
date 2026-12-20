@@ -42,6 +42,15 @@ def test_esquema_ci_refleja_082_terminos_v7() -> None:
     assert funcion and "select '7'::text;" in funcion.group()
 
 
+def test_esquema_ci_refleja_086_pantallas_publicas() -> None:
+    texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
+    assert "CREATE TABLE liga.foto_publica (" in texto
+    assert "CREATE TABLE liga.pantallas_snapshot (" in texto
+    assert "nota_combinada numeric(5,2)" in texto
+    assert "create policy leer on liga.foto_publica" in texto.lower()
+    assert "create policy leer on liga.pantallas_snapshot" in texto.lower()
+
+
 def test_el_esquema_de_ci_incluye_la_ultima_migracion_de_saneamiento() -> None:
     assert int(_marca("migraciones-saneamiento")) >= int(_ultima("saneamiento")), (
         "Hay una migración nueva en sql/saneamiento: ejecuta `bash scripts/generar_esquema_ci.sh`.")

@@ -2,8 +2,6 @@
 .lg.criptico-publico {
   --font-sistema: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-lg: var(--font-sistema); --font-display: var(--font-sistema); --font-data: var(--font-sistema);
-  --bg: #F2F2F7; --surface: #FFFFFF; --surface2: #E9E9EF; --raised: #FFFFFF;
-  --line: #D8D8DC; --line2: #C7C7CC; --ink2: #3C3C43; --muted: #6E6E73;
   --cr-ind-bg: color-mix(in srgb, var(--warn) 18%, var(--bg)); --cr-mat-line: var(--muted);
 }
 .criptico-publico button, .criptico-publico input, .criptico-publico textarea { font: inherit; }
@@ -11,8 +9,8 @@
 .criptico-publico button:disabled { cursor: default; }
 .criptico-publico a { text-underline-offset: 3px; }
 .criptico-publico .cr-app { max-width: 640px; margin: auto; }
-.criptico-publico .cr-scroll { padding: max(14px, env(safe-area-inset-top)) 16px 28px; display: flex; flex-direction: column; gap: 18px; }
-.criptico-publico .cr-terminado .cr-scroll { padding-bottom: 28px; }
+.criptico-publico .cr-scroll { padding: max(32px, env(safe-area-inset-top)) 16px 48px; display: flex; flex-direction: column; gap: 18px; }
+.criptico-publico .cr-terminado .cr-scroll { padding-bottom: 48px; }
 .lg.criptico-publico { display: flex; flex-direction: column; }
 .criptico-publico .cr-contenido { flex: 1; }
 /* Archivo y «cómo se lee»: una fila de iconos a la derecha, bajo la cabecera de todo el sitio. */
@@ -61,7 +59,7 @@
 @keyframes cr-temblor { 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
 .criptico-publico .cr-mensaje { min-height: 20px; color: var(--bad); font-size: 14px; }
 .criptico-publico .cr-mensaje:empty { display: none; }
-.criptico-publico .cr-bloque { display: flex; flex-direction: column; gap: 10px; }
+.criptico-publico .cr-bloque { display: flex; flex-direction: column; gap: 16px; }
 .criptico-publico .cr-bloque h2 { font-size: 17px; font-weight: 600; }
 .criptico-publico .cr-bloque p { line-height: 1.55; }
 .criptico-publico .cr-media { font-size: 13px; color: var(--muted); text-align: right; }
@@ -94,7 +92,7 @@
 .criptico-publico .cr-leyenda li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: baseline; }
 .criptico-publico .cr-dato { white-space: pre-wrap; padding: 2px 0 2px 12px; border-left: 2px solid var(--line2); font-family: var(--font-data), monospace; font-size: 14px; line-height: 1.6; color: var(--ink); }
 .criptico-publico .cr-nota { font-size: 13px; color: var(--muted); }
-.criptico-publico .cr-gancho { border-top: 1px solid var(--line); padding-top: 18px; gap: 12px; }
+.criptico-publico .cr-gancho { border-top: 1px solid var(--line); padding-top: 18px; gap: 16px; }
 .criptico-publico .cr-gancho h2 { font-family: var(--font-display), sans-serif; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -.01em; }
 .criptico-publico .cr-gancho p { font-size: 15px; }
 .criptico-publico .cr-regla { padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--ink); }
@@ -112,11 +110,12 @@
 .criptico-publico .cr-hoja { width: 100%; max-width: 640px; max-height: 95dvh; overflow-y: auto; background: var(--bg); border-radius: 22px 22px 0 0; padding: 22px 18px max(22px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
 .criptico-publico .cr-hoja h2 { font-family: var(--font-display), sans-serif; font-size: 22px; line-height: 1.2; }
 .criptico-publico .cr-hoja ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
-.criptico-publico .cr-estado { max-width: 680px; margin: auto; padding: 24px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
-.criptico-publico .cr-estado h1 { font-family: var(--font-display), sans-serif; font-size: 28px; }
+.criptico-publico .cr-estado { max-width: 680px; margin: auto; padding: 32px 16px 48px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.criptico-publico .cr-estado > h1 + * { margin-top: -4px; }
+.criptico-publico .cr-estado h1 { font-family: var(--font-display), sans-serif; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.02em; }
 .criptico-publico .cr-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (pointer: none) {
-  .criptico-publico .cr-scroll { padding: 20px 32px 32px; gap: 26px; }
+  .criptico-publico .cr-scroll { padding: 32px 32px 48px; gap: 26px; }
   .criptico-publico .cr-cuerpo { display: flex; flex-direction: column; gap: 18px; }
   .criptico-publico .cr-principal { gap: 20px; }
   .criptico-publico .cr-lateral { gap: 24px; }
@@ -156,7 +155,7 @@
 .criptico-publico .cr-celda.hoy { box-shadow: inset 0 0 0 2px var(--accent); }
 .criptico-publico .cr-celda[aria-current] { background: var(--accent); color: var(--btn-ink); }
 .criptico-publico .cr-icono[aria-current] { background: var(--accent); color: var(--btn-ink); }
-.criptico-publico .cr-titulo-pagina { display: flex; flex-direction: column; gap: 6px; }
+.criptico-publico .cr-titulo-pagina { display: flex; flex-direction: column; gap: 12px; }
 .criptico-publico .cr-h1 { margin: 0; font-family: var(--font-display), sans-serif; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); text-wrap: balance; }
 .criptico-publico .cr-filtros { display: flex; flex-direction: column; gap: 10px; }
 .criptico-publico .cr-reintento { align-self: flex-start; }
@@ -181,10 +180,6 @@
 .criptico-publico .cr-bienvenida { background: rgba(0, 0, 0, .6); }
 .criptico-publico .cr-hoja { background: var(--bg); border-top: 1px solid var(--line); }
 .criptico-publico .cr-grabber { background: var(--line2); }
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .lg.criptico-publico { --bg: #000000; --surface: #1C1C1E; --surface2: #2C2C2E; --raised: #3A3A3C; --line: #38383A; --line2: #48484A; }
-}
-html[data-theme="dark"] .lg.criptico-publico { --bg: #000000; --surface: #1C1C1E; --surface2: #2C2C2E; --raised: #3A3A3C; --line: #38383A; --line2: #48484A; }
 /* Esqueleto: formas grises con la forma del contenido final, sin brillo ni pulso (DESIGN §10). */
 .criptico-publico .cr-esq { width: 100%; display: flex; flex-direction: column; gap: 14px; }
 .criptico-publico .cr-esq i { display: block; height: 14px; border-radius: 7px; background: var(--surface2); }
@@ -224,17 +219,19 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
 .criptico-publico .cr-encabezado h2 { font-size: 20px; line-height: 25px; font-weight: 600; }
 .criptico-publico .cr-cab-pagina { display: flex; flex-direction: column; gap: 18px; }
 .criptico-publico .cr-h1-juego { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.criptico-publico .cr-suscripcion-cab { display: flex; flex-direction: column; gap: 6px; }
+.criptico-publico .cr-suscripcion-cab { display: flex; flex-direction: column; gap: 16px; }
 .criptico-publico .cr-solo-esc, .criptico-publico .cr-recientes { display: none; }
 
 /* Escritorio (desde 1024 px): contenedor alineado a la cabecera y pie publicos, dos columnas en juego y tabla en archivo. */
 @media (min-width: 1024px) {
   .criptico-publico .cr-app, .criptico-publico .cr-estado { max-width: 1280px; width: 100%; margin: 0 auto; }
   .criptico-publico .cr-scroll, .criptico-publico .cr-estado {
-    padding: 32px max(48px, env(safe-area-inset-right, 0px)) 56px max(48px, env(safe-area-inset-left, 0px));
-    gap: 28px;
+    padding: 32px max(48px, env(safe-area-inset-right, 0px)) 48px max(48px, env(safe-area-inset-left, 0px));
   }
-  .criptico-publico .cr-terminado .cr-scroll, .criptico-publico .cr-con-teclado .cr-scroll { padding-bottom: 56px; }
+  .criptico-publico .cr-scroll { gap: 28px; }
+  .criptico-publico .cr-estado { gap: 16px; }
+  .criptico-publico .cr-terminado .cr-scroll { padding-bottom: 48px; }
+  .criptico-publico .cr-con-teclado .cr-scroll { padding-bottom: 56px; }
   .criptico-publico .cr-pie-teclado { display: none; }
   .lg.criptico-publico:has(.cr-con-teclado) .pp { padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
 
@@ -290,7 +287,7 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
   .criptico-publico .cr-resultado p { font-size: 22px; line-height: 28px; font-weight: 700; }
   .criptico-publico .cr-resultado small { margin-top: 4px; font-size: 15px; line-height: 22px; }
   .criptico-publico .cr-principal > .cr-bloque {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; gap: 12px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; gap: 16px;
   }
   .criptico-publico .cr-principal > .cr-bloque h2 { font-size: 20px; line-height: 26px; font-weight: 600; }
   .criptico-publico .cr-desmontada { font-size: 22px; line-height: 32px; }
@@ -307,7 +304,7 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
   .criptico-publico .cr-lateral .cr-suscripcion,
   .criptico-publico .cr-lateral .cr-gancho,
   .criptico-publico .cr-lateral .cr-recientes {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; gap: 14px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; gap: 16px;
   }
   .criptico-publico .cr-lateral .cr-bloque-ayudas h2,
   .criptico-publico .cr-lateral .cr-suscripcion h2,
@@ -357,7 +354,7 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
   /* Archivo en escritorio: filtros en fila, tabla con cabeceras de mes pegajosas y suscripcion a ancho completo. */
   .criptico-publico .cr-archivo-app .cr-cuerpo { display: flex; flex-direction: column; gap: 28px; }
   .criptico-publico .cr-archivo-app .cr-lateral { position: static; }
-  .criptico-publico .cr-archivo-app .cr-titulo-pagina { gap: 8px; }
+  .criptico-publico .cr-archivo-app .cr-titulo-pagina { gap: 12px; }
   .criptico-publico .cr-archivo-app .cr-titulo-pagina .cr-meta { font-size: 15px; line-height: 22px; font-weight: 400; }
   .criptico-publico .cr-archivo-app .cr-filtros { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; }
   .criptico-publico .cr-archivo-app .cr-filtros > input[type="search"] { flex: 1 1 300px; min-height: 46px; border: 1px solid var(--line); font-size: 16px; }
@@ -406,7 +403,7 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
   .criptico-publico .cr-archivo-app .cr-celda.sin { background: transparent; }
   .criptico-publico .cr-archivo-app .cr-celda.hecho { background: var(--accent-bg); }
 
-  .criptico-publico .cr-archivo-app .cr-suscripcion { flex-direction: row; align-items: center; justify-content: space-between; gap: 32px; padding: 24px 28px; }
+  .criptico-publico .cr-archivo-app .cr-suscripcion { flex-direction: row; align-items: center; justify-content: space-between; gap: 32px; padding: 24px; }
   .criptico-publico .cr-archivo-app .cr-suscripcion-cab { flex: 1 1 360px; }
   .criptico-publico .cr-archivo-app .cr-suscripcion form,
   .criptico-publico .cr-archivo-app .cr-suscripcion > [role="status"] { flex: 0 1 460px; }

@@ -1,6 +1,7 @@
 import Link from "@/components/Enlace";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
+import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { activosDisponibles } from "@/lib/liga/activos";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
@@ -23,7 +24,6 @@ export async function generateMetadata() {
 export default async function IndiceCalculadoras() {
   const [t, locale, conActivos] = await Promise.all([getTranslations(), getLocale(), activosDisponibles()]);
   const idioma = normalizeLocale(locale) ?? "es";
-  const prefijo = idioma === "en" ? "/en" : "";
   const calculadoras = calculadorasPublicadas(conActivos);
 
   const datos = [
@@ -31,8 +31,8 @@ export default async function IndiceCalculadoras() {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
-        { "@type": "ListItem", position: 2, name: t("calc_indice_titulo"), item: `${URL_PUBLICA}${prefijo}/calculadoras` },
+        { "@type": "ListItem", position: 1, name: "Vennett", item: urlsDeIdiomas(URL_PUBLICA, "/")[idioma] },
+        { "@type": "ListItem", position: 2, name: t("calc_indice_titulo"), item: urlsDeIdiomas(URL_PUBLICA, "/calculadoras")[idioma] },
       ],
     },
     {
@@ -44,7 +44,7 @@ export default async function IndiceCalculadoras() {
         "@type": "ListItem",
         position: idx + 1,
         name: t(c.claveNombre),
-        url: `${URL_PUBLICA}${prefijo}${c.ruta}`,
+        url: urlsDeIdiomas(URL_PUBLICA, c.ruta)[idioma],
       })),
     },
   ];

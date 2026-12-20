@@ -42,7 +42,7 @@ describe("GET /md/[...ruta]", () => {
     expect(rFireEn.status).toBe(200);
     expect(rFireEn.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
     expect(rFireEn.headers.get("content-language")).toBe("en");
-    expect(await rFireEn.text()).toContain("https://vennett.app/en/calculadoras/fire");
+    expect(await rFireEn.text()).toContain("https://vennett.app/en/calculators/fire");
   });
 
   it("activos devuelve 404 sin datos reales y 200 con datos reales", async () => {

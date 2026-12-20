@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page() {
   const t = await traductor();
   return <main lang="es">
-    <h1>{t("blog_confirm_title")}</h1><p>{t("blog_confirm_intro")}</p>
+    <h1>{t("blog_confirm_h1")}</h1><p>{t("blog_confirm_intro")}</p>
     <ConfirmarBoletin textos={{ boton: t("blog_confirm_button"), espera: t("blog_confirm_wait"), exito: t("blog_confirm_success"),
       invalido: t("blog_confirm_invalid"), error: t("blog_newsletter_error") }} />
   </main>;

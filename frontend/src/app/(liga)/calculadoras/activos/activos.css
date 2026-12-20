@@ -203,26 +203,26 @@ html[data-theme="dark"] .lg .calc-pagina .calc-entrada input[type="date"] {
 
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) .lg .calc-pagina .act-segmentado {
-    background: #0F1F1E;
+    background: var(--p-petroleo-900);
   }
   html:not([data-theme="light"]) .lg .calc-pagina .act-segmentado button[aria-checked="true"] {
-    background: #1C3634;
+    background: var(--p-petroleo-800);
   }
 }
 
 html[data-theme="dark"] .lg .calc-pagina .act-segmentado {
-  background: #0F1F1E;
+  background: var(--p-petroleo-900);
 }
 
 html[data-theme="dark"] .lg .calc-pagina .act-segmentado button[aria-checked="true"] {
-  background: #1C3634;
+  background: var(--p-petroleo-800);
 }
 
 /* Resultado comparativo frente a SPY */
 .lg .calc-pagina .act-cargando {
   margin: 0 0 12px;
   font-size: 13px;
-  color: #8FB9B4;
+  color: var(--line2);
 }
 
 .lg .calc-pagina .act-comparativa {
@@ -236,7 +236,7 @@ html[data-theme="dark"] .lg .calc-pagina .act-segmentado button[aria-checked="tr
   line-height: 1.15;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #EEF6F5;
+  color: var(--surface);
   overflow-wrap: anywhere;
 }
 
@@ -245,23 +245,23 @@ html[data-theme="dark"] .lg .calc-pagina .act-segmentado button[aria-checked="tr
   font-size: 16px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: #B5C7C5;
+  color: var(--line2);
 }
 
 .lg .calc-pagina .act-bueno {
-  color: #5CC98A;
+  color: color-mix(in srgb, var(--good) 60%, var(--surface));
 }
 
 .lg .calc-pagina .act-malo {
-  color: #F08A7E;
+  color: color-mix(in srgb, var(--bad) 55%, var(--surface));
 }
 
 .lg .calc-pagina .act-dif {
   margin: 16px 0;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #0E3330;
-  border: 1px solid #1B4441;
+  background: var(--p-petroleo-900);
+  border: 1px solid var(--p-petroleo-800);
   font-size: 15px;
   line-height: 22px;
   font-weight: 600;
@@ -276,7 +276,7 @@ html[data-theme="dark"] .lg .calc-pagina .act-segmentado button[aria-checked="tr
   gap: 10px;
   font-size: 14px;
   line-height: 20px;
-  color: #B5C7C5;
+  color: var(--line2);
 }
 
 .lg .calc-pagina .act-traza li {
@@ -285,7 +285,7 @@ html[data-theme="dark"] .lg .calc-pagina .act-segmentado button[aria-checked="tr
 }
 
 .lg .calc-pagina .act-traza b {
-  color: #EEF6F5;
+  color: var(--surface);
   font-weight: 600;
 }
 
@@ -298,7 +298,7 @@ html[data-theme="dark"] .lg .calc-pagina .act-segmentado button[aria-checked="tr
 .lg .calc-pagina .act-guia-enlace {
   display: grid;
   gap: 4px;
-  padding: 18px 20px;
+  padding: 24px;
   border-radius: 18px;
   background: var(--surface);
   border: 1px solid var(--line);

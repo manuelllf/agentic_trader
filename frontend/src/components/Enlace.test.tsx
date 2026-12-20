@@ -34,9 +34,9 @@ afterEach(() => {
 describe("Enlace", () => {
   it("en inglés lleva las páginas públicas a su versión /en, con query y fragmento", () => {
     expect(hrefs("en", ["/", "/liga", "/liga?vista=tabla", "/entrar?next=/crear", "/legal/terminos#a",
-      "/aprender/que-es-la-liga", "/como-funciona"])).toEqual([
-      "/en", "/en/liga", "/en/liga?vista=tabla", "/en/entrar?next=/crear", "/en/legal/terminos#a",
-      "/en/aprender/que-es-la-liga", "/en/como-funciona"]);
+      "/aprender/que-es-vennett", "/como-funciona", "/calculadoras/interes-compuesto"])).toEqual([
+      "/en", "/en/liga", "/en/liga?vista=tabla", "/en/sign-in?next=/crear", "/en/legal/terms#a",
+      "/en/learn/what-is-vennett", "/en/how-it-works", "/en/calculators/compound-interest"]);
   });
 
   it("en español no cambia nada", () => {

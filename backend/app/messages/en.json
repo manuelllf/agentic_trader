@@ -593,5 +593,6 @@
   "api_error_seg_formato": "We could not read the file. Check the format.",
   "api_error_seg_cabecera": "The first row must be a header with company, shares and price.",
   "api_error_seg_separador": "We could not detect the file separator.",
-  "api_error_seg_separador_ambiguo": "The file separator is ambiguous. Export it again from the spreadsheet."
+  "api_error_seg_separador_ambiguo": "The file separator is ambiguous. Export it again from the spreadsheet.",
+  "api_error_pantalla_no_encontrada": "That screen does not exist."
 }

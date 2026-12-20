@@ -9,27 +9,32 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Página pública de lectura: mismo aire que las calculadoras (32 arriba, 48 abajo). */
+.lg main.scroll.lv-pagina.pg-pagina { padding-top: 32px; padding-bottom: 48px; }
 .lg .pg { min-width: 0; padding-bottom: 8px; }
 .lg .pg > :first-child { margin-top: 12px; }
 .lg .pg .cu-grupo { margin-top: 20px; }
 .lg .pg .cu-cab + .cu-grupo { margin-top: 0; }
 .lg .pg .cu-pie + .cu-grupo { margin-top: 28px; }
+/* Los rótulos de grupo alinean con el contenido: main.scroll ya trae el margen lateral de 16 px. */
+.lg .pg .cu-cab, .lg .pg .cu-pie { margin-inline: 0; }
 .lg .pg .cu-celda.texto { font-size: 17px; line-height: 22px; color: var(--ink); }
 /* Encabezados de grupo en frase normal (las fechas de Intl llegan en minúscula). */
 .lg .pg .cu-cab::first-letter { text-transform: uppercase; }
 
 /* Lectura: título de artículo (Title 1), entradilla y cuerpo a 17/24 (DESIGN §4). Nada de títulos gigantes. */
-.lg .pg-de { margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lg .pg .pg-de { margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lg .pg h1 { margin: 4px 0 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); text-wrap: balance; }
-.lg .pg-lead { margin-top: 8px; font-size: 17px; line-height: 24px; color: var(--ink2); }
-.lg .pg h2.pg-sec { margin: 32px 0 0; font-size: 20px; line-height: 25px; font-weight: 600; color: var(--ink); text-wrap: balance; }
-.lg .pg h2.pg-sec + .cu-grupo { margin-top: 12px; }
-.lg .pg-txt { margin-top: 8px; font-size: 17px; line-height: 24px; color: var(--ink2); }
-.lg .pg-txt b, .lg .pg-lead b { color: var(--ink); font-weight: 600; }
-.lg .pg .pg-a, .lg .pg-lead a, .lg .pg-txt a, .lg .pg-legal a, .lg .pg .cu-pie a { color: var(--accent); text-decoration: none; }
-.lg .pg-firma { margin-top: 28px; font-size: 13px; line-height: 18px; color: var(--muted); }
-.lg .pg-firma a { color: var(--accent); text-decoration: none; }
-.lg .pg-pie { margin-top: 28px; font-size: 13px; line-height: 18px; color: var(--muted); text-align: center; text-wrap: balance; }
+.lg .pg .pg-lead { margin-top: 12px; font-size: 17px; line-height: 24px; color: var(--ink2); }
+.lg .pg h2.pg-sec { margin: 40px 0 0; font-size: 20px; line-height: 25px; font-weight: 600; color: var(--ink); text-wrap: balance; }
+.lg .pg h2.pg-sec + .cu-grupo { margin-top: 16px; }
+.lg .pg h2.pg-sec + .pg-txt, .lg .pg h2.pg-sec + .cu-cab { margin-top: 16px; }
+.lg .pg .pg-txt { margin-top: 8px; font-size: 17px; line-height: 24px; color: var(--ink2); }
+.lg .pg .pg-txt b, .lg .pg .pg-lead b { color: var(--ink); font-weight: 600; }
+.lg .pg .pg-a, .lg .pg .pg-lead a, .lg .pg .pg-txt a, .lg .pg-legal a, .lg .pg .cu-pie a { color: var(--accent); text-decoration: none; }
+.lg .pg .pg-firma { margin-top: 28px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .pg .pg-firma a { color: var(--accent); text-decoration: none; }
+.lg .pg .pg-pie { margin-top: 28px; font-size: 13px; line-height: 18px; color: var(--muted); text-align: center; text-wrap: balance; }
 
 /* Pasos numerados: es una secuencia real; el dato de la última foto, debajo en gris. */
 .lg .pg-paso { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 10px; padding: 12px 16px; }
@@ -53,8 +58,8 @@
 .lg .pg-regla input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line2); }
 .lg .pg-regla input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
 .lg .pg-regla input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border: 0; border-radius: 50%;
-  background: #fff; box-shadow: 0 .5px 4px rgba(0, 0, 0, .12), 0 6px 13px rgba(0, 0, 0, .12); }
-.lg .pg-regla input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 .5px 4px rgba(0, 0, 0, .12), 0 6px 13px rgba(0, 0, 0, .12); }
+  background: var(--surface); box-shadow: 0 .5px 4px rgba(0, 0, 0, .12), 0 6px 13px rgba(0, 0, 0, .12); }
+.lg .pg-regla input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--surface); box-shadow: 0 .5px 4px rgba(0, 0, 0, .12), 0 6px 13px rgba(0, 0, 0, .12); }
 .lg .pg-regla input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
 .lg .pg-regla .escala { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lg .pg-regla .recuento { margin-top: 10px; font-size: 15px; line-height: 20px; color: var(--muted); }
@@ -89,7 +94,7 @@
 /* Requisitos como Recordatorios: círculo vacío o petróleo con la marca. */
 .lg .pg .cu-celda.req { grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 12px; align-items: start; padding-block: 12px; }
 .lg .pg-check { display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--line2); border-radius: 50%; box-sizing: border-box; }
-.lg .pg-check.si { border: 0; background: var(--accent); color: #fff; }
+.lg .pg-check.si { border: 0; background: var(--accent); color: var(--btn-ink); }
 .lg .pg-check svg { width: 13px; height: 13px; }
 .lg .pg .cu-grupo.reqs > li + li::before { left: 52px; }
 .lg .pg-meses { display: grid; gap: 3px; margin-top: 8px; }
@@ -105,19 +110,21 @@
 
 /* Legal: el cuerpo real de cada texto, con la jerarquía de lectura; el resumen como grupo. */
 .lg .pg-legal h1 { margin: 4px 0 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
-.lg .pg-legal .legal-fecha { margin-top: 6px; font-size: 13px; line-height: 18px; color: var(--muted); }
-.lg .pg-legal .legal-resumen { margin-top: 20px; padding: 4px 16px; border-radius: 10px; background: var(--surface); }
-.lg .pg-legal .legal-resumen h2 { margin: 10px 0 2px; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--muted); }
+.lg .pg-legal .legal-fecha { margin-top: 12px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.lg .pg-legal .legal-resumen { margin-top: 20px; padding: 24px; border-radius: 10px; background: var(--surface); }
+.lg .pg-legal .legal-resumen h2 { margin: 0 0 16px; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--muted); }
 .lg .pg-legal .legal-resumen ul { margin: 0; padding: 0; list-style: none; }
 .lg .pg-legal .legal-resumen li { position: relative; list-style: none; padding: 11px 0; font-size: 17px; line-height: 22px; color: var(--ink); }
 .lg .pg-legal .legal-resumen li + li { border-top: 1px solid var(--line); }
-.lg .pg-legal > h2 { margin: 32px 0 0; font-size: 20px; line-height: 25px; font-weight: 600; color: var(--ink); text-wrap: balance; }
+.lg .pg-legal > h2 { margin: 40px 0 0; font-size: 20px; line-height: 25px; font-weight: 600; color: var(--ink); text-wrap: balance; }
 .lg .pg-legal h3 { margin: 20px 0 0; font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink); }
 .lg .pg-legal > p, .lg .pg-legal > ul, .lg .pg-legal > ol { margin-top: 8px; font-size: 17px; line-height: 24px; color: var(--ink2); }
+.lg .pg-legal > h2 + p, .lg .pg-legal > h2 + ul, .lg .pg-legal > h2 + ol { margin-top: 16px; }
 .lg .pg-legal > ul, .lg .pg-legal > ol { padding-left: 22px; }
 .lg .pg-legal > ul li + li, .lg .pg-legal > ol li + li { margin-top: 6px; }
 .lg .pg-legal b, .lg .pg-legal strong { color: var(--ink); font-weight: 600; }
-.lg .pg-legal .tabla { overflow-x: auto; }
+.lg .pg-legal .tabla { overflow-x: auto; margin-top: 16px; }
+.lg .pg-legal .tabla table { margin-top: 0; }
 .lg .pg-legal table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 15px; line-height: 20px; color: var(--ink2); }
 .lg .pg-legal th, .lg .pg-legal td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 
@@ -125,7 +132,7 @@
 .lg .pg-vacio { display: flex; flex-direction: column; align-items: center; padding: 18vh 16px 24px; text-align: center; }
 .lg .pg-vacio svg.ico { width: 48px; height: 48px; color: var(--muted); }
 .lg .pg-vacio h1 { margin-top: 16px; font-size: 20px; line-height: 25px; font-weight: 600; letter-spacing: 0; }
-.lg .pg-vacio p { margin-top: 6px; max-width: 32ch; font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .pg-vacio p { margin-top: 12px; max-width: 32ch; font-size: 15px; line-height: 20px; color: var(--muted); }
 .lg .pg-vacio .acciones { display: grid; gap: 12px; width: 100%; max-width: 340px; margin-top: 24px; }
 .lg .pg-vacio .acciones .cu-boton { margin-top: 0; }
 .lg .pg-enlace { min-height: 44px; color: var(--accent); font-size: 17px; }
@@ -152,7 +159,7 @@
 
 /* Escritorio de documentos públicos (desde 1024 px): rejilla de 1216 px con columna de lectura a la izquierda e índice pegajoso a la derecha. */
 @media (min-width: 1024px) {
-  .lg main.pg-pagina:has(> .pg-doc) { padding-top: 40px; padding-left: 0; padding-right: 0; }
+  .lg main.pg-pagina:has(> .pg-doc) { padding-top: 32px; padding-left: 0; padding-right: 0; }
   .lg main.pg-pagina > .pg.pg-doc {
     width: 100%; max-width: 1280px; margin: 0 auto;
     padding-inline: max(48px, env(safe-area-inset-left, 0px)) max(48px, env(safe-area-inset-right, 0px));
@@ -180,8 +187,10 @@
   .lg .pg-doc-indice a[aria-current] span { color: var(--accent); }
 
   .lg .pg-doc .pg-lead { margin-top: 12px; font-size: 18px; line-height: 28px; color: var(--ink2); }
+  .lg .pg-doc h2.pg-sec + .pg-txt { margin-top: 16px; }
+  .lg .pg-doc.pg-legal > h2 + p, .lg .pg-doc.pg-legal > h2 + ul, .lg .pg-doc.pg-legal > h2 + ol { margin-top: 16px; }
   .lg .pg-doc > h2.pg-sec, .lg .pg-doc.pg-legal > h2 {
-    margin: 44px 0 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.015em; scroll-margin-top: 88px;
+    margin: 40px 0 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.015em; scroll-margin-top: 88px;
   }
   .lg .pg-doc.pg-legal h3 { margin: 24px 0 0; font-size: 19px; line-height: 26px; font-weight: 600; }
   .lg .pg-doc .pg-txt, .lg .pg-doc.pg-legal > p, .lg .pg-doc.pg-legal > ul, .lg .pg-doc.pg-legal > ol {
@@ -208,12 +217,13 @@
   .lg .pg-doc .pg-paso small { margin-top: 4px; font-size: 14px; line-height: 20px; }
 
   .lg .pg-doc.pg-legal .legal-resumen {
-    margin-top: 28px; padding: 22px 24px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
+    margin-top: 28px; padding: 24px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
   }
-  .lg .pg-doc.pg-legal .legal-resumen h2 { margin: 0 0 12px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted); }
+  .lg .pg-doc.pg-legal .legal-resumen h2 { margin: 0 0 16px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted); }
   .lg .pg-doc.pg-legal .legal-resumen li { padding: 12px 0; font-size: 17px; line-height: 26px; }
   .lg .pg-doc.pg-legal .legal-resumen li:last-child { padding-bottom: 0; }
   .lg .pg-doc.pg-legal table { margin-top: 16px; font-size: 15px; line-height: 22px; }
+  .lg .pg-doc.pg-legal .tabla table { margin-top: 0; }
   .lg .pg-doc.pg-legal th, .lg .pg-doc.pg-legal td { padding: 12px 10px; }
   .lg .pg-doc.pg-legal th { font-size: 14px; font-weight: 600; color: var(--ink); }
 
@@ -227,7 +237,7 @@
   .lg .pg-vacio { padding: 16vh 24px 48px; }
   .lg .pg-vacio svg.ico { width: 56px; height: 56px; }
   .lg .pg-vacio h1 { margin-top: 20px; font-size: 32px; line-height: 38px; font-weight: 700; letter-spacing: -.02em; }
-  .lg .pg-vacio p { margin-top: 10px; max-width: 44ch; font-size: 17px; line-height: 26px; }
+  .lg .pg-vacio p { margin-top: 12px; max-width: 44ch; font-size: 17px; line-height: 26px; }
   .lg .pg-vacio .acciones { margin-top: 28px; max-width: 280px; }
   .lg .pg-vacio .acciones .cu-boton { border-radius: 999px; }
 }

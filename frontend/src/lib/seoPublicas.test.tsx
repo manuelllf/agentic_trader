@@ -25,6 +25,9 @@ import { generateMetadata as metaAviso } from "@/app/(liga)/legal/aviso/page";
 import { generateMetadata as metaPrivacidad } from "@/app/(liga)/legal/privacidad/page";
 import { generateMetadata as metaTerminos } from "@/app/(liga)/legal/terminos/page";
 import { generateMetadata as metaCookies } from "@/app/(liga)/legal/cookies/page";
+import { generateMetadata as metaBorrarCuenta } from "@/app/(liga)/legal/borrar-cuenta/page";
+import { generateMetadata as metaPantallas } from "@/app/(liga)/pantallas/page";
+import { generateMetadata as metaPantalla } from "@/app/(liga)/pantallas/[slug]/page";
 import { generateMetadata as metaLiga } from "@/app/(liga)/liga/layout";
 import { generateMetadata as metaQuienesSomos } from "@/app/(liga)/quienes-somos/page";
 import { generateMetadata as metaPoliticaEditorial } from "@/app/(liga)/politica-editorial/page";
@@ -91,6 +94,8 @@ async function metadataDeRuta(rutaBase: string, idioma: Locale): Promise<Metadat
     "/legal/privacidad": metaPrivacidad,
     "/legal/terminos": metaTerminos,
     "/legal/cookies": metaCookies,
+    "/legal/borrar-cuenta": metaBorrarCuenta,
+    "/screener": metaPantallas,
     "/liga": metaLiga,
     "/quienes-somos": metaQuienesSomos,
     "/politica-editorial": metaPoliticaEditorial,
@@ -103,6 +108,9 @@ async function metadataDeRuta(rutaBase: string, idioma: Locale): Promise<Metadat
   }
   if (rutaBase.startsWith("/estrategias/")) {
     return metaEstrategia({ params: Promise.resolve({ estrategia: rutaBase.slice("/estrategias/".length) }) });
+  }
+  if (rutaBase.startsWith("/screener/")) {
+    return metaPantalla({ params: Promise.resolve({ slug: rutaBase.slice("/screener/".length) }) });
   }
   throw new Error(`Ruta del sitemap sin mapeo en seoPublicas.test: ${rutaBase}`);
 }

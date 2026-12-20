@@ -137,7 +137,7 @@ describe("Archivo del críptico", () => {
     expect(nodo.querySelector("h1")?.textContent).toBe("Cryptic archive");
     expect(nodo.querySelector(".cr-meta")?.textContent).toBe("3 puzzles since October 31, 2026");
     expect(hrefs()).toEqual(["/en/criptico", "/en/criptico/2", "/en/criptico/1"]);
-    expect(nodo.querySelector('a.cr-icono')?.getAttribute("href")).toBe("/en/criptico/archivo");
+    expect(nodo.querySelector('a.cr-icono')?.getAttribute("href")).toBe("/en/criptico/archive");
   });
 
   it("si la lista no llegó, lo dice y deja reintentar", async () => {

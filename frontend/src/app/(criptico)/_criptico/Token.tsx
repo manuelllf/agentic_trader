@@ -25,7 +25,7 @@ export default function Token({ idioma, textos, token, accion }: {
     return () => { activo = false; };
   }, [token, accion, intento, clavePeticion]);
   return <main className="cr-estado" lang={idioma}>
-    <h1>{t(`cr_${accion}_titulo`)}</h1>{estado === "cr_cargando" ? <Esqueleto variante="lista" etiqueta={t(estado)} /> : <p role="status">{t(estado)}</p>}
+    <h1>{t(accion === "confirmar" ? "cr_confirmar_h1" : "cr_baja_h1")}</h1>{estado === "cr_cargando" ? <Esqueleto variante="lista" etiqueta={t(estado)} /> : <p role="status">{t(estado)}</p>}
     {estado === "cr_error" && <button type="button" className="btn pri" onClick={() => setIntento(n => n + 1)}>{t("cr_reintentar")}</button>}
     <a className="cr-enlace" href={ruta(idioma)}>{t("cr_volver")}</a>
   </main>;

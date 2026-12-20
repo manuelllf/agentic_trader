@@ -1,7 +1,7 @@
 // Service worker: instalación PWA + notificaciones push (VAPID).
 // El caché solo toca GETs del MISMO origen (nunca la API del backend, que vive en otro puerto).
 // Solo recursos estáticos y páginas públicas; nunca sesión, HTML privado ni respuestas RSC.
-const CACHE = "vennett-v17-aprender";
+const CACHE = "vennett-v18-screener";
 const INMUTABLE = /^\/_next\/static\//;
 const LOCALE_KEY = new URL("/__vennett_locale__", self.location.origin).href;
 const clientLocales = new Map();

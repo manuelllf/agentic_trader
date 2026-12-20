@@ -1,22 +1,22 @@
 "use client";
 
-// Secciones de la portada (maqueta v31): hero con garantías, banda de cifras, tres referencias de la casa,
-// semana de la casa, boletín, suscripción y crucigrama críptico.
+// Secciones de la portada (maqueta v31): hero con garantías, problema, globo de la demo, tres referencias
+// de la casa, confianza con tarjeta oscura simulada, boletín, suscripción y crucigrama críptico.
 
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import type { EstadoCriptico } from "@/lib/criptico/estado";
-import type { CasaSemana, SemanaDemo } from "@/lib/liga/portada";
 import { ESTRATEGIAS_CASA } from "../estrategias/casas";
 import { Boton } from "../_ui/Boton";
 import { CASA } from "../_ui/casa";
+import { Marca } from "../_ui/Marca";
 import { hrefPublico } from "../_ui/enlacesPublicos";
 import { EST_EJEMPLO, SP_EJEMPLO, type Lienzo } from "./curvas";
 import { Horquilla } from "./Horquilla";
 import {
-  diaMes, diaMesCorto, miles, porcentaje, porcentajeSinSigno, puntosPorcentuales, tramo, type Idioma,
+  diaMes, diaMesCorto, miles, porcentaje, porcentajeSinSigno, puntosPorcentuales, type Idioma,
 } from "./formato";
 
 export type ArticuloPortada = { slug: string; titulo: string; publicado_en: string };
@@ -40,8 +40,6 @@ function Icono({ nombre }: { nombre: NombreIcono }) {
     </span>
   );
 }
-
-const TOTAL_DEFECTO = 5692;
 
 export function Hero({ total, idioma }: { total: number | null; idioma: Idioma }) {
   const t = useTranslations();
@@ -93,19 +91,30 @@ export function Hero({ total, idioma }: { total: number | null; idioma: Idioma }
   );
 }
 
-export function Banda({ total, idioma }: { total: number | null; idioma: Idioma }) {
+const DOLORES = ["hoja", "banco", "miedo"] as const;
+
+export function Dolor() {
   const t = useTranslations();
   return (
-    <section className="banda" aria-label="Vennett">
-      <div className="contenedor banda-grid">
-        <div><b className="cifra">{miles(total ?? TOTAL_DEFECTO, idioma)}</b><span>{t("portada_banda_empresas")}</span></div>
-        <div><b className="cifra">7</b><span>{t("portada_banda_estilos")}</span></div>
-        <div><b className="cifra">3</b><span>{t("portada_banda_casa")}</span></div>
+    <section className="seccion" id="problema" aria-labelledby="problema-t">
+      <div className="contenedor">
+        <div className="cab-seccion">
+          <p className="ceja">{t("portada_dolor_ceja")}</p>
+          <h2 id="problema-t">{t("portada_dolor_titulo")}<span className="punto">.</span></h2>
+        </div>
+        <ol className="linea-semana">
+          {DOLORES.map((dolor) => (
+            <li key={dolor}>
+              <h3>{t(`portada_dolor_${dolor}_titulo`)}</h3>
+              <p className="nota">{t(`portada_dolor_${dolor}_texto`)}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="dolor-cierre">{t("portada_dolor_cierre")}</p>
       </div>
     </section>
   );
 }
-
 
 const EJEMPLO_CASA = {
   alpha: { icono: "agente" as const, rent: 14.2, alfa: 4.9, delante: true },
@@ -161,57 +170,62 @@ export function ReferenciasCasa({ idioma }: { idioma: Idioma }) {
   );
 }
 
-const SEMANA_EJEMPLO: SemanaDemo = {
-  dia_inicio: "2026-12-07",
-  dia_fin: "2026-12-11",
-  sp: 1.2,
-  casa: [
-    { casa: "alpha", rentabilidad: 1.8, dif_sp: 0.6 },
-    { casa: "omega", rentabilidad: 0.3, dif_sp: -0.9 },
-    { casa: "lambda", rentabilidad: -0.2, dif_sp: -1.4 },
-  ],
-};
+const CONFIANZA = ["banco", "cifrado", "papel"] as const;
 
-const ORDEN_CASA: Record<CasaSemana["casa"], number> = { alpha: 0, omega: 1, lambda: 2 };
+const FILAS_CONFIANZA = [
+  { clave: "calidad", pos: 1, alfa: 3.1, ancho: 78 },
+  { clave: "dividendo", pos: 2, alfa: 1.8, ancho: 64 },
+  { clave: "crecimiento", pos: 3, alfa: -0.6, ancho: 57 },
+] as const;
 
-export function Semana({ semana, idioma }: { semana: SemanaDemo | null; idioma: Idioma }) {
+export function Confianza({ idioma }: { idioma: Idioma }) {
   const t = useTranslations();
-  const esEjemplo = !semana;
-  const datos = semana ?? SEMANA_EJEMPLO;
-  const filas = [...datos.casa].sort((a, b) => ORDEN_CASA[a.casa] - ORDEN_CASA[b.casa]);
-  const ganan = filas.filter((c) => (c.dif_sp ?? 0) > 0).length;
-  const fechas = esEjemplo
-    ? { desde: t("portada_semana_ejemplo_desde"), hasta: t("portada_semana_ejemplo_hasta") }
-    : tramo(datos.dia_inicio, datos.dia_fin, idioma);
-  const num = (c: ReactNode) => <span className="num-d">{c}</span>;
-
   return (
-    <section className="seccion" id="semana" aria-labelledby="semana-t">
-      <div className="contenedor columna-texto">
-        <h2 id="semana-t">{t("portada_semana_titulo", { n: ganan })}</h2>
-        {datos.sp !== null && (
-          <p className="bajada">
-            {t.rich(datos.sp < 0 ? "portada_semana_bajada_cae" : "portada_semana_bajada_sube", {
-              sp: porcentajeSinSigno(datos.sp, idioma), desde: fechas.desde, hasta: fechas.hasta, num,
-            })}
-          </p>
-        )}
-        <ul className="filas-dato">
-          {filas.map((c) => (
-            <li key={c.casa}>
-              <div className="fila-dato">
-                <span>{CASA[c.casa].nombre}</span>
-                <b className="cifra">
-                  {t("portada_semana_fila", {
-                    rent: c.rentabilidad === null ? "-" : porcentaje(c.rentabilidad, idioma),
-                    alfa: c.dif_sp === null ? "-" : puntosPorcentuales(c.dif_sp, idioma),
-                  })}
-                </b>
-              </div>
+    <section className="seccion" id="confianza" aria-labelledby="confianza-t">
+      <div className="contenedor">
+        <div className="cab-seccion">
+          <p className="ceja">{t("portada_confianza_ceja")}</p>
+          <h2 id="confianza-t">{t("portada_confianza_titulo")}<span className="punto">.</span></h2>
+          <p className="bajada">{t("portada_confianza_bajada")}</p>
+        </div>
+        <figure className="confianza-tarjeta" role="img" aria-label={t("portada_confianza_alt")}>
+          <div aria-hidden="true">
+            <div className="confianza-top">
+              <Marca className="confianza-marca" />
+              <span className="confianza-pill">{t("portada_ejemplo_etiqueta")}</span>
+            </div>
+            <div className="confianza-titulo">
+              <span className="cf-liga">{t("portada_confianza_liga")}</span>
+              <span className="cf-jornada">{t("portada_confianza_jornada")}</span>
+            </div>
+            <div className="confianza-filas">
+              {FILAS_CONFIANZA.map((fila) => (
+                <div className="confianza-fila" key={fila.clave}>
+                  <span className="cf-pos">{fila.pos}</span>
+                  <span className="cf-dato">
+                    <span className="cf-nombre">{t(`builder_style_${fila.clave}_titulo`)}</span>
+                    <span className="cf-barra"><i style={{ width: `${fila.ancho}%` }} /></span>
+                  </span>
+                  <span className={`cf-valor ${fila.alfa >= 0 ? "pos" : "neg"}`}>{puntosPorcentuales(fila.alfa, idioma)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="confianza-chips">
+              <span>{t("portada_confianza_chip_banco")}</span>
+              <span>{t("portada_confianza_chip_cifrado")}</span>
+              <span>{t("portada_confianza_chip_papel")}</span>
+            </div>
+          </div>
+        </figure>
+        <p className="confianza-pie">{t("portada_confianza_pie")}</p>
+        <ol className="linea-semana">
+          {CONFIANZA.map((punto) => (
+            <li key={punto}>
+              <h3>{t(`portada_confianza_${punto}_titulo`)}</h3>
+              <p className="nota">{t(`portada_confianza_${punto}_texto`)}</p>
             </li>
           ))}
-        </ul>
-        <p className="nota">{t(esEjemplo ? "portada_semana_nota_ejemplo" : "portada_semana_nota_real")}</p>
+        </ol>
       </div>
     </section>
   );

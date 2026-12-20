@@ -593,5 +593,6 @@
   "api_error_seg_formato": "No hemos podido leer el fichero. Revisa el formato.",
   "api_error_seg_cabecera": "La primera fila tiene que ser una cabecera con empresa, acciones y precio.",
   "api_error_seg_separador": "No hemos podido reconocer el separador del fichero.",
-  "api_error_seg_separador_ambiguo": "El separador del fichero es ambiguo. Reexpórtalo desde la hoja de cálculo."
+  "api_error_seg_separador_ambiguo": "El separador del fichero es ambiguo. Reexpórtalo desde la hoja de cálculo.",
+  "api_error_pantalla_no_encontrada": "Esa pantalla no existe."
 }

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { VERSION_LEGAL, fechaLegal } from "./datos";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
+import { urlsDeIdiomas } from "@/i18n/rutas";
 import { Chevron } from "../cuenta/marco";
 import { JsonLd } from "@/lib/jsonLd";
 import { URL_PUBLICA } from "@/lib/sitio";
@@ -26,12 +27,12 @@ export async function PlantillaLegal({
 }: { titulo: string; tituloCorto?: string; actual: DocumentoLegal; resumen?: ReactNode[]; children: ReactNode }) {
   const t = await getTranslations();
   const locale = normalizeLocale(await getLocale()) ?? "es";
-  const url = `${URL_PUBLICA}${locale === "en" ? "/en" : ""}/legal/${actual === "borrar" ? "borrar-cuenta" : actual}`;
+  const url = urlsDeIdiomas(URL_PUBLICA, `/legal/${actual === "borrar" ? "borrar-cuenta" : actual}`)[locale];
   const datos = [
     {
       "@context": "https://schema.org", "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${locale === "en" ? "/en" : "/"}` },
+        { "@type": "ListItem", position: 1, name: "Vennett", item: urlsDeIdiomas(URL_PUBLICA, "/")[locale] },
         { "@type": "ListItem", position: 2, name: titulo, item: url },
       ],
     },

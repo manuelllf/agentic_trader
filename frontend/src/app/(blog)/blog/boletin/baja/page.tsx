@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page() {
   const t = await traductor();
   return <main lang="es">
-    <h1>{t("blog_unsubscribe_title")}</h1><p>{t("blog_unsubscribe_intro")}</p>
+    <h1>{t("blog_unsubscribe_h1")}</h1><p>{t("blog_unsubscribe_intro")}</p>
     <DarseDeBaja textos={{ boton: t("blog_unsubscribe_button"), espera: t("blog_unsubscribe_wait"), exito: t("blog_unsubscribe_success"),
       invalido: t("blog_unsubscribe_invalid"), error: t("blog_newsletter_error") }} />
   </main>;

@@ -5,6 +5,7 @@ import { listarPublicados } from "@/lib/blog/publico";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
 import { ESTRATEGIAS_CASA } from "@/app/(liga)/estrategias/casas";
 import { ESTILOS, slugDeEstilo } from "@/app/(liga)/estrategias/estilos";
+import { PANTALLAS } from "@/app/(liga)/pantallas/catalogo";
 import { listarPublicados as listarCripticos } from "@/lib/criptico/publico";
 import { activosDisponibles } from "@/lib/liga/activos";
 import { asistentesMcpHabilitado } from "@/app/(liga)/cuenta/asistentes/habilitado";
@@ -25,7 +26,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/estrategias", ...ESTRATEGIAS_CASA.map(e => `/estrategias/${e.slug}`),
     ...ESTILOS.map(e => `/estrategias/${slugDeEstilo(e.clave)}`),
     ...rutasCalculadoras,
-    "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga",
+    "/screener", ...PANTALLAS.filter(p => p.disponible).map(p => `/screener/${p.slug}`),
+    "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/legal/borrar-cuenta", "/liga",
     "/quienes-somos", "/politica-editorial",
     ...(asistentesMcpHabilitado() ? ["/mcp"] : [])]
     .flatMap(ruta => {
@@ -62,7 +64,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .map(i => ({ url: `${URL_PUBLICA}${i === 0 ? "" : "/en"}/criptico`, lastModified: cripticos[i].at(-1)?.fecha ?? FECHA_SITIO }));
   // El archivo se anuncia con la fecha del último acertijo, que es cuando cambia.
   const listas = [0, 1].filter(i => cripticos[i].length > 0)
-    .map(i => ({ url: `${URL_PUBLICA}${i === 0 ? "" : "/en"}/criptico/archivo`, lastModified: cripticos[i].at(-1)?.fecha }));
+    .map(i => ({ url: `${URL_PUBLICA}${i === 0 ? "" : "/en"}/criptico/${i === 0 ? "archivo" : "archive"}`, lastModified: cripticos[i].at(-1)?.fecha }));
   return [...fijas, entrada("es", undefined, es[0]?.publicado_en), entrada("en", undefined, en[0]?.publicado_en),
     ...es.map(a => entrada("es", a.slug, a.publicado_en)), ...en.map(a => entrada("en", a.slug, a.publicado_en)),
     ...portadas, ...listas, ...archivo];

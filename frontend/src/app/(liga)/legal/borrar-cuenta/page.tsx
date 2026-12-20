@@ -1,10 +1,10 @@
 import { PlantillaLegal } from "../PlantillaLegal";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { metadataCompartir } from "@/lib/sitio";
 
 export async function generateMetadata() {
-  const t = await getTranslations();
-  return metadataCompartir({ titulo: `${t("legal_delete_short")} · Vennett`, descripcion: t("meta_legal_borrar_descripcion"), idioma: "es", ruta: "/legal/borrar-cuenta" });
+  const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
+  return metadataCompartir({ titulo: `${t("legal_delete_short")} · Vennett`, descripcion: t("meta_legal_borrar_descripcion"), idioma, ruta: "/legal/borrar-cuenta" });
 }
 
 // Página pública para pedir el borrado de la cuenta sin tener la app (requisito de Google Play).

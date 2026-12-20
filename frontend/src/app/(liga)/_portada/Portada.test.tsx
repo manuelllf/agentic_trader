@@ -11,8 +11,9 @@ const globoMock = vi.hoisted(() => ({
   senalar: vi.fn(),
   destruir: vi.fn(),
 }));
+const navegacion = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("../_sesion/SesionContext", () => ({ useRedirigirSiHaySesion: () => sesion.valor }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: navegacion.push, replace: vi.fn() }) }));
 vi.mock("./portada.css", () => ({}));
 vi.mock("../_ui/marco-publico.css", () => ({}));
 vi.mock("@/components/selector-idioma.css", () => ({}));
@@ -136,6 +137,7 @@ describe("Portada", () => {
     globoMock.encender.mockClear();
     globoMock.senalar.mockClear();
     globoMock.destruir.mockClear();
+    navegacion.push.mockClear();
     contenedor = document.createElement("div");
     document.body.append(contenedor);
     root = createRoot(contenedor);
@@ -175,7 +177,9 @@ describe("Portada", () => {
     const ctaProbar = el.querySelector('.hero-texto a.btn.pri');
     expect(ctaProbar?.getAttribute("href")).toBe("#tu-idea");
     const ctaEstrategias = el.querySelector('.hero-texto a.btn:not(.pri)');
-    expect(ctaEstrategias?.getAttribute("href")).toBe(idioma === "en" ? "/en/estrategias" : "/estrategias");
+    expect(ctaEstrategias?.getAttribute("href")).toBe(idioma === "en" ? "/en/strategies" : "/estrategias");
+    expect(el.querySelector("#pantallas")).toBeNull();
+    expect(el.querySelector('footer.pp a[href="' + (idioma === "en" ? "/en/screener" : "/screener") + '"]')).not.toBeNull();
     expect(el.querySelector(".mock-pie")?.textContent).toBe(idioma === "en" ? "Illustrative example" : "Ejemplo ilustrativo");
   });
 
@@ -307,24 +311,61 @@ describe("Portada", () => {
     const el = pintarSsr({ idioma });
     const prefijo = idioma === "en" ? "/en" : "";
     const filas = [...el.querySelectorAll("a.fila-casa")];
-    expect(filas.map((f) => f.getAttribute("href"))).toEqual([
-      `${prefijo}/estrategias/alpha-agente-ia`,
-      `${prefijo}/estrategias/omega-caidas-fuertes`,
-      `${prefijo}/estrategias/lambda-puntuacion`,
+    expect(filas.map((f) => f.getAttribute("href"))).toEqual(idioma === "en" ? [
+      `${prefijo}/strategies/alpha-ai-agent`,
+      `${prefijo}/strategies/omega-sharp-drops`,
+      `${prefijo}/strategies/lambda-score`,
+    ] : [
+      "/estrategias/alpha-agente-ia",
+      "/estrategias/omega-caidas-fuertes",
+      "/estrategias/lambda-puntuacion",
     ]);
     expect(filas.map((f) => f.querySelector(".fc-texto b")?.textContent)).toEqual(["Alpha", "Omega", "Lambda"]);
     expect(filas.every((f) => f.querySelectorAll(".fc-texto > *").length === 2)).toBe(true);
     expect(el.querySelector(".nota-casa a")?.getAttribute("href")).toBe(`${prefijo}/liga`);
   });
 
-  it("muestra la semana real si llega del backend y semana de ejemplo ilustrativo si no llega", () => {
-    const real = pintarSsr();
-    expect(real.querySelector("#semana-t")?.textContent).toBe("La semana pasada, ninguna de las tres de Vennett batió al S&P 500");
-    expect(real.querySelector("#semana")?.textContent).toContain("El S&P 500 cayó un 8,6 % del 16 al 20 de noviembre.");
+  it("muestra el problema antes de la demo y la confianza con la tarjeta simulada", () => {
+    const el = pintarSsr();
+    expect(el.querySelector("#problema-t")?.textContent).toBe("Probar tu idea no debería exigir un bróker.");
+    expect(el.querySelector("#confianza-t")?.textContent).toBe("Sin conectar tu banco ni tu bróker.");
+    expect(el.querySelectorAll("#confianza img")).toHaveLength(0);
+    expect(el.querySelector(".confianza-tarjeta")?.getAttribute("aria-label")).toBe("Ilustración oscura de la liga, sin datos reales");
+    expect(el.querySelector(".confianza-chips span")?.textContent).toBe("Sin banco ni bróker");
+    expect(el.querySelector(".confianza-marca")?.getAttribute("aria-label")).toBe("Vennett");
+    expect(el.querySelectorAll(".confianza-fila")).toHaveLength(3);
+    expect(el.querySelector(".confianza-fila .cf-nombre")?.textContent).toBe("Calidad a precio razonable");
+    expect(el.querySelector(".confianza-fila .cf-valor")?.textContent).toContain("3,1");
+    expect(el.querySelector("#semana")).toBeNull();
+  });
 
-    const ejemplo = pintarSsr({ demo: { ...DEMO, semana: null } });
-    expect(ejemplo.querySelector("#semana-t")?.textContent).toBe("La semana pasada, una de las tres de Vennett batió al S&P 500");
-    expect(ejemplo.querySelector("#semana .nota")?.textContent).toContain("Ejemplo ilustrativo");
+  it("ofrece el campo de idea propia junto a los ejemplos", () => {
+    const el = pintarSsr();
+    const campo = el.querySelector<HTMLInputElement>(".idea-propia input");
+    expect(campo?.getAttribute("placeholder")).toBe("Escribe tu idea con tus palabras");
+    expect(campo?.hasAttribute("disabled")).toBe(false);
+    const boton = el.querySelector<HTMLButtonElement>(".idea-propia button");
+    expect(boton?.textContent).toBe("Probar mi idea");
+    expect(boton?.hasAttribute("disabled")).toBe(true);
+    expect(el.querySelector("#estilos-pista")?.textContent).toBe("O prueba uno de estos ejemplos:");
+  });
+
+  it("al enviar la idea propia lleva al registro conservando el texto para Crear", () => {
+    montar();
+    const campo = contenedor.querySelector<HTMLInputElement>(".idea-propia input")!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setter.call(campo, "  dividendos que no estén caras  ");
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const boton = contenedor.querySelector<HTMLButtonElement>(".idea-propia button")!;
+    expect(boton.disabled).toBe(false);
+    act(() => {
+      contenedor.querySelector<HTMLFormElement>(".idea-propia")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(navegacion.push).toHaveBeenCalledWith(
+      `/registrar?next=${encodeURIComponent(`/crear?idea=${encodeURIComponent("dividendos que no estén caras")}`)}`,
+    );
   });
 
   it.each(["es", "en"] as const)("explica la semana de la liga y las dudas en su sitio en %s", (idioma) => {
@@ -332,13 +373,14 @@ describe("Portada", () => {
     const prefijo = idioma === "en" ? "/en" : "";
     const orden = [...el.querySelectorAll("main section.seccion")].map((s) => s.id || s.getAttribute("aria-labelledby"));
     expect(orden.indexOf("liga-semana")).toBe(orden.indexOf("tu-idea") + 1);
-    expect(orden.indexOf("faq")).toBe(orden.indexOf("semana") + 1);
+    expect(orden.indexOf("tu-idea")).toBe(orden.indexOf("problema") + 1);
+    expect(orden.indexOf("faq")).toBe(orden.indexOf("confianza") + 1);
     expect(el.querySelectorAll("#liga-semana li")).toHaveLength(3);
     expect(el.querySelectorAll("#liga-semana .btn")).toHaveLength(0);
-    expect(el.querySelector("#liga-semana a")?.getAttribute("href")).toBe(`${prefijo}/como-funciona`);
+    expect(el.querySelector("#liga-semana a")?.getAttribute("href")).toBe(idioma === "en" ? "/en/how-it-works" : "/como-funciona");
     expect(el.querySelectorAll("#faq details")).toHaveLength(6);
-    expect(el.querySelector("#semana")?.classList.contains("sand")).toBe(false);
-    expect(el.querySelectorAll("main section.seccion:not(#tu-idea) .ceja")).toHaveLength(0);
+    expect(el.querySelector("#confianza")?.classList.contains("sand")).toBe(false);
+    expect(el.querySelectorAll("main section.seccion:not(#tu-idea) .ceja")).toHaveLength(2);
   });
 
   it.each(["es", "en"] as const)("enlaza boletín y crucigrama en %s", (idioma) => {
@@ -351,7 +393,7 @@ describe("Portada", () => {
     expect(el.querySelectorAll("#crucigrama .casilla")).toHaveLength(6);
     expect([...el.querySelectorAll("#crucigrama .acciones a")].map((a) => a.getAttribute("href"))).toEqual([
       `${prefijo}/criptico`,
-      `${prefijo}/criptico/archivo`,
+      idioma === "en" ? "/en/criptico/archive" : "/criptico/archivo",
     ]);
     const previa = el.querySelector("#crucigrama .cruci-previa");
     expect(previa?.getAttribute("aria-hidden")).toBe("true");
@@ -368,13 +410,13 @@ describe("Portada", () => {
     expect(el.querySelectorAll("#crucigrama .cruci-previa-fila")).toHaveLength(4);
   });
 
-  it("sin datos de la demo no pinta canvas ni empresas ficticias pero sí hero, estilos y semana ilustrativa", () => {
+  it("sin datos de la demo no pinta canvas ni empresas ficticias pero sí hero, estilos y confianza", () => {
     const el = pintarSsr({ demo: null });
     expect(el.querySelector("h1")?.textContent).toBe("Escribe tu idea. Vennett la pone a prueba contra el S&P 500.");
     expect(el.querySelector("canvas")).toBeNull();
     expect(el.querySelectorAll('.estilos [role="radio"]')).toHaveLength(7);
     expect(el.querySelectorAll(".cinco li")).toHaveLength(0);
     expect(el.querySelector(".criba .nota")?.textContent).toContain("Ejemplo ilustrativo");
-    expect(el.querySelector("#semana .nota")?.textContent).toContain("Ejemplo ilustrativo");
+    expect(el.querySelector("#confianza .confianza-pie")?.textContent).toBe("Ilustración simulada, sin datos reales.");
   });
 });

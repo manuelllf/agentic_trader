@@ -41,12 +41,12 @@ describe("SelectorIdioma", () => {
   // Con enlace normal, el clic no apila historial: la versión nueva reemplaza la actual y atrás vuelve a la página de antes.
   it("con enlaces: un clic normal carga la otra versión reemplazando la entrada", () => {
     vi.mocked(cargarDocumento).mockClear();
-    const host = montar({ actual: "es", etiqueta: "Idioma", enlaces: { es: "/como-funciona", en: "/en/como-funciona" } });
+    const host = montar({ actual: "es", etiqueta: "Idioma", enlaces: { es: "/como-funciona", en: "/en/how-it-works" } });
     const en = host.querySelectorAll("a")[0];
     const evento = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
     act(() => { en.dispatchEvent(evento); });
     expect(evento.defaultPrevented).toBe(true);
-    expect(cargarDocumento).toHaveBeenCalledExactlyOnceWith("/en/como-funciona");
+    expect(cargarDocumento).toHaveBeenCalledExactlyOnceWith("/en/how-it-works");
   });
 
   it("con enlaces: Ctrl+clic deja que el navegador abra la pestaña", () => {

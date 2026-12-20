@@ -3,8 +3,9 @@
 // Sección «Tu idea» de la portada (maqueta v31): globo compacto, selector de los 7 estilos como radiogroup
 // y criba en tres pasos con selector de tamaño de cartera (3, 5, 7 o 10 empresas).
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ORDEN_ESTILOS, type PortadaDemo } from "@/lib/liga/portada";
 import { CLAVES_PESO, ESTILOS, slugDeEstilo, valorRegla } from "../estrategias/estilos";
@@ -23,6 +24,8 @@ type Props = { datos: PortadaDemo | null; idioma: Idioma };
 
 export function Demo({ datos, idioma }: Props) {
   const t = useTranslations();
+  const router = useRouter();
+  const [idea, setIdea] = useState("");
   const [k, setK] = useState(0);
   const [nEmpresas, setNEmpresas] = useState<TamanoCartera>(5);
   const claveActual = ORDEN_ESTILOS[k];
@@ -85,6 +88,13 @@ export function Demo({ datos, idioma }: Props) {
   const senalarEmpresa = (indice: number) => {
     globo.current?.senalar(indice, -1);
   };
+  const enviarIdea = (ev: FormEvent) => {
+    ev.preventDefault();
+    const texto = idea.trim();
+    if (!texto) return;
+    const destino = `/crear?idea=${encodeURIComponent(texto)}`;
+    router.push(hrefPublico(`/registrar?next=${encodeURIComponent(destino)}`, idioma));
+  };
 
   const moverEstilo = (indice: number, tecla: string) => {
     const paso = tecla === "ArrowDown" || tecla === "ArrowRight" ? 1 : tecla === "ArrowUp" || tecla === "ArrowLeft" ? -1 : 0;
@@ -121,6 +131,19 @@ export function Demo({ datos, idioma }: Props) {
               </div>
             )}
 
+            <form className="idea-propia" onSubmit={enviarIdea}>
+              <input
+                type="text"
+                value={idea}
+                onChange={(ev) => setIdea(ev.target.value)}
+                placeholder={t("portada_idea_placeholder")}
+                aria-label={t("portada_idea_placeholder")}
+                maxLength={500}
+              />
+              <button type="submit" className="btn pri" disabled={!idea.trim()}>
+                {t("portada_idea_boton")}
+              </button>
+            </form>
             <p className="nota estilos-pista" id="estilos-pista">{t("portada_estilos_pista")}</p>
             <div className="estilos" role="radiogroup" aria-labelledby="estilos-pista">
               {ORDEN_ESTILOS.map((clave, j) => (

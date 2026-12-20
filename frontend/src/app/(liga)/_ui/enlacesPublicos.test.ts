@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ENLACES_LEGALES, GRUPOS_PIE, MENU_PUBLICO, conMarcoPublico, gruposPie, hrefPublico, seccionActiva } from "./enlacesPublicos";
 
 describe("menú público", () => {
-  it("tiene las siete entradas de la maqueta, en su orden, y el Boletín sigue en /blog", () => {
+  it("tiene las ocho entradas de la maqueta, en su orden, y el Boletín sigue en /blog", () => {
     expect(MENU_PUBLICO.map((m) => m.id)).toEqual(
-      ["inicio", "estrategias", "clasificacion", "aprender", "boletin", "criptico", "calculadoras"]);
+      ["inicio", "estrategias", "clasificacion", "aprender", "boletin", "criptico", "calculadoras", "pantallas"]);
     expect(MENU_PUBLICO.map((m) => m.ruta)).toEqual(
-      ["/", "/estrategias", "/liga", "/aprender", "/blog", "/criptico", "/calculadoras"]);
+      ["/", "/estrategias", "/liga", "/aprender", "/blog", "/criptico", "/calculadoras", "/screener"]);
   });
 
   it("pone /en delante de cualquier ruta en inglés sin duplicarlo", () => {
@@ -15,8 +15,13 @@ describe("menú público", () => {
     expect(hrefPublico("/blog", "en")).toBe("/en/blog");
     expect(hrefPublico("/en/blog", "en")).toBe("/en/blog");
     expect(hrefPublico("/en/blog", "es")).toBe("/blog");
-    expect(hrefPublico("/calculadoras/fire", "en")).toBe("/en/calculadoras/fire");
+    expect(hrefPublico("/calculadoras/fire", "en")).toBe("/en/calculators/fire");
+    expect(hrefPublico("/screener", "en")).toBe("/en/screener");
+    expect(hrefPublico("/calculadoras/interes-compuesto", "en")).toBe("/en/calculators/compound-interest");
     expect(hrefPublico("/criptico/12", "en")).toBe("/en/criptico/12");
+    expect(hrefPublico("/criptico/archivo", "en")).toBe("/en/criptico/archive");
+    expect(hrefPublico("/en/criptico/archive", "es")).toBe("/criptico/archivo");
+    expect(hrefPublico("/blog/boletin/baja", "en")).toBe("/en/blog/newsletter/unsubscribe");
     expect(hrefPublico("/privadas", "en")).toBe("/privadas");
     expect(hrefPublico("/crear", "en")).toBe("/crear");
   });
@@ -28,6 +33,8 @@ describe("menú público", () => {
     expect(seccionActiva("/en/blog/mi-articulo")).toBe("boletin");
     expect(seccionActiva("/criptico/archivo/")).toBe("criptico");
     expect(seccionActiva("/calculadoras/fire")).toBe("calculadoras");
+    expect(seccionActiva("/screener")).toBe("pantallas");
+    expect(seccionActiva("/en/screener/low-pe-us-stocks")).toBe("pantallas");
     expect(seccionActiva("/liga")).toBe("clasificacion");
     expect(seccionActiva("/quienes-somos")).toBeNull();
     expect(seccionActiva("/legal/aviso")).toBeNull();
@@ -78,8 +85,8 @@ describe("pie público", () => {
 
 describe("páginas de la liga con cabecera y pie públicos", () => {
   it("incluye lo público y las calculadoras, en los dos idiomas, y deja fuera la app", () => {
-    for (const ruta of ["/estrategias", "/en/estrategias/alpha-agente-ia", "/aprender/crear-tu-estrategia", "/legal/terminos",
-      "/como-funciona", "/quienes-somos", "/politica-editorial", "/calculadoras", "/en/calculadoras/fire",
+    for (const ruta of ["/estrategias", "/en/strategies/alpha-ai-agent", "/aprender/crear-tu-estrategia", "/legal/terminos",
+      "/como-funciona", "/quienes-somos", "/politica-editorial", "/calculadoras", "/en/calculators/fire",
       "/mcp", "/en/mcp"]) {
       expect(conMarcoPublico(ruta), ruta).toBe(true);
     }

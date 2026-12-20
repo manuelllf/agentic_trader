@@ -2,6 +2,7 @@ import Link from "@/components/Enlace";
 import { Fragment } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
+import { urlsDeIdiomas } from "@/i18n/rutas";
 import { cifrasDelMetodo, leerMercado } from "@/lib/aprender";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
@@ -56,12 +57,11 @@ export default async function ComoFunciona() {
   });
   const negrita = (chunks: React.ReactNode) => <b>{chunks}</b>;
   const locale = normalizeLocale(idioma) ?? "es";
-  const prefijo = locale === "en" ? "/en" : "";
   const migas = {
     "@context": "https://schema.org", "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
-      { "@type": "ListItem", position: 2, name: t("help_title"), item: `${URL_PUBLICA}${prefijo}/como-funciona` },
+      { "@type": "ListItem", position: 1, name: "Vennett", item: urlsDeIdiomas(URL_PUBLICA, "/")[locale] },
+      { "@type": "ListItem", position: 2, name: t("help_title"), item: urlsDeIdiomas(URL_PUBLICA, "/como-funciona")[locale] },
     ],
   };
   return (

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { createTranslator } from "next-intl";
 import { loadMessages } from "@/i18n/messages";
-import ConfirmarBoletin from "../../../../_blog/ConfirmarBoletin";
+import DarseDeBaja from "../../../../_blog/DarseDeBaja";
 
 async function traductor() {
   const messages = await loadMessages("en");
@@ -10,14 +10,14 @@ async function traductor() {
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await traductor();
-  return { title: t("blog_confirm_title"), robots: { index: false, follow: false } };
+  return { title: t("blog_unsubscribe_title"), robots: { index: false, follow: false } };
 }
 
 export default async function Page() {
   const t = await traductor();
   return <main lang="en">
-    <h1>{t("blog_confirm_title")}</h1><p>{t("blog_confirm_intro")}</p>
-    <ConfirmarBoletin textos={{ boton: t("blog_confirm_button"), espera: t("blog_confirm_wait"), exito: t("blog_confirm_success"),
-      invalido: t("blog_confirm_invalid"), error: t("blog_newsletter_error") }} />
+    <h1>{t("blog_unsubscribe_h1")}</h1><p>{t("blog_unsubscribe_intro")}</p>
+    <DarseDeBaja textos={{ boton: t("blog_unsubscribe_button"), espera: t("blog_unsubscribe_wait"), exito: t("blog_unsubscribe_success"),
+      invalido: t("blog_unsubscribe_invalid"), error: t("blog_newsletter_error") }} />
   </main>;
 }

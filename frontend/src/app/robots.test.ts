@@ -6,7 +6,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 const REGLAS_ESPERADAS = {
   allow: "/",
-  disallow: ["/api/", "/admin/", "/cuenta/", "/blog/boletin/", "/en/blog/boletin/"],
+  disallow: ["/api/", "/admin/", "/cuenta/", "/blog/boletin/", "/en/blog/newsletter/"],
 };
 
 describe("robots", () => {

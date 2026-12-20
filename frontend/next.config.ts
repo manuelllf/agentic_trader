@@ -22,6 +22,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // En desarrollo el móvil entra por la IP de la LAN y Next bloquea sus recursos si falta el origen.
+  allowedDevOrigins: (process.env.ALLOWED_DEV_ORIGINS ?? "192.168.1.146").split(",").map((o) => o.trim()).filter(Boolean),
   // Genera un servidor autocontenido para una imagen Docker mínima.
   output: "standalone",
   // Paquetes del monorepo escritos en TypeScript (sin compilar): Next los transpila igual que el código de la web.

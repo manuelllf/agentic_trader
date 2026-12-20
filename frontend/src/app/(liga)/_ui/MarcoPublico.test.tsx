@@ -54,9 +54,10 @@ describe("CabeceraPublica", () => {
     const marca = contenedor.querySelector("a.wordmark");
     expect(marca?.getAttribute("href")).toBe("/");
     expect(marca?.querySelector('svg[aria-label="Vennett"]')).not.toBeNull();
-    expect(textos("nav.cp-nav a")).toEqual(["Inicio", "Estrategias", "Clasificación", "Aprender", "Boletín", "Críptico", "Calculadoras"]);
+    expect(textos("nav.cp-nav a")).toEqual(["Inicio", "Estrategias", "Clasificación", "Aprender", "Boletín", "Críptico", "Calculadoras", "Screener"]);
     expect(contenedor.querySelector('nav.cp-nav a[href="/blog"]')?.textContent).toBe("Boletín");
     expect(contenedor.querySelector('nav.cp-nav a[href="/calculadoras"]')).not.toBeNull();
+    expect(contenedor.querySelector('nav.cp-nav a[href="/screener"]')?.classList.contains("cp-nav-pantallas")).toBe(true);
   });
 
   it("marca la sección actual y no repite Sistema de diseño ni Iconos", () => {
@@ -72,7 +73,7 @@ describe("CabeceraPublica", () => {
     expect(contenedor.querySelector("a.cp-crear")?.textContent).toBe("Crear una estrategia");
     expect(contenedor.querySelector("a.cp-crear")?.getAttribute("href")).toBe("/registrar?next=/crear");
     const idiomas = [...contenedor.querySelectorAll(".cp-idioma .selector-idioma a")];
-    expect(idiomas.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["EN", "/en/aprender"], ["ES", "/aprender"]]);
+    expect(idiomas.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["EN", "/en/learn"], ["ES", "/aprender"]]);
   });
 
   it("con sesión cambia Entrar por Cuenta", () => {
@@ -83,11 +84,12 @@ describe("CabeceraPublica", () => {
 
   it("en inglés traduce el menú y lleva todo a /en, salvo lo que no tiene versión inglesa", () => {
     pintar("en", "/en/criptico", <CabeceraPublica conSesion />);
-    expect(textos("nav.cp-nav a")).toEqual(["Home", "Strategies", "Leaderboard", "Learn", "Newsletter", "Cryptic", "Calculators"]);
+    expect(textos("nav.cp-nav a")).toEqual(["Home", "Strategies", "Leaderboard", "Learn", "Newsletter", "Cryptic", "Calculators", "Screener"]);
     expect(contenedor.querySelector('nav.cp-nav a[href="/en/blog"]')).not.toBeNull();
+    expect(contenedor.querySelector('nav.cp-nav a[href="/en/screener"]')).not.toBeNull();
     expect(contenedor.querySelector('nav.cp-nav a[aria-current="page"]')?.textContent).toBe("Cryptic");
     expect(contenedor.querySelector("a.wordmark")?.getAttribute("href")).toBe("/en");
-    expect(contenedor.querySelector("a.cp-crear")?.getAttribute("href")).toBe("/en/registrar?next=/crear");
+    expect(contenedor.querySelector("a.cp-crear")?.getAttribute("href")).toBe("/en/sign-up?next=/crear");
     expect(contenedor.querySelector("a.cp-acceso")?.getAttribute("href")).toBe("/cuenta");
   });
 
@@ -103,7 +105,8 @@ describe("CabeceraPublica", () => {
     expect(boton.getAttribute("aria-label")).toBe("Cerrar menú");
     expect(document.body.classList.contains("cp-sin-scroll")).toBe(true);
     expect([...hoja.querySelectorAll("a.cp-fila")].map((a) => a.textContent)).toEqual(
-      ["Inicio", "Estrategias", "Clasificación", "Aprender", "Boletín", "Críptico", "Calculadoras"]);
+      ["Inicio", "Estrategias", "Clasificación", "Aprender", "Boletín", "Críptico", "Calculadoras", "Screener"]);
+    expect(hoja.querySelector('a.cp-fila[href="/screener"]')).not.toBeNull();
     act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect(hoja.hidden).toBe(true);
     expect(document.body.classList.contains("cp-sin-scroll")).toBe(false);
@@ -146,8 +149,8 @@ describe("PiePublico", () => {
     expect(contenedor.querySelector(".pp-aviso")?.textContent).toContain(
       "No bank or broker connection and no real money. Vennett is not financial advice.");
     expect(contenedor.querySelector('.pp-grupos a[href="/en/blog"]')?.textContent).toBe("Newsletter");
-    expect(contenedor.querySelector('.pp-grupos a[href="/en/calculadoras/fire"]')?.textContent).toBe("FIRE");
-    expect(contenedor.querySelector('.pp-legal-enlaces a[href="/en/legal/terminos"]')?.textContent).toBe("Terms");
+    expect(contenedor.querySelector('.pp-grupos a[href="/en/calculators/fire"]')?.textContent).toBe("FIRE");
+    expect(contenedor.querySelector('.pp-legal-enlaces a[href="/en/legal/terms"]')?.textContent).toBe("Terms");
   });
 
   it("oculta el enlace de activos cuando conActivos es false", () => {

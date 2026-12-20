@@ -1,6 +1,7 @@
 import Link from "@/components/Enlace";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
+import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { CASA } from "../_ui/casa";
@@ -22,21 +23,20 @@ export async function generateMetadata() {
 export default async function Estrategias() {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const idioma = normalizeLocale(locale) ?? "es";
-  const prefijo = idioma === "en" ? "/en" : "";
   const datos = [
     {
       "@context": "https://schema.org", "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
-        { "@type": "ListItem", position: 2, name: t("estr_cabecera"), item: `${URL_PUBLICA}${prefijo}/estrategias` },
+        { "@type": "ListItem", position: 1, name: "Vennett", item: urlsDeIdiomas(URL_PUBLICA, "/")[idioma] },
+        { "@type": "ListItem", position: 2, name: t("estr_cabecera"), item: urlsDeIdiomas(URL_PUBLICA, "/estrategias")[idioma] },
       ],
     },
     {
       "@context": "https://schema.org", "@type": "ItemList",
       name: t("estr_hub_h1"), inLanguage: idioma,
       itemListElement: [
-        ...ESTRATEGIAS_CASA.map(e => ({ nombre: CASA[e.clave].nombre, url: `${URL_PUBLICA}${prefijo}/estrategias/${e.slug}` })),
-        ...ESTILOS.map(e => ({ nombre: t(`builder_style_${e.clave}_titulo`), url: `${URL_PUBLICA}${prefijo}/estrategias/${slugDeEstilo(e.clave)}` })),
+        ...ESTRATEGIAS_CASA.map(e => ({ nombre: CASA[e.clave].nombre, url: urlsDeIdiomas(URL_PUBLICA, `/estrategias/${e.slug}`)[idioma] })),
+        ...ESTILOS.map(e => ({ nombre: t(`builder_style_${e.clave}_titulo`), url: urlsDeIdiomas(URL_PUBLICA, `/estrategias/${slugDeEstilo(e.clave)}`)[idioma] })),
       ].map((e, i) => ({ "@type": "ListItem", position: i + 1, name: e.nombre, url: e.url })),
     },
   ];

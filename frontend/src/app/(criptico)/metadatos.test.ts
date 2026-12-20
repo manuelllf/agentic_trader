@@ -3,12 +3,12 @@ import Hoy, { generateMetadata as metadataHoy } from "./criptico/page";
 import { generateMetadata as metadataBaja } from "./criptico/baja/page";
 import Archivo, { generateMetadata as metadataArchivo } from "./criptico/[numero]/page";
 import { generateMetadata as metadataEn } from "./en/criptico/page";
-import { generateMetadata as metadataBajaEn } from "./en/criptico/baja/page";
+import { generateMetadata as metadataBajaEn } from "./en/criptico/unsubscribe/page";
 import { generateMetadata as metadataConfirmar } from "./criptico/confirmar/page";
-import { generateMetadata as metadataConfirmarEn } from "./en/criptico/confirmar/page";
+import { generateMetadata as metadataConfirmarEn } from "./en/criptico/confirm/page";
 import { generateMetadata as metadataArchivoEn } from "./en/criptico/[numero]/page";
 import Lista, { generateMetadata as metadataLista } from "./criptico/archivo/page";
-import ListaEn, { generateMetadata as metadataListaEn } from "./en/criptico/archivo/page";
+import ListaEn, { generateMetadata as metadataListaEn } from "./en/criptico/archive/page";
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_HTTP_ERROR_FALLBACK;404"); } }));
 vi.mock("./_criptico/Pagina", () => ({ default: () => null }));
@@ -24,9 +24,9 @@ it.each([
   [metadataHoy, "/criptico", true, "es_ES"],
   [metadataEn, "/en/criptico", true, "en_GB"],
   [metadataBaja, "/criptico/baja", false, "es_ES"],
-  [metadataBajaEn, "/en/criptico/baja", false, "en_GB"],
+  [metadataBajaEn, "/en/criptico/unsubscribe", false, "en_GB"],
   [metadataConfirmar, "/criptico/confirmar", false, "es_ES"],
-  [metadataConfirmarEn, "/en/criptico/confirmar", false, "en_GB"],
+  [metadataConfirmarEn, "/en/criptico/confirm", false, "en_GB"],
 ] as const)("canonical y robots de %s", async (generar, ruta, index, locale) => {
   const metadata = await generar();
   expect(metadata.alternates).toEqual({ canonical: `https://vennett.app${ruta}` });
@@ -44,7 +44,7 @@ it.each([metadataArchivo, metadataArchivoEn])("el archivo tiene canonical propio
 
 it.each([
   [metadataLista, "/criptico/archivo", "es_ES"],
-  [metadataListaEn, "/en/criptico/archivo", "en_GB"],
+  [metadataListaEn, "/en/criptico/archive", "en_GB"],
 ] as const)("la lista del archivo %# tiene canonical propio y se indexa", async (generar, ruta, locale) => {
   const metadata = await generar();
   expect(metadata.alternates).toEqual({ canonical: `https://vennett.app${ruta}` });

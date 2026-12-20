@@ -1,6 +1,7 @@
 import Link from "@/components/Enlace";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
+import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA } from "@/lib/sitio";
 import { leerPortadaDemo } from "@/lib/liga/portada";
@@ -22,16 +23,15 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
       elegidas: (delEstilo.elegidas ?? delEstilo.cinco).map((c) => ({ nombre: c.nombre, nota: Number(c.nota) })),
     }
     : null;
-  const prefijo = idioma === "en" ? "/en" : "";
   const slug = slugDeEstilo(estilo.clave);
-  const url = `${URL_PUBLICA}${prefijo}/estrategias/${slug}`;
+  const url = urlsDeIdiomas(URL_PUBLICA, `/estrategias/${slug}`)[idioma];
   const titulo = t(`builder_style_${estilo.clave}_titulo`);
   const datos = [
     {
       "@context": "https://schema.org", "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Vennett", item: `${URL_PUBLICA}${prefijo || "/"}` },
-        { "@type": "ListItem", position: 2, name: t("estr_cabecera"), item: `${URL_PUBLICA}${prefijo}/estrategias` },
+        { "@type": "ListItem", position: 1, name: "Vennett", item: urlsDeIdiomas(URL_PUBLICA, "/")[idioma] },
+        { "@type": "ListItem", position: 2, name: t("estr_cabecera"), item: urlsDeIdiomas(URL_PUBLICA, "/estrategias")[idioma] },
         { "@type": "ListItem", position: 3, name: titulo, item: url },
       ],
     },

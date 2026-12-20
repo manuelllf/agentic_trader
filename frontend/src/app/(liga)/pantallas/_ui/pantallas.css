@@ -1,0 +1,171 @@
+/* Estilos propios de la pantalla pública de pantallas. Reutiliza .calc-pagina y las piezas de portada.css; aquí solo lo nuevo. Acotado a .lg .pant-pagina. */
+
+.lg .pant-pagina .pant-sec {
+  margin: 40px 0 0;
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 600;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.lg .pant-pagina .pant-sec + * {
+  margin-top: 16px;
+}
+
+.lg .pant-pagina .pant-txt {
+  margin: 12px 0 0;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--ink2);
+}
+
+.lg .pant-pagina .pant-txt b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.lg .pant-pagina .pant-caja {
+  margin-top: 20px;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.lg .pant-pagina .pant-caja h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.lg .pant-pagina .pant-caja h2 + .pant-txt {
+  margin-top: 16px;
+}
+
+.lg .pant-pagina .pant-estado {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface2);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.lg .pant-pagina .calc-tarjeta.pant-pendiente {
+  opacity: .78;
+}
+
+.lg .pant-pagina .pant-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.lg .pant-pagina .pant-acciones .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* La banda de portada trae margen horizontal y padding de hero; aqui manda el contenedor de calculadoras. */
+.lg .pant-pagina .banda {
+  margin-top: 24px;
+  padding: 0;
+}
+
+.lg .pant-pagina .banda-grid {
+  margin-inline: 0;
+}
+
+.lg .pant-pagina .calc-tarjeta .pant-tarjeta-cab {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  margin-bottom: 4px;
+}
+
+.lg .pant-pagina .calc-tarjeta .pant-tarjeta-cab h3 {
+  margin: 0;
+  min-width: 0;
+}
+
+.lg .pant-pagina .filas-casa {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.lg .pant-pagina .filas-casa .fila-casa {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.lg .pant-pagina .filas-casa .fila-casa .tile {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lg .pant-pagina .filas-casa .fc-texto {
+  min-width: 0;
+}
+
+.lg .pant-pagina .filas-casa .fc-texto b {
+  overflow-wrap: anywhere;
+}
+
+.lg .pant-pagina .filas-casa .fc-texto small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.lg .pant-pagina .filas-casa .fc-cifras,
+.lg .pant-pagina .filas-casa .fc-cifras b {
+  white-space: nowrap;
+}
+
+@media (max-width: 719px) {
+  .lg .pant-pagina .filas-casa .fila-casa {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .lg .pant-pagina .filas-casa .fc-cifras {
+    grid-column: 1 / -1;
+  }
+
+  .lg .pant-pagina .filas-casa .fc-cifras b {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 720px) {
+  .lg .pant-pagina .banda-grid[data-celdas="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lg .pant-pagina .pant-pie {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}

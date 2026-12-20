@@ -265,7 +265,14 @@ describe("metadatos", () => {
       expect(titulo.length).toBeLessThanOrEqual(60);
       expect(descripcion.length).toBeGreaterThanOrEqual(140);
       expect(descripcion.length).toBeLessThanOrEqual(160);
-      expect(meta.alternates?.canonical).toContain(lang === "en" ? "/en/calculadoras" : "/calculadoras");
+      const canonicaEn: Record<string, string> = {
+        "interes-compuesto": "/en/calculators/compound-interest",
+        "ahorro-mensual-objetivo": "/en/calculators/monthly-savings-goal",
+        fire: "/en/calculators/fire",
+        "comisiones-fondos": "/en/calculators/fund-fees",
+        "rentabilidad-anualizada": "/en/calculators/annualized-return",
+      };
+      expect(meta.alternates?.canonical).toContain(lang === "en" ? (canonicaEn[slug ?? ""] ?? "/en/calculators") : "/calculadoras");
       if (slug) {
         const imgs = meta.openGraph?.images;
         const primera = Array.isArray(imgs) ? imgs[0] : imgs;
@@ -280,8 +287,8 @@ describe("metadatos", () => {
       idioma.valor = lang;
       disponibles.valor = true;
       const metaCon = await metaIndice();
-      const prefijo = lang === "en" ? "/en" : "";
-      expect(metaCon.alternates?.types).toEqual({ "text/markdown": `https://vennett.app${prefijo}/calculadoras.md` });
+      const rutaIndice = lang === "en" ? "/en/calculators" : "/calculadoras";
+      expect(metaCon.alternates?.types).toEqual({ "text/markdown": `https://vennett.app${rutaIndice}.md` });
       expect(String(metaCon.description)).toMatch(lang === "es" ? /Seis calculadoras/ : /Six free calculators/);
       expect(String(metaCon.description)).toMatch(lang === "es" ? /activos/i : /stocks/i);
 

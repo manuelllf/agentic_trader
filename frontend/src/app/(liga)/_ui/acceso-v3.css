@@ -2,37 +2,12 @@
    de la app; en escritorio mantiene la marca en una tarjeta centrada. Acotado bajo .lg .acc.acc-v3. */
 
 .lg main.acc.acc-v3 {
-  --bg: #F2F2F7; --surface: #FFFFFF; --surface2: #E9E9EF; --raised: #FFFFFF;
-  --line: #D8D8DC; --line2: #C7C7CC;
-  --ink: #000000; --ink2: #3C3C43; --muted: #6E6E73;
-  --accent: #0B6E68; --accent-bg: rgba(11, 110, 104, .12);
-  --btn: #0B6E68; --btn-ink: #FFFFFF; --bad: #C0392B;
   position: relative; display: flex; flex-direction: column; justify-content: flex-start;
-  min-height: 100vh; min-height: 100dvh; max-width: none; padding: 0;
+  min-height: 100vh; min-height: 100dvh; max-width: none; padding: 32px 0 48px;
   background-color: var(--bg);
   background-image: radial-gradient(68% 280px at 50% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 72%);
   background-repeat: no-repeat;
   color: var(--ink); font-size: 17px; line-height: 22px; color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .lg main.acc.acc-v3 {
-    --bg: #000000; --surface: #1C1C1E; --surface2: #2C2C2E; --raised: #3A3A3C;
-    --line: #38383A; --line2: #48484A;
-    --ink: #FFFFFF; --ink2: #C7C7CC; --muted: #8E8E93;
-    --accent: #4FA39D; --accent-bg: rgba(79, 163, 157, .16);
-    --btn: #4FA39D; --btn-ink: #000000; --bad: #F08A7E;
-    background-image: radial-gradient(68% 280px at 50% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%);
-    color-scheme: dark;
-  }
-}
-html[data-theme="dark"] .lg main.acc.acc-v3 {
-  --bg: #000000; --surface: #1C1C1E; --surface2: #2C2C2E; --raised: #3A3A3C;
-  --line: #38383A; --line2: #48484A;
-  --ink: #FFFFFF; --ink2: #C7C7CC; --muted: #8E8E93;
-  --accent: #4FA39D; --accent-bg: rgba(79, 163, 157, .16);
-  --btn: #4FA39D; --btn-ink: #000000; --bad: #F08A7E;
-  background-image: radial-gradient(68% 280px at 50% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%);
-  color-scheme: dark;
 }
 
 .lg main.acc.acc-v3 h1,
@@ -64,6 +39,7 @@ html[data-theme="dark"] .lg main.acc.acc-v3 {
   display: grid; grid-template-columns: minmax(0, 1fr); justify-content: normal; justify-items: stretch;
   gap: 14px; align-content: start;
 }
+.lg main.acc.acc-v3 .acc-centro:has(> #acc-titular.v3-titulo) { gap: 12px; }
 .lg main.acc.acc-v3 .acc-formulario { display: flex; flex-direction: column; gap: 14px; width: 100%; }
 
 /* Segmentado Entrar | Crear cuenta (Segmento.tsx): cápsula de 44 px y radio 22. */
@@ -223,7 +199,7 @@ html[data-theme="dark"] .lg main.acc.acc-v3 {
 @media (min-width: 1024px) {
   .lg main.acc.acc-v3 {
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-    min-height: 100dvh; padding: 24px 32px 0;
+    min-height: 100dvh; padding: 32px 32px 48px;
   }
   .lg main.acc.acc-v3 .v3-cabecera {
     width: 100%; max-width: 460px; height: 56px; padding: 0 4px; margin: 0 auto 20px;

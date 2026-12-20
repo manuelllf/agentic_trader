@@ -180,7 +180,7 @@ describe("página de servidor de la calculadora de activos", () => {
       expect(titulo.length).toBeLessThanOrEqual(65);
       expect(desc.length).toBeGreaterThanOrEqual(140);
       expect(desc.length).toBeLessThanOrEqual(160);
-      expect(meta.alternates?.canonical).toContain(lang === "en" ? "/en/calculadoras/activos" : "/calculadoras/activos");
+      expect(meta.alternates?.canonical).toContain(lang === "en" ? "/en/calculators/assets" : "/calculadoras/activos");
     }
   });
 });

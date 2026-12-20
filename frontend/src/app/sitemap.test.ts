@@ -4,7 +4,8 @@ import { listarPublicados } from "@/lib/blog/publico";
 import { leerCiclo } from "@/lib/aprender";
 import { activosDisponibles } from "@/lib/liga/activos";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
-import { RUTAS_CALCULADORAS } from "@/i18n/rutas";
+import { PANTALLAS } from "@/app/(liga)/pantallas/catalogo";
+import { RUTAS_CALCULADORAS, rutaEnIngles } from "@/i18n/rutas";
 import { FECHA_SITIO } from "@/lib/sitio";
 
 vi.mock("@/lib/blog/publico", () => ({ listarPublicados: vi.fn() }));
@@ -28,12 +29,13 @@ const FIJAS = [
   "/estrategias/estrategia-calidad", "/estrategias/estrategia-maduros", "/estrategias/estrategia-dividendo",
   "/estrategias/estrategia-crecimiento", "/estrategias/estrategia-balance", "/estrategias/estrategia-castigadas",
   "/estrategias/estrategia-pequenas", ...RUTAS_CALCULADORAS,
-  "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/liga",
+  "/screener", ...PANTALLAS.filter(p => p.disponible).map(p => `/screener/${p.slug}`),
+  "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/legal/borrar-cuenta", "/liga",
   "/quienes-somos", "/politica-editorial",
 ];
 const TOTAL_FIJAS = FIJAS.length * 2;
 const TOTAL_BASE = TOTAL_FIJAS + 2;
-const enIngles = (ruta: string) => `https://vennett.app${ruta === "/" ? "/en" : `/en${ruta}`}`;
+const enIngles = (ruta: string) => `https://vennett.app${rutaEnIngles(ruta)}`;
 
 it("lista las páginas públicas fijas sin premio en español y en inglés, y no anuncia el críptico sin acertijos publicados", async () => {
   vi.mocked(listarPublicados).mockResolvedValue([]);
@@ -42,6 +44,30 @@ it("lista las páginas públicas fijas sin premio en español y en inglés, y no
   expect(urls.slice(0, TOTAL_FIJAS).map(item => item.url)).toEqual(FIJAS.flatMap(ruta => [`https://vennett.app${ruta}`, enIngles(ruta)]));
   expect(urls.slice(TOTAL_FIJAS).map(item => item.url)).toEqual(["https://vennett.app/blog", "https://vennett.app/en/blog"]);
   expect(urls[TOTAL_FIJAS].alternates?.languages).toEqual({ es: "https://vennett.app/blog", en: "https://vennett.app/en/blog", "x-default": "https://vennett.app/blog" });
+});
+
+it("anuncia los slugs ingleses nuevos en guías, estrategias, calculadoras y legales", async () => {
+  vi.mocked(listarPublicados).mockResolvedValue([]);
+  const locs = (await sitemap()).map(item => item.url);
+  for (const url of [
+    "https://vennett.app/en/how-it-works", "https://vennett.app/en/about-us", "https://vennett.app/en/editorial-policy",
+    "https://vennett.app/en/learn", "https://vennett.app/en/learn/what-is-vennett",
+    "https://vennett.app/en/strategies", "https://vennett.app/en/strategies/alpha-ai-agent",
+    "https://vennett.app/en/strategies/strategy-quality", "https://vennett.app/en/calculators",
+    "https://vennett.app/en/calculators/compound-interest", "https://vennett.app/en/calculators/fund-fees",
+    "https://vennett.app/en/legal/notice", "https://vennett.app/en/legal/privacy", "https://vennett.app/en/legal/terms",
+    "https://vennett.app/legal/borrar-cuenta", "https://vennett.app/en/legal/delete-account",
+    "https://vennett.app/screener/acciones-per-bajo-eeuu",
+  ]) expect(locs).toContain(url);
+  // Las pantallas no disponibles no se anuncian, igual que en sitemap-screens.xml.
+  for (const url of ["https://vennett.app/screener/mejores-sp500", "https://vennett.app/en/screener/top-rated-sp500-stocks",
+    "https://vennett.app/screener/peores-sp500", "https://vennett.app/en/screener/lowest-rated-sp500-stocks"]) {
+    expect(locs).not.toContain(url);
+  }
+  for (const url of [
+    "https://vennett.app/screener", "https://vennett.app/en/screener",
+    "https://vennett.app/en/screener/low-pe-us-stocks",
+  ]) expect(locs).toContain(url);
 });
 
 it("incluye las 7 rutas de calculadoras en español e inglés con lastModified y alternates", async () => {
@@ -99,7 +125,7 @@ it("excluye /calculadoras/activos en es y en cuando no hay datos de activos", as
   const locs = urls.map(item => item.url);
   expect(urls).toHaveLength(TOTAL_BASE - 2);
   expect(locs).not.toContain("https://vennett.app/calculadoras/activos");
-  expect(locs).not.toContain("https://vennett.app/en/calculadoras/activos");
+  expect(locs).not.toContain("https://vennett.app/en/calculators/assets");
   for (const ruta of RUTAS_CALCULADORAS.filter(r => r !== "/calculadoras/activos")) {
     expect(locs).toContain(`https://vennett.app${ruta}`);
     expect(locs).toContain(enIngles(ruta));
@@ -110,7 +136,7 @@ it("Quiénes somos y la política editorial salen en los dos idiomas, con sus al
   vi.mocked(listarPublicados).mockResolvedValue([]);
   const urls = await sitemap();
   for (const ruta of ["/quienes-somos", "/politica-editorial"]) {
-    const entradas = urls.filter(item => item.url.endsWith(ruta));
+    const entradas = urls.filter(item => item.url === `https://vennett.app${ruta}` || item.url === enIngles(ruta));
     expect(entradas.map(item => item.url)).toEqual([`https://vennett.app${ruta}`, enIngles(ruta)]);
     expect(entradas[0].alternates?.languages).toEqual({ es: `https://vennett.app${ruta}`, en: enIngles(ruta), "x-default": `https://vennett.app${ruta}` });
   }
@@ -173,7 +199,7 @@ it("añade los archivos publicados por idioma con su fecha y excluye futuros y u
   // El archivo se anuncia en cada idioma con la fecha de su último acertijo.
   expect(urls.slice(-4, -2)).toEqual([
     { url: "https://vennett.app/criptico/archivo", lastModified: "2020-01-01" },
-    { url: "https://vennett.app/en/criptico/archivo", lastModified: "2020-01-01" },
+    { url: "https://vennett.app/en/criptico/archive", lastModified: "2020-01-01" },
   ]);
   expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/criptico/indice?idioma=es"), expect.anything());
   expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/criptico/indice?idioma=en"), expect.anything());

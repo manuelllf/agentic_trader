@@ -1,6 +1,6 @@
 // Menú y pie de la web pública: una sola fuente para la cabecera y el pie de todas las páginas públicas.
 import type { Locale } from "@/i18n/locale";
-import { esRutaTraducible, quitarIdioma } from "@/i18n/rutas";
+import { esRutaTraducible, quitarIdioma, rutaEnIngles } from "@/i18n/rutas";
 import { ORDEN_ESTILOS } from "@/lib/liga/portada";
 import { GUIAS } from "../aprender/guias";
 import { ESTRATEGIAS_CASA } from "../estrategias/casas";
@@ -20,6 +20,7 @@ export const MENU_PUBLICO = [
   { id: "boletin", ruta: "/blog", etiqueta: "publico_nav_boletin" },
   { id: "criptico", ruta: "/criptico", etiqueta: "publico_nav_criptico" },
   { id: "calculadoras", ruta: "/calculadoras", etiqueta: "publico_nav_calculadoras" },
+  { id: "pantallas", ruta: "/screener", etiqueta: "publico_nav_pantallas" },
 ] as const;
 
 export type SeccionPublica = (typeof MENU_PUBLICO)[number]["id"];
@@ -30,7 +31,7 @@ export function hrefPublico(ruta: string, idioma: Locale): string {
   if (idioma === "es") return base;
   const tieneVersionEn = esRutaTraducible(base) || /^\/(blog|criptico)(\/|$)/.test(base);
   if (!tieneVersionEn) return base;
-  return base === "/" ? "/en" : `/en${base}`;
+  return rutaEnIngles(base);
 }
 
 /** La sección del menú a la que pertenece la ruta, o null si no es de ninguna (Quiénes somos, Legal...). */
@@ -58,6 +59,7 @@ export function gruposPie(conActivos = true, conMcp = asistentesMcpHabilitado())
       enlace("/", "publico_nav_inicio"),
       enlace("/estrategias", "publico_nav_estrategias"),
       enlace("/liga", "publico_nav_clasificacion"),
+      enlace("/screener", "publico_nav_pantallas"),
       enlace("/privadas", "publico_pie_privadas"),
       ...(conMcp ? [enlace("/mcp", "publico_pie_servidor_mcp")] : []),
     ] },
@@ -92,7 +94,7 @@ export const ENLACES_LEGALES: EnlacePublico[] = [
   enlace("/legal/aviso", "publico_legal_aviso"),
 ];
 
-const PAGINAS_CON_MARCO = /^\/(como-funciona|quienes-somos|politica-editorial|estrategias|aprender|legal|calculadoras|mcp)(\/|$)/;
+const PAGINAS_CON_MARCO = /^\/(como-funciona|quienes-somos|politica-editorial|estrategias|aprender|legal|calculadoras|screener|mcp)(\/|$)/;
 
 /** Si la ruta es una página de la liga con la cabecera y el pie públicos (el resto de la liga es la app). */
 export function conMarcoPublico(pathname: string): boolean {

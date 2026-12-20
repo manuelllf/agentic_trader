@@ -23,7 +23,7 @@ import HojaBienvenida from "./HojaBienvenida";
 import { useHojaAtras } from "./hoja-atras";
 import SolucionGuardada from "./SolucionGuardada";
 import Suscripcion from "./Suscripcion";
-import { ruta, traductor } from "./textos";
+import { ruta, rutaArchivo, traductor } from "./textos";
 
 export const MOVIL_QUERY = "(max-width: 767px), (pointer: coarse)";
 
@@ -203,7 +203,7 @@ export default function Juego({ acertijo: a, textos, ultimoNumero = a.numero, de
           {recientes.length > 0 && <section className="cr-bloque cr-recientes" aria-label={t("cr_archivo")}>
             <div className="cr-encabezado">
               <h2>{t("cr_archivo")}</h2>
-              <Link className="cr-enlace" href={`${ruta(a.idioma)}/archivo`}>{t("cr_archivo_titulo")}</Link>
+              <Link className="cr-enlace" href={rutaArchivo(a.idioma)}>{t("cr_archivo_titulo")}</Link>
             </div>
             <ul className="cr-lista-recientes">
               {recientes.map(item => {

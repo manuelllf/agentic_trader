@@ -8,7 +8,7 @@ import type { Idioma, Textos } from "@/lib/criptico/tipos";
 import ArchivoPagina from "./ArchivoPagina";
 import Pagina from "./Pagina";
 import Token from "./Token";
-import { ruta, traductor } from "./textos";
+import { ruta, rutaArchivo, rutaToken, traductor } from "./textos";
 
 async function catalogo(idioma: Idioma): Promise<Textos> {
   const mensajes = await loadMessages(idioma);
@@ -23,7 +23,7 @@ export async function metadataCriptico(idioma: Idioma, numero?: string, accion?:
   const tipo = accion ?? (numero === undefined ? "hoy" : "archivo");
   const title = t(`seo_criptico_${tipo}_titulo`, { numero: numero ?? "" });
   const description = t(`seo_criptico_${tipo}_descripcion`, { numero: numero ?? "" });
-  const url = `${URL_PUBLICA}${ruta(idioma)}${accion ? `/${accion}` : numero === undefined ? "" : `/${numero}`}`;
+  const url = `${URL_PUBLICA}${accion ? rutaToken(idioma, accion) : `${ruta(idioma)}${numero === undefined ? "" : `/${numero}`}`}`;
   const indexar = !accion;
   // Cada acertijo tiene su imagen para compartir (número y pista); la de hoy usa la de la marca.
   const imagen = numero !== undefined && !accion ? [{ url: `${url}/imagen`, width: 1200, height: 630 }] : [IMAGEN_MARCA];
@@ -38,7 +38,7 @@ export async function metadataArchivoLista(idioma: Idioma): Promise<Metadata> {
   const t = traductor(idioma, mensajes as Textos);
   const title = t("seo_criptico_lista_titulo");
   const description = t("seo_criptico_lista_descripcion");
-  const url = `${URL_PUBLICA}${ruta(idioma)}/archivo`;
+  const url = `${URL_PUBLICA}${rutaArchivo(idioma)}`;
   return { title, description, alternates: { canonical: url }, robots: { index: true, follow: true },
     openGraph: { title, description, url, locale: idioma === "es" ? "es_ES" : "en_GB", images: [IMAGEN_MARCA] },
     twitter: { card: "summary_large_image", title, description, images: [IMAGEN_MARCA] } };
@@ -49,7 +49,7 @@ export async function paginaArchivo(idioma: Idioma) {
   const [indice, textos] = await Promise.all([listarPublicados(idioma).catch(() => null), catalogo(idioma)]);
   // La lista es la página entera: se declara como colección para que los buscadores la lean así.
   const datos = { "@context": "https://schema.org", "@type": "CollectionPage", name: textos.cr_archivo_h1,
-    url: `${URL_PUBLICA}${ruta(idioma)}/archivo`, inLanguage: idioma, numberOfItems: indice?.length ?? 0 };
+    url: `${URL_PUBLICA}${rutaArchivo(idioma)}`, inLanguage: idioma, numberOfItems: indice?.length ?? 0 };
   return <>
     <script type="application/ld+json">{escaparJsonLd(datos)}</script>
     <ArchivoPagina idioma={idioma} textos={textos} indice={indice} />

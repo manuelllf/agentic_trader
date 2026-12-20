@@ -25,7 +25,7 @@ describe("migasJsonLd", () => {
     ]);
     expect(migas.itemListElement).toEqual([
       { "@type": "ListItem", position: 1, name: "Vennett", item: "https://vennett.app/en" },
-      { "@type": "ListItem", position: 2, name: "Learn", item: "https://vennett.app/en/aprender" },
+      { "@type": "ListItem", position: 2, name: "Learn", item: "https://vennett.app/en/learn" },
     ]);
   });
 });

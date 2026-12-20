@@ -1,7 +1,7 @@
 "use client";
 
-// Cabecera de todas las páginas públicas (maqueta v31): icono y nombre, siete entradas, selector de idioma, Entrar y
-// «Crear una estrategia». Hasta 1180 px el menú es una hoja; el botón de crear aparece desde 640 px.
+// Cabecera de todas las páginas públicas (maqueta v31): icono y nombre, ocho entradas (Pantallas en escritorio desde
+// 1400 px), selector de idioma, Entrar y «Crear una estrategia». Hasta 1180 px el menú es una hoja.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -63,15 +63,19 @@ export function CabeceraPublica({ conSesion = false }: { conSesion?: boolean }) 
     ? { href: rutaEnIdioma("/cuenta", idioma), etiqueta: t("common_cuenta") }
     : { href: rutaEnIdioma("/entrar", idioma), etiqueta: t("account_entrar") };
   const crear = { href: rutaEnIdioma("/registrar?next=/crear", idioma), etiqueta: t("publico_crear") };
-  const enlace = (m: (typeof MENU_PUBLICO)[number], clase?: string) =>
-    <Link key={m.id} className={clase} href={hrefPublico(m.ruta, idioma)}
+  const enlace = (m: (typeof MENU_PUBLICO)[number], clase?: string, claseEscritorio?: string) => {
+    const clases = [clase, claseEscritorio].filter(Boolean).join(" ") || undefined;
+    return <Link key={m.id} className={clases} href={hrefPublico(m.ruta, idioma)}
       aria-current={m.id === activa ? "page" : undefined}>{clase ? <strong>{t(m.etiqueta)}</strong> : t(m.etiqueta)}</Link>;
+  };
 
   return <>
     <header className="cp-cab">
       <div className="cp-dentro">
         <Link className="wordmark cp-marca" href={hrefPublico("/", idioma)} aria-label={t("publico_inicio_aria")}><Marca /></Link>
-        <nav className="cp-nav" aria-label={t("publico_nav_aria")}>{MENU_PUBLICO.map((m) => enlace(m))}</nav>
+        <nav className="cp-nav" aria-label={t("publico_nav_aria")}>
+          {MENU_PUBLICO.map((m) => enlace(m, undefined, m.id === "pantallas" ? "cp-nav-pantallas" : undefined))}
+        </nav>
         <div className="cp-der">
           <span className="cp-idioma"><SelectorIdioma actual={idioma} etiqueta={t("common_idioma")} enlaces={enlacesIdioma} /></span>
           <Link className="btn small cp-acceso" href={acceso.href}>{acceso.etiqueta}</Link>

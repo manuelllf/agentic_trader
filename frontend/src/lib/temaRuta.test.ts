@@ -4,8 +4,8 @@ import { aplicarTema, atributoTema, SCRIPT_TEMA_RUTA, temaDeRuta } from "./temaR
 describe("temaDeRuta", () => {
   it("fuerza claro en las públicas, en español y en inglés", () => {
     const publicas = [
-      "/", "/en", "/como-funciona", "/aprender", "/aprender/que-es-mcp", "/en/aprender/que-es-mcp",
-      "/estrategias", "/estrategias/valor", "/calculadoras", "/calculadoras/fire", "/en/calculadoras/activos",
+      "/", "/en", "/como-funciona", "/en/how-it-works", "/aprender", "/aprender/que-es-mcp", "/en/learn/what-is-mcp",
+      "/estrategias", "/estrategias/valor", "/calculadoras", "/calculadoras/fire", "/en/calculators/assets",
       "/blog", "/blog/un-articulo", "/en/blog", "/criptico", "/criptico/3", "/criptico/archivo",
       "/legal/aviso", "/legal/privacidad", "/quienes-somos", "/politica-editorial", "/mcp", "/en/mcp", "/muestrario",
     ];
@@ -15,7 +15,7 @@ describe("temaDeRuta", () => {
   it("fuerza claro en los accesos y trámites", () => {
     const accesos = [
       "/entrar", "/registrar", "/recuperar", "/restablecer", "/cambiar-clave", "/confirmar",
-      "/completar", "/avisos-alta", "/auth/callback", "/oauth/consent", "/en/entrar", "/en/registrar",
+      "/completar", "/avisos-alta", "/auth/callback", "/oauth/consent", "/en/sign-in", "/en/sign-up",
     ];
     for (const ruta of accesos) expect(temaDeRuta(ruta), ruta).toBe("claro");
   });

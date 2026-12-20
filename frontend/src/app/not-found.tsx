@@ -5,6 +5,11 @@ import "./(liga)/liga/ranking.css";
 import "./(liga)/_ui/grupos.css";
 import "./(liga)/_ui/paginas.css";
 
+export async function generateMetadata() {
+  const t = await getTranslations();
+  return { title: `${t("system_no_encontrada")} · Vennett`, description: t("system_direccion_no_existe") };
+}
+
 // 404 propia, para que nunca salga la de Vercel. Vale también para /admin/lo-que-sea y el blog.
 export default async function NoEncontrada() {
   const t = await getTranslations();

@@ -1,4 +1,4 @@
--- migraciones-liga: 085
+-- migraciones-liga: 086
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -14650,5 +14650,81 @@ INSERT INTO liga.permisos_rol VALUES ('admin', 'admin.salas');
 --
 -- PostgreSQL database dump complete
 --
+
+--
+-- liga_086 · Copia pública mensual y snapshots de pantallas (estructura de la migración).
+--
+
+CREATE TABLE liga.foto_publica (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  scan_run_id bigint NOT NULL,
+  scan_at timestamp with time zone NOT NULL,
+  ticker text NOT NULL CHECK (ticker = btrim(ticker) AND char_length(ticker) BETWEEN 1 AND 12),
+  nombre text,
+  sector text,
+  industria text,
+  jev_fundamentals numeric(4,2) NOT NULL CHECK (jev_fundamentals BETWEEN 0 AND 9),
+  jev_fundamentals_conf numeric(4,3) CHECK (jev_fundamentals_conf BETWEEN 0 AND 1),
+  jev_valuation numeric(4,2) NOT NULL CHECK (jev_valuation BETWEEN 0 AND 9),
+  jev_valuation_conf numeric(4,3) CHECK (jev_valuation_conf BETWEEN 0 AND 1),
+  jev_financing numeric(4,2) NOT NULL CHECK (jev_financing BETWEEN 0 AND 9),
+  jev_financing_conf numeric(4,3) CHECK (jev_financing_conf BETWEEN 0 AND 1),
+  jev_catalyst numeric(4,2) NOT NULL CHECK (jev_catalyst BETWEEN 0 AND 9),
+  jev_catalyst_conf numeric(4,3) CHECK (jev_catalyst_conf BETWEEN 0 AND 1),
+  pesos jsonb NOT NULL CHECK (jsonb_typeof(pesos) = 'object'),
+  nota_combinada numeric(5,2) NOT NULL CHECK (nota_combinada BETWEEN 0 AND 100),
+  per double precision,
+  per_percentil numeric(5,2) CHECK (per_percentil BETWEEN 0 AND 100),
+  capitalizacion_usd numeric(22,2),
+  rango_cap integer CHECK (rango_cap > 0),
+  roe numeric(12,6),
+  deuda_pn_pct numeric(12,4),
+  margen_neto numeric(12,6),
+  crecimiento_ventas numeric(12,6),
+  caja_total numeric(24,2),
+  deuda_total numeric(24,2),
+  beneficio_neto numeric(24,2),
+  creado_en timestamp with time zone NOT NULL DEFAULT now(),
+  creado_por uuid DEFAULT auth.uid() REFERENCES auth.users (id) ON DELETE SET NULL,
+  actualizado_en timestamp with time zone,
+  actualizado_por uuid REFERENCES auth.users (id) ON DELETE SET NULL,
+  UNIQUE (scan_run_id, ticker)
+);
+CREATE INDEX foto_publica_scan ON liga.foto_publica (scan_run_id, scan_at DESC);
+CREATE INDEX foto_publica_ticker ON liga.foto_publica (ticker, scan_at DESC);
+CREATE TRIGGER traza BEFORE UPDATE ON liga.foto_publica
+  FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
+
+ALTER TABLE liga.foto_publica ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE liga.foto_publica FROM public, anon, authenticated;
+GRANT SELECT ON TABLE liga.foto_publica TO anon, authenticated;
+CREATE POLICY leer ON liga.foto_publica FOR SELECT TO anon, authenticated USING (true);
+
+CREATE TABLE liga.pantallas_snapshot (
+  clave text NOT NULL CHECK (clave ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  scan_run_id bigint NOT NULL,
+  scan_at timestamp with time zone NOT NULL,
+  slug_es text NOT NULL CHECK (slug_es ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  slug_en text NOT NULL CHECK (slug_en ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  resumen jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(resumen) = 'object'),
+  miembros jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(miembros) = 'array'),
+  filas_top jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(filas_top) = 'array'),
+  entradas jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(entradas) = 'array'),
+  salidas jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(salidas) = 'array'),
+  creado_en timestamp with time zone NOT NULL DEFAULT now(),
+  creado_por uuid DEFAULT auth.uid() REFERENCES auth.users (id) ON DELETE SET NULL,
+  actualizado_en timestamp with time zone,
+  actualizado_por uuid REFERENCES auth.users (id) ON DELETE SET NULL,
+  PRIMARY KEY (clave, scan_run_id)
+);
+CREATE INDEX pantallas_snapshot_fecha ON liga.pantallas_snapshot (scan_at DESC);
+CREATE INDEX pantallas_snapshot_slugs ON liga.pantallas_snapshot (slug_es, slug_en);
+CREATE TRIGGER traza BEFORE UPDATE ON liga.pantallas_snapshot
+  FOR EACH ROW EXECUTE FUNCTION liga.tocar_auditoria();
+
+ALTER TABLE liga.pantallas_snapshot ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE liga.pantallas_snapshot FROM public, anon, authenticated;
+GRANT SELECT ON TABLE liga.pantallas_snapshot TO anon, authenticated;
+CREATE POLICY leer ON liga.pantallas_snapshot FOR SELECT TO anon, authenticated USING (true);
 
 

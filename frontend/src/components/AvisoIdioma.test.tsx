@@ -37,7 +37,7 @@ afterEach(() => {
 describe("AvisoIdioma", () => {
   it("sale si el dispositivo está en otro idioma que la página, en el idioma del visitante", () => {
     idiomasDelNavegador(["en-US", "en"]);
-    const el = montar({ idioma: "es", enlaces: { es: "/como-funciona", en: "/en/como-funciona" } });
+    const el = montar({ idioma: "es", enlaces: { es: "/como-funciona", en: "/en/how-it-works" } });
     const aviso = el.querySelector(".aviso-idioma")!;
     expect(aviso.querySelector(".aviso-idioma-texto")!.textContent)
       .toBe("You're reading this page in Spanish. Switch to English?");
@@ -46,7 +46,7 @@ describe("AvisoIdioma", () => {
 
   it("en una página en inglés con el dispositivo en español, el aviso sale en español", () => {
     idiomasDelNavegador(["es-ES", "es"]);
-    const el = montar({ idioma: "en", enlaces: { es: "/como-funciona", en: "/en/como-funciona" } });
+    const el = montar({ idioma: "en", enlaces: { es: "/como-funciona", en: "/en/how-it-works" } });
     expect(el.querySelector(".aviso-idioma-texto")!.textContent)
       .toBe("Estás viendo esta página en inglés. ¿Quieres cambiar a español?");
     expect(el.querySelector(".aviso-idioma-si")!.textContent).toBe("Sí, cambiar a español");
@@ -54,20 +54,20 @@ describe("AvisoIdioma", () => {
 
   it("no sale si el dispositivo ya está en el idioma de la página", () => {
     idiomasDelNavegador(["es-ES", "es"]);
-    const el = montar({ idioma: "es", enlaces: { es: "/como-funciona", en: "/en/como-funciona" } });
+    const el = montar({ idioma: "es", enlaces: { es: "/como-funciona", en: "/en/how-it-works" } });
     expect(el.querySelector(".aviso-idioma")).toBeNull();
   });
 
   it("no sale si el visitante ya eligió alguna vez", () => {
     idiomasDelNavegador(["en-US"]);
     document.cookie = "vennett_locale=es; Path=/";
-    const el = montar({ idioma: "es", enlaces: { es: "/como-funciona", en: "/en/como-funciona" } });
+    const el = montar({ idioma: "es", enlaces: { es: "/como-funciona", en: "/en/how-it-works" } });
     expect(el.querySelector(".aviso-idioma")).toBeNull();
   });
 
   it("«No» deja la página como está y guarda la elección para no volver a salir", () => {
     idiomasDelNavegador(["en-US"]);
-    const el = montar({ idioma: "es", enlaces: { es: "/como-funciona", en: "/en/como-funciona" } });
+    const el = montar({ idioma: "es", enlaces: { es: "/como-funciona", en: "/en/how-it-works" } });
     const no = el.querySelector<HTMLButtonElement>(".aviso-idioma-no")!;
     act(() => { no.click(); });
     expect(el.querySelector(".aviso-idioma")).toBeNull();
@@ -77,11 +77,11 @@ describe("AvisoIdioma", () => {
 
   it("«Sí» con enlaces guarda el idioma nuevo y carga la otra versión entera", () => {
     idiomasDelNavegador(["en-US"]);
-    const el = montar({ idioma: "es", enlaces: { es: "/como-funciona", en: "/en/como-funciona" } });
+    const el = montar({ idioma: "es", enlaces: { es: "/como-funciona", en: "/en/how-it-works" } });
     const si = el.querySelector<HTMLButtonElement>(".aviso-idioma-si")!;
     act(() => { si.click(); });
     expect(document.cookie).toContain("vennett_locale=en");
-    expect(cargarDocumento).toHaveBeenCalledExactlyOnceWith("/en/como-funciona");
+    expect(cargarDocumento).toHaveBeenCalledExactlyOnceWith("/en/how-it-works");
   });
 
   it("«Sí» sin enlaces avisa con el idioma elegido", () => {

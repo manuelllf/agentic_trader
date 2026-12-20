@@ -1,7 +1,7 @@
 "use client";
 
-// Portada sin sesión (maqueta v31): cabecera pública, hero con garantías, globo y criba por estilos,
-// tres referencias de la casa, semana, boletín, críptico y pie público. Con sesión lleva a /liga.
+// Portada sin sesión (maqueta v31): cabecera pública, hero con garantías, problema, globo y criba por estilos,
+// tres referencias de la casa, confianza con captura oscura, boletín, críptico y pie público. Con sesión lleva a /liga.
 
 import { useEffect } from "react";
 import { useLocale } from "next-intl";
@@ -12,7 +12,7 @@ import { CabeceraPublica } from "../_ui/CabeceraPublica";
 import { PiePublico } from "../_ui/PiePublico";
 import { Demo } from "./Demo";
 import {
-  Banda, BoletinPortadaSeccion, Crucigrama, Hero, LigaSemana, PreguntasFrecuentes, ReferenciasCasa, Semana,
+  BoletinPortadaSeccion, Confianza, Crucigrama, Dolor, Hero, LigaSemana, PreguntasFrecuentes, ReferenciasCasa,
   SuscripcionBoletin, type ArticuloPortada,
 } from "./Secciones";
 import type { Idioma } from "./formato";
@@ -41,11 +41,11 @@ export function Portada({ demo, criptico, articulos = [], conActivos = true }: P
       <CabeceraPublica conSesion={false} />
       <main>
         <Hero total={demo?.total ?? null} idioma={idioma} />
-        <Banda total={demo?.total ?? null} idioma={idioma} />
+        <Dolor />
         <Demo datos={demo} idioma={idioma} />
         <LigaSemana idioma={idioma} />
         <ReferenciasCasa idioma={idioma} />
-        <Semana semana={demo?.semana ?? null} idioma={idioma} />
+        <Confianza idioma={idioma} />
         <PreguntasFrecuentes />
         {articulos.length > 0 && <BoletinPortadaSeccion articulos={articulos} idioma={idioma} />}
         <SuscripcionBoletin idioma={idioma} />

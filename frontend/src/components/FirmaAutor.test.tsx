@@ -20,7 +20,7 @@ const LINKEDIN = "https://www.linkedin.com/in/manuel-llao-freire-a10b69278";
 
 it.each([
   ["es", "Lo escribe Manuel. Usamos IA", ["quiénes somos", "/quienes-somos"], ["política editorial", "/politica-editorial"]],
-  ["en", "Written by Manuel. We use AI", ["about page", "/en/quienes-somos"], ["editorial policy", "/en/politica-editorial"]],
+  ["en", "Written by Manuel. We use AI", ["about page", "/en/about-us"], ["editorial policy", "/en/editorial-policy"]],
 ] as const)("la firma en %s lleva el nombre a LinkedIn, y a Quiénes somos y a la política editorial", (idioma, inicio, uno, dos) => {
   const host = firma(idioma);
   expect(host.querySelector("p.firma-autor")?.textContent).toContain(inicio);

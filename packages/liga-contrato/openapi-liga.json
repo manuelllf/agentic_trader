@@ -4228,6 +4228,107 @@
         "title": "FilaPanel",
         "type": "object"
       },
+      "FilaPantallaOut": {
+        "properties": {
+          "delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta"
+          },
+          "metricas": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Metricas",
+            "type": "object"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "nota": {
+            "title": "Nota",
+            "type": "number"
+          },
+          "nota_previa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota Previa"
+          },
+          "nueva": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nueva"
+          },
+          "per": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per"
+          },
+          "per_percentil": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Percentil"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "nota"
+        ],
+        "title": "FilaPantallaOut",
+        "type": "object"
+      },
       "FilaVisita": {
         "properties": {
           "inicio": {
@@ -5988,6 +6089,308 @@
           "precio"
         ],
         "title": "OperacionOut",
+        "type": "object"
+      },
+      "PantallaDetalleOut": {
+        "properties": {
+          "pantalla": {
+            "$ref": "#/components/schemas/PantallaMetaOut"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PantallaSnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "pantalla",
+          "snapshot"
+        ],
+        "title": "PantallaDetalleOut",
+        "type": "object"
+      },
+      "PantallaIndexItemOut": {
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "disponible": {
+            "title": "Disponible",
+            "type": "boolean"
+          },
+          "familia": {
+            "title": "Familia",
+            "type": "string"
+          },
+          "motivo_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo En"
+          },
+          "motivo_es": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Es"
+          },
+          "orden_en": {
+            "title": "Orden En",
+            "type": "string"
+          },
+          "orden_es": {
+            "title": "Orden Es",
+            "type": "string"
+          },
+          "regla_en": {
+            "title": "Regla En",
+            "type": "string"
+          },
+          "regla_es": {
+            "title": "Regla Es",
+            "type": "string"
+          },
+          "relacionadas": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Relacionadas",
+            "type": "array"
+          },
+          "scan_fecha": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Fecha"
+          },
+          "slug_en": {
+            "title": "Slug En",
+            "type": "string"
+          },
+          "slug_es": {
+            "title": "Slug Es",
+            "type": "string"
+          },
+          "tiene_snapshot": {
+            "default": false,
+            "title": "Tiene Snapshot",
+            "type": "boolean"
+          },
+          "titulo_en": {
+            "title": "Titulo En",
+            "type": "string"
+          },
+          "titulo_es": {
+            "title": "Titulo Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "slug_es",
+          "slug_en",
+          "familia",
+          "titulo_es",
+          "titulo_en",
+          "regla_es",
+          "regla_en",
+          "orden_es",
+          "orden_en",
+          "disponible"
+        ],
+        "title": "PantallaIndexItemOut",
+        "type": "object"
+      },
+      "PantallaMetaOut": {
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "disponible": {
+            "title": "Disponible",
+            "type": "boolean"
+          },
+          "familia": {
+            "title": "Familia",
+            "type": "string"
+          },
+          "motivo_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo En"
+          },
+          "motivo_es": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Es"
+          },
+          "orden_en": {
+            "title": "Orden En",
+            "type": "string"
+          },
+          "orden_es": {
+            "title": "Orden Es",
+            "type": "string"
+          },
+          "regla_en": {
+            "title": "Regla En",
+            "type": "string"
+          },
+          "regla_es": {
+            "title": "Regla Es",
+            "type": "string"
+          },
+          "relacionadas": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Relacionadas",
+            "type": "array"
+          },
+          "slug_en": {
+            "title": "Slug En",
+            "type": "string"
+          },
+          "slug_es": {
+            "title": "Slug Es",
+            "type": "string"
+          },
+          "titulo_en": {
+            "title": "Titulo En",
+            "type": "string"
+          },
+          "titulo_es": {
+            "title": "Titulo Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "slug_es",
+          "slug_en",
+          "familia",
+          "titulo_es",
+          "titulo_en",
+          "regla_es",
+          "regla_en",
+          "orden_es",
+          "orden_en",
+          "disponible"
+        ],
+        "title": "PantallaMetaOut",
+        "type": "object"
+      },
+      "PantallaSnapshotOut": {
+        "properties": {
+          "entradas": {
+            "items": {
+              "$ref": "#/components/schemas/FilaPantallaOut"
+            },
+            "title": "Entradas",
+            "type": "array"
+          },
+          "filas": {
+            "items": {
+              "$ref": "#/components/schemas/FilaPantallaOut"
+            },
+            "title": "Filas",
+            "type": "array"
+          },
+          "resumen": {
+            "$ref": "#/components/schemas/ResumenPantallaOut"
+          },
+          "salidas": {
+            "items": {
+              "$ref": "#/components/schemas/FilaPantallaOut"
+            },
+            "title": "Salidas",
+            "type": "array"
+          },
+          "scan_at": {
+            "format": "date-time",
+            "title": "Scan At",
+            "type": "string"
+          },
+          "scan_fecha": {
+            "format": "date",
+            "title": "Scan Fecha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scan_fecha",
+          "scan_at",
+          "resumen",
+          "filas",
+          "entradas",
+          "salidas"
+        ],
+        "title": "PantallaSnapshotOut",
+        "type": "object"
+      },
+      "PantallasIndexOut": {
+        "properties": {
+          "pantallas": {
+            "items": {
+              "$ref": "#/components/schemas/PantallaIndexItemOut"
+            },
+            "title": "Pantallas",
+            "type": "array"
+          },
+          "ultimo_escaneo": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultimo Escaneo"
+          }
+        },
+        "required": [
+          "pantallas"
+        ],
+        "title": "PantallasIndexOut",
         "type": "object"
       },
       "ParteCosteIA": {
@@ -8122,6 +8525,161 @@
           "tope_mensual_usd"
         ],
         "title": "ResumenPanel",
+        "type": "object"
+      },
+      "ResumenPantallaOut": {
+        "properties": {
+          "bajaron": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bajaron"
+          },
+          "cambio_mediano": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cambio Mediano"
+          },
+          "comparadas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparadas"
+          },
+          "con_anterior": {
+            "default": false,
+            "title": "Con Anterior",
+            "type": "boolean"
+          },
+          "mayor_movimiento": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mayor Movimiento"
+          },
+          "per_mediana": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Mediana"
+          },
+          "per_mercado_mediana": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Mercado Mediana"
+          },
+          "per_vs_mercado_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Vs Mercado Pct"
+          },
+          "posiciones_empresas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posiciones Empresas"
+          },
+          "posiciones_filas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posiciones Filas"
+          },
+          "posiciones_inscripciones": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posiciones Inscripciones"
+          },
+          "subieron": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subieron"
+          },
+          "total_entradas": {
+            "default": 0,
+            "title": "Total Entradas",
+            "type": "integer"
+          },
+          "total_pasan": {
+            "title": "Total Pasan",
+            "type": "integer"
+          },
+          "total_puntuadas": {
+            "title": "Total Puntuadas",
+            "type": "integer"
+          },
+          "total_salidas": {
+            "default": 0,
+            "title": "Total Salidas",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_puntuadas",
+          "total_pasan"
+        ],
+        "title": "ResumenPantallaOut",
         "type": "object"
       },
       "ResumenPruebaIn": {
@@ -17675,6 +18233,71 @@
           }
         },
         "summary": "Jornadas Recientes",
+        "tags": [
+          "liga"
+        ]
+      }
+    },
+    "/liga/publico/pantallas": {
+      "get": {
+        "description": "Registro de pantallas con su disponibilidad y la fecha del último snapshot.",
+        "operationId": "pantallas_indice_liga_publico_pantallas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantallasIndexOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Pantallas Indice",
+        "tags": [
+          "liga"
+        ]
+      }
+    },
+    "/liga/publico/pantallas/{slug}": {
+      "get": {
+        "description": "Detalle de una pantalla: regla del registro y último snapshot (o null si no hay).",
+        "operationId": "pantalla_detalle_liga_publico_pantallas__slug__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantallaDetalleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pantalla Detalle",
         "tags": [
           "liga"
         ]

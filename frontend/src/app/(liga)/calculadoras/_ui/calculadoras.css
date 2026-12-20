@@ -1,10 +1,10 @@
 /* Calculadoras públicas de Vennett (maqueta v31). Todo acotado a .lg .calc-pagina para no afectar otras pantallas. */
 
 .lg .calc-pagina {
-  --calc-petroleo-950: #052826;
-  --calc-petroleo-900: #08403D;
-  --calc-petroleo-500: #2A8A84;
-  --calc-petroleo-400: #4FA39D;
+  --calc-petroleo-950: var(--p-petroleo-950);
+  --calc-petroleo-900: var(--p-petroleo-900);
+  --calc-petroleo-500: var(--p-petroleo-500);
+  --calc-petroleo-400: var(--p-petroleo-400);
   --calc-azul: #2F6B8F;
   --calc-azul-tinte: #E6EFF5;
   --calc-ocre-tinte: #E3F1EF;
@@ -257,15 +257,15 @@ html[data-theme="dark"] .lg .calc-pagina {
 .lg .calc-pagina .calc-resultado {
   min-width: 0;
   background: var(--calc-petroleo-950);
-  color: #EEF6F5;
+  color: var(--surface);
   border-radius: 28px;
-  padding: 28px;
+  padding: 24px;
 }
 .lg .calc-pagina .calc-resultado .calc-etiqueta {
   margin: 0;
   font-size: 14px;
   line-height: 20px;
-  color: #8FB9B4;
+  color: var(--line2);
   font-weight: 600;
 }
 .lg .calc-pagina .calc-resultado .calc-cifra-xl {
@@ -276,25 +276,25 @@ html[data-theme="dark"] .lg .calc-pagina {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   white-space: nowrap;
-  color: #FFFFFF;
+  color: var(--surface);
 }
 .lg .calc-pagina .calc-resultado .calc-equivale {
   margin: 0 0 16px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #0E3330;
-  border: 1px solid #1B4441;
-  color: #EEF6F5;
+  background: var(--p-petroleo-900);
+  border: 1px solid var(--p-petroleo-800);
+  color: var(--surface);
   font-size: 15px;
   line-height: 22px;
 }
 .lg .calc-pagina .calc-resultado .calc-equivale b {
-  color: #5CC98A;
+  color: color-mix(in srgb, var(--good) 60%, var(--surface));
   font-variant-numeric: tabular-nums;
 }
 .lg .calc-pagina .calc-resultado .calc-meta {
   margin: 0 0 12px;
-  color: #B5C7C5;
+  color: var(--line2);
   font-size: 14px;
   line-height: 20px;
 }
@@ -310,7 +310,7 @@ html[data-theme="dark"] .lg .calc-pagina {
   border-top: 1px solid var(--calc-petroleo-900);
 }
 .lg .calc-pagina .calc-resultado .calc-desglose dt {
-  color: #B5C7C5;
+  color: var(--line2);
   font-size: 15px;
 }
 .lg .calc-pagina .calc-resultado .calc-desglose dd {
@@ -318,21 +318,21 @@ html[data-theme="dark"] .lg .calc-pagina {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  color: #EEF6F5;
+  color: var(--surface);
 }
 .lg .calc-pagina .calc-resultado .calc-cifra-xl.calc-bueno,
 .lg .calc-pagina .calc-resultado .calc-desglose dd.calc-bueno {
-  color: #5CC98A;
+  color: color-mix(in srgb, var(--good) 60%, var(--surface));
 }
 .lg .calc-pagina .calc-resultado .calc-cifra-xl.calc-malo,
 .lg .calc-pagina .calc-resultado .calc-desglose dd.calc-malo {
-  color: #F08A7E;
+  color: color-mix(in srgb, var(--bad) 55%, var(--surface));
 }
 .lg .calc-pagina .calc-resultado .calc-aviso {
   margin: 0;
-  color: #EEF6F5;
-  background: #0E3330;
-  border: 1px solid #1B4441;
+  color: var(--surface);
+  background: var(--p-petroleo-900);
+  border: 1px solid var(--p-petroleo-800);
   border-radius: 14px;
   padding: 12px 14px;
   font-size: 14px;
@@ -351,7 +351,7 @@ html[data-theme="dark"] .lg .calc-pagina {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: #5CC98A;
+  background: color-mix(in srgb, var(--good) 60%, var(--surface));
   transition: width 200ms ease;
 }
 
@@ -360,15 +360,15 @@ html[data-theme="dark"] .lg .calc-pagina {
   margin-top: 18px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #0E3330;
-  border: 1px solid #1B4441;
+  background: var(--p-petroleo-900);
+  border: 1px solid var(--p-petroleo-800);
   display: grid;
   gap: 6px;
 }
 .lg .calc-pagina .calc-lectura .calc-l-anio {
   display: block;
   font-size: 14px;
-  color: #8FB9B4;
+  color: var(--line2);
 }
 .lg .calc-pagina .calc-lectura dl {
   display: grid;
@@ -381,7 +381,7 @@ html[data-theme="dark"] .lg .calc-pagina {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #B5C7C5;
+  color: var(--line2);
 }
 .lg .calc-pagina .calc-lectura dt i {
   width: 8px;
@@ -390,19 +390,19 @@ html[data-theme="dark"] .lg .calc-pagina {
   display: inline-block;
   flex-shrink: 0;
 }
-.lg .calc-pagina .calc-lectura dt i.b-aportado { background: #5E8F8A; }
-.lg .calc-pagina .calc-lectura dt i.b-interes { background: #5CC98A; }
+.lg .calc-pagina .calc-lectura dt i.b-aportado { background: var(--p-petroleo-400); }
+.lg .calc-pagina .calc-lectura dt i.b-interes { background: color-mix(in srgb, var(--good) 60%, var(--surface)); }
 .lg .calc-pagina .calc-lectura dd {
   margin: 2px 0 0;
   font-weight: 700;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
-  color: #FFFFFF;
+  color: var(--surface);
 }
 .lg .calc-pagina .calc-lectura .calc-l-hoy {
   margin: 4px 0 0;
   font-size: 13px;
-  color: #B5C7C5;
+  color: var(--line2);
 }
 .lg .calc-pagina .calc-barras-anio {
   display: flex;
@@ -414,7 +414,7 @@ html[data-theme="dark"] .lg .calc-pagina {
   cursor: pointer;
 }
 .lg .calc-pagina .calc-barras-anio:focus-visible {
-  outline: 2px solid #5CC98A;
+  outline: 2px solid color-mix(in srgb, var(--good) 60%, var(--surface));
   outline-offset: 4px;
   border-radius: 6px;
 }
@@ -431,11 +431,11 @@ html[data-theme="dark"] .lg .calc-pagina {
   opacity: 1;
 }
 .lg .calc-pagina .calc-barra-anio .b-aportado {
-  background: #5E8F8A;
+  background: var(--p-petroleo-400);
   border-radius: 0 0 2px 2px;
 }
 .lg .calc-pagina .calc-barra-anio .b-interes {
-  background: #5CC98A;
+  background: color-mix(in srgb, var(--good) 60%, var(--surface));
   border-radius: 3px 3px 0 0;
 }
 .lg .calc-pagina .calc-leyenda-barras {
@@ -445,7 +445,7 @@ html[data-theme="dark"] .lg .calc-pagina {
   align-items: center;
   margin: 10px 0 0;
   font-size: 13px;
-  color: #B5C7C5;
+  color: var(--line2);
 }
 .lg .calc-pagina .calc-leyenda-barras i {
   width: 10px;
@@ -457,8 +457,8 @@ html[data-theme="dark"] .lg .calc-pagina {
 .lg .calc-pagina .calc-leyenda-barras i:first-child {
   margin-left: 0;
 }
-.lg .calc-pagina .calc-leyenda-barras i.b-aportado { background: #5E8F8A; }
-.lg .calc-pagina .calc-leyenda-barras i.b-interes { background: #5CC98A; }
+.lg .calc-pagina .calc-leyenda-barras i.b-aportado { background: var(--p-petroleo-400); }
+.lg .calc-pagina .calc-leyenda-barras i.b-interes { background: color-mix(in srgb, var(--good) 60%, var(--surface)); }
 .lg .calc-pagina .calc-pista-barras {
   margin-left: auto;
   font-size: 12px;
@@ -488,11 +488,11 @@ html[data-theme="dark"] .lg .calc-pagina {
 .lg .calc-pagina .calc-resultado .calc-btn-exportar {
   margin-top: 20px;
   background: transparent;
-  color: #EEF6F5;
-  border-color: #2C4745;
+  color: var(--surface);
+  border-color: var(--p-petroleo-800);
 }
 .lg .calc-pagina .calc-resultado .calc-btn-exportar:hover {
-  border-color: #5CC98A;
+  border-color: color-mix(in srgb, var(--good) 60%, var(--surface));
 }
 
 /* Bloque Cómo se calcula y tabla anual */

@@ -4,7 +4,7 @@ import { URL_PUBLICA } from "@/lib/sitio";
 
 const REGLAS_PUBLICAS = {
   allow: "/",
-  disallow: ["/api/", "/admin/", "/cuenta/", "/blog/boletin/", "/en/blog/boletin/"],
+  disallow: ["/api/", "/admin/", "/cuenta/", "/blog/boletin/", "/en/blog/newsletter/"],
 };
 
 export default function robots(): MetadataRoute.Robots {
