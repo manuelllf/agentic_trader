@@ -7,10 +7,11 @@ import { useTranslations } from "next-intl";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import { useState } from "react";
 import { useBusquedaUrl } from "@/lib/navegador";
+import { irAPagina } from "@/lib/navegar";
 import { GOOGLE_ACTIVO, APPLE_ACTIVO } from "@/lib/liga/proveedores";
 import { Boton, CampoClave } from "../_ui";
 import { BotonGoogle, Separador } from "../_ui/AccesoProveedor";
-import { entrarConAlias } from "@/lib/liga/api";
+import { entrarConAlias, misEstrategias } from "@/lib/liga/api";
 import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { MarcoAcceso } from "../_ui/MarcoAcceso";
 import { mensajeErrorLogin } from "@/lib/liga/login";
@@ -33,7 +34,8 @@ export default function Entrar() {
   const [correoSinConfirmar, setCorreoSinConfirmar] = useState(false);
   const [reenviado, setReenviado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const destino = destinoSeguro(new URLSearchParams(useBusquedaUrl()).get("next"));
+  const next = new URLSearchParams(useBusquedaUrl()).get("next");
+  const destino = destinoSeguro(next);
   const sb = useSupabase();
 
   const entrarProveedor = async (provider: "google" | "apple") => {
@@ -90,7 +92,19 @@ export default function Entrar() {
     }
   };
 
-  const seguir = () => window.location.assign(destino);
+  const seguir = async () => {
+    if (next) {
+      irAPagina(destino);
+      return;
+    }
+    try {
+      const estrategias = await misEstrategias();
+      irAPagina(Array.isArray(estrategias) && estrategias.length === 0 ? "/crear" : destino);
+    } catch {
+      // Si no se pueden leer las estrategias, se entra donde siempre.
+      irAPagina(destino);
+    }
+  };
 
   const entrar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,7 +135,7 @@ export default function Entrar() {
         setPaso("codigo");
         return;
       }
-      seguir();
+      void seguir();
     } catch {
       setError(t("system_signin_failed"));
     } finally {
@@ -149,7 +163,7 @@ export default function Entrar() {
         setError(t("auth_codigo_incorrecto"));
         return;
       }
-      seguir();
+      void seguir();
     } catch {
       setError(t("system_signin_failed"));
     } finally {

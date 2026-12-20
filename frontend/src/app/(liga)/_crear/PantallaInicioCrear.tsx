@@ -21,6 +21,7 @@ import { ListaPropuesta } from "./ListaPropuesta";
 import { PasosComprobacion } from "./PasosComprobacion";
 import { PESO_PREGUNTA, ajustarNEmpresas, pesosIniciales } from "./cartera";
 import type { EntradaEstudio } from "./estado";
+import { guardarGuia, leerGuia, marcarPaso, omitirGuia, type EstadoGuia, type PasoGuia } from "./guia";
 import { AvisoCrear, IconoInfo } from "./piezas";
 import { cifra } from "./reglaTexto";
 import { usePropuesta } from "./usePropuesta";
@@ -39,7 +40,7 @@ type Props = {
   alAbrirEstudio: (entrada: EntradaEstudio | null) => void;
 };
 
-/** Pantalla inicial de Crear (como PantallaCrear de la app): frase, estilos en carril o empezar de cero. */
+/** Pantalla inicial de Crear (como PantallaCrear de la app): frase, estilos en rejilla o empezar de cero. */
 export function PantallaInicioCrear({
   catalogo,
   mercado,
@@ -59,6 +60,26 @@ export function PantallaInicioCrear({
   const [estiloAbierto, setEstiloAbierto] = useState<string | null>(null);
   const [verAyuda, setVerAyuda] = useState(false);
   const [previaMapa, setPreviaMapa] = useState(() => new Map<string, PreviewSeleccion>());
+  const [guia, setGuia] = useState<EstadoGuia>(() => leerGuia());
+  const guiaActiva = !tieneEstrategias && !guia.omitida;
+
+  useEffect(() => {
+    if (!tieneEstrategias) return;
+    const actual = leerGuia();
+    const siguiente = omitirGuia(actual);
+    if (siguiente !== actual) guardarGuia(siguiente);
+  }, [tieneEstrategias]);
+
+  function guardarEstadoGuia(siguiente: EstadoGuia) {
+    setGuia(siguiente);
+    guardarGuia(siguiente);
+  }
+
+  function completarPaso(paso: PasoGuia) {
+    if (!guiaActiva) return;
+    const siguiente = marcarPaso(guia, paso);
+    if (siguiente !== guia) guardarEstadoGuia(siguiente);
+  }
 
   const { propuesta, pensando, quedan, error, proponer, cancelar, alternar, limpiarError } = usePropuesta(
     catalogo,
@@ -113,6 +134,7 @@ export function PantallaInicioCrear({
 
   function abrirConPropuesta() {
     if (activas.length === 0) return;
+    completarPaso("paso_ejemplo");
     const reglas = activas.map((a) => ({ clave: a.clave, params: a.params }));
     const nBase = catalogo.n_empresas.includes(5) ? 5 : (catalogo.n_empresas[0] ?? 5);
     alAbrirEstudio({
@@ -125,31 +147,45 @@ export function PantallaInicioCrear({
     setIdeaEditada("");
   }
 
-  function abrirConEstilo(estilo: EstiloCatalogo) {
-    alAbrirEstudio({
+  function entradaDeEstilo(estilo: EstiloCatalogo): EntradaEstudio {
+    return {
       idea: "",
       reglas: estilo.reglas,
       pesos: { ...pesosIniciales(catalogo), ...estilo.pesos, [PESO_PREGUNTA]: 0 },
       n_empresas: estilo.n_empresas,
       reparto: estilo.reparto,
       max_por_sector: estilo.max_por_sector,
-    });
+    };
+  }
+
+  function abrirConEstilo(estilo: EstiloCatalogo) {
+    completarPaso("paso_ejemplo");
+    alAbrirEstudio(entradaDeEstilo(estilo));
   }
 
   function abrirDeCero() {
+    completarPaso("paso_ejemplo");
     alAbrirEstudio({ idea: "", reglas: [], desdeCero: true });
   }
 
   useEffect(() => {
     const pedido = catalogo.estilos.find((e) => e.clave === estiloInicial);
-    if (pedido) abrirConEstilo(pedido);
+    if (!pedido) return;
+    if (!tieneEstrategias) {
+      const actual = leerGuia();
+      if (!actual.omitida) {
+        const siguiente = marcarPaso(actual, "paso_ejemplo");
+        if (siguiente !== actual) guardarGuia(siguiente);
+      }
+    }
+    alAbrirEstudio(entradaDeEstilo(pedido));
     // Solo al montar: volver desde el estudio no debe reabrirlo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const elegido = catalogo.estilos.find((e) => e.clave === estiloAbierto);
-  const mostrarEjemplo = !idea.trim() && !tieneEstrategias;
   const hayBorradorConReglas = (borrador?.contenido.receta.reglas.length ?? 0) > 0;
+  const placeholderIdea = !tieneEstrategias ? t("app_crear_ejemplo_texto") : t("app_crear_placeholder");
 
   return (
     <main className="scroll lv-pagina cr cr-inicio">
@@ -231,32 +267,23 @@ export function PantallaInicioCrear({
             )}
           </section>
         ) : (
-          <div className="cr-bloque-idea">
-            <CajaPalabras
-              id="idea-frase"
-              valor={idea}
-              alCambiar={(v) => {
-                setIdeaEditada(v);
-                limpiarError();
-              }}
-              placeholder={t("app_crear_placeholder")}
-              textoBoton={t("app_crear_proponer")}
-              alEnviar={() => void proponer(idea)}
-              quedan={quedan}
-            />
+          <div className="cr-bloque-idea cr-bloque-inicio">
+            <div>
+              <CajaPalabras
+                id="idea-frase"
+                valor={idea}
+                alCambiar={(v) => {
+                  setIdeaEditada(v);
+                  limpiarError();
+                }}
+                placeholder={placeholderIdea}
+                textoBoton={t("app_crear_proponer")}
+                alEnviar={() => void proponer(idea)}
+                quedan={quedan}
+              />
+            </div>
 
             {error && <p className="cr-error-inline" role="alert">{error}</p>}
-
-            {mostrarEjemplo && (
-              <button
-                type="button"
-                className="cr-ejemplo"
-                onClick={() => setIdeaEditada(t("app_crear_ejemplo_texto"))}
-              >
-                {t("app_crear_por_ejemplo")}{" "}
-                <b>{t("app_crear_ejemplo_texto")}</b>
-              </button>
-            )}
 
             <div className="cr-estilos-cab">
               <h2 className="cr-h2">{t("app_crear_o_estilo")}</h2>
@@ -288,7 +315,14 @@ export function PantallaInicioCrear({
                 {t("app_crear_desde_cero")}
               </button>
               {hayBorradorConReglas && (
-                <button type="button" className="cr-enlace cr-desde-cero" onClick={() => alAbrirEstudio(null)}>
+                <button
+                  type="button"
+                  className="cr-enlace cr-desde-cero"
+                  onClick={() => {
+                    completarPaso("paso_ejemplo");
+                    alAbrirEstudio(null);
+                  }}
+                >
                   {t("app_crear_seguir_borrador")}
                 </button>
               )}

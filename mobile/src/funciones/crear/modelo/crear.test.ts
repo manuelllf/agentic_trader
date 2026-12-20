@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ReglaConFrase } from "@/compartido/estrategia/frase";
 import { accionAlCerrarEstudio, ajustarNEmpresas, opcionesNEmpresas } from "./cartera";
@@ -42,6 +43,31 @@ const CATALOGO_PRUEBA: Catalogo = {
     },
   ],
 };
+
+describe("inicio de Crear en la app", () => {
+  const fuente = readFileSync(new URL("../pantallas/PantallaCrear.tsx", import.meta.url).pathname, "utf8");
+
+  it("pone el ejemplo de placeholder sin linea de ejemplo mientras no hay estrategias y sin foco en la guia", () => {
+    expect(fuente).toMatch(/placeholderIdea = tieneEstrategias\.data === false \? t\("app_crear_ejemplo_texto"\) : t\("app_crear_placeholder"\)/);
+    expect(fuente).not.toContain("outlineWidth");
+    expect(fuente).not.toContain("outlineStyle");
+    expect(fuente).not.toContain("outlineColor");
+    expect(fuente).not.toContain("outlineOffset");
+    expect(fuente).not.toContain("cr-guia-foco");
+    expect(fuente).not.toContain("mostrarEjemplo");
+    expect(fuente).not.toContain("styles.ejemplo");
+    expect(fuente).not.toContain("focoEjemplo");
+  });
+
+  it("deja las tarjetas a altura natural y compacta la rejilla y la caja para caber sin scroll en 390x844", () => {
+    expect(fuente).toMatch(/inicio: \{ gap: 6 \}/);
+    expect(fuente).toMatch(/seccionCab: .*marginTop: 2/);
+    expect(fuente).toMatch(/rejilla: .*gap: 8/);
+    expect(fuente).toMatch(/tarjetaEstilo: \{[^}]*gap: 6[^}]*paddingVertical: 10/);
+    expect(fuente).not.toMatch(/tarjetaEstilo: \{[^}]*height:/);
+    expect(fuente).toMatch(/<CajaPalabras\s+compacta/);
+  });
+});
 
 describe("marcarFragmentos", () => {
   it("marca fragmentos con tildes y distinta capitalización", () => {
@@ -164,5 +190,42 @@ describe("normalizarRespuestaConvertir", () => {
     expect(clasica.items).toHaveLength(1);
     expect(clasica.items[0]?.detalle).toBe("3 % o más");
     expect(clasica.sinAplicar).toEqual(["europeas"]);
+  });
+});
+
+// Sin arnés de render nativo en vitest: se comprueba el cableado en el código fuente.
+describe("palabras dentro de Añadir regla y búsqueda ampliada", () => {
+  const editor = readFileSync(new URL("../pantallas/Editor.tsx", import.meta.url).pathname, "utf8");
+  const hoja = readFileSync(new URL("../hojas/HojaAnadir.tsx", import.meta.url).pathname, "utf8");
+
+  it("Editor quita la caja inferior y abre la hoja de palabras desde HojaAnadir", () => {
+    expect(editor).not.toContain("CajaPalabras");
+    expect(editor).not.toContain("cr-mas-palabras");
+    expect(editor).toMatch(/const abrirPalabras = \(frase: string\) => \{/);
+    expect(editor).toMatch(/setMasTexto\(frase\);\s*setHojaAnadir\(false\);\s*setHojaPalabras\(true\);\s*propMas\.proponer\(frase\);/);
+    expect(editor).toMatch(/<HojaAnadir[\s\S]*?alUsarPalabras=\{abrirPalabras\}[\s\S]*?quedan=\{propMas\.quedan\}[\s\S]*?enEstrategia=\{est\.editando\}/);
+  });
+
+  it("HojaAnadir tiene modos, caja de palabras y búsqueda por tokens con prefijo", () => {
+    expect(hoja).toMatch(/alUsarPalabras: \(frase: string\) => void/);
+    expect(hoja).toMatch(/quedan: number \| null/);
+    expect(hoja).toMatch(/enEstrategia\?: boolean/);
+    expect(hoja).toMatch(/useState<"buscar" \| "palabras">\("buscar"\)/);
+    expect(hoja).toContain("app_crear_modo_buscar");
+    expect(hoja).toContain("app_crear_modo_palabras");
+    expect(hoja).toMatch(/modos: \{ flexDirection: "row", gap: 8 \}/);
+    expect(hoja).toMatch(/modo: \{[^}]*minHeight: 44[^}]*borderRadius: 999/);
+    expect(hoja).toMatch(/<CajaPalabras[\s\S]*?alEnviar=\{usarPalabras\}[\s\S]*?quedan=\{quedan\}[\s\S]*?enEstrategia=\{enEstrategia\}[\s\S]*?compacta/);
+    expect(hoja).toMatch(/if \(!texto\.trim\(\)\) return;\s*cerrarTodo\(\);\s*alUsarPalabras\(texto\);/);
+    expect(hoja).toContain("r.frase_parcial ?? \"\"");
+    expect(hoja).toContain("r.ayuda ?? \"\"");
+    expect(hoja).toMatch(/flatMap\(\(p\) => \[p\.etiqueta \?\? "", p\.nombre \?\? ""\]\)/);
+    expect(hoja).toMatch(/flatMap\(\(e\) => \[e\.ticker \?\? "", e\.nombre \?\? ""\]\)/);
+    expect(hoja).toContain("prefijoComun(p, token) >= 5");
+    expect(hoja).toContain("tokens.every((tok) => coincide(texto, palabras, tok))");
+    expect(hoja).toContain("if (tokens.some((tok) => titulo.startsWith(tok))) score += 3;");
+    expect(hoja).toContain("if (tokens.some((tok) => titulo.includes(tok))) score += 2;");
+    expect(hoja).toContain("if (tokens.some((tok) => grupo.includes(tok) || clave.includes(tok))) score += 1;");
+    expect(hoja).toMatch(/setTimeout\(\(\) => setConsulta\(busca\), 150\)/);
   });
 });

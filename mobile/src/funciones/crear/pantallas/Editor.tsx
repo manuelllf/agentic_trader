@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ComponentRef } from "react";
 import { BackHandler, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Stack } from "expo-router";
+import Almacenamiento from "expo-sqlite/kv-store";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { useLocale, useTranslations } from "use-intl";
@@ -9,7 +10,6 @@ import { useTema } from "@/compartido/tema/useTema";
 import { useToast } from "@/compartido/toast/ProveedorToast";
 import { BotonCabecera, colorIconoCabecera } from "@/compartido/ui/BotonCabecera";
 import { HaloAmbiental } from "@/compartido/ui/HaloAmbiental";
-import { CajaPalabras } from "../componentes/CajaPalabras";
 import { HojaAyudaEstudio } from "../componentes/HojaAyudaEstudio";
 import { usePropuesta } from "../componentes/usePropuesta";
 import { BarraInferior } from "../estudio/BarraInferior";
@@ -30,6 +30,15 @@ import { HojaPrioridad } from "../hojas/HojaPrioridad";
 import { HojaRegla } from "../hojas/HojaRegla";
 import { tinteEscudo } from "../modelo/cartera";
 import type { Estado } from "../modelo/estado";
+import {
+  CLAVE_GUIA_CREAR,
+  estadoInicialGuia,
+  finalizarGuia,
+  marcarPaso,
+  textoGuia,
+  type EstadoGuia,
+  type PasoGuia,
+} from "../modelo/guia";
 import type { EntradaEstudio } from "../modelo/puente";
 import { PESO_PREGUNTA, cifra, type Idioma } from "../modelo/receta";
 import type { Catalogo, ContenidoBorrador, EmpresaElegida, EmpresaMuro, Mercado } from "../modelo/tipos";
@@ -43,10 +52,11 @@ type Props = {
   inicial: { revision: number; contenido: ContenidoBorrador } | null;
   entrada?: EntradaEstudio | null;
   edicion?: { id: string; estado: Estado };
+  guiaActiva?: boolean;
 };
 
 /** Estudio a pantalla completa: muro de empresas, manifiesto editable, cartera y pantalla final. */
-export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) {
+export function Editor({ catalogo, mercado, inicial, entrada, edicion, guiaActiva = false }: Props) {
   const t = useTranslations();
   const idioma: Idioma = useLocale() === "en" ? "en" : "es";
   const { color } = useTema();
@@ -67,6 +77,33 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) 
   const [hojaAyuda, setHojaAyuda] = useState(false);
   const [empresaActiva, setEmpresaActiva] = useState<EmpresaElegida | undefined>(undefined);
   const [empresaMuro, setEmpresaMuro] = useState<EmpresaMuro | null>(null);
+  const [guia, setGuia] = useState<EstadoGuia>(() => estadoInicialGuia(Almacenamiento.getItemSync(CLAVE_GUIA_CREAR)));
+
+  const guardarEstadoGuia = (siguiente: EstadoGuia) => {
+    setGuia(siguiente);
+    Almacenamiento.setItemSync(CLAVE_GUIA_CREAR, textoGuia(siguiente));
+  };
+
+  const completarPaso = (paso: PasoGuia) => {
+    if (!guiaActiva || guia.omitida) return;
+    const siguiente = marcarPaso(guia, paso);
+    if (siguiente !== guia) guardarEstadoGuia(siguiente);
+  };
+
+  const finalizar = () => {
+    if (!guiaActiva || guia.omitida) return;
+    guardarEstadoGuia(finalizarGuia(guia));
+  };
+
+  const abrirRegla = (indice: number) => {
+    setIndiceRegla(indice);
+    completarPaso("paso_regla");
+  };
+
+  const abrirEmpresa = (empresa: EmpresaElegida) => {
+    setEmpresaActiva(empresa);
+    completarPaso("paso_cartera");
+  };
 
   const elegidas = est.previa?.elegidas ?? [];
   const cumplen = est.previa?.cumplen_reglas ?? (est.estado.reglas.length === 0 ? (mercado?.n ?? null) : null);
@@ -76,10 +113,12 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) 
   const puedeContinuar = est.estado.reglas.length > 0 && elegidas.length > 0 && tienePesos;
   const faltaDeclarar = est.estado.visibilidad === "publicada" && !est.estado.declara;
 
-  const abrirPalabras = () => {
-    if (!masTexto.trim()) return;
+  const abrirPalabras = (frase: string) => {
+    if (!frase.trim()) return;
+    setMasTexto(frase);
+    setHojaAnadir(false);
     setHojaPalabras(true);
-    propMas.proponer(masTexto);
+    propMas.proponer(frase);
   };
 
   const sumarPropuesta = () => {
@@ -102,6 +141,7 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) 
   };
 
   const alTocarMuro = (emp: EmpresaMuro) => {
+    completarPaso("paso_cartera");
     if (emp.estado === "entra") {
       const elegida = elegidas.find((e) => e.ticker === emp.ticker);
       if (elegida) { setEmpresaActiva(elegida); return; }
@@ -115,6 +155,7 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) 
       scrollRef.current?.scrollTo({ y: 0, animated: false });
       return;
     }
+    if (!est.editando && est.estado.reglas.length > 0) finalizar();
     void est.cerrar();
   };
 
@@ -206,13 +247,15 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) 
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[styles.scrollTexto, { paddingBottom: zona.bottom + 110 }]}
           >
-            <ManifiestoEditable
-              reglas={est.estado.reglas}
-              catalogo={catalogo}
-              nombres={est.nombres}
-              alTocarRegla={setIndiceRegla}
-              alAnadirRegla={() => setHojaAnadir(true)}
-            />
+            <View>
+              <ManifiestoEditable
+                reglas={est.estado.reglas}
+                catalogo={catalogo}
+                nombres={est.nombres}
+                alTocarRegla={abrirRegla}
+                alAnadirRegla={() => setHojaAnadir(true)}
+              />
+            </View>
 
             <BloqueElige
               catalogo={catalogo}
@@ -222,22 +265,12 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) 
               maxPorSector={est.estado.max_por_sector}
               cadaDia1={est.estado.cadaDia1}
               pesos={est.estado.pesos}
-              alCambiar={est.actualizar}
+              alCambiar={(cambios) => {
+                est.actualizar(cambios);
+                completarPaso("paso_elige");
+              }}
               alAjustarPrioridad={() => setHojaPrioridad(true)}
             />
-
-            <View style={{ marginTop: 18 }}>
-              <CajaPalabras
-                valor={masTexto}
-                alCambiar={setMasTexto}
-                placeholder={t("app_crear_anadir_placeholder")}
-                textoBoton={t("app_crear_anadir")}
-                alEnviar={abrirPalabras}
-                quedan={propMas.quedan}
-                enEstrategia={est.editando}
-                compacta
-              />
-            </View>
 
             <View style={{ opacity: est.cargandoPrevia ? 0.65 : 1 }}>
               <BloqueHoyEntran
@@ -246,7 +279,7 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) 
                 sectores={catalogo.sectores}
                 excluidas={est.estado.excluidas}
                 nombres={est.nombres}
-                alAbrirEmpresa={setEmpresaActiva}
+                alAbrirEmpresa={abrirEmpresa}
                 alExcluir={est.excluirEmpresa}
                 alRecuperar={est.recuperarEmpresa}
               />
@@ -326,12 +359,16 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) 
             ? !puedeContinuar
             : est.ocupado || faltaDeclarar
         }
-        alAbrirCartera={() => setHojaViva(true)}
+        alAbrirCartera={() => {
+          completarPaso("paso_cartera");
+          setHojaViva(true);
+        }}
         alPulsarBoton={() => {
           if (est.fase === "texto") {
             est.setFase("firmar");
             scrollRef.current?.scrollTo({ y: 0, animated: false });
           } else {
+            if (!est.editando && est.estado.nombre.trim()) finalizar();
             void (est.editando ? est.guardarEdicion() : est.apuntarse());
           }
         }}
@@ -356,15 +393,21 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) 
         alAnadir={(reglaDef, idxNuevo) => {
           setHojaAnadir(false);
           const tieneAjuste = reglaDef.parametros.length > 0 || reglaDef.forma === "lista" || reglaDef.forma === "empresas";
-          if (tieneAjuste) setTimeout(() => setIndiceRegla(idxNuevo), 50);
+          if (tieneAjuste) setTimeout(() => abrirRegla(idxNuevo), 50);
         }}
         alCambiarReglas={est.cambiarReglas}
+        alUsarPalabras={abrirPalabras}
+        quedan={propMas.quedan}
+        enEstrategia={est.editando}
       />
       <HojaPrioridad
         visible={hojaPrioridad}
         catalogo={catalogo}
         pesos={est.estado.pesos}
-        alCambiar={(pesos) => est.actualizar({ pesos })}
+        alCambiar={(pesos) => {
+          est.actualizar({ pesos });
+          completarPaso("paso_elige");
+        }}
         alCerrar={() => setHojaPrioridad(false)}
       />
       <HojaCarteraViva
@@ -372,7 +415,7 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion }: Props) 
         previa={est.previa}
         sectores={catalogo.sectores}
         nEmpresas={est.estado.n_empresas}
-        alAbrirEmpresa={setEmpresaActiva}
+        alAbrirEmpresa={abrirEmpresa}
         alCerrar={() => setHojaViva(false)}
       />
       <HojaEmpresaEstudio

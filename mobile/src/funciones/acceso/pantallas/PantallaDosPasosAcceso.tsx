@@ -7,7 +7,7 @@ import { Boton } from "@/compartido/ui/Boton";
 import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
 import { Mensaje } from "@/compartido/ui/Mensaje";
 import { ErrorApi } from "@/compartido/api/Api";
-import { useVerificarAcceso } from "../consultas/acceso";
+import { useDestinoTrasEntrar, useVerificarAcceso } from "../consultas/acceso";
 import { CampoAcceso } from "./PiezasAcceso";
 
 const LONGITUD_CODIGO = 6;
@@ -19,13 +19,16 @@ export function PantallaDosPasosAcceso() {
   const { color } = useTema();
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const resolverDestino = useDestinoTrasEntrar();
   const verificar = useVerificarAcceso();
 
   const enviar = () => {
     if (codigo.length !== LONGITUD_CODIGO || verificar.isPending) return;
     setError(null);
     verificar.mutate(codigo, {
-      onSuccess: () => router.replace("/liga"),
+      onSuccess: () => {
+        void resolverDestino().then((destino) => router.replace(destino));
+      },
       onError: (fallo) => {
         setCodigo("");
         setError(fallo instanceof ErrorApi ? t("app_error_generico") : t("account_codigo_invalido"));

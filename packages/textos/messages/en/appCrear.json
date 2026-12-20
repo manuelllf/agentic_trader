@@ -2,6 +2,8 @@
   "app_crear_que_buscas": "What companies are you looking for?",
   "app_crear_placeholder": "Describe it in your own words",
   "app_crear_anadir_placeholder": "Add something in your own words",
+  "app_crear_modo_buscar": "Search the catalogue",
+  "app_crear_modo_palabras": "In your own words",
   "app_crear_proponer": "Suggest rules",
   "app_crear_anadir": "Add",
   "app_crear_quedan_mes": "{count, plural, one {1 left this month} other {# left this month}}",

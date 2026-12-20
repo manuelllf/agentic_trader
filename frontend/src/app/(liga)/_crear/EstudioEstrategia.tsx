@@ -15,7 +15,6 @@ import { BarraInferior } from "./BarraInferior";
 import { BloqueBuscaEmpresa } from "./BloqueBuscaEmpresa";
 import { BloqueElige } from "./BloqueElige";
 import { BloqueHoyEntran } from "./BloqueHoyEntran";
-import { CajaPalabras } from "./CajaPalabras";
 import { FaseFirmar } from "./FaseFirmar";
 import { FrenteMercado } from "./FrenteMercado";
 import { HojaAnadir } from "./HojaAnadir";
@@ -30,6 +29,14 @@ import { ManifiestoEditable } from "./ManifiestoEditable";
 import { MuroEmpresas } from "./MuroEmpresas";
 import { PESO_PREGUNTA, tinteEscudo } from "./cartera";
 import type { EntradaEstudio, EstadoEstudio } from "./estado";
+import {
+  finalizarGuia,
+  guardarGuia,
+  leerGuia,
+  marcarPaso,
+  type EstadoGuia,
+  type PasoGuia,
+} from "./guia";
 import { AvisoCrear, IconoAtras, IconoInfo } from "./piezas";
 import { cifra } from "./reglaTexto";
 import { useEstadoEstudio } from "./useEstadoEstudio";
@@ -73,6 +80,35 @@ export function EstudioEstrategia({
   const [hojaAyuda, setHojaAyuda] = useState(false);
   const [empresaActiva, setEmpresaActiva] = useState<EmpresaElegida | undefined>(undefined);
   const [empresaMuro, setEmpresaMuro] = useState<EmpresaMuro | null>(null);
+  const [guia, setGuia] = useState<EstadoGuia>(() => leerGuia());
+  // Solo sigue activa si entró como primera vez desde la pantalla inicial.
+  const guiaActiva = !edicion && !guia.omitida && guia.hechos.includes("paso_ejemplo");
+
+  function guardarEstadoGuia(siguiente: EstadoGuia) {
+    setGuia(siguiente);
+    guardarGuia(siguiente);
+  }
+
+  function completarPaso(paso: PasoGuia) {
+    if (!guiaActiva) return;
+    const siguiente = marcarPaso(guia, paso);
+    if (siguiente !== guia) guardarEstadoGuia(siguiente);
+  }
+
+  function finalizar() {
+    if (!guiaActiva) return;
+    guardarEstadoGuia(finalizarGuia(guia));
+  }
+
+  function abrirRegla(indice: number) {
+    setIndiceRegla(indice);
+    completarPaso("paso_regla");
+  }
+
+  function abrirEmpresa(empresa: EmpresaElegida) {
+    setEmpresaActiva(empresa);
+    completarPaso("paso_cartera");
+  }
 
   const elegidas = est.previa?.elegidas ?? [];
   const cumplen = est.previa?.cumplen_reglas ?? (est.estado.reglas.length === 0 ? (mercado?.n ?? null) : null);
@@ -82,10 +118,12 @@ export function EstudioEstrategia({
   const puedeContinuar = est.estado.reglas.length > 0 && elegidas.length > 0 && tienePesos;
   const faltaDeclarar = est.estado.visibilidad === "publicada" && !est.estado.declara;
 
-  function abrirPalabras() {
-    if (!masTexto.trim()) return;
+  function abrirPalabras(frase: string) {
+    if (!frase.trim()) return;
+    setMasTexto(frase);
+    setHojaAnadir(false);
     setHojaPalabras(true);
-    void propMas.proponer(masTexto);
+    void propMas.proponer(frase);
   }
 
   function sumarPropuesta() {
@@ -108,6 +146,7 @@ export function EstudioEstrategia({
   }
 
   function alTocarMuro(emp: EmpresaMuro) {
+    completarPaso("paso_cartera");
     if (emp.estado === "entra") {
       const elegida = elegidas.find((e) => e.ticker === emp.ticker);
       if (elegida) {
@@ -124,6 +163,7 @@ export function EstudioEstrategia({
       window.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
+    if (!est.editando && est.estado.reglas.length > 0) finalizar();
     void est.cerrar();
   }
 
@@ -138,6 +178,7 @@ export function EstudioEstrategia({
       requestAnimationFrame(() => nombreRef.current?.focus());
       return;
     }
+    finalizar();
     void (est.editando ? est.guardarEdicion() : est.apuntarse());
   }
 
@@ -220,13 +261,15 @@ export function EstudioEstrategia({
 
           <div className="cr-est-controles">
             {antes}
-            <ManifiestoEditable
-              reglas={est.estado.reglas}
-              catalogo={catalogo}
-              nombres={est.nombres}
-              alTocarRegla={setIndiceRegla}
-              alAnadirRegla={() => setHojaAnadir(true)}
-            />
+            <div>
+              <ManifiestoEditable
+                reglas={est.estado.reglas}
+                catalogo={catalogo}
+                nombres={est.nombres}
+                alTocarRegla={abrirRegla}
+                alAnadirRegla={() => setHojaAnadir(true)}
+              />
+            </div>
 
             <BloqueElige
               catalogo={catalogo}
@@ -236,22 +279,12 @@ export function EstudioEstrategia({
               maxPorSector={est.estado.max_por_sector}
               cadaDia1={est.estado.cadaDia1}
               pesos={est.estado.pesos}
-              alCambiar={est.actualizar}
+              alCambiar={(cambios) => {
+                est.actualizar(cambios);
+                completarPaso("paso_elige");
+              }}
               alAjustarPrioridad={() => setHojaPrioridad(true)}
             />
-
-            <div className="cr-mas-palabras">
-              <CajaPalabras
-                valor={masTexto}
-                alCambiar={setMasTexto}
-                placeholder={t("app_crear_anadir_placeholder")}
-                textoBoton={t("app_crear_anadir")}
-                alEnviar={abrirPalabras}
-                quedan={propMas.quedan}
-                enEstrategia={est.editando}
-                compacta
-              />
-            </div>
 
             {est.errorPrevia && <p role="alert" className="cr-error-inline">{est.errorPrevia}</p>}
             {est.errorGuardado && <p role="alert" className="cr-error-inline">{est.errorGuardado}</p>}
@@ -265,7 +298,7 @@ export function EstudioEstrategia({
               sectores={catalogo.sectores}
               excluidas={est.estado.excluidas}
               nombres={est.nombres}
-              alAbrirEmpresa={setEmpresaActiva}
+              alAbrirEmpresa={abrirEmpresa}
               alExcluir={est.excluirEmpresa}
               alRecuperar={est.recuperarEmpresa}
             />
@@ -294,7 +327,10 @@ export function EstudioEstrategia({
             alCambiar={est.actualizar}
             alLimpiarErrorNombre={() => est.setErrorNombre(false)}
             alFirmar={alFirmar}
-            alGuardarLista={!est.editando ? () => void est.guardarLista() : undefined}
+            alGuardarLista={!est.editando ? () => {
+              finalizar();
+              void est.guardarLista();
+            } : undefined}
           />
           {est.errorGuardado && <p role="alert" className="cr-error-inline">{est.errorGuardado}</p>}
           {est.error && <p role="alert" className="cr-error-inline">{est.error}</p>}
@@ -306,7 +342,10 @@ export function EstudioEstrategia({
         cumplen={cumplen}
         textoBoton={textoBotonPrincipal}
         deshabilitado={est.fase === "texto" ? !puedeContinuar : est.ocupado || faltaDeclarar}
-        alAbrirCartera={() => setHojaViva(true)}
+        alAbrirCartera={() => {
+          completarPaso("paso_cartera");
+          setHojaViva(true);
+        }}
         alPulsarBoton={() => {
           if (est.fase === "texto") irAFirmar();
           else alFirmar();
@@ -334,17 +373,23 @@ export function EstudioEstrategia({
         alAnadir={(reglaDef, idxNuevo) => {
           setHojaAnadir(false);
           const tieneAjuste = reglaDef.parametros.length > 0 || reglaDef.forma === "lista" || reglaDef.forma === "empresas";
-          if (tieneAjuste) setTimeout(() => setIndiceRegla(idxNuevo), 50);
+          if (tieneAjuste) setTimeout(() => abrirRegla(idxNuevo), 50);
         }}
         alCambiarReglas={est.cambiarReglas}
         alAvisar={est.mostrarAviso}
+        alUsarPalabras={abrirPalabras}
+        quedan={propMas.quedan}
+        enEstrategia={est.editando}
       />
 
       <HojaPrioridad
         abierta={hojaPrioridad}
         catalogo={catalogo}
         pesos={est.estado.pesos}
-        alCambiar={(pesos) => est.actualizar({ pesos })}
+        alCambiar={(pesos) => {
+          est.actualizar({ pesos });
+          completarPaso("paso_elige");
+        }}
         alCerrar={() => setHojaPrioridad(false)}
       />
 
@@ -353,7 +398,7 @@ export function EstudioEstrategia({
         previa={est.previa}
         sectores={catalogo.sectores}
         nEmpresas={est.estado.n_empresas}
-        alAbrirEmpresa={setEmpresaActiva}
+        alAbrirEmpresa={abrirEmpresa}
         alCerrar={() => setHojaViva(false)}
       />
 

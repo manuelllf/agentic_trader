@@ -18,6 +18,26 @@ export function claveDeError(error: unknown): "credenciales" | "muchos" | "cerra
 /** «listo»: sesión completa. «dos-pasos»: falta el código de la app. «sin_confirmar»: el correo aún no está confirmado. */
 export type ResultadoEntrar = "listo" | "dos-pasos" | "sin_confirmar";
 
+export type DestinoEntrar = "/crear" | "/liga";
+
+/** Con la cuenta sin estrategias, entrar lleva a Crear; si la lista no se puede leer, a Liga. */
+export async function destinoTrasEntrar(
+  leerEstrategias: () => Promise<{ data?: unknown }>,
+): Promise<DestinoEntrar> {
+  try {
+    const { data } = await leerEstrategias();
+    return Array.isArray(data) && data.length === 0 ? "/crear" : "/liga";
+  } catch {
+    return "/liga";
+  }
+}
+
+/** Lee la lista con el cliente de la liga y decide el destino del login. */
+export function useDestinoTrasEntrar() {
+  const api = useApi();
+  return () => destinoTrasEntrar(() => api.GET("/liga/estrategias"));
+}
+
 /** Entrar con correo (cuenta de Supabase, como la web) o con nombre de usuario (servicio de alias). */
 export function useEntrar() {
   const api = useApi();

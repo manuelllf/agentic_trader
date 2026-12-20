@@ -6,12 +6,14 @@ import { convertirFrase, enviarIntencion, type Catalogo, type Mercado, type Prev
 import { BarraInferior } from "./BarraInferior";
 import { BloqueElige } from "./BloqueElige";
 import { BloqueHoyEntran } from "./BloqueHoyEntran";
+import { EstudioEstrategia } from "./EstudioEstrategia";
 import { FaseFirmar } from "./FaseFirmar";
 import { HojaAnadir } from "./HojaAnadir";
 import { ManifiestoEditable } from "./ManifiestoEditable";
 import { MuroEmpresas } from "./MuroEmpresas";
 import { PantallaInicioCrear } from "./PantallaInicioCrear";
 import { accionAlCerrarEstudio, estadoDePartida, estadoInicial, recetaDe } from "./estado";
+import { CLAVE_GUIA_CREAR } from "./guia";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -50,6 +52,12 @@ vi.mock("@/components/Enlace", () => ({
   default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...p}>{children}</a>
   ),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/crear",
 }));
 
 vi.mock("../_ui/Hoja", () => ({
@@ -236,7 +244,7 @@ describe("PantallaInicioCrear", () => {
     expect(div.querySelector(".cr-dock-estudio")).toBeNull();
     expect(div.textContent).not.toContain("builder_intencion_abrir");
     expect(div.querySelector("h1")?.textContent).toBe("app_crear_que_buscas");
-    expect(div.querySelector(".cr-ejemplo")).not.toBeNull();
+    expect(div.querySelector(".cr-ejemplo")).toBeNull();
 
     act(() => {
       div.querySelector<HTMLButtonElement>(".cr-estilo-card")?.click();
@@ -314,6 +322,75 @@ describe("PantallaInicioCrear", () => {
   });
 });
 
+describe("guia visual de Crear", () => {
+  const props = {
+    catalogo: CATALOGO, mercado: MERCADO, borrador: null, ideaInicial: "", tieneEstrategias: false,
+    avisoExterno: null, alLimpiarAviso: () => {}, alRefrescarCatalogo: () => {}, alAbrirEstudio: () => {},
+  };
+
+  it("en la primera vez el ejemplo es el placeholder, sin linea debajo y sin foco en la caja", () => {
+    localStorage.clear();
+    const div = montar(<PantallaInicioCrear {...props} />);
+    expect(div.querySelector<HTMLTextAreaElement>(".cr-area")?.placeholder).toBe("app_crear_ejemplo_texto");
+    expect(div.querySelector(".cr-ejemplo")).toBeNull();
+    expect(div.querySelector(".cr-guia-foco")).toBeNull();
+    expect(div.querySelector(".cr-caja-palabras")?.parentElement?.classList.contains("cr-guia-foco")).toBe(false);
+    expect(div.textContent).not.toContain("guia_");
+    localStorage.clear();
+  });
+
+  it("mantiene el ejemplo en la caja de palabras sin foco si no hay boton de ejemplo", () => {
+    localStorage.clear();
+    const div = montar(<PantallaInicioCrear {...props} ideaInicial="Empresas baratas" />);
+    expect(div.querySelector(".cr-ejemplo")).toBeNull();
+    expect(div.querySelector<HTMLTextAreaElement>(".cr-area")?.placeholder).toBe("app_crear_ejemplo_texto");
+    expect(div.querySelector(".cr-guia-foco")).toBeNull();
+    expect(div.querySelector(".cr-caja-palabras")?.parentElement?.classList.contains("cr-guia-foco")).toBe(false);
+    expect(div.textContent).not.toContain("guia_");
+    localStorage.clear();
+  });
+
+  it("sin estrategias mantiene el ejemplo en el placeholder y sin linea aunque la guia este consumida u omitida", () => {
+    localStorage.clear();
+    localStorage.setItem(CLAVE_GUIA_CREAR, JSON.stringify({ hechos: ["paso_ejemplo"], omitida: false }));
+    const divTerminada = montar(<PantallaInicioCrear {...props} />);
+    expect(divTerminada.querySelector<HTMLTextAreaElement>(".cr-area")?.placeholder).toBe("app_crear_ejemplo_texto");
+    expect(divTerminada.querySelector(".cr-ejemplo")).toBeNull();
+    expect(divTerminada.querySelector(".cr-guia-foco")).toBeNull();
+    expect(divTerminada.textContent).not.toContain("guia_");
+    act(() => raiz?.unmount());
+    localStorage.clear();
+
+    localStorage.setItem(CLAVE_GUIA_CREAR, JSON.stringify({ hechos: ["paso_ejemplo"], omitida: true }));
+    const divOmitida = montar(<PantallaInicioCrear {...props} />);
+    expect(divOmitida.querySelector<HTMLTextAreaElement>(".cr-area")?.placeholder).toBe("app_crear_ejemplo_texto");
+    expect(divOmitida.querySelector(".cr-ejemplo")).toBeNull();
+    expect(divOmitida.querySelector(".cr-guia-foco")).toBeNull();
+    expect(divOmitida.textContent).not.toContain("guia_");
+    localStorage.clear();
+  });
+
+  it("ignora la guia v1 consumida y mantiene el ejemplo con la clave nueva", () => {
+    localStorage.clear();
+    localStorage.setItem("vennett-guia-crear-v1", JSON.stringify({ hechos: ["paso_ejemplo"], omitida: false }));
+    const div = montar(<PantallaInicioCrear {...props} />);
+    expect(div.querySelector<HTMLTextAreaElement>(".cr-area")?.placeholder).toBe("app_crear_ejemplo_texto");
+    expect(div.querySelector(".cr-ejemplo")).toBeNull();
+    expect(div.querySelector(".cr-guia-foco")).toBeNull();
+    localStorage.clear();
+  });
+
+  it("con estrategias propias usa el placeholder normal, sin ejemplo ni foco", () => {
+    localStorage.clear();
+    const div = montar(<PantallaInicioCrear {...props} tieneEstrategias />);
+    expect(div.querySelector(".cr-guia-foco")).toBeNull();
+    expect(div.querySelector(".cr-ejemplo")).toBeNull();
+    expect(div.querySelector<HTMLTextAreaElement>(".cr-area")?.placeholder).toBe("app_crear_placeholder");
+    expect(div.textContent).not.toContain("guia_");
+    localStorage.clear();
+  });
+});
+
 describe("piezas del Estudio", () => {
   it("ManifiestoEditable permite tocar una regla y añadir otra", () => {
     const tocar = vi.fn();
@@ -350,6 +427,9 @@ describe("piezas del Estudio", () => {
         alAjustarPrioridad={prioridad}
       />,
     );
+    expect(div.querySelector(".cr-elige")).not.toBeNull();
+    expect(div.querySelector(".cr-guia-foco")).toBeNull();
+    expect(div.querySelector<HTMLElement>(".cr-elige")?.style.outline).toBe("");
     const btn7 = Array.from(div.querySelectorAll<HTMLButtonElement>(".cr-elige-opcion")).find((b) => b.textContent === "7");
     act(() => btn7?.click());
     expect(cambiar).toHaveBeenCalledWith({ n_empresas: 7 });
@@ -420,6 +500,9 @@ describe("piezas del Estudio", () => {
         alFirmar={firmar}
       />,
     );
+    expect(div.querySelector(".cr-firmar-nombre-caja")).not.toBeNull();
+    expect(div.querySelector(".cr-guia-foco")).toBeNull();
+    expect(div.querySelector<HTMLElement>(".cr-firmar-nombre-caja")?.style.outline).toBe("");
     expect(div.textContent).toContain("app_crear_contesta_publicar");
     const btnFirmar = div.querySelector<HTMLButtonElement>(".cr-firmar-acciones-esc .cr-boton");
     expect(btnFirmar?.disabled).toBe(true);
@@ -453,6 +536,8 @@ describe("piezas del Estudio", () => {
         alAnadir={alAnadir}
         alCambiarReglas={alCambiarReglas}
         alAvisar={alAvisar}
+        alUsarPalabras={() => {}}
+        quedan={null}
       />,
     );
 
@@ -488,5 +573,151 @@ describe("piezas del Estudio", () => {
     await act(async () => enviarBtn.click());
     expect(alCerrar).toHaveBeenCalled();
     expect(alAvisar).toHaveBeenCalledWith("app_crear_medida_ok");
+  });
+
+  it("HojaAnadir cambia a Con tus palabras y envia la frase al usar palabras", () => {
+    const alUsarPalabras = vi.fn();
+    const alCerrar = vi.fn();
+    const div = montar(
+      <HojaAnadir
+        abierta
+        catalogo={CATALOGO}
+        mercado={MERCADO}
+        reglas={[]}
+        alCerrar={alCerrar}
+        alAnadir={() => {}}
+        alCambiarReglas={() => {}}
+        alAvisar={() => {}}
+        alUsarPalabras={alUsarPalabras}
+        quedan={5}
+      />,
+    );
+
+    const modos = Array.from(div.querySelectorAll<HTMLButtonElement>(".cr-modo-opcion"));
+    expect(modos).toHaveLength(2);
+    expect(modos[0]?.getAttribute("aria-pressed")).toBe("true");
+    expect(modos[1]?.getAttribute("aria-pressed")).toBe("false");
+    expect(div.querySelector(".cr-busca-campo")).not.toBeNull();
+
+    act(() => modos[1]?.click());
+    expect(div.querySelector(".cr-busca-campo")).toBeNull();
+    const area = div.querySelector<HTMLTextAreaElement>(".cr-area")!;
+    expect(area.placeholder).toBe("app_crear_anadir_placeholder");
+
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "  Empresas con dividendo  ");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => div.querySelector<HTMLButtonElement>(".cr-caja-btn")?.click());
+    expect(alUsarPalabras).toHaveBeenCalledWith("  Empresas con dividendo  ");
+    expect(alCerrar).toHaveBeenCalled();
+  });
+
+  it("HojaAnadir busca en campos extra, prefijos y filtra por todos los tokens", () => {
+    const catalogoBusqueda: Catalogo = {
+      ...CATALOGO,
+      reglas: [
+        {
+          clave: "margen",
+          titulo: "Rentabilidad alta",
+          grupo: "precio",
+          parametros: [],
+        },
+        {
+          clave: "calidad",
+          titulo: "Calidad extrema",
+          grupo: "precio",
+          ayuda: "Exige rentabilidad sobre el patrimonio",
+          parametros: [],
+        },
+        {
+          clave: "deuda_baja",
+          titulo: "Deuda baja",
+          grupo: "deuda",
+          parametros: [{ nombre: "roe", etiqueta: "Rentabilidad", tipo: "numero", minimo: 0, maximo: 100, paso: 1, defecto: 15 }],
+        },
+      ],
+    };
+    const div = montar(
+      <HojaAnadir
+        abierta
+        catalogo={catalogoBusqueda}
+        mercado={MERCADO}
+        reglas={[]}
+        alCerrar={() => {}}
+        alAnadir={() => {}}
+        alCambiarReglas={() => {}}
+        alAvisar={() => {}}
+        alUsarPalabras={() => {}}
+        quedan={null}
+      />,
+    );
+    const busca = div.querySelector<HTMLInputElement>(".cr-busca-campo")!;
+    const escribir = (texto: string) => {
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(busca, texto);
+        busca.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+
+    escribir("rentab");
+    expect(div.querySelectorAll(".cr-hoja-fila-btn")).toHaveLength(3);
+    expect(Array.from(div.querySelectorAll(".cr-anadir-grupo-t")).map((n) => n.textContent)).toEqual([
+      "builder_grupo_precio",
+      "builder_grupo_deuda",
+    ]);
+    const titulos = () => Array.from(div.querySelectorAll(".cr-hoja-fila-t")).map((n) => n.textContent);
+    expect(titulos()).toEqual(["Rentabilidad alta", "Calidad extrema", "Deuda baja"]);
+
+    escribir("rentables deuda");
+    expect(titulos()).toEqual(["Deuda baja"]);
+  });
+});
+
+describe("Estudio con palabras dentro de Anadir regla", () => {
+  it("muestra la caja de palabras solo en la hoja y propone la frase al enviar", async () => {
+    vi.mocked(convertirFrase).mockResolvedValue({
+      reglas: [],
+      interpretacion: [],
+      propuesta: [],
+      sin_aplicar: [],
+      cumplen: 0,
+      quedan: 4,
+      pesos: null,
+      pregunta: null,
+    });
+    const div = montar(
+      <EstudioEstrategia
+        catalogo={CATALOGO}
+        mercado={MERCADO}
+        inicial={null}
+        alRefrescarCatalogo={() => {}}
+      />,
+    );
+    expect(div.querySelector(".cr-mas-palabras")).toBeNull();
+    expect(div.querySelector('[placeholder="app_crear_anadir_placeholder"]')).toBeNull();
+    expect(div.querySelector(".cr-area")).toBeNull();
+
+    act(() => div.querySelector<HTMLElement>(".cr-mani-anadir")?.click());
+    expect(div.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(div.querySelector(".cr-area")).toBeNull();
+
+    const botonesModo = Array.from(div.querySelectorAll<HTMLButtonElement>('[role="dialog"] .cr-modo-opcion'));
+    act(() => botonesModo[1]?.click());
+    const area = div.querySelector<HTMLTextAreaElement>('[role="dialog"] .cr-area')!;
+    expect(area.placeholder).toBe("app_crear_anadir_placeholder");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Empresas con dividendo");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      div.querySelector<HTMLButtonElement>('[role="dialog"] .cr-caja-btn')?.click();
+    });
+    expect(convertirFrase).toHaveBeenCalledWith(
+      "Empresas con dividendo",
+      undefined,
+      expect.objectContaining({ ampliado: true }),
+    );
+    expect(div.querySelector(".cr-modo-fila")).toBeNull();
   });
 });

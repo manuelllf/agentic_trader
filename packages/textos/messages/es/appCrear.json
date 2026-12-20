@@ -2,6 +2,8 @@
   "app_crear_que_buscas": "¿Qué empresas buscas?",
   "app_crear_placeholder": "Cuéntalo con tus palabras",
   "app_crear_anadir_placeholder": "Añade algo con tus palabras",
+  "app_crear_modo_buscar": "Buscar en el catálogo",
+  "app_crear_modo_palabras": "Con tus palabras",
   "app_crear_proponer": "Proponer reglas",
   "app_crear_anadir": "Añadir",
   "app_crear_quedan_mes": "{count, plural, one {Te queda 1 este mes} other {Te quedan # este mes}}",

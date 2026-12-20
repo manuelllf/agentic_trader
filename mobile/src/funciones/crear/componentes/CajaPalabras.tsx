@@ -13,6 +13,8 @@ type Props = {
   enEstrategia?: boolean;
   compacta?: boolean;
   ocupado?: boolean;
+  /** Deja que la caja y su campo absorban el alto restante de la pantalla. */
+  crece?: boolean;
 };
 
 /** Caja de texto con contador de usos (solo con 10 o menos) y botón de acción (maqueta `.caja`). */
@@ -26,6 +28,7 @@ export function CajaPalabras({
   enEstrategia = false,
   compacta = false,
   ocupado = false,
+  crece = false,
 }: Props) {
   const t = useTranslations();
   const { color } = useTema();
@@ -39,6 +42,7 @@ export function CajaPalabras({
     <View
       style={[
         styles.caja,
+        crece && styles.cajaCrece,
         {
           backgroundColor: color.surface,
           borderColor: foco ? color.accent : color.line2,
@@ -61,6 +65,7 @@ export function CajaPalabras({
         style={[
           styles.entrada,
           compacta ? styles.entradaCompacta : styles.entradaGrande,
+          crece && styles.entradaCrece,
           { color: color.ink },
         ]}
       />
@@ -94,9 +99,11 @@ export function CajaPalabras({
 
 const styles = StyleSheet.create({
   caja: { borderRadius: 22, paddingTop: 14, paddingBottom: 10, paddingLeft: 16, paddingRight: 10 },
+  cajaCrece: { flexGrow: 1 },
   entrada: { padding: 0, paddingRight: 6, fontWeight: "500" },
   entradaGrande: { minHeight: 112, fontSize: 20, lineHeight: 27 },
   entradaCompacta: { minHeight: 54, fontSize: 18, lineHeight: 25 },
+  entradaCrece: { flexGrow: 1 },
   pie: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 8 },
   contador: { fontSize: 13, lineHeight: 18, flex: 1 },
   boton: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, alignItems: "center", justifyContent: "center" },

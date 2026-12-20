@@ -3,8 +3,20 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { misEstrategias } from "@/lib/liga/api";
 import { destinoConAvisos } from "@/lib/liga/avisos";
 import { destinoSeguro, supabase, useSupabase } from "@/lib/liga/supabase";
+
+// Mismo criterio que entrar: sin estrategias y sin destino explícito, la cuenta nueva va a Crear.
+async function destinoTrasEntrar(destino: string): Promise<string> {
+  if (destino !== "/liga") return destino;
+  try {
+    const estrategias = await misEstrategias();
+    return Array.isArray(estrategias) && estrategias.length === 0 ? "/crear" : destino;
+  } catch {
+    return destino;
+  }
+}
 
 export default function Callback() {
   const t = useTranslations();
@@ -34,7 +46,8 @@ export default function Callback() {
             ? await supabase()!.auth.verifyOtp({ token_hash: tokenHash!, type: tipoOtp! })
             : await supabase()!.auth.exchangeCodeForSession(code!);
           if (!error) {
-            const siguiente = recuperacion ? destino : await destinoConAvisos("confirmar", destino);
+            const trasEntrar = recuperacion ? destino : await destinoTrasEntrar(destino);
+            const siguiente = recuperacion ? trasEntrar : await destinoConAvisos("confirmar", trasEntrar);
             window.location.replace(siguiente); return;
           }
         }
@@ -43,7 +56,8 @@ export default function Callback() {
       // aparece el aviso un instante cuando la vuelta llega bien.
       const sesion = await supabase()!.auth.getSession().then(r => r.data.session, () => null);
       if (sesion) {
-        const siguiente = recuperacion ? destino : await destinoConAvisos("confirmar", destino);
+        const trasEntrar = recuperacion ? destino : await destinoTrasEntrar(destino);
+        const siguiente = recuperacion ? trasEntrar : await destinoConAvisos("confirmar", trasEntrar);
         window.location.replace(siguiente);
       }
       else setFallo(true);

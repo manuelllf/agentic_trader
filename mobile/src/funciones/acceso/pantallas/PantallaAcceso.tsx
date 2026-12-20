@@ -14,6 +14,7 @@ import { ErrorApi } from "@/compartido/api/Api";
 import { esAliasValido } from "../modelo/proveedores";
 import {
   claveDeError,
+  useDestinoTrasEntrar,
   useEnlaceAcceso,
   useEntrar,
   useEntrarApple,
@@ -58,6 +59,7 @@ export function PantallaAcceso({ modo: inicial }: { modo: ModoAcceso }) {
   };
   const captchaListo = !TURNSTILE_ACTIVO || captcha.length > 0;
 
+  const resolverDestino = useDestinoTrasEntrar();
   const entrar = useEntrar();
   const google = useEntrarGoogle();
   const apple = useEntrarApple();
@@ -84,7 +86,11 @@ export function PantallaAcceso({ modo: inicial }: { modo: ModoAcceso }) {
       setError(t("auth_correo_sin_confirmar"));
       return;
     }
-    router.replace(resultado === "dos-pasos" ? "/(acceso)/dos-pasos" : "/liga");
+    if (resultado === "dos-pasos") {
+      router.replace("/(acceso)/dos-pasos");
+      return;
+    }
+    void resolverDestino().then((destino) => router.replace(destino));
   };
 
   const errorDeEntrar = (fallo: unknown) => {

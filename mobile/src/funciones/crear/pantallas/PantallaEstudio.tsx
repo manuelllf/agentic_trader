@@ -7,7 +7,7 @@ import { useTema } from "@/compartido/tema/useTema";
 import { Boton } from "@/compartido/ui/Boton";
 import { PaginaNivel } from "@/compartido/ui/PaginaNivel";
 import { Vacio } from "@/compartido/ui/Vacio";
-import { useBorrador, useCatalogo, useMercado } from "../consultas/crear";
+import { useBorrador, useCatalogo, useMercado, useTieneEstrategias } from "../consultas/crear";
 import { consumirEntradaEstudio } from "../modelo/puente";
 import { Editor } from "./Editor";
 
@@ -23,6 +23,7 @@ export function PantallaEstudio() {
   const catalogo = useCatalogo();
   const mercado = useMercado(dentro);
   const borrador = useBorrador(dentro);
+  const tieneEstrategias = useTieneEstrategias(dentro);
 
   if (sesion.estado === "cargando") return <ActivityIndicator color={color.muted} style={{ flex: 1 }} />;
 
@@ -35,7 +36,7 @@ export function PantallaEstudio() {
     );
   }
 
-  if (catalogo.isPending || borrador.isPending) {
+  if (catalogo.isPending || borrador.isPending || tieneEstrategias.isPending) {
     return (
       <PaginaNivel titulo={t("builder_new_title")}>
         <ActivityIndicator color={color.muted} style={{ paddingVertical: 32 }} />
@@ -58,6 +59,7 @@ export function PantallaEstudio() {
       mercado={mercado.data ?? null}
       inicial={borrador.data ?? null}
       entrada={entrada}
+      guiaActiva={tieneEstrategias.data === false}
     />
   );
 }

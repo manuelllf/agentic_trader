@@ -5,13 +5,20 @@ import { afterEach, expect, it, vi } from "vitest";
 import mensajes from "@vennett/textos/messages/es/auth.json";
 
 const mocks = vi.hoisted(() => ({
-  signInWithPassword: vi.fn(), entrarConAlias: vi.fn(), solicitarCorreo: vi.fn(),
+  signInWithPassword: vi.fn(), getNivel: vi.fn(), entrarConAlias: vi.fn(), solicitarCorreo: vi.fn(),
+  misEstrategias: vi.fn(), irAPagina: vi.fn(),
 }));
 vi.mock("@/lib/liga/supabase", () => ({
-  useSupabase: () => ({ auth: { signInWithPassword: mocks.signInWithPassword } }),
-  destinoSeguro: () => "/liga",
+  useSupabase: () => ({
+    auth: {
+      signInWithPassword: mocks.signInWithPassword,
+      mfa: { getAuthenticatorAssuranceLevel: mocks.getNivel },
+    },
+  }),
+  destinoSeguro: (next: string | null, porDefecto = "/liga") => (next?.startsWith("/") ? next : porDefecto),
 }));
-vi.mock("@/lib/liga/api", () => ({ entrarConAlias: mocks.entrarConAlias }));
+vi.mock("@/lib/navegar", () => ({ irAPagina: mocks.irAPagina }));
+vi.mock("@/lib/liga/api", () => ({ entrarConAlias: mocks.entrarConAlias, misEstrategias: mocks.misEstrategias }));
 vi.mock("@/lib/liga/registro", () => ({ solicitarCorreo: mocks.solicitarCorreo }));
 vi.mock("../_ui/MarcoAcceso", () => ({ MarcoAcceso: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("../_ui/AccesoProveedor", () => ({ BotonGoogle: () => null, Separador: () => null }));
@@ -27,6 +34,7 @@ let host: HTMLDivElement;
 afterEach(() => {
   act(() => root?.unmount());
   host?.remove();
+  window.history.replaceState(null, "", "/entrar");
   vi.resetAllMocks();
 });
 async function montar(email: string) {
@@ -42,6 +50,11 @@ async function montar(email: string) {
     }
   });
   await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await act(async () => { await new Promise((resolver) => setTimeout(resolver, 0)); });
+}
+function loginCorrecto() {
+  mocks.signInWithPassword.mockResolvedValue({ error: null });
+  mocks.getNivel.mockResolvedValue({ data: { currentLevel: "aal1", nextLevel: "aal1" } });
 }
 const reenviar = () => [...host.querySelectorAll("button")].find(b => b.textContent === mensajes.auth_reenviar_confirmacion);
 
@@ -66,4 +79,37 @@ it("con credenciales incorrectas conserva el aviso sin ofrecer reenvio", async (
   await montar("persona@example.com");
   expect(host.querySelector('[role="alert"]')?.textContent).toBe(mensajes.auth_credenciales_incorrectas);
   expect(reenviar()).toBeUndefined();
+});
+it("con cuenta sin estrategias y sin next entra en Crear", async () => {
+  loginCorrecto();
+  mocks.misEstrategias.mockResolvedValue([]);
+  await montar("persona@example.com");
+  expect(mocks.misEstrategias).toHaveBeenCalled();
+  expect(mocks.irAPagina).toHaveBeenCalledWith("/crear");
+});
+it("con estrategias propias mantiene el destino de siempre", async () => {
+  loginCorrecto();
+  mocks.misEstrategias.mockResolvedValue([{ id: "e1" }]);
+  await montar("persona@example.com");
+  expect(mocks.irAPagina).toHaveBeenCalledWith("/liga");
+});
+it("un next explicito gana aunque no haya estrategias", async () => {
+  window.history.replaceState(null, "", "/entrar?next=/mias");
+  loginCorrecto();
+  mocks.misEstrategias.mockResolvedValue([]);
+  await montar("persona@example.com");
+  expect(mocks.misEstrategias).not.toHaveBeenCalled();
+  expect(mocks.irAPagina).toHaveBeenCalledWith("/mias");
+});
+it("si falla la lectura de estrategias cae al destino de siempre sin bloquear", async () => {
+  loginCorrecto();
+  mocks.misEstrategias.mockRejectedValue(new Error("sin red"));
+  await montar("persona@example.com");
+  expect(mocks.irAPagina).toHaveBeenCalledWith("/liga");
+});
+it("si la lectura de estrategias devuelve error tambien cae al destino de siempre", async () => {
+  loginCorrecto();
+  mocks.misEstrategias.mockResolvedValue("Sin conexión");
+  await montar("persona@example.com");
+  expect(mocks.irAPagina).toHaveBeenCalledWith("/liga");
 });
