@@ -78,17 +78,23 @@ it("un dominio que solo empieza como vennett.app sigue siendo externo", () => {
   expect(salida).toContain('href="https://vennett.app.ejemplo.com/registrar" rel="noopener noreferrer"');
 });
 
-it("el artículo lleva la firma visible bajo la fecha con LinkedIn y X del autor, sin GitHub", async () => {
+it("el artículo lleva la línea de autoría con la fecha, LinkedIn y X, sin insignia ni GitHub", async () => {
   const flujo = await renderToReadableStream(await Leccion({ idioma: "es", slug: "prueba" }));
   await flujo.allReady;
   const salida = await new Response(flujo).text();
   expect(salida).toContain('class="blog-autor"');
-  expect(salida).toContain("Por Manuel Llao");
+  expect(salida).not.toContain("blog-autor-medallon");
+  expect(salida).not.toContain(">ML<");
+  const linea = salida.slice(salida.indexOf("blog-autor"), salida.indexOf("blog-entradilla"));
+  expect(linea).toContain(">Por </span><strong>Manuel Llao</strong>");
+  expect(linea).toContain("1 de diciembre de 2026");
+  expect(linea).toContain("1 min de lectura");
+  expect(linea).toContain('aria-label="Perfiles de Manuel Llao"');
   for (const url of [
     "https://www.linkedin.com/in/manuel-llao-freire-a10b69278",
     "https://x.com/maanufr_",
-  ]) expect(salida).toContain(`href="${url}"`);
+  ]) expect(linea).toContain(`href="${url}"`);
+  expect(linea).toContain('rel="me noopener noreferrer"');
   expect(salida).not.toContain("github.com");
-  expect(salida.indexOf("blog-autor")).toBeLessThan(salida.indexOf("blog-entradilla"));
   expect(salida).toContain("firma-autor");
 });

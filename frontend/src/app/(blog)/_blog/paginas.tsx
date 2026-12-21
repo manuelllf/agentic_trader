@@ -6,10 +6,10 @@ import { loadMessages } from "@/i18n/messages";
 import type { Locale } from "@/i18n/locale";
 import { listarPublicados, leerPublicado, datosArticulo, escaparJsonLd, type Articulo } from "@/lib/blog/publico";
 import type { ReactNode } from "react";
-import FirmaAutor, { enlacesFirma } from "@/components/FirmaAutor";
+import FirmaAutor, { LineaAutor, enlacesFirma } from "@/components/FirmaAutor";
 import { AUTOR_PUBLICO, LINKEDIN_AUTOR, LINK_X_AUTOR, URL_PUBLICA, tituloSeo } from "@/lib/sitio";
 import Boletin from "./Boletin";
-import { Cuerpo, Destacado, Fecha, Fila, VolverALista, rutaBlog, type Textos } from "./componentes";
+import { Cuerpo, Destacado, Fila, VolverALista, rutaBlog, type Textos } from "./componentes";
 
 type Traductor = (clave: string, valores?: Record<string, string | number>) => string;
 
@@ -122,18 +122,16 @@ export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }
       ],
     },
   ];
+  // La fecha va dentro de la línea de autoría para que ambas se lean como un solo crédito.
+  const fecha = new Intl.DateTimeFormat(idioma, { dateStyle: "long", timeZone: "Europe/Madrid" }).format(new Date(articulo.publicado_en));
+  const minutos = textos.minutes.replace("{count}", String(Math.max(1, Math.round(articulo.palabras / 200))));
+  const prefijo = textos.por_autor.endsWith(AUTOR_PUBLICO) ? textos.por_autor.slice(0, -AUTOR_PUBLICO.length).trimEnd() : "";
   return <main lang={idioma}><VolverALista idioma={idioma} textos={textos} />
     <article className="blog-articulo">
-      <h1>{articulo.titulo}</h1><Fecha articulo={articulo} idioma={idioma} textos={textos} />
-      <div className="blog-autor">
-        <span className="blog-autor-medallon" aria-hidden="true">ML</span>
-        <div className="blog-autor-datos">
-          <a className="blog-autor-nombre" href={LINKEDIN_AUTOR} target="_blank" rel="me noopener noreferrer">{textos.por_autor}</a>
-          <p className="blog-autor-perfiles" aria-label={textos.perfiles}>
-            <a href={LINK_X_AUTOR} target="_blank" rel="me noopener noreferrer">{textos.x}</a>
-          </p>
-        </div>
-      </div>
+      <h1>{articulo.titulo}</h1>
+      <LineaAutor clase="blog-autor" detalle={<><time dateTime={articulo.publicado_en}>{fecha}</time> · {minutos}</>}
+        nombre={<a href={LINKEDIN_AUTOR} target="_blank" rel="me noopener noreferrer">{prefijo && <span className="firma-prefijo">{`${prefijo} `}</span>}<strong>{prefijo ? AUTOR_PUBLICO : textos.por_autor}</strong></a>}
+        enlaces={<a href={LINK_X_AUTOR} target="_blank" rel="me noopener noreferrer">{textos.x}</a>} etiquetaEnlaces={textos.perfiles} />
       <p className="blog-entradilla">{articulo.resumen}</p><Cuerpo cuerpo={articulo.cuerpo} />
       <FirmaAutor>{await firmaBlog(idioma)}</FirmaAutor>
       <Formulario idioma={idioma} titulo="blog_newsletter_article_title" />

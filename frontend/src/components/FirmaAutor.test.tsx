@@ -4,7 +4,7 @@ import { createTranslator } from "next-intl";
 import { expect, it } from "vitest";
 import es from "@vennett/textos/messages/es/common.json";
 import en from "@vennett/textos/messages/en/common.json";
-import FirmaAutor, { enlacesFirma } from "./FirmaAutor";
+import FirmaAutor, { AutorBloque, enlacesFirma } from "./FirmaAutor";
 
 // Igual que el blog: catálogo bajo el espacio "blog" y traducción con etiquetas.
 function firma(idioma: "es" | "en") {
@@ -25,4 +25,18 @@ it.each([
   const host = firma(idioma);
   expect(host.querySelector("p.firma-autor")?.textContent).toContain(inicio);
   expect([...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Manuel", LINKEDIN], [...uno], [...dos]]);
+});
+
+it("el bloque de autor es una línea sin insignia, con rol y perfiles con rel me", () => {
+  const host = document.createElement("div");
+  host.innerHTML = renderToStaticMarkup(<AutorBloque idioma="es" textos={{ rol: "Creador", linkedin: "LinkedIn", x: "X", quienes: "Quiénes somos", etiqueta: "Autoría" }} />);
+  const bloque = host.querySelector("aside.autor-bloque");
+  expect(bloque?.getAttribute("aria-label")).toBe("Autoría");
+  expect(host.textContent).not.toContain("ML");
+  expect(host.querySelector(".firma-nombre strong")?.textContent).toBe("Manuel Llao");
+  expect(host.querySelector(".firma-detalle")?.textContent).toBe("Creador");
+  const enlaces = [...host.querySelectorAll(".firma-enlaces a")];
+  expect(enlaces.map((a) => a.textContent)).toEqual(["LinkedIn", "X", "Quiénes somos"]);
+  expect(enlaces[0].getAttribute("rel")).toContain("me");
+  expect(enlaces[2].getAttribute("href")).toBe("/quienes-somos");
 });

@@ -21,17 +21,25 @@ export type TextosAutor = {
   rol: string; linkedin: string; x: string; quienes: string; etiqueta: string;
 };
 
-// Ficha de autor de las páginas de la casa: medallón de iniciales, sin foto, y perfiles públicos.
+// Línea editorial compartida: nombre en tinta, detalle y perfiles en gris, sin insignia ni caja.
+export function LineaAutor({ clase, nombre, detalle, enlaces, etiquetaEnlaces }: {
+  clase: string; nombre: ReactNode; detalle?: ReactNode; enlaces?: ReactNode; etiquetaEnlaces?: string;
+}) {
+  return <p className={clase}>
+    <span className="firma-nombre">{nombre}</span>
+    {detalle && <span className="firma-detalle">{detalle}</span>}
+    {enlaces && <span className="firma-enlaces" aria-label={etiquetaEnlaces}>{enlaces}</span>}
+  </p>;
+}
+
+// Autoría de las páginas de la casa en la misma línea editorial que la del blog.
 export function AutorBloque({ idioma, textos }: { idioma: Locale; textos: TextosAutor }) {
   return <aside className="autor-bloque" aria-label={textos.etiqueta}>
-    <span className="autor-medallon" aria-hidden="true">ML</span>
-    <div className="autor-datos">
-      <p className="autor-nombre"><strong>{AUTOR_PUBLICO}</strong> <span>{textos.rol}</span></p>
-      <p className="autor-enlaces">
+    <LineaAutor clase="autor-linea" nombre={<strong>{AUTOR_PUBLICO}</strong>} detalle={textos.rol}
+      enlaces={<>
         <a href={LINKEDIN_AUTOR} target="_blank" rel="me noopener noreferrer">{textos.linkedin}</a>
         <a href={LINK_X_AUTOR} target="_blank" rel="me noopener noreferrer">{textos.x}</a>
         <Link href={rutaEnIdioma("/quienes-somos", idioma)}>{textos.quienes}</Link>
-      </p>
-    </div>
+      </>} />
   </aside>;
 }
