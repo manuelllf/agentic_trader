@@ -1,0 +1,22 @@
+{
+  "tests/liga/test_procesos_integracion.py": 36.1,
+  "tests/agente/test_datos.py": 11.9,
+  "tests/liga/test_rutas_gestion.py": 11.4,
+  "tests/liga/test_rutas_estrategias.py": 8.3,
+  "tests/liga/test_rutas_ligas.py": 8.0,
+  "tests/liga/test_actualizacion.py": 7.1,
+  "tests/liga/test_panel_admin.py": 6.9,
+  "tests/agente/test_herramientas.py": 6.6,
+  "tests/agente/test_ciclo.py": 6.6,
+  "tests/test_escaneo_jev.py": 5.8,
+  "tests/test_api_access.py": 5.7,
+  "tests/liga/test_cuenta.py": 5.6,
+  "tests/liga/test_validar_receta_catalogo.py": 5.4,
+  "tests/liga/test_pregunta.py": 5.0,
+  "tests/liga/test_panel_usuarios.py": 4.9,
+  "tests/agente/test_tareas.py": 4.9,
+  "tests/agente/test_api.py": 4.8,
+  "tests/liga/test_rutas_mcp.py": 4.8,
+  "tests/liga/test_blog_rutas.py": 4.8,
+  "tests/test_escaneo_trazas.py": 4.8
+}

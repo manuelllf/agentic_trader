@@ -5,17 +5,45 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
+  changes:
+    name: Cambios
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend_lint: ${{ steps.cambios.outputs.backend_lint }}
+      backend_tests: ${{ steps.cambios.outputs.backend_tests }}
+      backend_audit: ${{ steps.cambios.outputs.backend_audit }}
+      frontend: ${{ steps.cambios.outputs.frontend }}
+      frontend_guard: ${{ steps.cambios.outputs.frontend_guard }}
+      mobile: ${{ steps.cambios.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      # Sin script de terceros: el mapa rutas a jobs vive en el repo y se testea.
+      - id: cambios
+        env:
+          BASE_SHA: ${{ github.event.before }}
+        run: python3 .github/ci/cambios.py
+
   backend-lint:
     name: Backend · ruff
+    needs: changes
+    if: needs.changes.outputs.backend_lint == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
       - run: uv sync --extra dev
       # Solo la liguilla bloquea: el resto arrastra deuda previa (imports sin ordenar). B008 =
       # `Depends` como valor por defecto, el idioma de FastAPI del código.
@@ -23,8 +51,15 @@ jobs:
       - run: uv run ruff check . --exit-zero --statistics
 
   backend-tests:
-    name: Backend · pytest
+    name: Backend · pytest (shard ${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.backend_tests == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     defaults:
       run:
         working-directory: backend
@@ -45,8 +80,8 @@ jobs:
       # Las pruebas del agente crean su propia base en este mismo servidor y le aplican sus migraciones.
       AGENTE_TEST_DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
       # `analytics` (duckdb) para las pruebas del archivo histórico; `postgres` (psycopg) para las
       # que hablan con la base de pruebas.
       - run: uv sync --extra dev --extra analytics --extra postgres
@@ -57,25 +92,29 @@ jobs:
           export PGPASSWORD=ci
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f tests/prelude_ci.sql
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -f tests/esquema_ci.sql
-      # El contrato de la liga (packages/liga-contrato) se commitea: si cambia una ruta sin regenerarlo, falla aquí.
-      - name: contrato de la liga al día
+      # El contrato de la liga (packages/liga-contrato) se commitea: si cambia una ruta sin regenerarlo, falla aqui.
+      # Solo un shard: con los cuatro valia igual y gastaba lo mismo en los cuatro.
+      - name: contrato de la liga al dia
+        if: matrix.shard == 0
         run: |
           uv run python scripts/exportar_contrato_liga.py
           git diff --exit-code -- ../packages/liga-contrato/openapi-liga.json
-      - name: pytest, un fichero por vez y con tiempo máximo (nunca la batería entera junta)
+      - name: pytest, un fichero por vez y con tiempo maximo (nunca la bateria entera junta)
+        env:
+          CI_SHARD: ${{ matrix.shard }}
         run: |
-          # Con `bash -e` (el de por defecto) el primer fichero fallido cortaba el bucle: así se ejecutan todos.
+          # Con `bash -e` (el de por defecto) el primer fichero fallido cortaba el bucle: asi se ejecutan todos.
           set +e
           set -uo pipefail
           fallo=0
-          for f in $(find tests -name 'test_*.py' | sort); do
+          for f in $(python3 ../.github/ci/shards.py --shard "$CI_SHARD" --total 4 --tests tests); do
             echo "::group::$f"
-            timeout 300s uv run pytest "$f" -q
+            timeout 300s uv run pytest "$f" -q --durations=15
             codigo=$?
             echo "::endgroup::"
             # 5 = nada que ejecutar: los ficheros que solo corren contra Postgres se saltan enteros.
             if [ "$codigo" -ne 0 ] && [ "$codigo" -ne 5 ]; then
-              echo "FALLÓ: $f (código $codigo)"
+              echo "FALLO: $f (codigo $codigo)"
               fallo=1
             fi
           done
@@ -83,13 +122,16 @@ jobs:
 
   backend-audit:
     name: Backend · pip-audit
+    needs: changes
+    if: needs.changes.outputs.backend_audit == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
       - run: uv sync --extra dev
       # Solo informa por ahora: hay avisos conocidos sin triar todavía. Cuando se haga la primera
       # pasada de limpieza, quitar `continue-on-error` para que CI corte en adelante.
@@ -99,35 +141,46 @@ jobs:
 
   frontend:
     name: Frontend · lint, tipos, build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "26"
           cache: "npm"
           cache-dependency-path: package-lock.json
-      # Las dependencias se instalan desde la raíz: npm 10 con espacios de trabajo (frontend y packages/).
+      # Las dependencias se instalan desde la raiz: npm 10 con espacios de trabajo (frontend y packages/).
       - run: npm ci
         working-directory: .
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm run check:i18n
-      # El CSS de tokens se commitea: si alguien cambia tokens.json sin regenerarlo, falla aquí.
-      - name: tokens al día
+      # El CSS de tokens se commitea: si alguien cambia tokens.json sin regenerarlo, falla aqui.
+      - name: tokens al dia
         working-directory: packages/tokens
         run: |
           node construir.mjs
           git diff --exit-code -- css
-      - name: tipos del contrato de la liga al día
+      - name: tipos del contrato de la liga al dia
         working-directory: packages/liga-contrato
         run: |
           npm run construir
           git diff --exit-code -- liga.ts
       - run: npm test
+      # Cache oficial de Next: sin ella cada run compila desde cero.
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: frontend/.next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('frontend/src/**') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
+            ${{ runner.os }}-nextjs-
       # Vars públicas ficticias: CI no tiene backend ni Supabase reales, pero `next build` necesita
       # que existan para no fallar en el prerender de las páginas que las leen.
       - name: build
@@ -142,29 +195,35 @@ jobs:
 
   frontend-sin-dangerously-set-inner-html:
     name: Frontend · sin dangerouslySetInnerHTML en la liguilla
+    needs: changes
+    if: needs.changes.outputs.frontend_guard == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # Plan §14 "Salidas": ningún dangerouslySetInnerHTML con texto de usuario. Se limita a
-      # frontend/src/app/(liga) (la liguilla, pública) — /admin son las salas de siempre, fuera de
+      # frontend/src/app/(liga) (la liguilla, pública), /admin son las salas de siempre, fuera de
       # este brief.
       - name: buscar dangerouslySetInnerHTML
         run: |
           if grep -rl "dangerouslySetInnerHTML" "frontend/src/app/(liga)" 2>/dev/null; then
-            echo "dangerouslySetInnerHTML encontrado bajo frontend/src/app/(liga) — prohibido (plan §14)."
+            echo "dangerouslySetInnerHTML encontrado bajo frontend/src/app/(liga), prohibido (plan sec.14)."
             exit 1
           fi
           echo "OK: sin dangerouslySetInnerHTML en frontend/src/app/(liga)."
 
   mobile:
     name: Mobile · lint, tipos, tests
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "26"
           cache: "npm"
@@ -174,3 +233,32 @@ jobs:
       - run: npm run lint
       - run: npm run tipos
       - run: npm run test
+
+  ci-gate:
+    name: CI · puerta final
+    needs: [changes, backend-lint, backend-tests, backend-audit, frontend, frontend-sin-dangerously-set-inner-html, mobile]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Saltado no es fallido; fallido o cancelado sí corta el run entero.
+      - name: comprobar los jobs necesarios
+        run: |
+          fallos=""
+          for resultado in \
+            "${{ needs.changes.result }}" \
+            "${{ needs['backend-lint'].result }}" \
+            "${{ needs['backend-tests'].result }}" \
+            "${{ needs['backend-audit'].result }}" \
+            "${{ needs.frontend.result }}" \
+            "${{ needs['frontend-sin-dangerously-set-inner-html'].result }}" \
+            "${{ needs.mobile.result }}"; do
+            if [ "$resultado" = "failure" ] || [ "$resultado" = "cancelled" ]; then
+              fallos="si"
+            fi
+          done
+          if [ -n "$fallos" ]; then
+            echo "Un job necesario fallo o fue cancelado."
+            exit 1
+          fi
+          echo "OK: ningun job necesario fallo."
