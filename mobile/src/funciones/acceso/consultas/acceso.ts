@@ -1,9 +1,33 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Platform } from "react-native";
+import { useLocale } from "use-intl";
 import { useApi, ErrorApi } from "@/compartido/api/Api";
 import { useSesiones } from "@/compartido/sesion/SesionProvider";
 
 // Origen que el servidor acepta para los correos de confirmación y recuperación (la web).
 export const ORIGEN_CORREO = "https://vennett.app";
+
+export type ProcedenciaApp = { plataforma: "ios" | "android"; idioma: "es" | "en" };
+
+/** Solo plataforma e idioma de la app: el servidor descarta lo raro sin dar error. */
+export function procedenciaApp(os: string, idioma: string): ProcedenciaApp | null {
+  const plataforma = os === "ios" ? "ios" : os === "android" ? "android" : null;
+  if (!plataforma) return null;
+  return { plataforma, idioma: idioma.toLowerCase().startsWith("es") ? "es" : "en" };
+}
+
+/** Anota sin bloquear la entrada: si falla, solo queda el aviso en el registro local. */
+export async function anotarProcedenciaSilencioso(
+  enviar: (cuerpo: ProcedenciaApp) => Promise<unknown>,
+  cuerpo: ProcedenciaApp | null,
+): Promise<void> {
+  if (!cuerpo) return;
+  try {
+    await enviar(cuerpo);
+  } catch (fallo) {
+    console.warn("No se pudo anotar la procedencia del alta", fallo);
+  }
+}
 
 /** Clave de error legible para el formulario, según el código HTTP. */
 export function claveDeError(error: unknown): "credenciales" | "muchos" | "cerrado" | "generico" {
@@ -59,24 +83,38 @@ export function useEntrar() {
   });
 }
 
-/** Entrar con Google. Devuelve lo mismo que useEntrar. */
+/** Entrar con Google. Devuelve lo mismo que useEntrar y anota la procedencia sin bloquear. */
 export function useEntrarGoogle() {
   const sesiones = useSesiones();
+  const api = useApi();
+  const idioma = useLocale();
   return useMutation({
     mutationFn: async (): Promise<ResultadoEntrar> => {
       await sesiones.entrarConGoogle();
+      // Sin esperar la respuesta: la entrada no aguanta esta llamada.
+      void anotarProcedenciaSilencioso(async (cuerpo) => {
+        const { response } = await api.POST("/liga/yo/procedencia", { body: cuerpo });
+        if (!response.ok) throw new Error(`estado ${response.status}`);
+      }, procedenciaApp(Platform.OS, idioma));
       const niveles = await sesiones.niveles();
       return niveles.siguiente === "aal2" && niveles.actual !== "aal2" ? "dos-pasos" : "listo";
     },
   });
 }
 
-/** Entrar con Apple (iPhone). Devuelve lo mismo que useEntrar. */
+/** Entrar con Apple (iPhone). Devuelve lo mismo que useEntrar y anota la procedencia sin bloquear. */
 export function useEntrarApple() {
   const sesiones = useSesiones();
+  const api = useApi();
+  const idioma = useLocale();
   return useMutation({
     mutationFn: async (): Promise<ResultadoEntrar> => {
       await sesiones.entrarConApple();
+      // Sin esperar la respuesta: la entrada no aguanta esta llamada.
+      void anotarProcedenciaSilencioso(async (cuerpo) => {
+        const { response } = await api.POST("/liga/yo/procedencia", { body: cuerpo });
+        if (!response.ok) throw new Error(`estado ${response.status}`);
+      }, procedenciaApp(Platform.OS, idioma));
       const niveles = await sesiones.niveles();
       return niveles.siguiente === "aal2" && niveles.actual !== "aal2" ? "dos-pasos" : "listo";
     },
@@ -113,10 +151,12 @@ export function useEstadoRegistro() {
 
 export function useRegistrar() {
   const api = useApi();
+  const idioma = useLocale();
   return useMutation({
     mutationFn: async (datos: { email: string; alias: string; clave: string; edad: number; acepta: boolean; turnstile: string }) => {
+      const procedencia = procedenciaApp(Platform.OS, idioma);
       const { response } = await api.POST("/liga/registro", {
-        body: { email: datos.email, alias: datos.alias, clave: datos.clave, edad: datos.edad, acepta_terminos: datos.acepta, origen: ORIGEN_CORREO, turnstile: datos.turnstile || null },
+        body: { email: datos.email, alias: datos.alias, clave: datos.clave, edad: datos.edad, acepta_terminos: datos.acepta, origen: ORIGEN_CORREO, turnstile: datos.turnstile || null, ...(procedencia ? { procedencia } : {}) },
       });
       if (!response.ok) throw new ErrorApi(response.status);
     },
