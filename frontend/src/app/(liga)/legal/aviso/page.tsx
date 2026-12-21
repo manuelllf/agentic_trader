@@ -15,7 +15,7 @@ export default async function Aviso() {
     <PlantillaLegal titulo={t("legal_notice_title")} tituloCorto={t("legal_notice_title")} actual="aviso">
       <h2>{t("legal_notice_owner")}</h2>
       <ul>
-        <li><b>{t("legal_notice_name")}</b>: {TITULAR.nombre}</li>
+        <li><b>{t("legal_notice_name")}</b>: {TITULAR.nombreLegal}</li>
         <li><b>{t("legal_notice_location")}</b>: {t("legal_holder_location")}</li>
         {TITULAR.nif !== null && <li><b>{t("legal_notice_nif")}</b>: {TITULAR.nif}</li>}
         {TITULAR.domicilio !== null && <li><b>{t("legal_notice_address")}</b>: {TITULAR.domicilio}</li>}

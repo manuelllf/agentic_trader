@@ -8,7 +8,7 @@ import { FECHA_EDITORIAL_PUBLICA, BLOQUES_QUIENES } from "../modelo/paginas";
 import { FilaPlana, PaginaTexto, Parrafo, Rico, Subtitulo, Titular, fechaLarga } from "./Texto";
 
 const WEB = "https://vennett.app";
-const TITULAR_NOMBRE = "Manuel Llao Freire";
+const TITULAR_NOMBRE = "Manuel Llao";
 
 /** Quiénes somos: lectura editorial limpia sin tarjetas innecesarias. */
 export function PantallaQuienesSomos() {

@@ -33,6 +33,30 @@ function clavesDeBloques(bloques: Bloque[]): string[] {
   return claves;
 }
 
+function textosLiterales(bloques: Bloque[]): string[] {
+  const textos: string[] = [];
+  const deLinea = (linea: Linea) => {
+    for (const parte of linea as Parte[]) {
+      if (typeof parte === "object" && "t" in parte) textos.push(parte.t);
+    }
+  };
+  for (const bloque of bloques) {
+    if ("p" in bloque) deLinea(bloque.p);
+    else if ("ul" in bloque) for (const linea of bloque.ul) deLinea(linea);
+  }
+  return textos;
+}
+
+describe("nombre del titular", () => {
+  it("el aviso legal usa el nombre completo y términos y privacidad el corto", () => {
+    expect(textosLiterales(BLOQUES.aviso)).toContain("Manuel Llao Freire");
+    expect(textosLiterales(BLOQUES.terminos)).toContain("Manuel Llao");
+    expect(textosLiterales(BLOQUES.privacidad)).toContain("Manuel Llao");
+    expect(textosLiterales(BLOQUES.terminos)).not.toContain("Manuel Llao Freire");
+    expect(textosLiterales(BLOQUES.privacidad)).not.toContain("Manuel Llao Freire");
+  });
+});
+
 describe("versión legal", () => {
   it("es la 7 con fecha 2026-12-17, como la web", () => {
     expect(VERSION_LEGAL).toBe("7");

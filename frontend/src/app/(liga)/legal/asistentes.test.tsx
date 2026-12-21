@@ -26,6 +26,7 @@ vi.mock("@/components/Enlace", () => ({
 import es from "@vennett/textos/messages/es/legal.json";
 import en from "@vennett/textos/messages/en/legal.json";
 import { FECHA_LEGAL, VERSION_LEGAL } from "./datos";
+import Aviso from "./aviso/page";
 import Privacidad from "./privacidad/page";
 import Terminos from "./terminos/page";
 
@@ -82,6 +83,17 @@ it("explica el origen del alta, su base y la oposición en los dos idiomas", asy
   expect(en.legal_cookies_avisos_preguntado_purpose).toContain("sign-up");
   expect(en.legal_cookies_avisos_pospuesto_purpose).toContain("sign-up");
   expect(en.legal_cookies_guia_purpose).toContain("first-time guide");
+});
+
+it("el aviso legal usa el nombre completo y términos y privacidad el corto", async () => {
+  const aviso = renderToStaticMarkup(await Aviso());
+  const privacidad = renderToStaticMarkup(await Privacidad());
+  const terminos = renderToStaticMarkup(await Terminos());
+  expect(aviso).toContain("Manuel Llao Freire");
+  expect(privacidad).toContain("Manuel Llao");
+  expect(privacidad).not.toContain("Freire");
+  expect(terminos).toContain("Manuel Llao");
+  expect(terminos).not.toContain("Freire");
 });
 
 it("incluye en privacidad y términos los avisos de servicio que ya envía el código", async () => {

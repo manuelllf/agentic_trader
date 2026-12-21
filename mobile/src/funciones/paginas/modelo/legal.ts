@@ -24,7 +24,8 @@ export const DOCUMENTOS_LEGALES: { clave: DocumentoLegal; titulo: string }[] = [
 
 /** Titular y versión de los textos legales (la misma fuente que la web). */
 export const TITULAR = {
-  nombre: "Manuel Llao Freire",
+  nombre: "Manuel Llao",
+  nombreLegal: "Manuel Llao Freire",
   nif: "32735627A" as string | null,
   domicilio: "Calle Luis de Requesens, 4" as string | null,
 };
@@ -42,7 +43,7 @@ export const RESUMEN: Record<DocumentoLegal, string[]> = {
 const aviso: Bloque[] = [
   { h2: "legal_notice_owner" },
   { ul: [
-    [{ b: "legal_notice_name" }, ": ", { t: TITULAR.nombre }],
+    [{ b: "legal_notice_name" }, ": ", { t: TITULAR.nombreLegal }],
     [{ b: "legal_notice_location" }, ": ", "legal_holder_location"],
     ...(TITULAR.nif ? [[{ b: "legal_notice_nif" }, ": ", { t: TITULAR.nif }] as Linea] : []),
     ...(TITULAR.domicilio ? [[{ b: "legal_notice_address" }, ": ", { t: TITULAR.domicilio }] as Linea] : []),

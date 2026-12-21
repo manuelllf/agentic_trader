@@ -23,7 +23,7 @@ vi.mock("next-intl/server", () => ({
   getLocale: async () => idioma.valor,
 }));
 vi.mock("../legal/datos", () => ({
-  TITULAR: { nombre: "Manuel Llao Freire" },
+  TITULAR: { nombre: "Manuel Llao" },
   Contacto: () => <a href="mailto:hola@vennett.app">hola@vennett.app</a>,
 }));
 vi.mock("../_ui/BarraPestanas", () => ({ BarraPestanas: () => <nav data-testid="barra" /> }));
