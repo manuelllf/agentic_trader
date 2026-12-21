@@ -114,6 +114,55 @@ def test_pantallas_de_sector_comparan_per_con_la_mediana_del_grupo(
     assert _tickers(snapshot) == [ticker]
 
 
+def test_per_menor_que_1_es_dato_invalido_en_listas_medianas_y_percentiles() -> None:
+    # La fuente deja PER absurdos (2e-10 visto en produccion): por debajo de 1 no cuentan.
+    filas = _filas(
+        _crudo("MINIMO", per=1),
+        _crudo("OK", per=10),
+        _crudo("ABSURDO", per=2e-10),
+        _crudo("CERO", per=0.5),
+    )
+    por = {f["ticker"]: f for f in filas}
+    assert por["ABSURDO"]["per"] is None and por["CERO"]["per"] is None
+    assert por["ABSURDO"]["per_percentil"] is None and por["OK"]["per_percentil"] is not None
+
+    bajo = _snapshot(
+        "acciones-per-bajo-eeuu",
+        _crudo("MINIMO", per=1), _crudo("OK", per=10),
+        _crudo("ABSURDO", per=2e-10), _crudo("CERO", per=0.5),
+    )
+    assert _tickers(bajo) == ["MINIMO", "OK"]
+    assert bajo["resumen"]["per_mercado_mediana"] == 5.5
+
+    salud = _snapshot(
+        "salud-infravalorada",
+        _crudo("BARATA", sector="Healthcare", industria="Biotechnology", per=10),
+        _crudo("CARO", sector="Healthcare", industria="Biotechnology", per=30),
+        _crudo("ABSURDA", sector="Healthcare", industria="Biotechnology", per=0.2),
+    )
+    assert _tickers(salud) == ["BARATA"]
+
+
+def test_nombres_referencia_lee_la_vista_y_no_las_tablas_del_universo() -> None:
+    from app.liga.nombres_empresas import nombres_referencia
+
+    class _DbRefs:
+        def __init__(self) -> None:
+            self.consultas: list[str] = []
+
+        def execute(self, sql, params=None):  # noqa: ANN001, ANN201
+            self.consultas.append(" ".join(str(sql).split()).lower())
+            return _Respuesta([("TSMX", "Taiwan Semiconductor Manufacturing")])
+
+    db = _DbRefs()
+    assert nombres_referencia(db, ["TSMX"]) == {
+        "TSMX": ["Taiwan Semiconductor Manufacturing"]}
+    assert db.consultas and all(
+        "liga.v_pantallas_nombres_referencia" in c for c in db.consultas)
+    assert not any("from universe_ticker" in c or "from nasdaq_snapshot_ticker" in c
+                   for c in db.consultas)
+
+
 def test_per_bajo_incluye_financieras_y_corta_en_70() -> None:
     snapshot = _snapshot(
         "acciones-per-bajo-eeuu",
@@ -527,6 +576,41 @@ def test_el_nombre_cortado_se_muestra_completo_desde_la_referencia(monkeypatch) 
             "TSMX": "Taiwan Semiconductor Manufacturing"}
     finally:
         cx.execute("delete from universe_ticker where source = 'prueba-nombres'")
+        cx.execute("delete from fundamentals_snapshot where foto_id = %s", (fid,))
+        cx.execute("delete from foto where id = %s", (fid,))
+        cx.close()
+        motor.dispose()
+
+
+@pytestmark_db
+def test_cargar_fundamentales_como_anon_no_toca_las_tablas_del_universo() -> None:
+    """Como anon (rol de las rutas publicas) la referencia sale de la vista: anon no tiene
+    SELECT sobre universe_ticker ni nasdaq_snapshot_ticker y dar 500 era el fallo."""
+    psycopg = pytest.importorskip("psycopg")
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import sessionmaker
+
+    cx = psycopg.connect(URL, autocommit=True)
+    motor = create_engine(URL.replace("postgresql://", "postgresql+psycopg://", 1))
+    fabrica = sessionmaker(bind=motor)
+    fin = datetime.now(UTC)
+    fid = cx.execute(
+        "insert into foto (alcance, inicio, fin, estado) values "
+        "('nasdaq', %s, %s, 'completa') returning id", (fin, fin)).fetchone()[0]
+    cx.execute(
+        "insert into fundamentals_snapshot (ticker, captured_at, sector, industry, name, "
+        "price, foto_id) values ('TSMX', %s, 'Technology', 'Semiconductors', "
+        "'Taiwan Semiconductor Manufactur', 100, %s)", (fin, fid))
+    cx.execute(
+        "insert into universe_ticker (synced_at, source, ticker, name) values "
+        "(%s, 'prueba-nombres-anon', 'TSMX', 'Taiwan Semiconductor Manufacturing')", (fin,))
+    try:
+        with fabrica() as db, db.begin():
+            db.execute(text("set local role anon"))
+            assert p._cargar_fundamentales(db, fid)["TSMX"]["nombre"] == (
+                "Taiwan Semiconductor Manufacturing")
+    finally:
+        cx.execute("delete from universe_ticker where source = 'prueba-nombres-anon'")
         cx.execute("delete from fundamentals_snapshot where foto_id = %s", (fid,))
         cx.execute("delete from foto where id = %s", (fid,))
         cx.close()

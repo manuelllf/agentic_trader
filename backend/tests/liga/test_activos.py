@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import text
 
 from app import precios
 from app.liga import activos, activos_catalogo
@@ -46,16 +47,14 @@ def test_las_filas_cortadas_se_muestran_con_el_nombre_completo_de_la_referencia(
         activos_datos) -> None:
     """Filas ya guardadas con el `shortName` cortado a 31: se muestran completas usando el
     nombre constatado de `universe_ticker`/`nasdaq_snapshot_ticker` del mismo ticker."""
-    from app.models import NasdaqSnapshotTicker, UniverseTicker
-
     datos = activos_datos
     datos.foto([("TSMX", "Taiwan Semiconductor Manufactur", 300.0, "USD")])
-    ahora = datetime(2026, 11, 30, tzinfo=UTC)
     with datos.fabrica() as db:
-        db.add(UniverseTicker(synced_at=ahora, source="prueba", ticker="TSMX",
-                              name="Taiwan Semiconductor Manufacturing"))
-        db.add(NasdaqSnapshotTicker(snapshot_at=ahora, ticker="TSMX", price=1.0, volume=1.0,
-                                    name="Taiwan Semiconductor Manufacturing Company Ltd."))
+        for nombre, universo in (
+                ("Taiwan Semiconductor Manufacturing", "universe_ticker"),
+                ("Taiwan Semiconductor Manufacturing Company Ltd.", "nasdaq_snapshot_ticker")):
+            db.execute(text("insert into liga.v_pantallas_nombres_referencia "
+                            "values ('TSMX', :n, :u)"), {"n": nombre, "u": universo})
         db.commit()
         # La más corta de las que continúan la palabra: la de `universe_ticker`.
         assert activos_catalogo.empresas(db)[0].nombre == "Taiwan Semiconductor Manufacturing"

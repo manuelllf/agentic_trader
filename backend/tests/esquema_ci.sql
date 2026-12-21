@@ -1,4 +1,4 @@
--- migraciones-liga: 091
+-- migraciones-liga: 092
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -14718,6 +14718,19 @@ create view liga.v_pantallas_totales as
 grant select on liga.v_pantallas_escaneos, liga.v_pantallas_escaneadas,
     liga.v_pantallas_fundamentales, liga.v_pantallas_posiciones,
     liga.v_pantallas_totales to anon, authenticated;
+
+create view liga.v_pantallas_nombres_referencia as
+    select ticker, name, 'universe_ticker' as universo
+    from public.universe_ticker
+    where name is not null and name <> ''
+      and synced_at = (select max(synced_at) from public.universe_ticker)
+    union all
+    select ticker, name, 'nasdaq_snapshot_ticker' as universo
+    from public.nasdaq_snapshot_ticker
+    where name is not null and name <> ''
+      and snapshot_at = (select max(snapshot_at) from public.nasdaq_snapshot_ticker);
+
+grant select on liga.v_pantallas_nombres_referencia to anon, authenticated;
 
 create table liga.procedencias (
   usuario_id uuid primary key references auth.users (id) on delete cascade,

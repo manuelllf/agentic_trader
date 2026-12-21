@@ -85,6 +85,29 @@ def test_uuid_solo_con_sesion(cliente, con_sesion, ruta):
         assert "puntos" not in fila
 
 
+def test_portada_se_sirve_de_cache_corta_y_separa_la_sesion(cliente, monkeypatch):
+    client, app, _filas = cliente
+    getattr(rp, "olvidar_portada", lambda: None)()
+    llamadas = {"n": 0}
+
+    def contar(_db, _temporada_id=None):
+        llamadas["n"] += 1
+        return rp.TemporadaOut(
+            id=1, nombre="Liga", cuenta=True, estado="cerrada", n_jornadas=1)
+
+    monkeypatch.setattr(rp, "_temporada", contar)
+    try:
+        assert client.get("/publico/portada").status_code == 200
+        assert client.get("/publico/portada").status_code == 200
+        assert llamadas["n"] == 1
+        app.dependency_overrides[auth.identidad_opcional] = lambda: Identidad(
+            uid="usuario", aal="aal1", claims={})
+        assert client.get("/publico/portada").status_code == 200
+        assert llamadas["n"] == 2
+    finally:
+        getattr(rp, "olvidar_portada", lambda: None)()
+
+
 @pytest.mark.parametrize("ruta", [
     "/publico/clasificacion", "/publico/jornada/1", "/publico/portada",
 ])

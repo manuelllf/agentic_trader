@@ -65,7 +65,7 @@ def test_esquema_ci_refleja_090_vistas_pantallas() -> None:
 def test_esquema_ci_refleja_091_procedencia() -> None:
     texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
     bajo = texto.lower()
-    assert _marca("migraciones-liga") == "091"
+    assert int(_marca("migraciones-liga")) >= 91
     assert "create table liga.procedencias (" in bajo
     assert "create policy propio_lee on liga.procedencias" in bajo
     assert "create policy admin_lee on liga.procedencias" in bajo
@@ -73,6 +73,13 @@ def test_esquema_ci_refleja_091_procedencia() -> None:
     assert "create function liga.anotar_procedencia(" in bajo
     assert "create view liga.v_admin_procedencia" in bajo
     assert "procedencias" in copia.TABLAS
+
+
+def test_esquema_ci_refleja_092_nombres_referencia() -> None:
+    texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8").lower()
+    assert _marca("migraciones-liga") == "092"
+    assert "create view liga.v_pantallas_nombres_referencia as" in texto
+    assert "grant select on liga.v_pantallas_nombres_referencia" in texto
 
 
 def test_el_esquema_de_ci_incluye_la_ultima_migracion_de_saneamiento() -> None:

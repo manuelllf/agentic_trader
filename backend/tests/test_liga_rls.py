@@ -826,7 +826,7 @@ def test_anon_solo_lee_lo_publico(cx):
         "perfiles", "temporadas", "jornadas", "estrategias", "inscripciones", "resultados",
         "premios_temporada", "v_clasificacion", "componentes_sp500",
         "v_pantallas_escaneos", "v_pantallas_escaneadas", "v_pantallas_fundamentales",
-        "v_pantallas_posiciones", "v_pantallas_totales")}
+        "v_pantallas_posiciones", "v_pantallas_totales", "v_pantallas_nombres_referencia")}
     en_public = _filas(cx, """
         select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relkind = 'r'

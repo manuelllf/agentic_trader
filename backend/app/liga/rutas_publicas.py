@@ -4,6 +4,8 @@ Las carteras de la casa no se publican nunca (D4): aquí solo hay resultados."""
 
 from __future__ import annotations
 
+import threading
+import time
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
@@ -131,6 +133,16 @@ class JornadaDetalle(BaseModel):
 # La portada y la jornada se piden sin sesión y en cada visita: acotadas para que crecer la liga
 # no las haga cada vez más pesadas.
 _TOPE_FILAS_JORNADA = 200
+_CACHE_PORTADA_TTL = 60.0
+_cache_portada: dict[bool, tuple[float, Portada]] = {}
+_cache_portada_lock = threading.Lock()
+_VIVO_PENDIENTE: Any = object()
+
+
+def olvidar_portada() -> None:
+    """Vacía la caché de portada (al cambiar la liga o en pruebas)."""
+    with _cache_portada_lock:
+        _cache_portada.clear()
 _TOPE_VIVA = 5000     # la tabla viva ordena en memoria: se leen todas las visibles, no solo 200
 
 
@@ -215,13 +227,12 @@ def _jornada(db: Session, where: str, params: dict, orden: str) -> JornadaOut | 
     return JornadaOut(**f._mapping) if f else None
 
 
-def _con_sp_vivo(j: JornadaOut) -> JornadaOut:
+def _con_sp_vivo(j: JornadaOut, vivo: dict | None) -> JornadaOut:
     """El S&P del mes en curso, hasta el último cierre guardado (la jornada formada aún no lo
-    tiene guardado: se fija al cerrarla)."""
+    tiene guardado: se fija al cerrarla). El vivo lo calcula quien llama, una vez por petición."""
     if j.estado != "formada":
         return j
-    v = diario.vivo(j.id)
-    return j.model_copy(update={"sp_rentabilidad": v["sp"]}) if v else j
+    return j.model_copy(update={"sp_rentabilidad": vivo["sp"]}) if vivo else j
 
 
 def _filas_vivas(filas: list[FilaJornada], vivo: dict, ids: list) -> list[FilaJornada]:
@@ -241,7 +252,8 @@ def _filas_vivas(filas: list[FilaJornada], vivo: dict, ids: list) -> list[FilaJo
     return salida
 
 
-def _detalle(db: Session, j: JornadaOut, con_id: bool) -> JornadaDetalle:
+def _detalle(db: Session, j: JornadaOut, con_id: bool,
+             vivo: Any = _VIVO_PENDIENTE) -> JornadaDetalle:
     en_juego = j.estado == "formada"
     filas = db.execute(text(f"""
         select i.id as iid, {_EQUIPO}, r.rentabilidad
@@ -266,7 +278,11 @@ def _detalle(db: Session, j: JornadaOut, con_id: bool) -> JornadaDetalle:
                           dif_sp=(f.rentabilidad - sp) if f.rentabilidad is not None
                           and sp is not None else None)
               for f in filas]
-    vivo = diario.vivo(j.id) if en_juego else None
+    # Sin vivo pasado se calcula aqui; pasado (o jornada cerrada) no se recalcula.
+    if vivo is _VIVO_PENDIENTE:
+        vivo = diario.vivo(j.id) if en_juego else None
+    elif not en_juego:
+        vivo = None
     if vivo:
         salida = _filas_vivas(salida, vivo, [f.iid for f in filas])[:_TOPE_FILAS_JORNADA]
         j = j.model_copy(update={"sp_rentabilidad": vivo["sp"]})
@@ -445,11 +461,6 @@ def jornadas_recientes(cuantas: int = Query(10, ge=1, le=20),
     ])
 
 
-def _en_juego(db: Session) -> JornadaOut | None:
-    j = _jornada(db, "estado = 'formada'", {}, "dia_inicio desc")
-    return _con_sp_vivo(j) if j else None
-
-
 @router.get("/premio", response_model=PremioOut, dependencies=[Depends(db_anon)])
 def premio_anual() -> PremioOut:
     return PremioOut(**premio.estado_publico())
@@ -460,19 +471,29 @@ def portada(db: Session = Depends(db_anon),
             ident: Identidad | None = Depends(identidad_opcional)) -> Portada:
     """Solo datos reales: si aún no hay jornadas, la portada lo dice (plan §17)."""
     con_id = ident is not None
+    with _cache_portada_lock:
+        hit = _cache_portada.get(con_id)
+        if hit is not None and time.monotonic() - hit[0] < _CACHE_PORTADA_TTL:
+            return hit[1].model_copy(deep=True)
     cerrada = _jornada(db, "estado = 'cerrada'", {}, "dia_fin desc")
-    en_juego = _en_juego(db)
+    jornada_viva = _jornada(db, "estado = 'formada'", {}, "dia_inicio desc")
+    # El vivo se calcula una sola vez por peticion y lo comparten la jornada y el detalle.
+    vivo = diario.vivo(jornada_viva.id) if jornada_viva else None
+    en_juego = _con_sp_vivo(jornada_viva, vivo) if jornada_viva else None
     inscritas = db.execute(text("select count(*) from liga.inscripciones where jornada_id = :j"),
                            {"j": en_juego.id}).scalar_one() if en_juego else 0
-    return Portada(
+    resultado = Portada(
         temporada=_temporada(db, None),
         proxima=_jornada(db, "estado = 'programada'", {}, "dia_inicio"),
         en_juego=en_juego,
-        ultima_cerrada=_detalle(db, cerrada, con_id) if cerrada else None,
+        ultima_cerrada=_detalle(db, cerrada, con_id, vivo) if cerrada else None,
         registro_abierto=gestion.registro_abierto(),
         apuntadas=estrategias.contar_apuntadas(),
         inscritas_en_juego=inscritas,
     )
+    with _cache_portada_lock:
+        _cache_portada[con_id] = (time.monotonic(), resultado.model_copy(deep=True))
+    return resultado
 
 
 @router.get("/actividad", response_model=ActividadOut)

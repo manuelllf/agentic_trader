@@ -93,19 +93,20 @@ def nombre_completo(ticker: str, nombre: str | None,
 
 
 def nombres_referencia(db: Session, tickers) -> dict[str, list[str]]:  # noqa: ANN001
-    """Nombres constatados por ticker en la última tanda de cada universo de referencia."""
+    """Nombres constatados por ticker en la última tanda de cada universo de referencia.
+
+    Lee la vista liga_092: anon no tiene SELECT sobre las tablas del universo y la
+    ruta pública de pantallas corre como anon."""
     lista = sorted({t for t in tickers if t})
     if not lista:
         return {}
+    consulta = text(
+        "select ticker, name from liga.v_pantallas_nombres_referencia "
+        "where ticker in :t"
+    ).bindparams(bindparam("t", expanding=True))
     salida: dict[str, list[str]] = {}
-    for tabla, fecha in (("universe_ticker", "synced_at"),
-                         ("nasdaq_snapshot_ticker", "snapshot_at")):
-        consulta = text(
-            f"select ticker, name from {tabla} where name is not null and name <> '' "
-            f"and ticker in :t and {fecha} = (select max({fecha}) from {tabla})"
-        ).bindparams(bindparam("t", expanding=True))
-        for ticker, nombre in db.execute(consulta, {"t": lista}).all():
-            salida.setdefault(ticker, []).append(nombre)
+    for ticker, nombre in db.execute(consulta, {"t": lista}).all():
+        salida.setdefault(ticker, []).append(nombre)
     return salida
 
 

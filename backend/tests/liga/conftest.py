@@ -66,6 +66,11 @@ def activos_fabrica():  # noqa: ANN201
     motor = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False},
                           poolclass=StaticPool)
     Base.metadata.create_all(motor)
+    # SQLite no admite vistas entre bases: una tabla hace de liga_092 (la vista va en Postgres).
+    with motor.begin() as conn:
+        conn.exec_driver_sql("attach database ':memory:' as liga")
+        conn.exec_driver_sql("create table liga.v_pantallas_nombres_referencia "
+                             "(ticker text, name text, universo text)")
     yield sessionmaker(bind=motor)
     motor.dispose()
 

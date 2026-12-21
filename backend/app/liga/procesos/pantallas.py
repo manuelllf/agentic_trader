@@ -28,7 +28,8 @@ from app.liga.procesos.comun import TZ_BOLSA, ErrorProceso
 FILAS_PUBLICAS = 25          # filas que sirve la API pública (el snapshot guarda hasta 50)
 TOPE_FILAS = 50
 TOPE_MOVIMIENTOS = 50
-PER_MAXIMO = 200.0           # fuera de (0, 200] el PER no entra en medianas ni percentiles
+PER_MINIMO = 1.0             # por debajo de 1 la fuente deja valores absurdos (2e-10): no es dato
+PER_MAXIMO = 200.0           # fuera de [1, 200] el PER no entra en medianas ni percentiles
 PER_BAJO_TOPE = 70.0
 ROE_MIN = Decimal("0.15")
 DEUDA_PN_MAX = Decimal("0.5")
@@ -127,10 +128,10 @@ REGISTRO: tuple[Pantalla, ...] = (
         "Semiconductores baratos frente a su sector",
         "Cheap semiconductor stocks versus their sector",
         "Empresas de la foto cuya industria de Yahoo es Semiconductors o Semiconductor Equipment "
-        "& Materials. Pasa si su PER es mayor que 0, como mucho 200 y queda por debajo de la "
+        "& Materials. Pasa si su PER es al menos 1, como mucho 200 y queda por debajo de la "
         "mediana de PER de ese grupo de semiconductores en la misma foto.",
         "Companies in the photo whose Yahoo industry is Semiconductors or Semiconductor "
-        "Equipment & Materials. Passes if its P/E is above 0, at most 200 and below the median "
+        "Equipment & Materials. Passes if its P/E is at least 1, at most 200 and below the median "
         "P/E of that semiconductor group in the same photo.",
         "PER ascendente; a igualdad, ticker.", "Ascending P/E; ticker breaks ties.",
         relacionadas=("software-infravalorado-por-per", "salud-infravalorada",
@@ -141,10 +142,10 @@ REGISTRO: tuple[Pantalla, ...] = (
         "Software infravalorado por PER",
         "Undervalued software stocks by P/E",
         "Empresas de la foto cuya industria de Yahoo empieza por Software. Pasa si su PER es "
-        "mayor que 0, como mucho 200 y queda por debajo de la mediana de PER del grupo de "
+        "al menos 1, como mucho 200 y queda por debajo de la mediana de PER del grupo de "
         "software en la misma foto.",
         "Companies in the photo whose Yahoo industry starts with Software. Passes if its P/E is "
-        "above 0, at most 200 and below the median P/E of the software group in the same photo.",
+        "at least 1, at most 200 and below the median P/E of the software group in the same photo.",
         "PER ascendente; a igualdad, ticker.", "Ascending P/E; ticker breaks ties.",
         relacionadas=("semiconductores-baratas-sector", "salud-infravalorada",
                       "crecimiento-rapido-rentable"),
@@ -152,9 +153,9 @@ REGISTRO: tuple[Pantalla, ...] = (
     _p(
         "salud-infravalorada", "undervalued-healthcare-stocks", "sector",
         "Salud infravalorada", "Undervalued healthcare stocks",
-        "Empresas del sector Healthcare de la foto. Pasa si su PER es mayor que 0, como mucho "
+        "Empresas del sector Healthcare de la foto. Pasa si su PER es al menos 1, como mucho "
         "200 y queda por debajo de la mediana de PER del sector Healthcare en la misma foto.",
-        "Companies in the Healthcare sector of the photo. Passes if its P/E is above 0, at most "
+        "Companies in the Healthcare sector of the photo. Passes if its P/E is at least 1, at most "
         "200 and below the median P/E of the Healthcare sector in the same photo.",
         "PER ascendente; a igualdad, ticker.", "Ascending P/E; ticker breaks ties.",
         relacionadas=("industriales-infravaloradas", "energia-infravalorada",
@@ -163,9 +164,9 @@ REGISTRO: tuple[Pantalla, ...] = (
     _p(
         "industriales-infravaloradas", "undervalued-industrial-stocks", "sector",
         "Industriales infravaloradas", "Undervalued industrial stocks",
-        "Empresas del sector Industrials de la foto. Pasa si su PER es mayor que 0, como mucho "
+        "Empresas del sector Industrials de la foto. Pasa si su PER es al menos 1, como mucho "
         "200 y queda por debajo de la mediana de PER del sector Industrials en la misma foto.",
-        "Companies in the Industrials sector of the photo. Passes if its P/E is above 0, at most "
+        "Companies in the Industrials sector of the photo. Passes if its P/E is at least 1, at "
         "200 and below the median P/E of the Industrials sector in the same photo.",
         "PER ascendente; a igualdad, ticker.", "Ascending P/E; ticker breaks ties.",
         relacionadas=("energia-infravalorada", "financieras-infravaloradas",
@@ -174,9 +175,9 @@ REGISTRO: tuple[Pantalla, ...] = (
     _p(
         "energia-infravalorada", "undervalued-energy-stocks", "sector",
         "Energía infravalorada", "Undervalued energy stocks",
-        "Empresas del sector Energy de la foto. Pasa si su PER es mayor que 0, como mucho 200 y "
+        "Empresas del sector Energy de la foto. Pasa si su PER es al menos 1, como mucho 200 y "
         "queda por debajo de la mediana de PER del sector Energy en la misma foto.",
-        "Companies in the Energy sector of the photo. Passes if its P/E is above 0, at most 200 "
+        "Companies in the Energy sector of the photo. Passes if its P/E is at least 1, at most 200 "
         "and below the median P/E of the Energy sector in the same photo.",
         "PER ascendente; a igualdad, ticker.", "Ascending P/E; ticker breaks ties.",
         relacionadas=("financieras-infravaloradas", "pequenas-rentables",
@@ -185,10 +186,10 @@ REGISTRO: tuple[Pantalla, ...] = (
     _p(
         "financieras-infravaloradas", "undervalued-financial-stocks", "sector",
         "Financieras infravaloradas", "Undervalued financial stocks",
-        "Empresas del sector Financial Services de la foto. Pasa si su PER es mayor que 0, como "
+        "Empresas del sector Financial Services de la foto. Pasa si su PER es al menos 1, como "
         "mucho 200 y queda por debajo de la mediana de PER del sector Financial Services en la "
         "misma foto.",
-        "Companies in the Financial Services sector of the photo. Passes if its P/E is above 0, at "
+        "Companies in the Financial Services sector of the photo. Passes if its P/E is at least 1, "
         "most 200 and below the median P/E of the Financial Services sector in the same photo.",
         "PER ascendente; a igualdad, ticker.", "Ascending P/E; ticker breaks ties.",
         relacionadas=("salud-infravalorada", "industriales-infravaloradas",
@@ -198,9 +199,9 @@ REGISTRO: tuple[Pantalla, ...] = (
         "acciones-per-bajo-eeuu", "low-pe-us-stocks", "combinada",
         "Acciones de EE. UU. con PER bajo (incluidas financieras)",
         "Low P/E US stocks (financials included)",
-        "Empresas puntuadas de la foto con PER mayor que 0 y menor que 70, sin excluir "
+        "Empresas puntuadas de la foto con PER al menos 1 y menor que 70, sin excluir "
         "financieras ni ningún sector.",
-        "Scored companies in the photo with P/E above 0 and below 70, without excluding "
+        "Scored companies in the photo with P/E at least 1 and below 70, without excluding "
         "financials or any sector.",
         "PER ascendente; a igualdad, ticker.", "Ascending P/E; ticker breaks ties.",
         relacionadas=("alta-rentabilidad-baja-deuda", "per-bajo-margen-alto",
@@ -245,10 +246,10 @@ REGISTRO: tuple[Pantalla, ...] = (
     _p(
         "per-bajo-margen-alto", "low-pe-high-margin-stocks", "combinada",
         "PER bajo y margen alto", "Low P/E and high margin",
-        "Empresas con PER mayor que 0, como mucho 200 y por debajo de la mediana de PER de su "
+        "Empresas con PER al menos 1, como mucho 200 y por debajo de la mediana de PER de su "
         "sector, y margen neto por encima de la mediana de margen neto de la foto.",
-        "Companies with P/E above 0, at most 200 and below their sector median P/E, and net margin "
-        "above the photo median net margin.",
+        "Companies with P/E at least 1, at most 200 and below their sector median P/E, and net "
+        "margin above the photo median net margin.",
         "Nota combinada descendente; capitalización y ticker desempatan.",
         "Descending Vennett score; market cap and ticker break ties.",
         relacionadas=("acciones-per-bajo-eeuu", "alta-rentabilidad-baja-deuda",
@@ -422,7 +423,8 @@ def construir_foto(escaneadas: Sequence[Mapping[str, Any]],
             "nota": calcular_nota(notas, pesos),
             "per": (float(f["per"])
                     if isinstance(f.get("per"), int | float)
-                    and not isinstance(f.get("per"), bool) else None),
+                    and not isinstance(f.get("per"), bool)
+                    and f["per"] >= PER_MINIMO else None),
             "per_percentil": None,
             "capitalizacion_usd": capitalizacion,
             "rango_cap": None,
@@ -476,7 +478,8 @@ class Contexto:
 
 def _per_valido(fila: Mapping[str, Any]) -> bool:
     per = fila.get("per")
-    return isinstance(per, int | float) and not isinstance(per, bool) and 0 < per <= PER_MAXIMO
+    return (isinstance(per, int | float) and not isinstance(per, bool)
+            and PER_MINIMO <= per <= PER_MAXIMO)
 
 
 def _orden_nota(fila: Mapping[str, Any]) -> tuple:
@@ -512,7 +515,7 @@ def _evaluar_sector(pantalla: Pantalla, filas: list[dict[str, Any]]) -> list[dic
 
 
 def _evaluar_per_bajo(filas: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    pasan = [f for f in filas if _per_valido(f) and 0 < float(f["per"]) < PER_BAJO_TOPE]
+    pasan = [f for f in filas if _per_valido(f) and float(f["per"]) < PER_BAJO_TOPE]
     return sorted(pasan, key=lambda f: (float(f["per"]), f["ticker"]))
 
 
