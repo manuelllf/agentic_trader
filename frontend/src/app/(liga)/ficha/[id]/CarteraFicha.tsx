@@ -13,7 +13,7 @@ import {
   type Receta,
   type RendimientoFicha,
 } from "@/lib/liga/api";
-import { useCache } from "@/lib/liga/cache";
+import { clavePreviewHoy, useCache } from "@/lib/liga/cache";
 import { porcentaje, signo } from "@vennett/liga-dominio";
 import { Hoja } from "../../_ui/Hoja";
 import { claseDe } from "../../liga/ListaRanking";
@@ -111,7 +111,7 @@ export function CarteraFicha({
   // Sin cartera formada se enseña la que entraría hoy, con la misma caché que en Mías.
   const sinFormar = ficha.posiciones.length === 0 && !ficha.casa && Boolean(receta);
   const { datos: preview } = useCache<PreviewSeleccion | string>(
-    sinFormar && receta ? `preview-mia:${ficha.id}:${receta.id}` : null,
+    sinFormar && receta ? clavePreviewHoy(ficha.id, receta.id) : null,
     () => previsualizarSeleccion({
       idea: receta!.idea,
       reglas: receta!.reglas,

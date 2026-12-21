@@ -13,7 +13,7 @@ import {
   type PreviewSeleccion,
   type Ventana,
 } from "@/lib/liga/api";
-import { useCache } from "@/lib/liga/cache";
+import { clavePreviewHoy, useCache } from "@/lib/liga/cache";
 import { precargarFicha } from "@/lib/liga/ficha";
 import { guardarVolver } from "@/lib/liga/volver";
 import { Escudo } from "../_ui/Escudo";
@@ -506,7 +506,7 @@ export function PaginaTexto({
   const receta = (fichaObj?.receta ?? null) as RecetaConNombres | null;
 
   const { datos: preview } = useCache<PreviewSeleccion | string>(
-    cercana && !esBorrador && receta ? `preview-mia:${elemento.id}:${receta.id}` : null,
+    cercana && !esBorrador && receta ? clavePreviewHoy(elemento.id, receta.id) : null,
     () => previsualizarSeleccion({
       idea: receta!.idea,
       reglas: receta!.reglas,

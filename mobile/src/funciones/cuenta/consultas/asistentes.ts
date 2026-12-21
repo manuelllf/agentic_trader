@@ -36,6 +36,7 @@ export function useAsistentesConectados(activa: boolean) {
     enabled: activa,
     queryFn: () => sesiones.asistentesConectados(),
     retry: false,
+    staleTime: 60_000,
   });
 }
 
@@ -43,17 +44,25 @@ export function useAsistentesConectados(activa: boolean) {
 export function useAsistentes(activa: boolean) {
   const api = useApi();
   const sesiones = useSesiones();
+  const cliente = useQueryClient();
   return useQuery<DatosAsistentes>({
     queryKey: CLAVE_ASISTENTES,
     enabled: activa,
     queryFn: async () => {
+      // Reutiliza los conectados ya pedidos por el bloque de Cuenta: una sola lista de grants.
+      const conectados = cliente.fetchQuery({
+        queryKey: CLAVE_CONECTADOS,
+        queryFn: () => sesiones.asistentesConectados(),
+        staleTime: 60_000,
+      });
       const [asistentes, permisosRes] = await Promise.all([
-        sesiones.asistentesConectados(),
+        conectados,
         api.GET("/liga/mcp-permisos").then((r) => (r.data ? r.data : null)).catch(() => null),
       ]);
       return { asistentes, permisos: permisosRes ? mapaPermisos(permisosRes) : {} };
     },
     retry: false,
+    staleTime: 60_000,
   });
 }
 

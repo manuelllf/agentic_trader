@@ -5,7 +5,8 @@ import type { OAuthGrant, SupabaseClient } from "@supabase/supabase-js";
 import { fecha, type Locale } from "@vennett/liga-dominio";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "@/components/Enlace";
-import { borrarPermisoMcp, getPermisosMcp, guardarPermisoMcp } from "@/lib/liga/api";
+import { borrarPermisoMcp, getGrantsOAuth, getPermisosMcp, guardarPermisoMcp } from "@/lib/liga/api";
+import { invalidar } from "@/lib/liga/cache";
 import { useSupabase } from "@/lib/liga/supabase";
 import { Interruptor } from "./Interruptor";
 import { BarraCuenta, CabGrupo, Chevron, CuerpoCuenta, Grupo, useNavCuenta } from "./marco";
@@ -128,16 +129,15 @@ function AsistentesCuentaContenido() {
 
   const cargar = useCallback(async (cliente: SupabaseClient): Promise<EstadoLista> => {
     try {
-      const [grantsRes, permisosRes] = await Promise.all([
-        cliente.auth.oauth.listGrants(),
+      const [grants, permisosRes] = await Promise.all([
+        getGrantsOAuth(cliente),
         getPermisosMcp().catch(() => null),
       ]);
-      if (grantsRes.error || !Array.isArray(grantsRes.data)) return { tipo: "error" };
       const permisos: Record<string, boolean> = {};
       if (Array.isArray(permisosRes)) {
         for (const item of permisosRes) permisos[item.client_id] = Boolean(item.borradores);
       }
-      return { tipo: "listo", grants: grantsRes.data, permisos };
+      return { tipo: "listo", grants, permisos };
     } catch {
       return { tipo: "error" };
     }
@@ -251,6 +251,8 @@ function AsistentesCuentaContenido() {
         return;
       }
       await borrarPermisoBestEffort(clientId);
+      // Revocar cambia los grants: la lectura compartida debe pedirlos de nuevo.
+      invalidar("oauth-grants", "mcp-permisos");
       avisar(t("app_cuenta_asistentes_desconectado", { nombre }));
       window.dispatchEvent(new Event(EVENTO_CAMBIO_ASISTENTES));
       const actualizado = await cargar(sb);

@@ -39,6 +39,11 @@ vi.mock("next-intl", async (importOriginal) => {
 
 vi.mock("@/lib/liga/supabase", () => ({ useSupabase: () => estado.sb }));
 vi.mock("@/lib/liga/api", () => ({
+  getGrantsOAuth: async (sb: { auth: { oauth: { listGrants: () => Promise<{ data: unknown; error: unknown }> } } }) => {
+    const res = await sb.auth.oauth.listGrants();
+    if (res.error || !Array.isArray(res.data)) throw new Error("grants");
+    return res.data;
+  },
   getPermisosMcp: (...args: unknown[]) => estado.getPermisosMcp(...args),
   guardarPermisoMcp: (...args: unknown[]) => estado.guardarPermisoMcp(...args),
   borrarPermisoMcp: (...args: unknown[]) => estado.borrarPermisoMcp(...args),

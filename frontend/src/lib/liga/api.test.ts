@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getClasificacion, getYo, guardarIdioma, llamar } from "./api";
+import { crearReceta, getClasificacion, getYo, guardarIdioma, llamar } from "./api";
+import { fijar, obtener } from "./cache";
 import { sesionCaducada, tokenSesion } from "./supabase";
 
 vi.mock("./supabase", () => ({ tokenSesion: vi.fn(), sesionCaducada: vi.fn() }));
@@ -38,6 +39,16 @@ describe("language preference ownership", () => {
     vi.mocked(tokenSesion).mockResolvedValue({ uid: "original", token: "local", aal: "aal1" });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response('{"detail":"Profile not found."}', { status: 404 })));
     expect(await getYo()).toBeNull();
+  });
+});
+
+describe("escrituras de estrategia", () => {
+  it("guardar una receta invalida la ficha cacheada", async () => {
+    vi.mocked(tokenSesion).mockResolvedValue({ uid: "original", token: "local", aal: "aal1" });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response('{"id":9}', { status: 200 })));
+    fijar("ficha:e1", "vieja");
+    await crearReceta("e1", {} as never);
+    expect(await obtener("ficha:e1", async () => "nueva")).toBe("nueva");
   });
 });
 

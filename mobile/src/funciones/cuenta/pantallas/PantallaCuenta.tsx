@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "use-intl";
 import { useUrlWeb } from "@/compartido/api/Api";
 import { useIdiomaApp } from "@/compartido/idioma/Idioma";
@@ -35,6 +36,7 @@ export function PantallaCuenta() {
   const [hojaIdioma, setHojaIdioma] = useState(false);
   const [hojaComentarios, setHojaComentarios] = useState(false);
   const sesiones = useSesiones();
+  const cliente = useQueryClient();
   const sesion = useSesion();
   const aviso = useToast();
   const { color } = useTema();
@@ -75,6 +77,8 @@ export function PantallaCuenta() {
 
   const salir = async () => {
     await sesiones.cerrar();
+    // Sin esto, la caché persistida mostraría datos de la cuenta anterior a la siguiente.
+    cliente.clear();
     router.replace("/liga");
   };
 

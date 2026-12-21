@@ -48,6 +48,7 @@ vi.mock("./usePushDispositivo", () => ({ usePushDispositivo: () => push }));
 vi.mock("@/lib/liga/supabase", () => ({ useSupabase: () => sb.current }));
 vi.mock("./asistentes/habilitado", () => ({ asistentesMcpHabilitado: () => asistentes.habilitado }));
 import { useSesion } from "../_sesion/SesionContext";
+import { invalidar } from "@/lib/liga/cache";
 import { PanelCuenta } from "./PanelCuenta";
 import { desmontarCuenta, montarEnCuenta, navFalsa } from "./pruebas";
 
@@ -72,6 +73,7 @@ const clic = (b: Element) =>
   });
 
 beforeEach(() => {
+  invalidar("oauth-grants");
   Object.assign(idioma, { locale: "es", changing: false, failure: false });
   Object.assign(push, { estado: "apagado" });
   planes.visibles = false;

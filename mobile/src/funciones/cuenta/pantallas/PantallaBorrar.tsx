@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "use-intl";
 import { useSesiones } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
@@ -22,6 +23,7 @@ export function PantallaBorrar() {
   const [error, setError] = useState<string | null>(null);
   const borrar = useBorrarCuenta();
   const datos = useDescargarMisDatos();
+  const cliente = useQueryClient();
 
   const puede = escrita.trim().toUpperCase() === palabra.toUpperCase() && !borrar.isPending;
   const confirmar = () => {
@@ -30,6 +32,8 @@ export function PantallaBorrar() {
     borrar.mutate(escrita.trim(), {
       onSuccess: async () => {
         await sesiones.cerrar();
+        // Sin esto, la caché persistida mostraría datos de la cuenta borrada a la siguiente.
+        cliente.clear();
         router.replace("/liga");
       },
       onError: (e) => setError(e.message),

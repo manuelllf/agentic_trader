@@ -12,7 +12,10 @@ import strategies from "@vennett/textos/messages/es/strategies.json";
 import { CarteraFicha } from "./CarteraFicha";
 
 vi.mock("next/link", () => ({ default: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a> }));
-vi.mock("@/lib/liga/cache", () => ({ useCache: () => ({ datos: undefined, cargando: false, fallo: false, refrescar: vi.fn() }) }));
+vi.mock("@/lib/liga/cache", () => ({
+  clavePreviewHoy: (id: string, receta: string) => `preview-hoy:${id}:${receta}`,
+  useCache: () => ({ datos: undefined, cargando: false, fallo: false, refrescar: vi.fn() }),
+}));
 vi.mock("@/lib/liga/api", async (importOriginal) => ({ ...(await importOriginal<object>()), getNotasEmpresa: vi.fn() }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

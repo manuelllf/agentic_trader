@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { PLANES_VISIBLES } from "@/lib/liga/planes";
 import { correoOculto } from "@/lib/liga/cuenta";
 import { useSupabase } from "@/lib/liga/supabase";
+import { getGrantsOAuth } from "@/lib/liga/api";
 import { useLanguage } from "@/i18n/Provider";
 import type { Locale } from "@/i18n/locale";
 import { useSesion } from "../_sesion/SesionContext";
@@ -77,8 +78,8 @@ function BloqueAsistentes() {
     let vivo = true;
     const cargar = async () => {
       try {
-        const res = await sb.auth.oauth.listGrants();
-        if (vivo && !res.error && Array.isArray(res.data)) setGrants(res.data);
+        const datos = await getGrantsOAuth(sb);
+        if (vivo) setGrants(datos);
       } catch {
         // Silencioso en el resumen de cuenta; el detalle gestiona el error.
       }

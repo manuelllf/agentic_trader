@@ -2,17 +2,16 @@
 
 import Image from "next/image";
 import { Campana } from "../_avisos/Campana";
-import { CREDITOS_VISIBLES } from "@/lib/liga/funciones";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "@/components/Enlace";
-import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import { useMontado } from "@/lib/montado";
 import { normalizeLocale } from "@/i18n/locale";
 import { quitarIdioma, rutaEnIdioma } from "@/i18n/rutas";
 import { usePathname, useRouter } from "next/navigation";
 import { useSesion } from "../_sesion/SesionContext";
 import {
-  getCatalogo, getCatalogoAmpliado, getCreditos, getMercadoAmpliado, getPortada, misEstrategias, misLigas,
+  getCatalogoAmpliado, getMercadoAmpliado, getPortada, misEstrategias, misLigas,
 } from "@/lib/liga/api";
 import { precargar } from "@/lib/liga/cache";
 import { leerVolver } from "@/lib/liga/volver";
@@ -172,32 +171,21 @@ export function BarraPestanas() {
     else delete document.documentElement.dataset.barra;
   };
 
-  // Precarga tanto el código (`router.prefetch`, de más al `<Link>` que ya lo hace solo al
-  // entrar en el viewport) como los datos de las otras pestañas, después del primer pintado: al
-  // tocarlas ya están calientes en la caché de módulo (`lib/liga/cache.ts`) y pintan al instante.
-  useEffect(() => {
-    for (const p of PESTANAS) router.prefetch(rutaEnIdioma(p.href, idioma));
-    const calentar = () => {
-      precargar("catalogo", getCatalogo);
-      if (estado === "dentro") {
-        precargar("mis-estrategias", misEstrategias);
-        // Crear espera estos dos; el mercado lo calcula el servidor y tarda unos segundos.
-        precargar("catalogo-ampliado", getCatalogoAmpliado);
-        void getMercadoAmpliado();
-        precargar("mis-ligas", misLigas);
-        if (CREDITOS_VISIBLES) precargar("creditos", getCreditos);
-      } else if (estado === "fuera") {
-        precargar("portada", getPortada);
-      }
-    };
-    const ric = window.requestIdleCallback as typeof window.requestIdleCallback | undefined;
-    if (ric) {
-      const idle = ric(calentar);
-      return () => window.cancelIdleCallback(idle);
-    }
-    const timer = window.setTimeout(calentar, 200);
-    return () => window.clearTimeout(timer);
-  }, [estado, router, idioma]);
+  // Nada en idle: al montar no se pide la liga entera. Solo al acercar el ratón, enfocar o
+  // tocar una pestaña se precarga su ruta y el dato principal que esa pestaña necesita.
+  const precargadas = useRef(new Set<string>());
+  const alAcercar = (clave: string, href: string) => () => {
+    if (precargadas.current.has(clave)) return;
+    precargadas.current.add(clave);
+    router.prefetch(rutaEnIdioma(href, idioma));
+    if (clave === "liga") precargar("portada", getPortada);
+    else if (estado !== "dentro") return;
+    else if (clave === "privadas") precargar("mis-ligas", misLigas);
+    else if (clave === "crear") {
+      precargar("catalogo-ampliado", getCatalogoAmpliado);
+      precargar("mercado-ampliado", getMercadoAmpliado);
+    } else if (clave === "mias") precargar("mis-estrategias", misEstrategias);
+  };
 
   return (
     <nav className={`tabbar${indice === null ? " sin-activa" : ""}`} aria-label={t("common_secciones")}
@@ -219,7 +207,9 @@ export function BarraPestanas() {
       {PESTANAS.map((p) => {
         const activa = activaEn(p.clave, ruta, origenFicha);
         return (
-          <Link key={p.clave} href={p.href} prefetch aria-current={activa ? "page" : undefined}
+          <Link key={p.clave} href={p.href} prefetch={false} aria-current={activa ? "page" : undefined}
+            onMouseEnter={alAcercar(p.clave, p.href)} onFocus={alAcercar(p.clave, p.href)}
+            onTouchStart={alAcercar(p.clave, p.href)}
             onClick={(event: MouseEvent<HTMLAnchorElement>) => {
               const plano = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
               if (plano && event.currentTarget.querySelector('[aria-busy="true"]')) {

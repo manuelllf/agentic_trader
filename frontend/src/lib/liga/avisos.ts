@@ -1,4 +1,5 @@
 import { llamar } from "./api";
+import { fijar, invalidar, obtener } from "./cache";
 
 /** Dispositivos de la cuenta con avisos activados (sus endpoints) y cuántos se admiten. */
 export type EstadoAvisos = { dispositivos: string[]; maximo: number; resumen_correo?: boolean };
@@ -9,17 +10,38 @@ export const probarAvisoCuenta = () =>
 
 export const claveAvisos = () => llamar<{ key: string }>("/liga/avisos/clave");
 
-export const estadoAvisos = () => llamar<EstadoAvisos>("/liga/avisos");
+/** Lectura compartida del estado: pantalla de avisos y hook de push leen la misma clave. */
+export async function estadoAvisos(): Promise<EstadoAvisos | string> {
+  try {
+    return await obtener("avisos-estado", async () => {
+      const r = await llamar<EstadoAvisos>("/liga/avisos");
+      if (typeof r === "string") throw new Error(r);
+      return r;
+    });
+  } catch (e) {
+    return e instanceof Error ? e.message : "error";
+  }
+}
 
-export const cambiarResumenCorreo = (activo: boolean) =>
-  llamar<{ resumen_correo: boolean }>("/liga/avisos/resumen",
+export async function cambiarResumenCorreo(activo: boolean) {
+  const r = await llamar<{ resumen_correo: boolean }>("/liga/avisos/resumen",
     { method: "PATCH", body: JSON.stringify({ activo }) });
+  // La respuesta no trae el estado entero: se invalida la lectura compartida.
+  if (typeof r !== "string") invalidar("avisos-estado");
+  return r;
+}
 
-export const suscribirAvisos = (sub: PushSubscriptionJSON) =>
-  llamar<EstadoAvisos>("/liga/avisos/suscribir", { method: "POST", body: JSON.stringify(sub) });
+export async function suscribirAvisos(sub: PushSubscriptionJSON): Promise<EstadoAvisos | string> {
+  const r = await llamar<EstadoAvisos>("/liga/avisos/suscribir", { method: "POST", body: JSON.stringify(sub) });
+  if (typeof r !== "string") fijar("avisos-estado", r);
+  return r;
+}
 
-export const bajaAvisos = (endpoint: string) =>
-  llamar<EstadoAvisos>("/liga/avisos/baja", { method: "POST", body: JSON.stringify({ endpoint }) });
+export async function bajaAvisos(endpoint: string): Promise<EstadoAvisos | string> {
+  const r = await llamar<EstadoAvisos>("/liga/avisos/baja", { method: "POST", body: JSON.stringify({ endpoint }) });
+  if (typeof r !== "string") fijar("avisos-estado", r);
+  return r;
+}
 
 /** Avisos por correo de la cuenta; `correo` nulo es el de la propia cuenta. */
 export const guardarAvisosCorreo = (activo: boolean, correo: string | null) =>

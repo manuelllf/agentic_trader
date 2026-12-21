@@ -1,7 +1,7 @@
-import { obtener } from "./cache";
+import { invalidar, obtener } from "./cache";
 import { browserText } from "../../i18n/browser";
 // Cliente de la API de la liga (`/liga/*`). Manda el token de Supabase; las salas usan lib/api.ts.
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { OAuthGrant, SupabaseClient } from "@supabase/supabase-js";
 import type { components } from "@vennett/liga-contrato/liga";
 import type { EvidenciaFormacion } from "./evidencia";
 import { avisarError } from "./errores";
@@ -488,53 +488,73 @@ export type EstrategiaPatch = Partial<{
   cada_dia_1: "revisar" | "mantener";
 }>;
 
+// Ficha y estrategia comparten datos con las pantallas de edición: toda escritura los invalida.
+function invalidarEstrategia(id: string): void {
+  invalidar(`ficha:${id}`, `estrategia:${id}`);
+}
+
 export async function actualizarEstrategia(
   id: string, cambios: EstrategiaPatch,
 ): Promise<Estrategia | string> {
-  return llamar<Estrategia>(`/liga/estrategias/${id}`, {
+  const r = await llamar<Estrategia>(`/liga/estrategias/${id}`, {
     method: "PATCH", body: JSON.stringify(cambios),
   });
+  if (typeof r !== "string") invalidarEstrategia(id);
+  return r;
 }
 
 export async function borrarEstrategia(id: string): Promise<true | string> {
   const r = await llamar<undefined>(`/liga/estrategias/${id}`, { method: "DELETE" });
+  if (typeof r !== "string") invalidarEstrategia(id);
   return typeof r === "string" ? r : true;
 }
 
 export async function crearReceta(
   id: string, receta: RecetaEntrada,
 ): Promise<Receta | string> {
-  return llamar<Receta>(`/liga/estrategias/${id}/receta`, {
+  const r = await llamar<Receta>(`/liga/estrategias/${id}/receta`, {
     method: "POST", body: JSON.stringify(receta),
   });
+  if (typeof r !== "string") invalidarEstrategia(id);
+  return r;
 }
 
 export async function apuntar(id: string): Promise<Estrategia | string> {
-  return llamar<Estrategia>(`/liga/estrategias/${id}/apuntar`, { method: "POST" });
+  const r = await llamar<Estrategia>(`/liga/estrategias/${id}/apuntar`, { method: "POST" });
+  if (typeof r !== "string") invalidarEstrategia(id);
+  return r;
 }
 
 export async function desapuntar(id: string): Promise<Estrategia | string> {
-  return llamar<Estrategia>(`/liga/estrategias/${id}/desapuntar`, { method: "POST" });
+  const r = await llamar<Estrategia>(`/liga/estrategias/${id}/desapuntar`, { method: "POST" });
+  if (typeof r !== "string") invalidarEstrategia(id);
+  return r;
 }
 
 export async function cadaDia1(
   id: string, opcion: "revisar" | "mantener",
 ): Promise<Estrategia | string> {
-  return llamar<Estrategia>(`/liga/estrategias/${id}/cada-dia-1`, {
+  const r = await llamar<Estrategia>(`/liga/estrategias/${id}/cada-dia-1`, {
     method: "POST", body: JSON.stringify({ opcion }),
   });
+  if (typeof r !== "string") invalidarEstrategia(id);
+  return r;
 }
 
 export async function excluirEmpresa(id: string, ticker: string): Promise<Receta | string> {
-  return llamar<Receta>(`/liga/estrategias/${id}/exclusiones/${encodeURIComponent(ticker)}`, {
+  const r = await llamar<Receta>(`/liga/estrategias/${id}/exclusiones/${encodeURIComponent(ticker)}`, {
     method: "POST",
   });
+  if (typeof r !== "string") invalidarEstrategia(id);
+  return r;
 }
 
 export async function quitarExclusion(id: string, ticker: string): Promise<Receta | string> {
-  return llamar<Receta>(`/liga/estrategias/${id}/exclusiones/${encodeURIComponent(ticker)}`, {
+  const r = await llamar<Receta>(`/liga/estrategias/${id}/exclusiones/${encodeURIComponent(ticker)}`, {
     method: "DELETE",
   });
+  if (typeof r !== "string") invalidarEstrategia(id);
+  return r;
 }
 
 /** Una estrategia en la ventana de cambios: desde el corte hasta que abre la jornada. */
@@ -556,7 +576,9 @@ export async function miVentana(): Promise<Ventana[] | string> {
 }
 
 export async function volverALaFormacion(id: string): Promise<Receta | string> {
-  return llamar<Receta>(`/liga/estrategias/${id}/formacion/volver`, { method: "POST" });
+  const r = await llamar<Receta>(`/liga/estrategias/${id}/formacion/volver`, { method: "POST" });
+  if (typeof r !== "string") invalidarEstrategia(id);
+  return r;
 }
 
 export async function probarEstrategia(
@@ -1004,23 +1026,43 @@ export type PermisoMcp = {
   actualizado_en: string;
 };
 
+/** Lectura compartida de los grants: panel y hoja leen la misma clave del caché de módulo. */
+export function getGrantsOAuth(sb: SupabaseClient): Promise<OAuthGrant[]> {
+  return obtener("oauth-grants", async () => {
+    const res = await sb.auth.oauth.listGrants();
+    if (res.error || !Array.isArray(res.data)) throw new Error("grants");
+    return res.data;
+  });
+}
+
 export async function getPermisosMcp(): Promise<PermisoMcp[] | string> {
-  return llamar<PermisoMcp[]>("/liga/mcp-permisos");
+  try {
+    return await obtener("mcp-permisos", async () => {
+      const r = await llamar<PermisoMcp[]>("/liga/mcp-permisos");
+      if (typeof r === "string") throw new Error(r);
+      return r;
+    });
+  } catch (e) {
+    return e instanceof Error ? e.message : "error";
+  }
 }
 
 export async function guardarPermisoMcp(
   clientId: string,
   borradores: boolean,
 ): Promise<PermisoMcp | string> {
-  return llamar<PermisoMcp>(`/liga/mcp-permisos/${encodeURIComponent(clientId)}`, {
+  const r = await llamar<PermisoMcp>(`/liga/mcp-permisos/${encodeURIComponent(clientId)}`, {
     method: "PUT",
     body: JSON.stringify({ borradores }),
   });
+  if (typeof r !== "string") invalidar("mcp-permisos");
+  return r;
 }
 
 export async function borrarPermisoMcp(clientId: string): Promise<true | string> {
   const r = await llamar<undefined>(`/liga/mcp-permisos/${encodeURIComponent(clientId)}`, {
     method: "DELETE",
   });
+  if (typeof r !== "string") invalidar("mcp-permisos");
   return typeof r === "string" ? r : true;
 }

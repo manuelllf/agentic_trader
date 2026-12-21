@@ -36,7 +36,7 @@ export function useEstrategiaPropia(id: string, activa: boolean) {
       if (!data) throw new ErrorApi(response.status);
       return data;
     },
-    staleTime: 0,
+    staleTime: 60_000,
   });
 }
 
@@ -44,15 +44,15 @@ export function useEstrategiaPropia(id: string, activa: boolean) {
 export function useRecetaDeEstrategia(id: string, activa: boolean) {
   const api = useApi();
   return useQuery({
-    queryKey: ["liga", "ficha-receta", id],
+    queryKey: ["liga", "ficha", id],
     enabled: activa,
     queryFn: async () => {
       const { data, response } = await api.GET("/liga/fichas/{id}", { params: { path: { id } } });
       if (!data) throw new ErrorApi(response.status);
-      return (data.receta ?? null) as unknown as Receta | null;
+      return data;
     },
-    staleTime: 0,
-    meta: { persistir: false },
+    select: (data) => (data.receta ?? null) as unknown as Receta | null,
+    staleTime: 60_000,
   });
 }
 
@@ -104,7 +104,8 @@ export function useBorrador(activa: boolean) {
       if (!data) throw new ErrorApi(response.status);
       return data as unknown as { revision: number; contenido: ContenidoBorrador } | null;
     },
-    staleTime: 0,
+    // Misma ventana que en Mías, que comparte esta clave: no revalidar en cada vuelta a la pestaña.
+    staleTime: 30_000,
     gcTime: 0,
   });
 }

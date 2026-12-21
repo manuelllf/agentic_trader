@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import comunes from "@vennett/textos/messages/es/common.json";
 import cuenta from "@vennett/textos/messages/es/account.json";
 import { BarraPestanas } from "./BarraPestanas";
+import { precargar } from "@/lib/liga/cache";
+import { getMercadoAmpliado, misEstrategias } from "@/lib/liga/api";
 
 const mensajes = { ...comunes, ...cuenta };
 
@@ -41,6 +43,32 @@ const pintar = () => renderToStaticMarkup(
 );
 
 describe("BarraPestanas", () => {
+  it("no precarga al montar y sí al acercar el ratón a una pestaña", () => {
+    sesion.estado = "dentro";
+    navegacion.ruta = "/liga";
+    navegacion.prefetch.mockClear();
+    vi.mocked(precargar).mockClear();
+    const contenedor = document.createElement("div");
+    document.body.append(contenedor);
+    const raiz = createRoot(contenedor);
+    try {
+      act(() => raiz.render(<NextIntlClientProvider locale="es" messages={mensajes}>
+        <BarraPestanas />
+      </NextIntlClientProvider>));
+      expect(vi.mocked(precargar)).not.toHaveBeenCalled();
+      const mias = contenedor.querySelector<HTMLAnchorElement>('a[href="/mias"]')!;
+      act(() => { mias.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
+      expect(vi.mocked(precargar)).toHaveBeenCalledWith("mis-estrategias", misEstrategias);
+      expect(navegacion.prefetch).toHaveBeenCalledWith("/mias");
+      vi.mocked(precargar).mockClear();
+      const crear = contenedor.querySelector<HTMLAnchorElement>('a[href="/crear"]')!;
+      act(() => { crear.dispatchEvent(new FocusEvent("focusin", { bubbles: true })); });
+      expect(vi.mocked(precargar)).toHaveBeenCalledWith("mercado-ampliado", getMercadoAmpliado);
+    } finally {
+      act(() => raiz.unmount());
+      contenedor.remove();
+    }
+  });
   it("sin sesi?n muestra Entrar y no muestra tres puntos", () => {
     const html = pintar();
     expect(html).toContain('href="/entrar"');

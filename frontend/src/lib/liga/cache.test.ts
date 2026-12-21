@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { fijar, haFallado, invalidar, limpiarPrivado, obtener } from "./cache";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clavePreviewHoy, estaVencida, fijar, haFallado, invalidar, limpiarPrivado, obtener } from "./cache";
 
 describe("caché de la liga", () => {
   beforeEach(() => invalidar("k"));
@@ -15,6 +15,14 @@ describe("caché de la liga", () => {
     fijar("premio-yo", { optas: true });
     limpiarPrivado();
     expect(await obtener("premio-yo", async () => ({ optas: false }))).toEqual({ optas: false });
+  });
+
+  it("cambiar de cuenta olvida ventana, borrador, estrategia y clasificación", async () => {
+    for (const clave of ["ventana", "borrador:nueva", "estrategia:e1", "clasificacion:alias"]) {
+      fijar(clave, "anterior");
+      limpiarPrivado();
+      expect(await obtener(clave, async () => "actual")).toBe("actual");
+    }
   });
 
   it("un fallo no se guarda como dato y se puede reintentar", async () => {
@@ -50,6 +58,39 @@ describe("caché de la liga", () => {
     resolver(3);
     await anterior;
     expect(await obtener("k", async () => 0)).toBe(7);
+  });
+
+  it("dentro de la ventana no repite la lectura y vencida sí", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-21T15:00:00Z"));
+    const lector = vi.fn(async () => "dato");
+    fijar("ventana", "dato");
+    expect(estaVencida("ventana")).toBe(false);
+    await obtener("ventana", lector);
+    expect(lector).not.toHaveBeenCalled();
+    vi.setSystemTime(new Date("2026-12-21T15:02:00Z"));
+    expect(estaVencida("ventana")).toBe(true);
+    await obtener("ventana", lector);
+    expect(lector).toHaveBeenCalledTimes(1);
+  });
+
+  it("invalidar fuerza la lectura aunque la ventana no haya vencido", async () => {
+    const lector = vi.fn(async () => "nuevo");
+    fijar("ventana", "viejo");
+    invalidar("ventana");
+    expect(await obtener("ventana", lector)).toBe("nuevo");
+    expect(lector).toHaveBeenCalledTimes(1);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("la clave de la previa lleva receta y día de Nueva York", () => {
+    const antes = clavePreviewHoy("e1", "r1", new Date("2026-01-15T04:30:00Z"));
+    const mismoDia = clavePreviewHoy("e1", "r1", new Date("2026-01-14T20:00:00Z"));
+    const alDiaSiguiente = clavePreviewHoy("e1", "r1", new Date("2026-01-15T05:30:00Z"));
+    expect(antes).toBe("preview-hoy:e1:r1:2026-01-14");
+    expect(mismoDia).toBe(antes);
+    expect(alDiaSiguiente).toBe("preview-hoy:e1:r1:2026-01-15");
   });
 
   it("null es un dato válido (sin perfil) y no cuenta como fallo", async () => {

@@ -5,13 +5,46 @@
 // revalida en segundo plano, en vez de mostrar un esqueleto otra vez. Sin dependencia nueva:
 // un `Map` compartido entre componentes + un hook mínimo con `useSyncExternalStore`.
 //
-// No es un caché HTTP: vive en memoria de la pestaña del navegador, se vacía al recargar y es
-// intencionadamente tonto (sin TTL, sin reintentos) — con datos que cambian por acción del propio
-// usuario (apuntarse, gastar créditos...) la invalidación explícita (`invalidar`/`mutar`) basta.
+// No es un caché HTTP: vive en memoria de la pestaña del navegador, se vacía al recargar.
+// Cada clave tiene una ventana de frescura (60 a 300 s según el dato); vencida se revalida y
+// la invalidación explícita tras una escritura manda siempre, aunque la ventana no haya vencido.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
-type Entrada<T> = { datos: T };
+type Entrada<T> = { datos: T; en: number };
+
+// Los datos que casi no cambian en el día aguantan 5 minutos; el resto, 1 minuto.
+function frescuraPorDefecto(clave: string): number {
+  if (clave.startsWith("catalogo") || clave.startsWith("avisos") || clave.startsWith("preview")
+    || clave.startsWith("mercado-ampliado")) return 300_000;
+  return 60_000;
+}
+
+/** Ventana de frescura de una clave: manda la explícita, luego el intervalo declarado y al final la de su naturaleza. */
+export function vigenciaMs(clave: string, explicita = 0, intervalo = 0): number {
+  if (explicita > 0) return explicita;
+  if (intervalo > 0) return intervalo;
+  return frescuraPorDefecto(clave);
+}
+
+/** ¿El dato de `clave` ya no es fresco (o no hay dato)? */
+export function estaVencida(clave: string, explicita = 0, intervalo = 0, ahora = Date.now()): boolean {
+  const entrada = cache.get(clave);
+  if (!entrada) return true;
+  return ahora - entrada.en >= vigenciaMs(clave, explicita, intervalo);
+}
+
+/** Día en curso en Nueva York, donde cierra el mercado y cambia la foto. */
+export function diaNuevaYork(ahora: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(ahora);
+}
+
+/** Clave compartida de «hoy elegiría»: la foto solo cambia al cierre, así que lleva el día. */
+export function clavePreviewHoy(idEstrategia: string, idReceta: string | number, ahora: Date = new Date()): string {
+  return `preview-hoy:${idEstrategia}:${idReceta}:${diaNuevaYork(ahora)}`;
+}
 
 const cache = new Map<string, Entrada<unknown>>();
 const enVuelo = new Map<string, Promise<unknown>>();
@@ -51,7 +84,7 @@ function pedir<T>(clave: string, fetcher: () => Promise<T>): Promise<T> {
   const p = Promise.resolve().then(fetcher)
     .then((datos) => {
       if ((versiones.get(clave) ?? 0) !== version) return datos;
-      cache.set(clave, { datos });
+      cache.set(clave, { datos, en: Date.now() });
       fallidas.delete(clave);
       enVuelo.delete(clave);
       notificar(clave);
@@ -73,7 +106,7 @@ function pedir<T>(clave: string, fetcher: () => Promise<T>): Promise<T> {
 export function fijar<T>(clave: string, datos: T): void {
   versiones.set(clave, (versiones.get(clave) ?? 0) + 1);
   enVuelo.delete(clave);
-  cache.set(clave, { datos });
+  cache.set(clave, { datos, en: Date.now() });
   fallidas.delete(clave);
   notificar(clave);
 }
@@ -107,10 +140,10 @@ export function refrescarPresentacion(): void {
 }
 
 export function limpiarPrivado(): void {
-  const claves = new Set([...cache.keys(), ...enVuelo.keys(), ...suscriptores.keys()]);
+  const claves = new Set([...cache.keys(), ...enVuelo.keys(), ...suscriptores.keys(), ...fallidas]);
   for (const clave of claves) {
-    if (["yo", "creditos", "avisos", "mis-estrategias", "mis-ligas", "seguimiento", "premio-yo"].includes(clave)
-      || /^(ficha:|liga:|lecturas:|seguimiento:)/.test(clave)) {
+    if (["yo", "creditos", "avisos", "avisos-estado", "oauth-grants", "mcp-permisos", "mis-estrategias", "mis-ligas", "seguimiento", "premio-yo", "ventana"].includes(clave)
+      || /^(ficha:|liga:|lecturas:|seguimiento:|preview-hoy:|borrador:|estrategia:|clasificacion:)/.test(clave)) {
       versiones.set(clave, (versiones.get(clave) ?? 0) + 1);
       enVuelo.delete(clave);
       cache.delete(clave);
@@ -124,27 +157,28 @@ export function limpiarPrivado(): void {
 /** Empieza a pedir `clave` si todavía no está en caché ni en vuelo, sin esperar el resultado ni
  *  suscribir nada: para precargar datos de la pestaña siguiente en cuanto pinta la actual. */
 export function precargar<T>(clave: string | null, fetcher: () => Promise<T>): void {
-  if (!clave || cache.has(clave) || enVuelo.has(clave)) return;
+  if (!clave || enVuelo.has(clave)) return;
+  if (cache.has(clave) && !estaVencida(clave)) return;
   pedir(clave, fetcher).catch(() => {});
 }
 
 /** Como `pedir`, pero para una lectura suelta fuera de un componente (p. ej. dentro de un
- *  `useEffect` que ya hace más cosas después): si `clave` ya está en caché, se devuelve al
- *  instante sin ir a la red; si no, se pide una vez y se guarda para quien venga después. */
-export async function obtener<T>(clave: string, fetcher: () => Promise<T>): Promise<T> {
+ *  `useEffect` que ya hace más cosas después): si el dato es fresco, se devuelve al instante
+ *  sin ir a la red; si venció o no hay, se pide una vez y se guarda para quien venga después. */
+export async function obtener<T>(clave: string, fetcher: () => Promise<T>, frescuraMs = 0): Promise<T> {
   const existente = cache.get(clave) as Entrada<T> | undefined;
-  if (existente) return existente.datos;
+  if (existente && !estaVencida(clave, frescuraMs)) return existente.datos;
   return pedir(clave, fetcher);
 }
 
-/** Lee `clave` con caché de módulo: si ya hay dato, se devuelve al instante (sin `cargando`) y de
- *  todos modos se revalida en segundo plano; si no hay nada, `datos` es `undefined` hasta que
- *  llegue la primera respuesta. `clave === null` desactiva la lectura (p. ej. mientras no se sabe
- *  si hay sesión todavía) sin tocar lo que ya hubiera en caché. */
+/** Lee `clave` con caché de módulo: si el dato es fresco, se devuelve al instante (sin `cargando`)
+ *  y no se pide nada; vencido, se revalida en segundo plano. Sin dato, `datos` es `undefined`
+ *  hasta la primera respuesta. `clave === null` desactiva la lectura sin tocar la caché. */
 export function useCache<T>(
   clave: string | null,
   fetcher: () => Promise<T>,
   intervalo = 0,
+  frescuraMs = 0,
 ): { datos: T | undefined; cargando: boolean; fallo: boolean; refrescar: () => void } {
   const fetcherRef = useRef(fetcher);
   useLayoutEffect(() => { fetcherRef.current = fetcher; });
@@ -163,14 +197,18 @@ export function useCache<T>(
 
   useEffect(() => {
     if (!clave) return;
+    // `revalidar` es la fuerza bruta de `invalidar`; montar y enfocar solo piden si venció.
     const revalidar = () => pedir(clave, fetcherRef.current).catch(() => {});
+    const siVencida = () => {
+      if (estaVencida(clave, frescuraMs, intervalo)) void revalidar();
+    };
     const visible = () => {
-      if (document.visibilityState === "visible" && navigator.onLine) void revalidar();
+      if (document.visibilityState === "visible" && navigator.onLine) siVencida();
     };
     let lista = revalidadores.get(clave);
     if (!lista) { lista = new Set(); revalidadores.set(clave, lista); }
     lista.add(revalidar);
-    void revalidar();
+    siVencida();
     window.addEventListener("focus", visible);
     window.addEventListener("online", visible);
     window.addEventListener("pageshow", visible);
@@ -185,7 +223,7 @@ export function useCache<T>(
       document.removeEventListener("visibilitychange", visible);
       if (timer !== null) window.clearInterval(timer);
     };
-  }, [clave, intervalo]);
+  }, [clave, intervalo, frescuraMs]);
 
   const refrescar = useCallback(() => {
     if (clave) pedir(clave, fetcherRef.current).catch(() => {});

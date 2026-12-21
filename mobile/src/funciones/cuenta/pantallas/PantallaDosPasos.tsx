@@ -36,7 +36,8 @@ export function PantallaDosPasos() {
 
   const estado = useQuery({
     queryKey: ["cuenta", "dos-pasos"],
-    staleTime: 0,
+    // Con ventana: volver a la app no debe inscribir otro factor; guardar invalida la clave.
+    staleTime: 60_000,
     gcTime: 0,
     queryFn: async (): Promise<Estado> => {
       const niveles = await sesiones.niveles();

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { llamar } from "./api";
 import * as avisos from "./avisos";
+import { invalidar } from "./cache";
 
 vi.mock("./api", () => ({ llamar: vi.fn() }));
 const base: Parameters<typeof avisos.pantallaAvisosAlta>[0] = {
@@ -12,6 +14,23 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
+});
+
+describe("estado compartido de avisos", () => {
+  beforeEach(() => invalidar("avisos-estado"));
+
+  it("tras cambiar el resumen, la siguiente lectura no devuelve el valor viejo", async () => {
+    const estado = (resumen: boolean) => ({ dispositivos: [], maximo: 3, resumen_correo: resumen });
+    const llamarMock = vi.mocked(llamar);
+    llamarMock.mockResolvedValueOnce(estado(true));
+    llamarMock.mockResolvedValueOnce({ resumen_correo: false });
+    llamarMock.mockResolvedValueOnce(estado(false));
+
+    expect(await avisos.estadoAvisos()).toEqual(estado(true));
+    expect(await avisos.cambiarResumenCorreo(false)).toEqual({ resumen_correo: false });
+    expect(await avisos.estadoAvisos()).toEqual(estado(false));
+    expect(llamarMock).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("pantallaAvisosAlta", () => {
