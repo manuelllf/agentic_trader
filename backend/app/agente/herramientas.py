@@ -33,6 +33,7 @@ from app.agente import (
 )
 from app.agente.config import ajustes
 from app.agente.models import Estado, Evento, Ficha, Noticia, Seguimiento
+from app.per import PER_MINIMO_CONOCIDO, per_conocido, per_desconocido
 
 MAX_SALIDA = 4000
 # screen devuelve toda la watchlist en una respuesta; price y fundamentals, hasta MAX_LOTE empresas.
@@ -240,6 +241,10 @@ def _guardados(s: Session, tickers: list[str], hoy: date) -> dict[str, tuple[dat
 def _enriquecer_fundamentales(d: dict) -> dict:
     """Añade métricas derivadas en código (`calculos.py`) cuando hay datos."""
     out = dict(d)
+    # Un PER positivo menor de 1 es absurdo de la fuente: mejor sin dato que un 0,000006.
+    for clave in ("trailingPE", "forwardPE"):
+        if per_desconocido(out.get(clave)):
+            out[clave] = None
     cash, fcf = out.get("totalCash"), out.get("freeCashflow")
     if isinstance(cash, (int, float)) and isinstance(fcf, (int, float)) and fcf < 0:
         out["cash_runway_months"] = _r(calculos.meses_de_caja(float(cash), float(-fcf) / 4.0), 1)
@@ -584,9 +589,10 @@ def _fila_screen(x: dict, f: dict) -> str:
     fcf_rend = fcf / cap if isinstance(cap, int | float) and cap > 0 and isinstance(
         fcf, int | float) else None
     resultados = str(f.get("next_earnings_date") or "n/a")[:10]
+    forward_pe = None if per_desconocido(f.get("forwardPE")) else f.get("forwardPE")
     return " ".join([
         x["ticker"], str(x["last_close"]), num(x["change_1m"], 100, True), rsi,
-        num(x["drawdown_from_1y_high"], 100, True), num(f.get("forwardPE")),
+        num(x["drawdown_from_1y_high"], 100, True), num(forward_pe),
         num(f.get("operatingMargins"), 100), num(f.get("revenueGrowth"), 100, True),
         num(f.get("debtToEquity")), resultados, num(f.get("dividendYield_pct")),
         num(fcf_rend, 100)])
@@ -661,8 +667,8 @@ def _screen_universe(s: Session, a: dict, ctx: Contexto) -> dict:
     medianas = {sec: float(med) for sec, med in s.execute(text(
         "select sector, percentile_cont(0.5) within group "
         "(order by per_trailing::double precision) "
-        "from agente.universo where per_trailing > 0 and sector is not null "
-        "group by sector")).all()}
+        "from agente.universo where per_trailing >= :per_min and sector is not null "
+        "group by sector"), {"per_min": PER_MINIMO_CONOCIDO}).all()}
     filas = s.execute(text(
         "select u.ticker, u.sector, u.capitalizacion_usd, u.per_trailing, u.metricas "
         "from agente.universo u "
@@ -701,7 +707,8 @@ def _screen_universe(s: Session, a: dict, ctx: Contexto) -> dict:
                 m = {}
         if not isinstance(m, dict):
             m = {}
-        pe = None if f.per_trailing is None else float(f.per_trailing)
+        conocido = per_conocido(f.per_trailing)
+        pe = None if conocido is None else float(conocido)
         cap = None if f.capitalizacion_usd is None else float(f.capitalizacion_usd)
         reg = {
             "ticker": f.ticker, "sector": f.sector, "cap": cap, "pe": pe,
@@ -747,7 +754,7 @@ def _screen_universe(s: Session, a: dict, ctx: Contexto) -> dict:
     partes = [
         "Deterministic screen of the whole copied universe from the latest fundamentals photo. "
         "cap_bn is market cap in USD billions; pe is trailing P/E; pe_vs_sector_pct compares pe "
-        "with the median positive P/E of its sector; operating_margin_pct, revenue_growth_pct "
+        "with the median known P/E (at least 1) of its sector; operating_margin_pct, revenue_growth_pct "
         "and roe_pct are in percent (positive has +); debt_to_equity is in percent, as Yahoo "
         "gives it; n/a means missing."
     ]
@@ -818,7 +825,7 @@ CATALOGO: dict[str, Herramienta] = {h.nombre: h for h in (
         "industry": "string, optional, partial match, e.g. Semiconductors",
         "min_market_cap_bn": "number, optional, minimum market cap in USD billions",
         "max_pe_ratio_sector": "number, optional, trailing P/E at most this multiple of its "
-                               "sector median (positive P/E only), e.g. 0.8",
+                               "sector median (known P/E only, at least 1), e.g. 0.8",
         "min_operating_margin_pct": "number, optional, minimum operating margin in percent",
         "min_revenue_growth_pct": "number, optional, minimum revenue growth in percent",
         "max_debt_to_equity": "number, optional, maximum debt to equity in percent as Yahoo "

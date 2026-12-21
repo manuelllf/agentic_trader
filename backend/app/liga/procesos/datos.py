@@ -20,6 +20,7 @@ from app.liga.motor.catalogo import EmpresaFoto
 from app.liga.motor.seleccion import NotasJev, Respuesta
 from app.liga.motor.seleccion import Receta as RecetaMotor
 from app.liga.nombres_empresas import nombre_completo, nombres_referencia
+from app.per import per_conocido
 
 # Métricas de la foto que usa el catálogo (claves de yfinance en `fundamentals_snapshot.metricas`).
 _METRICAS = {
@@ -71,7 +72,7 @@ def cargar_empresas(db: Session, foto_id: int,
                         nombre=nombre_completo(f.ticker, _texto(f.name), refs),
                         sector=_texto(f.sector),
                         industria=_texto(f.industry), market_cap_usd=f.market_cap_usd,
-                        precio=f.price, max_52s=f.high_52w, per=f.pe_trailing,
+                        precio=f.price, max_52s=f.high_52w, per=per_conocido(f.pe_trailing),
                         caida_maximo_pct=_caida(f.price, f.high_52w),
                         **_metricas_catalogo(f.metricas, f.price),
                         **_derivadas(f.metricas, f.price, f.market_cap_usd))

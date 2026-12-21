@@ -16,6 +16,7 @@ from app.liga.motor.formato import a_decimal
 from app.liga.motor.mensajes import presentar
 from app.liga.motor.seleccion import seleccionar
 from app.liga.procesos.comun import fabrica_sistema
+from app.per import per_desconocido
 
 BANDAS = ("micro", "pequenas", "medianas", "grandes", "gigantes")
 _CAMPOS = {
@@ -44,6 +45,8 @@ def valor_regla(empresa, clave):
     if clave in _CAMPOS:
         campo, escala = _CAMPOS[clave]
         valor = numero(getattr(empresa, campo))
+        if campo == "per" and per_desconocido(valor):
+            return None
         return valor * escala if valor is not None else None
     if clave in ("deuda", "caja_neta"):
         deuda, caja = numero(empresa.deuda_total), numero(empresa.caja_total)
@@ -102,7 +105,9 @@ def metricas(empresas):
     for clave, campo in (("per", "per"), ("margen_operativo", "margen_operativo"),
                          ("crecimiento", "crecimiento_ventas"), ("beta", "beta")):
         escala = 100 if campo in ("margen_operativo", "crecimiento_ventas") else 1
-        valores = [v * escala for e in empresas if (v := numero(getattr(e, campo))) is not None]
+        valores = [v * escala for e in empresas
+                   if (v := numero(getattr(e, campo))) is not None
+                   and not (campo == "per" and per_desconocido(v))]
         salida[clave] = median(valores) if valores else None
     salida["dividendo_medio"] = (sum(max(0, numero(e.dividend_yield_pct) or 0)
                                       for e in empresas) / len(empresas) if empresas else None)

@@ -179,7 +179,7 @@ export default function Explorar() {
                       r.price != null ? `$${dec(r.price, 2)}` : null,
                       filtros.fecha_desde || filtros.fecha_hasta ? new Date(r.captured_at).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" }) : null]
                       .filter(Boolean).join(" · ")}
-                    valor={r.pe_trailing != null ? dec(r.pe_trailing) : "-"} />
+                    valor={r.pe_trailing != null && !(r.pe_trailing > 0 && r.pe_trailing < 1) ? dec(r.pe_trailing) : "-"} />
                 ))}
               </Grupo>
             )

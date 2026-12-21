@@ -24,11 +24,12 @@ from app.liga.nombres_empresas import nombre_completo, nombres_referencia
 from app.liga.procesos import datos as procesos_datos
 from app.liga.procesos.componentes import tickers_componentes_sp500
 from app.liga.procesos.comun import TZ_BOLSA, ErrorProceso
+from app.per import PER_MINIMO_CONOCIDO
 
 FILAS_PUBLICAS = 25          # filas que sirve la API pública (el snapshot guarda hasta 50)
 TOPE_FILAS = 50
 TOPE_MOVIMIENTOS = 50
-PER_MINIMO = 1.0             # por debajo de 1 la fuente deja valores absurdos (2e-10): no es dato
+PER_MINIMO = float(PER_MINIMO_CONOCIDO)  # bajo 1 la fuente deja absurdos: no es dato
 PER_MAXIMO = 200.0           # fuera de [1, 200] el PER no entra en medianas ni percentiles
 PER_BAJO_TOPE = 70.0
 ROE_MIN = Decimal("0.15")

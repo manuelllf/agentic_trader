@@ -26,9 +26,14 @@ export function FrenteMercado({ perfil, sectores }: Props) {
   if (!perfil) return null;
 
   const formato = (valor: string | number | null | undefined, clave: string) => {
+    // Un PER desconocido se dice tal cual, no en blanco ni como 0,0x.
+    if (clave === "per" && (valor === null || valor === undefined || valor === "")) {
+      return idioma === "en" ? "n/a" : "n/d";
+    }
     if (valor === null || valor === undefined || valor === "") return "";
     const n = Number(valor);
     if (Number.isNaN(n)) return "";
+    if (clave === "per" && n > 0 && n < 1) return idioma === "en" ? "n/a" : "n/d";
     if (clave === "per" || clave === "beta") return cifra(Number(n.toFixed(1)), idioma);
     return porcentajeSimple(n, idioma);
   };

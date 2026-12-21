@@ -24,6 +24,7 @@ from app.liga.motor.catalogo import EmpresaFoto
 from app.liga.motor.seleccion import Respuesta
 from app.liga.procesos import datos as procesos_datos
 from app.liga.procesos.comun import Fabrica, fabrica_sistema
+from app.per import per_conocido
 
 logger = logging.getLogger("app.liga.ia")
 
@@ -59,7 +60,8 @@ def estado_empresa(empresa: EmpresaFoto) -> str:
              f"{empresa.industria or 's/d'}"]
     campos = (
         ("Precio", empresa.precio, ""), ("Máximo 52 semanas", empresa.max_52s, ""),
-        ("PER (TTM)", empresa.per, ""), ("Capitalización (USD)", empresa.market_cap_usd, ""),
+        ("PER (TTM)", per_conocido(empresa.per), ""),
+        ("Capitalización (USD)", empresa.market_cap_usd, ""),
         ("Rentabilidad por dividendo", empresa.dividend_yield_pct, "%"),
         ("Crecimiento de ventas", empresa.crecimiento_ventas, " (tanto por uno)"),
         ("Margen operativo", empresa.margen_operativo, " (tanto por uno)"),

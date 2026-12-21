@@ -30,6 +30,7 @@ from app.liga.motor.mensajes import (
     UsdAbierto,
     Veces,
 )
+from app.per import per_desconocido
 
 CATALOGO_VERSION = 1
 
@@ -280,6 +281,9 @@ def _caja_neta(e: EmpresaFoto, p: Mapping[str, Any]) -> Texto | None:
 def _barata(e: EmpresaFoto, p: Mapping[str, Any]) -> Texto | None:
     per = a_decimal(e.per)
     maximo = a_decimal(p["per"])
+    # El absurdo positivo menor de 1 no es una empresa barata: es un PER que no sabemos.
+    if per_desconocido(per):
+        return Texto("motor_per_desconocido")
     if per is None or per == 0:
         return Texto("motor_sin_dato_per")
     if per < 0:

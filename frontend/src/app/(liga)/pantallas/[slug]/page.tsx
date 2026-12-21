@@ -9,7 +9,7 @@ import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { PANTALLAS, claveTexto, pantallaPorSlug, pantallaPorSlugEs, type PantallaCatalogo } from "../catalogo";
 import { leerDetallePantalla } from "../datos";
 import {
-  etiquetaSector, formatearDelta, formatearFecha, formatearMesAnio, formatearMetrica, formatearNumero,
+  etiquetaSector, formatearDelta, formatearFecha, formatearMesAnio, formatearMetrica, formatearNumero, perVisible,
   type Traductor,
 } from "../_ui/formato";
 import { IconoPantalla } from "../_ui/Icono";
@@ -217,9 +217,9 @@ export default async function DetallePantalla({ params }: Props) {
                             })}
                           </span>
                           <b className="cifra">
-                            {fila.per !== null
-                              ? t("pantalla_metrica_per", { valor: fmt(fila.per, 1) })
-                              : t("pantalla_sin_dato")}
+                            {perVisible(fila.per) !== null
+                              ? t("pantalla_metrica_per", { valor: fmt(perVisible(fila.per) as number, 1) })
+                              : t("pantalla_per_sin_dato")}
                           </b>
                         </li>
                       ))}
@@ -237,9 +237,9 @@ export default async function DetallePantalla({ params }: Props) {
                             })}
                           </span>
                           <b className="cifra">
-                            {fila.per !== null
-                              ? t("pantalla_metrica_per", { valor: fmt(fila.per, 1) })
-                              : t("pantalla_sin_dato")}
+                            {perVisible(fila.per) !== null
+                              ? t("pantalla_metrica_per", { valor: fmt(perVisible(fila.per) as number, 1) })
+                              : t("pantalla_per_sin_dato")}
                           </b>
                         </li>
                       ))}

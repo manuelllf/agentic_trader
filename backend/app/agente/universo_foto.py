@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.agente.config import ajustes
 from app.agente.models import Universo
+from app.per import per_conocido
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,7 @@ def leer_foto(s_vennett: Session) -> tuple[int, date, list[dict]] | None:
         "sector": f.sector,
         "industria": f.industry,
         "capitalizacion_usd": f.market_cap_usd,
-        "per_trailing": f.pe_trailing,
+        "per_trailing": per_conocido(f.pe_trailing),
         "metricas": _metricas(f.metricas),
     } for f in filas]
 

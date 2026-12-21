@@ -65,6 +65,12 @@ function numero(valor: unknown): number | null {
   return null;
 }
 
+// Un PER positivo menor de 1 es un valor absurdo de la fuente: no sabemos el PER.
+export function perVisible(valor: unknown): number | null {
+  const n = numero(valor);
+  return n !== null && n > 0 && n < 1 ? null : n;
+}
+
 function millonesLocal(valor: unknown, idioma: Locale): string | null {
   const n = numero(valor);
   return n === null ? null : formatearNumero(n / 1_000_000, idioma, 0);
@@ -78,13 +84,14 @@ export function formatearMetrica(
 ): string {
   const m = fila.metricas;
   if (["semi", "software", "salud", "industriales", "energia", "financieras", "per_bajo"].includes(pantallaId)) {
-    const per = fila.per ?? numero(m.per);
-    return per === null ? t("pantalla_sin_dato") : t("pantalla_metrica_per", { valor: formatearNumero(per, idioma, 1) });
+    const per = perVisible(fila.per) ?? perVisible(m.per);
+    return per === null ? t("pantalla_per_sin_dato") : t("pantalla_metrica_per", { valor: formatearNumero(per, idioma, 1) });
   }
   if (pantallaId === "margen") {
-    const per = fila.per ?? numero(m.per);
+    const per = perVisible(fila.per) ?? perVisible(m.per);
     const margen = numero(m.margen_neto_pct);
-    if (per === null || margen === null) return t("pantalla_sin_dato");
+    if (per === null) return t("pantalla_per_sin_dato");
+    if (margen === null) return t("pantalla_sin_dato");
     return t("pantalla_metrica_per_margen", {
       per: formatearNumero(per, idioma, 1),
       margen: formatearNumero(margen, idioma, 1),

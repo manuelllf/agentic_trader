@@ -37,6 +37,7 @@
   "pantalla_nueva": "New this month",
   "pantalla_se_mantiene": "Still in",
   "pantalla_sin_dato": "No data",
+  "pantalla_per_sin_dato": "n/a",
   "pantalla_nota_tabla": "The Vennett score is the weighted mean of the four Jev scores from 0 to 9 mapped to a 1 to 100 scale. Sector and company pages show the four scores separately.",
   "pantalla_entraron": "Entered this month",
   "pantalla_salieron": "Left this month",
