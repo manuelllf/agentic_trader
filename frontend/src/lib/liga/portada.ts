@@ -13,6 +13,16 @@ export type EstiloDemo = {
 };
 export type CasaSemana = { casa: "alpha" | "lambda" | "omega"; rentabilidad: number | null; dif_sp: number | null };
 export type SemanaDemo = { dia_inicio: string; dia_fin: string; sp: number | null; casa: CasaSemana[] };
+export type PuntoAcumulado = { dia_fin: string; rentabilidad: number; sp: number };
+export type CasaAcumulada = {
+  casa: "alpha" | "lambda" | "omega";
+  acumulado: number | null;
+  sp_acumulado: number | null;
+  dif_sp_acumulada: number | null;
+  desde: string | null;
+  n_jornadas: number;
+  serie: PuntoAcumulado[];
+};
 export type PortadaDemo = {
   foto_id: number;
   notas_del: string | null;
@@ -20,6 +30,7 @@ export type PortadaDemo = {
   anillos: { rango: number; musd: number }[];
   estilos: Record<string, EstiloDemo>;
   semana: SemanaDemo | null;
+  casa_acumulada: CasaAcumulada[];
 };
 export type EmpresaRango = { rango: number; ticker: string; nombre: string | null; musd: number | null; sector: string | null };
 
@@ -43,7 +54,18 @@ export function normalizarPortada(crudo: PortadaDemo): PortadaDemo {
   const estilos = crudo.estilos
     ? Object.fromEntries(Object.entries(crudo.estilos).map(([k, e]) => [k, normalizarEstilo(e)]))
     : crudo.estilos;
-  return { ...crudo, estilos, semana };
+  const casa_acumulada = (crudo.casa_acumulada ?? []).map((c) => ({
+    ...c,
+    acumulado: cifra(c.acumulado),
+    sp_acumulado: cifra(c.sp_acumulado),
+    dif_sp_acumulada: cifra(c.dif_sp_acumulada),
+    serie: (c.serie ?? []).map((p) => ({
+      ...p,
+      rentabilidad: cifra(p.rentabilidad) ?? 0,
+      sp: cifra(p.sp) ?? 0,
+    })),
+  }));
+  return { ...crudo, estilos, semana, casa_acumulada };
 }
 
 /** En el servidor: si la API falla, la portada sale sin demo en vez de romperse. */

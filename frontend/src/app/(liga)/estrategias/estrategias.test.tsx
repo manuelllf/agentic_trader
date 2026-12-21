@@ -29,6 +29,9 @@ vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_
 vi.mock("@/lib/sitio", () => ({
   metadataCompartir: (p: { titulo: string; descripcion: string; ruta: string }) => ({ title: p.titulo, description: p.descripcion, ruta: p.ruta }),
   URL_PUBLICA: "https://vennett.app",
+  AUTOR_PUBLICO: "Manuel Llao",
+  LINKEDIN_AUTOR: "https://www.linkedin.com/in/manuel-llao-freire-a10b69278",
+  LINK_X_AUTOR: "https://x.com/maanufr_",
 }));
 vi.mock("@/components/Enlace", () => ({ default: (p: { href: string; className?: string; children: unknown }) => <a href={p.href} className={p.className}>{p.children as never}</a> }));
 vi.mock("next-intl/server", () => ({
@@ -114,6 +117,22 @@ describe("páginas de estrategia", () => {
     expect(html).toMatch(/<h1>Lambda: /);
     expect(html).not.toMatch(/estr_|learn_/);
   });
+
+  it("la casa enseña autor visible con sus perfiles y Alpha sin las cifras inventadas de ejemplo", async () => {
+    idioma.valor = "es";
+    const html = renderToStaticMarkup(await PaginaEstrategia({ params: Promise.resolve({ estrategia: "alpha-agente-ia" }) }));
+    expect(html).toContain('class="autor-bloque"');
+    expect(html).toContain("Manuel Llao");
+    expect(html).toContain(estrategiasEs.estr_autor_creador);
+    for (const url of [
+      "https://www.linkedin.com/in/manuel-llao-freire-a10b69278",
+      "https://x.com/maanufr_",
+    ]) expect(html).toContain(`href="${url}"`);
+    expect(html).not.toContain("github.com");
+    expect(html).toContain('href="/quienes-somos"');
+    expect(html).not.toContain("cuadro-resultado");
+    expect(estrategiasEs).not.toHaveProperty("estr_ej_titulo");
+  });
 });
 
 describe("hub de estrategias", () => {
@@ -152,21 +171,49 @@ describe("estilos", () => {
     expect((meta as { ruta?: string }).ruta).toBe(`/estrategias/${slugDeEstilo(clave)}`);
   });
 
-  it.each(ESTILOS.map(e => [e.clave] as const))("%s se pinta con su título, sus reglas, sus pesos y el cuadro de ejemplo y el botón de Crear", async (clave) => {
+  it.each(ESTILOS.map(e => [e.clave] as const))("%s se pinta con título, tesis, autoría, reglas, pesos y botón de Crear sin cifras inventadas", async (clave) => {
     portada.valor = null;
     const html = await pintarEstilo(clave);
     expect(html).toContain(`<h1>${catalogos.es[`builder_style_${clave}_titulo`]}</h1>`);
     expect(html).toContain('href="/#tu-idea"');
-    expect(html).toContain('class="cuadro-resultado"');
+    expect(html).toContain(catalogos.es[`estr_estilo_${clave}_tesis_titulo`]);
+    expect(html).toContain(catalogos.es[`estr_estilo_${clave}_tesis_texto`]);
+    expect(html).toContain('class="autor-bloque"');
+    expect(html).not.toContain('class="cuadro-resultado"');
+    expect(html).not.toContain("Empresa de ejemplo");
+    expect(html).not.toContain("5.692");
+    expect(html).not.toContain("dateModified");
     expect(html).toContain('href="/estrategias/estrategia-');
     expect(html).not.toMatch(/estr_|builder_|app_crear_|portada_criba/);
+  });
+
+  it("la página de un estilo muestra el bloque de autor y sus perfiles", async () => {
+    portada.valor = null;
+    const html = await pintarEstilo("calidad");
+    expect(html).toContain('class="autor-bloque"');
+    expect(html).toContain("Manuel Llao");
+    expect(html).toContain(estrategiasEs.estr_autor_creador);
+    for (const url of [
+      "https://www.linkedin.com/in/manuel-llao-freire-a10b69278",
+      "https://x.com/maanufr_",
+    ]) expect(html).toContain(`href="${url}"`);
+    expect(html).not.toContain("github.com");
+    expect(html).toContain('href="/quienes-somos"');
   });
 
   it("en inglés la página de un estilo sale sin claves sin traducir", async () => {
     portada.valor = null;
     const html = await pintarEstilo("pequenas", "en");
     expect(html).toContain("<h1>Small with margins</h1>");
-    expect(html).toContain("From 5,692 companies to 5");
+    expect(html).toContain(estrategiasEn.estr_criba_sin_datos_titulo);
+    expect(html).not.toMatch(/estr_|builder_|app_crear_|portada_criba/);
+  });
+
+  it("en inglés con datos reales muestra la frescura y la justificación traducidas", async () => {
+    portada.valor = demoReal("calidad");
+    const html = await pintarEstilo("calidad", "en");
+    expect(html).toContain("Scan from November 30");
+    expect(html).toContain("Score 90.0 in the scan from November 30: meets the rules of Quality at a reasonable price.");
     expect(html).not.toMatch(/estr_|builder_|app_crear_|portada_criba/);
   });
 
@@ -181,7 +228,7 @@ describe("estilos", () => {
     expect(html).toContain(estrategiasEs.estr_estilo_ver_reglas);
   });
 
-  it("la criba usa los datos reales de la foto y no lleva etiqueta de ejemplo", async () => {
+  it("la criba usa los datos reales de la foto, con justificación, frescura y fecha en el JSON-LD", async () => {
     portada.valor = demoReal("calidad");
     const html = await pintarEstilo("calidad");
     expect(html).toContain("De 5.692 empresas a 5");
@@ -189,16 +236,22 @@ describe("estilos", () => {
     expect(html).toContain("Alfa SA");
     expect(html).not.toContain("Zeta SA");
     expect(html).toContain("Foto del 30 de noviembre");
-    expect(html).not.toContain('</span></div><p class="criba-bajada"');
+    expect(html).toContain("Escaneo del 30 de noviembre");
+    expect(html).toContain("Nota 90,0 en el escaneo del 30 de noviembre: supera las reglas de Calidad a precio razonable.");
+    expect(html.match(/supera las reglas de/g)).toHaveLength(5);
+    expect(html).toContain('"dateModified":"2026-11-30"');
+    expect(html).not.toContain('class="etiqueta-ej"');
     expect(html).not.toContain("Empresa de ejemplo");
   });
 
-  it("sin datos de la API la criba sale con ejemplo y su etiqueta visible", async () => {
+  it("sin datos de la API la criba muestra un aviso sin cifras inventadas", async () => {
     portada.valor = null;
     const html = await pintarEstilo("calidad");
-    expect(html).toContain("Empresa de ejemplo 1");
-    expect(html).toContain(`<span class="etiqueta-ej">${estrategiasEs.estr_ej_etiqueta}</span></div><p class="criba-bajada"`);
-    expect(html).toContain("Ejemplo ilustrativo: los recuentos");
+    expect(html).toContain(estrategiasEs.estr_criba_sin_datos_titulo);
+    expect(html).toContain(estrategiasEs.estr_criba_sin_datos_texto);
+    expect(html).not.toContain("5.692");
+    expect(html).not.toContain("Empresa de ejemplo");
+    expect(html).not.toContain('class="etiqueta-ej"');
   });
 
   it("Omega ya no muestra «Un hueco, paso a paso» ni «Cómo se mide», que no están en la maqueta", async () => {

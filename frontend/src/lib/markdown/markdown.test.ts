@@ -129,6 +129,19 @@ describe("markdownCalculadora", () => {
     },
   );
 
+  it("interés, ahorro y FIRE no muestran la bajada ni las definiciones genéricas que la página ya no pinta", async () => {
+    const t = await traductorMarkdown("es");
+    const interes = markdownCalculadora({ slug: "interes-compuesto", idioma: "es", t }) as string;
+    const objetivo = markdownCalculadora({ slug: "ahorro-mensual-objetivo", idioma: "es", t }) as string;
+    const fire = markdownCalculadora({ slug: "fire", idioma: "es", t }) as string;
+    const comisiones = markdownCalculadora({ slug: "comisiones-fondos", idioma: "es", t }) as string;
+    expect(interes).not.toContain("Cuánto crece un ahorro cuando cada mes");
+    expect(objetivo).not.toContain("La aportación mensual que necesitas");
+    expect(objetivo).not.toContain("Las aportaciones son iguales y se hacen al final de cada mes");
+    expect(fire).not.toContain("Cuánto capital necesitas para que la cartera pague");
+    expect(comisiones).toContain("Compara dos comisiones anuales con la misma rentabilidad");
+  });
+
   it("omite activos en las relacionadas de otra calculadora cuando conActivos es false", async () => {
     const t = await traductorMarkdown("es");
     const con = markdownCalculadora({ slug: "fire", idioma: "es", t, conActivos: true });

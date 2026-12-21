@@ -3,8 +3,10 @@ import Link from "@/components/Enlace";
 import type { Locale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { JsonLd, migasJsonLd } from "@/lib/jsonLd";
+import { ORDEN_ESTILOS, type PortadaDemo } from "@/lib/liga/portada";
 import { URL_PUBLICA } from "@/lib/sitio";
 import type { Calculadora } from "../catalogo";
+import { BloqueVennett, type DatosVennett } from "./BloqueVennett";
 import type { TraductorCalc } from "./formato";
 import { IconoCheck, IconoPapel } from "./IconosCalc";
 import { Relacionadas } from "./Relacionadas";
@@ -14,12 +16,30 @@ export interface MarcoCalculadoraProps {
   calculadora: Calculadora;
   idioma: Locale;
   t: TraductorCalc;
-  bajada: string;
+  bajada?: string;
   ejemploResuelto: string;
   nota: string;
   children: ReactNode;
   comoSeCalcula?: ReactNode;
   claveConfianza?: string;
+  demo?: PortadaDemo | null;
+}
+
+function datosVennett(demo: PortadaDemo | null | undefined): DatosVennett | null {
+  if (!demo || !demo.notas_del) return null;
+  const estilos: DatosVennett["estilos"] = {};
+  for (const clave of ORDEN_ESTILOS) {
+    const estilo = demo.estilos[clave];
+    if (!estilo) return null;
+    estilos[clave] = {
+      pasan: Number(estilo.pasan),
+      elegidas: (estilo.elegidas ?? estilo.cinco ?? []).slice(0, 3).map((c) => ({
+        nombre: c.nombre,
+        nota: Number(c.nota),
+      })),
+    };
+  }
+  return { total: Number(demo.total), fecha: demo.notas_del, estilos };
 }
 
 export function jsonLdCalculadora(calculadora: Calculadora, idioma: Locale, t: TraductorCalc) {
@@ -55,8 +75,10 @@ export function MarcoCalculadora({
   children,
   comoSeCalcula,
   claveConfianza,
+  demo,
 }: MarcoCalculadoraProps) {
   const datos = jsonLdCalculadora(calculadora, idioma, t);
+  const vennett = datosVennett(demo);
   const confianza =
     claveConfianza ?? (calculadora.clave === "activos" ? "activos_confianza_cierres" : "calc_confianza_navegador");
   return (
@@ -70,9 +92,12 @@ export function MarcoCalculadora({
         </nav>
 
         <h1>{t(calculadora.claveH1)}</h1>
-        <p className="calc-bajada">
-          {bajada} {ejemploResuelto}
-        </p>
+        {(bajada || ejemploResuelto) && (
+          <p className="calc-bajada">
+            {bajada ? `${bajada} ` : ""}
+            {ejemploResuelto}
+          </p>
+        )}
 
         <div className="calc-pastillas">
           <span className="calc-confianza">
@@ -88,6 +113,8 @@ export function MarcoCalculadora({
         <p className="calc-aviso-datos">{t("calc_aviso_arranque")}</p>
 
         {children}
+
+        {vennett && <BloqueVennett datos={vennett} />}
 
         {comoSeCalcula}
 

@@ -3,7 +3,6 @@
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { decimal, diaMes, miles, type Idioma } from "../_portada/formato";
-import { CRIBA_NOTAS_EJEMPLO, CRIBA_PASAN_EJEMPLO, CRIBA_TOTAL_EJEMPLO } from "./ejemplos";
 import { CLAVES_PESO, type Estilo, valorRegla } from "./estilos";
 
 const OPCIONES_N = [3, 5, 7, 10] as const;
@@ -16,31 +15,47 @@ export type DatosCriba = {
   elegidas: { nombre: string; nota: number }[];
 };
 
-/** «De N empresas a 5»: con datos reales de la foto activa o, si faltan, con un ejemplo avisado como tal. */
-export function Criba({ estilo, datos, idioma }: { estilo: Estilo; datos: DatosCriba | null; idioma: Idioma }) {
+/** «De N empresas a 5»: con los datos reales de la foto activa o, si faltan, un aviso sin cifras. */
+export function Criba({ estilo, datos, idioma, nombreEstilo }: {
+  estilo: Estilo;
+  datos: DatosCriba | null;
+  idioma: Idioma;
+  nombreEstilo: string;
+}) {
   const t = useTranslations();
   const idLimite = useId();
   const [elegido, setElegido] = useState<number>(5);
-  const real = datos !== null;
-  const total = datos?.total ?? CRIBA_TOTAL_EJEMPLO;
-  const pasan = datos?.pasan ?? CRIBA_PASAN_EJEMPLO[estilo.clave] ?? 0;
-  const candidatas = datos?.elegidas
-    ?? CRIBA_NOTAS_EJEMPLO.map((nota, i) => ({ nombre: t("estr_criba_empresa_ejemplo", { n: i + 1 }), nota }));
+
+  if (!datos) {
+    return (
+      <section className="criba-seccion" aria-labelledby="criba-t">
+        <div>
+          <h2 id="criba-t">{t("estr_criba_sin_datos_titulo")}</h2>
+          <p className="criba-bajada">{t("estr_criba_sin_datos_texto")}</p>
+        </div>
+      </section>
+    );
+  }
+
+  const { total, pasan, fecha: fechaIso, elegidas: candidatas } = datos;
   const n = Math.min(elegido, candidatas.length);
   const visibles = candidatas.slice(0, n);
-  const hayDeshabilitadas = real && candidatas.length < OPCIONES_N[OPCIONES_N.length - 1];
+  const hayDeshabilitadas = candidatas.length < OPCIONES_N[OPCIONES_N.length - 1];
   const aviso = n === 3 ? t("portada_criba_aviso_3") : n === 10 ? t("portada_criba_aviso_10") : "";
   const pct = (valor: number) => `${valor}${idioma === "es" ? " %" : "%"}`;
   const anchoFiltro = Math.max((pasan / Math.max(total, 1)) * 100, 2).toFixed(1);
   const anchoCorte = Math.max((n / Math.max(pasan, 1)) * 100, 2).toFixed(1);
-  const fecha = datos?.fecha ? diaMes(datos.fecha, idioma) : null;
+  const fecha = fechaIso ? diaMes(fechaIso, idioma) : null;
+  const justificacion = (nota: number) => fecha
+    ? t("estr_criba_justifica_fecha", { nota: decimal(nota, idioma), fecha, estilo: nombreEstilo })
+    : t("estr_criba_justifica", { nota: decimal(nota, idioma), estilo: nombreEstilo });
 
   return (
     <section className="criba-seccion" aria-labelledby="criba-t">
       <div>
         <div className="cuadro-resultado-cab">
           <h2 id="criba-t">{t("estr_criba_titulo", { total: miles(total, idioma), n })}</h2>
-          {!real && <span className="etiqueta-ej">{t("estr_ej_etiqueta")}</span>}
+          {fecha && <span className="criba-fecha">{t("estr_criba_escaneo", { fecha })}</span>}
         </div>
         <p className="criba-bajada">{t("estr_criba_bajada")}</p>
         <div className="criba">
@@ -57,7 +72,7 @@ export function Criba({ estilo, datos, idioma }: { estilo: Estilo; datos: DatosC
               <div className="criba-num"><b className="cifra">{miles(pasan, idioma)}</b><span>{t("portada_criba_pasan")}</span></div>
               <div className="criba-cuerpo">
                 <h3>{t("portada_criba_paso2_t")}</h3>
-                <p>{real ? t("portada_criba_paso2_p", { descartadas: miles(Math.max(total - pasan, 0), idioma) }) : t("portada_criba_paso2_p_sin_datos")}</p>
+                <p>{t("portada_criba_paso2_p", { descartadas: miles(Math.max(total - pasan, 0), idioma) })}</p>
                 <ul className="criba-filas">
                   {estilo.reglas.map((r) => (
                     <li key={r.clave}>
@@ -76,7 +91,7 @@ export function Criba({ estilo, datos, idioma }: { estilo: Estilo; datos: DatosC
                 <div className="criba-n" role="group" aria-label={t("portada_criba_n_label")}>
                   <span>{t("portada_criba_n_label")}</span>
                   {OPCIONES_N.map((opcion) => {
-                    const deshabilitada = real && opcion > candidatas.length;
+                    const deshabilitada = opcion > candidatas.length;
                     return (
                       <button
                         key={opcion}
@@ -94,11 +109,7 @@ export function Criba({ estilo, datos, idioma }: { estilo: Estilo; datos: DatosC
                 {hayDeshabilitadas && (
                   <p className="criba-aviso" id={idLimite}>{t("portada_criba_limite_n", { disponibles: candidatas.length })}</p>
                 )}
-                <p>
-                  {real
-                    ? t("portada_criba_paso3_p", { pasan: miles(pasan, idioma), n, resto: miles(Math.max(pasan - n, 0), idioma) })
-                    : t("portada_criba_paso3_p_sin_datos", { n })}
-                </p>
+                <p>{t("portada_criba_paso3_p", { pasan: miles(pasan, idioma), n, resto: miles(Math.max(pasan - n, 0), idioma) })}</p>
                 {aviso && <p className="criba-aviso">{aviso}</p>}
                 <ul className="criba-filas criba-pesos">
                   {CLAVES_PESO.map((clave) => (
@@ -114,8 +125,11 @@ export function Criba({ estilo, datos, idioma }: { estilo: Estilo; datos: DatosC
                     <ol className="cinco">
                       {visibles.map((c, i) => (
                         <li key={`${i}-${c.nombre}`}>
-                          <span>{c.nombre}</span>
-                          <b className="cifra">{t("portada_criba_nota", { nota: decimal(c.nota, idioma) })}</b>
+                          <div className="cinco-cab">
+                            <span>{c.nombre}</span>
+                            <b className="cifra">{t("portada_criba_nota", { nota: decimal(c.nota, idioma) })}</b>
+                          </div>
+                          <small className="criba-just">{justificacion(c.nota)}</small>
                         </li>
                       ))}
                     </ol>
@@ -125,11 +139,9 @@ export function Criba({ estilo, datos, idioma }: { estilo: Estilo; datos: DatosC
               </div>
             </li>
           </ol>
-          {(!real || fecha) && (
+          {fecha && (
             <p className="nota">
-              {real && fecha
-                ? t("portada_criba_nota_real", { fecha, total: miles(total, idioma) })
-                : t("estr_criba_nota_ejemplo", { total: miles(total, idioma) })}
+              {t("portada_criba_nota_real", { fecha, total: miles(total, idioma) })}
             </p>
           )}
         </div>

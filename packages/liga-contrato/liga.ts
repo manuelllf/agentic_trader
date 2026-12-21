@@ -3352,6 +3352,26 @@ export interface components {
             /** Valor */
             valor: string;
         };
+        /**
+         * CasaAcumulada
+         * @description Acumulado de todas las jornadas cerradas con resultado de la casa, sin filtrar temporada.
+         */
+        CasaAcumulada: {
+            /** Acumulado */
+            acumulado: string | null;
+            /** Casa */
+            casa: string;
+            /** Desde */
+            desde: string | null;
+            /** Dif Sp Acumulada */
+            dif_sp_acumulada: string | null;
+            /** N Jornadas */
+            n_jornadas: number;
+            /** Serie */
+            serie: components["schemas"]["PuntoAcumulado"][];
+            /** Sp Acumulado */
+            sp_acumulado: string | null;
+        };
         /** CasaSemana */
         CasaSemana: {
             /** Casa */
@@ -5127,6 +5147,8 @@ export interface components {
         PortadaOut: {
             /** Anillos */
             anillos: components["schemas"]["Anillo"][];
+            /** Casa Acumulada */
+            casa_acumulada: components["schemas"]["CasaAcumulada"][];
             /** Estilos */
             estilos: {
                 [key: string]: components["schemas"]["EstiloDemo"];
@@ -5411,6 +5433,18 @@ export interface components {
             sin_peso: number;
             /** Sin Respuesta */
             sin_respuesta: number;
+        };
+        /** PuntoAcumulado */
+        PuntoAcumulado: {
+            /**
+             * Dia Fin
+             * Format: date
+             */
+            dia_fin: string;
+            /** Rentabilidad */
+            rentabilidad: string;
+            /** Sp */
+            sp: string;
         };
         /** QuitadaOut */
         QuitadaOut: {

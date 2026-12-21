@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { aporteNecesario } from "@/lib/calculos";
+import { leerPortadaDemo } from "@/lib/liga/portada";
 import { calculadoraPorClave } from "../catalogo";
 import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { crearFormateadores } from "../_ui/formato";
@@ -20,6 +21,7 @@ export default async function PaginaAhorroObjetivo() {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const idioma = normalizeLocale(locale) ?? "es";
   const fmt = crearFormateadores(idioma);
+  const demo = await leerPortadaDemo(idioma);
 
   const aporte = aporteNecesario({
     capital: INICIO_OBJETIVO.capital,
@@ -37,7 +39,6 @@ export default async function PaginaAhorroObjetivo() {
   });
 
   const parrafosComo = [
-    t("calc_objetivo_como_1"),
     t.rich("calc_objetivo_como_2", { sup: (chunks) => <sup>{chunks}</sup> }),
     t("calc_objetivo_como_3"),
     t("calc_objetivo_como_4"),
@@ -48,9 +49,9 @@ export default async function PaginaAhorroObjetivo() {
       calculadora={CALC}
       idioma={idioma}
       t={(c, v) => t(c, v)}
-      bajada={t("calc_objetivo_bajada")}
       ejemploResuelto={ejemploResuelto}
       nota={t("calc_objetivo_nota")}
+      demo={demo}
       comoSeCalcula={
         <ComoSeCalcula
           titulo={t("calc_como_titulo")}

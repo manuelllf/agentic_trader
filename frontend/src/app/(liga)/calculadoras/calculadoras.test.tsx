@@ -8,8 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import calcEs from "@vennett/textos/messages/es/calculadoras.json";
 import calcEn from "@vennett/textos/messages/en/calculadoras.json";
+import builderEs from "@vennett/textos/messages/es/builder.json";
+import builderEn from "@vennett/textos/messages/en/builder.json";
+import type { PortadaDemo } from "@/lib/liga/portada";
+import { ORDEN_ESTILOS } from "@/lib/liga/portada";
 import { aporteNecesario, comisionesFondos, interesCompuesto, objetivoFire, rentabilidadAnualizada, tasaReal } from "@/lib/calculos";
 import { CALCULADORAS, calculadoraPorSlug, calculadorasPublicadas, otrasCalculadoras } from "./catalogo";
+import { BloqueVennett } from "./_ui/BloqueVennett";
 import { crearFormateadores } from "./_ui/formato";
 import IndiceCalculadoras, { generateMetadata as metaIndice } from "./page";
 import PaginaInteresCompuesto, { generateMetadata as metaInteres } from "./interes-compuesto/page";
@@ -26,12 +31,18 @@ import { INICIO_INTERES, INICIO_OBJETIVO, INICIO_FIRE, INICIO_COMISIONES, INICIO
 
 const idioma = vi.hoisted(() => ({ valor: "es" as "es" | "en" }));
 const disponibles = vi.hoisted(() => ({ valor: true }));
+const portada = vi.hoisted(() => ({ valor: null as unknown }));
 const catalogos = vi.hoisted(() => ({ es: {} as Record<string, string>, en: {} as Record<string, string> }));
-Object.assign(catalogos.es, calcEs);
-Object.assign(catalogos.en, calcEn);
+Object.assign(catalogos.es, calcEs, builderEs);
+Object.assign(catalogos.en, calcEn, builderEn);
 
-vi.mock("@/lib/liga/activos", () => ({
+vi.mock("@/lib/liga/activos", async (original) => ({
+  ...(await original<typeof import("@/lib/liga/activos")>()),
   activosDisponibles: vi.fn(async () => disponibles.valor),
+}));
+vi.mock("@/lib/liga/portada", async (original) => ({
+  ...(await original<typeof import("@/lib/liga/portada")>()),
+  leerPortadaDemo: async () => portada.valor,
 }));
 
 vi.mock("@/components/Enlace", () => ({
@@ -95,9 +106,50 @@ describe("catálogo de calculadoras", () => {
   });
 });
 
+const PASAN: Record<string, number> = {
+  calidad: 412,
+  dividendo: 350,
+  crecimiento: 280,
+  maduros: 190,
+  balance: 120,
+  castigadas: 80,
+  pequenas: 45,
+};
+
+const NOMBRES = ["Alfa SA", "Beta SA", "Gamma SA", "Delta SA", "Epsilon SA"];
+
+function demoPortada(): PortadaDemo {
+  return {
+    foto_id: 1,
+    notas_del: "2026-11-30",
+    total: 5692,
+    anillos: [],
+    semana: null,
+    casa_acumulada: [],
+    estilos: Object.fromEntries(
+      ORDEN_ESTILOS.map((clave) => [
+        clave,
+        {
+          pasan: PASAN[clave],
+          mapa: "",
+          reglas: [],
+          cinco: [],
+          elegidas: NOMBRES.map((nombre, i) => ({
+            ticker: `T${i}`,
+            nombre,
+            rango: i,
+            nota: 90 - i,
+          })),
+        },
+      ]),
+    ),
+  };
+}
+
 describe("render de servidor (sin JavaScript)", () => {
   beforeEach(() => {
     disponibles.valor = true;
+    portada.valor = null;
   });
 
   it("el índice lista las seis calculadoras con sus enlaces y JSON-LD", async () => {
@@ -206,6 +258,59 @@ describe("render de servidor (sin JavaScript)", () => {
     const htmlEn = await renderServidor(await PaginaComisionesFondos(), "en");
     expect(htmlEn).toContain(`<h1>${calcEn.calc_comisiones_h1}</h1>`);
     expect(htmlEn).toContain(crearFormateadores("en").eur.format(esperado.coste));
+    expect(htmlEn).not.toMatch(/calc_[a-z_]+/);
+  });
+
+  it("las calculadoras de interés, ahorro y FIRE no muestran definiciones genéricas", async () => {
+    idioma.valor = "es";
+    const interes = await renderServidor(await PaginaInteresCompuesto(), "es");
+    const objetivo = await renderServidor(await PaginaAhorroObjetivo(), "es");
+    const fire = await renderServidor(await PaginaFire(), "es");
+
+    expect(interes).not.toContain("Cuánto crece un ahorro cuando cada mes añades dinero");
+    expect(interes).not.toContain("100 € dentro de 20 años");
+    expect(objetivo).not.toContain("La aportación mensual que necesitas para llegar a una cantidad");
+    expect(objetivo).not.toContain("El capital que ya tienes crece con la rentabilidad");
+    expect(fire).not.toContain("Cuánto capital necesitas para que la cartera pague tus gastos");
+    expect(fire).not.toContain("Con 2.000 € al mes");
+  });
+
+  it("el bloque de Vennett pinta los datos reales solo si hay demo y enlaza a estilo y Crear", async () => {
+    idioma.valor = "es";
+    const sinDemo = await renderServidor(await PaginaInteresCompuesto(), "es");
+    expect(sinDemo).not.toContain('class="calc-vennett"');
+
+    portada.valor = demoPortada();
+    const paginas = [
+      PaginaInteresCompuesto,
+      PaginaAhorroObjetivo,
+      PaginaFire,
+      PaginaComisionesFondos,
+      PaginaRentabilidadAnualizada,
+    ];
+    for (const pagina of paginas) {
+      const html = await renderServidor(await pagina(), "es");
+      expect(html).toContain('class="calc-vennett"');
+      expect(html).toContain(calcEs.calc_vennett_titulo);
+      expect(html).not.toMatch(/calc_[a-z_]+/);
+    }
+
+    const html = await renderServidor(await PaginaInteresCompuesto(), "es");
+    expect(html).toContain("5.692");
+    expect(html).toContain("412");
+    expect(html).toContain("30 de noviembre de 2026");
+    expect(html).toContain("Alfa SA");
+    expect(html).toContain("Beta SA");
+    expect(html).toContain("Gamma SA");
+    expect(html).not.toContain("Delta SA");
+    expect(html).toContain('href="/estrategias/estrategia-calidad"');
+    expect(html).toContain('href="/crear"');
+
+    idioma.valor = "en";
+    const htmlEn = await renderServidor(await PaginaFire(), "en");
+    expect(htmlEn).toContain(calcEn.calc_vennett_titulo);
+    expect(htmlEn).toContain("Out of 5,692 companies, 412 pass");
+    expect(htmlEn).toContain("November 30, 2026");
     expect(htmlEn).not.toMatch(/calc_[a-z_]+/);
   });
 
@@ -327,6 +432,60 @@ describe("islas de cliente", () => {
       );
     });
   }
+
+  it("el bloque de Vennett cambia de estilo y recalcula pasan y elegidas", async () => {
+    const datos = {
+      total: 5692,
+      fecha: "2026-11-30",
+      estilos: Object.fromEntries(
+        ORDEN_ESTILOS.map((clave) => [
+          clave,
+          {
+            pasan: PASAN[clave],
+            elegidas: [
+              { nombre: "Alfa SA", nota: 90 },
+              { nombre: "Beta SA", nota: 85 },
+            ],
+          },
+        ]),
+      ),
+    };
+    await montar(<BloqueVennett datos={datos} />, "es");
+    expect(container.textContent).toContain("412");
+    expect(container.textContent).toContain("Alfa SA");
+
+    const boton = [...container.querySelectorAll<HTMLButtonElement>(".calc-vennett-chip")].find(
+      (b) => b.textContent === builderEs.builder_style_dividendo_titulo,
+    )!;
+    await act(async () => boton.click());
+
+    expect(boton.getAttribute("aria-pressed")).toBe("true");
+    expect(container.textContent).toContain("350");
+    expect(container.textContent).not.toContain("412");
+  });
+
+  it("el bloque de Vennett no pinta nada sin datos", async () => {
+    await montar(<BloqueVennett datos={null} />, "es");
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("el bloque de Vennett formatea un timestamp ISO completo en America/New_York", async () => {
+    const datos = {
+      total: 5692,
+      // 2026-12-01T02:00:00Z es todavía 30 de noviembre en Nueva York (UTC-5).
+      fecha: "2026-12-01T02:00:00.123456+00:00",
+      estilos: Object.fromEntries(
+        ORDEN_ESTILOS.map((clave) => [clave, { pasan: PASAN[clave], elegidas: [{ nombre: "Alfa SA", nota: 90 }] }]),
+      ),
+    };
+    await montar(<BloqueVennett datos={datos} />, "es");
+    expect(container.textContent).toContain("30 de noviembre de 2026");
+    expect(container.textContent).not.toContain("2026-12-01T02:00:00");
+
+    await montar(<BloqueVennett datos={datos} />, "en");
+    expect(container.textContent).toContain("November 30, 2026");
+    expect(container.textContent).not.toContain("2026-12-01T02:00:00");
+  });
 
   it("interés compuesto recalcula al cambiar la aportación y avisa si todo es cero", async () => {
     await montar(<CalculadoraInteres />, "es");

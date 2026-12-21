@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { area, EST_EJEMPLO, puntos, SP_EJEMPLO, trazo, type Lienzo } from "./curvas";
+import { area, puntos, trazo, type Lienzo } from "./curvas";
 
 const L: Lienzo = { ancho: 120, alto: 44, margen: 5, maximo: 10 };
 
-describe("curvas del ejemplo", () => {
+describe("curvas de la portada", () => {
   it("0 % queda abajo y el máximo arriba, respetando el margen", () => {
     const p = puntos([0, 10], L);
     expect(p[0]).toEqual({ x: 0, y: 39 });
@@ -21,15 +21,19 @@ describe("curvas del ejemplo", () => {
     expect(tramos(area(a, b)).endsWith(`${b[0].x.toFixed(1)} ${b[0].y.toFixed(1)} Z`)).toBe(true);
   });
 
-  it("cada serie del ejemplo arranca en 0 y acaba en la cifra de su tarjeta", () => {
-    expect(SP_EJEMPLO[0]).toBe(0);
-    expect(SP_EJEMPLO.at(-1)).toBe(9.3);
-    const finales = { calidad: 12.4, alpha: 14.2, omega: 9.9, lambda: 8.2 };
-    for (const [clave, fin] of Object.entries(finales)) {
-      const serie = EST_EJEMPLO[clave as keyof typeof EST_EJEMPLO];
-      expect(serie[0]).toBe(0);
-      expect(serie.at(-1)).toBe(fin);
-      expect(serie).toHaveLength(SP_EJEMPLO.length);
+  it("cada serie de prueba produce un punto por valor y queda dentro del lienzo", () => {
+    // Series de prueba locales: no son datos de mercado.
+    const base = [0, 0.5, 1.5, 2.0, 3.0];
+    const variantes = [
+      [0, 0.8, 1.2, 2.4, 3.2],
+      [0, 0.3, 1.1, 1.9, 2.7],
+    ];
+    for (const serie of [base, ...variantes]) {
+      const p = puntos(serie, L);
+      expect(p).toHaveLength(serie.length);
+      expect(p[0]).toEqual({ x: 0, y: L.alto - L.margen });
+      expect(p.at(-1)?.x).toBe(L.ancho);
+      expect(p.every((pt) => pt.y >= L.margen && pt.y <= L.alto - L.margen)).toBe(true);
     }
   });
 });

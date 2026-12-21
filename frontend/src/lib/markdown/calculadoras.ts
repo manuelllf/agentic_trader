@@ -74,7 +74,7 @@ function contenidoCalculadora(
   idioma: Locale,
   t: TraductorMd,
   ejemploActivos?: ResultadoActivos | null,
-): { bajada: string; ejemplo: string; como: string[]; nota: string; extraEnlaces?: string[] } | null {
+): { bajada?: string; ejemplo: string; como: string[]; nota: string; extraEnlaces?: string[] } | null {
   const fmt = crearFormateadores(idioma);
 
   switch (calc.clave) {
@@ -82,7 +82,6 @@ function contenidoCalculadora(
       const ini = INICIO_CALCULADORAS.interes;
       const res = interesCompuesto({ capital: ini.capital, aporte: ini.aporte, tasaAnual: ini.tasa / 100, anios: ini.anios });
       return {
-        bajada: t.t("calc_interes_bajada"),
         ejemplo: t.t("calc_interes_ejemplo", {
           aporte: fmt.eur.format(ini.aporte),
           anios: ini.anios,
@@ -103,7 +102,6 @@ function contenidoCalculadora(
       const ini = INICIO_CALCULADORAS.objetivo;
       const aporte = aporteNecesario({ capital: ini.capital, tasaAnual: ini.tasa / 100, anios: ini.anios, objetivo: ini.objetivo });
       return {
-        bajada: t.t("calc_objetivo_bajada"),
         ejemplo: t.t("calc_objetivo_ejemplo", {
           objetivo: fmt.eur.format(ini.objetivo),
           anios: ini.anios,
@@ -112,7 +110,6 @@ function contenidoCalculadora(
           aporte: fmt.eur.format(Math.ceil(aporte)),
         }),
         como: [
-          t.t("calc_objetivo_como_1"),
           t.markup("calc_objetivo_como_2", SUP_MD),
           t.t("calc_objetivo_como_3"),
           t.t("calc_objetivo_como_4"),
@@ -129,7 +126,6 @@ function contenidoCalculadora(
       const tiempo =
         meses === null ? t.t("calc_fire_nunca") : meses === 0 ? t.t("calc_fire_ya") : formatearDuracion(meses, t.t);
       return {
-        bajada: t.t("calc_fire_bajada"),
         ejemplo: t.t("calc_fire_ejemplo", {
           gasto: fmt.eur.format(ini.gasto),
           retirada: fmt.pct(ini.retirada),
@@ -260,10 +256,12 @@ export function markdownCalculadora({
     (c) => `- [${t.t(c.claveNombre)}](${urlMd(c.ruta, idioma)}): ${t.t(c.claveTarjetaDesc)}`,
   );
 
+  const entradilla = cuerpo.bajada ? `${cuerpo.bajada} ${cuerpo.ejemplo}` : cuerpo.ejemplo;
+
   const lineas: string[] = [
     `# ${t.t(calc.claveH1)}`,
     "",
-    `${cuerpo.bajada} ${cuerpo.ejemplo}`,
+    entradilla,
     "",
     `## ${t.t("calc_como_titulo")}`,
     "",

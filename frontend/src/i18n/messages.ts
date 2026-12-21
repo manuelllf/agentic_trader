@@ -62,7 +62,7 @@ export const MESSAGE_SCOPES = {
     },
     patterns: {
       landing: [/^portada_criba_/],
-      estrategias: [/^estr_criba_/, /^estr_ej_etiqueta$/, /^estr_regla_titulo_/, /^estr_peso_/],
+      estrategias: [/^estr_criba_/, /^estr_regla_titulo_/, /^estr_peso_/],
     },
   },
   aprender: { domains: ["learn"] },

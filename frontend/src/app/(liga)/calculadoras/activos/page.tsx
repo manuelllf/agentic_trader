@@ -6,6 +6,7 @@ import {
   leerCatalogoActivos,
   leerEjemploActivos,
 } from "@/lib/liga/activos";
+import { leerPortadaDemo } from "@/lib/liga/portada";
 import { calculadoraPorClave } from "../catalogo";
 import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
@@ -33,6 +34,7 @@ export default async function PaginaActivos() {
   }
 
   const idioma = normalizeLocale(locale) ?? "es";
+  const demo = await leerPortadaDemo(idioma);
   const tag = localeTag(idioma);
   const res = ejemplo.resultado;
   const traductor = (c: string, v?: Record<string, string | number>) => t(c, v);
@@ -76,6 +78,7 @@ export default async function PaginaActivos() {
       bajada={t("activos_bajada")}
       ejemploResuelto={ejemploResuelto}
       nota={t("activos_nota", { ultimoDato })}
+      demo={demo}
       comoSeCalcula={
         <ComoSeCalcula
           titulo={t("calc_como_titulo")}

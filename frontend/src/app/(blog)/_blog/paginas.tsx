@@ -7,7 +7,7 @@ import type { Locale } from "@/i18n/locale";
 import { listarPublicados, leerPublicado, datosArticulo, escaparJsonLd, type Articulo } from "@/lib/blog/publico";
 import type { ReactNode } from "react";
 import FirmaAutor, { enlacesFirma } from "@/components/FirmaAutor";
-import { AUTOR_PUBLICO, URL_PUBLICA, tituloSeo } from "@/lib/sitio";
+import { AUTOR_PUBLICO, LINKEDIN_AUTOR, LINK_X_AUTOR, URL_PUBLICA, tituloSeo } from "@/lib/sitio";
 import Boletin from "./Boletin";
 import { Cuerpo, Destacado, Fecha, Fila, VolverALista, rutaBlog, type Textos } from "./componentes";
 
@@ -21,7 +21,9 @@ async function traductor(idioma: Locale): Promise<Traductor> {
 async function textosBlog(idioma: Locale): Promise<Textos> {
   const t = await traductor(idioma);
   const claves = ["title", "seo", "intro", "empty", "error", "previous", "next"];
-  return { ...Object.fromEntries(claves.map(key => [key, t(`blog_${key}`)])), minutes: t("blog_minutes", { count: "{count}" }) };
+  return { ...Object.fromEntries(claves.map(key => [key, t(`blog_${key}`)])), minutes: t("blog_minutes", { count: "{count}" }),
+    por_autor: t("blog_por_autor", { autor: AUTOR_PUBLICO }), x: t("blog_autor_x"),
+    perfiles: t("blog_autor_perfiles", { autor: AUTOR_PUBLICO }) };
 }
 
 // Con sus dos enlaces, así que no es una cadena como el resto de textos del blog.
@@ -123,6 +125,15 @@ export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }
   return <main lang={idioma}><VolverALista idioma={idioma} textos={textos} />
     <article className="blog-articulo">
       <h1>{articulo.titulo}</h1><Fecha articulo={articulo} idioma={idioma} textos={textos} />
+      <div className="blog-autor">
+        <span className="blog-autor-medallon" aria-hidden="true">ML</span>
+        <div className="blog-autor-datos">
+          <a className="blog-autor-nombre" href={LINKEDIN_AUTOR} target="_blank" rel="me noopener noreferrer">{textos.por_autor}</a>
+          <p className="blog-autor-perfiles" aria-label={textos.perfiles}>
+            <a href={LINK_X_AUTOR} target="_blank" rel="me noopener noreferrer">{textos.x}</a>
+          </p>
+        </div>
+      </div>
       <p className="blog-entradilla">{articulo.resumen}</p><Cuerpo cuerpo={articulo.cuerpo} />
       <FirmaAutor>{await firmaBlog(idioma)}</FirmaAutor>
       <Formulario idioma={idioma} titulo="blog_newsletter_article_title" />

@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { comisionesFondos } from "@/lib/calculos";
+import { leerPortadaDemo } from "@/lib/liga/portada";
 import { calculadoraPorClave } from "../catalogo";
 import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { crearFormateadores } from "../_ui/formato";
@@ -20,6 +21,7 @@ export default async function PaginaComisionesFondos() {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const idioma = normalizeLocale(locale) ?? "es";
   const fmt = crearFormateadores(idioma);
+  const demo = await leerPortadaDemo(idioma);
 
   const inicial = comisionesFondos({
     capital: INICIO_COMISIONES.capital,
@@ -54,6 +56,7 @@ export default async function PaginaComisionesFondos() {
       bajada={t("calc_comisiones_bajada")}
       ejemploResuelto={ejemploResuelto}
       nota={t("calc_comisiones_nota")}
+      demo={demo}
       comoSeCalcula={
         <ComoSeCalcula
           titulo={t("calc_como_titulo")}

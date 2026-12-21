@@ -1,6 +1,8 @@
 """Demo de la portada: orden por tamaño, mapa en hexadecimal y rutas públicas."""
 
 from dataclasses import replace
+from datetime import date
+from decimal import Decimal
 
 import pytest
 from fastapi import FastAPI
@@ -11,6 +13,8 @@ from app.liga.db import db_anon
 from app.liga.estrategias import Contexto
 from app.liga.motor.catalogo import EmpresaFoto
 from app.liga.motor.seleccion import NotasJev, seleccionar
+
+_acumuladas_real = portada_demo._acumuladas
 
 
 def _paga(ticker, cap, **extra):
@@ -36,8 +40,36 @@ def _limpio(monkeypatch):
     monkeypatch.setattr(portada_demo.estrategias, "contexto_de_referencia", _contexto)
     monkeypatch.setattr(portada_demo, "_notas_del", lambda scan: "2026-11-01T00:00:00+00:00")
     monkeypatch.setattr(portada_demo, "_semana", lambda db: None)
+    monkeypatch.setattr(portada_demo, "_acumuladas", lambda db: [])
     yield
     portada_demo._cache.clear()
+
+
+def _periodo(dia_base, dia_fin, rentabilidad, sp, jornada=1):
+    return {"dia_base": dia_base, "dia_fin": dia_fin,
+            "rentabilidad": Decimal(rentabilidad), "sp500": Decimal(sp),
+            "temporada_id": 1, "jornada_id": jornada, "numero": jornada}
+
+
+class _ResultadoFalso:
+    def __init__(self, filas):
+        self._filas = filas
+
+    def mappings(self):
+        return self
+
+    def all(self):
+        return list(self._filas)
+
+
+class _DBFalsa:
+    def __init__(self, filas):
+        self._filas = filas
+        self.consultas = []
+
+    def execute(self, sql, params=None):
+        self.consultas.append((str(sql), params))
+        return _ResultadoFalso(self._filas)
 
 
 def test_orden_por_capitalizacion_con_empate_por_ticker():
@@ -138,6 +170,117 @@ def test_cache_caduca(monkeypatch):
     assert portada_demo.portada(None, "es") is not primera
 
 
+def test_acumulado_compone_rentabilidad_y_sp_en_las_mismas_jornadas():
+    por_casa = {
+        "alpha": [
+            _periodo(date(2026, 1, 2), date(2026, 1, 9), "10.0000", "5.0000", 1),
+            _periodo(date(2026, 1, 9), date(2026, 1, 16), "-10.0000", "2.0000", 2),
+        ],
+        "lambda": [
+            _periodo(date(2026, 1, 9), date(2026, 1, 16), "4.0000", "2.0000", 2),
+        ],
+    }
+    casas = {c.casa: c for c in portada_demo._acumular_casas(por_casa)}
+
+    alpha = casas["alpha"]
+    assert alpha.acumulado == Decimal("-1.0000")
+    assert alpha.sp_acumulado == Decimal("7.1000")
+    assert alpha.dif_sp_acumulada == Decimal("-8.1000")
+    assert (alpha.desde, alpha.n_jornadas) == (date(2026, 1, 2), 2)
+    assert [(p.dia_fin, p.rentabilidad, p.sp) for p in alpha.serie] == [
+        (date(2026, 1, 9), Decimal("10.0000"), Decimal("5.0000")),
+        (date(2026, 1, 16), Decimal("-1.0000"), Decimal("7.1000")),
+    ]
+
+    # Lambda solo tiene una jornada cerrada: el S&P se compone solo en esa misma jornada.
+    lam = casas["lambda"]
+    assert (lam.acumulado, lam.sp_acumulado, lam.dif_sp_acumulada) == (
+        Decimal("4.0000"), Decimal("2.0000"), Decimal("2.0000"))
+    assert (lam.desde, lam.n_jornadas) == (date(2026, 1, 9), 1)
+    assert [(p.rentabilidad, p.sp) for p in lam.serie] == [
+        (Decimal("4.0000"), Decimal("2.0000"))]
+
+    omega = casas["omega"]
+    assert (omega.acumulado, omega.sp_acumulado, omega.dif_sp_acumulada, omega.desde) == (
+        None, None, None, None)
+    assert (omega.n_jornadas, omega.serie) == (0, [])
+
+
+def test_acumuladas_consulta_jornadas_cerradas_y_ordena_por_casas():
+    estrategias = [{"id": "e-omega", "casa_clave": "omega"}]
+    periodos = [{"estrategia_id": "e-omega", "temporada_id": 1, "jornada_id": 1, "numero": 1,
+                 "dia_base": date(2026, 1, 30), "dia_fin": date(2026, 2, 6),
+                 "rentabilidad": Decimal("3.0000"), "sp500": Decimal("1.0000"), "creada": None}]
+
+    class _DB:
+        def __init__(self):
+            self.consultas = []
+
+        def execute(self, sql, params=None):
+            self.consultas.append((str(sql), params))
+            return _ResultadoFalso(estrategias if len(self.consultas) == 1 else periodos)
+
+    db = _DB()
+    casas = _acumuladas_real(db)
+    assert [c.casa for c in casas] == list(portada_demo.CASAS)
+    assert casas[0].acumulado is None and casas[1].acumulado is None
+    assert casas[2].acumulado == Decimal("3.0000")
+    assert db.consultas[0][1] == {"casas": list(portada_demo.CASAS)}
+    assert "estado = 'cerrada'" in db.consultas[1][0]
+    assert "historial_desde" in db.consultas[1][0]
+
+
+def test_acumuladas_sin_jornadas_da_nulos():
+    casas = _acumuladas_real(_DBFalsa([]))
+    assert [c.casa for c in casas] == list(portada_demo.CASAS)
+    nulos = (None, None, None, None)
+    assert all((c.acumulado, c.sp_acumulado, c.dif_sp_acumulada, c.desde) == nulos
+               for c in casas)
+    assert all((c.n_jornadas, c.serie) == (0, []) for c in casas)
+
+
+def test_acumuladas_respeta_historial_desde_y_descarta_menor_de_menos_100():
+    filas_estrategias = [{"id": "e-alpha", "casa_clave": "alpha"},
+                         {"id": "e-omega", "casa_clave": "omega"}]
+    filas_periodos = [
+        {"estrategia_id": "e-alpha", "temporada_id": 1, "jornada_id": 7, "numero": 7,
+         "dia_base": date(2026, 12, 4), "dia_fin": date(2026, 12, 11),
+         "rentabilidad": Decimal("5.0000"), "sp500": Decimal("1.0000"), "creada": None},
+        {"estrategia_id": "e-omega", "temporada_id": 1, "jornada_id": 7, "numero": 7,
+         "dia_base": date(2026, 12, 4), "dia_fin": date(2026, 12, 11),
+         "rentabilidad": Decimal("-105.0000"), "sp500": Decimal("1.0000"), "creada": None},
+    ]
+
+    class _DBDosConsultas:
+        def __init__(self):
+            self.consultas = []
+
+        def execute(self, sql, params=None):
+            self.consultas.append((str(sql), params))
+            if len(self.consultas) == 1:
+                return _ResultadoFalso(filas_estrategias)
+            return _ResultadoFalso(filas_periodos)
+
+    db = _DBDosConsultas()
+    casas = {c.casa: c for c in _acumuladas_real(db)}
+    assert any("historial_desde" in sql for sql, _ in db.consultas)
+    assert casas["alpha"].acumulado == Decimal("5.0000")
+    assert casas["alpha"].desde == date(2026, 12, 4)
+    # Un retorno por debajo de -100 % se descarta igual que en comparativa.py.
+    assert casas["omega"].acumulado is None
+    assert casas["omega"].n_jornadas == 0
+    assert casas["omega"].serie == []
+
+
+def test_portada_expone_las_casas_acumuladas(monkeypatch):
+    por_casa = {"alpha": [_periodo(date(2026, 1, 2), date(2026, 1, 9), "10.0000", "5.0000")]}
+    monkeypatch.setattr(portada_demo, "_acumuladas",
+                        lambda db: portada_demo._acumular_casas(por_casa))
+    datos = portada_demo.portada(None, "es")
+    assert [c.casa for c in datos.casa_acumulada] == list(portada_demo.CASAS)
+    assert datos.casa_acumulada[0].acumulado == Decimal("10.0000")
+
+
 def test_empresa_de_rango():
     e = portada_demo.empresa_de_rango(2)
     assert (e.rango, e.ticker, e.nombre, e.musd, e.sector) == (2, "C", "C Inc", 5000, "Utilities")
@@ -159,6 +302,7 @@ def test_ruta_portada(cliente):
     assert r.status_code == 200
     cuerpo = r.json()
     assert cuerpo["total"] == 6 and cuerpo["semana"] is None
+    assert cuerpo["casa_acumulada"] == []
     assert cuerpo["estilos"]["dividendo"]["elegidas"] == cuerpo["estilos"]["dividendo"]["cinco"]
     assert "max-age=600" in r.headers["Cache-Control"]
 

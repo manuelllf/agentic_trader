@@ -10,19 +10,43 @@ import calcEs from "@vennett/textos/messages/es/calculadoras.json";
 import calcEn from "@vennett/textos/messages/en/calculadoras.json";
 import activosEs from "@vennett/textos/messages/es/activos.json";
 import activosEn from "@vennett/textos/messages/en/activos.json";
+import builderEs from "@vennett/textos/messages/es/builder.json";
+import builderEn from "@vennett/textos/messages/en/builder.json";
 import type { CatalogoActivos, EjemploActivos, ResultadoActivos } from "@/lib/liga/activos";
 import PaginaActivos, { generateMetadata as metaActivos } from "./page";
 import { CalculadoraActivos } from "./CalculadoraActivos";
 
 const NOT_FOUND_ERROR = new Error("NEXT_NOT_FOUND");
 const idioma = vi.hoisted(() => ({ valor: "es" as "es" | "en" }));
+const portada = vi.hoisted(() => ({ valor: null as unknown }));
 const mocksServidor = vi.hoisted(() => ({
   ejemplo: null as EjemploActivos | null,
   catalogo: null as CatalogoActivos | null,
 }));
 const mensajes = {
-  es: { ...calcEs, ...activosEs } as Record<string, string>,
-  en: { ...calcEn, ...activosEn } as Record<string, string>,
+  es: { ...calcEs, ...activosEs, ...builderEs } as Record<string, string>,
+  en: { ...calcEn, ...activosEn, ...builderEn } as Record<string, string>,
+};
+const CLAVES_ESTILOS = ["calidad", "dividendo", "crecimiento", "maduros", "balance", "castigadas", "pequenas"];
+const DEMO_PORTADA = {
+  foto_id: 1,
+  notas_del: "2026-11-30",
+  total: 5692,
+  anillos: [],
+  semana: null,
+  casa_acumulada: [],
+  estilos: Object.fromEntries(
+    CLAVES_ESTILOS.map((clave) => [
+      clave,
+      {
+        pasan: 412,
+        mapa: "",
+        reglas: [],
+        cinco: [],
+        elegidas: [{ ticker: "T0", nombre: "Alfa SA", rango: 0, nota: 90 }],
+      },
+    ]),
+  ),
 };
 
 vi.mock("next/navigation", () => ({
@@ -48,6 +72,10 @@ vi.mock("@/lib/liga/activos", async (importOriginal) => {
     leerEjemploActivos: vi.fn(async () => mocksServidor.ejemplo),
     leerCatalogoActivos: vi.fn(async () => mocksServidor.catalogo),
   };
+});
+vi.mock("@/lib/liga/portada", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/liga/portada")>();
+  return { ...real, leerPortadaDemo: vi.fn(async () => portada.valor) };
 });
 
 const RESULTADO_NVDA: ResultadoActivos = {
@@ -127,6 +155,7 @@ async function renderServidor(elemento: ReactNode, locale: "es" | "en" = "es"): 
 
 describe("página de servidor de la calculadora de activos", () => {
   beforeEach(() => {
+    portada.valor = null;
     mocksServidor.ejemplo = { estado: "ok", anios: 5, resultado: RESULTADO_NVDA };
     mocksServidor.catalogo = CATALOGO_BASE;
   });
@@ -156,6 +185,19 @@ describe("página de servidor de la calculadora de activos", () => {
     expect(htmlEn).not.toContain(calcEn.calc_confianza_navegador);
     expect(htmlEn).toContain("Past performance does not guarantee future results");
     expect(htmlEn).not.toMatch(/activos_[a-z_]+/);
+  });
+
+  it("muestra el bloque de datos reales de Vennett cuando la demo está disponible", async () => {
+    portada.valor = DEMO_PORTADA;
+    idioma.valor = "es";
+    const html = await renderServidor(await PaginaActivos(), "es");
+    expect(html).toContain('class="calc-vennett"');
+    expect(html).toContain(calcEs.calc_vennett_titulo);
+    expect(html).toContain("5.692");
+    expect(html).toContain("412");
+    expect(html).toContain('href="/estrategias/estrategia-calidad"');
+    expect(html).toContain('href="/crear"');
+    expect(html).not.toMatch(/calc_[a-z_]+/);
   });
 
   it("devuelve notFound() si /ejemplo responde sin_datos, si el backend falla o si el catálogo está vacío", async () => {

@@ -108,6 +108,26 @@ const DEMO: PortadaDemo = {
       { casa: "omega", rentabilidad: -49.2, dif_sp: -40.6 },
     ],
   },
+  casa_acumulada: [
+    { casa: "alpha", acumulado: 10.5, sp_acumulado: 4, dif_sp_acumulada: 6.5,
+      desde: "2026-10-02", n_jornadas: 3, serie: [
+        { dia_fin: "2026-10-09", rentabilidad: 2, sp: 1 },
+        { dia_fin: "2026-10-16", rentabilidad: 5, sp: 2 },
+        { dia_fin: "2026-10-23", rentabilidad: 10.5, sp: 4 },
+      ] },
+    { casa: "lambda", acumulado: -2.2, sp_acumulado: 4, dif_sp_acumulada: -6.2,
+      desde: "2026-10-02", n_jornadas: 3, serie: [
+        { dia_fin: "2026-10-09", rentabilidad: -1, sp: 1 },
+        { dia_fin: "2026-10-16", rentabilidad: -2, sp: 2 },
+        { dia_fin: "2026-10-23", rentabilidad: -2.2, sp: 4 },
+      ] },
+    { casa: "omega", acumulado: 1, sp_acumulado: 4, dif_sp_acumulada: -3,
+      desde: "2026-10-02", n_jornadas: 3, serie: [
+        { dia_fin: "2026-10-09", rentabilidad: 0.5, sp: 1 },
+        { dia_fin: "2026-10-16", rentabilidad: 1.2, sp: 2 },
+        { dia_fin: "2026-10-23", rentabilidad: 1, sp: 4 },
+      ] },
+  ],
 };
 
 const HOY: EstadoCriptico = { tipo: "hoy", id: 7, longitud: 6, pista: "Lo que se lleva abraza el noreste y tiene cara y cruz", numero: 39, nivel: "media" };
@@ -180,7 +200,9 @@ describe("Portada", () => {
     expect(ctaEstrategias?.getAttribute("href")).toBe(idioma === "en" ? "/en/strategies" : "/estrategias");
     expect(el.querySelector("#pantallas")).toBeNull();
     expect(el.querySelector('footer.pp a[href="' + (idioma === "en" ? "/en/screener" : "/screener") + '"]')).not.toBeNull();
-    expect(el.querySelector(".mock-pie")?.textContent).toBe(idioma === "en" ? "Illustrative example" : "Ejemplo ilustrativo");
+    expect(el.querySelector(".mock-pie")).toBeNull();
+    const cifras = [...el.querySelectorAll(".mock .cuadro-resultado-cifras b")].map((b) => b.textContent);
+    expect(cifras).toEqual(idioma === "en" ? ["5,692", "412", "5"] : ["5.692", "412", "5"]);
   });
 
   it("selector de estilos funciona como radiogroup accesible por teclado y actualiza el enlace al estilo", () => {
@@ -322,20 +344,76 @@ describe("Portada", () => {
     ]);
     expect(filas.map((f) => f.querySelector(".fc-texto b")?.textContent)).toEqual(["Alpha", "Omega", "Lambda"]);
     expect(filas.every((f) => f.querySelectorAll(".fc-texto > *").length === 2)).toBe(true);
+    expect(filas[0].querySelector(".fc-cifras b")?.textContent).toContain(idioma === "en" ? "+10.5%" : "+10,5");
+    expect(filas[0].querySelector(".fc-cifras small")?.textContent).toContain(idioma === "en"
+      ? "vs S&P 500 +6.5" : "frente al S&P 500 +6,5");
+    expect(filas[0].querySelector(".fc-periodo")?.textContent).toBe(idioma === "en"
+      ? "since October 2, 3 sessions · S&P 500 +4.0%" : "desde 2 de octubre, 3 jornadas · S&P 500 +4,0\u00a0%");
+    expect(el.querySelectorAll(".fila-casa .horquilla-mini")).toHaveLength(3);
     expect(el.querySelector(".nota-casa a")?.getAttribute("href")).toBe(`${prefijo}/liga`);
+    expect(el.querySelector(".nota-casa")?.textContent).not.toContain(idioma === "en" ? "+4.0" : "+4,0");
   });
 
-  it("muestra el problema antes de la demo y la confianza con la tarjeta simulada", () => {
+  it("muestra el S&P 500 de cada casa en su propio periodo cuando empiezan en fechas distintas", () => {
+    const demoDistintos: PortadaDemo = {
+      ...DEMO,
+      casa_acumulada: [
+        { casa: "alpha", acumulado: 5.0, sp_acumulado: 1.5, dif_sp_acumulada: 3.5,
+          desde: "2026-12-04", n_jornadas: 1, serie: [
+            { dia_fin: "2026-12-11", rentabilidad: 5.0, sp: 1.5 },
+          ] },
+        { casa: "lambda", acumulado: -2.2, sp_acumulado: 4.0, dif_sp_acumulada: -6.2,
+          desde: "2026-10-02", n_jornadas: 3, serie: [
+            { dia_fin: "2026-10-09", rentabilidad: -1, sp: 1 },
+            { dia_fin: "2026-10-16", rentabilidad: -2, sp: 2 },
+            { dia_fin: "2026-10-23", rentabilidad: -2.2, sp: 4 },
+          ] },
+        { casa: "omega", acumulado: 1.0, sp_acumulado: 4.0, dif_sp_acumulada: -3.0,
+          desde: "2026-10-02", n_jornadas: 3, serie: [
+            { dia_fin: "2026-10-09", rentabilidad: 0.5, sp: 1 },
+            { dia_fin: "2026-10-16", rentabilidad: 1.2, sp: 2 },
+            { dia_fin: "2026-10-23", rentabilidad: 1, sp: 4 },
+          ] },
+      ],
+    };
+    const el = pintarSsr({ demo: demoDistintos, idioma: "es" });
+    const filas = [...el.querySelectorAll("a.fila-casa")];
+    expect(filas[0].querySelector(".fc-periodo")?.textContent).toContain("+1,5");
+    expect(filas[1].querySelector(".fc-periodo")?.textContent).toContain("+4,0");
+    expect(filas[2].querySelector(".fc-periodo")?.textContent).toContain("+4,0");
+    expect(el.querySelector(".nota-casa")?.textContent).not.toContain("+1,5");
+    expect(el.querySelector(".nota-casa")?.textContent).not.toContain("+4,0");
+  });
+
+  it("no muestra cifras inventadas y usa las reales de la demo", () => {
+    const el = pintarSsr();
+    const html = el.innerHTML;
+    for (const inventada of ["14,2 %", "12,4 %", "11,8", "9,3 %", "3,1"]) {
+      expect(html).not.toContain(inventada);
+    }
+    expect(html).not.toContain("Ejemplo ilustrativo");
+    const hero = [...el.querySelectorAll(".mock .cuadro-resultado-cifras b")].map((b) => b.textContent);
+    expect(hero).toEqual(["5.692", "412", "5"]);
+    const filas = [...el.querySelectorAll("a.fila-casa")];
+    expect(filas[1].querySelector(".fc-cifras b")?.textContent).toContain("+1,0");
+    expect(filas[2].querySelector(".fc-cifras b")?.textContent).toContain("−2,2");
+  });
+
+  it("muestra el problema antes de la demo y la confianza con datos reales", () => {
     const el = pintarSsr();
     expect(el.querySelector("#problema-t")?.textContent).toBe("Probar tu idea no debería exigir un bróker.");
     expect(el.querySelector("#confianza-t")?.textContent).toBe("Sin conectar tu banco ni tu bróker.");
     expect(el.querySelectorAll("#confianza img")).toHaveLength(0);
-    expect(el.querySelector(".confianza-tarjeta")?.getAttribute("aria-label")).toBe("Ilustración oscura de la liga, sin datos reales");
+    expect(el.querySelector(".confianza-tarjeta")?.getAttribute("aria-label")).toBe("Tarjeta oscura con el recuento real de empresas que pasan cada estilo");
+    expect(el.querySelector(".confianza-pill")).toBeNull();
     expect(el.querySelector(".confianza-chips span")?.textContent).toBe("Sin banco ni bróker");
     expect(el.querySelector(".confianza-marca")?.getAttribute("aria-label")).toBe("Vennett");
     expect(el.querySelectorAll(".confianza-fila")).toHaveLength(3);
     expect(el.querySelector(".confianza-fila .cf-nombre")?.textContent).toBe("Calidad a precio razonable");
-    expect(el.querySelector(".confianza-fila .cf-valor")?.textContent).toContain("3,1");
+    const valores = [...el.querySelectorAll(".confianza-fila .cf-valor")].map((v) => v.textContent);
+    expect(valores).toEqual(["412", "402", "392"]);
+    expect(el.querySelector(".confianza-fila .cf-barra i")?.getAttribute("style")).toContain("width:100%");
+    expect(el.querySelector(".confianza-pie")?.textContent).toBe("Recuento real de empresas que pasan cada filtro en la foto activa.");
     expect(el.querySelector("#semana")).toBeNull();
   });
 
@@ -410,13 +488,27 @@ describe("Portada", () => {
     expect(el.querySelectorAll("#crucigrama .cruci-previa-fila")).toHaveLength(4);
   });
 
-  it("sin datos de la demo no pinta canvas ni empresas ficticias pero sí hero, estilos y confianza", () => {
+  it("sin datos de la demo no pinta canvas ni cifras inventadas pero sí hero, estilos y confianza", () => {
     const el = pintarSsr({ demo: null });
-    expect(el.querySelector("h1")?.textContent).toBe("Escribe tu idea. Vennett la pone a prueba contra el S&P 500.");
+    expect(el.querySelector("h1")?.textContent).toBe("Tu idea de inversión, a prueba contra el S&P 500, sin banco ni bróker.");
+    expect(el.querySelector(".mock-pie")).toBeNull();
+    expect(el.querySelector(".cuadro-resultado-cifras")).toBeNull();
+    expect(el.querySelector(".mock .nota")?.textContent).toContain("Sin datos de la foto");
     expect(el.querySelector("canvas")).toBeNull();
     expect(el.querySelectorAll('.estilos [role="radio"]')).toHaveLength(7);
     expect(el.querySelectorAll(".cinco li")).toHaveLength(0);
-    expect(el.querySelector(".criba .nota")?.textContent).toContain("Ejemplo ilustrativo");
-    expect(el.querySelector("#confianza .confianza-pie")?.textContent).toBe("Ilustración simulada, sin datos reales.");
+    expect([...el.querySelectorAll(".criba-num b")].map((b) => b.textContent)).toEqual([
+      "Sin datos", "Sin datos", "Sin datos",
+    ]);
+    expect(el.querySelector(".criba .nota")?.textContent).toContain("Sin datos de la foto");
+    expect(el.querySelector("#confianza .confianza-pie")?.textContent).toBe("Recuento real de empresas que pasan cada filtro en la foto activa.");
+    expect([...el.querySelectorAll(".confianza-fila .cf-valor")].map((v) => v.textContent)).toEqual([
+      "Sin datos", "Sin datos", "Sin datos",
+    ]);
+    expect([...el.querySelectorAll(".fila-casa .fc-cifras b")].map((b) => b.textContent)).toEqual([
+      "Sin datos", "Sin datos", "Sin datos",
+    ]);
+    expect(el.querySelectorAll(".fila-casa .fc-mini")).toHaveLength(0);
+    expect(el.textContent).not.toMatch(/5\.692|412|14,2|12,4/);
   });
 });

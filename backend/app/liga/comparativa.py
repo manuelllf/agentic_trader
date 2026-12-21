@@ -204,6 +204,29 @@ def serie_acumulada(periodos: list[dict]) -> list[Decimal]:
     return salida
 
 
+def serie_acumulada_con_sp(periodos: list[dict]) -> list[dict]:
+    """Serie acumulada de estrategia y S&P 500 por cierre de periodo sobre la misma ventana."""
+    ventana = _ventana(periodos) if periodos else None
+    if not ventana:
+        return []
+    salida = []
+    with localcontext() as ctx:
+        ctx.prec = 32
+        factor = Decimal(1)
+        factor_sp = Decimal(1)
+        for periodo in ventana:
+            factor *= Decimal(1) + periodo["rentabilidad"] / 100
+            factor_sp *= Decimal(1) + periodo["sp500"] / 100
+            salida.append({
+                "dia_fin": periodo["dia_fin"],
+                "rentabilidad": ((factor - 1) * 100).quantize(
+                    Decimal("0.0001"), rounding=ROUND_HALF_UP),
+                "sp": ((factor_sp - 1) * 100).quantize(
+                    Decimal("0.0001"), rounding=ROUND_HALF_UP),
+            })
+    return salida
+
+
 def movimientos_rentabilidad(db: Session, temporada_id: int) -> dict[str, int]:
     """Como `movimientos_clasificacion`, con el orden por rentabilidad acumulada."""
     ids = db.execute(text("""

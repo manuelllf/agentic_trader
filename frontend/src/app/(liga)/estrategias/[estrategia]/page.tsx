@@ -6,13 +6,13 @@ import { urlsDeIdiomas } from "@/i18n/rutas";
 import { MensajesCliente } from "@/i18n/MensajesCliente";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
+import { AutorBloque, type TextosAutor } from "@/components/FirmaAutor";
 import { CASA } from "../../_ui/casa";
 import { Escudo, escudoCasa } from "../../_ui/Escudo";
 import { Chevron } from "../../aprender/_ui/Guias";
 import { GUIAS_GENERALES } from "../../aprender/guias";
 import { CuerpoEstrategia } from "../Cuerpos";
 import { estrategiaPorSlug, otrasEstrategias } from "../casas";
-import { EjemploResultado } from "../EjemploResultado";
 import { EstiloPagina } from "../EstiloPagina";
 import { Migas } from "../Migas";
 import { SiguientePaso } from "../SiguientePaso";
@@ -54,6 +54,10 @@ export default async function PaginaEstrategia({ params }: Props) {
   const idioma = normalizeLocale(locale) ?? "es";
   const url = urlsDeIdiomas(URL_PUBLICA, `/estrategias/${e.slug}`)[idioma];
   const nombre = CASA[e.clave].nombre;
+  const textosAutor: TextosAutor = {
+    rol: t("estr_autor_creador"), linkedin: t("estr_autor_linkedin"),
+    x: t("estr_autor_x"), quienes: t("estr_autor_quienes"), etiqueta: t("estr_autor_etiqueta"),
+  };
   const datos = [
     {
       "@context": "https://schema.org", "@type": "BreadcrumbList",
@@ -83,7 +87,7 @@ export default async function PaginaEstrategia({ params }: Props) {
             </div>
             <h1>{t(`estr_${e.clave}_h1`)}</h1>
             <p className="pg-lead">{t(`estr_${e.clave}_lead`)}</p>
-            {e.clave === "alpha" && <EjemploResultado clave="alpha" t={t} idioma={idioma} />}
+            <AutorBloque idioma={idioma} textos={textosAutor} />
             <CuerpoEstrategia clave={e.clave} t={t} />
           </div>
           <aside className="est-lado">

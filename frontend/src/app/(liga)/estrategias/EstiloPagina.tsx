@@ -5,9 +5,9 @@ import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA } from "@/lib/sitio";
 import { leerPortadaDemo } from "@/lib/liga/portada";
+import { AutorBloque, type TextosAutor } from "@/components/FirmaAutor";
 import "../_portada/portada.css";
 import { Criba, type DatosCriba } from "./Criba";
-import { EjemploResultado } from "./EjemploResultado";
 import { Migas } from "./Migas";
 import { CLAVES_PESO, ESTILOS, PESO_MAXIMO, type Estilo, slugDeEstilo, valorRegla } from "./estilos";
 
@@ -23,9 +23,14 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
       elegidas: (delEstilo.elegidas ?? delEstilo.cinco).map((c) => ({ nombre: c.nombre, nota: Number(c.nota) })),
     }
     : null;
+  const fechaEscaneo = demo?.notas_del ?? null;
   const slug = slugDeEstilo(estilo.clave);
   const url = urlsDeIdiomas(URL_PUBLICA, `/estrategias/${slug}`)[idioma];
   const titulo = t(`builder_style_${estilo.clave}_titulo`);
+  const textosAutor: TextosAutor = {
+    rol: t("estr_autor_creador"), linkedin: t("estr_autor_linkedin"),
+    x: t("estr_autor_x"), quienes: t("estr_autor_quienes"), etiqueta: t("estr_autor_etiqueta"),
+  };
   const datos = [
     {
       "@context": "https://schema.org", "@type": "BreadcrumbList",
@@ -38,7 +43,9 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
     {
       "@context": "https://schema.org", "@type": "WebPage",
       name: titulo, description: t(`estr_estilo_${estilo.clave}_descripcion`),
-      url, inLanguage: idioma, isPartOf: { "@type": "WebSite", name: "Vennett", url: URL_PUBLICA },
+      url, inLanguage: idioma,
+      ...(fechaEscaneo ? { dateModified: fechaEscaneo } : {}),
+      isPartOf: { "@type": "WebSite", name: "Vennett", url: URL_PUBLICA },
     },
   ];
   const otros = ESTILOS.filter((e) => e.clave !== estilo.clave);
@@ -52,15 +59,17 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
           <div className="est-columna">
             <h1>{titulo}</h1>
             <p className="pg-lead">{t(`builder_style_${estilo.clave}_descripcion`)}</p>
+            <AutorBloque idioma={idioma} textos={textosAutor} />
 
             <div className="lo-esencial">
               <p><b>{t("app_crear_se_fija_en")}</b> {t(`builder_style_${estilo.clave}_mira`)}</p>
               <p><b>{t("app_crear_suele_costar")}</b> {t(`builder_style_${estilo.clave}_cuesta`)}</p>
             </div>
 
-            <EjemploResultado clave={estilo.clave} t={t} idioma={idioma} />
+            <h2 className="pg-sec">{t(`estr_estilo_${estilo.clave}_tesis_titulo`)}</h2>
+            <p className="pg-txt">{t(`estr_estilo_${estilo.clave}_tesis_texto`)}</p>
 
-            <Criba estilo={estilo} datos={datosCriba} idioma={idioma} />
+            <Criba estilo={estilo} datos={datosCriba} idioma={idioma} nombreEstilo={titulo} />
           </div>
 
           <aside className="est-lado">

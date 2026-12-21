@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { interesCompuesto } from "@/lib/calculos";
+import { leerPortadaDemo } from "@/lib/liga/portada";
 import { calculadoraPorClave } from "../catalogo";
 import { crearFormateadores } from "../_ui/formato";
 import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
@@ -19,6 +20,7 @@ export default async function PaginaInteresCompuesto() {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const idioma = normalizeLocale(locale) ?? "es";
   const fmt = crearFormateadores(idioma);
+  const demo = await leerPortadaDemo(idioma);
 
   const inicial = interesCompuesto({
     capital: INICIO_INTERES.capital,
@@ -39,9 +41,9 @@ export default async function PaginaInteresCompuesto() {
       calculadora={CALC}
       idioma={idioma}
       t={(c, v) => t(c, v)}
-      bajada={t("calc_interes_bajada")}
       ejemploResuelto={ejemploResuelto}
       nota={t("calc_interes_nota")}
+      demo={demo}
     >
       <CalculadoraInteres />
     </MarcoCalculadora>

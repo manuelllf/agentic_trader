@@ -13,10 +13,11 @@ import { Boton } from "../_ui/Boton";
 import { CASA } from "../_ui/casa";
 import { Marca } from "../_ui/Marca";
 import { hrefPublico } from "../_ui/enlacesPublicos";
-import { EST_EJEMPLO, SP_EJEMPLO, type Lienzo } from "./curvas";
+import type { CasaAcumulada } from "@/lib/liga/portada";
+import type { Lienzo } from "./curvas";
 import { Horquilla } from "./Horquilla";
 import {
-  diaMes, diaMesCorto, miles, porcentaje, porcentajeSinSigno, puntosPorcentuales, type Idioma,
+  diaMes, diaMesCorto, miles, porcentaje, puntosPorcentuales, type Idioma,
 } from "./formato";
 
 export type ArticuloPortada = { slug: string; titulo: string; publicado_en: string };
@@ -41,7 +42,9 @@ function Icono({ nombre }: { nombre: NombreIcono }) {
   );
 }
 
-export function Hero({ total, idioma }: { total: number | null; idioma: Idioma }) {
+export function Hero({ total, pasanCalidad, elegidasCalidad, idioma }: {
+  total: number | null; pasanCalidad: number | null; elegidasCalidad: number | null; idioma: Idioma;
+}) {
   const t = useTranslations();
   return (
     <section className="hero-portada">
@@ -64,26 +67,21 @@ export function Hero({ total, idioma }: { total: number | null; idioma: Idioma }
 
         <div className="hero-visual" aria-hidden="true">
           <div className="mock">
-            <p className="mock-pie">{t("portada_ejemplo_etiqueta")}</p>
             <div className="mock-cab">
               <span className="tile"><Icono nombre="idea" /></span>
               <div>
                 <b>{t("builder_style_calidad_titulo")}</b>
-                <small>{t("portada_mock_empresas", { n: 5 })}</small>
               </div>
             </div>
-            <div className="cuadro-resultado-cifras">
-              <div><small>{t("portada_mock_rentabilidad")}</small><b className="cifra pos">{porcentaje(12.4, idioma)}</b></div>
-              <div><small>{t("portada_mock_riesgo")}</small><b className="cifra">{porcentajeSinSigno(11.8, idioma)}</b></div>
-              <div><small>{t("portada_mock_alfa")}</small><b className="cifra pos">{puntosPorcentuales(3.1, idioma)}</b></div>
-            </div>
-            <Horquilla estrategia={EST_EJEMPLO.calidad} sp={SP_EJEMPLO} lienzo={LIENZO_HERO}
-              etiqueta={t("portada_mock_grafico_aria")} />
-            <div className="mock-leyenda">
-              <span><i className="est" />{t("portada_mock_estrategia")}</span>
-              <span><i className="sp" />S&amp;P 500</span>
-              <span><i className="alfa-i" />{t("portada_mock_alfa")}</span>
-            </div>
+            {total !== null && pasanCalidad !== null && elegidasCalidad !== null ? (
+              <div className="cuadro-resultado-cifras">
+                <div><small>{t("portada_mock_analizadas")}</small><b className="cifra">{miles(total, idioma)}</b></div>
+                <div><small>{t("portada_mock_pasan_calidad")}</small><b className="cifra">{miles(pasanCalidad, idioma)}</b></div>
+                <div><small>{t("portada_mock_elegidas")}</small><b className="cifra">{miles(elegidasCalidad, idioma)}</b></div>
+              </div>
+            ) : (
+              <p className="nota">{t("portada_criba_nota_sin_datos")}</p>
+            )}
           </div>
         </div>
       </div>
@@ -116,18 +114,26 @@ export function Dolor() {
   );
 }
 
-const EJEMPLO_CASA = {
-  alpha: { icono: "agente" as const, rent: 14.2, alfa: 4.9, delante: true },
-  omega: { icono: "caida" as const, rent: 9.9, alfa: 0.6, delante: true },
-  lambda: { icono: "nota" as const, rent: 8.2, alfa: -1.1, delante: false },
+const ICONO_CASA: Record<"alpha" | "lambda" | "omega", NombreIcono> = {
+  alpha: "agente", omega: "caida", lambda: "nota",
 };
 
 // Las tres miniaturas comparten escala: a más rentabilidad, más arriba termina la línea.
-const LIENZO_HERO: Lienzo = { ancho: 320, alto: 130, margen: 12, maximo: 13 };
-const LIENZO_MINI: Lienzo = { ancho: 120, alto: 44, margen: 5, maximo: 14.2 };
+function lienzoMini(casas: CasaAcumulada[]): Lienzo | null {
+  const valores = [0];
+  for (const c of casas) {
+    for (const p of c.serie) valores.push(p.rentabilidad, p.sp);
+  }
+  if (valores.length === 1) return null;
+  const maximo = Math.max(...valores);
+  const minimo = Math.min(...valores);
+  return { ancho: 120, alto: 44, margen: 5, maximo: maximo === minimo ? maximo + 1 : maximo, minimo };
+}
 
-export function ReferenciasCasa({ idioma }: { idioma: Idioma }) {
+export function ReferenciasCasa({ casas, idioma }: { casas: CasaAcumulada[]; idioma: Idioma }) {
   const t = useTranslations();
+  const lienzo = lienzoMini(casas);
+  const hayDatos = casas.some((c) => c.acumulado !== null);
   return (
     <section className="seccion" aria-labelledby="casa-t">
       <div className="contenedor">
@@ -138,31 +144,53 @@ export function ReferenciasCasa({ idioma }: { idioma: Idioma }) {
 
         <div className="filas-casa">
           {ESTRATEGIAS_CASA.map((e) => {
-            const ej = EJEMPLO_CASA[e.clave];
+            const datos = casas.find((c) => c.casa === e.clave);
+            const serie = datos?.serie ?? [];
+            const valoresCasa = [0, ...serie.map((p) => p.rentabilidad)];
+            const valoresSp = [0, ...serie.map((p) => p.sp)];
+            const ultimo = serie[serie.length - 1];
+            const delante = ultimo ? ultimo.rentabilidad >= ultimo.sp : true;
             return (
               <Link key={e.slug} className="fila-casa" href={hrefPublico(`/estrategias/${e.slug}`, idioma)}>
-                <span className="tile"><Icono nombre={ej.icono} /></span>
+                <span className="tile"><Icono nombre={ICONO_CASA[e.clave]} /></span>
                 <span className="fc-texto">
                   <b>{CASA[e.clave].nombre}</b>
                   <small className="fc-ver">{t("portada_casa_ver")} →</small>
                 </span>
                 <span className="fc-cifras">
-                  <b className="cifra">{porcentaje(ej.rent, idioma)}</b>
-                  <small className={ej.alfa >= 0 ? "pos-v" : "neg-v"}>
-                    {t("portada_casa_alfa", { valor: puntosPorcentuales(ej.alfa, idioma) })}
-                  </small>
+                  <b className="cifra">
+                    {datos?.acumulado != null ? porcentaje(datos.acumulado, idioma) : t("portada_sin_datos")}
+                  </b>
+                  {datos?.dif_sp_acumulada != null && (
+                    <small className={datos.dif_sp_acumulada >= 0 ? "pos-v" : "neg-v"}>
+                      {t("portada_casa_alfa", { valor: puntosPorcentuales(datos.dif_sp_acumulada, idioma) })}
+                    </small>
+                  )}
+                  {datos?.desde && datos.n_jornadas > 0 && (
+                    <small className="fc-periodo">
+                      {datos.sp_acumulado != null
+                        ? t("portada_casa_desde_sp", {
+                          fecha: diaMes(datos.desde, idioma),
+                          n: datos.n_jornadas,
+                          sp: porcentaje(datos.sp_acumulado, idioma),
+                        })
+                        : t("portada_casa_desde", { fecha: diaMes(datos.desde, idioma), n: datos.n_jornadas })}
+                    </small>
+                  )}
                 </span>
-                <span className="fc-mini" aria-hidden="true">
-                  <Horquilla className="horquilla-mini" estrategia={EST_EJEMPLO[e.clave]} sp={SP_EJEMPLO}
-                    lienzo={LIENZO_MINI} delante={ej.delante} id={e.clave} />
-                </span>
+                {serie.length > 0 && lienzo && (
+                  <span className="fc-mini" aria-hidden="true">
+                    <Horquilla className="horquilla-mini" estrategia={valoresCasa} sp={valoresSp}
+                      lienzo={lienzo} delante={delante} id={e.clave} />
+                  </span>
+                )}
               </Link>
             );
           })}
         </div>
 
         <p className="nota nota-casa">
-          {t("portada_casa_nota", { sp: porcentaje(9.3, idioma) })}{" "}
+          {hayDatos ? t("portada_casa_nota") : t("portada_casa_nota_sin_datos")}{" "}
           <Link href={hrefPublico("/liga", idioma)}>{t("portada_casa_clasificacion")}</Link>
         </p>
       </div>
@@ -172,14 +200,15 @@ export function ReferenciasCasa({ idioma }: { idioma: Idioma }) {
 
 const CONFIANZA = ["banco", "cifrado", "papel"] as const;
 
-const FILAS_CONFIANZA = [
-  { clave: "calidad", pos: 1, alfa: 3.1, ancho: 78 },
-  { clave: "dividendo", pos: 2, alfa: 1.8, ancho: 64 },
-  { clave: "crecimiento", pos: 3, alfa: -0.6, ancho: 57 },
-] as const;
+const FILAS_CONFIANZA = ["calidad", "dividendo", "crecimiento"] as const;
 
-export function Confianza({ idioma }: { idioma: Idioma }) {
+export function Confianza({ calidad, dividendo, crecimiento, idioma }: {
+  calidad: number | null; dividendo: number | null; crecimiento: number | null; idioma: Idioma;
+}) {
   const t = useTranslations();
+  const porEstilo = { calidad, dividendo, crecimiento };
+  const maxPasan = Math.max(0, ...FILAS_CONFIANZA.map((c) => porEstilo[c] ?? 0));
+  const filas = FILAS_CONFIANZA.map((clave) => ({ clave, pasan: porEstilo[clave] }));
   return (
     <section className="seccion" id="confianza" aria-labelledby="confianza-t">
       <div className="contenedor">
@@ -192,21 +221,24 @@ export function Confianza({ idioma }: { idioma: Idioma }) {
           <div aria-hidden="true">
             <div className="confianza-top">
               <Marca className="confianza-marca" />
-              <span className="confianza-pill">{t("portada_ejemplo_etiqueta")}</span>
             </div>
             <div className="confianza-titulo">
               <span className="cf-liga">{t("portada_confianza_liga")}</span>
-              <span className="cf-jornada">{t("portada_confianza_jornada")}</span>
+              <span className="cf-jornada">{t("portada_confianza_sub")}</span>
             </div>
             <div className="confianza-filas">
-              {FILAS_CONFIANZA.map((fila) => (
+              {filas.map((fila, i) => (
                 <div className="confianza-fila" key={fila.clave}>
-                  <span className="cf-pos">{fila.pos}</span>
+                  <span className="cf-pos">{i + 1}</span>
                   <span className="cf-dato">
                     <span className="cf-nombre">{t(`builder_style_${fila.clave}_titulo`)}</span>
-                    <span className="cf-barra"><i style={{ width: `${fila.ancho}%` }} /></span>
+                    <span className="cf-barra">
+                      <i style={{ width: `${maxPasan > 0 && fila.pasan !== null ? (fila.pasan / maxPasan) * 100 : 0}%` }} />
+                    </span>
                   </span>
-                  <span className={`cf-valor ${fila.alfa >= 0 ? "pos" : "neg"}`}>{puntosPorcentuales(fila.alfa, idioma)}</span>
+                  <span className="cf-valor">
+                    {fila.pasan !== null ? miles(fila.pasan, idioma) : t("portada_sin_datos")}
+                  </span>
                 </div>
               ))}
             </div>

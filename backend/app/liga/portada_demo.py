@@ -12,7 +12,7 @@ from decimal import Decimal
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from app.liga import estrategias
+from app.liga import comparativa, estrategias
 from app.liga.mercado_stats import numero
 from app.liga.motor.catalogo import preparar
 from app.liga.motor.estilos import ESTILOS
@@ -65,6 +65,23 @@ class SemanaDemo(BaseModel):
     casa: list[CasaSemana]
 
 
+class PuntoAcumulado(BaseModel):
+    dia_fin: date
+    rentabilidad: Decimal
+    sp: Decimal
+
+
+class CasaAcumulada(BaseModel):
+    """Acumulado de todas las jornadas cerradas con resultado de la casa, sin filtrar temporada."""
+    casa: str
+    acumulado: Decimal | None
+    sp_acumulado: Decimal | None
+    dif_sp_acumulada: Decimal | None
+    desde: date | None
+    n_jornadas: int
+    serie: list[PuntoAcumulado]
+
+
 class PortadaOut(BaseModel):
     foto_id: int
     notas_del: str | None
@@ -72,6 +89,7 @@ class PortadaOut(BaseModel):
     anillos: list[Anillo]
     estilos: dict[str, EstiloDemo]
     semana: SemanaDemo | None
+    casa_acumulada: list[CasaAcumulada]
 
 
 class EmpresaRango(BaseModel):
@@ -162,6 +180,35 @@ def _semana(db) -> SemanaDemo | None:
     return SemanaDemo(dia_inicio=j.dia_inicio, dia_fin=j.dia_fin, sp=sp, casa=casa)
 
 
+def _acumular_casas(por_casa: dict[str, list[dict]]) -> list[CasaAcumulada]:
+    """Reutiliza la ventana oficial de comparativa para empatar la cifra con /liga."""
+    salida = []
+    for c in CASAS:
+        periodos = por_casa.get(c, [])
+        resumen = comparativa.acumular_periodos(periodos)
+        if resumen is None:
+            salida.append(CasaAcumulada(
+                casa=c, acumulado=None, sp_acumulado=None, dif_sp_acumulada=None,
+                desde=None, n_jornadas=0, serie=[]))
+            continue
+        serie = [PuntoAcumulado(**p) for p in comparativa.serie_acumulada_con_sp(periodos)]
+        salida.append(CasaAcumulada(
+            casa=c, acumulado=resumen["rentabilidad"], sp_acumulado=resumen["sp500"],
+            dif_sp_acumulada=resumen["diferencia_pp"], desde=resumen["desde"],
+            n_jornadas=resumen["periodos"], serie=serie))
+    return salida
+
+
+def _acumuladas(db) -> list[CasaAcumulada]:
+    filas = db.execute(text("""
+        select id::text as id, casa_clave from liga.estrategias
+        where casa_clave = any(cast(:casas as text[]))
+    """), {"casas": list(CASAS)}).mappings().all()
+    por_id = {f["casa_clave"]: f["id"] for f in filas}
+    cerrados = comparativa.periodos_cerrados(db, list(por_id.values()))
+    return _acumular_casas({c: cerrados.get(por_id[c], []) for c in CASAS if c in por_id})
+
+
 def _notas_del(scan_run_id: int) -> str | None:
     db = fabrica_sistema()
     try:
@@ -205,7 +252,8 @@ def portada(db, idioma: str) -> PortadaOut:
         datos = PortadaOut(
             foto_id=contexto.foto_id, notas_del=_notas_del(contexto.scan_run_id),
             total=len(ordenadas), anillos=_anillos(ordenadas),
-            estilos=_estilos(ordenadas, contexto, idioma), semana=_semana(db))
+            estilos=_estilos(ordenadas, contexto, idioma), semana=_semana(db),
+            casa_acumulada=_acumuladas(db))
         _guardar(clave, datos)
         return datos
 

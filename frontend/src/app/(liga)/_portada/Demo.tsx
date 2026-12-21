@@ -15,10 +15,6 @@ import { decimal, diaMes, miles, type Idioma } from "./formato";
 
 const OPCIONES_N = [3, 5, 7, 10] as const;
 type TamanoCartera = (typeof OPCIONES_N)[number];
-const TOTAL_DEFECTO = 5692;
-const PASAN_EJEMPLO: Record<string, number> = {
-  calidad: 412, dividendo: 298, crecimiento: 533, maduros: 611, balance: 357, castigadas: 128, pequenas: 741,
-};
 
 type Props = { datos: PortadaDemo | null; idioma: Idioma };
 
@@ -73,15 +69,17 @@ export function Demo({ datos, idioma }: Props) {
   }, [datos, bits, estiloDemo, elegidasVisibles, k]);
 
   const estiloCatalogo = ESTILOS.find((e) => e.clave === claveActual) ?? ESTILOS[0];
-  const total = datos?.total ?? TOTAL_DEFECTO;
-  const pasan = estiloDemo?.pasan ?? PASAN_EJEMPLO[claveActual];
-  const cuenta = datos && cuentaGlobo !== null ? cuentaGlobo : pasan;
+  const total = datos?.total ?? null;
+  const pasan = estiloDemo?.pasan ?? null;
+  const cuenta = datos && cuentaGlobo !== null ? cuentaGlobo : (pasan ?? 0);
   const nMostradas = datos ? elegidasVisibles.length : nEmpresas;
   const hayOpcionesDeshabilitadas = Boolean(datos && elegidas.length < OPCIONES_N[OPCIONES_N.length - 1]);
-  const descartadas = Math.max(total - pasan, 0);
-  const resto = Math.max(pasan - nMostradas, 0);
-  const anchoFiltro = Math.max((pasan / Math.max(total, 1)) * 100, 2).toFixed(1);
-  const anchoCorte = Math.max((nMostradas / Math.max(pasan, 1)) * 100, 2).toFixed(1);
+  const descartadas = datos && pasan !== null ? Math.max(datos.total - pasan, 0) : 0;
+  const resto = datos && pasan !== null ? Math.max(pasan - nMostradas, 0) : 0;
+  const anchoFiltro = datos && pasan !== null
+    ? Math.max((pasan / Math.max(datos.total, 1)) * 100, 2).toFixed(1) : "0";
+  const anchoCorte = datos && pasan !== null
+    ? Math.max((nMostradas / Math.max(pasan, 1)) * 100, 2).toFixed(1) : "0";
   const nombreEstilo = t(`builder_style_${claveActual}_titulo`);
   const avisoN = nMostradas === 3 ? t("portada_criba_aviso_3") : nMostradas === 10 ? t("portada_criba_aviso_10") : "";
   const pct = (valor: number) => `${valor}${idioma === "es" ? " %" : "%"}`;
@@ -119,7 +117,7 @@ export function Demo({ datos, idioma }: Props) {
 
         <div className="demo">
           <div className="demo-lado">
-            {datos && (
+            {datos && pasan !== null && (
               <div className="globo-caja" aria-label={t("portada_globo_aria", { total: miles(datos.total, idioma) })}>
                 <div className="globo-lienzo" ref={caja}>
                   <canvas ref={lienzo} role="img" aria-label={t("portada_globo_estado", {
@@ -172,7 +170,7 @@ export function Demo({ datos, idioma }: Props) {
                 <ol className="criba-pasos">
                   <li className="criba-paso">
                     <div className="criba-num">
-                      <b className="cifra">{miles(total, idioma)}</b>
+                      <b className="cifra">{total !== null ? miles(total, idioma) : t("portada_sin_datos")}</b>
                       <span>{t("portada_criba_empresas")}</span>
                     </div>
                     <div className="criba-cuerpo">
@@ -188,13 +186,13 @@ export function Demo({ datos, idioma }: Props) {
 
                   <li className="criba-paso">
                     <div className="criba-num">
-                      <b className="cifra">{miles(pasan, idioma)}</b>
+                      <b className="cifra">{pasan !== null ? miles(pasan, idioma) : t("portada_sin_datos")}</b>
                       <span>{t("portada_criba_pasan")}</span>
                     </div>
                     <div className="criba-cuerpo">
                       <h3>{t("portada_criba_paso2_t")}</h3>
                       <p>
-                        {datos
+                        {datos && pasan !== null
                           ? t("portada_criba_paso2_p", { descartadas: miles(descartadas, idioma) })
                           : t("portada_criba_paso2_p_sin_datos")}
                       </p>
@@ -212,7 +210,7 @@ export function Demo({ datos, idioma }: Props) {
 
                   <li className="criba-paso">
                     <div className="criba-num">
-                      <b className="cifra">{nMostradas}</b>
+                      <b className="cifra">{datos ? nMostradas : t("portada_sin_datos")}</b>
                       <span>{t("portada_criba_entran")}</span>
                     </div>
                     <div className="criba-cuerpo">
@@ -243,7 +241,7 @@ export function Demo({ datos, idioma }: Props) {
                         </p>
                       )}
                       <p>
-                        {datos
+                        {datos && pasan !== null
                           ? t("portada_criba_paso3_p", { pasan: miles(pasan, idioma), n: nMostradas, resto: miles(resto, idioma) })
                           : t("portada_criba_paso3_p_sin_datos", { n: nMostradas })}
                       </p>
@@ -282,7 +280,7 @@ export function Demo({ datos, idioma }: Props) {
                     {t("portada_criba_nota_real", { fecha: diaMes(datos.notas_del, idioma), total: miles(datos.total, idioma) })}
                   </p>
                 )}
-                {!datos && <p className="nota">{t("portada_criba_nota_ejemplo")}</p>}
+                {!datos && <p className="nota">{t("portada_criba_nota_sin_datos")}</p>}
               </div>
             </div>
             <p className="demo-acciones">

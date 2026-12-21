@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { rentabilidadAnualizada, tasaReal } from "@/lib/calculos";
+import { leerPortadaDemo } from "@/lib/liga/portada";
 import { calculadoraPorClave } from "../catalogo";
 import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { crearFormateadores } from "../_ui/formato";
@@ -20,6 +21,7 @@ export default async function PaginaRentabilidadAnualizada() {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const idioma = normalizeLocale(locale) ?? "es";
   const fmt = crearFormateadores(idioma);
+  const demo = await leerPortadaDemo(idioma);
 
   const anual = rentabilidadAnualizada({
     inicial: INICIO_RENTABILIDAD.inicial,
@@ -53,6 +55,7 @@ export default async function PaginaRentabilidadAnualizada() {
       bajada={t("calc_rentabilidad_bajada")}
       ejemploResuelto={ejemploResuelto}
       nota={t("calc_rentabilidad_nota")}
+      demo={demo}
       comoSeCalcula={
         <ComoSeCalcula
           titulo={t("calc_como_titulo")}

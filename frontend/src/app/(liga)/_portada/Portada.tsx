@@ -36,16 +36,28 @@ export function Portada({ demo, criptico, articulos = [], conActivos = true }: P
 
   if (sesion === "dentro") return null;
 
+  const calidad = demo?.estilos.calidad;
+
   return (
     <div className="portada">
       <CabeceraPublica conSesion={false} />
       <main>
-        <Hero total={demo?.total ?? null} idioma={idioma} />
+        <Hero
+          total={demo?.total ?? null}
+          pasanCalidad={calidad?.pasan ?? null}
+          elegidasCalidad={calidad ? calidad.cinco.length : null}
+          idioma={idioma}
+        />
         <Dolor />
         <Demo datos={demo} idioma={idioma} />
         <LigaSemana idioma={idioma} />
-        <ReferenciasCasa idioma={idioma} />
-        <Confianza idioma={idioma} />
+        <ReferenciasCasa casas={demo?.casa_acumulada ?? []} idioma={idioma} />
+        <Confianza
+          calidad={calidad?.pasan ?? null}
+          dividendo={demo?.estilos.dividendo?.pasan ?? null}
+          crecimiento={demo?.estilos.crecimiento?.pasan ?? null}
+          idioma={idioma}
+        />
         <PreguntasFrecuentes />
         {articulos.length > 0 && <BoletinPortadaSeccion articulos={articulos} idioma={idioma} />}
         <SuscripcionBoletin idioma={idioma} />

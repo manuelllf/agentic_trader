@@ -1333,6 +1333,85 @@
         "title": "CarteraResumenOut",
         "type": "object"
       },
+      "CasaAcumulada": {
+        "description": "Acumulado de todas las jornadas cerradas con resultado de la casa, sin filtrar temporada.",
+        "properties": {
+          "acumulado": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acumulado"
+          },
+          "casa": {
+            "title": "Casa",
+            "type": "string"
+          },
+          "desde": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desde"
+          },
+          "dif_sp_acumulada": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dif Sp Acumulada"
+          },
+          "n_jornadas": {
+            "title": "N Jornadas",
+            "type": "integer"
+          },
+          "serie": {
+            "items": {
+              "$ref": "#/components/schemas/PuntoAcumulado"
+            },
+            "title": "Serie",
+            "type": "array"
+          },
+          "sp_acumulado": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sp Acumulado"
+          }
+        },
+        "required": [
+          "casa",
+          "acumulado",
+          "sp_acumulado",
+          "dif_sp_acumulada",
+          "desde",
+          "n_jornadas",
+          "serie"
+        ],
+        "title": "CasaAcumulada",
+        "type": "object"
+      },
       "CasaSemana": {
         "properties": {
           "casa": {
@@ -6676,6 +6755,13 @@
             "title": "Anillos",
             "type": "array"
           },
+          "casa_acumulada": {
+            "items": {
+              "$ref": "#/components/schemas/CasaAcumulada"
+            },
+            "title": "Casa Acumulada",
+            "type": "array"
+          },
           "estilos": {
             "additionalProperties": {
               "$ref": "#/components/schemas/EstiloDemo"
@@ -6719,7 +6805,8 @@
           "total",
           "anillos",
           "estilos",
-          "semana"
+          "semana",
+          "casa_acumulada"
         ],
         "title": "PortadaOut",
         "type": "object"
@@ -7607,6 +7694,32 @@
           "caja_pct"
         ],
         "title": "PruebaOut",
+        "type": "object"
+      },
+      "PuntoAcumulado": {
+        "properties": {
+          "dia_fin": {
+            "format": "date",
+            "title": "Dia Fin",
+            "type": "string"
+          },
+          "rentabilidad": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Rentabilidad",
+            "type": "string"
+          },
+          "sp": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dia_fin",
+          "rentabilidad",
+          "sp"
+        ],
+        "title": "PuntoAcumulado",
         "type": "object"
       },
       "QuitadaOut": {

@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { mesesHastaObjetivo, objetivoFire, tasaReal } from "@/lib/calculos";
+import { leerPortadaDemo } from "@/lib/liga/portada";
 import { calculadoraPorClave } from "../catalogo";
 import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { crearFormateadores, formatearDuracion } from "../_ui/formato";
@@ -20,6 +21,7 @@ export default async function PaginaFire() {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const idioma = normalizeLocale(locale) ?? "es";
   const fmt = crearFormateadores(idioma);
+  const demo = await leerPortadaDemo(idioma);
   const traductor = (c: string, v?: Record<string, string | number>) => t(c, v);
 
   const objetivo = objetivoFire({ gastoMensual: INICIO_FIRE.gasto, retirada: INICIO_FIRE.retirada / 100 });
@@ -57,9 +59,9 @@ export default async function PaginaFire() {
       calculadora={CALC}
       idioma={idioma}
       t={traductor}
-      bajada={t("calc_fire_bajada")}
       ejemploResuelto={ejemploResuelto}
       nota={t("calc_fire_nota")}
+      demo={demo}
       comoSeCalcula={
         <ComoSeCalcula
           titulo={t("calc_como_titulo")}
