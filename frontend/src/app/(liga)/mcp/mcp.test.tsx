@@ -39,6 +39,8 @@ vi.mock("@/components/Enlace", () => ({
   ),
 }));
 
+import { HERRAMIENTAS_PERSONALES } from "@/lib/mcp/herramientas/personales";
+import { HERRAMIENTAS_PUBLICAS } from "@/lib/mcp/herramientas/publicas";
 import AsistentesPagina, { generateMetadata } from "./page";
 
 const valorOriginal = process.env.NEXT_PUBLIC_MCP_PERSONAL_ENABLED;
@@ -107,6 +109,21 @@ describe("página pública del servidor MCP", () => {
     expect(html).toContain("Vale cualquier otro cliente que admita servidores MCP");
   });
 
+  it("presenta los dos conectores con su dirección en los dos idiomas", async () => {
+    for (const idiomaPagina of ["es", "en"] as const) {
+      const html = await pintar(idiomaPagina);
+      expect(html).toContain("<code>https://vennett.app/api/mcp</code>");
+      expect(html).toContain("<code>https://vennett.app/api/mcp/me</code>");
+    }
+  });
+
+  it("lista exactamente las herramientas que publica cada servidor", async () => {
+    const html = await pintar("es");
+    const bloque = (id: string) => [...(html.split(`id="${id}"`)[1]?.split("</dl>")[0] ?? "").matchAll(/<code>([a-z_]+)<\/code>/g)].map((m) => m[1]);
+    expect(bloque("herramientas-publicas").sort()).toEqual(HERRAMIENTAS_PUBLICAS.map((h) => h.nombre).sort());
+    expect(bloque("herramientas-personales").sort()).toEqual(HERRAMIENTAS_PERSONALES.map((h) => h.nombre).sort());
+  });
+
   it("enlaza la ficha de Glama en español y en inglés, sin imagen", async () => {
     const url = "https://glama.ai/mcp/connectors/app.vennett/vennett";
     const es = await pintar("es");
@@ -162,8 +179,11 @@ describe("metadatos y versión inglesa", () => {
       "x-default": "https://vennett.app/en/mcp",
     });
 
+    expect(es.openGraph?.images).toMatchObject([{ url: "https://vennett.app/og-mcp-es.png" }]);
+
     idioma.valor = "en";
     const en = await generateMetadata();
+    expect(en.openGraph?.images).toMatchObject([{ url: "https://vennett.app/og-mcp-en.png" }]);
     expect(en.alternates?.canonical).toBe("https://vennett.app/en/mcp");
     expect(en.alternates?.languages).toEqual({
       es: "https://vennett.app/mcp",
@@ -214,6 +234,11 @@ describe("interacción de la página", () => {
 
     await act(async () => {
       boton("Copiar dirección")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(clipboard).toHaveBeenCalledWith("https://vennett.app/api/mcp");
+    await act(async () => {
+      host!.querySelector<HTMLButtonElement>("#conectar .asist-url-strip button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       await Promise.resolve();
     });
     expect(clipboard).toHaveBeenCalledWith("https://vennett.app/api/mcp/me");

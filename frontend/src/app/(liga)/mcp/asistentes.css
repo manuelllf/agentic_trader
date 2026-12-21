@@ -1,7 +1,6 @@
 /* Página pública de asistentes (maqueta v2). Todo acotado a .lg .asist-pagina. */
 
 .lg .asist-pagina {
-  --asist-sand: var(--p-sand);
   --asist-sombra: 0 1px 2px rgba(11, 27, 26, .04), 0 10px 28px rgba(11, 27, 26, .05);
   --asist-cierre: var(--p-petroleo-900);
   --asist-cierre-ink: var(--p-petroleo-50);
@@ -40,7 +39,6 @@
 
 /* Secciones y titulares */
 .lg .asist-pagina .asist-sec { padding: 32px 0; border-bottom: 1px solid var(--line); }
-.lg .asist-pagina .asist-sand { background: var(--asist-sand); }
 .lg .asist-pagina .asist-hero { padding: 32px 0; }
 .lg .asist-pagina h1 {
   margin: 0; font-size: 32px; line-height: 1.08; letter-spacing: -.026em; font-weight: 700;
@@ -96,6 +94,21 @@
   .lg .asist-pagina .asist-lim-fila {
     grid-template-columns: 220px minmax(0, 1fr); gap: 16px; padding: 13px 18px; align-items: baseline;
   }
+}
+
+/* Los dos conectores y la lista de herramientas */
+.lg .asist-pagina .asist-dos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 860px) {
+  .lg .asist-pagina .asist-dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.lg .asist-pagina .asist-dos .asist-url-strip { background: var(--bg); }
+.lg .asist-pagina .asist-txt { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--ink2); }
+.lg .asist-pagina .asist-sub { margin: 20px 0 10px; }
+.lg .asist-pagina .asist-nombres { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
+.lg .asist-pagina .asist-nombres code,
+.lg .asist-pagina .asist-sec-head code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere;
 }
 
 /* Guía por asistente */

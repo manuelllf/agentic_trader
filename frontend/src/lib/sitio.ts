@@ -26,14 +26,15 @@ export function tituloSeo(titulo: string): string {
   return `${(ultimoEspacio > 30 ? corte.slice(0, ultimoEspacio) : corte).replace(/[\s,;:.\-]+$/, "")}…`;
 }
 
-export function metadataCompartir({ titulo, descripcion, idioma, ruta, indexar = true, markdown = false }: {
+export function metadataCompartir({ titulo, descripcion, idioma, ruta, indexar = true, markdown = false, imagenPropia }: {
   titulo: string; descripcion: string; idioma: string; ruta: string; indexar?: boolean; markdown?: boolean;
+  imagenPropia?: { ruta: string; alt: string };
 }): Metadata {
   const locale = normalizeLocale(idioma) ?? "es";
   const textos = locale === "en" ? en : es;
   const imagen = {
-    url: `${URL_PUBLICA}/og-vennett.png`, width: 1200, height: 630,
-    alt: textos.system_imagen_compartir_alt,
+    url: `${URL_PUBLICA}${imagenPropia?.ruta ?? "/og-vennett.png"}`, width: 1200, height: 630,
+    alt: imagenPropia?.alt ?? textos.system_imagen_compartir_alt,
   };
   // Las páginas con versión en cada idioma se anuncian entre sí y cada una es su propia canónica.
   const versiones = indexar && esRutaTraducible(ruta) ? urlsDeIdiomas(URL_PUBLICA, ruta) : null;

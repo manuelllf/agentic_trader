@@ -48,6 +48,47 @@ function IconoCopia() {
   );
 }
 
+/** Una dirección MCP con su botón de copiar. */
+export function FranjaDireccion({ url, etiqueta, copiar, copiada, fallo }: {
+  url: string; etiqueta: string; copiar: string; copiada: string; fallo: string;
+}) {
+  const [estado, setEstado] = useState<EstadoCopia>("reposo");
+  const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (temporizador.current) clearTimeout(temporizador.current);
+  }, []);
+
+  const copiarDireccion = async () => {
+    try {
+      await copiarTexto(url);
+      setEstado("ok");
+    } catch {
+      setEstado("mal");
+    } finally {
+      if (temporizador.current) clearTimeout(temporizador.current);
+      temporizador.current = setTimeout(() => setEstado("reposo"), 2600);
+    }
+  };
+
+  return (
+    <div className="asist-url-strip">
+      <div className="asist-url-strip-l">
+        <small>{etiqueta}</small>
+        <code>{url}</code>
+      </div>
+      <button
+        type="button"
+        className={`asist-btn asist-btn-sec asist-btn-sm${estado === "ok" ? " sg-copiando-ok" : estado === "mal" ? " sg-copiando-mal" : ""}`}
+        onClick={() => void copiarDireccion()}
+      >
+        <IconoCopia />
+        <span>{estado === "ok" ? copiada : estado === "mal" ? fallo : copiar}</span>
+      </button>
+    </div>
+  );
+}
+
 export function GuiaAsistentes({
   proveedores,
   etiquetas,
@@ -56,7 +97,6 @@ export function GuiaAsistentes({
   etiquetas: EtiquetasGuia;
 }) {
   const [activo, setActivo] = useState<ProveedorId>(proveedores[0]?.id ?? "claude");
-  const [estadoUrl, setEstadoUrl] = useState<EstadoCopia>("reposo");
   const [estadoCliente, setEstadoCliente] = useState<EstadoCopia>("reposo");
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -87,17 +127,6 @@ export function GuiaAsistentes({
     document.getElementById(`asist-tab-${siguiente.id}`)?.focus();
   };
 
-  const copiarDireccion = async () => {
-    try {
-      await copiarTexto(etiquetas.urlMcp);
-      setEstadoUrl("ok");
-    } catch {
-      setEstadoUrl("mal");
-    } finally {
-      alTerminar(setEstadoUrl);
-    }
-  };
-
   const copiarCliente = async (clientId: string) => {
     try {
       await copiarTexto(clientId);
@@ -111,22 +140,8 @@ export function GuiaAsistentes({
 
   return (
     <>
-      <div className="asist-url-strip">
-        <div className="asist-url-strip-l">
-          <small>{etiquetas.direccion}</small>
-          <code>{etiquetas.urlMcp}</code>
-        </div>
-        <button
-          type="button"
-          className={`asist-btn asist-btn-sec asist-btn-sm${estadoUrl === "ok" ? " sg-copiando-ok" : estadoUrl === "mal" ? " sg-copiando-mal" : ""}`}
-          onClick={() => void copiarDireccion()}
-        >
-          <IconoCopia />
-          <span>
-            {estadoUrl === "ok" ? etiquetas.direccionCopiada : estadoUrl === "mal" ? etiquetas.copiaFallo : etiquetas.copiarDireccion}
-          </span>
-        </button>
-      </div>
+      <FranjaDireccion url={etiquetas.urlMcp} etiqueta={etiquetas.direccion} copiar={etiquetas.copiarDireccion}
+        copiada={etiquetas.direccionCopiada} fallo={etiquetas.copiaFallo} />
       <div className="asist-guia-tabs" role="tablist" aria-label={etiquetas.tabsAria}>
         {proveedores.map((prov, indice) => {
           const activa = prov.id === activo;

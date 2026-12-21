@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 export const URL_MCP = "https://vennett.app/api/mcp/me";
-export const CLAUDE_CLIENT_ID = "dcb0bc49-b1b6-4b63-ab83-04b8163d3045";
+export const URL_MCP_PUBLICO = "https://vennett.app/api/mcp";export const CLAUDE_CLIENT_ID = "dcb0bc49-b1b6-4b63-ab83-04b8163d3045";
 export const EVENTO_CAMBIO_ASISTENTES = "vennett:asistentes-cambio";
 
 export const ORDEN_PROVEEDORES = ["claude", "openai", "mistralai", "perplexity"] as const;

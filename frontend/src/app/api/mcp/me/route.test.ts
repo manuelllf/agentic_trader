@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reiniciarLimites } from "@/lib/mcp/guardas";
+import { HERRAMIENTAS_PUBLICAS } from "@/lib/mcp/herramientas/publicas";
 
 vi.mock("@/lib/mcp/sesion", async (original) => ({
   ...(await original<typeof import("@/lib/mcp/sesion")>()),
@@ -66,11 +67,20 @@ describe("MCP personal", () => {
     expect((await GET(new Request("https://vennett.app/api/mcp/me"))).status).toBe(401);
   });
 
+  it("incluye todo lo del MCP público, para que con cuenta baste un conector", async () => {
+    const cuerpo = (await (await pedir("tools/list", {}, "token-bueno")).json()) as { result: { tools: { name: string }[] } };
+    const nombres = cuerpo.result.tools.map((t) => t.name);
+    expect(nombres).toEqual(expect.arrayContaining(HERRAMIENTAS_PUBLICAS.map((h) => h.nombre)));
+    expect(new Set(nombres).size).toBe(nombres.length);
+  });
+
   it("lista las herramientas personales: todo lectura salvo la de borradores", async () => {
     const cuerpo = (await (await pedir("tools/list", {}, "token-bueno")).json()) as { result: { tools: { name: string; annotations: unknown }[] } };
     expect(cuerpo.result.tools.map((t) => t.name)).toEqual([
       "get_my_strategies", "get_my_strategy_detail", "get_my_jornada_results", "get_my_league_position",
       "get_strategy_catalog", "check_strategy_draft", "create_strategy_draft",
+      "get_league_standings", "get_house_strategies", "run_financial_calculator",
+      "search_blog_articles", "get_blog_article", "get_glossary_guide",
     ]);
     for (const t of cuerpo.result.tools) {
       const escribe = t.name === "create_strategy_draft";

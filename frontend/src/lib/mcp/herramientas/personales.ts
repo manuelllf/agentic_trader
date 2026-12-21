@@ -7,6 +7,7 @@ import { idiomaSchema, redondear } from "../comun";
 import { conAviso, urlPublica } from "../descargo";
 import { ESCRITURA_BORRADOR, type DefinicionHerramienta, type HerramientaAny, type Resultado } from "../herramienta";
 import { camposBorrador, catalogoDeEstrategias, comprobarBorrador } from "./estrategias";
+import { HERRAMIENTAS_PUBLICAS } from "./publicas";
 
 export type ContextoPersonal = { token: string };
 
@@ -260,6 +261,9 @@ const comprobarPersonal: HerramientaAny<ContextoPersonal> = {
   },
 };
 
+// Una herramienta pública servida aquí: el token no le llega.
+const sinToken = (h: HerramientaAny): HerramientaAny<ContextoPersonal> => ({ ...h, ejecutar: (args) => h.ejecutar(args) });
+
 export const HERRAMIENTAS_PERSONALES: HerramientaAny<ContextoPersonal>[] = [
   misEstrategias,
   detalleEstrategia,
@@ -268,4 +272,6 @@ export const HERRAMIENTAS_PERSONALES: HerramientaAny<ContextoPersonal>[] = [
   catalogoPersonal,
   comprobarPersonal,
   crearBorrador,
+  // El resto del público, para que con cuenta baste un conector.
+  ...HERRAMIENTAS_PUBLICAS.filter((h) => h !== catalogoDeEstrategias && h !== comprobarBorrador).map(sinToken),
 ];

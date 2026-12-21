@@ -5,8 +5,8 @@ import { normalizeLocale } from "@/i18n/locale";
 import { JsonLd, migasJsonLd } from "@/lib/jsonLd";
 import { metadataCompartir } from "@/lib/sitio";
 import { asistentesMcpHabilitado } from "../cuenta/asistentes/habilitado";
-import { ORDEN_PROVEEDORES, PROVEEDORES, URL_MCP } from "../cuenta/asistentes/proveedores";
-import { GuiaAsistentes, type GuiaProveedor } from "./GuiaAsistentes";
+import { ORDEN_PROVEEDORES, PROVEEDORES, URL_MCP, URL_MCP_PUBLICO } from "../cuenta/asistentes/proveedores";
+import { FranjaDireccion, GuiaAsistentes, type GuiaProveedor } from "./GuiaAsistentes";
 import "./asistentes.css";
 
 const LIMITES = [
@@ -14,6 +14,33 @@ const LIMITES = [
   ["asistentes_limites_escribir_titulo", "asistentes_limites_escribir_texto"],
   ["asistentes_limites_no_hacer_titulo", "asistentes_limites_no_hacer_texto"],
   ["asistentes_limites_no_ver_titulo", "asistentes_limites_no_ver_texto"],
+] as const;
+
+// Título, explicación y nombres de herramienta; una prueba exige que sean las que publica cada servidor.
+const HERRAMIENTAS_PUBLICO = [
+  ["asistentes_h_liga_titulo", "asistentes_h_liga_texto", ["get_league_standings"]],
+  ["asistentes_h_casa_titulo", "asistentes_h_casa_texto", ["get_house_strategies"]],
+  ["asistentes_h_calculadora_titulo", "asistentes_h_calculadora_texto", ["run_financial_calculator"]],
+  ["asistentes_h_buscar_titulo", "asistentes_h_buscar_texto", ["search_blog_articles"]],
+  ["asistentes_h_leer_titulo", "asistentes_h_leer_texto", ["get_blog_article"]],
+  ["asistentes_h_guias_titulo", "asistentes_h_guias_texto", ["get_glossary_guide"]],
+  ["asistentes_h_catalogo_titulo", "asistentes_h_catalogo_texto", ["get_strategy_catalog"]],
+  ["asistentes_h_comprobar_titulo", "asistentes_h_comprobar_texto", ["check_strategy_draft"]],
+] as const;
+
+const HERRAMIENTAS_PERSONAL = [
+  ["asistentes_h_mias_titulo", "asistentes_h_mias_texto", ["get_my_strategies"]],
+  ["asistentes_h_detalle_titulo", "asistentes_h_detalle_texto", ["get_my_strategy_detail"]],
+  ["asistentes_h_resultados_titulo", "asistentes_h_resultados_texto", ["get_my_jornada_results"]],
+  ["asistentes_h_puesto_titulo", "asistentes_h_puesto_texto", ["get_my_league_position"]],
+  ["asistentes_h_borrador_titulo", "asistentes_h_borrador_texto", ["create_strategy_draft"]],
+  ["asistentes_h_todo_titulo", "asistentes_h_todo_texto", HERRAMIENTAS_PUBLICO.flatMap(([, , nombres]) => nombres)],
+] as const;
+
+const PREGUNTAS_PUBLICO = [
+  "asistentes_preguntas_publicas_1",
+  "asistentes_preguntas_publicas_2",
+  "asistentes_preguntas_publicas_3",
 ] as const;
 
 const PREGUNTAS = [
@@ -41,6 +68,7 @@ export async function generateMetadata() {
     descripcion: t("asistentes_meta_descripcion"),
     idioma,
     ruta: "/mcp",
+    imagenPropia: { ruta: `/og-mcp-${normalizeLocale(idioma) ?? "es"}.png`, alt: t("asistentes_imagen_alt") },
   });
 }
 
@@ -74,6 +102,27 @@ export default async function McpPagina() {
     };
   });
 
+  const copia = {
+    etiqueta: t("asistentes_direccion"),
+    copiar: t("asistentes_guia_copiar_direccion"),
+    copiada: t("asistentes_guia_direccion_copiada"),
+    fallo: t("asistentes_guia_copia_fallo"),
+  };
+
+  const herramientas = (id: string, filas: typeof HERRAMIENTAS_PUBLICO | typeof HERRAMIENTAS_PERSONAL) => (
+    <dl className="asist-limites" id={id}>
+      {filas.map(([titulo, texto, nombres]) => (
+        <div key={titulo} className="asist-lim-fila">
+          <dt>{t(titulo)}</dt>
+          <dd>
+            {t(texto)}
+            <span className="asist-nombres">{nombres.map((nombre) => <code key={nombre}>{nombre}</code>)}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+
   return (
     <main className="scroll lv-pagina pg-pagina asist-pagina">
       <JsonLd datos={datos} />
@@ -84,20 +133,77 @@ export default async function McpPagina() {
             <p className="asist-lead">{t("asistentes_bajada")}</p>
             <div className="asist-hero-ctas">
               <a className="asist-btn asist-btn-pri" href="#conectar">{t("asistentes_cta_conectar")}</a>
-              <a className="asist-btn asist-btn-sec" href="#permisos">{t("asistentes_cta_permisos")}</a>
+              <a className="asist-btn asist-btn-sec" href="#herramientas">{t("asistentes_cta_herramientas")}</a>
             </div>
           </div>
         </section>
 
-        <section className="asist-sec asist-sand" id="cuenta-vista">
+        <section className="asist-sec" id="conectores">
           <div className="asist-wrap">
             <div className="asist-sec-head">
-              <h2>{t("asistentes_cuenta_titulo")}</h2>
-              <p>{t("asistentes_cuenta_texto")}</p>
-              <Link className="asist-btn asist-btn-sec asist-btn-sm asist-cuenta-cta" href="/cuenta/asistentes">
-                {t("asistentes_cuenta_enlace")}
-              </Link>
+              <h2>{t("asistentes_conectores_titulo")}</h2>
+              <p>{t("asistentes_conectores_texto")}</p>
             </div>
+            <div className="asist-dos">
+              <div className="asist-guia-card">
+                <div className="asist-guia-cab">
+                  <h3>{t("asistentes_publico_nombre")}</h3>
+                  <p>{t("asistentes_publico_meta")}</p>
+                </div>
+                <FranjaDireccion url={URL_MCP_PUBLICO} {...copia} />
+                <p className="asist-txt">{t("asistentes_publico_texto")}</p>              </div>
+              <div className="asist-guia-card">
+                <div className="asist-guia-cab">
+                  <h3>{t("asistentes_personal_nombre")}</h3>
+                  <p>{t("asistentes_personal_meta")}</p>
+                </div>
+                <FranjaDireccion url={URL_MCP} {...copia} />
+                <p className="asist-txt">{t("asistentes_personal_texto")}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="asist-sec" id="conectar">
+          <div className="asist-wrap">
+            <div className="asist-sec-head">
+              <h2>{t("asistentes_guia_titulo")}</h2>
+              <p><b>{t("asistentes_guia_publico_titulo")}</b> {t("asistentes_guia_publico_texto")} <code>{URL_MCP_PUBLICO}</code></p>
+              <p><b>{t("asistentes_guia_personal_titulo")}</b> {t("asistentes_guia_personal_texto")}</p>
+            </div>
+            <GuiaAsistentes
+              proveedores={proveedores}
+              etiquetas={{
+                urlMcp: URL_MCP,
+                direccion: t("asistentes_guia_direccion"),
+                copiarDireccion: t("asistentes_guia_copiar_direccion"),
+                direccionCopiada: t("asistentes_guia_direccion_copiada"),
+                tabsAria: t("asistentes_guia_tabs_aria"),
+                idCliente: t("app_cuenta_asistentes_id_cliente"),
+                copiarCliente: t("app_cuenta_asistentes_copiar"),
+                clienteCopiado: t("app_cuenta_asistentes_copiado"),
+                copiaFallo: t("asistentes_guia_copia_fallo"),
+              }}
+            />
+            <p className="asist-guia-extra">{t("asistentes_guia_extra")}</p>
+            <p className="asist-guia-extra">
+              <a className="asist-a" href="https://glama.ai/mcp/connectors/app.vennett/vennett" target="_blank" rel="noopener noreferrer">
+                {t("asistentes_glama_enlace")}
+              </a>
+            </p>
+          </div>
+        </section>
+
+        <section className="asist-sec" id="herramientas">
+          <div className="asist-wrap">
+            <div className="asist-sec-head">
+              <h2>{t("asistentes_herramientas_titulo")}</h2>
+              <p>{t("asistentes_herramientas_texto")}</p>
+            </div>
+            <h3 className="asist-sub">{t("asistentes_publico_nombre")}</h3>
+            {herramientas("herramientas-publicas", HERRAMIENTAS_PUBLICO)}
+            <h3 className="asist-sub">{t("asistentes_personal_nombre")}</h3>
+            {herramientas("herramientas-personales", HERRAMIENTAS_PERSONAL)}
           </div>
         </section>
 
@@ -124,6 +230,13 @@ export default async function McpPagina() {
               <h2>{t("asistentes_preguntas_titulo")}</h2>
               <p>{t("asistentes_preguntas_intro")}</p>
             </div>
+            <h3 className="asist-sub">{t("asistentes_preguntas_publico_titulo")}</h3>
+            <ul className="asist-preguntas">
+              {PREGUNTAS_PUBLICO.map((clave) => (
+                <li key={clave}>{t(clave)}</li>
+              ))}
+            </ul>
+            <h3 className="asist-sub">{t("asistentes_preguntas_personal_titulo")}</h3>
             <ul className="asist-preguntas">
               {PREGUNTAS.map((clave) => (
                 <li key={clave}>{t(clave)}</li>
@@ -132,7 +245,19 @@ export default async function McpPagina() {
           </div>
         </section>
 
-        <section className="asist-sec asist-sand" id="faq">
+        <section className="asist-sec" id="cuenta-vista">
+          <div className="asist-wrap">
+            <div className="asist-sec-head">
+              <h2>{t("asistentes_cuenta_titulo")}</h2>
+              <p>{t("asistentes_cuenta_texto")}</p>
+              <Link className="asist-btn asist-btn-sec asist-btn-sm asist-cuenta-cta" href="/cuenta/asistentes">
+                {t("asistentes_cuenta_enlace")}
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="asist-sec" id="faq">
           <div className="asist-wrap">
             <div className="asist-sec-head">
               <h2>{t("asistentes_faq_titulo")}</h2>
@@ -149,35 +274,6 @@ export default async function McpPagina() {
               <Link className="asist-a" href="/aprender/que-es-mcp">
                 {t("asistentes_guia_mcp_enlace")}
               </Link>
-            </p>
-          </div>
-        </section>
-
-        <section className="asist-sec asist-sand" id="conectar">
-          <div className="asist-wrap">
-            <div className="asist-sec-head">
-              <h2>{t("asistentes_guia_titulo")}</h2>
-              <p>{t("asistentes_guia_intro")}</p>
-            </div>
-            <GuiaAsistentes
-              proveedores={proveedores}
-              etiquetas={{
-                urlMcp: URL_MCP,
-                direccion: t("asistentes_guia_direccion"),
-                copiarDireccion: t("asistentes_guia_copiar_direccion"),
-                direccionCopiada: t("asistentes_guia_direccion_copiada"),
-                tabsAria: t("asistentes_guia_tabs_aria"),
-                idCliente: t("app_cuenta_asistentes_id_cliente"),
-                copiarCliente: t("app_cuenta_asistentes_copiar"),
-                clienteCopiado: t("app_cuenta_asistentes_copiado"),
-                copiaFallo: t("asistentes_guia_copia_fallo"),
-              }}
-            />
-            <p className="asist-guia-extra">{t("asistentes_guia_extra")}</p>
-            <p className="asist-guia-extra">
-              <a className="asist-a" href="https://glama.ai/mcp/connectors/app.vennett/vennett" target="_blank" rel="noopener noreferrer">
-                {t("asistentes_glama_enlace")}
-              </a>
             </p>
           </div>
         </section>
