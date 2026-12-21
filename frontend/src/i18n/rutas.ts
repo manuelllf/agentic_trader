@@ -224,7 +224,8 @@ export function rutaCanonicaEnIngles(ruta: string): string | null {
   return esMd ? `${canonica}.md` : canonica;
 }
 
-function partir(href: string): [string, string] {
+/** Separa la ruta de su query o fragmento: las tablas de traducción solo entienden la ruta. */
+export function partir(href: string): [string, string] {
   const corte = href.search(/[?#]/);
   return corte === -1 ? [href, ""] : [href.slice(0, corte), href.slice(corte)];
 }

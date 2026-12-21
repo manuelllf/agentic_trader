@@ -62,7 +62,7 @@ export async function metadataBlog(idioma: Locale, slug?: string): Promise<Metad
   const url = `${URL_PUBLICA}${rutaBlog(idioma, slug)}`;
   const urlEs = `${URL_PUBLICA}${rutaBlog("es", slug)}`;
   const urlEn = `${URL_PUBLICA}${rutaBlog("en", slug)}`;
-  const imagen = articulo ? `${url}/imagen` : `${URL_PUBLICA}/og-vennett.png`;
+  const imagen = articulo ? `${url}/imagen` : `${URL_PUBLICA}/og-vennett-${idioma}.png`;
   return {
     title: tituloSeo(title), description,
     alternates: {

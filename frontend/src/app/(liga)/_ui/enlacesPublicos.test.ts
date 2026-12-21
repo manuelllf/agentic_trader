@@ -26,6 +26,13 @@ describe("menú público", () => {
     expect(hrefPublico("/crear", "en")).toBe("/crear");
   });
 
+  it("conserva la query y el fragmento al poner el idioma", () => {
+    expect(hrefPublico("/registrar?next=%2Fcrear", "en")).toBe("/en/sign-up?next=%2Fcrear");
+    expect(hrefPublico("/en/sign-up?next=%2Fcrear", "es")).toBe("/registrar?next=%2Fcrear");
+    expect(hrefPublico("/estrategias#casa", "en")).toBe("/en/strategies#casa");
+    expect(hrefPublico("/crear?idea=a", "en")).toBe("/crear?idea=a");
+  });
+
   it("marca la sección de la página, con o sin idioma, y ninguna en las demás", () => {
     expect(seccionActiva("/")).toBe("inicio");
     expect(seccionActiva("/en")).toBe("inicio");

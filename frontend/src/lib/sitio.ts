@@ -33,7 +33,7 @@ export function metadataCompartir({ titulo, descripcion, idioma, ruta, indexar =
   const locale = normalizeLocale(idioma) ?? "es";
   const textos = locale === "en" ? en : es;
   const imagen = {
-    url: `${URL_PUBLICA}${imagenPropia?.ruta ?? "/og-vennett.png"}`, width: 1200, height: 630,
+    url: `${URL_PUBLICA}${imagenPropia?.ruta ?? `/og-vennett-${locale}.png`}`, width: 1200, height: 630,
     alt: imagenPropia?.alt ?? textos.system_imagen_compartir_alt,
   };
   // Las páginas con versión en cada idioma se anuncian entre sí y cada una es su propia canónica.
