@@ -28,7 +28,7 @@ describe("versiones por idioma", () => {
     expect(alternates?.languages).toEqual({
       es: ruta === "/" ? "https://vennett.app/" : `https://vennett.app${ruta}`,
       en: ruta === "/" ? "https://vennett.app/en" : `https://vennett.app/en${ruta}`,
-      "x-default": ruta === "/" ? "https://vennett.app/" : `https://vennett.app${ruta}`,
+      "x-default": ruta === "/" ? "https://vennett.app/en" : `https://vennett.app/en${ruta}`,
     });
   });
 

@@ -67,7 +67,7 @@ export async function metadataBlog(idioma: Locale, slug?: string): Promise<Metad
     title: tituloSeo(title), description,
     alternates: {
       canonical: url,
-      ...(tieneAlternativo && { languages: { es: urlEs, en: urlEn, "x-default": urlEs } }),
+      ...(tieneAlternativo && { languages: { es: urlEs, en: urlEn, "x-default": urlEn } }),
       ...(slug && { types: { "text/markdown": `${url}.md` } }),
     },
     openGraph: {

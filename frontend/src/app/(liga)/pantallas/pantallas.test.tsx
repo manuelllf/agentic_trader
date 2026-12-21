@@ -125,7 +125,7 @@ describe("metadatos canónicos y hreflang", () => {
     for (const meta of [es, en]) {
       expect(meta.alternates?.languages).toEqual({
         es: "https://vennett.app/screener", en: "https://vennett.app/en/screener",
-        "x-default": "https://vennett.app/screener",
+        "x-default": "https://vennett.app/en/screener",
       });
     }
     expect(es.alternates?.canonical).toBe("https://vennett.app/screener");
@@ -142,7 +142,7 @@ describe("metadatos canónicos y hreflang", () => {
     expect(es.alternates?.languages).toEqual({
       es: "https://vennett.app/screener/acciones-per-bajo-eeuu",
       en: "https://vennett.app/en/screener/low-pe-us-stocks",
-      "x-default": "https://vennett.app/screener/acciones-per-bajo-eeuu",
+      "x-default": "https://vennett.app/en/screener/low-pe-us-stocks",
     });
     expect(es.alternates?.canonical).toBe("https://vennett.app/screener/acciones-per-bajo-eeuu");
     expect(en.alternates?.canonical).toBe("https://vennett.app/en/screener/low-pe-us-stocks");
@@ -357,7 +357,7 @@ describe("sitemap-screens.xml", () => {
     expect(xml).toContain("<loc>https://vennett.app/en/screener</loc>");
     expect(xml).toContain("<loc>https://vennett.app/screener/acciones-per-bajo-eeuu</loc>");
     expect(xml).toContain("<loc>https://vennett.app/en/screener/low-pe-us-stocks</loc>");
-    expect(xml).toContain('hreflang="x-default" href="https://vennett.app/screener/acciones-per-bajo-eeuu"');
+    expect(xml).toContain('hreflang="x-default" href="https://vennett.app/en/screener/low-pe-us-stocks"');
     expect(xml).toContain("top-rated-sp500-stocks");
     expect((xml.match(/<url>/g) ?? [])).toHaveLength(2 + 18 * 2);
   });

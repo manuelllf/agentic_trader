@@ -209,11 +209,12 @@ describe("estilos", () => {
     expect(html).not.toMatch(/estr_|builder_|app_crear_|portada_criba/);
   });
 
-  it("en inglés con datos reales muestra la frescura y la justificación traducidas", async () => {
+  it("en inglés con datos reales muestra la frescura y filas limpias sin texto repetido", async () => {
     portada.valor = demoReal("calidad");
     const html = await pintarEstilo("calidad", "en");
     expect(html).toContain("Scan from November 30");
-    expect(html).toContain("Score 90.0 in the scan from November 30: meets the rules of Quality at a reasonable price.");
+    expect(html).toContain("Score 90.0");
+    expect(html).not.toContain("criba-just");
     expect(html).not.toMatch(/estr_|builder_|app_crear_|portada_criba/);
   });
 
@@ -228,7 +229,7 @@ describe("estilos", () => {
     expect(html).toContain(estrategiasEs.estr_estilo_ver_reglas);
   });
 
-  it("la criba usa los datos reales de la foto, con justificación, frescura y fecha en el JSON-LD", async () => {
+  it("la criba usa los datos reales de la foto, con frescura y fecha en el JSON-LD, sin texto repetido por fila", async () => {
     portada.valor = demoReal("calidad");
     const html = await pintarEstilo("calidad");
     expect(html).toContain("De 5.692 empresas a 5");
@@ -237,8 +238,8 @@ describe("estilos", () => {
     expect(html).not.toContain("Zeta SA");
     expect(html).toContain("Foto del 30 de noviembre");
     expect(html).toContain("Escaneo del 30 de noviembre");
-    expect(html).toContain("Nota 90,0 en el escaneo del 30 de noviembre: supera las reglas de Calidad a precio razonable.");
-    expect(html.match(/supera las reglas de/g)).toHaveLength(5);
+    expect(html).not.toContain("criba-just");
+    expect(html).not.toContain("supera las reglas de");
     expect(html).toContain('"dateModified":"2026-11-30"');
     expect(html).not.toContain('class="etiqueta-ej"');
     expect(html).not.toContain("Empresa de ejemplo");

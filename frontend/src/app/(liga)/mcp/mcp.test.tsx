@@ -148,7 +148,7 @@ describe("metadatos y versión inglesa", () => {
     expect(es.alternates?.languages).toEqual({
       es: "https://vennett.app/mcp",
       en: "https://vennett.app/en/mcp",
-      "x-default": "https://vennett.app/mcp",
+      "x-default": "https://vennett.app/en/mcp",
     });
 
     idioma.valor = "en";
@@ -157,7 +157,7 @@ describe("metadatos y versión inglesa", () => {
     expect(en.alternates?.languages).toEqual({
       es: "https://vennett.app/mcp",
       en: "https://vennett.app/en/mcp",
-      "x-default": "https://vennett.app/mcp",
+      "x-default": "https://vennett.app/en/mcp",
     });
   });
 

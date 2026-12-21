@@ -142,7 +142,7 @@
   "learn_g8_calc_t": "Try it with real data",
   "learn_g8_calc_d": "Compare a company against the S&P 500 over the same dates, with dividends included.",
   "learn_g9_t": "What compound interest is",
-  "learn_g9_desc": "What compound interest is, with a 30-year example: why starting early matters more than nailing the percentage.",
+  "learn_g9_desc": "What compound interest is, with a 30-year example and the rule of 72. Then try your own case in the calculator.",
   "learn_g9_lead": "Your money earns interest, and that interest earns more interest. At first you barely notice. Over the years, you do.",
   "learn_g9_s1_t": "What it is",
   "learn_g9_s1_d": "It means earning interest on the interest you have already earned. With simple interest, each year you are paid only on what you put in on day one. With compound interest, each year you are paid on what you put in plus everything accumulated so far. The difference looks small, but it grows every year.",

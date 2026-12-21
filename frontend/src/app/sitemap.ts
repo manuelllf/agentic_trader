@@ -33,7 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .flatMap(ruta => {
       // Cada página se lista en sus dos idiomas, y las dos entradas se anuncian entre sí.
       const urls = urlsDeIdiomas(URL_PUBLICA, ruta);
-      const alternates = { languages: { es: urls.es, en: urls.en, "x-default": urls.es } };
+      const alternates = { languages: { es: urls.es, en: urls.en, "x-default": urls.en } };
       return [{ url: urls.es, lastModified: FECHA_SITIO, alternates }, { url: urls.en, lastModified: FECHA_SITIO, alternates }];
     });
   const slugsEs = new Set(es.map(a => a.slug));
@@ -50,7 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           languages: {
             es: `${URL_PUBLICA}/blog${sufijo}`,
             en: `${URL_PUBLICA}/en/blog${sufijo}`,
-            "x-default": `${URL_PUBLICA}/blog${sufijo}`,
+            "x-default": `${URL_PUBLICA}/en/blog${sufijo}`,
           },
         },
       }),

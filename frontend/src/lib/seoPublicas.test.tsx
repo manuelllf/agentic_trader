@@ -120,6 +120,7 @@ describe("SEO de rutas públicas del sitemap", () => {
     await cargarCatalogos();
     const entradas = await sitemap();
     expect(entradas.length).toBeGreaterThan(0);
+    const urlsDelSitemap = new Set(entradas.map(entrada => entrada.url));
 
     for (const entrada of entradas) {
       const rutaConIdioma = entrada.url.replace(URL_PUBLICA, "") || "/";
@@ -133,6 +134,9 @@ describe("SEO de rutas públicas del sitemap", () => {
 
       expect(canonica, `canonical de ${entrada.url}`).toBe(entrada.url);
       expect(meta.alternates?.languages, `hreflang de ${entrada.url}`).toBeDefined();
+      const languages = meta.alternates?.languages as Record<string, string | undefined> | undefined;
+      expect(languages?.["x-default"], `x-default de ${entrada.url}`).toBe(languages?.en);
+      expect(urlsDelSitemap.has(languages?.["x-default"] ?? ""), `x-default en el sitemap para ${entrada.url}`).toBe(true);
       expect(titulo.length, `title "${titulo}" (${titulo.length}) en ${entrada.url}`).toBeGreaterThanOrEqual(10);
       expect(titulo.length, `title "${titulo}" (${titulo.length}) en ${entrada.url}`).toBeLessThanOrEqual(70);
       expect(descripcion.length, `description "${descripcion}" (${descripcion.length}) en ${entrada.url}`).toBeGreaterThanOrEqual(30);

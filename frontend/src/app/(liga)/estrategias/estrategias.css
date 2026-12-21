@@ -29,11 +29,8 @@
 .lg .est-peso-pista { height: 8px; border-radius: 4px; background: var(--surface2); }
 .lg .est-peso-pista i { display: block; height: 100%; border-radius: 4px; background: var(--ink2); opacity: .55; }
 
-/* Fecha visible del escaneo y justificación de las elegidas en la criba del estilo. */
+/* Fecha visible del escaneo en la criba del estilo. */
 .lg .est-detalle .criba-fecha { font-size: 14px; line-height: 20px; color: var(--muted); }
-.lg .est-detalle .cinco li { flex-direction: column; gap: 2px; }
-.lg .est-detalle .cinco-cab { display: flex; justify-content: space-between; gap: 12px; }
-.lg .est-detalle .criba-just { font-size: 14px; line-height: 20px; color: var(--muted); }
 
 /* Base para piezas que en móvil se comportan igual que antes y en escritorio cambian de rejilla. */
 .lg .est-casa-cuerpo { display: flex; align-items: center; gap: 12px; }

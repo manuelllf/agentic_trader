@@ -16,11 +16,10 @@ export type DatosCriba = {
 };
 
 /** «De N empresas a 5»: con los datos reales de la foto activa o, si faltan, un aviso sin cifras. */
-export function Criba({ estilo, datos, idioma, nombreEstilo }: {
+export function Criba({ estilo, datos, idioma }: {
   estilo: Estilo;
   datos: DatosCriba | null;
   idioma: Idioma;
-  nombreEstilo: string;
 }) {
   const t = useTranslations();
   const idLimite = useId();
@@ -46,9 +45,6 @@ export function Criba({ estilo, datos, idioma, nombreEstilo }: {
   const anchoFiltro = Math.max((pasan / Math.max(total, 1)) * 100, 2).toFixed(1);
   const anchoCorte = Math.max((n / Math.max(pasan, 1)) * 100, 2).toFixed(1);
   const fecha = fechaIso ? diaMes(fechaIso, idioma) : null;
-  const justificacion = (nota: number) => fecha
-    ? t("estr_criba_justifica_fecha", { nota: decimal(nota, idioma), fecha, estilo: nombreEstilo })
-    : t("estr_criba_justifica", { nota: decimal(nota, idioma), estilo: nombreEstilo });
 
   return (
     <section className="criba-seccion" aria-labelledby="criba-t">
@@ -125,11 +121,8 @@ export function Criba({ estilo, datos, idioma, nombreEstilo }: {
                     <ol className="cinco">
                       {visibles.map((c, i) => (
                         <li key={`${i}-${c.nombre}`}>
-                          <div className="cinco-cab">
-                            <span>{c.nombre}</span>
-                            <b className="cifra">{t("portada_criba_nota", { nota: decimal(c.nota, idioma) })}</b>
-                          </div>
-                          <small className="criba-just">{justificacion(c.nota)}</small>
+                          <span>{c.nombre}</span>
+                          <b className="cifra">{t("portada_criba_nota", { nota: decimal(c.nota, idioma) })}</b>
                         </li>
                       ))}
                     </ol>

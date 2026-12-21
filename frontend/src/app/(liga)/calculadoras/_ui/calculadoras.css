@@ -599,14 +599,25 @@ html[data-theme="dark"] .lg .calc-pagina {
   font-weight: 600;
   color: var(--muted);
 }
+.lg .calc-pagina .calc-vennett > * {
+  min-width: 0;
+}
 .lg .calc-pagina .calc-vennett-chips {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.lg .calc-pagina .calc-vennett-chips::-webkit-scrollbar {
+  display: none;
 }
 .lg .calc-pagina .calc-vennett-chip {
-  min-height: 36px;
-  padding: 6px 14px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 44px;
+  padding: 10px 14px;
   border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -618,9 +629,9 @@ html[data-theme="dark"] .lg .calc-pagina {
   border-color: var(--accent);
 }
 .lg .calc-pagina .calc-vennett-chip[aria-pressed="true"] {
-  background: var(--calc-azul-tinte);
-  border-color: var(--calc-azul);
-  color: var(--calc-azul);
+  background: var(--p-petroleo-50, #EEF7F6);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .lg .calc-pagina .calc-vennett-chip:focus-visible {
   outline: 2px solid var(--accent);
@@ -703,6 +714,7 @@ html[data-theme="dark"] .lg .calc-pagina {
   .lg .calc-pagina .calc-contenedor { padding: 0 32px; }
   .lg .calc-pagina h1 { font-size: 48px; line-height: 52px; }
   .lg .calc-pagina .calc-grid-tarjetas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lg .calc-pagina .calc-vennett-chips { flex-wrap: wrap; gap: 12px; overflow-x: visible; }
 }
 
 @media (min-width: 960px) {

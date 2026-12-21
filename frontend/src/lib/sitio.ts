@@ -41,7 +41,7 @@ export function metadataCompartir({ titulo, descripcion, idioma, ruta, indexar =
   return {
     title: titulo, description: descripcion, robots: { index: indexar, follow: indexar },
     ...(versiones && { alternates: { canonical: url,
-      languages: { es: versiones.es, en: versiones.en, "x-default": versiones.es },
+      languages: { es: versiones.es, en: versiones.en, "x-default": versiones.en },
       ...(markdown && { types: { "text/markdown": `${url}.md` } }) } }),
     openGraph: {
       title: titulo, description: descripcion, siteName: "Vennett", type: "website",

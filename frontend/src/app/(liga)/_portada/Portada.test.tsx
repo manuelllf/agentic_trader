@@ -349,6 +349,7 @@ describe("Portada", () => {
       ? "vs S&P 500 +6.5" : "frente al S&P 500 +6,5");
     expect(filas[0].querySelector(".fc-periodo")?.textContent).toBe(idioma === "en"
       ? "since October 2, 3 sessions · S&P 500 +4.0%" : "desde 2 de octubre, 3 jornadas · S&P 500 +4,0\u00a0%");
+    expect(filas[0].querySelector(".fc-periodo")?.parentElement).toBe(filas[0]);
     expect(el.querySelectorAll(".fila-casa .horquilla-mini")).toHaveLength(3);
     expect(el.querySelector(".nota-casa a")?.getAttribute("href")).toBe(`${prefijo}/liga`);
     expect(el.querySelector(".nota-casa")?.textContent).not.toContain(idioma === "en" ? "+4.0" : "+4,0");
@@ -420,7 +421,7 @@ describe("Portada", () => {
   it("ofrece el campo de idea propia junto a los ejemplos", () => {
     const el = pintarSsr();
     const campo = el.querySelector<HTMLInputElement>(".idea-propia input");
-    expect(campo?.getAttribute("placeholder")).toBe("Escribe tu idea con tus palabras");
+    expect(campo?.getAttribute("placeholder")).toBe("Escribe tu idea");
     expect(campo?.hasAttribute("disabled")).toBe(false);
     const boton = el.querySelector<HTMLButtonElement>(".idea-propia button");
     expect(boton?.textContent).toBe("Probar mi idea");
@@ -448,7 +449,6 @@ describe("Portada", () => {
 
   it.each(["es", "en"] as const)("explica la semana de la liga y las dudas en su sitio en %s", (idioma) => {
     const el = pintarSsr({ idioma });
-    const prefijo = idioma === "en" ? "/en" : "";
     const orden = [...el.querySelectorAll("main section.seccion")].map((s) => s.id || s.getAttribute("aria-labelledby"));
     expect(orden.indexOf("liga-semana")).toBe(orden.indexOf("tu-idea") + 1);
     expect(orden.indexOf("tu-idea")).toBe(orden.indexOf("problema") + 1);
@@ -458,7 +458,8 @@ describe("Portada", () => {
     expect(el.querySelector("#liga-semana a")?.getAttribute("href")).toBe(idioma === "en" ? "/en/how-it-works" : "/como-funciona");
     expect(el.querySelectorAll("#faq details")).toHaveLength(6);
     expect(el.querySelector("#confianza")?.classList.contains("sand")).toBe(false);
-    expect(el.querySelectorAll("main section.seccion:not(#tu-idea) .ceja")).toHaveLength(2);
+    expect(el.querySelectorAll("main section.seccion:not(#tu-idea) .ceja")).toHaveLength(0);
+    expect(el.querySelectorAll("#tu-idea .ceja")).toHaveLength(1);
   });
 
   it.each(["es", "en"] as const)("enlaza boletín y crucigrama en %s", (idioma) => {

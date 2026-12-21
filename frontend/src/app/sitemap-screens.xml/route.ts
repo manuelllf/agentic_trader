@@ -18,7 +18,7 @@ function entradas(ruta: string): string[] {
     `<loc>${escaparXml(urls[idioma])}</loc>`,
     `<xhtml:link rel="alternate" hreflang="es" href="${escaparXml(urls.es)}"/>`,
     `<xhtml:link rel="alternate" hreflang="en" href="${escaparXml(urls.en)}"/>`,
-    `<xhtml:link rel="alternate" hreflang="x-default" href="${escaparXml(urls.es)}"/>`,
+    `<xhtml:link rel="alternate" hreflang="x-default" href="${escaparXml(urls.en)}"/>`,
     "</url>",
   ].join(""));
 }

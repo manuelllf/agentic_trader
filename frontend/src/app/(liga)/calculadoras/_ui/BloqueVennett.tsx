@@ -85,7 +85,7 @@ export function BloqueVennett({ datos }: { datos: DatosVennett | null }) {
         </>
       )}
 
-      <p className="calc-vennett-aviso">{t("calc_vennett_aviso")}</p>
+      <p className="calc-vennett-aviso">{t("calc_vennett_aviso", { fecha })}</p>
 
       <div className="calc-vennett-enlaces">
         <Link className="calc-btn" href={`/estrategias/${slug}`}>

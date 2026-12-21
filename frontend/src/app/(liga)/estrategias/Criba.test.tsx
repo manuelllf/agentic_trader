@@ -10,7 +10,6 @@ import { Criba } from "./Criba";
 import { ESTILOS } from "./estilos";
 
 const mensajes = { ...estrategias, ...landing, ...builder };
-const nombreEstilo = "Calidad a precio razonable";
 const elegidas = Array.from({ length: 6 }, (_, i) => ({ nombre: `Empresa real ${i + 1}`, nota: 90 - i }));
 
 async function pintar(datos: Parameters<typeof Criba>[0]["datos"]) {
@@ -19,7 +18,7 @@ async function pintar(datos: Parameters<typeof Criba>[0]["datos"]) {
   await act(async () => {
     createRoot(caja).render(
       <NextIntlClientProvider locale="es" messages={mensajes}>
-        <Criba estilo={ESTILOS[0]} datos={datos} idioma="es" nombreEstilo={nombreEstilo} />
+        <Criba estilo={ESTILOS[0]} datos={datos} idioma="es" />
       </NextIntlClientProvider>,
     );
   });
@@ -39,15 +38,14 @@ describe("Criba", () => {
     expect(botonN(caja, 3).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("cada elegida muestra su nombre, su nota y una justificación con la fecha del escaneo", async () => {
+  it("cada elegida muestra solo su nombre y su nota, sin texto repetido debajo", async () => {
     const caja = await pintar({ total: 5692, pasan: 412, fecha: "2026-11-30", elegidas });
     expect(caja.querySelector(".criba-fecha")?.textContent).toBe("Escaneo del 30 de noviembre");
     const filas = [...caja.querySelectorAll(".cinco li")];
+    expect(filas).toHaveLength(5);
     expect(filas[0].textContent).toContain("Empresa real 1");
     expect(filas[0].textContent).toContain("Nota 90,0");
-    const justificaciones = filas.map((li) => li.querySelector(".criba-just")?.textContent);
-    expect(justificaciones).toHaveLength(5);
-    expect(justificaciones[0]).toBe("Nota 90,0 en el escaneo del 30 de noviembre: supera las reglas de Calidad a precio razonable.");
+    expect(caja.querySelector(".criba-just")).toBeNull();
   });
 
   it("con datos reales, las opciones que no caben quedan deshabilitadas y no cambian nada", async () => {
@@ -57,10 +55,10 @@ describe("Criba", () => {
     expect(caja.querySelectorAll(".cinco li")).toHaveLength(5);
   });
 
-  it("sin fecha en los datos no muestra la frescura ni inventa una fecha en la justificación", async () => {
+  it("sin fecha en los datos no muestra la frescura", async () => {
     const caja = await pintar({ total: 5692, pasan: 412, fecha: null, elegidas });
     expect(caja.querySelector(".criba-fecha")).toBeNull();
-    expect(caja.querySelector(".criba-just")?.textContent).toBe("Nota 90,0: supera las reglas de Calidad a precio razonable.");
+    expect(caja.querySelector(".criba-just")).toBeNull();
   });
 
   it("sin datos reales muestra un aviso honesto sin cifras ni selector", async () => {

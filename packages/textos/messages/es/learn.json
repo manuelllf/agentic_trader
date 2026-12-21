@@ -142,7 +142,7 @@
   "learn_g8_calc_t": "Probar con datos reales",
   "learn_g8_calc_d": "Compara una empresa contra el S&P 500 en las mismas fechas y con dividendos incluidos.",
   "learn_g9_t": "Qué es el interés compuesto",
-  "learn_g9_desc": "Qué es el interés compuesto, con un ejemplo a 30 años: por qué empezar pronto pesa más que acertar con el porcentaje.",
+  "learn_g9_desc": "Qué es el interés compuesto, con un ejemplo a 30 años y la regla del 72. Después, pruébalo con tu caso en la calculadora.",
   "learn_g9_lead": "Tu dinero gana intereses y esos intereses ganan más intereses. Al principio apenas se nota. Con los años, sí.",
   "learn_g9_s1_t": "Qué es",
   "learn_g9_s1_d": "Es ganar intereses sobre los intereses que ya has ganado. Con el interés simple, cada año cobras solo sobre lo que pusiste el primer día. Con el compuesto, cada año cobras sobre lo que pusiste más todo lo acumulado hasta entonces. La diferencia parece pequeña, pero va creciendo cada año.",

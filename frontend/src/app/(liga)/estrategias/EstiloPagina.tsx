@@ -69,7 +69,7 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
             <h2 className="pg-sec">{t(`estr_estilo_${estilo.clave}_tesis_titulo`)}</h2>
             <p className="pg-txt">{t(`estr_estilo_${estilo.clave}_tesis_texto`)}</p>
 
-            <Criba estilo={estilo} datos={datosCriba} idioma={idioma} nombreEstilo={titulo} />
+            <Criba estilo={estilo} datos={datosCriba} idioma={idioma} />
           </div>
 
           <aside className="est-lado">

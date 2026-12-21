@@ -48,6 +48,16 @@ describe("dejarPasar", () => {
     "/en/calculators/annualized-return",
     "/calculadoras/activos",
     "/en/calculators/assets",
+    "/screener",
+    "/screener/semiconductores-baratas-sector",
+    "/en/screener",
+    "/en/screener/cheapest-semiconductor-stocks-vs-sector",
+    "/estrategias",
+    "/estrategias/alpha-agente-ia",
+    "/en/strategies",
+    "/en/strategies/alpha-ai-agent",
+    "/mcp",
+    "/en/mcp",
   ])("permite la ruta pública %s", (url) => {
     expect(dejarPasar({ type: "pageview", url })).not.toBeNull();
   });

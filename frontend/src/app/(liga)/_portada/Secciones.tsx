@@ -97,7 +97,6 @@ export function Dolor() {
     <section className="seccion" id="problema" aria-labelledby="problema-t">
       <div className="contenedor">
         <div className="cab-seccion">
-          <p className="ceja">{t("portada_dolor_ceja")}</p>
           <h2 id="problema-t">{t("portada_dolor_titulo")}<span className="punto">.</span></h2>
         </div>
         <ol className="linea-semana">
@@ -166,18 +165,18 @@ export function ReferenciasCasa({ casas, idioma }: { casas: CasaAcumulada[]; idi
                       {t("portada_casa_alfa", { valor: puntosPorcentuales(datos.dif_sp_acumulada, idioma) })}
                     </small>
                   )}
-                  {datos?.desde && datos.n_jornadas > 0 && (
-                    <small className="fc-periodo">
-                      {datos.sp_acumulado != null
-                        ? t("portada_casa_desde_sp", {
-                          fecha: diaMes(datos.desde, idioma),
-                          n: datos.n_jornadas,
-                          sp: porcentaje(datos.sp_acumulado, idioma),
-                        })
-                        : t("portada_casa_desde", { fecha: diaMes(datos.desde, idioma), n: datos.n_jornadas })}
-                    </small>
-                  )}
                 </span>
+                {datos?.desde && datos.n_jornadas > 0 && (
+                  <small className="fc-periodo">
+                    {datos.sp_acumulado != null
+                      ? t("portada_casa_desde_sp", {
+                        fecha: diaMes(datos.desde, idioma),
+                        n: datos.n_jornadas,
+                        sp: porcentaje(datos.sp_acumulado, idioma),
+                      })
+                      : t("portada_casa_desde", { fecha: diaMes(datos.desde, idioma), n: datos.n_jornadas })}
+                  </small>
+                )}
                 {serie.length > 0 && lienzo && (
                   <span className="fc-mini" aria-hidden="true">
                     <Horquilla className="horquilla-mini" estrategia={valoresCasa} sp={valoresSp}
@@ -213,7 +212,6 @@ export function Confianza({ calidad, dividendo, crecimiento, idioma }: {
     <section className="seccion" id="confianza" aria-labelledby="confianza-t">
       <div className="contenedor">
         <div className="cab-seccion">
-          <p className="ceja">{t("portada_confianza_ceja")}</p>
           <h2 id="confianza-t">{t("portada_confianza_titulo")}<span className="punto">.</span></h2>
           <p className="bajada">{t("portada_confianza_bajada")}</p>
         </div>

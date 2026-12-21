@@ -43,7 +43,7 @@ it("lista las páginas públicas fijas sin premio en español y en inglés, y no
   expect(urls).toHaveLength(TOTAL_BASE);
   expect(urls.slice(0, TOTAL_FIJAS).map(item => item.url)).toEqual(FIJAS.flatMap(ruta => [`https://vennett.app${ruta}`, enIngles(ruta)]));
   expect(urls.slice(TOTAL_FIJAS).map(item => item.url)).toEqual(["https://vennett.app/blog", "https://vennett.app/en/blog"]);
-  expect(urls[TOTAL_FIJAS].alternates?.languages).toEqual({ es: "https://vennett.app/blog", en: "https://vennett.app/en/blog", "x-default": "https://vennett.app/blog" });
+  expect(urls[TOTAL_FIJAS].alternates?.languages).toEqual({ es: "https://vennett.app/blog", en: "https://vennett.app/en/blog", "x-default": "https://vennett.app/en/blog" });
 });
 
 it("anuncia los slugs ingleses nuevos en guías, estrategias, calculadoras y legales", async () => {
@@ -78,7 +78,7 @@ it("incluye las 7 rutas de calculadoras en español e inglés con lastModified y
       expect(item.alternates?.languages).toEqual({
         es: `https://vennett.app${ruta}`,
         en: enIngles(ruta),
-        "x-default": `https://vennett.app${ruta}`,
+        "x-default": enIngles(ruta),
       });
     }
   }
@@ -110,7 +110,7 @@ it("lista /mcp y /en/mcp con alternates cuando el MCP personal está activo", as
     expect(item.alternates?.languages).toEqual({
       es: "https://vennett.app/mcp",
       en: "https://vennett.app/en/mcp",
-      "x-default": "https://vennett.app/mcp",
+      "x-default": "https://vennett.app/en/mcp",
     });
   }
 });
@@ -135,7 +135,7 @@ it("Quiénes somos y la política editorial salen en los dos idiomas, con sus al
   for (const ruta of ["/quienes-somos", "/politica-editorial"]) {
     const entradas = urls.filter(item => item.url === `https://vennett.app${ruta}` || item.url === enIngles(ruta));
     expect(entradas.map(item => item.url)).toEqual([`https://vennett.app${ruta}`, enIngles(ruta)]);
-    expect(entradas[0].alternates?.languages).toEqual({ es: `https://vennett.app${ruta}`, en: enIngles(ruta), "x-default": `https://vennett.app${ruta}` });
+    expect(entradas[0].alternates?.languages).toEqual({ es: `https://vennett.app${ruta}`, en: enIngles(ruta), "x-default": enIngles(ruta) });
   }
 });
 
@@ -145,10 +145,10 @@ it("cada página pública anuncia sus dos versiones en las dos entradas", async 
   const liga = urls.filter(item => item.url.endsWith("/liga"));
   expect(liga.map(item => item.url)).toEqual(["https://vennett.app/liga", "https://vennett.app/en/liga"]);
   for (const item of liga) {
-    expect(item.alternates?.languages).toEqual({ es: "https://vennett.app/liga", en: "https://vennett.app/en/liga", "x-default": "https://vennett.app/liga" });
+    expect(item.alternates?.languages).toEqual({ es: "https://vennett.app/liga", en: "https://vennett.app/en/liga", "x-default": "https://vennett.app/en/liga" });
   }
   expect(urls[1].url).toBe("https://vennett.app/en");
-  expect(urls[1].alternates?.languages).toEqual({ es: "https://vennett.app/", en: "https://vennett.app/en", "x-default": "https://vennett.app/" });
+  expect(urls[1].alternates?.languages).toEqual({ es: "https://vennett.app/", en: "https://vennett.app/en", "x-default": "https://vennett.app/en" });
 });
 
 it("publica artículos por idioma y solo anuncia alternates cuando el slug existe en ambos idiomas", async () => {
@@ -161,7 +161,7 @@ it("publica artículos por idioma y solo anuncia alternates cuando el slug exist
   expect(listarPublicados).toHaveBeenCalledWith("es");
   expect(listarPublicados).toHaveBeenCalledWith("en");
   expect(urls[TOTAL_BASE]).toEqual({ url: "https://vennett.app/blog/comun", lastModified: "2026-01-01T00:00:00Z",
-    alternates: { languages: { es: "https://vennett.app/blog/comun", en: "https://vennett.app/en/blog/comun", "x-default": "https://vennett.app/blog/comun" } } });
+    alternates: { languages: { es: "https://vennett.app/blog/comun", en: "https://vennett.app/en/blog/comun", "x-default": "https://vennett.app/en/blog/comun" } } });
   expect(urls[TOTAL_BASE + 1]).toEqual({ url: "https://vennett.app/blog/uno", lastModified: "2026-01-01T00:00:00Z" });
   expect(urls[TOTAL_BASE + 3]).toEqual({ url: "https://vennett.app/en/blog/two", lastModified: "2026-01-01T00:00:00Z" });
 });
