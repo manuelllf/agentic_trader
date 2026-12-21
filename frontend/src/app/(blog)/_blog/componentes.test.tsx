@@ -48,6 +48,36 @@ it("las imágenes con referencia también se filtran", () => {
   expect(salida).not.toContain("<img");
 });
 
+it("los enlaces internos usan Link y los externos mantienen noopener noreferrer", () => {
+  const salida = html("Ve a [crear cuenta](/registrar) o a [fuera](https://ejemplo.com/a).");
+  expect(salida).toContain('<a href="/registrar">crear cuenta</a>');
+  expect(salida).toContain('href="https://ejemplo.com/a" rel="noopener noreferrer"');
+});
+
+it("los enlaces absolutos propios usan Link como los relativos y los externos no cambian", () => {
+  const salida = html("Ve a [crear cuenta](https://vennett.app/registrar?via=blog#alta), "
+    + "a [www](https://www.vennett.app/registrar) o a [fuera](https://ejemplo.com/a).");
+  expect(salida).toContain('<a href="/registrar?via=blog#alta">crear cuenta</a>');
+  expect(salida).toContain('<a href="/registrar">www</a>');
+  expect(salida).toContain('href="https://ejemplo.com/a" rel="noopener noreferrer"');
+  expect(salida).not.toContain('href="https://vennett.app/registrar?via=blog#alta"');
+});
+
+it("dobles barras o invertidas tras el dominio, o al empezar, no son enlaces internos", () => {
+  const salida = html("Mira [uno](https://vennett.app//evil.com), [dos](https://vennett.app/\\evil.com) "
+    + "y [tres](/\\evil.com); el externo [cuatro](//ejemplo.com/a) no cambia.");
+  expect(salida).toContain('href="https://vennett.app//evil.com" rel="noopener noreferrer"');
+  expect(salida).toContain('href="https://vennett.app/%5Cevil.com" rel="noopener noreferrer"');
+  expect(salida).toContain('<a href="/%5Cevil.com">tres</a>');
+  expect(salida).toContain('href="//ejemplo.com/a" rel="noopener noreferrer"');
+  expect(salida).not.toContain('href="//evil.com"');
+});
+
+it("un dominio que solo empieza como vennett.app sigue siendo externo", () => {
+  const salida = html("Mira [eso](https://vennett.app.ejemplo.com/registrar).");
+  expect(salida).toContain('href="https://vennett.app.ejemplo.com/registrar" rel="noopener noreferrer"');
+});
+
 it("el artículo lleva la firma visible bajo la fecha con LinkedIn y X del autor, sin GitHub", async () => {
   const flujo = await renderToReadableStream(await Leccion({ idioma: "es", slug: "prueba" }));
   await flujo.allReady;

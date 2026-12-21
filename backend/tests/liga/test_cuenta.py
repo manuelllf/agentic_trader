@@ -155,7 +155,13 @@ def test_exportar_solo_trae_lo_propio(api) -> None:  # noqa: ANN001
     eid_a = _crear_estrategia(cliente, cab, a, "De A", creado)
     cliente.post(f"/liga/estrategias/{eid_a}/receta", json=RECETA_BASICA, headers=cab(a))
     eid_b = _crear_estrategia(cliente, cab, b, "De B", creado)
+    import json
+
     from psycopg.types.json import Jsonb
+
+    cx.execute("select liga.anotar_procedencia_de(%s, %s::jsonb)",
+               (a, json.dumps({"plataforma": "web", "idioma": "es", "ruta": "/screener",
+                               "referente": "www.google.com", "utm_source": "linkedin"})))
 
     cx.execute("insert into liga.borradores (usuario_id, clave, contenido, revision) "
                "values (%s, 'nueva', %s, 3)", (a, Jsonb({"nombre": "En progreso"})))
@@ -200,11 +206,22 @@ def test_exportar_solo_trae_lo_propio(api) -> None:  # noqa: ANN001
     assert cuerpo["compras"][0]["producto"] == "mensual"
     assert cuerpo["compras"][0]["estado"] == "subscription_created"
     assert cuerpo["compras"][0]["actualizado_lemon"] is not None
+    assert set(cuerpo["procedencia"]) == {
+        "plataforma", "idioma", "ruta", "referente", "utm_source", "utm_medium",
+        "utm_campaign", "creado_en"}
+    assert cuerpo["procedencia"]["plataforma"] == "web"
+    assert cuerpo["procedencia"]["idioma"] == "es"
+    assert cuerpo["procedencia"]["ruta"] == "/screener"
+    assert cuerpo["procedencia"]["referente"] == "www.google.com"
+    assert cuerpo["procedencia"]["utm_source"] == "linkedin"
+    assert cuerpo["procedencia"]["utm_medium"] is None
+    assert cuerpo["procedencia"]["creado_en"] is not None
 
     r_b = cliente.get("/liga/yo/exportar", headers=cab(b))
     ids_b = [e["id"] for e in r_b.json()["estrategias"]]
     assert eid_a not in ids_b
     assert [c["lemon_id"] for c in r_b.json()["compras"]] == [compras[1]]
+    assert r_b.json()["procedencia"] is None
 
 
 # ---- baja: confirmación, admin y 503 sin clave -------------------------------------------------

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import time
 import uuid
@@ -178,6 +179,80 @@ def test_analitica(api) -> None:  # noqa: ANN001
     datos = r.json()
     assert len(datos["visitas_dia"]) == 7
     assert datos["embudo"]["altas"] == sum(c["altas"] for c in datos["cohortes"])
+
+
+def test_procedencia_solo_admin(api) -> None:  # noqa: ANN001
+    cliente, cab, usuario, _cx = api
+    normal, admin = usuario(), usuario(rol="admin")
+    ruta = "/liga/admin/panel/procedencia"
+    assert cliente.get(ruta, headers=cab(normal)).status_code == 404
+    assert cliente.get(ruta, headers=cab(admin)).status_code == 403
+    r = cliente.get(ruta, headers=cab(admin, aal="aal2"))
+    assert r.status_code == 200, r.text
+    assert r.headers["Cache-Control"] == "no-store"
+    for grupo in ("fuente", "pagina", "plataforma", "idioma"):
+        assert "sin_dato" in {f["clave"] for f in r.json()[grupo]}
+    assert cliente.get(ruta + "?dias=7", headers=cab(admin, aal="aal2")).status_code == 422
+
+
+def test_procedencia_agrupa_por_periodo(api) -> None:  # noqa: ANN001
+    cliente, cab, usuario, cx = api
+    headers = cab(usuario(rol="admin"), aal="aal2")
+    ruta = "/liga/admin/panel/procedencia"
+
+    def leer() -> dict:
+        return {dias: cliente.get(ruta, params={"dias": dias}, headers=headers).json()
+                for dias in ("30", "90", "all")}
+
+    def mapa(datos: dict, grupo: str) -> dict[str, int]:
+        return {f["clave"]: f["altas"] for f in datos[grupo]}
+
+    def delta(antes: dict, despues: dict) -> dict[str, int]:
+        return {k: despues.get(k, 0) - antes.get(k, 0) for k in despues}
+
+    antes = leer()
+    casos = [
+        (5, {"plataforma": "web", "idioma": "es", "ruta": "/screener",
+             "referente": "www.linkedin.com", "utm_source": "linkedin"}),
+        (20, {"plataforma": "web", "idioma": "en", "ruta": "/",
+              "referente": "www.google.es"}),
+        (60, {"plataforma": "ios", "idioma": "es", "ruta": "/estrategias",
+              "referente": "interno"}),
+        (200, {"plataforma": "android", "ruta": "/privadas",
+               "referente": "news.ycombinator.com"}),
+    ]
+    for dias, payload in casos:
+        uid = usuario()
+        cx.execute("select liga.anotar_procedencia_de(%s, %s::jsonb)",
+                   (uid, json.dumps(payload)))
+        cx.execute("update liga.perfiles set creado = now() - make_interval(days => %s) "
+                   "where id = %s", (dias, uid))
+    usuario()  # cuenta nueva sin procedencia: sin_dato
+
+    despues = leer()
+    for dias, total in (("30", 3), ("90", 4), ("all", 5)):
+        d, a = despues[dias], antes[dias]
+        assert d["total"] - a["total"] == total
+        for grupo in ("fuente", "pagina", "plataforma", "idioma"):
+            assert sum(f["altas"] for f in d[grupo]) == d["total"]
+            assert "sin_dato" in mapa(d, grupo)
+            for fila in d[grupo]:
+                assert isinstance(fila["altas"], int)
+
+    def cambios(grupo: str, dias: str = "30") -> dict[str, int]:
+        return {k: v for k, v in delta(mapa(antes[dias], grupo),
+                                       mapa(despues[dias], grupo)).items() if v}
+
+    assert cambios("fuente") == {"linkedin": 1, "google": 1, "sin_dato": 1}
+    assert cambios("pagina") == {"/screener": 1, "/": 1, "sin_dato": 1}
+    assert cambios("plataforma") == {"web": 2, "sin_dato": 1}
+    assert cambios("idioma") == {"es": 1, "en": 1, "sin_dato": 1}
+    assert cambios("fuente", "90") == {
+        "linkedin": 1, "google": 1, "directo": 1, "sin_dato": 1}
+    assert cambios("fuente", "all") == {
+        "linkedin": 1, "google": 1, "directo": 1,
+        "news.ycombinator.com": 1, "sin_dato": 1}
+    assert cambios("idioma", "all") == {"es": 2, "en": 1, "sin_dato": 2}
 
 
 def test_consulta_desconocida(api) -> None:  # noqa: ANN001

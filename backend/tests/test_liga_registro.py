@@ -1,9 +1,15 @@
 """Registro con proveedor simulado: cierre, límites y destinos sin acceso a producción."""
 
+import json
+import logging
+import threading
+import uuid
+
 import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.requests import Request
 
 from app.i18n import present_error_detail
 from app.liga import acceso, registro
@@ -196,3 +202,192 @@ def test_auth_sin_configuracion_no_envia_correo(cliente, monkeypatch):
     assert client.get("/registro").json() == {
         "correo_disponible": False, "registro_abierto": False,
     }
+
+
+# ---- procedencia: se apunta tras el alta, jamás la bloquea -------------------------------------
+
+
+class _DbFalsa:
+    def __init__(self, fallar: bool = False):
+        self.ejecuciones: list = []
+        self.fallar = fallar
+        self.cerrado = False
+
+    def execute(self, sentencia, params=None):  # noqa: ANN001, ANN202
+        self.ejecuciones.append((str(sentencia), params))
+        if self.fallar:
+            raise RuntimeError("bd caída")
+
+    def commit(self) -> None:
+        pass
+
+    def close(self) -> None:
+        self.cerrado = True
+
+
+def _bd(monkeypatch, fallar: bool = False) -> _DbFalsa:
+    db = _DbFalsa(fallar)
+    monkeypatch.setattr("app.liga.procesos.comun.fabrica_sistema", lambda: db)
+    return db
+
+
+def _proveedor(monkeypatch, cuerpo: dict, estado: int = 200) -> list:
+    pedidos = []
+
+    def enviar(url, **kwargs):  # noqa: ANN001, ANN202
+        pedidos.append((url, kwargs))
+        return httpx.Response(estado, json=cuerpo)
+
+    monkeypatch.setattr(registro.httpx, "post", enviar)
+    return pedidos
+
+
+def test_alta_con_procedencia_valida_la_apunta_y_no_cambia_los_metadatos(cliente, monkeypatch):
+    client, _ = cliente
+    uid = str(uuid.uuid4())
+    pedidos = _proveedor(monkeypatch, {"id": uid, "identities": [{"id": "identidad"}]})
+    db = _bd(monkeypatch)
+    respuesta = client.post("/registro", json=datos(procedencia={
+        "plataforma": "web", "idioma": "es", "ruta": "/screener",
+        "referente": "www.google.com", "utm_source": "LinkedIn",
+        "utm_medium": "Social", "utm_campaign": "boletin-1"}))
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"ok": True}
+    assert pedidos[0][1]["json"]["data"] == {
+        "alias": "usuario", "terminos_version": registro.VERSION_TERMINOS, "idioma": "es",
+        "edad": 30}
+    assert len(db.ejecuciones) == 1
+    sentencia, params = db.ejecuciones[0]
+    assert "anotar_procedencia_de" in sentencia
+    assert params["uid"] == uid
+    assert json.loads(params["p"]) == {
+        "plataforma": "web", "idioma": "es", "ruta": "/screener",
+        "referente": "www.google.com", "utm_source": "linkedin",
+        "utm_medium": "social", "utm_campaign": "boletin-1"}
+    assert db.cerrado
+
+
+def test_alta_sin_procedencia_no_toca_la_bd(cliente, monkeypatch):
+    client, _ = cliente
+    _proveedor(monkeypatch, {"id": str(uuid.uuid4()), "identities": [{"id": "identidad"}]})
+    db = _bd(monkeypatch)
+    respuesta = client.post("/registro", json=datos())
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"ok": True}
+    assert db.ejecuciones == []
+
+
+def test_alta_con_procedencia_basura_solo_guarda_lo_valido(cliente, monkeypatch):
+    client, _ = cliente
+    _proveedor(monkeypatch, {"id": str(uuid.uuid4()), "identities": [{"id": "identidad"}]})
+    db = _bd(monkeypatch)
+    respuesta = client.post("/registro", json=datos(procedencia={
+        "plataforma": "web", "idioma": "fr", "ruta": "/con espacios",
+        "referente": "https://google.com/buscar", "utm_source": "no vale!",
+        "utm_medium": "", "utm_campaign": "ok_1"}))
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"ok": True}
+    assert len(db.ejecuciones) == 1
+    assert json.loads(db.ejecuciones[0][1]["p"]) == {"plataforma": "web", "utm_campaign": "ok_1"}
+
+
+@pytest.mark.parametrize("procedencia", [
+    {"plataforma": "tv", "utm_source": "linkedin"},
+    {"utm_source": "linkedin"},
+    {"plataforma": 123, "utm_source": "linkedin"},
+    "basura",
+])
+def test_alta_con_procedencia_inutil_no_anota_ni_rechaza(cliente, monkeypatch, procedencia):
+    client, _ = cliente
+    _proveedor(monkeypatch, {"id": str(uuid.uuid4()), "identities": [{"id": "identidad"}]})
+    db = _bd(monkeypatch)
+    respuesta = client.post("/registro", json=datos(procedencia=procedencia))
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"ok": True}
+    assert db.ejecuciones == []
+
+
+def test_fallo_al_anotar_la_procedencia_no_bloquea_el_alta(cliente, monkeypatch):
+    client, _ = cliente
+    _proveedor(monkeypatch, {"id": str(uuid.uuid4()), "identities": [{"id": "identidad"}]})
+    db = _bd(monkeypatch, fallar=True)
+    respuesta = client.post("/registro", json=datos(procedencia={"plataforma": "web"}))
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"ok": True}
+    assert len(db.ejecuciones) == 1
+
+
+def test_correo_ya_existente_no_anota_la_procedencia(cliente, monkeypatch):
+    client, _ = cliente
+    _proveedor(monkeypatch, {"id": str(uuid.uuid4()), "identities": []})
+    db = _bd(monkeypatch)
+    respuesta = client.post("/registro", json=datos(procedencia={"plataforma": "web"}))
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"ok": True}
+    assert db.ejecuciones == []
+
+
+def test_alta_rechazada_no_anota_la_procedencia(cliente, monkeypatch):
+    client, _ = cliente
+    _proveedor(monkeypatch, {"message": "Cuenta existente"}, estado=400)
+    db = _bd(monkeypatch)
+    respuesta = client.post("/registro", json=datos(procedencia={"plataforma": "web"}))
+    assert respuesta.status_code == 503
+    assert respuesta.json() == {"detail": ALTA_RECHAZADA_ES}
+    assert db.ejecuciones == []
+
+
+class _FondoFalso:
+    def __init__(self) -> None:
+        self.tareas: list = []
+
+    def add_task(self, funcion, *args, **kwargs) -> None:  # noqa: ANN001, ANN202
+        self.tareas.append((funcion, args, kwargs))
+
+
+class _DbLenta(_DbFalsa):
+    def __init__(self) -> None:
+        super().__init__()
+        self.liberar = threading.Event()
+
+    def execute(self, sentencia, params=None):  # noqa: ANN001, ANN202
+        self.ejecuciones.append((str(sentencia), params))
+        self.liberar.wait(timeout=10)
+
+
+def test_el_alta_responde_sin_esperar_a_la_bd_y_anota_despues(cliente, monkeypatch):
+    _proveedor(monkeypatch, {"id": str(uuid.uuid4()), "identities": [{"id": "identidad"}]})
+    db = _DbLenta()
+    monkeypatch.setattr("app.liga.procesos.comun.fabrica_sistema", lambda: db)
+    peticion = Request({"type": "http", "method": "POST",
+                        "headers": [[b"accept-language", b"es"]],
+                        "client": ("127.0.0.1", 12345)})
+    cuerpo = registro.RegistroIn(**datos(procedencia={"plataforma": "web", "idioma": "es"}))
+    fondo = _FondoFalso()
+    assert registro.registrar(cuerpo, peticion, fondo) == {"ok": True}
+    assert db.ejecuciones == []
+    assert len(fondo.tareas) == 1
+    funcion, args, kwargs = fondo.tareas[0]
+    db.liberar.set()
+    funcion(*args, **kwargs)
+    assert len(db.ejecuciones) == 1
+    assert "anotar_procedencia_de" in db.ejecuciones[0][0]
+
+
+def test_el_fallo_al_anotar_no_escribe_id_ni_procedencia_en_el_log(cliente, monkeypatch, caplog):
+    client, _ = cliente
+    uid = str(uuid.uuid4())
+    _proveedor(monkeypatch, {"id": uid, "identities": [{"id": "identidad"}]})
+
+    class _DbQueFiltra(_DbFalsa):
+        def execute(self, sentencia, params=None):  # noqa: ANN001, ANN202
+            raise RuntimeError(f"insert con parametros {params}")
+
+    monkeypatch.setattr("app.liga.procesos.comun.fabrica_sistema", lambda: _DbQueFiltra())
+    with caplog.at_level(logging.ERROR, logger="app.liga.registro"):
+        respuesta = client.post("/registro", json=datos(procedencia={
+            "plataforma": "web", "utm_source": "linkedin"}))
+    assert respuesta.status_code == 200
+    assert "No se pudo anotar la procedencia" in caplog.text
+    assert uid not in caplog.text
+    assert "linkedin" not in caplog.text

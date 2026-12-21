@@ -555,7 +555,7 @@ def test_esquema_ci_refleja_la_ultima_migracion_y_copia_excluye_caches():
     raiz = Path(__file__).resolve().parents[2]
     esquema = (raiz / "tests/esquema_ci.sql").read_text(encoding="utf-8")
     # El marcador sigue al último script de sql/liga (073 solo son datos del críptico).
-    assert esquema.splitlines()[0] == "-- migraciones-liga: 090"
+    assert esquema.splitlines()[0] == "-- migraciones-liga: 091"
     assert "puntos smallint," in esquema
     assert "puntos smallint NOT NULL" not in esquema
     assert "historial_desde date" in esquema

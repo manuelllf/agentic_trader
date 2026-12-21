@@ -24,6 +24,7 @@ RASTRO = {
     "reglas_catalogo": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
     "mcp_permisos": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
     "componentes_sp500": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
+    "procedencias": ("creado_en", "creado_por", "actualizado_en", "actualizado_por"),
     "notas_frescas": ("creado_en", "creado_por", None, None),
     "respuestas_frescas": ("creado_en", "creado_por", None, None),
     "intenciones_sin_regla": ("creado_en", "creado_por", None, None),  # solo_anadir

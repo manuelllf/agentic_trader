@@ -110,7 +110,7 @@ export interface SegmentadoProps<V extends string | number> {
 export function Segmentado<V extends string | number>({ etiquetaGrupo, opciones, valor, onChange }: SegmentadoProps<V>) {
   const activo = Math.max(0, opciones.findIndex(o => o.valor === valor));
   return (
-    <div className="lv-seg pnl-segmento" style={{ "--n": opciones.length } as CSSProperties} data-activo={activo} role="group" aria-label={etiquetaGrupo}>
+    <div className="lv-seg pnl-segmento" style={{ "--n": opciones.length } as CSSProperties} data-n={opciones.length} data-activo={activo} role="group" aria-label={etiquetaGrupo}>
       <span className="lv-pulgar" aria-hidden="true" style={{ transform: `translateX(${activo * 100}%)` }} />
       {opciones.map(o => (
         <button key={String(o.valor)} type="button" aria-pressed={o.valor === valor} onClick={() => onChange(o.valor)}>{o.etiqueta}</button>

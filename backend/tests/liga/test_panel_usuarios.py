@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import time
 import uuid
@@ -266,3 +267,21 @@ def test_ficha_inexistente(api) -> None:  # noqa: ANN001
                     headers=cab(admin, aal="aal2"))
     assert r.status_code == 404
     assert r.json()["detail"] == "No existe ese usuario."
+
+
+def test_ficha_origen_con_y_sin_dato(api) -> None:  # noqa: ANN001
+    cliente, cab, usuario, cx = api
+    admin = usuario(rol="admin")
+    con, sin = usuario(), usuario()
+    cx.execute("select liga.anotar_procedencia_de(%s, %s::jsonb)", (con, json.dumps({
+        "plataforma": "web", "idioma": "es", "ruta": "/screener",
+        "referente": "www.google.com", "utm_source": "boletin"})))
+    headers = cab(admin, aal="aal2")
+    r = cliente.get(f"/liga/admin/panel-usuarios/{con}", headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["origen"] == {
+        "fuente": "boletin", "ruta": "/screener", "referente": "www.google.com",
+        "plataforma": "web", "idioma": "es"}
+    r = cliente.get(f"/liga/admin/panel-usuarios/{sin}", headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["origen"] is None

@@ -855,6 +855,7 @@ def test_funciones_security_definer_solo_para_quien_toca(cx):
         ("visita_anterior", "authenticated"), ("novedades_desde", "authenticated"),
         ("marcar_novedades_vistas", "authenticated"), ("mis_cambios_desde", "authenticated"),
         ("cierres_de_mis_posiciones", "authenticated"),
+        ("anotar_procedencia", "authenticated"),
     }
 
 
@@ -966,7 +967,7 @@ def test_vistas_del_panel_solo_las_ve_un_admin(cx):
                "values (%s, 'nueva', '{}'::jsonb, 1)", (a,))
     vistas = ("v_admin_cohortes", "v_admin_visitas_dia", "v_admin_sin_estrategia",
               "v_admin_inactivas", "v_admin_nunca_apuntadas", "v_admin_reglas_usadas",
-              "v_admin_vuelta")
+              "v_admin_vuelta", "v_admin_procedencia")
     _como(cx, a)
     for vista in vistas:
         assert _filas(cx, f"select count(*) from liga.{vista}") == [(0,)]  # noqa: S608
@@ -978,3 +979,102 @@ def test_vistas_del_panel_solo_las_ve_un_admin(cx):
     _como(cx, None)
     for vista in vistas:
         _falla(cx, f"select 1 from liga.{vista}")  # noqa: S608
+
+
+def test_procedencias_rls_escritura_y_reglas(cx):
+    dueno, ajeno, adm = _usuario(cx), _usuario(cx), _usuario(cx, rol="admin")
+    antigua = _usuario(cx)
+    _sistema(cx)
+    cx.execute("update liga.perfiles set creado = now() - interval '2 hours' where id = %s",
+               (antigua,))
+
+    # Sin escritura directa desde clientes ni llamada a la función interna.
+    _como(cx, dueno)
+    _falla(cx, "insert into liga.procedencias (usuario_id, plataforma) values (%s, 'web')",
+           (dueno,))
+    _falla(cx, "select liga.anotar_procedencia_de(%s, %s::jsonb)",
+           (dueno, json.dumps({"plataforma": "web"})))
+
+    _como(cx, None)
+    _falla(cx, "select 1 from liga.procedencias")
+    _falla(cx, "insert into liga.procedencias (usuario_id, plataforma) values (%s, 'web')",
+           (dueno,))
+    _falla(cx, "select liga.anotar_procedencia(%s::jsonb)", (json.dumps({"plataforma": "web"}),))
+
+    # Primera anotación válida; la segunda no pisa.
+    _como(cx, dueno)
+    cx.execute("select liga.anotar_procedencia(%s::jsonb)", (json.dumps({
+        "plataforma": "web", "idioma": "es", "ruta": "/screener",
+        "referente": "www.google.es", "utm_source": "linkedin",
+    }),))
+    cx.execute("select liga.anotar_procedencia(%s::jsonb)", (json.dumps({
+        "plataforma": "ios", "idioma": "en", "ruta": "/", "utm_source": "otro",
+    }),))
+    assert _filas(cx, "select plataforma, idioma, ruta, utm_source, creado_por "
+                      "from liga.procedencias where usuario_id = %s", (dueno,)) == [
+        ("web", "es", "/screener", "linkedin", dueno),
+    ]
+    _falla(cx, "update liga.procedencias set plataforma = 'ios' where usuario_id = %s", (dueno,))
+    _falla(cx, "delete from liga.procedencias where usuario_id = %s", (dueno,))
+
+    # Ajeno y admin sin 2FA no leen; admin con 2FA sí.
+    _como(cx, ajeno)
+    assert _filas(cx, "select usuario_id from liga.procedencias where usuario_id = %s",
+                  (dueno,)) == []
+    _como(cx, adm, aal="aal1")
+    assert _filas(cx, "select usuario_id from liga.procedencias where usuario_id = %s",
+                  (dueno,)) == []
+    _como(cx, adm, aal="aal2")
+    assert _filas(cx, "select plataforma from liga.procedencias where usuario_id = %s",
+                  (dueno,)) == [("web",)]
+
+    # Cuenta de más de 1 hora: ignorada tanto por cliente como por sistema.
+    _como(cx, antigua)
+    cx.execute("select liga.anotar_procedencia(%s::jsonb)", (json.dumps({"plataforma": "web"}),))
+    _sistema(cx)
+    cx.execute("select liga.anotar_procedencia_de(%s, %s::jsonb)",
+               (antigua, json.dumps({"plataforma": "web"})))
+    assert _filas(cx, "select usuario_id from liga.procedencias where usuario_id = %s",
+                  (antigua,)) == []
+
+    # Borrado en cascada al borrar la cuenta.
+    cx.execute("delete from auth.users where id = %s", (dueno,))
+    assert _filas(cx, "select usuario_id from liga.procedencias where usuario_id = %s",
+                  (dueno,)) == []
+
+
+def test_v_admin_procedencia_fuente_y_permisos(cx):
+    adm = _usuario(cx, rol="admin")
+    casos = [
+        (_usuario(cx), {"plataforma": "web", "referente": "www.google.com",
+                        "utm_source": "boletin"}, "boletin"),
+        (_usuario(cx), {"plataforma": "web", "referente": "www.google.es"}, "google"),
+        (_usuario(cx), {"plataforma": "web", "referente": "lnkd.in"}, "linkedin"),
+        (_usuario(cx), {"plataforma": "web", "referente": "www.linkedin.com"}, "linkedin"),
+        (_usuario(cx), {"plataforma": "web", "referente": "t.co"}, "x"),
+        (_usuario(cx), {"plataforma": "web", "referente": "x.com"}, "x"),
+        (_usuario(cx), {"plataforma": "web", "referente": "news.ycombinator.com"},
+         "news.ycombinator.com"),
+        (_usuario(cx), {"plataforma": "web", "referente": "interno"}, "directo"),
+        (_usuario(cx), {"plataforma": "ios"}, "directo"),
+        (_usuario(cx), None, "sin_dato"),
+    ]
+    _sistema(cx)
+    for uid, payload, _ in casos:
+        if payload is not None:
+            cx.execute("select liga.anotar_procedencia_de(%s, %s::jsonb)",
+                       (uid, json.dumps(payload)))
+
+    _como(cx, casos[0][0])
+    assert _filas(cx, "select count(*) from liga.v_admin_procedencia") == [(0,)]
+    _como(cx, adm, aal="aal1")
+    assert _filas(cx, "select count(*) from liga.v_admin_procedencia") == [(0,)]
+    _como(cx, None)
+    _falla(cx, "select 1 from liga.v_admin_procedencia")
+
+    _como(cx, adm, aal="aal2")
+    uids = [uid for uid, _, _ in casos]
+    por_id = dict(_filas(cx, "select usuario_id, fuente from liga.v_admin_procedencia "
+                             "where usuario_id = any(%s)", (uids,)))
+    for uid, _, esperada in casos:
+        assert por_id[uid] == esperada

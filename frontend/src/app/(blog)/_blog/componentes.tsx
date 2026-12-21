@@ -74,9 +74,35 @@ function Medio({ src, alt, title }: { src?: string; alt?: string; title?: string
   return title ? <span className="blog-fig">{pieza}<span className="blog-fig-pie">{title}</span></span> : pieza;
 }
 
+// Ruta interna pedible con Link: relativa de una sola barra inicial, o absoluta del propio dominio (vennett.app o www).
+// El punto tras el dominio queda fuera a propósito: vennett.app.ejemplo.com es externo.
+const PROPIO = /^(?:https?:)?\/\/(?:www\.)?vennett\.app(?=[/?#]|$)/i;
+// Una sola "/" al empezar y sin barras invertidas: "//x.com" es externo y "\" (o %5C) el navegador lo lee como barra.
+const RELATIVA = /^\/(?!\/|\\)(?!.*(?:\\|%5c))/i;
+function rutaInterna(href: string | undefined): string | null {
+  if (!href) return null;
+  if (RELATIVA.test(href)) return href;
+  if (!PROPIO.test(href)) return null;
+  try {
+    const url = new URL(href.startsWith("//") ? `https:${href}` : href);
+    const destino = `${url.pathname}${url.search}${url.hash}`;
+    // El dominio propio puede llevar a un pathname "//x.com" (vennett.app//evil.com): eso es externo.
+    return RELATIVA.test(destino) ? destino : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Cuerpo({ cuerpo }: { cuerpo: string }) {
   return <div className="blog-markdown"><ReactMarkdown remarkPlugins={[remarkGfm, imagenesAjenasComoTexto]}
-    components={{ a: ({ href, children }) => <a href={href} rel={href && /^(https?:)?\/\//i.test(href) ? "noopener noreferrer" : undefined}>{children}</a>,
-      img: ({ src, alt, title }) => <Medio src={typeof src === "string" ? src : undefined} alt={alt} title={title} /> }}
+    components={{
+      a: ({ href, children }) => {
+        const ruta = rutaInterna(href);
+        return ruta
+          ? <Link href={ruta}>{children}</Link>
+          : <a href={href} rel={href && /^(https?:)?[\\/][\\/]/i.test(href) ? "noopener noreferrer" : undefined}>{children}</a>;
+      },
+      img: ({ src, alt, title }) => <Medio src={typeof src === "string" ? src : undefined} alt={alt} title={title} />,
+    }}
   >{cuerpo}</ReactMarkdown></div>;
 }

@@ -6,6 +6,7 @@ import { loadMessages } from "@/i18n/messages";
 import { PANTALLAS_ARRANQUE } from "@/lib/pantallasArranque";
 import { URL_PUBLICA } from "@/lib/sitio";
 import AnaliticaPublica from "@/components/AnaliticaPublica";
+import CapturaProcedencia from "@/components/CapturaProcedencia";
 import TemaRuta from "@/components/TemaRuta";
 import { SCRIPT_TEMA_RUTA } from "@/lib/temaRuta";
 // Aquí y no en (liga)/layout: la 404 cuelga de este layout y, si no, sale sin estilos. Todo va
@@ -63,7 +64,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           href={`/apple-splash-${ancho}x${alto}.png`}
           media={`(device-width: ${ancho / dpr}px) and (device-height: ${alto / dpr}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait)`} />)}
       </head>
-      <body><LanguageProvider locale={locale} messages={messages}>{children}</LanguageProvider><AnaliticaPublica /><TemaRuta /></body>
+      <body><LanguageProvider locale={locale} messages={messages}>{children}</LanguageProvider><AnaliticaPublica /><CapturaProcedencia /><TemaRuta /></body>
     </html>
   );
 }

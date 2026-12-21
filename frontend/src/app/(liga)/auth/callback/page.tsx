@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { misEstrategias } from "@/lib/liga/api";
 import { destinoConAvisos } from "@/lib/liga/avisos";
+import { decodificarProcedencia, enviarProcedencia } from "@/lib/liga/procedencia";
 import { destinoSeguro, supabase, useSupabase } from "@/lib/liga/supabase";
 
 // Mismo criterio que entrar: sin estrategias y sin destino explícito, la cuenta nueva va a Crear.
@@ -36,16 +37,18 @@ export default function Callback() {
     const tipo = parametros.get("type");
     const recuperacion = tipo === "recovery";
     const destino = destinoSeguro(parametros.get("next"));
+    const procedencia = recuperacion ? null : decodificarProcedencia(parametros.get("de"));
     if (!sb) return;
     void (async () => {
       try {
         const tipoOtp = tipo === "magiclink" || tipo === "recovery" ? tipo : null;
         const usaOtp = Boolean(tokenHash) && tipoOtp !== null;
         if (usaOtp || code) {
-          const { error } = usaOtp
+          const resultado = usaOtp
             ? await supabase()!.auth.verifyOtp({ token_hash: tokenHash!, type: tipoOtp! })
             : await supabase()!.auth.exchangeCodeForSession(code!);
-          if (!error) {
+          if (!resultado.error) {
+            if (procedencia) void enviarProcedencia(procedencia, resultado.data?.session?.access_token);
             const trasEntrar = recuperacion ? destino : await destinoTrasEntrar(destino);
             const siguiente = recuperacion ? trasEntrar : await destinoConAvisos("confirmar", trasEntrar);
             window.location.replace(siguiente); return;
@@ -56,6 +59,7 @@ export default function Callback() {
       // aparece el aviso un instante cuando la vuelta llega bien.
       const sesion = await supabase()!.auth.getSession().then(r => r.data.session, () => null);
       if (sesion) {
+        if (procedencia) void enviarProcedencia(procedencia, sesion.access_token);
         const trasEntrar = recuperacion ? destino : await destinoTrasEntrar(destino);
         const siguiente = recuperacion ? trasEntrar : await destinoConAvisos("confirmar", trasEntrar);
         window.location.replace(siguiente);

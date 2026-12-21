@@ -9,6 +9,7 @@ import { Barras, Celda, Esqueleto, Grupo, Progreso, Segmentado } from "../../_pa
 import "../usuarios/pp.css";
 import { porcentaje, ritmo } from "./analitica";
 import { IntencionesLista } from "./IntencionesLista";
+import { OrigenLista } from "./OrigenLista";
 
 type Decimal = number | string;
 type Pasos = { altas: number; con_estrategia: number; apuntadas: number; jugaron: number };
@@ -26,7 +27,7 @@ const PASOS = [
   ["altas", "pnl_personas_an_altas"], ["con_estrategia", "pnl_personas_an_estrategia"],
   ["apuntadas", "pnl_personas_an_apuntada"], ["jugaron", "pnl_personas_an_jugo"],
 ] as const;
-const VISTAS = ["cifras", "embudo", "vuelta", "semanas"] as const;
+const VISTAS = ["cifras", "embudo", "vuelta", "semanas", "origen"] as const;
 type Vista = (typeof VISTAS)[number];
 
 function Analitica() {
@@ -123,6 +124,8 @@ function Analitica() {
           })}
         </Grupo>
       )}
+
+      {vista === "origen" && <OrigenLista />}
     </div>
   );
 }

@@ -20,11 +20,17 @@ export type ResumenPanel = {
   cobrado_mes_usd: Dinero; tope_mensual_usd: Dinero | null;
 };
 
+export type OrigenPanel = {
+  fuente: string; ruta: string | null; referente: string | null; plataforma: string | null; idioma: string | null;
+};
+
 export type FichaPanel = {
   id: string; alias: string; email: string | null; oculto: boolean; creado: string;
   roles: string[]; suspendido: boolean; plan: "gratis" | "pro"; plan_hasta: string | null;
   pase_liga: boolean; pase_hasta: string | null; saldo: Dinero;
   edad: number | null; edad_declarada_en: string | null; baja_solicitada: string | null;
+  // Opcional: la API aún desplegada puede no mandar el campo.
+  origen?: OrigenPanel | null;
   terminos: { version: string; aceptado: boolean; aceptado_en: string | null };
   actividad: {
     visitas_total: number; visitas_7d: number; ultima_visita: string | null;

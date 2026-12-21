@@ -109,6 +109,19 @@ class ConsultaOut(BaseModel):
     umbral_dias: int | None
 
 
+class ProcedenciaFilaOut(BaseModel):
+    clave: str
+    altas: int
+
+
+class ProcedenciaAdminOut(BaseModel):
+    total: int
+    fuente: list[ProcedenciaFilaOut]
+    pagina: list[ProcedenciaFilaOut]
+    plataforma: list[ProcedenciaFilaOut]
+    idioma: list[ProcedenciaFilaOut]
+
+
 def _proximo_escaneo(desde: date) -> datetime | None:
     """Hora del próximo escaneo mensual, buscando desde el corte `desde`."""
     ahora = datetime.now(UTC)
@@ -242,6 +255,41 @@ def analitica(dias: int = Query(30, ge=1, le=365),
         cifras=cifras, visitas_7d_anterior=anterior, en_juego_usuarios=en_juego.usuarios,
         en_juego_casa=en_juego.casa, embudo=embudo, cohortes=cohortes, vuelta=vuelta,
         visitas_dia=[DiaVisitasOut(**f) for f in visitas])
+
+
+@router.get("/procedencia", response_model=ProcedenciaAdminOut)
+def procedencia(
+    response: Response,
+    dias: Literal["30", "90", "all"] = "30",
+    db: Session = Depends(db_usuario),
+) -> ProcedenciaAdminOut:
+    """Altas por origen en el periodo: recuentos, sin porcentajes."""
+    response.headers["Cache-Control"] = "no-store"
+    n = None if dias == "all" else int(dias)
+
+    def agrupar(columna: str) -> list[ProcedenciaFilaOut]:
+        clave = f"coalesce(nullif({columna}, ''), 'sin_dato')"
+        filas = db.execute(text(f"""
+            select {clave} as clave, count(*) as altas
+            from liga.v_admin_procedencia
+            where cast(:n as integer) is null
+               or creado >= now() - make_interval(days => cast(:n as integer))
+            group by {clave}
+            order by ({clave} = 'sin_dato'), altas desc, clave
+        """), {"n": n}).mappings().all()
+        salida = [ProcedenciaFilaOut(**fila) for fila in filas]
+        if not any(fila.clave == "sin_dato" for fila in salida):
+            salida.append(ProcedenciaFilaOut(clave="sin_dato", altas=0))
+        return salida
+
+    fuente = agrupar("fuente")
+    return ProcedenciaAdminOut(
+        total=sum(fila.altas for fila in fuente),
+        fuente=fuente,
+        pagina=agrupar("ruta"),
+        plataforma=agrupar("plataforma"),
+        idioma=agrupar("idioma"),
+    )
 
 
 _CONSULTAS = {

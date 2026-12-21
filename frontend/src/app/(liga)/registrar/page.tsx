@@ -8,6 +8,7 @@ import { Boton, CampoClave } from "../_ui";
 import { BotonGoogle, Separador } from "../_ui/AccesoProveedor";
 import { GOOGLE_ACTIVO, APPLE_ACTIVO } from "@/lib/liga/proveedores";
 import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
+import { leerProcedencia, urlVueltaAuth } from "@/lib/liga/procedencia";
 import { claveValida, requisitosClave, solicitarCorreo, useAccesoCorreo } from "@/lib/liga/registro";
 import { irAPagina } from "@/lib/navegar";
 import { useBusquedaUrl } from "@/lib/navegador";
@@ -39,7 +40,7 @@ export default function Registrar() {
       const { error } = await sb.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destino)}`,
+          redirectTo: urlVueltaAuth(window.location.origin, destino),
         },
       });
       if (error) setError(t("auth_sin_proveedor"));
@@ -75,7 +76,16 @@ export default function Registrar() {
     }
     setOcupado(true);
     setError("");
-    const fallo = await solicitarCorreo("", { email, alias, edad: edadNumero, clave, acepta_terminos: acepta, turnstile });
+    const procedencia = leerProcedencia();
+    const fallo = await solicitarCorreo("", {
+      email,
+      alias,
+      edad: edadNumero,
+      clave,
+      acepta_terminos: acepta,
+      turnstile,
+      ...(procedencia ? { procedencia } : {}),
+    });
     setTurnstile("");
     setCaptchaReset((value) => value + 1);
     if (fallo) {

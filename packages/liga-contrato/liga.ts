@@ -359,6 +359,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/admin/panel/procedencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Procedencia
+         * @description Altas por origen en el periodo: recuentos, sin porcentajes.
+         */
+        get: operations["procedencia_liga_admin_panel_procedencia_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/admin/panel/resumen": {
         parameters: {
             query?: never;
@@ -2650,6 +2670,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/yo/procedencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anotar Procedencia Propia
+         * @description Origen de la cuenta (vuelta de Google); la SQL solo anota cuentas nuevas, una vez.
+         */
+        post: operations["anotar_procedencia_propia_liga_yo_procedencia_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/yo/seguimiento": {
         parameters: {
             query?: never;
@@ -4160,6 +4200,7 @@ export interface components {
             liga: components["schemas"]["LigaPanel"];
             /** Oculto */
             oculto: boolean;
+            origen: components["schemas"]["OrigenPanel"] | null;
             /** Pase Hasta */
             pase_hasta: string | null;
             /** Pase Liga */
@@ -4949,6 +4990,19 @@ export interface components {
             /** Precio */
             precio: number;
         };
+        /** OrigenPanel */
+        OrigenPanel: {
+            /** Fuente */
+            fuente: string;
+            /** Idioma */
+            idioma: string | null;
+            /** Plataforma */
+            plataforma: string | null;
+            /** Referente */
+            referente: string | null;
+            /** Ruta */
+            ruta: string | null;
+        };
         /** PantallaDetalleOut */
         PantallaDetalleOut: {
             pantalla: components["schemas"]["PantallaMetaOut"];
@@ -5389,6 +5443,54 @@ export interface components {
             /** Jornada Cerrada */
             jornada_cerrada: boolean;
         };
+        /** ProcedenciaAdminOut */
+        ProcedenciaAdminOut: {
+            /** Fuente */
+            fuente: components["schemas"]["ProcedenciaFilaOut"][];
+            /** Idioma */
+            idioma: components["schemas"]["ProcedenciaFilaOut"][];
+            /** Pagina */
+            pagina: components["schemas"]["ProcedenciaFilaOut"][];
+            /** Plataforma */
+            plataforma: components["schemas"]["ProcedenciaFilaOut"][];
+            /** Total */
+            total: number;
+        };
+        /** ProcedenciaFilaOut */
+        ProcedenciaFilaOut: {
+            /** Altas */
+            altas: number;
+            /** Clave */
+            clave: string;
+        };
+        /**
+         * ProcedenciaIn
+         * @description Origen declarado por el cliente; lo raro se descarta en `limpiar`, nunca es un error.
+         */
+        ProcedenciaIn: {
+            /** Idioma */
+            idioma?: string | null;
+            /** Plataforma */
+            plataforma?: string | null;
+            /** Referente */
+            referente?: string | null;
+            /** Ruta */
+            ruta?: string | null;
+            /** Utm Campaign */
+            utm_campaign?: string | null;
+            /** Utm Medium */
+            utm_medium?: string | null;
+            /** Utm Source */
+            utm_source?: string | null;
+        };
+        /** ProcedenciaOut */
+        ProcedenciaOut: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+        };
         /** PruebaIn */
         PruebaIn: {
             /**
@@ -5572,6 +5674,7 @@ export interface components {
             email: string;
             /** Origen */
             origen: string;
+            procedencia?: components["schemas"]["ProcedenciaIn"] | null;
             /** Turnstile */
             turnstile?: string | null;
         };
@@ -7302,6 +7405,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConsultaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    procedencia_liga_admin_panel_procedencia_get: {
+        parameters: {
+            query?: {
+                dias?: "30" | "90" | "all";
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcedenciaAdminOut"];
                 };
             };
             /** @description Validation Error */
@@ -11934,6 +12070,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrimerosPasos"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    anotar_procedencia_propia_liga_yo_procedencia_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcedenciaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcedenciaOut"];
                 };
             };
             /** @description Validation Error */

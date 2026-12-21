@@ -133,6 +133,21 @@ export function FichaUsuario({ id }: { id: string }) {
   const planTexto = u.plan === "pro" ? (u.plan_hasta ? t("pnl_personas_plan_pro_hasta", { date: fecha(u.plan_hasta) }) : t("pnl_personas_plan_pro_sin_fin")) : t("pnl_personas_plan_gratis");
   const paseTexto = u.pase_liga ? (u.pase_hasta ? t("pnl_personas_pase_hasta", { date: fecha(u.pase_hasta) }) : t("pnl_personas_pase_sin_fin")) : t("pnl_personas_pase_ninguno");
   const hora = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
+  const fuentes: Record<string, string> = {
+    directo: t("pnl_personas_origen_directo"), google: t("pnl_personas_origen_google"),
+    linkedin: t("pnl_personas_origen_linkedin"), x: t("pnl_personas_origen_x"),
+  };
+  const plataformas: Record<string, string> = {
+    web: t("pnl_personas_origen_web"), ios: t("pnl_personas_origen_ios"), android: t("pnl_personas_origen_android"),
+  };
+  const idiomas: Record<string, string> = { es: t("pnl_personas_origen_es"), en: t("pnl_personas_origen_en") };
+  const textoOrigen = ficha.origen === null || ficha.origen === undefined ? t("pnl_personas_sin_dato") : [
+    fuentes[ficha.origen.fuente] ?? ficha.origen.fuente,
+    ficha.origen.ruta,
+    ficha.origen.referente,
+    ficha.origen.plataforma === null ? null : plataformas[ficha.origen.plataforma] ?? ficha.origen.plataforma,
+    ficha.origen.idioma === null ? null : idiomas[ficha.origen.idioma] ?? ficha.origen.idioma,
+  ].filter(Boolean).join(" · ");
 
   return (
     <div className="pnl-llega pp pp-ficha">
@@ -148,6 +163,7 @@ export function FichaUsuario({ id }: { id: string }) {
       <Grupo cabecera={t("pnl_personas_perfil_cab")}>
         <Celda titulo={t("pnl_personas_correo")} subtitulo={ficha.email ?? t("pnl_personas_sin_correo")} />
         <Celda titulo={t("pnl_personas_alta")} valor={fecha(u.creado)} />
+        <Celda titulo={t("pnl_personas_origen_titulo")} subtitulo={textoOrigen} />
         <Celda titulo={t("pnl_personas_saldo")} valor={dinero(u.saldo)} />
         <Celda titulo={t("pnl_personas_edad")} subtitulo={ficha.edad === null ? t("pnl_personas_sin_edad") : t("pnl_personas_edad_valor", { age: ficha.edad, date: fecha(ficha.edad_declarada_en) })} />
         <Celda titulo={t("pnl_personas_terminos")} subtitulo={ficha.terminos.aceptado ? t("pnl_personas_terminos_valor", { version: ficha.terminos.version, date: fecha(ficha.terminos.aceptado_en) }) : t("pnl_personas_terminos_falta", { version: ficha.terminos.version })} />

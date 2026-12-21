@@ -52,7 +52,7 @@ def test_esquema_ci_refleja_088_componentes_sp500() -> None:
 
 def test_esquema_ci_refleja_090_vistas_pantallas() -> None:
     texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
-    assert _marca("migraciones-liga") == "090"
+    assert int(_marca("migraciones-liga")) >= 90
     assert "CREATE TABLE liga.foto_publica (" not in texto
     assert "CREATE TABLE liga.pantallas_snapshot (" not in texto
     assert "CREATE TABLE liga.componentes_sp500 (" in texto
@@ -60,6 +60,19 @@ def test_esquema_ci_refleja_090_vistas_pantallas() -> None:
     for vista in ("escaneos", "escaneadas", "fundamentales", "posiciones", "totales"):
         assert f"create view liga.v_pantallas_{vista} as" in texto
     assert "grant select on liga.v_pantallas_escaneos" in texto
+
+
+def test_esquema_ci_refleja_091_procedencia() -> None:
+    texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
+    bajo = texto.lower()
+    assert _marca("migraciones-liga") == "091"
+    assert "create table liga.procedencias (" in bajo
+    assert "create policy propio_lee on liga.procedencias" in bajo
+    assert "create policy admin_lee on liga.procedencias" in bajo
+    assert "create function liga.anotar_procedencia_de(" in bajo
+    assert "create function liga.anotar_procedencia(" in bajo
+    assert "create view liga.v_admin_procedencia" in bajo
+    assert "procedencias" in copia.TABLAS
 
 
 def test_el_esquema_de_ci_incluye_la_ultima_migracion_de_saneamiento() -> None:

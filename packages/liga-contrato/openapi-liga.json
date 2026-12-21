@@ -3908,6 +3908,16 @@
             "title": "Oculto",
             "type": "boolean"
           },
+          "origen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrigenPanel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pase_hasta": {
             "anyOf": [
               {
@@ -3980,6 +3990,7 @@
           "edad",
           "edad_declarada_en",
           "baja_solicitada",
+          "origen",
           "terminos",
           "actividad",
           "ia",
@@ -6170,6 +6181,67 @@
         "title": "OperacionOut",
         "type": "object"
       },
+      "OrigenPanel": {
+        "properties": {
+          "fuente": {
+            "title": "Fuente",
+            "type": "string"
+          },
+          "idioma": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idioma"
+          },
+          "plataforma": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plataforma"
+          },
+          "referente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referente"
+          },
+          "ruta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruta"
+          }
+        },
+        "required": [
+          "fuente",
+          "ruta",
+          "referente",
+          "plataforma",
+          "idioma"
+        ],
+        "title": "OrigenPanel",
+        "type": "object"
+      },
       "PantallaDetalleOut": {
         "properties": {
           "pantalla": {
@@ -7561,6 +7633,164 @@
         "title": "PrimerosPasos",
         "type": "object"
       },
+      "ProcedenciaAdminOut": {
+        "properties": {
+          "fuente": {
+            "items": {
+              "$ref": "#/components/schemas/ProcedenciaFilaOut"
+            },
+            "title": "Fuente",
+            "type": "array"
+          },
+          "idioma": {
+            "items": {
+              "$ref": "#/components/schemas/ProcedenciaFilaOut"
+            },
+            "title": "Idioma",
+            "type": "array"
+          },
+          "pagina": {
+            "items": {
+              "$ref": "#/components/schemas/ProcedenciaFilaOut"
+            },
+            "title": "Pagina",
+            "type": "array"
+          },
+          "plataforma": {
+            "items": {
+              "$ref": "#/components/schemas/ProcedenciaFilaOut"
+            },
+            "title": "Plataforma",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "fuente",
+          "pagina",
+          "plataforma",
+          "idioma"
+        ],
+        "title": "ProcedenciaAdminOut",
+        "type": "object"
+      },
+      "ProcedenciaFilaOut": {
+        "properties": {
+          "altas": {
+            "title": "Altas",
+            "type": "integer"
+          },
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "altas"
+        ],
+        "title": "ProcedenciaFilaOut",
+        "type": "object"
+      },
+      "ProcedenciaIn": {
+        "description": "Origen declarado por el cliente; lo raro se descarta en `limpiar`, nunca es un error.",
+        "properties": {
+          "idioma": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idioma"
+          },
+          "plataforma": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plataforma"
+          },
+          "referente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referente"
+          },
+          "ruta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruta"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          }
+        },
+        "title": "ProcedenciaIn",
+        "type": "object"
+      },
+      "ProcedenciaOut": {
+        "properties": {
+          "ok": {
+            "default": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "title": "ProcedenciaOut",
+        "type": "object"
+      },
       "PruebaIn": {
         "properties": {
           "con_pregunta": {
@@ -8087,6 +8317,16 @@
             "minLength": 1,
             "title": "Origen",
             "type": "string"
+          },
+          "procedencia": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProcedenciaIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "turnstile": {
             "anyOf": [
@@ -12184,6 +12424,66 @@
           }
         },
         "summary": "Consulta",
+        "tags": [
+          "liga-admin",
+          "liga-admin-panel"
+        ]
+      }
+    },
+    "/liga/admin/panel/procedencia": {
+      "get": {
+        "description": "Altas por origen en el periodo: recuentos, sin porcentajes.",
+        "operationId": "procedencia_liga_admin_panel_procedencia_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dias",
+            "required": false,
+            "schema": {
+              "default": "30",
+              "enum": [
+                "30",
+                "90",
+                "all"
+              ],
+              "title": "Dias",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedenciaAdminOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Procedencia",
         "tags": [
           "liga-admin",
           "liga-admin-panel"
@@ -19540,6 +19840,60 @@
           }
         },
         "summary": "Primeros Pasos",
+        "tags": [
+          "liga"
+        ]
+      }
+    },
+    "/liga/yo/procedencia": {
+      "post": {
+        "description": "Origen de la cuenta (vuelta de Google); la SQL solo anota cuentas nuevas, una vez.",
+        "operationId": "anotar_procedencia_propia_liga_yo_procedencia_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcedenciaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedenciaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Anotar Procedencia Propia",
         "tags": [
           "liga"
         ]

@@ -91,6 +91,14 @@ class LigaPanel(BaseModel):
     reportes_recibidos: int
 
 
+class OrigenPanel(BaseModel):
+    fuente: str
+    ruta: str | None
+    referente: str | None
+    plataforma: str | None
+    idioma: str | None
+
+
 class FichaPanel(BaseModel):
     id: str
     alias: str
@@ -107,6 +115,7 @@ class FichaPanel(BaseModel):
     edad: int | None
     edad_declarada_en: datetime | None
     baja_solicitada: datetime | None
+    origen: OrigenPanel | None
     terminos: TerminosPanel
     actividad: ActividadPanel
     ia: IAPanel
@@ -198,6 +207,12 @@ def ficha_panel(id: uuid.UUID, response: Response,
         raise HTTPException(404, "No existe ese usuario.")
     email = db.execute(text("select liga.email_de_usuario(:id)"), {"id": id}).scalar_one()
     version = db.execute(text("select liga.version_terminos()")).scalar_one()
+    origen_fila = db.execute(text("""
+        select fuente, ruta, referente, plataforma, idioma
+        from liga.v_admin_procedencia where usuario_id = :id
+    """), {"id": id}).mappings().one_or_none()
+    origen = (OrigenPanel(**origen_fila)
+              if origen_fila and origen_fila["fuente"] != "sin_dato" else None)
     return FichaPanel(
         id=str(fila["id"]),
         alias=fila["alias"],
@@ -214,6 +229,7 @@ def ficha_panel(id: uuid.UUID, response: Response,
         edad=fila["edad"],
         edad_declarada_en=fila["edad_declarada_en"],
         baja_solicitada=fila["baja_solicitada"],
+        origen=origen,
         terminos=TerminosPanel(version=version, aceptado=fila["terminos_aceptado_vigente"],
                                aceptado_en=fila["terminos_aceptado_en"]),
         actividad=ActividadPanel(

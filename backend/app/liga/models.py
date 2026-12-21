@@ -607,3 +607,22 @@ class ComponentesSp500(LigaBase):
     creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
     actualizado_en: Mapped[datetime | None] = mapped_column(TSTZ)
     actualizado_por: Mapped[uuid.UUID | None] = mapped_column(UUID)
+
+
+class Procedencia(LigaBase):
+    """Origen de alta de cada cuenta nueva, escrito una sola vez."""
+
+    __tablename__ = "procedencias"
+
+    usuario_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True)
+    plataforma: Mapped[str] = mapped_column(Text)
+    idioma: Mapped[str | None] = mapped_column(Text)
+    ruta: Mapped[str | None] = mapped_column(Text)
+    referente: Mapped[str | None] = mapped_column(Text)
+    utm_source: Mapped[str | None] = mapped_column(Text)
+    utm_medium: Mapped[str | None] = mapped_column(Text)
+    utm_campaign: Mapped[str | None] = mapped_column(Text)
+    creado_en: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
+    creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
+    actualizado_en: Mapped[datetime | None] = mapped_column(TSTZ)
+    actualizado_por: Mapped[uuid.UUID | None] = mapped_column(UUID)

@@ -127,9 +127,16 @@ def exportar(db: Session) -> dict:
         order by inicio, ultima_actividad
     """)).all()
 
+    procedencia_fila = db.execute(text("""
+        select plataforma, idioma, ruta, referente, utm_source, utm_medium, utm_campaign,
+               creado_en
+        from liga.procedencias where usuario_id = (select auth.uid())
+    """)).one_or_none()
+
     return {
         "perfil": dict(perfil._mapping) if perfil else None,
         "perfil_privado": dict(privado._mapping) if privado else None,
+        "procedencia": dict(procedencia_fila._mapping) if procedencia_fila else None,
         "roles": _filas(roles),
         "planes": _filas(planes),
         "pases_liga": _filas(pases),

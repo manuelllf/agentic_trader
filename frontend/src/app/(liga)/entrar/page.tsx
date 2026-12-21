@@ -12,6 +12,7 @@ import { GOOGLE_ACTIVO, APPLE_ACTIVO } from "@/lib/liga/proveedores";
 import { Boton, CampoClave } from "../_ui";
 import { BotonGoogle, Separador } from "../_ui/AccesoProveedor";
 import { entrarConAlias, misEstrategias } from "@/lib/liga/api";
+import { urlVueltaAuth } from "@/lib/liga/procedencia";
 import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { MarcoAcceso } from "../_ui/MarcoAcceso";
 import { mensajeErrorLogin } from "@/lib/liga/login";
@@ -46,7 +47,7 @@ export default function Entrar() {
       const { error } = await sb.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destino)}`,
+          redirectTo: urlVueltaAuth(window.location.origin, destino),
         },
       });
       if (error) setError(t("auth_sin_proveedor"));

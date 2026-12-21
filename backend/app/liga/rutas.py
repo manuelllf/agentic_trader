@@ -26,6 +26,7 @@ from app.liga import (
     limites,
     pagos,
     preview_seleccion,
+    procedencia,
     registro,
     rutas_aprender,
     rutas_avisos,
@@ -249,6 +250,20 @@ def aceptar_terminos(ident: Identidad = Depends(require_usuario),
     que no duplica nada si se repite."""
     db.execute(text("select liga.aceptar_terminos()"))
     return yo(db)
+
+
+class ProcedenciaOut(BaseModel):
+    ok: bool = True
+
+
+@router.post("/yo/procedencia", response_model=ProcedenciaOut)
+def anotar_procedencia_propia(body: procedencia.ProcedenciaIn,
+                              db: Session = Depends(db_usuario)) -> ProcedenciaOut:
+    """Origen de la cuenta (vuelta de Google); la SQL solo anota cuentas nuevas, una vez."""
+    payload = procedencia.limpiar(body)
+    if payload is not None:
+        procedencia.anotar_usuario(db, payload)
+    return ProcedenciaOut()
 
 
 class CambioIdioma(BaseModel):

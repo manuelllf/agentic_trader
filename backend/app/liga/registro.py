@@ -6,15 +6,17 @@ import logging
 import re
 import time
 import unicodedata
+import uuid
 from urllib.parse import urlsplit
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, Field, SecretStr
 
 from app.config import settings
 from app.i18n import translate
-from app.liga import acceso, gestion, turnstile
+from app.liga import acceso, gestion, procedencia, turnstile
+from app.liga.procedencia import ProcedenciaIn
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/registro")
@@ -52,6 +54,8 @@ class RegistroIn(CorreoIn):
     clave: SecretStr
     acepta_terminos: bool
     edad: int
+    # Opcional: la app ya instalada no lo manda y el alta sigue igual.
+    procedencia: ProcedenciaIn | None = None
 
 
 def validar_clave(clave: str) -> bool:
@@ -80,7 +84,7 @@ def _preparar(body: CorreoIn, request: Request) -> tuple[str, str]:
     return email, origen
 
 
-def _enviar(ruta: str, datos: dict, destino: str, *, sin_revelar: bool = False) -> None:
+def _enviar(ruta: str, datos: dict, destino: str, *, sin_revelar: bool = False) -> dict | None:
     try:
         respuesta = httpx.post(
             settings.supabase_url.rstrip("/") + "/auth/v1/" + ruta,
@@ -102,6 +106,11 @@ def _enviar(ruta: str, datos: dict, destino: str, *, sin_revelar: bool = False) 
             raise HTTPException(503, "No se pudo crear la cuenta. Revisa los datos o entra si "
                                 "ya tienes cuenta.")
         raise HTTPException(503, "No se pudo completar la solicitud. Prueba en un momento.")
+    try:
+        cuerpo = respuesta.json()
+    except ValueError:
+        return None
+    return cuerpo if isinstance(cuerpo, dict) else None
 
 
 def _vigilar_pico() -> None:
@@ -129,8 +138,35 @@ def _idioma(request: Request) -> str:
     return "en" if request.headers.get("accept-language", "").lower().startswith("en") else "es"
 
 
+def _anotar_procedencia(uid: str, payload: dict[str, str]) -> None:
+    try:
+        procedencia.anotar_sistema(uid, payload)
+    except Exception as exc:
+        # Solo el tipo: el mensaje de SQLAlchemy trae los parámetros (id y origen).
+        logger.error("No se pudo anotar la procedencia del alta (%s)", type(exc).__name__)
+
+
+def _programar_tras_alta(respuesta: dict | None, body: RegistroIn,
+                         background: BackgroundTasks) -> None:
+    """Programa la procedencia tras el alta; la respuesta no espera a la base de datos."""
+    if body.procedencia is None or respuesta is None:
+        return
+    identidades = respuesta.get("identities")
+    if isinstance(identidades, list) and not identidades:
+        return  # El proveedor responde igual si el correo ya existía: no se anota nada.
+    uid = respuesta.get("id")
+    payload = procedencia.limpiar(body.procedencia)
+    if payload is None or not isinstance(uid, str):
+        return
+    try:
+        uuid.UUID(uid)
+    except ValueError:
+        return
+    background.add_task(_anotar_procedencia, uid, payload)
+
+
 @router.post("")
-def registrar(body: RegistroIn, request: Request) -> dict:
+def registrar(body: RegistroIn, request: Request, background: BackgroundTasks) -> dict:
     turnstile.verificar(body.turnstile, request.client.host if request.client else None)
     if not gestion.registro_abierto():
         raise HTTPException(403, "El registro está cerrado por ahora.")
@@ -147,10 +183,11 @@ def registrar(body: RegistroIn, request: Request) -> dict:
     clave = body.clave.get_secret_value()
     if not validar_clave(clave):
         raise HTTPException(422, "Usa al menos 8 caracteres, una mayúscula y un símbolo.")
-    _enviar("signup", {"email": email, "password": clave,
+    respuesta = _enviar("signup", {"email": email, "password": clave,
                       "data": {"alias": alias, "terminos_version": VERSION_TERMINOS,
                                "idioma": _idioma(request), "edad": body.edad}},
             origen + ENLACE_CONFIRMAR)
+    _programar_tras_alta(respuesta, body, background)
     _vigilar_pico()
     return {"ok": True}
 

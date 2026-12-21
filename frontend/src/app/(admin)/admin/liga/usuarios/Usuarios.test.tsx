@@ -119,7 +119,7 @@ const usuario = {
   suspendido: false, creado: "2026-01-01T12:00:00Z", oculto: false, saldo: "3",
 };
 const ficha: FichaPanel = {
-  ...usuario, email: "cuenta@example.com", edad: 30, edad_declarada_en: "2026-01-02T00:00:00Z", baja_solicitada: null,
+  ...usuario, email: "cuenta@example.com", edad: 30, edad_declarada_en: "2026-01-02T00:00:00Z", baja_solicitada: null, origen: null,
   terminos: { version: "6", aceptado: true, aceptado_en: "2026-01-02T00:00:00Z" },
   actividad: { visitas_total: 9, visitas_7d: 2, ultima_visita: null, ultima_actividad: null, tiempo_30d_seg: 3700 },
   ia: { mes: { total_usd: "0", llamadas: 0, cache: 0, conversor_usd: "0", conversor_llamadas: 0, pregunta_usd: "0", pregunta_llamadas: 0,
@@ -128,12 +128,12 @@ const ficha: FichaPanel = {
 };
 const dias: DiasPanel = { dias: Array.from({ length: 14 }, (_, i) => ({ dia: `2026-01-${String(i + 1).padStart(2, "0")}`, visitas: i })) };
 
-async function montarFicha(email: string | null = ficha.email) {
+async function montarFicha(email: string | null = ficha.email, origen: FichaPanel["origen"] = null) {
   vi.mocked(get).mockImplementation(async (url: string) => {
     if (url.includes("/dias?")) return dias as never;
     if (url.includes("/visitas/historial?")) return { total: 1, filas: [{ inicio: "2026-01-02T10:00:00Z", ultima_actividad: "2026-01-02T10:30:00Z" }] } as never;
     if (url.includes("/creditos?")) return { total: 1, filas: [{ id: 1, usuario_id: "uno", importe: "20", motivo: "regalo", creado: "2026-01-03T00:00:00Z", creado_por: null }] } as never;
-    if (url.includes("/panel-usuarios/")) return { ...ficha, email } as never;
+    if (url.includes("/panel-usuarios/")) return { ...ficha, email, origen } as never;
     if (url === "/liga/admin/usuarios/uno") return usuario as never;
     throw new Error(`URL inesperada: ${url}`);
   });
@@ -157,8 +157,33 @@ describe("ficha de usuario", () => {
     expect(div.querySelector("a.pp-volver")?.getAttribute("href")).toBe("/admin/liga/usuarios");
   });
 
+  it("con la API antigua, sin campo origen, la ficha se pinta sin dato", async () => {
+    const conApiAntigua: Record<string, unknown> = { ...ficha };
+    delete conApiAntigua.origen;
+    vi.mocked(get).mockImplementation(async (url: string) => {
+      if (url.includes("/dias?")) return dias as never;
+      if (url.includes("/visitas/historial?")) return { total: 0, filas: [] } as never;
+      if (url.includes("/creditos?")) return { total: 0, filas: [] } as never;
+      if (url.includes("/panel-usuarios/")) return conApiAntigua as never;
+      if (url === "/liga/admin/usuarios/uno") return usuario as never;
+      throw new Error(`URL inesperada: ${url}`);
+    });
+    const div = await montar(<FichaUsuario id="uno" />);
+    expect(div.querySelector("h2")?.textContent).toBe("Cuenta Uno");
+    const celda = Array.from(div.querySelectorAll("li")).find(li => li.textContent?.startsWith("Origen"));
+    expect(celda?.textContent).toContain(personas.pnl_personas_sin_dato);
+  });
+
   it("indica que no hay correo", async () => {
     expect((await montarFicha(null)).textContent).toContain("sin correo");
+  });
+
+  it("muestra el origen tras el alta y sin dato cuando no hay", async () => {
+    const con = await montarFicha(ficha.email, { fuente: "google", ruta: "/screener", referente: "www.google.com", plataforma: "web", idioma: "es" });
+    expect(con.textContent).toContain("Google · /screener · www.google.com · Web · Español");
+    const sin = await montarFicha();
+    const celda = Array.from(sin.querySelectorAll("li")).find(li => li.textContent?.startsWith("Origen"));
+    expect(celda?.textContent).toContain(personas.pnl_personas_sin_dato);
   });
 
   it("confirma la suspensión antes de enviarla", async () => {

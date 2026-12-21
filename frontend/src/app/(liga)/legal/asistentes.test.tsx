@@ -41,7 +41,7 @@ it("publica la versión 7 con los datos, el proveedor, el correo y la revocació
     expect(html).toContain(clave);
   }
   expect(VERSION_LEGAL).toBe("7");
-  expect(FECHA_LEGAL).toBe("2026-12-17");
+  expect(FECHA_LEGAL).toBe("2026-12-21");
 });
 
 it("explica el correo, el proveedor internacional y la hora de gracia en los dos idiomas", () => {
@@ -55,6 +55,27 @@ it("explica el correo, el proveedor internacional y la hora de gracia en los dos
   expect(en.legal_privacy_assistants_control).toContain("1 hour");
   expect(en.legal_privacy_summaries_data).toContain("start of the round");
   expect(en.legal_privacy_profile_data).toContain("other users");
+});
+
+it("explica el origen del alta, su base y la oposición en los dos idiomas", async () => {
+  const html = renderToStaticMarkup(await Privacidad());
+  for (const clave of [
+    "legal_privacy_origin", "legal_privacy_origin_data", "legal_privacy_origin_basis",
+  ]) {
+    expect(html).toContain(clave);
+  }
+  expect(es.legal_privacy_origin_data).toContain("utm_source");
+  expect(es.legal_privacy_origin_data).toContain("No se guarda en tu navegador");
+  expect(es.legal_privacy_origin_data).toContain("Se borra con tu cuenta");
+  expect(es.legal_privacy_origin_data).toContain("legal@vennett.app");
+  expect(es.legal_privacy_origin_basis).toContain("interés legítimo");
+  expect(es.legal_privacy_summary_2).toContain("origen de las cuentas nuevas");
+  expect(en.legal_privacy_origin_data).toContain("utm_source");
+  expect(en.legal_privacy_origin_data).toContain("not stored in your browser");
+  expect(en.legal_privacy_origin_data).toContain("deleted with your account");
+  expect(en.legal_privacy_origin_data).toContain("legal@vennett.app");
+  expect(en.legal_privacy_origin_basis).toContain("legitimate interest");
+  expect(en.legal_privacy_summary_2).toContain("where new accounts come from");
 });
 
 it("incluye en privacidad y términos los avisos de servicio que ya envía el código", async () => {

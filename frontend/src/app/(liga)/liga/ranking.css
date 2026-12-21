@@ -55,6 +55,7 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
 .lg .lv-seg button { position: relative; z-index: 1; appearance: none; border: 0; border-radius: 999px; background: none; box-shadow: none;
   padding: 0 8px; font-family: inherit; color: var(--ink2); font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 .lg .lv-seg button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.lg .lv-seg[data-n="5"] button { padding: 0 4px; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lg .lv-pulgar {
   position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n, 3));
   border-radius: 999px; background: var(--seg-pulgar); box-shadow: 0 2px 6px rgba(0, 0, 0, .14);
@@ -171,6 +172,8 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
   .lg .lv-escritorio-grid.con-jornadas .lv-seg { margin-top: 0; }
   .lg .lv-escritorio-grid.con-jornadas .lv-jornadas { margin-top: 0; padding: 8px 16px 16px; border-radius: 16px; border: 1px solid var(--line); }
   .lg .lv-seg { max-width: 360px; }
+  .lg .lv-seg[data-n="5"] { max-width: 520px; }
+  .lg .lv-seg[data-n="5"] button { padding: 0 8px; font-size: 14px; }
   /* El margen de escritorio no es el de móvil: la lista sangra solo su relleno y el texto cuadra con el título. */
   .lg .lv-lista, .lg .lv-actividad { margin-left: -14px; margin-right: -14px; }
   /* Tabla de escritorio: puesto, escudo, nombre, gráfica y cifras en columnas alineadas con pastilla vs S&P. */
