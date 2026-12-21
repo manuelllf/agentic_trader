@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { normalizeLocale, type Locale } from "@/i18n/locale";
 import { useConfirmar } from "@/components/Confirmar";
 import { ErrorLiga, HaloAmbiental, tinteEscudo } from "../../_ui";
+import { useGomaEscritorio } from "../../_ui/gomaEscritorio";
 import { Escudo } from "../../_ui/Escudo";
 import { EsqueletoRanking, ListaRanking, type EntradaRanking, type FilaRanking, type ModoRanking } from "../../liga/ListaRanking";
 import { SegmentoLiga } from "../../liga/SegmentoLiga";
@@ -223,6 +224,8 @@ export default function PrivadaDetalle() {
   const [hojaMetodo, setHojaMetodo] = useState(false);
   const [hojaInvitar, setHojaInvitar] = useState(false);
   const [hojaMiembros, setHojaMiembros] = useState(false);
+  const [principal, setPrincipal] = useState<HTMLDivElement | null>(null);
+  useGomaEscritorio(principal);
 
   if (debeUsarPaginador) {
     return <PaginadorLigas idInicial={id} />;
@@ -407,7 +410,7 @@ export default function PrivadaDetalle() {
       ) : detalle ? (
         <>
           <div className={`pv-dos${solitario ? " es-solitario" : ""}`}>
-            <div className="pv-principal">
+            <div className="pv-principal" ref={setPrincipal}>
               {solitario ? (
                 <section className="pv-solitario" aria-labelledby={`pv-solo-${id}`}>
                   <h3 id={`pv-solo-${id}`} className="pv-solo-titulo">{t("app_liga_privadas_solo_estas_tu")}</h3>

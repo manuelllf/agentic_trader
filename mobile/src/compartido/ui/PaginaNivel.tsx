@@ -117,7 +117,10 @@ function PaginaNivelIos({
       ) : null}
 
       <HaloAmbiental />
+      {/* Rebote nativo en los bordes (iOS) y halo en Android, sin pelear con el refresco. */}
       <ScrollView
+        bounces={true}
+        overScrollMode="always"
         onScroll={alDesplazar}
         scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
@@ -209,6 +212,8 @@ function PaginaNivelAndroid({
         </View>
       </View>
       <Animated.ScrollView
+        bounces={true}
+        overScrollMode="always"
         onScroll={alDesplazar}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"

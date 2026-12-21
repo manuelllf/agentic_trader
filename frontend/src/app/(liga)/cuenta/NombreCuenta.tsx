@@ -24,6 +24,7 @@ export function NombreCuenta() {
   // Se fija una vez: la revalidación de la sesión no debe pisar lo que se está escribiendo.
   const [valor, setValor] = useState(() => yo?.alias ?? "");
   const [ocupado, setOcupado] = useState(false);
+  const [hecho, setHecho] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const campo = useRef<HTMLInputElement>(null);
 
@@ -32,7 +33,7 @@ export function NombreCuenta() {
   useCambiosSinGuardar(!!yo && limpio !== yo.alias);
 
   const guardar = async () => {
-    if (!puede) return;
+    if (!puede || hecho) return;
     setOcupado(true);
     setError(null);
     const fuera = await cambiarAlias(valor);
@@ -42,6 +43,12 @@ export function NombreCuenta() {
       return;
     }
     fijar("yo", fuera);
+    // La marca se dibuja y suena el pulso antes de volver: 400 ms como mucho, y ninguno si hay movimiento reducido.
+    const reducido = typeof window.matchMedia !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reducido) {
+      setHecho(true);
+      await new Promise((r) => setTimeout(r, 400));
+    }
     volver();
     avisar(t("app_cuenta_guardado"));
   };
@@ -97,8 +104,18 @@ export function NombreCuenta() {
             </p>
           )}
           <div className="cu-accion-bloque">
-            <button type="button" className="cu-btn-app" disabled={!puede} onClick={() => void guardar()}>
-              {ocupado ? t("account_guardando") : t("account_guardar")}
+            <button
+              type="button"
+              className={`cu-btn-app sg-okbtn${hecho ? " hecho" : ""}`}
+              disabled={!puede || hecho}
+              onClick={() => void guardar()}
+            >
+              <span className="sg-checkIn" aria-hidden="true">
+                <svg className="sg-tick" viewBox="0 0 24 24" width="22" height="22">
+                  <path d="m5 12.5 4.5 4.5L19 7.5" />
+                </svg>
+              </span>
+              <span>{ocupado ? t("account_guardando") : t("account_guardar")}</span>
             </button>
           </div>
         </div>

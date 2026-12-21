@@ -208,3 +208,16 @@
   padding: 13px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
   font-size: 15px; line-height: 1.5; color: var(--ink);
 }
+
+/* Copiar: el icono se cruza con la marca difuminandose, y el fallo va en rojo (maqueta B/C). */
+.lg .asist-pagina .sg-copia-ico { position: relative; display: inline-flex; width: 18px; height: 18px; flex: none; }
+.lg .asist-pagina .sg-copia-ico svg { position: absolute; inset: 0; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: opacity .18s, filter .18s, transform .18s; }
+.lg .asist-pagina .sg-copia-ico .sg-ico-check { opacity: 0; filter: blur(3px); transform: scale(.7); }
+.lg .asist-pagina .sg-copiando-ok .sg-ico-copy { opacity: 0; filter: blur(3px); transform: scale(.7); }
+.lg .asist-pagina .sg-copiando-ok .sg-ico-check { opacity: 1; filter: blur(0); transform: scale(1); }
+.lg .asist-pagina .sg-copiando-mal { color: var(--bad); }
+.lg .asist-pagina .asist-codigo { gap: 8px; }
+.lg .asist-pagina .asist-codigo code { flex: 1; min-width: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .lg .asist-pagina .sg-copia-ico svg { transition: none; }
+}

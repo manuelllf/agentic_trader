@@ -26,6 +26,15 @@ export function AvisosCuenta() {
   const [resumenOcupado, setResumenOcupado] = useState(true);
   const [resumenError, setResumenError] = useState(false);
 
+  // Marca breve junto al interruptor que acaba de guardar, como en la maqueta.
+  const [hecho, setHecho] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hecho) return;
+    const id = setTimeout(() => setHecho(null), 1400);
+    return () => clearTimeout(id);
+  }, [hecho]);
+  const marcarHecho = (clave: string) => setHecho(clave);
+
   const [probandoAviso, setProbandoAviso] = useState(false);
   const [pruebaError, setPruebaError] = useState<string | null>(null);
 
@@ -57,6 +66,7 @@ export function AvisosCuenta() {
     try {
       const r = await cambiarResumenCorreo(activo);
       if (typeof r === "string") throw new Error(r);
+      marcarHecho("resumen");
     } catch {
       setResumenActivo(anterior);
       setResumenError(true);
@@ -95,6 +105,7 @@ export function AvisosCuenta() {
     }
     setGuardada(limpiaNormalizada(limpio, cuenta));
     refrescarYo();
+    marcarHecho("correo");
     return true;
   }
 
@@ -162,6 +173,11 @@ export function AvisosCuenta() {
                   <b>{f.titulo}</b>
                   <span>{f.desc}</span>
                 </div>
+                <span className={`sg-minicheck${hecho === f.clave ? " on" : ""}`} aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path d="m5 12.5 4.5 4.5L19 7.5" />
+                  </svg>
+                </span>
                 <Interruptor activo={f.valor} etiqueta={f.titulo} desactivado={f.desactivado} onCambio={f.alCambiar} />
               </div>
             ))}

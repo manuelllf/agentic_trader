@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTema } from "@/compartido/tema/useTema";
 
@@ -15,6 +16,8 @@ export type PropsBoton = {
   neutro?: boolean;
   /** Botón compacto (maqueta `.btn.c`): 40 de alto, ancho al contenido y texto de 15. */
   compacto?: boolean;
+  /** Marca opcional a la izquierda del texto, en fila. */
+  icono?: ReactNode;
 };
 
 const ANDROID = Platform.OS === "android";
@@ -28,6 +31,7 @@ export function Boton({
   peligro = false,
   neutro = false,
   compacto = false,
+  icono,
 }: PropsBoton) {
   const { color, esquema } = useTema();
   const alto = compacto ? 40 : 50;
@@ -75,10 +79,12 @@ export function Boton({
         android_ripple={ripple}
         style={({ pressed }) => [
           styles.base,
+          icono ? styles.conIcono : null,
           { minHeight: alto, paddingHorizontal: compacto ? 16 : 20 },
           !ANDROID && pressed && !deshabilitado && styles.pulsadoIos,
         ]}
       >
+        {icono}
         <Text
           numberOfLines={1}
           style={[styles.texto, { color: tinta, fontSize: compacto ? 15 : 17 }]}
@@ -94,6 +100,7 @@ const styles = StyleSheet.create({
   marco: { overflow: "hidden" },
   anchoCompleto: { width: "100%" },
   base: { alignItems: "center", justifyContent: "center" },
+  conIcono: { flexDirection: "row", gap: 8 },
   pulsadoIos: { opacity: 0.7 },
   texto: { fontWeight: "600", textAlign: "center" },
 });

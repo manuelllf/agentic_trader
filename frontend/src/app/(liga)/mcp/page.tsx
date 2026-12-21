@@ -170,6 +170,7 @@ export default async function McpPagina() {
                 idCliente: t("app_cuenta_asistentes_id_cliente"),
                 copiarCliente: t("app_cuenta_asistentes_copiar"),
                 clienteCopiado: t("app_cuenta_asistentes_copiado"),
+                copiaFallo: t("asistentes_guia_copia_fallo"),
               }}
             />
             <p className="asist-guia-extra">{t("asistentes_guia_extra")}</p>

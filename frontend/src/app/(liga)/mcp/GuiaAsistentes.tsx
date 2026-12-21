@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MarcaProveedor, type ProveedorId } from "../cuenta/asistentes/proveedores";
 
 export type GuiaProveedor = {
@@ -22,14 +22,30 @@ export type EtiquetasGuia = {
   idCliente: string;
   copiarCliente: string;
   clienteCopiado: string;
+  copiaFallo: string;
 };
 
+// Sin portapapeles o con permiso denegado, la copia falla de verdad: nada de fingir el éxito.
 async function copiarTexto(texto: string): Promise<void> {
-  try {
-    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(texto);
-  } catch {
-    // Sin acceso al portapapeles en contextos restringidos.
-  }
+  if (!navigator.clipboard?.writeText) throw new Error("sin portapapeles");
+  await navigator.clipboard.writeText(texto);
+}
+
+type EstadoCopia = "reposo" | "ok" | "mal";
+
+/** Icono de copiar que se cruza con la marca difuminándose, como en la maqueta. */
+function IconoCopia() {
+  return (
+    <span className="sg-copia-ico" aria-hidden="true">
+      <svg className="sg-ico-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </svg>
+      <svg className="sg-ico-check" viewBox="0 0 24 24">
+        <path d="m5 12.5 4.5 4.5L19 7.5" />
+      </svg>
+    </span>
+  );
 }
 
 export function GuiaAsistentes({
@@ -40,12 +56,22 @@ export function GuiaAsistentes({
   etiquetas: EtiquetasGuia;
 }) {
   const [activo, setActivo] = useState<ProveedorId>(proveedores[0]?.id ?? "claude");
-  const [copiadoUrl, setCopiadoUrl] = useState(false);
-  const [copiadoCliente, setCopiadoCliente] = useState(false);
+  const [estadoUrl, setEstadoUrl] = useState<EstadoCopia>("reposo");
+  const [estadoCliente, setEstadoCliente] = useState<EstadoCopia>("reposo");
+  const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (temporizador.current) clearTimeout(temporizador.current);
+  }, []);
+
+  const alTerminar = (poner: (e: EstadoCopia) => void) => {
+    if (temporizador.current) clearTimeout(temporizador.current);
+    temporizador.current = setTimeout(() => poner("reposo"), 2600);
+  };
 
   const elegir = (id: ProveedorId) => {
     setActivo(id);
-    setCopiadoCliente(false);
+    setEstadoCliente("reposo");
   };
 
   const moverTab = (evento: KeyboardEvent<HTMLButtonElement>, indice: number) => {
@@ -62,13 +88,25 @@ export function GuiaAsistentes({
   };
 
   const copiarDireccion = async () => {
-    await copiarTexto(etiquetas.urlMcp);
-    setCopiadoUrl(true);
+    try {
+      await copiarTexto(etiquetas.urlMcp);
+      setEstadoUrl("ok");
+    } catch {
+      setEstadoUrl("mal");
+    } finally {
+      alTerminar(setEstadoUrl);
+    }
   };
 
   const copiarCliente = async (clientId: string) => {
-    await copiarTexto(clientId);
-    setCopiadoCliente(true);
+    try {
+      await copiarTexto(clientId);
+      setEstadoCliente("ok");
+    } catch {
+      setEstadoCliente("mal");
+    } finally {
+      alTerminar(setEstadoCliente);
+    }
   };
 
   return (
@@ -78,8 +116,15 @@ export function GuiaAsistentes({
           <small>{etiquetas.direccion}</small>
           <code>{etiquetas.urlMcp}</code>
         </div>
-        <button type="button" className="asist-btn asist-btn-sec asist-btn-sm" onClick={() => void copiarDireccion()}>
-          {copiadoUrl ? `${etiquetas.direccionCopiada} ✓` : etiquetas.copiarDireccion}
+        <button
+          type="button"
+          className={`asist-btn asist-btn-sec asist-btn-sm${estadoUrl === "ok" ? " sg-copiando-ok" : estadoUrl === "mal" ? " sg-copiando-mal" : ""}`}
+          onClick={() => void copiarDireccion()}
+        >
+          <IconoCopia />
+          <span>
+            {estadoUrl === "ok" ? etiquetas.direccionCopiada : estadoUrl === "mal" ? etiquetas.copiaFallo : etiquetas.copiarDireccion}
+          </span>
         </button>
       </div>
       <div className="asist-guia-tabs" role="tablist" aria-label={etiquetas.tabsAria}>
@@ -131,9 +176,16 @@ export function GuiaAsistentes({
           {prov.clientId && (
             <div className="asist-cliente">
               <p className="asist-cliente-cab">{etiquetas.idCliente}</p>
-              <button type="button" className="asist-codigo" onClick={() => void copiarCliente(prov.clientId!)}>
+              <button
+                type="button"
+                className={`asist-codigo${estadoCliente === "ok" ? " sg-copiando-ok" : estadoCliente === "mal" ? " sg-copiando-mal" : ""}`}
+                onClick={() => void copiarCliente(prov.clientId!)}
+              >
                 <code>{prov.clientId}</code>
-                <span>{copiadoCliente ? `${etiquetas.clienteCopiado} ✓` : etiquetas.copiarCliente}</span>
+                <IconoCopia />
+                <span>
+                  {estadoCliente === "ok" ? etiquetas.clienteCopiado : estadoCliente === "mal" ? etiquetas.copiaFallo : etiquetas.copiarCliente}
+                </span>
               </button>
             </div>
           )}

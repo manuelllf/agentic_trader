@@ -23,6 +23,7 @@
   "asistentes_guia_direccion": "Dirección MCP personal",
   "asistentes_guia_copiar_direccion": "Copiar dirección",
   "asistentes_guia_direccion_copiada": "Dirección copiada",
+  "asistentes_guia_copia_fallo": "No se pudo copiar. Copia el texto a mano.",
   "asistentes_guia_extra": "Vale cualquier otro cliente que admita servidores MCP con inicio de sesión OAuth. Gemini, de momento, solo lo permite en EE. UU. y en inglés.",
   "asistentes_guia_tabs_aria": "Asistentes compatibles",
   "asistentes_privacidad_titulo": "Privacidad y desconexión.",

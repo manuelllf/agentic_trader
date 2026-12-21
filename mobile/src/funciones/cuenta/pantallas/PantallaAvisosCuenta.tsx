@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, Switch, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, StyleSheet, Switch, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { useTranslations } from "use-intl";
 import { useYo } from "@/compartido/liga/datos";
 import { useSesion } from "@/compartido/sesion/SesionProvider";
@@ -9,11 +10,48 @@ import { useToast } from "@/compartido/toast/ProveedorToast";
 import { notificaciones } from "@/compartido/avisos/puerto";
 import { Boton } from "@/compartido/ui/Boton";
 import { Mensaje } from "@/compartido/ui/Mensaje";
+import { hapticaExito } from "@/compartido/ui/haptica";
 import { SIN_TOKEN, useActivarDispositivo, useCorreoAvisos, useQuitarDispositivo } from "@/compartido/liga/avisos";
 import { useCambiarResumen, useProbarAvisos, useResumenAvisos } from "../consultas/avisos";
 import { CampoCuenta, MarcoCuenta } from "./Marco";
 
 const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** Marca pequeña que aparece junto al interruptor guardado; sin rebote si hay movimiento reducido. */
+function MarcaHecha({ visible }: { visible: boolean }) {
+  const { color } = useTema();
+  const [progreso] = useState(() => new Animated.Value(0));
+  const [reducido, setReducido] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((v) => { if (vivo) setReducido(v); }).catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+  useEffect(() => {
+    if (!visible) {
+      progreso.setValue(0);
+      return;
+    }
+    if (reducido) {
+      progreso.setValue(1);
+      return;
+    }
+    Animated.spring(progreso, { toValue: 1, useNativeDriver: true }).start();
+  }, [visible, reducido, progreso]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.marca,
+        { opacity: progreso, transform: [{ scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] },
+      ]}
+    >
+      <Svg width={20} height={20} viewBox="0 0 24 24">
+        <Path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke={color.accent} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    </Animated.View>
+  );
+}
 
 /** Avisos (R34): tres filas con interruptor sobre el fondo, campo de correo y botón de prueba. */
 export function PantallaAvisosCuenta() {
@@ -31,6 +69,17 @@ export function PantallaAvisosCuenta() {
   const [dispositivo, setDispositivo] = usePreferencia<"activo" | "apagado">("avisos.dispositivo", "apagado", ["activo", "apagado"]);
   const [error, setError] = useState<string | null>(null);
   const [direccion, setDireccion] = useState<string | null>(null);
+  // Marca breve junto al interruptor que acaba de guardar, como en la maqueta.
+  const [hecho, setHecho] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hecho) return;
+    const id = setTimeout(() => setHecho(null), 1400);
+    return () => clearTimeout(id);
+  }, [hecho]);
+  const marcarHecho = (clave: string) => {
+    hapticaExito();
+    setHecho(clave);
+  };
 
   const activo = dispositivo === "activo";
   const ocupado = activar.isPending || quitar.isPending;
@@ -65,7 +114,10 @@ export function PantallaAvisosCuenta() {
 
   const alternarCorreo = (encender: boolean) => {
     setError(null);
-    correo.mutate({ activo: encender, correo: valorDireccion.trim() || null }, { onError: () => setError(t("account_avisos_error")) });
+    correo.mutate(
+      { activo: encender, correo: valorDireccion.trim() || null },
+      { onSuccess: () => marcarHecho("correo"), onError: () => setError(t("account_avisos_error")) },
+    );
   };
 
   const guardarDireccion = () => {
@@ -81,6 +133,7 @@ export function PantallaAvisosCuenta() {
       {
         onSuccess: () => {
           setDireccion(null);
+          marcarHecho("correo");
           aviso.mostrar({ texto: t("account_avisos_guardado") });
         },
         onError: () => setError(t("account_avisos_error")),
@@ -90,7 +143,10 @@ export function PantallaAvisosCuenta() {
 
   const alternarResumen = (encender: boolean) => {
     setError(null);
-    cambiarResumen.mutate(encender, { onError: () => setError(t("avisos_resumen_error")) });
+    cambiarResumen.mutate(encender, {
+      onSuccess: () => marcarHecho("resumen"),
+      onError: () => setError(t("avisos_resumen_error")),
+    });
   };
 
   const lanzarPrueba = () => {
@@ -140,6 +196,7 @@ export function PantallaAvisosCuenta() {
               <Text style={[styles.filaTitulo, { color: color.ink }]}>{f.titulo}</Text>
               <Text style={[styles.filaDesc, { color: color.muted }]}>{f.desc}</Text>
             </View>
+            <MarcaHecha visible={hecho === f.clave} />
             <Switch
               value={f.valor}
               disabled={f.deshabilitado}
@@ -186,6 +243,7 @@ const styles = StyleSheet.create({
   fila: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 62, paddingVertical: 10 },
   filaTexto: { flex: 1, minWidth: 0, gap: 2 },
   filaTitulo: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  marca: { width: 20, height: 20, alignItems: "center", justifyContent: "center" },
   filaDesc: { fontSize: 15, lineHeight: 20 },
   correoBloque: { gap: 6, marginTop: 2 },
   etiqueta: { fontSize: 15, lineHeight: 20 },

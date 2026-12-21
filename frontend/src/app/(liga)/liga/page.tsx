@@ -5,7 +5,7 @@
 // ve sin cuenta). Sin temporada todavía (hoy: todos los campos de `/liga/publico/portada` son `null`) se
 // enseña un estado vacío honesto en vez de inventar filas.
 
-import { Suspense, useRef } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
@@ -26,6 +26,7 @@ import { useCache } from "@/lib/liga/cache";
 import { anioDeLiga } from "@/lib/liga/anio";
 import { useAhora } from "@/lib/reloj";
 import { SegmentoLiga, type OpcionSegmentoLiga } from "./SegmentoLiga";
+import { useGomaEscritorio } from "../_ui/gomaEscritorio";
 import { ListaClasificacion } from "./ListaClasificacion";
 import { EsqueletoRanking } from "./ListaRanking";
 import { VistaJornada } from "./VistaJornada";
@@ -98,6 +99,8 @@ function LigaContenido() {
   const parametros = useSearchParams();
   const { yo } = useSesion();
   const titulo = useRef<HTMLHeadingElement>(null);
+  const [principal, setPrincipal] = useState<HTMLDivElement | null>(null);
+  useGomaEscritorio(principal);
   useTituloEnCabecera(titulo);
   // La actividad es solo para el admin: a los demás, la pestaña no existe y la vista cae a «Esta semana».
   const admin = yo?.admin === true;
@@ -223,7 +226,7 @@ function LigaContenido() {
                 <TarjetaJornadas jornadas={jornadasTarjeta} />
               </aside>
             )}
-            <div className="lv-principal">
+            <div className="lv-principal" ref={setPrincipal}>
               <SegmentoLiga etiquetaGrupo={t("league_vista_aria")} valor={vista} onChange={setVista} opciones={opciones} />
 
               {vista === "tabla" ? (

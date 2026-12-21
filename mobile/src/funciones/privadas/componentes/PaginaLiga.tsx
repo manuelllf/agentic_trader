@@ -127,7 +127,10 @@ export function PaginaLiga({
 
   return (
     <>
+      {/* Rebote nativo en los bordes (iOS) y halo en Android, sin pelear con el refresco. */}
       <ScrollView
+        bounces={true}
+        overScrollMode="always"
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled
         contentContainerStyle={styles.contenido}

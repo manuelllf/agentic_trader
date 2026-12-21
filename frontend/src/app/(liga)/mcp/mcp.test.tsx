@@ -245,4 +245,25 @@ describe("interacción de la página", () => {
     expect(clipboard).toHaveBeenCalledWith("dcb0bc49-b1b6-4b63-ab83-04b8163d3045");
     expect(copiarCliente?.textContent).toContain("Copiado");
   });
+
+  it("si la copia falla, enseña el fallo y no finge que copió", async () => {
+    clipboard.mockRejectedValueOnce(new Error("sin permiso"));
+    idioma.valor = "es";
+    const elemento = await AsistentesPagina();
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(elemento as ReactNode);
+    });
+    const boton = [...host!.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
+      b.textContent?.trim().startsWith("Copiar dirección"),
+    );
+    await act(async () => {
+      boton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(host.textContent).toContain("No se pudo copiar. Copia el texto a mano.");
+    expect(host.textContent).not.toContain("Dirección copiada");
+  });
 });

@@ -141,6 +141,21 @@ html[data-theme="dark"] .lg .cu .cu-ico[data-glifo="clave"] { background: rgba(2
 .lg .cu-btn-app.peligro:disabled { background: var(--surface2); color: var(--muted); }
 .lg .cu-btn-app:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* Confirmacion al guardar: la marca se dibuja y hay un pulso breve en el boton (maqueta B). */
+.lg .cu-btn-app.sg-okbtn { position: relative; overflow: visible; }
+.lg .cu-btn-app.sg-okbtn.hecho { background: var(--btn); color: var(--btn-ink); opacity: 1; }
+.lg .cu-btn-app.sg-okbtn .sg-checkIn { display: inline-flex; width: 0; opacity: 0; transition: opacity .18s; }
+.lg .cu-btn-app.sg-okbtn.hecho .sg-checkIn { width: 22px; opacity: 1; margin-right: 8px; }
+.lg .cu-btn-app.sg-okbtn .sg-tick { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.lg .cu-btn-app.sg-okbtn.hecho .sg-tick path { stroke-dasharray: 22; stroke-dashoffset: 22; animation: sg-dibuja .38s ease forwards; }
+@keyframes sg-dibuja { to { stroke-dashoffset: 0; } }
+.lg .cu-btn-app.sg-okbtn.hecho::after { content: ""; position: absolute; inset: -4px; border-radius: 999px; border: 2px solid var(--accent); opacity: 0; animation: sg-pulso .55s ease-out; }
+@keyframes sg-pulso { 0% { opacity: .7; transform: scale(.98); } 100% { opacity: 0; transform: scale(1.06); } }
+.lg .cu-fila-int .sg-minicheck { display: inline-flex; width: 20px; height: 20px; flex: none; color: var(--accent); opacity: 0; transform: scale(.6); transition: opacity .18s, transform .18s; }
+.lg .cu-fila-int .sg-minicheck.on { opacity: 1; transform: scale(1); }
+.lg .cu-fila-int .sg-minicheck svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.lg .cu-fila-int .sg-minicheck.on svg path { stroke-dasharray: 22; stroke-dashoffset: 22; animation: sg-dibuja .3s ease forwards; }
+
 .lg .cu-enlace-app {
   display: inline-flex; align-items: center; align-self: flex-start; min-height: 40px;
   color: var(--accent); font-size: 15px; line-height: 20px; font-weight: 600;
@@ -260,6 +275,9 @@ html[data-theme="dark"] .lg .cu-hoja { --cu-fondo: var(--surface); --cu-celda: v
 @media (prefers-reduced-motion: reduce) {
   .lg .cu-entra, .lg .cu-vuelve, .lg .cu-aviso, .lg .cu-hoja-acc-cuerpo { animation: none; }
   .lg .cu-btn-app, .lg .cu .cu-asist-hero { transition: none; }
+  .lg .cu-btn-app.sg-okbtn.hecho .sg-tick path, .lg .cu-fila-int .sg-minicheck.on svg path { animation: none; stroke-dashoffset: 0; }
+  .lg .cu-btn-app.sg-okbtn.hecho::after { animation: none; opacity: 0; }
+  .lg .cu-fila-int .sg-minicheck { transition: none; }
 }
 
 /* Bloque destacado de asistentes en Cuenta y vistas de Asistentes de IA. */
