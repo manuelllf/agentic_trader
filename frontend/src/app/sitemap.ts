@@ -56,9 +56,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     };
   };
-  const archivo = cripticos.flatMap((indice, i) => indice.map(a => ({
-    url: `${URL_PUBLICA}${i === 0 ? "" : "/en"}/criptico/${a.numero}`, lastModified: a.fecha,
-  })));
   // La portada de cada idioma solo se anuncia si ya tiene algún acertijo publicado.
   const portadas = [0, 1].filter(i => cripticos[i].length > 0)
     .map(i => ({ url: `${URL_PUBLICA}${i === 0 ? "" : "/en"}/criptico`, lastModified: cripticos[i].at(-1)?.fecha ?? FECHA_SITIO }));
@@ -67,5 +64,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .map(i => ({ url: `${URL_PUBLICA}${i === 0 ? "" : "/en"}/criptico/${i === 0 ? "archivo" : "archive"}`, lastModified: cripticos[i].at(-1)?.fecha }));
   return [...fijas, entrada("es", undefined, es[0]?.publicado_en), entrada("en", undefined, en[0]?.publicado_en),
     ...es.map(a => entrada("es", a.slug, a.publicado_en)), ...en.map(a => entrada("en", a.slug, a.publicado_en)),
-    ...portadas, ...listas, ...archivo];
+    ...portadas, ...listas];
 }

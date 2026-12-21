@@ -181,23 +181,24 @@ it("conserva las páginas fijas aunque la API esté caída", async () => {
   expect(urls.map(item => item.url)).not.toContain("https://vennett.app/en/criptico");
 });
 
-it("añade los archivos publicados por idioma con su fecha y excluye futuros y utilidades", async () => {
+it("anuncia portadas y listas por idioma con su fecha y no incluye acertijos numerados ni utilidades", async () => {
   vi.mocked(listarPublicados).mockResolvedValue([]);
   vi.mocked(fetch).mockImplementation(async input => ({ ok: true, json: async () => [
     { numero: String(input).endsWith("=es") ? 1 : 2, fecha: "2020-01-01" },
     { numero: 3, fecha: "9999-01-01" },
   ] }) as Response);
   const urls = await sitemap();
-  expect(urls).toHaveLength(TOTAL_BASE + 6);
-  expect(urls.slice(-2)).toEqual([
-    { url: "https://vennett.app/criptico/1", lastModified: "2020-01-01" },
-    { url: "https://vennett.app/en/criptico/2", lastModified: "2020-01-01" },
-  ]);
-  // El archivo se anuncia en cada idioma con la fecha de su último acertijo.
+  expect(urls).toHaveLength(TOTAL_BASE + 4);
   expect(urls.slice(-4, -2)).toEqual([
+    { url: "https://vennett.app/criptico", lastModified: "2020-01-01" },
+    { url: "https://vennett.app/en/criptico", lastModified: "2020-01-01" },
+  ]);
+  // La lista se anuncia en cada idioma con la fecha de su último acertijo.
+  expect(urls.slice(-2)).toEqual([
     { url: "https://vennett.app/criptico/archivo", lastModified: "2020-01-01" },
     { url: "https://vennett.app/en/criptico/archive", lastModified: "2020-01-01" },
   ]);
+  expect(urls.map(item => item.url).some(url => /\/criptico\/\d+$/.test(url))).toBe(false);
   expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/criptico/indice?idioma=es"), expect.anything());
   expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/criptico/indice?idioma=en"), expect.anything());
   expect(urls.some(item => /\/(baja|confirmar)$/.test(item.url))).toBe(false);

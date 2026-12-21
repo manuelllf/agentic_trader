@@ -133,7 +133,7 @@
   "calc_comisiones_tarjeta_desc": "How much money goes to fees over time when comparing two funds.",
   "calc_comisiones_bajada": "How much money goes to fees over the long term. Compare two annual fees with the same return before fees.",
   "calc_comisiones_ejemplo": "Example: {aporte} a month for {anios, plural, one {# year} other {# years}} at {tasa} a year. Between a {comA} and a {comB} fee, the difference is {coste}.",
-  "calc_comisiones_meta_titulo": "Investment fund fees comparison calculator · Vennett",
+  "calc_comisiones_meta_titulo": "Fund fee calculator: what fees cost over 30 years · Vennett",
   "calc_comisiones_meta_descripcion": "Compare two investment funds and calculate how much money goes to annual fees over the long term with compound interest. Formula in plain sight.",
   "calc_comisiones_campo_tasa": "Annual return before fees",
   "calc_comisiones_grupo_comisiones": "Annual fees",
@@ -188,6 +188,6 @@
   "calc_activos_miga": "Stocks",
   "calc_activos_h1": "Stock return calculator versus the S&P 500",
   "calc_activos_tarjeta_desc": "How much your euros would be worth in a company between two dates, versus SPY, with dividends.",
-  "calc_activos_meta_titulo": "Stock return calculator vs the S&P 500 · Vennett",
+  "calc_activos_meta_titulo": "Stock calculator vs S&P 500, dividends included · Vennett",
   "calc_activos_meta_descripcion": "Compare what investing in a company between two dates would be worth versus SPY (S&P 500), including dividends and exchange rates. Formula in plain sight."
 }

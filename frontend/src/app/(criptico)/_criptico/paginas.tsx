@@ -24,11 +24,13 @@ export async function metadataCriptico(idioma: Idioma, numero?: string, accion?:
   const title = t(`seo_criptico_${tipo}_titulo`, { numero: numero ?? "" });
   const description = t(`seo_criptico_${tipo}_descripcion`, { numero: numero ?? "" });
   const url = `${URL_PUBLICA}${accion ? rutaToken(idioma, accion) : `${ruta(idioma)}${numero === undefined ? "" : `/${numero}`}`}`;
-  const indexar = !accion;
+  // Cada acertijo numerado es efímero: se rastrea pero no se indexa; hoy y la lista sí.
+  const indexar = !accion && numero === undefined;
+  const seguir = !accion;
   // Cada acertijo tiene su imagen para compartir (número y pista); la de hoy usa la de la marca.
   const imagen = numero !== undefined && !accion ? [{ url: `${url}/imagen`, width: 1200, height: 630 }] : [IMAGEN_MARCA];
   // Sin hreflang: los juegos de palabras de ambos idiomas no son contenido equivalente.
-  return { title, description, alternates: { canonical: url }, robots: { index: indexar, follow: indexar },
+  return { title, description, alternates: { canonical: url }, robots: { index: indexar, follow: seguir },
     openGraph: { title, description, url, locale: idioma === "es" ? "es_ES" : "en_GB", images: imagen },
     twitter: { card: "summary_large_image", title, description, images: imagen } };
 }

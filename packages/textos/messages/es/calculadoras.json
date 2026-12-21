@@ -133,7 +133,7 @@
   "calc_comisiones_tarjeta_desc": "Cuánto dinero se queda en comisiones a largo plazo al comparar dos fondos.",
   "calc_comisiones_bajada": "Cuánto dinero se queda en comisiones a largo plazo. Compara dos comisiones anuales con la misma rentabilidad antes de comisiones.",
   "calc_comisiones_ejemplo": "Ejemplo: {aporte} al mes durante {anios, plural, one {# año} other {# años}} con una rentabilidad del {tasa} al año. Entre un {comA} y un {comB} de comisión la diferencia es de {coste}.",
-  "calc_comisiones_meta_titulo": "Calculadora de comisiones de fondos de inversión · Vennett",
+  "calc_comisiones_meta_titulo": "Calculadora de comisiones de fondos a 30 años · Vennett",
   "calc_comisiones_meta_descripcion": "Compara dos fondos de inversión y calcula cuánto dinero se queda en comisiones a largo plazo con interés compuesto. Con la fórmula a la vista.",
   "calc_comisiones_campo_tasa": "Rentabilidad anual antes de comisiones",
   "calc_comisiones_grupo_comisiones": "Comisiones anuales",
@@ -188,6 +188,6 @@
   "calc_activos_miga": "Activos",
   "calc_activos_h1": "Calculadora de activos frente al S&P 500",
   "calc_activos_tarjeta_desc": "Cuánto habrían valido tus euros en una empresa entre dos fechas, frente a SPY, con dividendos.",
-  "calc_activos_meta_titulo": "Calculadora de acciones frente al S&P 500 · Vennett",
+  "calc_activos_meta_titulo": "Calculadora de acciones vs S&P 500 con dividendos · Vennett",
   "calc_activos_meta_descripcion": "Compara cuánto habría valido invertir en una empresa entre dos fechas frente a SPY (S&P 500), con dividendos y tipo de cambio real. Fórmula a la vista."
 }

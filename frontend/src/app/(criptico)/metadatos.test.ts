@@ -39,7 +39,7 @@ it.each([
 it.each([metadataArchivo, metadataArchivoEn])("el archivo tiene canonical propio", async generar => {
   const metadata = await generar({ params: Promise.resolve({ numero: "12" }) });
   expect(metadata.alternates?.canonical).toMatch(/\/criptico\/12$/);
-  expect(metadata.robots).toEqual({ index: true, follow: true });
+  expect(metadata.robots).toEqual({ index: false, follow: true });
 });
 
 it.each([
@@ -68,10 +68,10 @@ it("la lista del archivo se pinta con lo que da la API y, si falla, con el error
   expect(JSON.parse(mal.props.children[0].props.children)).toMatchObject({ numberOfItems: 0 });
 });
 
-it("sin acertijo también se indexa; el archivo sin publicar da 404", async () => {
+it("sin acertijo hoy se indexa; el archivo numerado no se indexa y sin publicar da 404", async () => {
   vi.mocked(fetch).mockResolvedValue({ ok: false, status: 404 } as Response);
   expect((await metadataHoy()).robots).toEqual({ index: true, follow: true });
-  expect((await metadataArchivo({ params: Promise.resolve({ numero: "12" }) })).robots).toEqual({ index: true, follow: true });
+  expect((await metadataArchivo({ params: Promise.resolve({ numero: "12" }) })).robots).toEqual({ index: false, follow: true });
   await expect(Hoy()).resolves.toBeTruthy();
   await expect(Archivo({ params: Promise.resolve({ numero: "12" }) })).rejects.toThrow(";404");
 });
