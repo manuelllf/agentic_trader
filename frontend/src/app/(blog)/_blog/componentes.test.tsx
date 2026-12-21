@@ -95,6 +95,7 @@ it("el artículo lleva la línea de autoría con la fecha, LinkedIn y X, sin ins
     "https://x.com/maanufr_",
   ]) expect(linea).toContain(`href="${url}"`);
   expect(linea).toContain('rel="me noopener noreferrer"');
+  expect(linea).toContain(">@maanufr_</a>");
   expect(salida).not.toContain("github.com");
   expect(salida).toContain("firma-autor");
 });
