@@ -27,9 +27,11 @@ import { anioDeLiga } from "@/lib/liga/anio";
 import { useAhora } from "@/lib/reloj";
 import { SegmentoLiga, type OpcionSegmentoLiga } from "./SegmentoLiga";
 import { useGomaEscritorio } from "../_ui/gomaEscritorio";
-import { ListaClasificacion } from "./ListaClasificacion";
-import { EsqueletoRanking } from "./ListaRanking";
-import { VistaJornada } from "./VistaJornada";
+import {
+  cabeceraDeClasificacion, entradasDeClasificacion, textosHuecosClasificacion,
+} from "./ListaClasificacion";
+import { EsqueletoRanking, ListaRanking } from "./ListaRanking";
+import { cabeceraDeJornada, entradasDeJornada, pieDeJornada } from "./VistaJornada";
 import "../_ui/grupos.css";
 import "../_ui/paginas.css";
 
@@ -120,7 +122,9 @@ function LigaContenido() {
   const hayTemporada = typeof portada === "object" && !!portada && portada.temporada !== null;
   const { datos: clasificacion, refrescar: refrescarClasificacion } =
     useCache<Clasificacion | string>(
-      vista === "tabla" && hayTemporada ? `clasificacion:${yo?.alias ?? ""}` : null,
+      // Siempre que haya temporada: así las dos listas están a mano al cambiar de vista y
+      // las filas comunes pueden volar a su nuevo sitio en vez de parpadear.
+      hayTemporada ? `clasificacion:${yo?.alias ?? ""}` : null,
       () => getClasificacion({ alias: yo?.alias }),
     );
   const temporadaId = typeof portada === "object" && portada ? portada.temporada?.id : undefined;
@@ -130,7 +134,7 @@ function LigaContenido() {
   );
   const idEnJuego = typeof portada === "object" && portada ? portada.en_juego?.id ?? null : null;
   const { datos: jornada, refrescar: refrescarJornada } = useCache<JornadaDetalle | string>(
-    vista === "semana" && idEnJuego != null ? `jornada:${idEnJuego}` : null,
+    idEnJuego != null ? `jornada:${idEnJuego}` : null,
     () => getJornadaPublica(idEnJuego as number),
     120000,
   );
@@ -195,6 +199,31 @@ function LigaContenido() {
     { valor: "tabla", etiqueta: t("league_clasificacion") },
     ...(admin ? [{ valor: "actividad" as const, etiqueta: t("actividad_pestana") }] : []),
   ];
+  // Una sola ListaRanking para semana y clasificación: al cambiar de vista no se desmonta,
+  // cambia de entradas y las filas comunes vuelan a su nuevo puesto (FLIP de ListaRanking).
+  const traducir = (key: string, values?: Record<string, number | string>) => t(key, values);
+  const miAlias = yo?.alias ?? null;
+  const entradasSemana = vista === "semana" && typeof jornada === "object" && jornada
+    ? entradasDeJornada(jornada, miAlias, abrir) : null;
+  const entradasTabla = vista === "tabla" && typeof clasificacion === "object" && clasificacion
+    && clasificacion.filas.length > 0
+    ? entradasDeClasificacion({ clasificacion, miAlias, onAbrir: abrir }, textosHuecosClasificacion(clasificacion, traducir))
+    : null;
+  const rankingDeVista = entradasTabla && typeof clasificacion === "object" && clasificacion ? {
+    entradas: entradasTabla,
+    cabecera: cabeceraDeClasificacion(clasificacion, traducir, locale),
+    pie: t("league_pie_orden"),
+    nota: clasificacion.jornada_provisional != null ? (
+      <p className="lv-nota">
+        {t("liga_clasificacion_provisional_nota", { numero: clasificacion.jornada_provisional, total: clasificacion.temporada.n_jornadas })}
+      </p>
+    ) : null,
+  } : entradasSemana && entradasSemana.length > 0 && typeof jornada === "object" && jornada ? {
+    entradas: entradasSemana,
+    cabecera: cabeceraDeJornada(jornada, traducir, locale),
+    pie: pieDeJornada(jornada, traducir, locale),
+    nota: null,
+  } : null;
   return (
     <main className="scroll liga-escritorio lv-pagina">
       <CabeceraApp anio={anio} tituloBarra={t("league_titulo")} />
@@ -229,27 +258,35 @@ function LigaContenido() {
             <div className="lv-principal" ref={setPrincipal}>
               <SegmentoLiga etiquetaGrupo={t("league_vista_aria")} valor={vista} onChange={setVista} opciones={opciones} />
 
-              {vista === "tabla" ? (
-                clasificacion === undefined ? (
-                  <div style={{ marginTop: 8 }}><EsqueletoRanking filas={6} /></div>
-                ) : typeof clasificacion === "string" ? (
-                  <ErrorLiga titulo={t("league_error_clasificacion")} mensaje={clasificacion}
-                             accion={{ texto: t("league_reintentar"), onClick: refrescarClasificacion }} />
-                ) : clasificacion.filas.length === 0 ? (
-                  <Vacio titulo={t("league_sin_clasificacion")}
-                         texto={textoSinClasificacion(portada, (key, values) => t(key, values), locale)}
-                         accion={yo
-                           ? { texto: t("league_crear_mia"), onClick: () => { irAPagina("/crear"); } }
-                           : { texto: t("league_entrar"), onClick: () => { irAPagina("/entrar"); } }} />
-                ) : (
-                  <ListaClasificacion clasificacion={clasificacion} miAlias={yo?.alias ?? null} onAbrir={abrir} />
-                )
-              ) : vista === "actividad" ? (
+              {vista === "actividad" ? (
                 actividad === undefined ? <div style={{ marginTop: 20 }}><Cargando filas={4} /></div>
                   : typeof actividad === "string" ? (
                     <ErrorLiga titulo={t("actividad_error")} mensaje={actividad}
                                accion={{ texto: t("league_reintentar"), onClick: refrescarActividad }} />
                   ) : <Actividad items={actividad.items} />
+              ) : rankingDeVista ? (
+                <>
+                  {rankingDeVista.nota}
+                  <ListaRanking
+                    cabecera={rankingDeVista.cabecera}
+                    modos={["rent", "vs"]}
+                    etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad") }}
+                    entradas={rankingDeVista.entradas} />
+                  {rankingDeVista.pie && <p className="lv-pie">{rankingDeVista.pie}</p>}
+                </>
+              ) : vista === "tabla" ? (
+                clasificacion === undefined ? (
+                  <div style={{ marginTop: 8 }}><EsqueletoRanking filas={6} /></div>
+                ) : typeof clasificacion === "string" ? (
+                  <ErrorLiga titulo={t("league_error_clasificacion")} mensaje={clasificacion}
+                             accion={{ texto: t("league_reintentar"), onClick: refrescarClasificacion }} />
+                ) : (
+                  <Vacio titulo={t("league_sin_clasificacion")}
+                         texto={textoSinClasificacion(portada, (key, values) => t(key, values), locale)}
+                         accion={yo
+                           ? { texto: t("league_crear_mia"), onClick: () => { irAPagina("/crear"); } }
+                           : { texto: t("league_entrar"), onClick: () => { irAPagina("/entrar"); } }} />
+                )
               ) : jornada === undefined ? (
                 portada.en_juego ? <div style={{ marginTop: 20 }}><EsqueletoRanking filas={6} /></div>
                   : (
@@ -259,7 +296,9 @@ function LigaContenido() {
                 <ErrorLiga titulo={t("league_error_mes")} mensaje={jornada}
                            accion={{ texto: t("league_reintentar"), onClick: refrescarJornada }} />
               ) : (
-                <VistaJornada detalle={jornada} miAlias={yo?.alias ?? null} onAbrir={abrir} />
+                <p className="callout" style={{ marginTop: 20 }}>
+                  {t("league_jornada_sin_cierres")}
+                </p>
               )}
             </div>
           </div>

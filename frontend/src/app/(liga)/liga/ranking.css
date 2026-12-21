@@ -144,6 +144,17 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
 .lg .lv-fila.tuya::before, .lg .lv-fila.tuya + .lv-fila::before { display: none; }
 
 .lg .lv-hueco { padding: 10px 16px; font-size: 15px; color: var(--muted); text-align: center; }
+
+/* Reorden animado: la lista es el origen de los fantasmas que salen y se desvanecen. */
+.lg .lv-tabla { position: relative; }
+.lg .lv-fila-saliente {
+  position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; overflow: hidden;
+  background: var(--bg); animation: lv-sale .28s ease forwards;
+}
+@keyframes lv-sale { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .lg .lv-fila-saliente { animation: none; opacity: 0; }
+}
 .lg .lv-pie { margin: 14px 0 0; font-size: 13px; line-height: 18px; color: var(--muted); text-align: center; }
 .lg .lv-nota { margin: 16px 0 0; font-size: 13px; line-height: 18px; color: var(--muted); }
 

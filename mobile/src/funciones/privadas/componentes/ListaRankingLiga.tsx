@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import { useLocale, useTranslations } from "use-intl";
 import { claseSigno, porcentaje, signo } from "@vennett/liga-dominio";
+import type { ControlReorden } from "@/compartido/ui/ListaReordenada";
 import { Escudo } from "@/compartido/ui/Escudo";
 import { escudoDeApi } from "@/compartido/ui/escudoDatos";
 import type { Tono } from "@/compartido/ui/Pildora";
@@ -19,6 +20,7 @@ const ETIQUETA_MODO: Record<Modo, string> = {
 };
 
 type Props = {
+  reorden: ControlReorden;
   filas: readonly MiembroConEstrategia[];
   nMiembros: number;
   panel: Panel;
@@ -33,6 +35,7 @@ type Props = {
 
 /** Clasificación de la liga (cabecera de métrica + filas con escudo, sparkline y pastilla). */
 export function ListaRankingLiga({
+  reorden,
   filas,
   nMiembros,
   panel,
@@ -59,7 +62,7 @@ export function ListaRankingLiga({
         derecha={t(ETIQUETA_MODO[modoActivo])}
         alPulsarDerecha={alAbrirOrdenar}
       />
-      {filas.map((m, indice, todas) => {
+      {reorden.lista(filas.map((m, indice, todas) => {
         const est = m.estrategia;
         const visible = puedeVerse(m);
         const val = valorEnJornada(m, panel, modoActivo, jornadaActiva, esActual);
@@ -75,29 +78,31 @@ export function ListaRankingLiga({
             : t("app_liga_privadas_alias_privada", { alias: m.alias });
         const serie = panel === "tabla" ? m.serie_temporada : esActual ? m.serie_semana : [];
         const anteriorTuya = indice > 0 ? todas[indice - 1]?.es_yo ?? false : false;
-        return (
-          <FilaRankingPrivada
-            key={m.alias}
-            sinBorde={indice === 0 || anteriorTuya}
-            tuya={m.es_yo}
-            posicion={indice + 1}
-            escudo={<Escudo nombre={est.nombre} valor={escudoDeApi(est.escudo)} baldosa tamano={34} />}
-            nombre={est.nombre}
-            subtitulo={sub}
-            grafica={serie.length >= 2 ? <Sparkline valores={serie} ancho={58} alto={28} tono={TONO[clase]} /> : undefined}
-            pildora={{ texto, tono }}
-            alPulsarPildora={() => {
-              hapticaSeleccion();
-              const lista = MODOS[panel];
-              alCambiarModo(lista[(lista.indexOf(modoActivo) + 1) % lista.length] ?? "rent");
-            }}
-            alPulsar={() => {
-              if (visible) alAbrirFicha(est.id);
-              else alAvisarPrivada();
-            }}
-          />
-        );
-      })}
+        return {
+          clave: m.alias,
+          nodo: (
+            <FilaRankingPrivada
+              sinBorde={indice === 0 || anteriorTuya}
+              tuya={m.es_yo}
+              posicion={indice + 1}
+              escudo={<Escudo nombre={est.nombre} valor={escudoDeApi(est.escudo)} baldosa tamano={34} />}
+              nombre={est.nombre}
+              subtitulo={sub}
+              grafica={serie.length >= 2 ? <Sparkline valores={serie} ancho={58} alto={28} tono={TONO[clase]} /> : undefined}
+              pildora={{ texto, tono }}
+              alPulsarPildora={() => {
+                hapticaSeleccion();
+                const lista = MODOS[panel];
+                alCambiarModo(lista[(lista.indexOf(modoActivo) + 1) % lista.length] ?? "rent");
+              }}
+              alPulsar={() => {
+                if (visible) alAbrirFicha(est.id);
+                else alAvisarPrivada();
+              }}
+            />
+          ),
+        };
+      }))}
     </View>
   );
 }

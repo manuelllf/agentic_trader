@@ -13,6 +13,7 @@ import { Escudo } from "@/compartido/ui/Escudo";
 import { escudoDeApi } from "@/compartido/ui/escudoDatos";
 import type { Tono } from "@/compartido/ui/Pildora";
 import type { AccionCabecera } from "@/compartido/ui/accionCabecera";
+import { useListaReordenada } from "@/compartido/ui/ListaReordenada";
 import { Pie } from "@/compartido/ui/Pie";
 import { Segmento } from "@/compartido/ui/Segmento";
 import { Vacio } from "@/compartido/ui/Vacio";
@@ -47,6 +48,7 @@ export function PantallaLiga() {
   const [datoSemana, setDatoSemana] = usePreferencia<DatoSemana>("ranking.semana", "rent", DATOS_SEMANA);
   const [datoTabla, setDatoTabla] = usePreferencia<DatoTabla>("ranking.tabla", "rent", DATOS_TABLA);
   const [refrescando, setRefrescando] = useState(false);
+  const reorden = useListaReordenada();
 
   const sesion = useSesion();
   const dentro = sesion.estado === "dentro";
@@ -164,7 +166,13 @@ export function PantallaLiga() {
           { valor: "clasificacion", texto: t("league_clasificacion") },
         ]}
         valor={vista}
-        alElegir={(v: Vista) => setVista(v)}
+        alElegir={(v: Vista) => {
+          // Solo este cambio reordena; ciclar la métrica conserva el orden y solo cambia la cifra.
+          if (v !== vista) {
+            reorden.alCambiarVista();
+            setVista(v);
+          }
+        }}
       />
 
       {vista === "semana" ? (
@@ -190,7 +198,7 @@ export function PantallaLiga() {
               derecha={t(ETIQUETA_DATO[datoSemana])}
               alPulsarDerecha={ciclarSemana}
             />
-            {semana.data.filas.map((fila, indice, todas) => {
+            {reorden.lista(semana.data.filas.map((fila, indice, todas) => {
               const dif = fila.dif_sp === null || fila.dif_sp === undefined ? null : Number(fila.dif_sp);
               const rent = fila.rentabilidad === null || fila.rentabilidad === undefined ? null : Number(fila.rentabilidad);
               const clase = dif === null ? "fl" : claseSigno(dif);
@@ -201,21 +209,23 @@ export function PantallaLiga() {
               const tuya = esTuya(fila.equipo.id, fila.equipo.autor);
               const anterior = indice > 0 ? todas[indice - 1] : null;
               const anteriorTuya = anterior ? esTuya(anterior.equipo.id, anterior.equipo.autor) : false;
-              return (
-                <FilaLiga
-                  key={fila.equipo.id ?? fila.equipo.nombre}
-                  sinBorde={indice === 0 || anteriorTuya}
-                  tuya={tuya}
-                  posicion={indice + 1}
-                  escudo={<Escudo nombre={fila.equipo.nombre} valor={escudoDeApi(fila.equipo.escudo)} casa={fila.equipo.casa} baldosa tamano={34} />}
-                  nombre={fila.equipo.nombre}
-                  grafica={fila.serie.length >= 2 ? <Sparkline valores={fila.serie} ancho={58} alto={28} tono={tono} /> : undefined}
-                  pildora={{ texto: textoPildora, tono: tonoCifra(datoSemana === "rent" ? rent : dif) }}
-                  alPulsarPildora={ciclarSemana}
-                  alPulsar={() => abrirEstrategia(fila.equipo.id)}
-                />
-              );
-            })}
+              return {
+                clave: fila.equipo.id ?? fila.equipo.nombre,
+                nodo: (
+                  <FilaLiga
+                    sinBorde={indice === 0 || anteriorTuya}
+                    tuya={tuya}
+                    posicion={indice + 1}
+                    escudo={<Escudo nombre={fila.equipo.nombre} valor={escudoDeApi(fila.equipo.escudo)} casa={fila.equipo.casa} baldosa tamano={34} />}
+                    nombre={fila.equipo.nombre}
+                    grafica={fila.serie.length >= 2 ? <Sparkline valores={fila.serie} ancho={58} alto={28} tono={tono} /> : undefined}
+                    pildora={{ texto: textoPildora, tono: tonoCifra(datoSemana === "rent" ? rent : dif) }}
+                    alPulsarPildora={ciclarSemana}
+                    alPulsar={() => abrirEstrategia(fila.equipo.id)}
+                  />
+                ),
+              };
+            }))}
             {pieSemana ? <Pie>{pieSemana}</Pie> : null}
           </View>
         )
@@ -235,7 +245,7 @@ export function PantallaLiga() {
               derecha={t(ETIQUETA_DATO[datoTabla])}
               alPulsarDerecha={ciclarTabla}
             />
-            {clasificacion.data.filas.map((fila, indice, todas) => {
+            {reorden.lista(clasificacion.data.filas.map((fila, indice, todas) => {
               const dif = fila.acumulado ? Number(fila.acumulado.diferencia_pp) : Number(fila.dif_sp ?? 0);
               const rent = fila.acumulado ? Number(fila.acumulado.rentabilidad) : null;
               const tono = TONO[claseSigno(dif)];
@@ -246,21 +256,23 @@ export function PantallaLiga() {
               const anterior = indice > 0 ? todas[indice - 1] : null;
               const anteriorTuya = anterior ? esTuya(anterior.equipo.id, anterior.equipo.autor) : false;
               const serie = fila.serie ?? [];
-              return (
-                <FilaLiga
-                  key={fila.equipo.id ?? fila.equipo.nombre}
-                  sinBorde={indice === 0 || anteriorTuya}
-                  tuya={tuya}
-                  posicion={fila.posicion ?? indice + 1}
-                  escudo={<Escudo nombre={fila.equipo.nombre} valor={escudoDeApi(fila.equipo.escudo)} casa={fila.equipo.casa} baldosa tamano={34} />}
-                  nombre={fila.equipo.nombre}
-                  grafica={serie.length >= 2 ? <Sparkline valores={serie} ancho={58} alto={28} tono={tono} /> : undefined}
-                  pildora={{ texto: textoPildora, tono: tonoCifra(datoTabla === "rent" ? rent : dif) }}
-                  alPulsarPildora={ciclarTabla}
-                  alPulsar={() => abrirEstrategia(fila.equipo.id)}
-                />
-              );
-            })}
+              return {
+                clave: fila.equipo.id ?? fila.equipo.nombre,
+                nodo: (
+                  <FilaLiga
+                    sinBorde={indice === 0 || anteriorTuya}
+                    tuya={tuya}
+                    posicion={fila.posicion ?? indice + 1}
+                    escudo={<Escudo nombre={fila.equipo.nombre} valor={escudoDeApi(fila.equipo.escudo)} casa={fila.equipo.casa} baldosa tamano={34} />}
+                    nombre={fila.equipo.nombre}
+                    grafica={serie.length >= 2 ? <Sparkline valores={serie} ancho={58} alto={28} tono={tono} /> : undefined}
+                    pildora={{ texto: textoPildora, tono: tonoCifra(datoTabla === "rent" ? rent : dif) }}
+                    alPulsarPildora={ciclarTabla}
+                    alPulsar={() => abrirEstrategia(fila.equipo.id)}
+                  />
+                ),
+              };
+            }))}
           </View>
         )
       )}

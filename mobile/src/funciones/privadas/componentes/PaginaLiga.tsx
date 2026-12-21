@@ -8,6 +8,7 @@ import { useTema } from "@/compartido/tema/useTema";
 import { useToast } from "@/compartido/toast/ProveedorToast";
 import { Boton } from "@/compartido/ui/Boton";
 import { Esqueleto } from "@/compartido/ui/Esqueleto";
+import { useListaReordenada } from "@/compartido/ui/ListaReordenada";
 import { Segmento } from "@/compartido/ui/Segmento";
 import { Vacio } from "@/compartido/ui/Vacio";
 import { useRotarCodigo, useSalirLiga } from "../consultas/ligas";
@@ -57,6 +58,7 @@ export function PaginaLiga({
   const salir = useSalirLiga();
 
   const [panel, setPanel] = useState<Panel>("semana");
+  const reorden = useListaReordenada();
   const [modo, setModo] = useState<Modo>("rent");
   const [jornadaSel, setJornadaSel] = useState<number | null>(null);
   const [hojaModo, setHojaModo] = useState(false);
@@ -176,7 +178,13 @@ export function PaginaLiga({
                 { valor: "tabla", texto: t("app_liga_privadas_temporada") },
               ]}
               valor={panel}
-              alElegir={setPanel}
+              alElegir={(v: Panel) => {
+                // Solo este cambio reordena; cambiar el modo conserva el orden.
+                if (v !== panel) {
+                  reorden.alCambiarVista();
+                  setPanel(v);
+                }
+              }}
               estilo={styles.segmento}
             />
             {panel === "semana" && jornadaActiva !== null && (
@@ -199,6 +207,7 @@ export function PaginaLiga({
             )}
 
             <ListaRankingLiga
+              reorden={reorden}
               filas={filas}
               nMiembros={detalle.n_miembros}
               panel={panel}

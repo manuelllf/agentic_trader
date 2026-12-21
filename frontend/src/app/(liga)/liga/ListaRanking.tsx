@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { normalizeLocale, type Locale } from "@/i18n/locale";
 import { claseSigno, porcentaje, signo } from "@vennett/liga-dominio";
 import { Escudo, type EscudoValor } from "../_ui/Escudo";
@@ -76,7 +76,7 @@ function GraficaSerie({ valores, vs }: { valores: number[]; vs: number | null })
   );
 }
 
-function FilaRankingItem({ fila, modo, onCiclar }: {
+function ContenidoFilaRanking({ fila, modo, onCiclar }: {
   fila: FilaRanking; modo: ModoRanking; onCiclar: () => void;
 }) {
   const t = useTranslations();
@@ -84,7 +84,7 @@ function FilaRankingItem({ fila, modo, onCiclar }: {
   const { texto, clase } = cifraDe(fila, modo, locale);
   const movimiento = fila.movimiento ?? 0;
   return (
-    <li className={`lv-fila${fila.tuya ? " tuya" : ""}`}>
+    <>
       <button type="button" className="lv-fila-abre" onClick={fila.onAbrir}
         onPointerEnter={fila.alAcercar} onFocus={fila.alAcercar}>
         <span className={`lv-pos num${fila.puesto === 1 ? " primero" : ""}`}>
@@ -113,6 +113,17 @@ function FilaRankingItem({ fila, modo, onCiclar }: {
       <span className={`lv-celda lv-c-vs${claseDe(fila.vs) ? ` ${claseDe(fila.vs)}` : ""}`}>
         {fila.vs == null ? "-" : signo(fila.vs, 1, locale)}
       </span>
+    </>
+  );
+}
+
+function FilaRankingItem({ fila, modo, onCiclar, alRef }: {
+  fila: FilaRanking; modo: ModoRanking; onCiclar: () => void;
+  alRef?: (el: HTMLLIElement | null) => void;
+}) {
+  return (
+    <li ref={alRef} data-clave={fila.clave} className={`lv-fila${fila.tuya ? " tuya" : ""}`}>
+      <ContenidoFilaRanking fila={fila} modo={modo} onCiclar={onCiclar} />
     </li>
   );
 }
@@ -140,6 +151,15 @@ export function EsqueletoRanking({ filas = 5 }: { filas?: number }) {
   );
 }
 
+/** Duración del reorden animado: lo bastante corta para no estorbar al tocar otra vez. */
+const DURACION_ORDEN = 280;
+function movimientoReducido(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+type SalienteRanking = { fila: FilaRanking; arriba: number; alto: number };
+
 export function ListaRanking({
   cabecera, modos, etiquetas, entradas,
 }: {
@@ -151,6 +171,117 @@ export function ListaRanking({
   const [indice, setIndice] = useState(0);
   const modo = modos[indice];
   const ciclar = () => setIndice((i) => (i + 1) % modos.length);
+  // FLIP al cambiar el orden: lo común vuela, lo que entra se funde y lo que sale se desvanece.
+  // Ciclar el dato no anima: la secuencia de claves no cambia y este efecto no entra.
+  const [salientes, setSalientes] = useState<SalienteRanking[]>([]);
+  const listaRef = useRef<HTMLUListElement | null>(null);
+  const filasRef = useRef(new Map<string, HTMLElement>());
+  const previasRef = useRef(new Map<string, { top: number; bottom: number }>());
+  const prevEntradasRef = useRef(new Map<string, FilaRanking>());
+  const clavesPreviasRef = useRef<string[] | null>(null);
+  const rafRef = useRef(0);
+  const temporizadorRef = useRef<number | null>(null);
+
+  const registrarFila = (clave: string) => (el: HTMLLIElement | null) => {
+    if (el) filasRef.current.set(clave, el);
+    else filasRef.current.delete(clave);
+  };
+
+  useEffect(() => () => {
+    cancelAnimationFrame(rafRef.current);
+    if (temporizadorRef.current !== null) window.clearTimeout(temporizadorRef.current);
+  }, []);
+
+  useLayoutEffect(() => {
+    const filas = entradas.filter((e): e is FilaRanking => !("hueco" in e));
+    const claves = filas.map((f) => f.clave);
+    const prevClaves = clavesPreviasRef.current;
+    const previas = previasRef.current;
+    const listaTop = listaRef.current?.getBoundingClientRect().top ?? 0;
+    const altoVentana = typeof window !== "undefined" ? window.innerHeight : 0;
+    const enPantalla = (r: { top: number; bottom: number }) => r.bottom > 0 && r.top < altoVentana;
+    const guardarActuales = () => {
+      const medidas = new Map<string, { top: number; bottom: number }>();
+      for (const clave of claves) {
+        const el = filasRef.current.get(clave);
+        if (el) {
+          const r = el.getBoundingClientRect();
+          medidas.set(clave, { top: r.top, bottom: r.bottom });
+        }
+      }
+      previasRef.current = medidas;
+      prevEntradasRef.current = new Map(filas.map((f) => [f.clave, f]));
+    };
+    const mismaSecuencia = prevClaves !== null && prevClaves.length === claves.length
+      && prevClaves.every((c, i) => c === claves[i]);
+    if (prevClaves === null || mismaSecuencia || movimientoReducido()) {
+      if (movimientoReducido() && !mismaSecuencia && prevClaves !== null) setSalientes([]);
+      clavesPreviasRef.current = claves;
+      guardarActuales();
+      return;
+    }
+    // Un segundo toque interrumpe limpio: se lee dónde se ve la fila ahora, se cancela lo
+    // anterior y el nuevo vuelo arranca desde esa posición visible, no desde el origen.
+    cancelAnimationFrame(rafRef.current);
+    if (temporizadorRef.current !== null) window.clearTimeout(temporizadorRef.current);
+    type Vuelo = { el: HTMLElement; delta: number };
+    const vuelos: Vuelo[] = [];
+    const entrantes: HTMLElement[] = [];
+    const medidas = new Map<string, { top: number; bottom: number }>();
+    for (const clave of claves) {
+      const el = filasRef.current.get(clave);
+      if (!el) continue;
+      const visual = el.getBoundingClientRect();
+      const enVuelo = el.style.transform !== ""
+        || (el.style.transition !== "" && el.style.transition !== "none");
+      el.style.transition = "none";
+      el.style.transform = "";
+      el.style.opacity = "";
+      const rect = el.getBoundingClientRect();
+      medidas.set(clave, { top: rect.top, bottom: rect.bottom });
+      if (!enPantalla(rect)) continue;
+      if (prevClaves.includes(clave)) {
+        const antes = enVuelo ? visual.top : previas.get(clave)?.top;
+        if (antes !== undefined && antes !== rect.top) vuelos.push({ el, delta: antes - rect.top });
+      } else {
+        entrantes.push(el);
+      }
+    }
+    const salientesNuevos: SalienteRanking[] = [];
+    for (const clave of prevClaves) {
+      if (claves.includes(clave)) continue;
+      const fila = prevEntradasRef.current.get(clave);
+      const medida = previas.get(clave);
+      if (fila && medida && enPantalla(medida)) {
+        salientesNuevos.push({ fila, arriba: medida.top - listaTop, alto: Math.max(0, medida.bottom - medida.top) });
+      }
+    }
+    clavesPreviasRef.current = claves;
+    previasRef.current = medidas;
+    prevEntradasRef.current = new Map(filas.map((f) => [f.clave, f]));
+    setSalientes(salientesNuevos);
+    if (vuelos.length === 0 && entrantes.length === 0 && salientesNuevos.length === 0) return;
+    for (const { el, delta } of vuelos) el.style.transform = `translateY(${delta}px)`;
+    for (const el of entrantes) el.style.opacity = "0";
+    // Primera pasada sin transición y segunda con ella: así el navegador pinta el origen.
+    void listaRef.current?.offsetHeight;
+    rafRef.current = requestAnimationFrame(() => {
+      for (const { el } of vuelos) {
+        el.style.transition = `transform ${DURACION_ORDEN}ms cubic-bezier(.32,.72,0,1)`;
+        el.style.transform = "";
+      }
+      for (const el of entrantes) {
+        el.style.transition = `opacity ${DURACION_ORDEN}ms ease`;
+        el.style.opacity = "";
+      }
+    });
+    temporizadorRef.current = window.setTimeout(() => {
+      for (const { el } of vuelos) { el.style.transition = ""; el.style.transform = ""; }
+      for (const el of entrantes) { el.style.transition = ""; el.style.opacity = ""; }
+      setSalientes([]);
+    }, DURACION_ORDEN + 40);
+  }, [entradas]);
+
   return (
     <>
       <p className="lv-lista-cab lv-cab-movil">
@@ -164,10 +295,18 @@ export function ListaRanking({
         <span className="lv-c-rent">{etiquetas.rent}</span>
         <span className="lv-c-vs">{etiquetas.vs}</span>
       </div>
-      <ul className="lv-lista lv-tabla sin-pts">
+      <ul ref={listaRef} className="lv-lista lv-tabla sin-pts">
         {entradas.map((entrada, i) => ("hueco" in entrada
           ? <li key={`hueco-${i}`} className="lv-hueco">{entrada.hueco}</li>
-          : <FilaRankingItem key={entrada.clave} fila={entrada} modo={modo} onCiclar={ciclar} />))}
+          : <FilaRankingItem key={entrada.clave} fila={entrada} modo={modo} onCiclar={ciclar}
+              alRef={registrarFila(entrada.clave)} />))}
+        {salientes.map((s) => (
+          <li key={`saliente-${s.fila.clave}`} data-saliente={s.fila.clave} aria-hidden="true"
+            className={`lv-fila lv-fila-saliente${s.fila.tuya ? " tuya" : ""}`}
+            style={{ top: s.arriba, height: s.alto }} inert>
+            <ContenidoFilaRanking fila={s.fila} modo={modo} onCiclar={() => {}} />
+          </li>
+        ))}
       </ul>
     </>
   );

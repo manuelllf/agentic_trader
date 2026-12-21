@@ -481,7 +481,6 @@ export default function PrivadaDetalle() {
 
                   {entradas.length > 0 && (
                     <ListaRanking
-                      key={panel}
                       cabecera={panel === "semana"
                         ? t("app_liga_privadas_con_resultado", { con: filas.length, total: detalle.n_miembros })
                         : t("app_liga_privadas_puntos_cerradas")}
