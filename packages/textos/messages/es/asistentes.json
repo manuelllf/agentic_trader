@@ -51,5 +51,6 @@
   "asistentes_faq_5_texto": "No. No compra, no vende y no apunta estrategias a la liga. Lo que cambie tus estrategias lo decides tú en Vennett.",
   "asistentes_faq_6_titulo": "¿Qué es MCP?",
   "asistentes_faq_6_texto": "MCP (Model Context Protocol) es el protocolo abierto que permite a un asistente como Claude o ChatGPT conectarse a herramientas y datos con tu permiso. Vennett lo expone como un servidor MCP personal que añades desde los ajustes de conectores de tu asistente.",
-  "asistentes_guia_mcp_enlace": "Guía: qué es MCP y cómo conecta tu IA"
+  "asistentes_guia_mcp_enlace": "Guía: qué es MCP y cómo conecta tu IA",
+  "asistentes_glama_enlace": "Servidor MCP público de Vennett en Glama"
 }

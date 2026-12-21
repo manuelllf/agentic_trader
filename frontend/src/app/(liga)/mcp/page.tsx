@@ -173,6 +173,11 @@ export default async function McpPagina() {
               }}
             />
             <p className="asist-guia-extra">{t("asistentes_guia_extra")}</p>
+            <p className="asist-guia-extra">
+              <a className="asist-a" href="https://glama.ai/mcp/connectors/app.vennett/vennett" target="_blank" rel="noopener noreferrer">
+                {t("asistentes_glama_enlace")}
+              </a>
+            </p>
           </div>
         </section>
 

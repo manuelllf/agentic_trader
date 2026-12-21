@@ -107,6 +107,17 @@ describe("página pública del servidor MCP", () => {
     expect(html).toContain("Vale cualquier otro cliente que admita servidores MCP");
   });
 
+  it("enlaza la ficha de Glama en español y en inglés, sin imagen", async () => {
+    const url = "https://glama.ai/mcp/connectors/app.vennett/vennett";
+    const es = await pintar("es");
+    expect(es).toContain(`href="${url}"`);
+    expect(es).toContain(asistentesEs.asistentes_glama_enlace);
+    const en = await pintar("en");
+    expect(en).toContain(`href="${url}"`);
+    expect(en).toContain(asistentesEn.asistentes_glama_enlace);
+    expect(en).not.toContain("<img");
+  });
+
   it("enlaza la privacidad, la gestión en Cuenta, la guía y el alta de estrategia", async () => {
     const html = await pintar("es");
     expect(html).toContain(asistentesEs.asistentes_cuenta_titulo);
