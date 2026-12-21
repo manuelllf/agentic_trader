@@ -3,6 +3,7 @@
  * Una parte es: una clave de texto (cadena), {b} en negrita, {t} texto literal, {c} un correo de contacto,
  * o {l} un enlace a otro documento legal.
  */
+import inventarioCookies from "@vennett/textos/inventario-cookies.json";
 export type Parte = string | { b: string } | { t: string } | { c: "info" | "legal" | "abuso" | "general" } | { l: DocumentoLegal };
 export type Linea = Parte[];
 export type Bloque =
@@ -96,6 +97,7 @@ const privacidad: Bloque[] = [
   { ul: [
     [{ b: "legal_privacy_account" }, ": ", "legal_privacy_account_data"],
     [{ b: "legal_privacy_profile" }, ": ", "legal_privacy_profile_data"],
+    [{ b: "legal_privacy_origin" }, ": ", "legal_privacy_origin_data"],
     [{ b: "legal_privacy_created_content" }, ": ", "legal_privacy_created_content_data"],
     [{ b: "legal_privacy_account_visits" }, ": ", "legal_privacy_account_visits_data"],
     [{ b: "legal_privacy_credits_plan" }, ": ", "legal_privacy_credits_plan_data"],
@@ -118,6 +120,7 @@ const privacidad: Bloque[] = [
     [{ b: "legal_privacy_summaries" }, " (", "legal_gdpr_art_6_1_b", "): ", "legal_privacy_summaries_basis"],
     [{ b: "legal_privacy_security" }, " (", "legal_gdpr_art_6_1_f", "): ", "legal_privacy_security_basis", " (", "legal_privacy_rights_ref", ")."],
     [{ b: "legal_privacy_web_measure" }, " (", "legal_gdpr_art_6_1_f", "): ", "legal_privacy_web_measure_basis"],
+    [{ b: "legal_privacy_origin" }, " (", "legal_gdpr_art_6_1_f", "): ", "legal_privacy_origin_basis"],
     [{ b: "legal_privacy_ai_features" }, " (", "legal_gdpr_art_6_1_a", "): ", "legal_privacy_ai_basis"],
     [{ b: "legal_privacy_assistants_title" }, " (", "legal_gdpr_art_6_1_a", "): ", "legal_privacy_assistants_basis"],
     [{ b: "legal_privacy_legal_obligation" }, " (", "legal_gdpr_art_6_1_c", "): ", "legal_privacy_legal_basis"],
@@ -164,15 +167,18 @@ const privacidad: Bloque[] = [
   { p: ["legal_privacy_changes_text"] },
 ];
 
+// La tabla describe el navegador de la web, como en la web: sale del inventario compartido.
+const FILAS_COOKIES: Linea[][] = (inventarioCookies as { nombre: string; proposito: string; duracion: string; tipo?: string }[]).map((fila) => [
+  fila.tipo ? [{ t: fila.nombre }, " (", fila.tipo, ")"] : [{ t: fila.nombre }],
+  [fila.proposito],
+  [fila.duracion],
+]);
+
 const cookies: Bloque[] = [
   { h2: "legal_cookies_browser_storage" },
   { tabla: {
     cab: ["legal_cookies_table_name", "legal_cookies_table_purpose", "legal_cookies_table_duration"],
-    filas: [
-      [[{ t: "liguilla-sesion" }, " (", "legal_cookies_local_storage", ")"], ["legal_cookies_session_purpose"], ["legal_cookies_session_duration"]],
-      [[{ t: "vennett_locale" }], ["legal_cookies_locale_purpose"], ["legal_cookies_locale_duration"]],
-      [[{ t: "vennett_visitor_locale" }], ["legal_cookies_visitor_purpose"], ["legal_cookies_locale_duration"]],
-    ],
+    filas: FILAS_COOKIES,
   } },
   { h2: "legal_cookies_if_changes" },
   { p: ["legal_cookies_changes_text"] },

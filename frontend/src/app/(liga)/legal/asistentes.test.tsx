@@ -76,6 +76,12 @@ it("explica el origen del alta, su base y la oposición en los dos idiomas", asy
   expect(en.legal_privacy_origin_data).toContain("legal@vennett.app");
   expect(en.legal_privacy_origin_basis).toContain("legitimate interest");
   expect(en.legal_privacy_summary_2).toContain("where new accounts come from");
+  expect(es.legal_privacy_origin_data).not.toContain("próxima versión");
+  expect(en.legal_privacy_origin_data).not.toContain("next app version");
+  expect(en.legal_privacy_origin_data).not.toContain("sign up");
+  expect(en.legal_cookies_avisos_preguntado_purpose).toContain("sign-up");
+  expect(en.legal_cookies_avisos_pospuesto_purpose).toContain("sign-up");
+  expect(en.legal_cookies_guia_purpose).toContain("first-time guide");
 });
 
 it("incluye en privacidad y términos los avisos de servicio que ya envía el código", async () => {

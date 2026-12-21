@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import inventarioCookies from "@vennett/textos/inventario-cookies.json";
 import {
   BLOQUES,
   FECHA_LEGAL,
@@ -89,5 +90,43 @@ describe("privacidad", () => {
 
   it("incluye la retención de las copias de seguridad, como la web", () => {
     expect(clavesDeBloques(BLOQUES.privacidad)).toContain("legal_privacy_retention_backups");
+  });
+
+  it("incluye el origen del alta tras el perfil, como la web", () => {
+    const claves = clavesDeBloques(BLOQUES.privacidad);
+    expect(claves).toContain("legal_privacy_origin");
+    expect(claves).toContain("legal_privacy_origin_data");
+    const posicion = claves.indexOf("legal_privacy_origin");
+    expect(posicion).toBeGreaterThan(claves.indexOf("legal_privacy_profile_data"));
+    expect(posicion).toBeLessThan(claves.indexOf("legal_privacy_created_content"));
+  });
+
+  it("incluye la base legal del origen con el art. 6.1.f, tras la medición web", () => {
+    const claves = clavesDeBloques(BLOQUES.privacidad);
+    expect(claves).toContain("legal_privacy_origin_basis");
+    const posicionBase = claves.indexOf("legal_privacy_origin_basis");
+    expect(claves[posicionBase - 2]).toBe("legal_gdpr_art_6_1_f");
+    expect(posicionBase).toBeGreaterThan(claves.indexOf("legal_privacy_web_measure_basis"));
+    expect(posicionBase).toBeLessThan(claves.indexOf("legal_privacy_ai_basis"));
+  });
+});
+
+describe("cookies", () => {
+  it("lista las mismas claves que la web, desde el inventario compartido", () => {
+    const tabla = BLOQUES.cookies.find((bloque) => "tabla" in bloque);
+    expect(tabla).toBeTruthy();
+    if (!tabla || !("tabla" in tabla)) return;
+    const inventario = inventarioCookies as { nombre: string; proposito: string; duracion: string; tipo?: string }[];
+    expect(tabla.tabla.filas).toHaveLength(inventario.length);
+    inventario.forEach((fila, i) => {
+      const actual = tabla.tabla.filas[i];
+      expect(actual).toBeTruthy();
+      if (!actual) return;
+      expect(actual[0]?.[0]).toEqual({ t: fila.nombre });
+      const claves = actual.flatMap(clavesDeLinea);
+      expect(claves).toContain(fila.proposito);
+      expect(claves).toContain(fila.duracion);
+      if (fila.tipo) expect(claves).toContain(fila.tipo);
+    });
   });
 });

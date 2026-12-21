@@ -2,14 +2,16 @@ import Link from "@/components/Enlace";
 import { PlantillaLegal } from "../PlantillaLegal";
 import { getLocale, getTranslations } from "next-intl/server";
 import { metadataCompartir } from "@/lib/sitio";
+import inventarioCookies from "@vennett/textos/inventario-cookies.json";
 
 export async function generateMetadata() {
   const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
   return metadataCompartir({ titulo: `${t("legal_cookies_title")} · Vennett`, descripcion: t("meta_legal_cookies_descripcion"), idioma, ruta: "/legal/cookies" });
 }
 
-// La sesión en `localStorage` (`lib/liga/supabase.ts`) es lo único que guarda la web pública.
-// Si se añade algo (captcha, analítica), actualizar esta página antes de desplegarlo.
+// Inventario compartido con la app (`packages/textos/inventario-cookies.json`): claves del navegador que escribe `frontend/src`.
+// Si el código empieza a escribir una clave nueva, hay que añadir su fila al inventario y en `page.test.tsx` antes de desplegarlo.
+const FILAS: { nombre: string; proposito: string; duracion: string; tipo?: string }[] = inventarioCookies;
 export default async function Cookies() {
   const t = await getTranslations();
   return (
@@ -27,13 +29,13 @@ export default async function Cookies() {
           <tr><th>{t("legal_cookies_table_name")}</th><th>{t("legal_cookies_table_purpose")}</th><th>{t("legal_cookies_table_duration")}</th></tr>
         </thead>
         <tbody>
-          <tr>
-            <td><code>liguilla-sesion</code> ({t("legal_cookies_local_storage")})</td>
-            <td>{t("legal_cookies_session_purpose")}</td>
-            <td>{t("legal_cookies_session_duration")}</td>
-          </tr>
-          <tr><td><code>vennett_locale</code></td><td>{t("legal_cookies_locale_purpose")}</td><td>{t("legal_cookies_locale_duration")}</td></tr>
-          <tr><td><code>vennett_visitor_locale</code></td><td>{t("legal_cookies_visitor_purpose")}</td><td>{t("legal_cookies_locale_duration")}</td></tr>
+          {FILAS.map((fila) => (
+            <tr key={fila.nombre}>
+              <td><code>{fila.nombre}</code>{fila.tipo ? ` (${t(fila.tipo as Parameters<typeof t>[0])})` : ""}</td>
+              <td>{t(fila.proposito as Parameters<typeof t>[0])}</td>
+              <td>{t(fila.duracion as Parameters<typeof t>[0])}</td>
+            </tr>
+          ))}
         </tbody>
       </table></div>
 

@@ -1,0 +1,17 @@
+[
+  { "nombre": "liguilla-sesion", "proposito": "legal_cookies_session_purpose", "duracion": "legal_cookies_session_duration", "tipo": "legal_cookies_local_storage" },
+  { "nombre": "vennett_locale", "proposito": "legal_cookies_locale_purpose", "duracion": "legal_cookies_locale_duration" },
+  { "nombre": "vennett_visitor_locale", "proposito": "legal_cookies_visitor_purpose", "duracion": "legal_cookies_locale_duration" },
+  { "nombre": "pwa_install_seen", "proposito": "legal_cookies_pwa_purpose", "duracion": "legal_cookies_local_duration", "tipo": "legal_cookies_local_storage" },
+  { "nombre": "vennett.alphagentic.ibkrEnHoy", "proposito": "legal_cookies_ibkr_purpose", "duracion": "legal_cookies_local_duration", "tipo": "legal_cookies_local_storage" },
+  { "nombre": "vennett-guia-crear-v2", "proposito": "legal_cookies_guia_purpose", "duracion": "legal_cookies_local_duration", "tipo": "legal_cookies_local_storage" },
+  { "nombre": "liga-barra", "proposito": "legal_cookies_barra_purpose", "duracion": "legal_cookies_local_duration", "tipo": "legal_cookies_local_storage" },
+  { "nombre": "liga-zona:{alias}", "proposito": "legal_cookies_zona_purpose", "duracion": "legal_cookies_local_duration", "tipo": "legal_cookies_local_storage" },
+  { "nombre": "vennett.avisos.preguntado", "proposito": "legal_cookies_avisos_preguntado_purpose", "duracion": "legal_cookies_local_duration", "tipo": "legal_cookies_local_storage" },
+  { "nombre": "vennett.avisos.pospuesto", "proposito": "legal_cookies_avisos_pospuesto_purpose", "duracion": "legal_cookies_local_duration", "tipo": "legal_cookies_local_storage" },
+  { "nombre": "criptico:v1:{idioma}:{numero}", "proposito": "legal_cookies_criptico_partida_purpose", "duracion": "legal_cookies_local_duration", "tipo": "legal_cookies_local_storage" },
+  { "nombre": "criptico:bienvenida", "proposito": "legal_cookies_criptico_bienvenida_purpose", "duracion": "legal_cookies_local_duration", "tipo": "legal_cookies_local_storage" },
+  { "nombre": "liga.origen.pila", "proposito": "legal_cookies_origen_pila_purpose", "duracion": "legal_cookies_browser_session_duration", "tipo": "legal_cookies_session_storage" },
+  { "nombre": "liga.volver", "proposito": "legal_cookies_volver_purpose", "duracion": "legal_cookies_browser_session_duration", "tipo": "legal_cookies_session_storage" },
+  { "nombre": "vennett.idea-portada", "proposito": "legal_cookies_idea_purpose", "duracion": "legal_cookies_idea_duration", "tipo": "legal_cookies_session_storage" }
+]
