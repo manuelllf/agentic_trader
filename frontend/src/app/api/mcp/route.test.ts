@@ -73,6 +73,32 @@ describe("MCP público", () => {
     }
   });
 
+  it("describe cada argumento en tools/list, tambien los anidados", async () => {
+    const cuerpo = await (await moderna("tools/list")).json();
+    const tools = cuerpo.result.tools as { name: string; inputSchema: Record<string, unknown> }[];
+    const faltan: string[] = [];
+    // Exige descripcion en properties, items y additionalProperties con forma de esquema.
+    // Las ramas de anyOf quedan fuera: ya las describe el valor que las envuelve.
+    const descripcion = (nodo: unknown) => (nodo as { description?: unknown } | null)?.description;
+    const revisar = (nodo: unknown, ruta: string): void => {
+      if (!nodo || typeof nodo !== "object") return;
+      const e = nodo as Record<string, unknown>;
+      for (const [clave, valor] of Object.entries((e.properties as Record<string, unknown> | undefined) ?? {})) {
+        if (typeof descripcion(valor) !== "string" || !(descripcion(valor) as string).trim()) faltan.push(`${ruta}.${clave}`);
+        revisar(valor, `${ruta}.${clave}`);
+      }
+      for (const parte of ["items", "additionalProperties"] as const) {
+        const hijo = e[parte];
+        if (hijo && typeof hijo === "object") {
+          if (typeof descripcion(hijo) !== "string" || !(descripcion(hijo) as string).trim()) faltan.push(`${ruta}.${parte}`);
+          revisar(hijo, `${ruta}.${parte}`);
+        }
+      }
+    };
+    for (const t of tools) revisar(t.inputSchema, t.name);
+    expect(faltan).toEqual([]);
+  });
+
   it("rechaza cabeceras de enrutado que no coinciden con el cuerpo", async () => {
     const r = await moderna("tools/list", {}, { "mcp-method": "tools/call" });
     expect(r.status).toBe(400);

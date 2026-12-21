@@ -8,7 +8,7 @@ import { conAviso, urlPublica } from "../descargo";
 import type { DefinicionHerramienta } from "../herramienta";
 
 const esquema = z.strictObject({
-  slug: z.string().regex(/^[a-z0-9-]+$/).max(120).optional().describe("Guide slug. Omit to list all guides."),
+  slug: z.string().regex(/^[a-z0-9-]+$/).max(120).optional().describe("Guide slug: lowercase letters, digits and hyphens only, max 120 characters. Optional: omit it to list all guides."),
   lang: idiomaSchema,
 });
 

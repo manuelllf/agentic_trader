@@ -49,17 +49,20 @@ export const catalogoDeEstrategias: DefinicionHerramienta<typeof esquemaCatalogo
   },
 };
 
-const valorRegla = z.union([z.number(), z.string(), z.array(z.union([z.number(), z.string()])).max(40)]);
+const valorRegla = z.union([z.number(), z.string(), z.array(z.union([z.number(), z.string()]).describe("List item: a number or a string.")).max(40)]).describe("Parameter value: a number, a string, or a list of up to 40 numbers or strings.");
 
 export const camposBorrador = {
-  idea: z.string().max(400).optional().describe("The user's idea in their own words."),
-  rules: z.array(z.strictObject({ clave: z.string().max(40), params: z.record(z.string().max(40), valorRegla).default({}) })).max(30),
-  excluded_tickers: z.array(z.string().max(16)).max(50).default([]),
-  question: z.string().max(160).optional(),
-  weights: z.record(z.enum(CLAVES_PESO), z.number().int().min(0).max(100)),
-  company_count: z.number().int(),
-  allocation: z.string().max(20),
-  max_per_sector: z.number().int(),
+  idea: z.string().max(400).optional().describe("The user's idea in their own words. String, max 400 characters. Optional."),
+  rules: z.array(z.strictObject({
+    clave: z.string().max(40).describe("Rule key from catalog.reglas in get_strategy_catalog, max 40 characters. Required."),
+    params: z.record(z.string().max(40), valorRegla).default({}).describe("Parameter values for the rule, by parameter name from get_strategy_catalog. Names max 40 characters. Default: {}."),
+  }).describe("One rule of the draft: a rule key and its parameter values.")).max(30).describe("Rules to combine, max 30 items. Each item uses a rule key and its parameters from get_strategy_catalog. Required."),
+  excluded_tickers: z.array(z.string().max(16).describe("Ticker symbol to leave out, max 16 characters.")).max(50).default([]).describe("Tickers to always leave out, max 50 items. Each ticker is a string, max 16 characters. Default: []."),
+  question: z.string().max(160).optional().describe("Optional yes or no question for the strategy. String, max 160 characters."),
+  weights: z.record(z.enum(CLAVES_PESO), z.number().int().min(0).max(100).describe("Integer percentage weight from 0 to 100.")).describe('Weight of each dimension, with exactly the keys "negocio", "precio", "deuda", "pronto" and "pregunta". Each value is an integer percentage from 0 to 100. Required.'),
+  company_count: z.number().int().describe("Number of companies in the portfolio. Integer, one of the values in catalog.n_empresas from get_strategy_catalog. Required."),
+  allocation: z.string().max(20).describe("Allocation of the portfolio by capital. String, max 20 characters, one of the values in catalog.repartos from get_strategy_catalog. Required."),
+  max_per_sector: z.number().int().describe("Maximum companies per sector. Integer from 0 to the limit in catalog.max_por_sector from get_strategy_catalog. Required."),
   lang: idiomaSchema,
 };
 

@@ -4,21 +4,21 @@ import { idiomaSchema } from "../comun";
 import { conAviso, urlPublica } from "../descargo";
 import type { DefinicionHerramienta } from "../herramienta";
 
-const numero = (min: number, max: number) => z.number().min(min).max(max).optional();
+const numero = (min: number, max: number, descripcion: string) => z.number().min(min).max(max).optional().describe(descripcion);
 
 const esquema = z.strictObject({
-  calculator: z.enum(NOMBRES_CALCULADORAS),
-  initial_capital: numero(0, 1_000_000_000),
-  monthly_contribution: numero(0, 10_000_000),
-  annual_rate_pct: numero(-50, 100).describe("Percentage, e.g. 7 for 7 %."),
-  years: numero(0.1, 100),
-  inflation_pct: z.number().min(0).max(30).default(2.5),
-  target_amount: numero(1, 1_000_000_000),
-  monthly_expenses: numero(1, 1_000_000),
-  withdrawal_rate_pct: z.number().min(0.5).max(15).default(4),
-  fee_a_pct: numero(0, 10),
-  fee_b_pct: numero(0, 10),
-  final_amount: numero(0.01, 1_000_000_000),
+  calculator: z.enum(NOMBRES_CALCULADORAS).describe('Calculator to run: one of "compound_interest", "monthly_savings_goal", "fire", "fund_fees" or "annualized_return". Required. See the tool description for what each calculator needs.'),
+  initial_capital: numero(0, 1_000_000_000, "Initial capital in euros, from 0 to 1000000000. Optional."),
+  monthly_contribution: numero(0, 10_000_000, "Monthly contribution in euros, from 0 to 10000000. Optional."),
+  annual_rate_pct: numero(-50, 100, "Annual rate as a percentage, for example 7 for 7 %. From -50 to 100. Optional."),
+  years: numero(0.1, 100, "Time period in years, from 0.1 to 100. Optional unless the chosen calculator requires it."),
+  inflation_pct: z.number().min(0).max(30).default(2.5).describe("Annual inflation as a percentage, from 0 to 30. Default: 2.5."),
+  target_amount: numero(1, 1_000_000_000, "Target amount in euros, from 1 to 1000000000. Required by monthly_savings_goal."),
+  monthly_expenses: numero(1, 1_000_000, "Monthly expenses in euros, from 1 to 1000000. Required by fire."),
+  withdrawal_rate_pct: z.number().min(0.5).max(15).default(4).describe("Withdrawal rate as a percentage, from 0.5 to 15. Default: 4."),
+  fee_a_pct: numero(0, 10, "Annual fee of fund A as a percentage, from 0 to 10. Required by fund_fees."),
+  fee_b_pct: numero(0, 10, "Annual fee of fund B as a percentage, from 0 to 10. Required by fund_fees."),
+  final_amount: numero(0.01, 1_000_000_000, "Final amount in euros, from 0.01 to 1000000000. Required by annualized_return."),
   lang: idiomaSchema,
 });
 

@@ -57,7 +57,7 @@ function sinLiga(lang: Locale): Resultado {
 }
 
 const esquemaClasificacion = z.strictObject({
-  limit: z.number().int().min(1).max(50).default(20),
+  limit: z.number().int().min(1).max(50).default(20).describe("Maximum number of strategies to return. Integer from 1 to 50. Default: 20."),
   lang: idiomaSchema,
 });
 
@@ -102,7 +102,7 @@ const DESCRIPCION_CASA: Record<Casa, Record<Locale, string>> = {
 };
 
 const esquemaCasa = z.strictObject({
-  strategy: z.enum(["all", "alpha", "omega", "lambda"]).default("all"),
+  strategy: z.enum(["all", "alpha", "omega", "lambda"]).default("all").describe('House strategy to return: "all" for Alpha, Omega and Lambda, or one of "alpha", "omega", "lambda". Default: "all".'),
   lang: idiomaSchema,
 });
 

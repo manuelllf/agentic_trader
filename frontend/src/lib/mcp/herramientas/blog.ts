@@ -11,9 +11,9 @@ import type { DefinicionHerramienta } from "../herramienta";
 const sinTildes = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
 
 const esquemaBusqueda = z.strictObject({
-  query: z.string().max(120).default("").describe("Keywords to look for in title and summary."),
+  query: z.string().max(120).default("").describe('Keywords to search in the title and summary. String, max 120 characters. Default: "" (empty, matches all).'),
   lang: idiomaSchema,
-  limit: z.number().int().min(1).max(10).default(5),
+  limit: z.number().int().min(1).max(10).default(5).describe("Maximum number of articles to return. Integer from 1 to 10. Default: 5."),
 });
 
 export const buscarArticulos: DefinicionHerramienta<typeof esquemaBusqueda> = {
@@ -49,7 +49,7 @@ export const buscarArticulos: DefinicionHerramienta<typeof esquemaBusqueda> = {
 };
 
 const esquemaArticulo = z.strictObject({
-  slug: z.string().regex(/^[a-z0-9-]+$/).max(120),
+  slug: z.string().regex(/^[a-z0-9-]+$/).max(120).describe("Article slug: lowercase letters, digits and hyphens only, max 120 characters. Required. Get it from search_blog_articles."),
   lang: idiomaSchema,
 });
 
