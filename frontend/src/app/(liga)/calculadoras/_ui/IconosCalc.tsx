@@ -31,6 +31,15 @@ export function IconoCheck() {
   );
 }
 
+export function IconoLibro() {
+  return (
+    <svg {...BASE_SVG}>
+      <path d="M12 6c-1.5-1.3-3.5-2-7-2v13c3.5 0 5.5.7 7 2 1.5-1.3 3.5-2 7-2V4c-3.5 0-5.5.7-7 2Z" />
+      <path d="M12 6v13" />
+    </svg>
+  );
+}
+
 export function IconoPapel() {
   return (
     <svg {...BASE_SVG}>

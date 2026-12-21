@@ -12,6 +12,11 @@ import { IconoCheck, IconoPapel } from "./IconosCalc";
 import { Relacionadas } from "./Relacionadas";
 import "./calculadoras.css";
 
+export interface PreguntaFaq {
+  titulo: string;
+  texto: string;
+}
+
 export interface MarcoCalculadoraProps {
   calculadora: Calculadora;
   idioma: Locale;
@@ -23,6 +28,8 @@ export interface MarcoCalculadoraProps {
   comoSeCalcula?: ReactNode;
   claveConfianza?: string;
   demo?: PortadaDemo | null;
+  faq?: readonly PreguntaFaq[];
+  featureList?: readonly string[];
 }
 
 function datosVennett(demo: PortadaDemo | null | undefined): DatosVennett | null {
@@ -42,9 +49,14 @@ function datosVennett(demo: PortadaDemo | null | undefined): DatosVennett | null
   return { total: Number(demo.total), fecha: demo.notas_del, estilos };
 }
 
-export function jsonLdCalculadora(calculadora: Calculadora, idioma: Locale, t: TraductorCalc) {
+export function jsonLdCalculadora(
+  calculadora: Calculadora,
+  idioma: Locale,
+  t: TraductorCalc,
+  detalles?: { faq?: readonly PreguntaFaq[]; featureList?: readonly string[] },
+) {
   const url = urlsDeIdiomas(URL_PUBLICA, calculadora.ruta)[idioma];
-  return [
+  const datos: Record<string, unknown>[] = [
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
@@ -57,12 +69,25 @@ export function jsonLdCalculadora(calculadora: Calculadora, idioma: Locale, t: T
       isAccessibleForFree: true,
       offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
       publisher: { "@type": "Organization", name: "Vennett", url: URL_PUBLICA },
+      ...(detalles?.featureList?.length ? { featureList: [...detalles.featureList] } : {}),
     },
     migasJsonLd(idioma, [
       { nombre: t("calc_indice_titulo"), ruta: "/calculadoras" },
       { nombre: t(calculadora.claveMiga), ruta: calculadora.ruta },
-    ]),
+    ]) as Record<string, unknown>,
   ];
+  if (detalles?.faq?.length) {
+    datos.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: detalles.faq.map((p) => ({
+        "@type": "Question",
+        name: p.titulo,
+        acceptedAnswer: { "@type": "Answer", text: p.texto },
+      })),
+    });
+  }
+  return datos;
 }
 
 export function MarcoCalculadora({
@@ -76,8 +101,10 @@ export function MarcoCalculadora({
   comoSeCalcula,
   claveConfianza,
   demo,
+  faq,
+  featureList,
 }: MarcoCalculadoraProps) {
-  const datos = jsonLdCalculadora(calculadora, idioma, t);
+  const datos = jsonLdCalculadora(calculadora, idioma, t, { faq, featureList });
   const vennett = datosVennett(demo);
   const confianza =
     claveConfianza ?? (calculadora.clave === "activos" ? "activos_confianza_cierres" : "calc_confianza_navegador");

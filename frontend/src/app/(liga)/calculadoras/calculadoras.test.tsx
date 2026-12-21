@@ -198,6 +198,62 @@ describe("render de servidor (sin JavaScript)", () => {
     expect(htmlSinActivos).toContain('href="/calculadoras/fire"');
   });
 
+  it("interés compuesto pinta preguntas, tarjeta a la guía y JSON-LD espejo en es y en", async () => {
+    const final30 = interesCompuesto({ capital: 1000, tasaAnual: 0.05, anios: 30 }).final;
+    expect(Math.round(final30)).toBe(4322);
+    expect(Math.log(2) / Math.log(1.05)).toBeCloseTo(14.2, 1);
+
+    for (const lang of ["es", "en"] as const) {
+      idioma.valor = lang;
+      const cat = lang === "es" ? calcEs : calcEn;
+      const html = await renderServidor(await PaginaInteresCompuesto(), lang);
+      const faq = [
+        [cat.calc_interes_faq1_q, cat.calc_interes_faq1_d],
+        [cat.calc_interes_faq2_q, cat.calc_interes_faq2_d],
+        [cat.calc_interes_faq3_q, cat.calc_interes_faq3_d],
+      ];
+      expect(html).toContain(cat.calc_interes_faq_titulo);
+      for (const [q, d] of faq) {
+        expect(html).toContain(q);
+        expect(html).toContain(d);
+      }
+      const formateado = crearFormateadores(lang).eur.format(Math.round(final30));
+      const sinSeparadores = (s: string) => s.replace(/[.,]/g, "").replace(/\s/g, " ");
+      expect(sinSeparadores(faq[0][1])).toContain(sinSeparadores(formateado));
+      expect(html).toContain('href="/aprender/que-es-el-interes-compuesto"');
+      expect(html).toContain(cat.calc_interes_guia_t);
+      expect(html).toContain(cat.calc_interes_guia_d);
+      expect(html).toContain(cat.calc_interes_guia_enlace);
+
+      const iFaq = html.indexOf('class="calc-faq"');
+      const iGuia = html.indexOf('class="calc-guia"');
+      const iNota = html.indexOf('class="calc-nota"');
+      expect(iFaq).toBeGreaterThan(-1);
+      expect(iGuia).toBeGreaterThan(iFaq);
+      expect(iNota).toBeGreaterThan(iGuia);
+
+      const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => {
+        const parsed = JSON.parse(m[1]) as Record<string, unknown> | Record<string, unknown>[];
+        return Array.isArray(parsed) ? parsed : [parsed];
+      });
+      const faqJson = scripts.find((s) => s["@type"] === "FAQPage") as
+        | { mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }> }
+        | undefined;
+      expect(faqJson?.mainEntity).toEqual(
+        faq.map(([q, d]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: d } })),
+      );
+      const webApp = scripts.find((s) => s["@type"] === "WebApplication") as { featureList?: string[] } | undefined;
+      expect(webApp?.featureList).toEqual([
+        cat.calc_interes_feature_1,
+        cat.calc_interes_feature_2,
+        cat.calc_interes_feature_3,
+        cat.calc_interes_feature_4,
+        cat.calc_interes_feature_5,
+      ]);
+      expect(html).not.toMatch(/calc_[a-z_]+/);
+    }
+  });
+
   it("ahorro mensual pinta el ejemplo resuelto en español e inglés", async () => {
     const aporte = Math.ceil(
       aporteNecesario({
