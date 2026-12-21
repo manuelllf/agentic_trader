@@ -147,7 +147,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     else if (uid && yo) setAccount({ id: uid, locale: yo.idioma ?? null });
   }, [estado, uid, yo, setAccount]);
 
-  // Entrar o salir sin recargar (pestañas) mueve el tema de /liga y /ficha en el acto.
+  // Entrar o salir sin recargar mueve el tema de las pantallas según sesión en el acto.
   useEffect(() => {
     if (estado === "cargando") return;
     aplicarTema(pathname, estado === "dentro");

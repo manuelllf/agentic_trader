@@ -10,7 +10,8 @@ import { useState, useSyncExternalStore } from "react";
 import { reportarError } from "@/lib/liga/errores";
 
 const CSS = `
-.ge{margin:0;background:#F2F2F7;color:#000;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+html{background:#E6EAE8}
+.ge{margin:0;min-height:100svh;box-sizing:border-box;background:linear-gradient(180deg,#EEF7F6 0%,#EAF3F2 100%);color:#000;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 .ge main{max-width:480px;margin:0 auto;padding:18vh 16px 24px;display:flex;flex-direction:column;align-items:center;text-align:center}
 .ge svg{width:48px;height:48px;color:#8E8E93}
 .ge h1{margin:16px 0 0;font-size:20px;line-height:25px;font-weight:600}

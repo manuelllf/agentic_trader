@@ -42,10 +42,9 @@ describe("menú público", () => {
 });
 
 describe("pie público", () => {
-  it("tiene los siete grupos de la maqueta", () => {
+  it("tiene cuatro grupos", () => {
     expect(GRUPOS_PIE.map((g) => g.clave)).toEqual([
-      "publico_pie_grupo_vennett", "publico_pie_grupo_casa", "publico_pie_grupo_estilos", "publico_pie_grupo_aprender",
-      "publico_pie_grupo_publicaciones", "publico_pie_grupo_calculadoras", "publico_pie_grupo_proyecto",
+      "publico_pie_grupo_vennett", "publico_pie_grupo_estrategias", "publico_pie_grupo_aprender", "publico_pie_grupo_calculadoras",
     ]);
   });
 
@@ -58,12 +57,13 @@ describe("pie público", () => {
   });
 
   it("enlaza las tres de la casa por su nombre y los siete estilos por su título", () => {
-    const casa = GRUPOS_PIE.find((g) => g.clave === "publico_pie_grupo_casa");
-    expect(casa?.enlaces.map((e) => e.etiqueta)).toEqual(["Alpha", "Omega", "Lambda"]);
-    expect(casa?.enlaces.every((e) => !e.traducir && e.ruta.startsWith("/estrategias/"))).toBe(true);
-    const estilos = GRUPOS_PIE.find((g) => g.clave === "publico_pie_grupo_estilos");
-    expect(estilos?.enlaces).toHaveLength(7);
-    expect(estilos?.enlaces[0]).toMatchObject({ ruta: "/estrategias/estrategia-calidad", etiqueta: "builder_style_calidad_titulo" });
+    const todas = GRUPOS_PIE.find((g) => g.clave === "publico_pie_grupo_estrategias")?.enlaces ?? [];
+    const casa = todas.slice(0, 3);
+    expect(casa.map((e) => e.etiqueta)).toEqual(["Alpha", "Omega", "Lambda"]);
+    expect(casa.every((e) => !e.traducir && e.ruta.startsWith("/estrategias/"))).toBe(true);
+    const estilos = todas.slice(3);
+    expect(estilos).toHaveLength(7);
+    expect(estilos[0]).toMatchObject({ ruta: "/estrategias/estrategia-calidad", etiqueta: "builder_style_calidad_titulo" });
   });
 
   it("lleva lo legal aparte", () => {

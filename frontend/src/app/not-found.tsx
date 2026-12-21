@@ -4,6 +4,7 @@ import { Marca } from "./(liga)/_ui/Marca";
 import "./(liga)/liga/ranking.css";
 import "./(liga)/_ui/grupos.css";
 import "./(liga)/_ui/paginas.css";
+import "./(liga)/_ui/marco-publico.css";
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -15,7 +16,7 @@ export default async function NoEncontrada() {
   const t = await getTranslations();
   return (
     <div className="lg">
-      <main className="scroll lv-pagina pg-pagina">
+      <main className="scroll lv-pagina pg-pagina pg-404">
         <header className="cab centrada">
           <span />
           <Link href="/" className="pg-sello" aria-label="Vennett"><Marca className="marca" /></Link>

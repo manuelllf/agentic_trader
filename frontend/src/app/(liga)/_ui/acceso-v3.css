@@ -10,6 +10,9 @@
   color: var(--ink); font-size: 17px; line-height: 22px; color-scheme: light;
 }
 
+/* En claro el fondo es el degradado público del marco común; sin esto, este fondo plano lo taparía. */
+html[data-theme="light"] .lg main.acc.acc-v3 { background-color: transparent; background-image: none; }
+
 .lg main.acc.acc-v3 h1,
 .lg main.acc.acc-v3 h2,
 .lg main.acc.acc-v3 p { margin: 0; }

@@ -217,8 +217,11 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
 .criptico-publico .btn { font-size: 17px; line-height: 22px; font-weight: 600; }
 .criptico-publico .cr-ayudas button { font-size: 17px; line-height: 22px; }
 .criptico-publico .cr-encabezado h2 { font-size: 20px; line-height: 25px; font-weight: 600; }
-.criptico-publico .cr-cab-pagina { display: flex; flex-direction: column; gap: 18px; }
-.criptico-publico .cr-h1-juego { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Título e iconos en la misma fila: sueltos arriba parecían descolgados. */
+.criptico-publico .cr-cab-pagina { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.criptico-publico .cr-cab-pagina.cr-cab-archivo { flex-direction: row-reverse; align-items: flex-start; }
+.criptico-publico .cr-h1-juego { min-width: 0; margin: 0; font-family: var(--font-display), sans-serif; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); text-wrap: balance; }
+.criptico-publico .cr-cab-pagina .cr-cab { flex: none; }
 .criptico-publico .cr-suscripcion-cab { display: flex; flex-direction: column; gap: 16px; }
 .criptico-publico .cr-solo-esc, .criptico-publico .cr-recientes { display: none; }
 
@@ -239,13 +242,8 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
   .criptico-publico .cr-nota, .criptico-publico .cr-media, .criptico-publico .cr-bloque .cr-titulo-seccion { font-size: 14px; line-height: 20px; }
   .criptico-publico .cr-m-letra { font-size: 14px; }
 
-  .criptico-publico .cr-cab-pagina { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; }
-  .criptico-publico .cr-cab-pagina.cr-cab-archivo { flex-direction: row-reverse; align-items: flex-start; }
-  .criptico-publico .cr-h1-juego {
-    position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal;
-    margin: 0; font-family: var(--font-display), sans-serif; font-size: 40px; line-height: 48px; font-weight: 700;
-    letter-spacing: -.02em; color: var(--ink);
-  }
+  .criptico-publico .cr-cab-pagina { gap: 24px; }
+  .criptico-publico .cr-h1-juego { font-size: 40px; line-height: 48px; }
   .criptico-publico .cr-h1, .criptico-publico .cr-estado h1 { font-size: 40px; line-height: 48px; font-weight: 700; letter-spacing: -.02em; }
   .criptico-publico .cr-cab { flex: none; min-height: 44px; }
   .criptico-publico .cr-cab nav { gap: 10px; }

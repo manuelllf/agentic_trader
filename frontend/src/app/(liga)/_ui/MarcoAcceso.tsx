@@ -9,6 +9,7 @@ import { useLanguage } from "@/i18n/Provider";
 import { useBusquedaUrl } from "@/lib/navegador";
 import { Marca } from "./Marca";
 import "./acceso-v3.css";
+import "./marco-publico.css";
 
 /* Acceso unificado con la app: en móvil y tablet a sangre con halo superior; en escritorio, en una
    tarjeta centrada. Entrar, crear cuenta, código y trámites comparten la misma marca. */

@@ -23,15 +23,6 @@ html[data-con-sesion] .portada { opacity: 0; }
   color: var(--ink2);
 }
 
-/* Un solo degradado en todo lo público: cubre cabecera, secciones y pie, sin costuras. */
-html[data-theme="light"] .lg:has(.portada), html[data-theme="light"] .lg:has(.bloque-pub) {
-  background: linear-gradient(180deg, var(--p-petroleo-50) 0%, var(--p-sand) 100%);
-}
-html[data-theme="light"] body:has(> .lg:has(.portada)),
-html[data-theme="light"] body:has(> .lg:has(.bloque-pub)) { background: var(--surface2); }
-/* El halo fijo teñiría la parte alta; en público manda el degradado liso. */
-html[data-theme="light"] .lg:has(.portada) > .halo-ambiental,
-html[data-theme="light"] .lg:has(.bloque-pub) > .halo-ambiental { display: none; }
 .lg .bloque-pub { background: transparent; }
 
 @media (prefers-color-scheme: dark) {

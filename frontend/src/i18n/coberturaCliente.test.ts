@@ -257,9 +257,8 @@ const CLAVES_DINAMICAS_AUDITADAS: Record<string, { domains?: readonly Domain[]; 
   },
   "app/(liga)/_ui/PiePublico.tsx::g.clave": {
     keys: [
-      "publico_pie_grupo_vennett", "publico_pie_grupo_casa", "publico_pie_grupo_estilos",
-      "publico_pie_grupo_aprender", "publico_pie_grupo_publicaciones",
-      "publico_pie_grupo_calculadoras", "publico_pie_grupo_proyecto",
+      "publico_pie_grupo_vennett", "publico_pie_grupo_estrategias",
+      "publico_pie_grupo_aprender", "publico_pie_grupo_calculadoras",
     ],
   },
   "app/(liga)/_ui/BarraPestanas.tsx::etiquetaDe(p.clave, ruta)": {

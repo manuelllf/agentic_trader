@@ -7,6 +7,7 @@ import { misEstrategias } from "@/lib/liga/api";
 import { destinoConAvisos } from "@/lib/liga/avisos";
 import { decodificarProcedencia, enviarProcedencia } from "@/lib/liga/procedencia";
 import { destinoSeguro, supabase, useSupabase } from "@/lib/liga/supabase";
+import "../../_ui/marco-publico.css";
 
 // Mismo criterio que entrar: sin estrategias y sin destino explícito, la cuenta nueva va a Crear.
 async function destinoTrasEntrar(destino: string): Promise<string> {
@@ -68,7 +69,7 @@ export default function Callback() {
     })();
   }, [sb]);
 
-  return <main className="sencilla">
+  return <main className="sencilla auth-callback">
     {fallo ? <>
       <p className="aviso" role="alert">{t("auth_enlace_invalido")}</p>
       <Link href="/entrar">{t("auth_entrar")}</Link>

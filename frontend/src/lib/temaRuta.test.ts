@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aplicarTema, atributoTema, SCRIPT_TEMA_RUTA, temaDeRuta } from "./temaRuta";
+import { aplicarTema, atributoSinSesion, atributoTema, SCRIPT_TEMA_RUTA, temaDeRuta } from "./temaRuta";
 
 describe("temaDeRuta", () => {
   it("fuerza claro en las públicas, en español y en inglés", () => {
@@ -28,27 +28,43 @@ describe("temaDeRuta", () => {
     }
   });
 
-  it("deja dentro de la cuenta y el panel en modo del sistema, con o sin sesión", () => {
-    const dentro = [
+  it("deja las pantallas de dentro según la sesión y solo el panel en modo del sistema", () => {
+    const segun = [
       "/cuenta", "/cuenta/asistentes", "/cuenta/clave", "/crear", "/crear/1", "/mias",
-      "/privadas", "/privadas/1", "/admin", "/admin/liga/ajustes",
+      "/privadas", "/privadas/1", "/cuenta/", "/en/cuenta", "/en/mias",
     ];
-    for (const ruta of dentro) {
+    for (const ruta of segun) {
+      expect(temaDeRuta(ruta), ruta).toBe("segunSesion");
+      expect(atributoTema(ruta, false), ruta).toBe("light");
+      expect(atributoTema(ruta, true), ruta).toBeNull();
+    }
+    for (const ruta of ["/admin", "/admin/liga/ajustes"]) {
       expect(temaDeRuta(ruta), ruta).toBe("sistema");
       expect(atributoTema(ruta, false), ruta).toBeNull();
       expect(atributoTema(ruta, true), ruta).toBeNull();
     }
   });
 
+  it("marca sin sesión solo las rutas según sesión y sin sesión (fondo de portada)", () => {
+    for (const ruta of ["/liga", "/ficha/1", "/cuenta", "/crear", "/mias", "/privadas", "/privadas/1"]) {
+      expect(atributoSinSesion(ruta, false), ruta).toBe(true);
+      expect(atributoSinSesion(ruta, true), ruta).toBe(false);
+    }
+    // Lo público siempre claro no lleva la marca: su fondo ya lo cubre marco-publico por su cabecera.
+    for (const ruta of ["/", "/entrar", "/admin", "/en/liga"]) {
+      expect(atributoSinSesion(ruta, false), ruta).toBe(ruta === "/en/liga");
+    }
+  });
+
   it("trata lo desconocido (la 404) como público y tolera la barra final", () => {
     expect(temaDeRuta("/no-existe")).toBe("claro");
     expect(temaDeRuta("/entrar/")).toBe("claro");
-    expect(temaDeRuta("/cuenta/")).toBe("sistema");
+    expect(temaDeRuta("/cuenta/")).toBe("segunSesion");
     expect(atributoTema("/mcp", true)).toBe("light");
   });
 
   it("el script de arranque lleva la misma regla", () => {
-    for (const trozo of ["/cuenta", "/ficha", "liguilla-sesion", 'setAttribute("data-theme","light")']) {
+    for (const trozo of ["/admin", "/cuenta", "/crear", "/mias", "/privadas", "/ficha", "liguilla-sesion", 'setAttribute("data-theme","light")', "data-sin-sesion"]) {
       expect(SCRIPT_TEMA_RUTA).toContain(trozo);
     }
   });
@@ -73,11 +89,17 @@ describe("aplicarTema", () => {
     try {
       aplicarTema("/entrar", false);
       expect(atributos.get("data-theme")).toBe("light");
+      expect(atributos.has("data-sin-sesion")).toBe(false);
       expect(metas[0].media).toBe("all");
       expect(metas[1].media).toBe("not all");
 
+      aplicarTema("/cuenta", false);
+      expect(atributos.get("data-theme")).toBe("light");
+      expect(atributos.has("data-sin-sesion")).toBe(true);
+
       aplicarTema("/cuenta", true);
       expect(atributos.has("data-theme")).toBe(false);
+      expect(atributos.has("data-sin-sesion")).toBe(false);
       expect(metas[0].media).toBe("(prefers-color-scheme: light)");
       expect(metas[1].media).toBe("(prefers-color-scheme: dark)");
     } finally {

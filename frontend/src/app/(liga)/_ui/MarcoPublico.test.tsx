@@ -117,18 +117,18 @@ describe("CabeceraPublica", () => {
 });
 
 describe("PiePublico", () => {
-  it("tiene siete grupos con los enlaces de la maqueta", () => {
+  it("tiene cuatro grupos sin perder ningún enlace", () => {
     pintar("es", "/", <PiePublico />);
-    expect(textos(".pp-grupos .pp-titulo")).toEqual(["Vennett", "Estrategias de la casa", "Estilos propios", "Aprender",
-      "Publicaciones", "Calculadoras", "Proyecto"]);
+    expect(textos(".pp-grupos .pp-titulo")).toEqual(["Vennett", "Estrategias", "Aprender", "Calculadoras"]);
     const grupo = (n: number) => [...contenedor.querySelectorAll(".pp-grupos nav")[n].querySelectorAll("a")];
-    expect(grupo(1).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["Alpha", "/estrategias/alpha-agente-ia"], ["Omega", "/estrategias/omega-caidas-fuertes"], ["Lambda", "/estrategias/lambda-puntuacion"]]);
-    expect(grupo(2).map((a) => a.textContent)).toEqual(["Calidad a precio razonable", "Dividendo sostenible",
-      "Crecimiento rentable", "Negocios maduros", "Balance sin deuda", "Castigadas y baratas", "Pequeñas con margen"]);
-    expect(grupo(4).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["Boletín", "/blog"], ["Críptico", "/criptico"], ["Archivo del críptico", "/criptico/archivo"]]);
-    expect(grupo(5).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+    expect(grupo(0).map((a) => a.getAttribute("href"))).toEqual(
+      ["/", "/estrategias", "/liga", "/screener", "/privadas", "/quienes-somos", "/politica-editorial"]);
+    expect(grupo(1).map((a) => a.textContent)).toEqual(["Alpha", "Omega", "Lambda", "Calidad a precio razonable",
+      "Dividendo sostenible", "Crecimiento rentable", "Negocios maduros", "Balance sin deuda", "Castigadas y baratas",
+      "Pequeñas con margen"]);
+    expect(grupo(2).map((a) => a.textContent)).toEqual(
+      ["Tu primer mes", "Qué es Vennett", "Cómo funciona", "Boletín", "Críptico", "Archivo del críptico"]);
+    expect(grupo(3).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
       ["Interés compuesto", "/calculadoras/interes-compuesto"], ["Ahorro mensual", "/calculadoras/ahorro-mensual-objetivo"],
       ["FIRE", "/calculadoras/fire"], ["Comisiones de fondos", "/calculadoras/comisiones-fondos"],
       ["Rentabilidad anualizada", "/calculadoras/rentabilidad-anualizada"], ["Activos", "/calculadoras/activos"]]);
@@ -155,7 +155,7 @@ describe("PiePublico", () => {
 
   it("oculta el enlace de activos cuando conActivos es false", () => {
     pintar("es", "/", <PiePublico conActivos={false} />);
-    const grupoCalc = [...contenedor.querySelectorAll(".pp-grupos nav")[5].querySelectorAll("a")];
+    const grupoCalc = [...contenedor.querySelectorAll(".pp-grupos nav")[3].querySelectorAll("a")];
     expect(grupoCalc.map((a) => a.getAttribute("href"))).toEqual([
       "/calculadoras/interes-compuesto",
       "/calculadoras/ahorro-mensual-objetivo",
