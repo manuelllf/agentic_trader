@@ -135,7 +135,7 @@ def gather_scraper(s: creq.Session, crumb: str, ticker: str,
     bajo la que se guarda/lee la foto en todo el resto de la app.
 
     Distingue dos fallos (ver docstring de `TransportError`):
-      - "sin_datos": 200 OK pero sin `sector`/`marketCap`/`shortName` — el ticker no tiene datos
+      - "sin_datos": 200 OK pero sin `sector`/`marketCap`/nombre — el ticker no tiene datos
         de verdad (deslistado/thin listing). Se devuelve `(None, motivo)` tal cual: NO es un
         fallo de transporte y reintentar por yfinance no cambiaría nada (medido: los mismos
         tickers fallan igual con o sin la sesión de consentimiento).
@@ -190,8 +190,9 @@ def gather_scraper(s: creq.Session, crumb: str, ticker: str,
     if "isEarningsDateEstimate" in cal:
         info["isEarningsDateEstimate"] = cal["isEarningsDateEstimate"]
 
-    if not (info.get("sector") or info.get("marketCap") or info.get("shortName")):
-        return None, "sin sector/marketCap/shortName en quoteSummary (vacío o deslistado)"
+    if not (info.get("sector") or info.get("marketCap") or info.get("longName")
+            or info.get("shortName")):
+        return None, "sin sector/marketCap/nombre en quoteSummary (vacío o deslistado)"
 
     news = noticias.titulares(ticker, info.get("longName") or info.get("shortName"))
 
@@ -208,7 +209,8 @@ def gather_scraper(s: creq.Session, crumb: str, ticker: str,
         market_cap=fund_mod.numero_finito(mcap),
         news=news,
         earnings_text=fund_mod._earnings_text(info),
-        name=info.get("shortName", ""),
+        # `shortName` viene cortado a 31 caracteres («… Manufactur»); el completo es `longName`.
+        name=info.get("longName") or info.get("shortName", ""),
         fundamentales_crudos=fund_mod._valores_crudos(info, db),
         **fund_mod.metricas(info),
     )

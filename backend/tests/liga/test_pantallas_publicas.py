@@ -491,3 +491,43 @@ def test_calculo_y_lectura_anonima_contra_postgres() -> None:
         cx.execute("delete from foto where id = %s", (fid,))
         cx.close()
         motor.dispose()
+
+
+@pytestmark_db
+def test_el_nombre_cortado_se_muestra_completo_desde_la_referencia(monkeypatch) -> None:
+    """Fila guardada con el `shortName` cortado: las pantallas y `nombres_de_la_foto` muestran
+    el nombre completo de `universe_ticker` sin tocar la fila."""
+    psycopg = pytest.importorskip("psycopg")
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    import app.db as app_db
+    from app.liga import estrategias
+
+    cx = psycopg.connect(URL, autocommit=True)
+    motor = create_engine(URL.replace("postgresql://", "postgresql+psycopg://", 1))
+    fabrica = sessionmaker(bind=motor)
+    fin = datetime.now(UTC)
+    fid = cx.execute(
+        "insert into foto (alcance, inicio, fin, estado) values "
+        "('nasdaq', %s, %s, 'completa') returning id", (fin, fin)).fetchone()[0]
+    cx.execute(
+        "insert into fundamentals_snapshot (ticker, captured_at, sector, industry, name, "
+        "price, foto_id) values ('TSMX', %s, 'Technology', 'Semiconductors', "
+        "'Taiwan Semiconductor Manufactur', 100, %s)", (fin, fid))
+    cx.execute(
+        "insert into universe_ticker (synced_at, source, ticker, name) values "
+        "(%s, 'prueba-nombres', 'TSMX', 'Taiwan Semiconductor Manufacturing')", (fin,))
+    try:
+        with fabrica() as db:
+            assert p._cargar_fundamentales(db, fid)["TSMX"]["nombre"] == (
+                "Taiwan Semiconductor Manufacturing")
+        monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+        assert estrategias.nombres_de_la_foto(["TSMX"]) == {
+            "TSMX": "Taiwan Semiconductor Manufacturing"}
+    finally:
+        cx.execute("delete from universe_ticker where source = 'prueba-nombres'")
+        cx.execute("delete from fundamentals_snapshot where foto_id = %s", (fid,))
+        cx.execute("delete from foto where id = %s", (fid,))
+        cx.close()
+        motor.dispose()

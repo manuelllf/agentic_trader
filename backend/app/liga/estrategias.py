@@ -53,7 +53,7 @@ from app.liga.motor.seleccion import (
 )
 from app.liga.motor.seleccion import Receta as RecetaMotor
 from app.liga.motor.seleccion import validar_receta as _validar_receta_motor
-from app.liga.nombres_empresas import corto
+from app.liga.nombres_empresas import corto, nombre_completo, nombres_referencia
 from app.liga.procesos import datos as procesos_datos
 from app.liga.procesos.comun import TZ_BOLSA, ErrorProceso, fabrica_sistema
 from app.liga.procesos.foto import (  # noqa: PLC2701 — reuso deliberado (plan §7)
@@ -644,8 +644,10 @@ def buscar_universo(q: str, limite: int = 20) -> list[dict]:
             limit :lim
         """), {"f": foto.id, "q": f"%{termino}%", "t": termino, "p": f"{termino}%",
                "lim": limite}).all()
-        return [{"ticker": f.ticker, "nombre": f.name, "sector": f.sector,
-                 "corto": corto(f.ticker, f.name)} for f in filas]
+        refs = nombres_referencia(db, [f.ticker for f in filas])
+        return [{"ticker": f.ticker,
+                 "nombre": (nombre := nombre_completo(f.ticker, f.name, refs)),
+                 "sector": f.sector, "corto": corto(f.ticker, nombre)} for f in filas]
     finally:
         db.close()
 
@@ -657,11 +659,14 @@ def nombres_de_la_foto(tickers: list[str] | None = None) -> dict[str, str]:
     db = fabrica_sistema()
     try:
         foto = _foto(db, None)
-        return {f.ticker: f.name or f.ticker for f in db.execute(text("""
+        filas = db.execute(text("""
             select distinct on (ticker) ticker, name from fundamentals_snapshot
             where foto_id = :f and (cast(:t as text[]) is null or ticker = any(:t))
             order by ticker, id desc
-        """), {"f": foto.id, "t": tickers})}
+        """), {"f": foto.id, "t": tickers}).all()
+        refs = nombres_referencia(db, [f.ticker for f in filas])
+        return {f.ticker: nombre_completo(f.ticker, f.name, refs) or f.ticker
+                for f in filas}
     except ErrorProceso:
         return {}
     finally:

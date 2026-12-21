@@ -6,6 +6,9 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from sqlalchemy import bindparam, text
+from sqlalchemy.orm import Session
+
 CORTOS: dict[str, str] = {
     "AAL": "American Airlines", "AAPL": "Apple", "ABBV": "AbbVie", "ABNB": "Airbnb",
     "ABT": "Abbott", "ACN": "Accenture", "ADBE": "Adobe", "AEM": "Agnico Eagle", "AGX": "Argan",
@@ -75,6 +78,35 @@ def corto(ticker: str, nombre: str | None) -> str:
         return ticker
     recortado = _COLAS.sub("", re.sub(r"^the\s+", "", limpio, flags=re.I)).strip(" ,&")
     return recortado if len(recortado) > 1 else limpio
+
+
+def nombre_completo(ticker: str, nombre: str | None,
+                    referencias: dict[str, list[str]]) -> str | None:
+    """El nombre guardado, completo si Yahoo lo cortó a mitad de palabra («…Manufactur»+«i»)
+    y una referencia del mismo ticker empieza por él y sigue la misma palabra."""
+    if not nombre:
+        return nombre
+    candidatas = [r for r in referencias.get(ticker, [])
+                  if len(r) > len(nombre) and r.startswith(nombre)
+                  and nombre[-1].isalnum() and r[len(nombre)].isalnum()]
+    return min(candidatas, key=len) if candidatas else nombre
+
+
+def nombres_referencia(db: Session, tickers) -> dict[str, list[str]]:  # noqa: ANN001
+    """Nombres constatados por ticker en la última tanda de cada universo de referencia."""
+    lista = sorted({t for t in tickers if t})
+    if not lista:
+        return {}
+    salida: dict[str, list[str]] = {}
+    for tabla, fecha in (("universe_ticker", "synced_at"),
+                         ("nasdaq_snapshot_ticker", "snapshot_at")):
+        consulta = text(
+            f"select ticker, name from {tabla} where name is not null and name <> '' "
+            f"and ticker in :t and {fecha} = (select max({fecha}) from {tabla})"
+        ).bindparams(bindparam("t", expanding=True))
+        for ticker, nombre in db.execute(consulta, {"t": lista}).all():
+            salida.setdefault(ticker, []).append(nombre)
+    return salida
 
 
 def plano(texto: str) -> str:

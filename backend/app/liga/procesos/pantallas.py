@@ -20,6 +20,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.liga.nombres_empresas import nombre_completo, nombres_referencia
 from app.liga.procesos import datos as procesos_datos
 from app.liga.procesos.componentes import tickers_componentes_sp500
 from app.liga.procesos.comun import TZ_BOLSA, ErrorProceso
@@ -836,9 +837,11 @@ def _cargar_fundamentales(db: Session, foto_id: int) -> dict[str, dict[str, Any]
         where foto_id = :f
         order by ticker, id desc
     """), {"f": foto_id}).mappings().all()
+    refs = nombres_referencia(db, [f["ticker"] for f in filas])
     return {
         f["ticker"]: {
-            "nombre": f["name"], "sector": f["sector"], "industria": f["industry"],
+            "nombre": nombre_completo(f["ticker"], f["name"], refs),
+            "sector": f["sector"], "industria": f["industry"],
             "per": f["pe_trailing"], "price": f["price"],
             "capitalizacion_usd": f["market_cap_usd"], "metricas": f["metricas"],
         }

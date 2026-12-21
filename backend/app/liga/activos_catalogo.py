@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import precios
 from app.liga import gestion
-from app.liga.nombres_empresas import corto
+from app.liga.nombres_empresas import corto, nombre_completo, nombres_referencia
 from app.liga.procesos.comun import ErrorProceso
 from app.liga.procesos.foto import (
     _foto,  # noqa: PLC2701  (reuso deliberado: la misma «última foto»)
@@ -98,8 +98,10 @@ def empresas(db: Session, cuantas: int = N_EMPRESAS) -> list[Entrada]:
     except ErrorProceso:
         return []
     filas = db.execute(text(_EMPRESAS), {"f": foto.id, "n": cuantas + _MARGEN_CONSULTA}).all()
+    refs = nombres_referencia(db, [f.ticker for f in filas])
     salida = [
-        Entrada(f.ticker, corto(f.ticker, f.name), "empresa", float(f.market_cap_usd))
+        Entrada(f.ticker, corto(f.ticker, nombre_completo(f.ticker, f.name, refs)),
+                "empresa", float(f.market_cap_usd))
         for f in filas
         if _cap_coherente(float(f.market_cap_usd), f.price, f.metricas)
     ]

@@ -16,6 +16,7 @@ from app import precios
 from app.liga import comparativa
 from app.liga.motor.calendario import DESDE, dias_de_bolsa
 from app.liga.motor.rentabilidad import _curvas, rentabilidad_sp
+from app.liga.nombres_empresas import nombre_completo, nombres_referencia
 from app.liga.procesos.diario import SPY
 
 _NY = ZoneInfo("America/New_York")
@@ -116,6 +117,8 @@ def _movidas(db: Session, jornada) -> list[MovidaOut]:
         select distinct on (ticker) ticker, name from fundamentals_snapshot
         where foto_id = :f order by ticker, id desc
     """), {"f": jornada.foto_id}).all())
+    refs = nombres_referencia(db, list(aportaciones))
+    nombres = {t: nombre_completo(t, n, refs) for t, n in nombres.items()}
     return [MovidaOut(ticker=t, nombre=nombres.get(t), aportacion=aportaciones[t])
             for t in sorted(aportaciones, key=lambda t: (-abs(aportaciones[t]), t))[:5]]
 

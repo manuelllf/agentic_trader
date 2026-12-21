@@ -111,12 +111,16 @@ def test_consentir_y_crumb_sin_muro_y_crumb_invalido_lanza_runtimeerror(monkeypa
 # ---- gather_scraper() -------------------------------------------------------------
 
 
-def _qs_payload(*, sector="Technology", industry="Software", short_name="Acme Corp") -> dict:
+def _qs_payload(*, sector="Technology", industry="Software", short_name="Acme Corp",
+                long_name=None) -> dict:
+    precio = {"regularMarketPrice": {"raw": 123.45}, "shortName": short_name}
+    if long_name is not None:
+        precio["longName"] = long_name
     return {
         "quoteSummary": {
             "error": None,
             "result": [{
-                "price": {"regularMarketPrice": {"raw": 123.45}, "shortName": short_name},
+                "price": precio,
                 "quoteType": {},
                 "defaultKeyStatistics": {"forwardPE": {"raw": 15.2}},
                 "assetProfile": {"sector": sector, "industry": industry},
@@ -155,6 +159,20 @@ def test_gather_scraper_construye_namedata_con_exito(monkeypatch) -> None:
     assert "52w range $80.00-$150.00" in data.technical_text
     assert pedidas == [("ACME", "Acme Corp")]
     assert data.news == ["2026-11-20 Acme sube tras resultados - Reuters"]
+
+
+def test_gather_scraper_usa_el_longname_no_el_shortname_recortado(monkeypatch) -> None:
+    """`shortName` de Yahoo viene cortado a 31 caracteres («Taiwan Semiconductor
+    Manufactur»); el nombre guardado debe ser el completo (`longName`)."""
+    monkeypatch.setattr(yahoo_scraper.noticias, "titulares", lambda *a, **kw: [])
+    payload = _qs_payload(short_name="Taiwan Semiconductor Manufactur",
+                          long_name="Taiwan Semiconductor Manufacturing Company Ltd.")
+    fake = _FakeSession(gets=[_FakeResponse(status_code=200, json_data=payload)])
+
+    data, motivo = yahoo_scraper.gather_scraper(fake, "crumb123", "TSM")
+
+    assert motivo is None and data is not None
+    assert data.name == "Taiwan Semiconductor Manufacturing Company Ltd."
 
 
 def test_gather_scraper_sin_datos_no_lanza_y_no_reintenta(monkeypatch) -> None:
@@ -237,3 +255,26 @@ def test_gather_sin_sesion_de_scraper_no_lo_invoca_y_usa_yfinance(monkeypatch) -
     assert motivo is None
     assert data is not None
     assert data.ticker == "ACME"
+
+
+def test_gather_yfinance_usa_el_longname_no_el_shortname_recortado(monkeypatch) -> None:
+    """El camino de reserva (yfinance) tenía el mismo corte: `name` salía de `shortName`."""
+    monkeypatch.setattr(fund_mod, "_scraper_session", lambda: None)
+
+    class _TickerLargo:
+        def __init__(self, ticker):
+            self.info = {"sector": "Technology", "marketCap": 5e9,
+                         "shortName": "Taiwan Semiconductor Manufactur",
+                         "longName": "Taiwan Semiconductor Manufacturing Company Ltd."}
+            self.news = []
+
+        def history(self, **kwargs):
+            import pandas as pd
+            return pd.DataFrame()
+
+    monkeypatch.setattr(fund_mod.yf, "Ticker", _TickerLargo)
+
+    data, motivo = fund_mod.gather("TSM")
+
+    assert motivo is None and data is not None
+    assert data.name == "Taiwan Semiconductor Manufacturing Company Ltd."

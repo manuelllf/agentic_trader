@@ -24,7 +24,7 @@ from app.liga import estrategias
 from app.liga.models import Jornada, Posicion, Receta
 from app.liga.motor.catalogo import RecetaNoValida, preparar, primer_fallo
 from app.liga.motor.mensajes import presentar
-from app.liga.nombres_empresas import corto
+from app.liga.nombres_empresas import corto, nombre_completo, nombres_referencia
 from app.liga.procesos import datos, formar
 from app.liga.procesos.comun import Fabrica, auditar, fabrica_sistema, sesion
 
@@ -278,6 +278,11 @@ def detalle(v: Ventana, fabrica: Fabrica = fabrica_sistema) -> dict:
             select distinct on (ticker) ticker, name from fundamentals_snapshot
             where foto_id = :f and ticker = any(:t) order by ticker, id desc
         """), {"f": foto_id, "t": quitadas}).all()) if quitadas else {}
+        refs = nombres_referencia(
+            db, [p["ticker"] for p in cartera] + list(nombres))
+        for p in cartera:
+            p["nombre"] = nombre_completo(p["ticker"], p["nombre"], refs)
+        nombres = {t: nombre_completo(t, n, refs) for t, n in nombres.items()}
         original = (receta_de_la_formacion(db, v) if v.fase == FASE_CAMBIOS
                     else v.receta_inscripcion)
         de_la_formacion = list(db.get(Receta, original).excluidas or []) if original else []
@@ -328,10 +333,13 @@ def _proxima(db: Session, v: Ventana,
         if entrada is None:
             return None, {}
         posiciones = entrada.posiciones
-    nombres = {f.ticker: (f.name, f.sector) for f in db.execute(text("""
+    filas_nombres = db.execute(text("""
         select distinct on (ticker) ticker, name, sector from fundamentals_snapshot
         where foto_id = :f and ticker = any(:t) order by ticker, id desc
-    """), {"f": j.foto_id, "t": [t for t, _ in posiciones]})}
+    """), {"f": j.foto_id, "t": [t for t, _ in posiciones]}).all()
+    refs = nombres_referencia(db, [f.ticker for f in filas_nombres])
+    nombres = {f.ticker: (nombre_completo(f.ticker, f.name, refs), f.sector)
+               for f in filas_nombres}
     salen = set(actuales) - {t for t, _ in posiciones}
     motivos = _por_que_salen(db.get(Receta, fila.receta_id), ctx, salen) if salen else {}
     return [{"ticker": t, "peso": p, "nombre": nombres.get(t, (None, None))[0],

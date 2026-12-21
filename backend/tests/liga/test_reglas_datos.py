@@ -16,7 +16,7 @@ from app.liga.motor.catalogo import EmpresaFoto, RecetaNoValida, fallo, preparar
 from app.liga.motor.mensajes import presentar
 from app.liga.motor.reglas_datos import FilaRegla, construir_todas
 from app.liga.motor.seleccion import NotasJev, Receta, seleccionar, validar_receta
-from app.liga.nombres_empresas import corto, es_la_misma
+from app.liga.nombres_empresas import corto, es_la_misma, nombre_completo
 from app.liga.preview_seleccion import conocidas
 from app.liga.rendimiento import _sin_las_que_sobran
 
@@ -249,6 +249,27 @@ def test_es_la_misma(dicho, ticker, vale):
     ("Deere & Company", "Deere"), ("", "ZZZ"), (None, "ZZZ")])
 def test_nombre_corto(nombre, sale):
     assert corto("ZZZ", nombre) == sale
+
+
+def test_nombre_completo_repara_el_corte_de_yahoo_con_la_referencia():
+    # `shortName` guardado cortado a 31 caracteres, acabado a mitad de palabra.
+    refs = {"TSMX": ["Taiwan Semiconductor Manufacturing Company Ltd.",
+                     "Taiwan Semiconductor Manufacturing"]}
+    assert nombre_completo("TSMX", "Taiwan Semiconductor Manufactur", refs) == (
+        "Taiwan Semiconductor Manufacturing")
+
+
+def test_nombre_completo_no_toca_un_nombre_legitimo_ni_otra_empresa():
+    # Completo aunque sea prefijo de la referencia: la referencia sigue con un espacio.
+    assert nombre_completo("GOOGL", "Alphabet Inc.",
+                           {"GOOGL": ["Alphabet Inc. Class A Common Stock"]}) == "Alphabet Inc."
+    # Misma sigla en otro mercado, otra empresa: no empieza por el nombre guardado.
+    assert nombre_completo("ABC", "Taiwan Semiconductor Manufactur",
+                           {"ABC": ["Otra Empresa Distinta SA"]}) == (
+        "Taiwan Semiconductor Manufactur")
+    assert nombre_completo("TSMX", "Taiwan Semiconductor Manufactur", {}) == (
+        "Taiwan Semiconductor Manufactur")
+    assert nombre_completo("TSMX", None, {"TSMX": ["Taiwan Semiconductor Manufacturing"]}) is None
 
 
 def test_la_ruta_usa_siempre_el_conversor_que_no_redacta(monkeypatch):

@@ -95,6 +95,15 @@ def test_foto_sin_metricas_ni_titulares_se_lee_vacia(db) -> None:
     assert got.fundamentales_crudos == {"marketCap": 5e9, "trailingPE": 22.5, "forwardPE": 19.1}
 
 
+def test_foto_guardar_recorta_el_nombre_al_ancho_de_la_columna(db) -> None:
+    """`longName` puede pasar de 128: la columna es `varchar(128)` y un INSERT con más
+    tumbaría la foto entera del ticker."""
+    datos = _sample()
+    datos.name = "E" * 140
+    fund_mod.foto_guardar(db, "AAA", datos)
+    assert db.query(FundamentalsSnapshot).one().name == "E" * 128
+
+
 def test_sin_foto_devuelve_none(db) -> None:
     assert fund_mod.foto_reciente(db, "ZZZ") is None
 

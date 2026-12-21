@@ -278,8 +278,9 @@ def foto_guardar(db, ticker: str, data: NameData, es_dataset: bool = False,  # n
         if clave not in _CLAVES_REPETIDAS_B6
         and not (isinstance(valor, float) and not math.isfinite(valor))}
     with _FOTO_LOCK:
+        # La columna es `varchar(128)`: un `longName` más largo no debe tumbar la foto.
         fila = FundamentalsSnapshot(
-            ticker=ticker, sector=data.sector, industry=data.industry, name=data.name,
+            ticker=ticker, sector=data.sector, industry=data.industry, name=data.name[:128],
             price=data.price, market_cap=data.market_cap,
             pe_trailing=data.pe_trailing, pe_forward=data.pe_forward,
             high_52w=data.high_52w, low_52w=data.low_52w,
@@ -638,8 +639,9 @@ def gather(ticker: str, db=None, yahoo_symbol: str | None = None,  # noqa: ANN00
     try:
         yt = yf.Ticker(yahoo_symbol or ticker)
         info = yt.info or {}
-        if not (info.get("sector") or info.get("marketCap") or info.get("shortName")):
-            motivo = "sin sector/marketCap/shortName en .info (vacío o deslistado)"
+        if not (info.get("sector") or info.get("marketCap") or info.get("longName")
+                or info.get("shortName")):
+            motivo = "sin sector/marketCap/nombre en .info (vacío o deslistado)"
             logger.debug("Gather sin datos para %s: %s", ticker, motivo)
             return None, motivo
         price = info.get("currentPrice") or info.get("regularMarketPrice")
@@ -654,7 +656,8 @@ def gather(ticker: str, db=None, yahoo_symbol: str | None = None,  # noqa: ANN00
             market_cap=numero_finito(mcap),
             news=noticias.titulares(ticker, info.get("longName") or info.get("shortName")),
             earnings_text=_earnings_text(info),
-            name=info.get("shortName", ""),
+            # `shortName` viene cortado a 31 caracteres («… Manufactur»); el completo es `longName`.
+            name=info.get("longName") or info.get("shortName", ""),
             fundamentales_crudos=_valores_crudos(info, db),
             **metricas(info),
         )
