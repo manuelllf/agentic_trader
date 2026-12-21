@@ -24,6 +24,7 @@ Después, invita a tus amigos: crea una liga privada y comparte el código. Ver�
 - **App nativa para iOS y Android.** Navegación nativa, widgets en pantalla de inicio y bloqueo, avisos push y el mismo catálogo y reglas que la web.
 - **Acertijo diario.** Un críptico de palabras cada mañana en la web, en español e inglés, sin cuenta y con boletín propio.
 - **Calculadoras gratuitas.** Interés compuesto, ahorro mensual, FIRE, comisiones de fondos, rentabilidad anualizada y comparador de activos frente al S&P 500, en español e inglés, con fórmulas visibles y tarjeta descargable en PNG.
+- **Screener de acciones.** Listas públicas por criterio (sector, PER, rentabilidad, caja o las mejores y peores del S&P 500) sobre la foto mensual del universo, sin cuenta.
 - **Guías y Boletín.** Guías cortas en Aprender sobre cómo funciona una empresa y cómo se construye una estrategia, y el Boletín (`/blog`) en español e inglés con suscripción opcional de doble confirmación.
 - **Avisos y resumen.** Notificaciones en el móvil cuando empieza la jornada y una hora antes de cerrar cambios, y un resumen por correo cada sábado, con baja en un clic.
 - **Tu asistente de IA, conectado por MCP.** Lee tus estrategias y resultados desde Claude, ChatGPT, Mistral Vibe o Perplexity, crea borradores solo si le das permiso y lo desconectas cuando quieras desde Cuenta, en la web y en la app.
@@ -36,7 +37,7 @@ Alpha, Omega y Lambda, las tres estrategias de referencia de Vennett, compiten c
 
 ## Por dentro
 
-Un motor de análisis puntúa unas **2.850 acciones cotizadas en EE. UU.** (ADRs incluidos) en cada escaneo mensual, con cuatro notas cerradas: fundamentales, valoración, riesgo de financiación y catalizador próximo. Un modelo de lenguaje pone esas notas. La selección posterior es aritmética y reproducible: orden, filtros, tope por sector y pesos son código sobre una foto mensual del universo, igual para todas las estrategias.
+Un motor de análisis puntúa miles de acciones cotizadas en EE. UU. (ADRs incluidos) en cada escaneo mensual, con cuatro notas cerradas: fundamentales, valoración, riesgo de financiación y catalizador próximo. Un modelo de lenguaje pone esas notas. La selección posterior es aritmética y reproducible: orden, filtros, tope por sector y pesos son código sobre una foto mensual del universo (5.692 empresas en la del 30 de noviembre de 2026), igual para todas las estrategias.
 
 Todo el dinero (tamaños, caja, rentabilidad) lo calcula el código con aritmética decimal exacta. El modelo nunca toca cifras de dinero.
 
@@ -47,6 +48,8 @@ Todo el dinero (tamaños, caja, rentabilidad) lo calcula el código con aritmét
 - Cada petición actúa como su usuario en Postgres: las políticas de seguridad a nivel de fila (RLS) se aplican por rol y están probadas con identidades reales.
 - Verificación antibots (Cloudflare Turnstile) en el alta, la recuperación y el boletín.
 - Los datos de cuentas y de la liga viven en una base de datos de la Unión Europea (Supabase, eu-west-1).
+- Al crear la cuenta guardamos su origen una sola vez (plataforma, idioma, primera página y, si vienen, referente y parámetros utm). En la web esa captura va en memoria, sin cookies, y si falta la cuenta entra igual.
+- La tabla completa de cookies y de almacenamiento del navegador está en `/legal/cookies`, en la web y en la app.
 
 ## Stack
 
