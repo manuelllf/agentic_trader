@@ -250,6 +250,32 @@ html[data-theme="dark"] .lg .mi .mi-halo {
   .lg .mi .mi-aviso, .lg .mi .mi-cursor { animation: none; }
 }
 
+/* Aviso de borrado con deshacer: mismo sitio que mi-aviso, con botón y barra de cuenta atrás. */
+.lg .mi .sg-deshacer {
+  position: fixed; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 41;
+  width: max-content; max-width: calc(100% - 48px); margin-inline: auto; overflow: hidden;
+  display: flex; align-items: center; gap: 16px; padding: 12px 18px; border-radius: 16px;
+  background: var(--raised); color: var(--ink); font-size: 15px; line-height: 20px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); animation: mi-aviso 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.lg .mi .sg-deshacer button {
+  flex: none; padding: 0; border: 0; background: none; font: inherit; font-weight: 700;
+  color: var(--accent); cursor: pointer;
+}
+.lg .mi .sg-deshacer-bar {
+  position: absolute; left: 0; bottom: 0; height: 3px; width: 100%;
+  background: var(--accent); transform-origin: left; animation: sg-deshacer-barra 5s linear forwards;
+}
+@keyframes sg-deshacer-barra { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.lg .mi .sg-fila-colapsando { overflow: hidden; }
+@media (min-width: 1024px) {
+  .lg .mi .sg-deshacer { left: var(--rail-ancho); bottom: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg .mi .sg-deshacer { animation: none; }
+  .lg .mi .sg-deshacer-bar { animation: none; opacity: .35; }
+}
+
 /* Escritorio (>= 1024 px): maestro a la izquierda y detalle con la marca a la derecha. */
 @media (min-width: 1024px) {
   .lg .mi .mi-halo { display: none; }

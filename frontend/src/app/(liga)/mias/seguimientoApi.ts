@@ -129,6 +129,32 @@ export function quitarItem(listaId: string, ticker: string): Promise<OkOut | str
   });
 }
 
+/** Sobrevive al cierre de la pestaña: keepalive con la sesión ya conocida. */
+function opcionesKeepalive(token: string | null): RequestInit {
+  return {
+    keepalive: true, cache: "no-store",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      "Accept-Language": browserLocale(),
+    },
+  };
+}
+
+// Cada ruta va escrita entera: la prueba de contrato comprueba que el backend la sirve.
+export async function borrarCompraKeepalive(
+  carteraId: string, compraId: string, token: string | null,
+): Promise<Response> {
+  return fetch(`${API_URL}/liga/yo/seguimiento/carteras/${carteraId}/compras/${compraId}`,
+    { method: "DELETE", ...opcionesKeepalive(token) });
+}
+
+export async function quitarItemKeepalive(
+  listaId: string, ticker: string, token: string | null,
+): Promise<Response> {
+  return fetch(`${API_URL}/liga/yo/seguimiento/listas/${listaId}/items/${encodeURIComponent(ticker)}`,
+    { method: "DELETE", ...opcionesKeepalive(token) });
+}
+
 /** Sube el CSV o Excel como multipart; devuelve la vista previa o el mensaje de error. */
 export async function previsualizarImportacion(
   fichero: File,

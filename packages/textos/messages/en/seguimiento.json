@@ -107,6 +107,8 @@
   "seguimiento_compra_eliminada": "Purchase deleted: the average price has been recalculated",
   "seguimiento_empresa_anadida": "Company added",
   "seguimiento_empresa_quitada": "Company removed",
+  "seguimiento_deshacer": "Undo",
+  "seguimiento_compra_quitada": "Purchase removed",
   "seguimiento_cartera_eliminada": "Portfolio deleted",
   "seguimiento_lista_eliminada": "List deleted",
   "seguimiento_nombre_cambiado": "Name changed",

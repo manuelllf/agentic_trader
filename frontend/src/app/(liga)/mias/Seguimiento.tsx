@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useConfirmar } from "@/components/Confirmar";
 import { normalizeLocale } from "@/i18n/locale";
 import { porcentaje, signo } from "@vennett/liga-dominio";
 import type { Estrategia } from "@/lib/liga/api";
-import { useCache } from "@/lib/liga/cache";
+import { invalidar, useCache } from "@/lib/liga/cache";
 import { CurvaSeguimiento } from "./CurvaMias";
 import {
   HojaAddPosicion,
@@ -22,14 +22,17 @@ import {
 import { IconoMas, IconoSeguimiento, TileSeguimiento } from "./IconosSeguimiento";
 import { useNombresEmpresas } from "./nombres";
 import { SegmentoLiga } from "../liga/SegmentoLiga";
+import { tokenSesion } from "@/lib/liga/supabase";
 import {
   borrarCartera,
   borrarCompra,
+  borrarCompraKeepalive,
   borrarLista,
   getDetalleCartera,
   getResumenSeguimiento,
   getSerieCartera,
   quitarItem,
+  quitarItemKeepalive,
   type CarteraDetalle,
   type CarteraResumen,
   type Compra,
@@ -55,6 +58,62 @@ import "../ficha/[id]/ficha.css";
 
 type Seleccion = { tipo: "cartera" | "lista"; id: string };
 type PrecioLista = { precio: number | null; hoy: number | null };
+
+/** Borrado aplazado: la fila ya colapsó en pantalla pero el DELETE aún no ha salido. */
+type BorradoPendiente =
+  | { vez: number; tipo: "empresa"; listaId: string; ticker: string; nombre: string; fase: "colapsando" | "oculto" | "enviando" }
+  | { vez: number; tipo: "compra"; carteraId: string; compraId: string; fase: "colapsando" | "oculto" | "enviando" };
+
+const DURACION_COLAPSO = 280;
+const PLAZO_DESHACER = 5000;
+
+function movimientoReducido(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Fila que se colapsa midiendo su altura: sin ese número inicial no hay transición que ver. */
+function FilaColapsable({ colapsa, className, children }: {
+  colapsa: boolean; className?: string; children: ReactNode;
+}) {
+  const ref = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !colapsa || movimientoReducido()) return;
+    const alto = el.offsetHeight;
+    if (!alto) return;
+    el.style.height = `${alto}px`;
+    const raf = requestAnimationFrame(() => {
+      el.style.transition = "height .28s cubic-bezier(.32,.72,0,1), opacity .28s ease, padding .28s ease, margin .28s ease";
+      el.style.height = "0px";
+      el.style.opacity = "0";
+      el.style.paddingTop = "0px";
+      el.style.paddingBottom = "0px";
+      el.style.marginTop = "0px";
+      el.style.marginBottom = "0px";
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [colapsa]);
+  return (
+    <li ref={ref} className={`${className ?? ""}${colapsa ? " sg-fila-colapsando" : ""}`}>
+      {children}
+    </li>
+  );
+}
+
+/** Aviso del borrado pendiente: se anuncia solo, el botón recibe el foco y dura el plazo. */
+function AvisoDeshacer({ texto, alDeshacer }: { texto: string; alDeshacer: () => void }) {
+  const t = useTranslations();
+  const ref = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => { ref.current?.focus(); }, []);
+  return (
+    <div className="sg-deshacer" role="status" aria-live="polite">
+      <span>{texto}</span>
+      <button type="button" ref={ref} onClick={alDeshacer}>{t("seguimiento_deshacer")}</button>
+      <span className="sg-deshacer-bar" aria-hidden="true" />
+    </div>
+  );
+}
 
 function esResumen(valor: unknown): valor is SeguimientoResumen {
   return typeof valor === "object" && valor !== null && "carteras" in valor && "listas" in valor;
@@ -408,11 +467,12 @@ function DetalleCartera({
 }
 
 function DetallePosicion({
-  cartera, posicion, nombre, onVolver, onEditarCompra, onAddCompra,
+  cartera, posicion, nombre, colapsandoCompraId, onVolver, onEditarCompra, onAddCompra,
 }: {
   cartera: CarteraResumen;
   posicion: Posicion;
   nombre: string;
+  colapsandoCompraId: string | null;
   onVolver: () => void;
   onEditarCompra: (compra: Compra) => void;
   onAddCompra: () => void;
@@ -497,15 +557,16 @@ function DetallePosicion({
       <p className="cu-cab">{t("seguimiento_compras")}</p>
       <ul className="cu-grupo">
         {posicion.compras.map((c) => (
-          <li key={c.id}>
-            <button type="button" className="cu-celda alta sg-compra" onClick={() => onEditarCompra(c)}>
+          <FilaColapsable key={c.id} colapsa={colapsandoCompraId === c.id}>
+            <button type="button" className="cu-celda alta sg-compra" data-repone={c.id}
+              disabled={colapsandoCompraId === c.id} onClick={() => onEditarCompra(c)}>
               <span className="t">
                 <b>{t("seguimiento_acciones", { acciones: accionesTexto(c.acciones, locale) })}</b>
                 <small>{fechaCorta(c.fecha, locale)}</small>
               </span>
               <span className="valor fuerte num">{dolares(Number(c.precio), locale)}</span>
             </button>
-          </li>
+          </FilaColapsable>
         ))}
       </ul>
       <button type="button" className="mi-boton-pri" onClick={onAddCompra}>
@@ -516,13 +577,14 @@ function DetallePosicion({
 }
 
 function DetalleLista({
-  lista, nombres, precios, movil, horaConsulta, onVolver, onAnadir, onQuitar, onOpciones,
+  lista, nombres, precios, movil, horaConsulta, colapsandoTicker, onVolver, onAnadir, onQuitar, onOpciones,
 }: {
   lista: ListaResumen;
   nombres: Record<string, string>;
   precios: Record<string, PrecioLista>;
   movil: boolean;
   horaConsulta: string;
+  colapsandoTicker: string | null;
   onVolver: () => void;
   onAnadir: () => void;
   onQuitar: (ticker: string) => void;
@@ -565,7 +627,7 @@ function DetalleLista({
             ? t("seguimiento_ticker_precio", { ticker, precio: dolares(precio, locale) })
             : ticker;
           return (
-            <li key={ticker}>
+            <FilaColapsable key={ticker} colapsa={colapsandoTicker === ticker}>
               <div className={`fi-emp-fila${i > 0 ? " sep" : ""}`}>
                 <span className="fi-emp-izq">
                   <b>{nombre}</b>
@@ -577,13 +639,15 @@ function DetalleLista({
                 <button
                   type="button"
                   className="sg-quita"
+                  data-repone={ticker}
+                  disabled={colapsandoTicker === ticker}
                   aria-label={t("seguimiento_quitar_empresa", { nombre })}
                   onClick={() => onQuitar(ticker)}
                 >
                   <IconoSeguimiento glifo="borrar" tamano={18} />
                 </button>
               </div>
-            </li>
+            </FilaColapsable>
           );
         })}
       </ul>
@@ -630,6 +694,16 @@ export function VistaSeguimiento({
   const [hojaAddCompra, setHojaAddCompra] = useState(false);
   const [hojaAddEmpresa, setHojaAddEmpresa] = useState(false);
   const [hojaEditarCompra, setHojaEditarCompra] = useState<Compra | null>(null);
+  const [pendiente, setPendiente] = useState<BorradoPendiente | null>(null);
+  const [enCurso, setEnCurso] = useState<BorradoPendiente[]>([]);
+  const pendienteRef = useRef<BorradoPendiente | null>(null);
+  const enCursoRef = useRef<BorradoPendiente[]>([]);
+  const enviadosRef = useRef<Set<number>>(new Set());
+  const vivoRef = useRef(true);
+  const temporizadorRef = useRef<number | null>(null);
+  const temporizadorColapsoRef = useRef<number | null>(null);
+  const tokenRef = useRef<string | null>(null);
+  const vezRef = useRef(0);
 
   const seleccionValida: Seleccion | null = seleccion
     ? (seleccion.tipo === "cartera"
@@ -689,19 +763,6 @@ export function VistaSeguimiento({
     ? (detalle?.hora_consulta ?? resumen?.hora_consulta ?? "")
     : (resumen?.hora_consulta ?? "");
 
-  const seleccionar = (tipo: "cartera" | "lista", id: string) => {
-    setSeleccion({ tipo, id });
-    setPosicionTicker(null);
-    setPeriodo("total");
-    setModoPos("diario");
-  };
-
-  const volverLista = () => {
-    setSeleccion(null);
-    setPosicionTicker(null);
-    setPeriodo("total");
-  };
-
   const refrescarCartera = () => {
     detalleHook.refrescar();
     serieHook.refrescar();
@@ -710,6 +771,156 @@ export function VistaSeguimiento({
 
   const refrescarTodo = () => {
     resumenHook.refrescar();
+  };
+
+  // Borrados con deshacer: el DELETE sale a los 5 s, al empezar otro borrado, al salir de la
+  // vista o al cerrar u ocultar la pestaña. Deshacer no envía nada y la fila vuelve tal cual.
+  const fijarPendiente = (p: BorradoPendiente | null) => {
+    pendienteRef.current = p;
+    setPendiente(p);
+  };
+  const limpiarTemporizadores = () => {
+    if (temporizadorRef.current !== null) window.clearTimeout(temporizadorRef.current);
+    if (temporizadorColapsoRef.current !== null) window.clearTimeout(temporizadorColapsoRef.current);
+    temporizadorRef.current = null;
+    temporizadorColapsoRef.current = null;
+  };
+
+  // Lo enviado pasa a su propia lista hasta responder: la caché aún puede traer la fila vieja.
+  const fijarEnCurso = (siguiente: BorradoPendiente[]) => {
+    enCursoRef.current = siguiente;
+    setEnCurso(siguiente);
+  };
+  const marcarEnviando = (p: BorradoPendiente): boolean => {
+    if (enviadosRef.current.has(p.vez) || pendienteRef.current?.vez !== p.vez) return false;
+    enviadosRef.current.add(p.vez);
+    limpiarTemporizadores();
+    fijarPendiente(null);
+    fijarEnCurso([...enCursoRef.current, { ...p, fase: "enviando" }]);
+    return true;
+  };
+  const terminarEnvio = (p: BorradoPendiente, error: string | null) => {
+    enviadosRef.current.delete(p.vez);
+    fijarEnCurso(enCursoRef.current.filter((b) => b.vez !== p.vez));
+    if (error) {
+      if (vivoRef.current) avisar(error, true);
+      return;
+    }
+    // Se invalidan las claves del borrado, no las de la vista actual: pudo cambiar entretanto.
+    if (p.tipo === "empresa") {
+      invalidar("seguimiento:resumen");
+      if (vivoRef.current) avisar(t("seguimiento_empresa_quitada"));
+    } else {
+      invalidar(
+        `seguimiento:cartera:${p.carteraId}`,
+        `seguimiento:serie:${p.carteraId}:total`,
+        `seguimiento:serie:${p.carteraId}:semana`,
+        "seguimiento:resumen",
+      );
+      if (vivoRef.current) avisar(t("seguimiento_compra_eliminada"));
+    }
+  };
+
+  const enviarPendiente = async (p: BorradoPendiente) => {
+    if (!marcarEnviando(p)) return;
+    let error: string | null = null;
+    try {
+      const r = p.tipo === "empresa"
+        ? await quitarItem(p.listaId, p.ticker)
+        : await borrarCompra(p.carteraId, p.compraId);
+      if (typeof r === "string") error = r;
+      else if (!r.ok) error = t("seguimiento_error_generico");
+    } catch {
+      error = t("seguimiento_error_generico");
+    }
+    terminarEnvio(p, error);
+  };
+
+  const enviarPendienteKeepalive = (p: BorradoPendiente): Promise<void> => {
+    if (!marcarEnviando(p)) return Promise.resolve();
+    // Con la pestaña cerrándose no da tiempo a pedir la sesión: se usa la ya conocida.
+    const enviar = (token: string | null): Promise<Response> => (p.tipo === "empresa"
+      ? quitarItemKeepalive(p.listaId, p.ticker, token)
+      : borrarCompraKeepalive(p.carteraId, p.compraId, token));
+    const promesa = tokenRef.current
+      ? enviar(tokenRef.current)
+      : tokenSesion().then((s) => enviar(s?.token ?? null)).catch(() => enviar(null));
+    return promesa
+      .then((res) => terminarEnvio(p, res.ok ? null : t("seguimiento_error_generico")))
+      .catch(() => terminarEnvio(p, t("seguimiento_error_generico")));
+  };
+  const enviarKeepaliveRef = useRef(enviarPendienteKeepalive);
+  useEffect(() => { enviarKeepaliveRef.current = enviarPendienteKeepalive; });
+
+  useEffect(() => {
+    vivoRef.current = true;
+    return () => { vivoRef.current = false; };
+  }, []);
+
+  useEffect(() => {
+    const alSalir = () => {
+      const p = pendienteRef.current;
+      if (p) void enviarKeepaliveRef.current(p);
+    };
+    const alCambiarVisibilidad = () => {
+      if (document.visibilityState === "hidden") alSalir();
+    };
+    window.addEventListener("pagehide", alSalir);
+    document.addEventListener("visibilitychange", alCambiarVisibilidad);
+    return () => {
+      alSalir();
+      vivoRef.current = false;
+      window.removeEventListener("pagehide", alSalir);
+      document.removeEventListener("visibilitychange", alCambiarVisibilidad);
+    };
+  }, []);
+
+  // El anterior sale sin esperar su respuesta: este colapsa ya y aquel sigue oculto en curso.
+  const empezarBorrado = (
+    datos: { tipo: "empresa"; listaId: string; ticker: string; nombre: string }
+    | { tipo: "compra"; carteraId: string; compraId: string },
+  ) => {
+    const anterior = pendienteRef.current;
+    if (anterior) void enviarPendiente(anterior);
+    vezRef.current += 1;
+    const nuevo: BorradoPendiente = { ...datos, vez: vezRef.current, fase: "colapsando" };
+    limpiarTemporizadores();
+    fijarPendiente(nuevo);
+    void tokenSesion().then((s) => { if (s) tokenRef.current = s.token; }).catch(() => {});
+    temporizadorColapsoRef.current = window.setTimeout(() => {
+      if (pendienteRef.current?.vez === nuevo.vez) fijarPendiente({ ...nuevo, fase: "oculto" });
+    }, movimientoReducido() ? 0 : DURACION_COLAPSO);
+    temporizadorRef.current = window.setTimeout(() => { void enviarPendiente(nuevo); }, PLAZO_DESHACER);
+  };
+
+  const deshacerBorrado = () => {
+    const p = pendienteRef.current;
+    if (!p || p.fase === "enviando") return;
+    limpiarTemporizadores();
+    fijarPendiente(null);
+    const clave = p.tipo === "empresa" ? p.ticker : p.compraId;
+    requestAnimationFrame(() => {
+      const boton = [...document.querySelectorAll<HTMLButtonElement>("button[data-repone]")]
+        .find((b) => b.dataset.repone === clave);
+      boton?.focus();
+    });
+  };
+
+  const seleccionar = (tipo: "cartera" | "lista", id: string) => {
+    const p = pendienteRef.current;
+    if (p) void enviarPendienteKeepalive(p);
+    setSeleccion({ tipo, id });
+    setPosicionTicker(null);
+    setPeriodo("total");
+    setModoPos("diario");
+  };
+
+  const volverLista = () => {
+    const p = pendienteRef.current;
+    if (p) void enviarPendienteKeepalive(p);
+    setSeleccion(null);
+    setPosicionTicker(null);
+    setPeriodo("total");
   };
 
   const alCerrarHojaYRefrescar = () => {
@@ -766,42 +977,17 @@ export function VistaSeguimiento({
     refrescarTodo();
   };
 
-  const eliminarCompra = async (compra: Compra) => {
+  const eliminarCompra = (compra: Compra) => {
     if (!carteraId) return;
-    const ok = await confirmar({
-      titulo: t("seguimiento_eliminar_compra_t"),
-      texto: t("seguimiento_eliminar_compra_d"),
-      aceptar: t("seguimiento_eliminar_compra"),
-      peligro: true,
-    });
-    if (!ok) return;
-    const r = await borrarCompra(carteraId, compra.id);
-    if (typeof r === "string") {
-      avisar(r, true);
-      return;
-    }
-    avisar(t("seguimiento_compra_eliminada"));
     setHojaEditarCompra(null);
-    refrescarCartera();
+    void empezarBorrado({ tipo: "compra", carteraId, compraId: compra.id });
   };
 
-  const quitarEmpresa = async (ticker: string) => {
+  const quitarEmpresa = (ticker: string) => {
     if (!listaActiva) return;
-    const nombre = nombres[ticker] ?? ticker;
-    const ok = await confirmar({
-      titulo: t("seguimiento_quitar_empresa_t", { nombre }),
-      texto: t("seguimiento_quitar_empresa_d"),
-      aceptar: t("seguimiento_quitar"),
-      peligro: true,
+    void empezarBorrado({
+      tipo: "empresa", listaId: listaActiva.id, ticker, nombre: nombres[ticker] ?? ticker,
     });
-    if (!ok) return;
-    const r = await quitarItem(listaActiva.id, ticker);
-    if (typeof r === "string") {
-      avisar(r, true);
-      return;
-    }
-    avisar(t("seguimiento_empresa_quitada"));
-    refrescarTodo();
   };
 
   const importada = (nuevoId: string) => {
@@ -812,6 +998,40 @@ export function VistaSeguimiento({
   const posicionSel = posicionTicker && detalle
     ? detalle.posiciones.find((p) => p.ticker === posicionTicker) ?? null
     : null;
+  // Ocultan a la vez lo deshacible ya colapsado y lo enviado aún sin respuesta, cada uno en
+  // su lista o cartera: la caché vieja no repone ninguna fila mientras tanto.
+  const tickersOcultos = new Set<string>();
+  if (listaActiva) {
+    for (const b of enCurso) {
+      if (b.tipo === "empresa" && b.listaId === listaActiva.id) tickersOcultos.add(b.ticker);
+    }
+    if (pendiente?.tipo === "empresa" && pendiente.fase === "oculto"
+      && pendiente.listaId === listaActiva.id) tickersOcultos.add(pendiente.ticker);
+  }
+  const listaVisible = listaActiva && tickersOcultos.size > 0
+    ? {
+      ...listaActiva,
+      items: listaActiva.items.filter((ticker) => !tickersOcultos.has(ticker)),
+      empresas: Math.max(0, listaActiva.items.length
+        - listaActiva.items.filter((ticker) => tickersOcultos.has(ticker)).length),
+    }
+    : listaActiva;
+  const comprasOcultas = new Set<string>();
+  if (carteraActiva) {
+    for (const b of enCurso) {
+      if (b.tipo === "compra" && b.carteraId === carteraActiva.id) comprasOcultas.add(b.compraId);
+    }
+    if (pendiente?.tipo === "compra" && pendiente.fase === "oculto"
+      && pendiente.carteraId === carteraActiva.id) comprasOcultas.add(pendiente.compraId);
+  }
+  const posicionVisible = posicionSel && comprasOcultas.size > 0
+    ? { ...posicionSel, compras: posicionSel.compras.filter((c) => !comprasOcultas.has(c.id)) }
+    : posicionSel;
+  const avisoDeshacer = pendiente && pendiente.fase !== "enviando" ? (
+    <AvisoDeshacer
+      texto={pendiente.tipo === "empresa" ? t("seguimiento_empresa_quitada") : t("seguimiento_compra_quitada")}
+      alDeshacer={deshacerBorrado} />
+  ) : null;
   const nombrePosicionSel = posicionTicker
     ? (nombres[posicionTicker] ?? posicionTicker)
     : "";
@@ -940,8 +1160,9 @@ export function VistaSeguimiento({
       <div className="mi-desk">
         <div className="mi-desk-barra">{selectorVista}</div>
         {esqueleto}
+        {avisoDeshacer}
       </div>
-    ) : esqueleto;
+    ) : <>{esqueleto}{avisoDeshacer}</>;
   }
 
   if (!resumen) {
@@ -959,33 +1180,38 @@ export function VistaSeguimiento({
       <div className="mi-desk">
         <div className="mi-desk-barra">{selectorVista}</div>
         {error}
+        {avisoDeshacer}
       </div>
-    ) : error;
+    ) : <>{error}{avisoDeshacer}</>;
   }
 
   const detalleActivo = (() => {
-    if (activa?.tipo === "lista" && listaActiva) {
+    if (activa?.tipo === "lista" && listaVisible) {
       return (
         <DetalleLista
-          lista={listaActiva}
+          lista={listaVisible}
           nombres={nombres}
           precios={precios}
           movil={!escritorio}
           horaConsulta={horaConsulta}
+          colapsandoTicker={pendiente?.tipo === "empresa" && pendiente.fase === "colapsando"
+            && pendiente.listaId === listaVisible.id ? pendiente.ticker : null}
           onVolver={volverLista}
           onAnadir={() => setHojaAddEmpresa(true)}
-          onQuitar={(ticker) => void quitarEmpresa(ticker)}
+          onQuitar={quitarEmpresa}
           onOpciones={() => setHojaLista(true)}
         />
       );
     }
     if (carteraActiva) {
-      if (posicionTicker && posicionSel) {
+      if (posicionTicker && posicionVisible) {
         return (
           <DetallePosicion
             cartera={carteraActiva}
-            posicion={posicionSel}
+            posicion={posicionVisible}
             nombre={nombrePosicionSel}
+            colapsandoCompraId={pendiente?.tipo === "compra" && pendiente.fase === "colapsando"
+              && pendiente.carteraId === carteraActiva.id ? pendiente.compraId : null}
             onVolver={() => setPosicionTicker(null)}
             onEditarCompra={(compra) => setHojaEditarCompra(compra)}
             onAddCompra={() => setHojaAddCompra(true)}
@@ -1062,6 +1288,7 @@ export function VistaSeguimiento({
         )}
         {hojas}
         {dialogo}
+        {avisoDeshacer}
       </>
     );
   }
@@ -1087,6 +1314,7 @@ export function VistaSeguimiento({
       )}
       {hojas}
       {dialogo}
+      {avisoDeshacer}
     </>
   );
 }

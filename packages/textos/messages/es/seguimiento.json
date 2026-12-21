@@ -107,6 +107,8 @@
   "seguimiento_compra_eliminada": "Compra eliminada: el precio medio se ha recalculado",
   "seguimiento_empresa_anadida": "Empresa añadida",
   "seguimiento_empresa_quitada": "Empresa quitada",
+  "seguimiento_deshacer": "Deshacer",
+  "seguimiento_compra_quitada": "Compra quitada",
   "seguimiento_cartera_eliminada": "Cartera eliminada",
   "seguimiento_lista_eliminada": "Lista eliminada",
   "seguimiento_nombre_cambiado": "Nombre cambiado",

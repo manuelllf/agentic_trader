@@ -347,6 +347,269 @@ describe("VistaSeguimiento", () => {
     expect(caja.querySelector(".mi-boton-pri")?.textContent).toContain("Añadir posición");
   });
 
+  // A partir de aquí: borrados con deshacer (sin confirmación, envío a los 5 s).
+  async function abrirLista() {
+    const props = montarVista();
+    await esperar();
+    const botonLista = [...caja.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("Para vigilar")) as HTMLButtonElement;
+    act(() => botonLista.click());
+    await esperar();
+    return props;
+  }
+  const botonesQuitar = () => [...caja.querySelectorAll<HTMLButtonElement>("button.sg-quita")];
+  const botonDeshacer = () => [...caja.querySelectorAll("button")]
+    .find((b) => b.textContent?.trim() === "Deshacer") as HTMLButtonElement | undefined;
+  const llamadasBorrado = () => estado.llamar.mock.calls.filter(([ruta, opciones]) =>
+    String(ruta).includes("/items/") && (opciones as RequestInit | undefined)?.method === "DELETE");
+  async function microtareas() {
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  }
+  async function avanzar(ms: number) {
+    await act(async () => { vi.advanceTimersByTime(ms); await Promise.resolve(); await Promise.resolve(); });
+  }
+
+  it("quitar una empresa colapsa la fila sin enviar nada y Deshacer la repone sin enviar nada", async () => {
+    await abrirLista();
+    expect(botonesQuitar()).toHaveLength(2);
+    vi.useFakeTimers();
+    try {
+      act(() => botonesQuitar()[0].click());
+      await microtareas();
+      // Sin confirmar y sin DELETE: solo el aviso con Deshacer, anunciado y enfocable.
+      expect(llamadasBorrado()).toHaveLength(0);
+      const aviso = botonDeshacer();
+      expect(aviso).toBeTruthy();
+      expect(aviso!.closest("[role='status']")).toBeTruthy();
+      await avanzar(400);
+      expect(botonesQuitar()).toHaveLength(1);
+      expect(caja.textContent).not.toContain("Nvidia");
+      act(() => aviso!.click());
+      await microtareas();
+      expect(botonesQuitar()).toHaveLength(2);
+      expect(caja.textContent).toContain("Nvidia");
+      await avanzar(6000);
+      expect(llamadasBorrado()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("si no se deshace, el DELETE se envía a los 5 s y empezar otro borrado envía el anterior", async () => {
+    await abrirLista();
+    vi.useFakeTimers();
+    try {
+      act(() => botonesQuitar()[0].click());
+      await microtareas();
+      await avanzar(400);
+      // Empieza otro borrado: el primero debe salir ya, sin esperar sus 5 s.
+      act(() => botonesQuitar()[0].click());
+      await microtareas();
+      expect(llamadasBorrado()).toHaveLength(1);
+      expect(String(llamadasBorrado()[0][0])).toContain("NVDA");
+      await avanzar(400);
+      await avanzar(5200);
+      expect(llamadasBorrado()).toHaveLength(2);
+      expect(String(llamadasBorrado()[1][0])).toContain("MSFT");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("al ocultar la pestaña, el borrado pendiente sale con keepalive aunque no haya pasado el plazo", async () => {
+    const fetchEspia = vi.fn(async (url: unknown, init?: RequestInit) => {
+      void url; void init;
+      return { ok: true, status: 200, json: async () => ({}) } as Response;
+    });
+    vi.stubGlobal("fetch", fetchEspia);
+    try {
+      await abrirLista();
+      act(() => botonesQuitar()[0].click());
+      await microtareas();
+      expect(fetchEspia).not.toHaveBeenCalled();
+      act(() => { window.dispatchEvent(new Event("pagehide")); });
+      await microtareas();
+      const llamada = fetchEspia.mock.calls.find(([url]) => String(url).includes("/items/NVDA"));
+      expect(llamada).toBeTruthy();
+      expect(llamada![1]?.keepalive).toBe(true);
+      expect(llamada![1]?.method).toBe("DELETE");
+      expect(llamadasBorrado()).toHaveLength(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("eliminar una compra desde su hoja la colapsa sin confirmar y Deshacer la repone; al vencer sí se envía", async () => {
+    montarVista();
+    await esperar();
+    const filaPosicion = [...caja.querySelectorAll("button.fi-emp-fila")]
+      .find((b) => b.textContent?.includes("Nvidia")) as HTMLButtonElement;
+    act(() => filaPosicion.click());
+    await esperar();
+    act(() => (caja.querySelector("button.sg-compra") as HTMLButtonElement).click());
+    await esperar();
+    const dialogo = [...document.querySelectorAll("dialog.hoja-liga")]
+      .find((d) => d.hasAttribute("open")) as HTMLDialogElement;
+    const botonEliminar = [...dialogo.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("Eliminar compra")) as HTMLButtonElement;
+    const borradosCompra = () => estado.llamar.mock.calls.filter(([ruta, opciones]) =>
+      String(ruta).includes("/compras/co1") && (opciones as RequestInit | undefined)?.method === "DELETE");
+    vi.useFakeTimers();
+    try {
+      act(() => botonEliminar.click());
+      await microtareas();
+      // La hoja se cierra, la fila colapsa y no se envía nada todavía.
+      expect([...document.querySelectorAll("dialog.hoja-liga")].every((d) => !d.hasAttribute("open"))).toBe(true);
+      expect(borradosCompra()).toHaveLength(0);
+      expect(botonDeshacer()).toBeTruthy();
+      await avanzar(400);
+      expect(caja.querySelector("button.sg-compra")).toBeNull();
+      act(() => botonDeshacer()!.click());
+      await microtareas();
+      expect(caja.querySelector("button.sg-compra")).toBeTruthy();
+      await avanzar(6000);
+      expect(borradosCompra()).toHaveLength(0);
+      // Segunda vez sin deshacer: a los 5 s sale el DELETE.
+      act(() => (caja.querySelector("button.sg-compra") as HTMLButtonElement).click());
+      await microtareas();
+      const dialogo2 = [...document.querySelectorAll("dialog.hoja-liga")]
+        .find((d) => d.hasAttribute("open")) as HTMLDialogElement;
+      const botonEliminar2 = [...dialogo2.querySelectorAll("button")]
+        .find((b) => b.textContent?.includes("Eliminar compra")) as HTMLButtonElement;
+      act(() => botonEliminar2.click());
+      await microtareas();
+      await avanzar(5200);
+      expect(borradosCompra()).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keepalive al cambiar de lista mantiene la fila oculta hasta responder y luego refresca el resumen", async () => {
+    let resolverFetch!: (v: Response) => void;
+    const fetchEspia = vi.fn((url: unknown, init?: RequestInit) => {
+      void init;
+      if (String(url).includes("/items/NVDA")) {
+        return new Promise<Response>((r) => { resolverFetch = r; });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({}) } as Response);
+    });
+    vi.stubGlobal("fetch", fetchEspia);
+    try {
+      const props = await abrirLista();
+      const botonVista = (texto: string) => [...caja.querySelectorAll("button")]
+        .find((b) => b.textContent?.includes(texto)) as HTMLButtonElement;
+      act(() => botonesQuitar()[0].click());
+      await microtareas();
+      await new Promise((r) => setTimeout(r, 350));
+      await microtareas();
+      expect(botonesQuitar()).toHaveLength(1);
+      const lecturasAntes = estado.llamar.mock.calls
+        .filter(([ruta]) => ruta === "/liga/yo/seguimiento").length;
+      act(() => botonVista("Mi criterio").click());
+      await microtareas();
+      await microtareas();
+      expect(fetchEspia.mock.calls.some(([url]) => String(url).includes("/items/NVDA"))).toBe(true);
+      act(() => botonVista("Para vigilar").click());
+      await esperar();
+      // La respuesta aun no ha llegado: la fila no debe reaparecer desde la caché vieja.
+      expect(botonesQuitar()).toHaveLength(1);
+      expect(caja.textContent).not.toContain("Nvidia");
+      estado.resumen = {
+        carteras: [CARTERA],
+        listas: [{ ...LISTA, items: ["MSFT"], empresas: 1 }],
+        hora_consulta: "10:30",
+      };
+      await act(async () => {
+        resolverFetch({ ok: true, status: 200, json: async () => ({}) } as Response);
+        await Promise.resolve();
+      });
+      await esperar();
+      const lecturasDespues = estado.llamar.mock.calls
+        .filter(([ruta]) => ruta === "/liga/yo/seguimiento").length;
+      expect(lecturasDespues).toBeGreaterThan(lecturasAntes);
+      expect(botonesQuitar()).toHaveLength(1);
+      expect(caja.textContent).not.toContain("Nvidia");
+      expect(props.avisar).toHaveBeenCalledWith("Empresa quitada");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keepalive que falla mantiene la fila oculta hasta responder y al fallar la repone con error", async () => {
+    let resolverFetch!: (v: Response) => void;
+    const fetchEspia = vi.fn(() => new Promise<Response>((r) => { resolverFetch = r; }));
+    vi.stubGlobal("fetch", fetchEspia);
+    try {
+      const props = await abrirLista();
+      act(() => botonesQuitar()[0].click());
+      await microtareas();
+      await new Promise((r) => setTimeout(r, 350));
+      await microtareas();
+      expect(botonesQuitar()).toHaveLength(1);
+      act(() => { window.dispatchEvent(new Event("pagehide")); });
+      await microtareas();
+      await microtareas();
+      expect(fetchEspia).toHaveBeenCalled();
+      expect(botonesQuitar()).toHaveLength(1);
+      expect(props.avisar).not.toHaveBeenCalled();
+      await act(async () => {
+        resolverFetch({ ok: false, status: 500, json: async () => ({ detail: "fallo" }) } as Response);
+        await Promise.resolve();
+      });
+      await esperar();
+      expect(botonesQuitar()).toHaveLength(2);
+      expect(caja.textContent).toContain("Nvidia");
+      expect(props.avisar).toHaveBeenCalledWith("No se pudo guardar. Inténtalo de nuevo.", true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("el segundo borrado colapsa ya aunque el DELETE del primero vaya lento y no lo repone", async () => {
+    await abrirLista();
+    let resolverNvda!: (v: { ok: boolean }) => void;
+    const promesaNvda = new Promise<{ ok: boolean }>((r) => { resolverNvda = r; });
+    const original = estado.llamar.getMockImplementation()!;
+    estado.llamar.mockImplementation((ruta: string, opciones?: RequestInit) => {
+      const metodo = (opciones?.method ?? "GET").toUpperCase();
+      if (metodo === "DELETE" && String(ruta).includes("/items/NVDA")) return promesaNvda;
+      if (metodo === "DELETE" && String(ruta).includes("/items/MSFT")) return Promise.resolve({ ok: true });
+      return (original as (r: string, o?: RequestInit) => Promise<unknown>)(ruta, opciones);
+    });
+    vi.useFakeTimers();
+    try {
+      act(() => botonesQuitar()[0].click());
+      await microtareas();
+      await avanzar(400);
+      expect(botonesQuitar()).toHaveLength(1);
+      act(() => botonesQuitar()[0].click());
+      await microtareas();
+      // Sin esperar al DELETE lento de NVDA, MSFT ya esta colapsando.
+      expect(caja.querySelector(".sg-fila-colapsando")).toBeTruthy();
+      expect(caja.textContent).not.toContain("Nvidia");
+      await avanzar(400);
+      expect(botonesQuitar()).toHaveLength(0);
+      expect(caja.textContent).not.toContain("Nvidia");
+      estado.resumen = {
+        carteras: [CARTERA],
+        listas: [{ ...LISTA, items: ["MSFT"], empresas: 1 }],
+        hora_consulta: "10:30",
+      };
+      await avanzar(0);
+      await act(async () => { resolverNvda({ ok: true }); await Promise.resolve(); });
+      await avanzar(0);
+      // NVDA salio bien: no reaparece y su fin no cancela el plazo de MSFT.
+      expect(caja.textContent).not.toContain("Nvidia");
+      expect(botonesQuitar()).toHaveLength(0);
+      await avanzar(5200);
+      expect(llamadasBorrado()).toHaveLength(2);
+      expect(String(llamadasBorrado()[1][0])).toContain("MSFT");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("al cambiar a semana pide la serie semanal", async () => {
     montarVista();
     await esperar();
