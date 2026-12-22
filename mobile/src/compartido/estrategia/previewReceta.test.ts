@@ -1,5 +1,7 @@
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { clavePreviewReceta, cuerpoPreviewReceta } from "./previewReceta";
+import type { ClienteLiga } from "@/compartido/api/Api";
+import { clavePreviewReceta, cuerpoPreviewReceta, peticionPreviewReceta } from "./previewReceta";
 
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 
@@ -31,5 +33,35 @@ describe("clave de la previa de una receta", () => {
       usar_frescas: false,
       n_empresas: 10,
     });
+  });
+});
+
+describe("previa al marcharse de Mías", () => {
+  it("con dos suscriptores, al irse uno la petición sigue; al irse el otro se aborta", async () => {
+    const senales: AbortSignal[] = [];
+    const api = {
+      POST: vi.fn((_ruta: string, opciones: { signal: AbortSignal }) => new Promise((_resolve, reject) => {
+        senales.push(opciones.signal);
+        opciones.signal.addEventListener("abort", () => reject(new Error("abortada")), { once: true });
+      })),
+    } as unknown as ClienteLiga;
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const cuerpo = cuerpoPreviewReceta(receta({ minimo: 5 }));
+    const opciones = {
+      queryKey: clavePreviewReceta("e1", receta({ minimo: 5 })),
+      queryFn: peticionPreviewReceta(api, cuerpo),
+      staleTime: 5 * 60_000,
+    };
+    const uno = new QueryObserver(cliente, opciones);
+    const dos = new QueryObserver(cliente, opciones);
+    const salirUno = uno.subscribe(() => {});
+    const salirDos = dos.subscribe(() => {});
+    await Promise.resolve(); await Promise.resolve();
+    expect(senales).toHaveLength(1);
+    salirUno();
+    expect(senales[0]!.aborted).toBe(false);
+    salirDos();
+    expect(senales[0]!.aborted).toBe(true);
+    cliente.clear();
   });
 });

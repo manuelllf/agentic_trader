@@ -7,8 +7,8 @@ export function useVentanas(activa: boolean) {
   return useQuery({
     queryKey: ["liga", "ventana"],
     enabled: activa,
-    queryFn: async () => {
-      const { data, response } = await api.GET("/liga/estrategias/ventana");
+    queryFn: async ({ signal }) => {
+      const { data, response } = await api.GET("/liga/estrategias/ventana", { signal });
       if (!data) throw new ErrorApi(response.status);
       return data;
     },

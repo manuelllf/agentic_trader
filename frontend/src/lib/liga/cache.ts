@@ -46,8 +46,14 @@ export function clavePreviewHoy(idEstrategia: string, idReceta: string | number,
   return `preview-hoy:${idEstrategia}:${idReceta}:${diaNuevaYork(ahora)}`;
 }
 
+type Lector<T> = (senal: AbortSignal) => Promise<T>;
+
+type Vuelo = { promesa: Promise<unknown>; controlador: AbortController };
+
 const cache = new Map<string, Entrada<unknown>>();
-const enVuelo = new Map<string, Promise<unknown>>();
+const enVuelo = new Map<string, Vuelo>();
+// Quién espera cada clave ahora: si baja a cero con una petición en vuelo, esa petición se aborta.
+const esperando = new Map<string, number>();
 const versiones = new Map<string, number>();
 const revalidadores = new Map<string, Set<() => void>>();
 const suscriptores = new Map<string, Set<() => void>>();
@@ -77,13 +83,45 @@ function suscribir(clave: string, fn: () => void): () => void {
   };
 }
 
-function pedir<T>(clave: string, fetcher: () => Promise<T>): Promise<T> {
-  const existente = enVuelo.get(clave) as Promise<T> | undefined;
-  if (existente) return existente;
+function tomar(clave: string): void {
+  esperando.set(clave, (esperando.get(clave) ?? 0) + 1);
+}
+
+/** Baja el contador de la clave y devuelve los que quedan (sin tocar ninguna petición). */
+function decrementar(clave: string): number {
+  const restantes = (esperando.get(clave) ?? 1) - 1;
+  if (restantes > 0) {
+    esperando.set(clave, restantes);
+    return restantes;
+  }
+  esperando.delete(clave);
+  return 0;
+}
+
+/** Suelta a un suscriptor; si era el último y queda una petición en vuelo, la aborta sin marcar fallo. */
+function soltar(clave: string): void {
+  if (decrementar(clave) === 0) descartarVuelo(clave);
+}
+
+/** Olvida la petición en vuelo; solo la aborta si nadie la espera: invalidar nunca rechaza a un suscriptor.
+ *  La versión ya impide que su resultado se guarde, también al cambiar de cuenta. */
+function descartarVuelo(clave: string): void {
+  const vuelo = enVuelo.get(clave);
+  if (!vuelo) return;
+  enVuelo.delete(clave);
+  if ((esperando.get(clave) ?? 0) === 0) vuelo.controlador.abort();
+}
+
+function pedir<T>(clave: string, fetcher: Lector<T>): Promise<T> {
+  const existente = enVuelo.get(clave);
+  if (existente) return existente.promesa as Promise<T>;
   const version = versiones.get(clave) ?? 0;
-  const p = Promise.resolve().then(fetcher)
+  const controlador = new AbortController();
+  const vuelo: Vuelo = { promesa: Promise.resolve() as Promise<unknown>, controlador };
+  const p = Promise.resolve().then(() => fetcher(controlador.signal))
     .then((datos) => {
       if ((versiones.get(clave) ?? 0) !== version) return datos;
+      if (enVuelo.get(clave) !== vuelo) return datos;
       cache.set(clave, { datos, en: Date.now() });
       fallidas.delete(clave);
       enVuelo.delete(clave);
@@ -92,12 +130,15 @@ function pedir<T>(clave: string, fetcher: () => Promise<T>): Promise<T> {
     })
     .catch((err) => {
       if ((versiones.get(clave) ?? 0) !== version) throw err;
-      enVuelo.delete(clave);
+      if (enVuelo.get(clave) === vuelo) enVuelo.delete(clave);
+      // Abortada porque ya no la esperaba nadie: no es un fallo, y la caché queda como estaba.
+      if (controlador.signal.aborted) throw err;
       fallidas.add(clave);
       notificar(clave);
       throw err;
     });
-  enVuelo.set(clave, p);
+  vuelo.promesa = p;
+  enVuelo.set(clave, vuelo);
   return p;
 }
 
@@ -105,7 +146,7 @@ function pedir<T>(clave: string, fetcher: () => Promise<T>): Promise<T> {
  *  sin ir a la red. Avisa a quien esté leyendo esa clave ahora mismo. */
 export function fijar<T>(clave: string, datos: T): void {
   versiones.set(clave, (versiones.get(clave) ?? 0) + 1);
-  enVuelo.delete(clave);
+  descartarVuelo(clave);
   cache.set(clave, { datos, en: Date.now() });
   fallidas.delete(clave);
   notificar(clave);
@@ -125,7 +166,7 @@ export function mutar<T>(clave: string, actualizador: (anterior: T | undefined) 
 export function invalidar(...claves: string[]): void {
   for (const c of claves) {
     versiones.set(c, (versiones.get(c) ?? 0) + 1);
-    enVuelo.delete(c);
+    descartarVuelo(c);
     cache.delete(c);
     fallidas.delete(c);
     notificar(c);
@@ -135,7 +176,7 @@ export function invalidar(...claves: string[]): void {
 
 export function refrescarPresentacion(): void {
   versiones.set("catalogo", (versiones.get("catalogo") ?? 0) + 1);
-  enVuelo.delete("catalogo");
+  descartarVuelo("catalogo");
   revalidadores.get("catalogo")?.forEach((fetch) => fetch());
 }
 
@@ -145,7 +186,7 @@ export function limpiarPrivado(): void {
     if (["yo", "creditos", "avisos", "avisos-estado", "oauth-grants", "mcp-permisos", "mis-estrategias", "mis-ligas", "seguimiento", "premio-yo", "ventana"].includes(clave)
       || /^(ficha:|liga:|lecturas:|seguimiento:|preview-hoy:|borrador:|estrategia:|clasificacion:)/.test(clave)) {
       versiones.set(clave, (versiones.get(clave) ?? 0) + 1);
-      enVuelo.delete(clave);
+      descartarVuelo(clave);
       cache.delete(clave);
       fallidas.delete(clave);
       notificar(clave);
@@ -154,21 +195,30 @@ export function limpiarPrivado(): void {
   }
 }
 
-/** Empieza a pedir `clave` si todavía no está en caché ni en vuelo, sin esperar el resultado ni
- *  suscribir nada: para precargar datos de la pestaña siguiente en cuanto pinta la actual. */
-export function precargar<T>(clave: string | null, fetcher: () => Promise<T>): void {
+/** Empieza a pedir `clave` si todavía no está en caché ni en vuelo, sin esperar el resultado:
+ *  cuenta como suscriptor hasta que llega, para que otro que se marche no la aborte. */
+export function precargar<T>(clave: string | null, fetcher: Lector<T>): void {
   if (!clave || enVuelo.has(clave)) return;
   if (cache.has(clave) && !estaVencida(clave)) return;
-  pedir(clave, fetcher).catch(() => {});
+  tomar(clave);
+  pedir(clave, fetcher).then(
+    () => decrementar(clave),
+    () => decrementar(clave),
+  );
 }
 
 /** Como `pedir`, pero para una lectura suelta fuera de un componente (p. ej. dentro de un
  *  `useEffect` que ya hace más cosas después): si el dato es fresco, se devuelve al instante
  *  sin ir a la red; si venció o no hay, se pide una vez y se guarda para quien venga después. */
-export async function obtener<T>(clave: string, fetcher: () => Promise<T>, frescuraMs = 0): Promise<T> {
+export async function obtener<T>(clave: string, fetcher: Lector<T>, frescuraMs = 0): Promise<T> {
   const existente = cache.get(clave) as Entrada<T> | undefined;
   if (existente && !estaVencida(clave, frescuraMs)) return existente.datos;
-  return pedir(clave, fetcher);
+  tomar(clave);
+  try {
+    return await pedir(clave, fetcher);
+  } finally {
+    soltar(clave);
+  }
 }
 
 /** Lee `clave` con caché de módulo: si el dato es fresco, se devuelve al instante (sin `cargando`)
@@ -176,7 +226,7 @@ export async function obtener<T>(clave: string, fetcher: () => Promise<T>, fresc
  *  hasta la primera respuesta. `clave === null` desactiva la lectura sin tocar la caché. */
 export function useCache<T>(
   clave: string | null,
-  fetcher: () => Promise<T>,
+  fetcher: Lector<T>,
   intervalo = 0,
   frescuraMs = 0,
 ): { datos: T | undefined; cargando: boolean; fallo: boolean; refrescar: () => void } {
@@ -197,6 +247,7 @@ export function useCache<T>(
 
   useEffect(() => {
     if (!clave) return;
+    tomar(clave);
     // `revalidar` es la fuerza bruta de `invalidar`; montar y enfocar solo piden si venció.
     const revalidar = () => pedir(clave, fetcherRef.current).catch(() => {});
     const siVencida = () => {
@@ -222,6 +273,7 @@ export function useCache<T>(
       window.removeEventListener("pageshow", visible);
       document.removeEventListener("visibilitychange", visible);
       if (timer !== null) window.clearInterval(timer);
+      soltar(clave);
     };
   }, [clave, intervalo, frescuraMs]);
 

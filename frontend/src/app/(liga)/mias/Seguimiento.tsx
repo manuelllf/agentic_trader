@@ -1204,18 +1204,18 @@ export function VistaSeguimiento({
 
   const detalleHook = useCache<CarteraDetalle | string>(
     carteraId ? `seguimiento:cartera:${carteraId}` : null,
-    () => getDetalleCartera(carteraId as string),
+    (senal) => getDetalleCartera(carteraId as string, senal),
     120_000,
   );
   // En total la serie ya viene en el detalle: solo se pide la de semana o la del mes.
   const serieHook = useCache<SerieCartera | string>(
     carteraId && periodo !== "total" ? `seguimiento:serie:${carteraId}:${periodo}` : null,
-    () => getSerieCartera(carteraId as string, periodo),
+    (senal) => getSerieCartera(carteraId as string, periodo, senal),
     120_000,
   );
   const coincHook = useCache<Coincidencias | string>(
     carteraId && carteraActiva?.estrategia_id ? `seguimiento:coin:${carteraId}` : null,
-    () => getCoincidencias(carteraId as string),
+    (senal) => getCoincidencias(carteraId as string, senal),
     120_000,
   );
   const coincDatos = coincHook.datos && typeof coincHook.datos === "object"

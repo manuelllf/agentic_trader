@@ -63,8 +63,8 @@ export function buscarEmpresaSeguimiento(
 type IdOut = components["schemas"]["app__liga__rutas_seguimiento__IdOut"];
 type OkOut = components["schemas"]["OkOut"];
 
-export function getResumenSeguimiento(): Promise<SeguimientoResumen | string> {
-  return llamar<SeguimientoResumen>("/liga/yo/seguimiento");
+export function getResumenSeguimiento(senal?: AbortSignal): Promise<SeguimientoResumen | string> {
+  return llamar<SeguimientoResumen>("/liga/yo/seguimiento", { signal: senal });
 }
 
 export function crearCartera(nombre: string, estrategiaId: string | null): Promise<IdOut | string> {
@@ -87,12 +87,14 @@ export function borrarCartera(id: string): Promise<OkOut | string> {
   return llamar<OkOut>(`/liga/yo/seguimiento/carteras/${id}`, { method: "DELETE" });
 }
 
-export function getDetalleCartera(id: string): Promise<CarteraDetalle | string> {
-  return llamar<CarteraDetalle>(`/liga/yo/seguimiento/carteras/${id}`);
+export function getDetalleCartera(id: string, senal?: AbortSignal): Promise<CarteraDetalle | string> {
+  return llamar<CarteraDetalle>(`/liga/yo/seguimiento/carteras/${id}`, { signal: senal });
 }
 
-export function getSerieCartera(id: string, per: PeriodoSerie): Promise<SerieCartera | string> {
-  return llamar<SerieCartera>(`/liga/yo/seguimiento/carteras/${id}/serie?per=${per}`);
+export function getSerieCartera(
+  id: string, per: PeriodoSerie, senal?: AbortSignal,
+): Promise<SerieCartera | string> {
+  return llamar<SerieCartera>(`/liga/yo/seguimiento/carteras/${id}/serie?per=${per}`, { signal: senal });
 }
 
 export function crearCompra(
@@ -151,9 +153,9 @@ export function borrarMovimiento(carteraId: string, movId: string): Promise<OkOu
   });
 }
 
-export function getCoincidencias(carteraId: string): Promise<Coincidencias | string> {
+export function getCoincidencias(carteraId: string, senal?: AbortSignal): Promise<Coincidencias | string> {
   return llamar<Coincidencias>(
-    `/liga/yo/seguimiento/carteras/${carteraId}/coincidencias`);
+    `/liga/yo/seguimiento/carteras/${carteraId}/coincidencias`, { signal: senal });
 }
 
 export function crearLista(nombre: string): Promise<IdOut | string> {

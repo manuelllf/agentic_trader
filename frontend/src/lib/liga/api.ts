@@ -363,7 +363,8 @@ export type ContenidoBorrador = {
   cada_dia_1: "revisar" | "mantener";
 };
 export type BorradorGuardado = { revision: number; contenido: ContenidoBorrador; actualizado: string };
-export const leerBorrador = (clave: string) => llamar<BorradorGuardado | null>(`/liga/borradores/${clave}`);
+export const leerBorrador = (clave: string, senal?: AbortSignal) =>
+  llamar<BorradorGuardado | null>(`/liga/borradores/${clave}`, { signal: senal });
 export const guardarBorrador = (clave: string, revision: number, contenido: ContenidoBorrador, usuario?: string) =>
   llamar<BorradorGuardado>(`/liga/borradores/${clave}`, {
     method: "PUT", body: JSON.stringify({ revision, contenido }),
@@ -439,8 +440,8 @@ export async function getCatalogo(): Promise<Catalogo | string> {
 }
 
 /** Catálogo ampliado con frases, listas cerradas y reglas de la BD (Mías y Crear). */
-export async function getCatalogoAmpliado(): Promise<Catalogo | string> {
-  return llamar<Catalogo>("/liga/catalogo?ampliado=true", {}, false);
+export async function getCatalogoAmpliado(senal?: AbortSignal): Promise<Catalogo | string> {
+  return llamar<Catalogo>("/liga/catalogo?ampliado=true", { signal: senal }, false);
 }
 
 export function getMercado(): Promise<Mercado | null | string> {
@@ -460,8 +461,8 @@ export function getMercadoAmpliado(): Promise<Mercado | null | string> {
   }).catch((error: Error) => error.message);
 }
 
-export async function misEstrategias(): Promise<Estrategia[] | string> {
-  return llamar<Estrategia[]>("/liga/estrategias");
+export async function misEstrategias(senal?: AbortSignal): Promise<Estrategia[] | string> {
+  return llamar<Estrategia[]>("/liga/estrategias", { signal: senal });
 }
 
 export async function verEstrategia(id: string): Promise<Estrategia | string> {
@@ -571,8 +572,8 @@ export interface Ventana {
   quitadas_formacion: string[];
 }
 
-export async function miVentana(): Promise<Ventana[] | string> {
-  return llamar<Ventana[]>("/liga/estrategias/ventana");
+export async function miVentana(senal?: AbortSignal): Promise<Ventana[] | string> {
+  return llamar<Ventana[]>("/liga/estrategias/ventana", { signal: senal });
 }
 
 export async function volverALaFormacion(id: string): Promise<Receta | string> {
@@ -626,8 +627,8 @@ export async function buscarUniverso(
   );
 }
 
-export async function getFicha(id: string): Promise<Ficha | string> {
-  return llamar<Ficha>(`/liga/fichas/${id}`);
+export async function getFicha(id: string, senal?: AbortSignal): Promise<Ficha | string> {
+  return llamar<Ficha>(`/liga/fichas/${id}`, { signal: senal });
 }
 
 export type NotasEmpresa = {
@@ -844,23 +845,24 @@ export async function getActividad(
 export const declararEdad = (edad: number) =>
   llamar<{ edad: number }>("/liga/yo/edad", { method: "PUT", body: JSON.stringify({ edad }) });
 
-export async function getPortada(): Promise<Portada | string> {
-  return llamar<Portada>("/liga/publico/portada", {}, "opcional");
+export async function getPortada(senal?: AbortSignal): Promise<Portada | string> {
+  return llamar<Portada>("/liga/publico/portada", { signal: senal }, "opcional");
 }
 
 export async function getClasificacion(
   opciones: { temporada?: number; desde?: number; cuantos?: number; alias?: string } = {},
+  senal?: AbortSignal,
 ): Promise<Clasificacion | string> {
   const q = new URLSearchParams();
   if (opciones.alias) q.set("alias", opciones.alias);
   if (opciones.temporada != null) q.set("temporada", String(opciones.temporada));
   q.set("desde", String(opciones.desde ?? 0));
   q.set("cuantos", String(opciones.cuantos ?? 50));
-  return llamar<Clasificacion>(`/liga/publico/clasificacion?${q.toString()}`, {}, "opcional");
+  return llamar<Clasificacion>(`/liga/publico/clasificacion?${q.toString()}`, { signal: senal }, "opcional");
 }
 
-export async function getJornadaPublica(id: number): Promise<JornadaDetalle | string> {
-  return llamar<JornadaDetalle>(`/liga/publico/jornada/${id}`, {}, "opcional");
+export async function getJornadaPublica(id: number, senal?: AbortSignal): Promise<JornadaDetalle | string> {
+  return llamar<JornadaDetalle>(`/liga/publico/jornada/${id}`, { signal: senal }, "opcional");
 }
 
 /** Una jornada cerrada en la tarjeta «Cómo han ido las jornadas»: un signo por estrategia frente al S&P. */

@@ -7,8 +7,8 @@ export function usePortada() {
   const api = useApi();
   return useQuery({
     queryKey: ["liga", "portada"],
-    queryFn: async () => {
-      const { data, response } = await api.GET("/liga/publico/portada");
+    queryFn: async ({ signal }) => {
+      const { data, response } = await api.GET("/liga/publico/portada", { signal });
       if (!data) throw new ErrorApi(response.status);
       return data;
     },
@@ -22,8 +22,8 @@ export function useYo(activa: boolean) {
   return useQuery({
     queryKey: ["liga", "yo"],
     enabled: activa,
-    queryFn: async () => {
-      const { data, response } = await api.GET("/liga/yo");
+    queryFn: async ({ signal }) => {
+      const { data, response } = await api.GET("/liga/yo", { signal });
       if (!data) throw new ErrorApi(response.status);
       return data;
     },
@@ -37,8 +37,8 @@ export function useResultadosYo(activa: boolean) {
   return useQuery({
     queryKey: ["liga", "yo", "widget"],
     enabled: activa,
-    queryFn: async () => {
-      const { data, response } = await api.GET("/liga/yo/widget");
+    queryFn: async ({ signal }) => {
+      const { data, response } = await api.GET("/liga/yo/widget", { signal });
       if (!data) throw new ErrorApi(response.status);
       return data;
     },
@@ -52,8 +52,8 @@ export function useAvisosSinLeer(activa: boolean) {
   return useQuery({
     queryKey: ["liga", "avisos", "sin-leer"],
     enabled: activa,
-    queryFn: async () => {
-      const { data, response } = await api.GET("/liga/avisos/lista");
+    queryFn: async ({ signal }) => {
+      const { data, response } = await api.GET("/liga/avisos/lista", { signal });
       if (!data) throw new ErrorApi(response.status);
       return data.sin_leer;
     },
@@ -67,8 +67,8 @@ export function useMisEstrategias(activa: boolean) {
   return useQuery({
     queryKey: ["liga", "estrategias"],
     enabled: activa,
-    queryFn: async () => {
-      const { data, response } = await api.GET("/liga/estrategias");
+    queryFn: async ({ signal }) => {
+      const { data, response } = await api.GET("/liga/estrategias", { signal });
       if (!data) throw new ErrorApi(response.status);
       return data;
     },

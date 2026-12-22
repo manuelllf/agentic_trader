@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryFunctionContext } from "@tanstack/react-query";
 import type { components } from "@vennett/liga-contrato/liga";
-import { ErrorApi, useApi } from "@/compartido/api/Api";
+import { ErrorApi, useApi, type ClienteLiga } from "@/compartido/api/Api";
 import type { PerfilCartera } from "./FrenteMercado";
 
 export type EmpresaPreview = components["schemas"]["EmpresaPreviewOut"] & { corto?: string | null };
@@ -30,6 +30,18 @@ export function clavePreviewReceta(estrategiaId: string, receta: RecetaApi | nul
   return ["liga", "mias", "preview", estrategiaId, receta ? JSON.stringify(cuerpoPreviewReceta(receta)) : null] as const;
 }
 
+/** Petición de la previa: la señal de TanStack aborta la red cuando nadie la espera ya. */
+export function peticionPreviewReceta(api: ClienteLiga, cuerpo: ReturnType<typeof cuerpoPreviewReceta>) {
+  return async ({ signal }: QueryFunctionContext): Promise<PreviewReceta> => {
+    const { data, response } = await api.POST("/liga/seleccion/preview", { body: cuerpo, signal });
+    if (!data) throw new ErrorApi(response.status);
+    return {
+      elegidas: (data.elegidas ?? []) as EmpresaPreview[],
+      perfil: (data.perfil ?? null) as PerfilCartera | null,
+    };
+  };
+}
+
 /** Empresas que entrarían hoy con una receta guardada y su perfil frente al mercado (Mías y ficha). */
 export function usePreviewReceta(estrategiaId: string, receta: RecetaApi | null | undefined, activa: boolean) {
   const api = useApi();
@@ -37,15 +49,7 @@ export function usePreviewReceta(estrategiaId: string, receta: RecetaApi | null 
   return useQuery({
     queryKey: clavePreviewReceta(estrategiaId, receta),
     enabled: Boolean(activa && receta),
-    queryFn: async (): Promise<PreviewReceta> => {
-      if (!cuerpo) return { elegidas: [], perfil: null };
-      const { data, response } = await api.POST("/liga/seleccion/preview", { body: cuerpo });
-      if (!data) throw new ErrorApi(response.status);
-      return {
-        elegidas: (data.elegidas ?? []) as EmpresaPreview[],
-        perfil: (data.perfil ?? null) as PerfilCartera | null,
-      };
-    },
+    queryFn: cuerpo ? peticionPreviewReceta(api, cuerpo) : async (): Promise<PreviewReceta> => ({ elegidas: [], perfil: null }),
     staleTime: 5 * 60_000,
   });
 }

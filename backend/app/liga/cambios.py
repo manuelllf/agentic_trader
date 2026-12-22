@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from fastapi import HTTPException
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app import precios
@@ -96,6 +96,66 @@ def ventana_de(db: Session, estrategia_id: uuid.UUID | str,
         return None
     return Ventana(FASE_SIGUIENTE, fila.jornada_id, fila.cierra, fila.inscripcion_id,
                    fila.receta_inscripcion, estrategia_id)
+
+
+_VENTANA_LOTE = text("""
+    select distinct on (e.id) e.id as estrategia_id, j.id as jornada_id, j.estado,
+           ((j.dia_inicio + time '09:00') at time zone 'America/New_York') as cierra,
+           i.id as inscripcion_id, i.receta_id as receta_inscripcion,
+           e.estado as estado_estrategia
+    from liga.estrategias e
+    join liga.jornadas j
+      on j.estado in ('programada', 'formada')
+     and j.cierre_inscripcion <= :ahora
+     and :ahora < ((j.dia_inicio + time '09:00') at time zone 'America/New_York')
+    left join liga.inscripciones i on i.jornada_id = j.id and i.estrategia_id = e.id
+    where e.id = any(:ids)
+    order by e.id, j.dia_inicio
+""")
+
+_SIGUIENTE_LOTE = text("""
+    select distinct on (e.id) e.id as estrategia_id, j.id as jornada_id,
+           j.cierre_inscripcion as cierra,
+           actual.id as inscripcion_id, actual.receta_id as receta_inscripcion
+    from liga.estrategias e
+    join liga.jornadas j
+      on j.estado = 'programada' and j.cierre_inscripcion > :ahora
+    left join lateral (
+        select i.id, i.receta_id from liga.inscripciones i
+        join liga.jornadas formada on formada.id = i.jornada_id
+        where i.estrategia_id = e.id and formada.estado = 'formada'
+        order by formada.dia_base desc limit 1
+    ) actual on true
+    where e.id = any(:ids) and e.estado in ('apuntada', 'jugando')
+    order by e.id, j.dia_base
+""")
+
+
+def ventanas_de(db: Session, estrategia_ids, ahora: datetime | None = None) -> dict[str, Ventana]:  # noqa: ANN001
+    """Las ventanas de varias estrategias con dos consultas, sin repetir la búsqueda por una.
+    Misma lógica que `ventana_de`: primero la jornada que cierra; si no da fase, la siguiente."""
+    ids = list(estrategia_ids)
+    if not ids:
+        return {}
+    ahora = ahora or datetime.now(UTC)
+    salida: dict[str, Ventana] = {}
+    for fila in db.execute(_VENTANA_LOTE, {"ids": ids, "ahora": ahora}):
+        clave = str(fila.estrategia_id)
+        base = {"jornada_id": fila.jornada_id, "cierra": fila.cierra,
+                "estrategia_id": fila.estrategia_id}
+        if fila.estado == "formada" and fila.inscripcion_id is not None:
+            salida[clave] = Ventana(FASE_CAMBIOS, inscripcion_id=fila.inscripcion_id,
+                                    receta_inscripcion=fila.receta_inscripcion, **base)
+        elif fila.estado == "programada" and fila.estado_estrategia in ("apuntada", "jugando"):
+            salida[clave] = Ventana(FASE_FORMANDO, **base)
+    # Sin fase en la primera consulta (o sin fila) toca buscar la siguiente, como en `ventana_de`.
+    buscar = [i for i in ids if str(i) not in salida]
+    if buscar:
+        for fila in db.execute(_SIGUIENTE_LOTE, {"ids": buscar, "ahora": ahora}):
+            salida[str(fila.estrategia_id)] = Ventana(
+                FASE_SIGUIENTE, fila.jornada_id, fila.cierra, fila.inscripcion_id,
+                fila.receta_inscripcion, fila.estrategia_id)
+    return salida
 
 
 def exigir_fuera_de_la_ventana(db: Session, estrategia_id: uuid.UUID | str,
@@ -254,46 +314,193 @@ def receta_de_la_formacion(db: Session, v: Ventana) -> int:
 
 def detalle(v: Ventana, fabrica: Fabrica = fabrica_sistema) -> dict:
     """Muestra la cartera en curso y las exclusiones vigentes y de la formación."""
+    return detalles_de([v], fabrica)[str(v.estrategia_id)]
+
+
+def detalles_de(ventanas: list[Ventana], fabrica: Fabrica = fabrica_sistema) -> dict[str, dict]:
+    """El detalle de todas las ventanas en una sesión y con consultas por lotes.
+    El resultado es el mismo que el de `detalle`; solo cambia cuántas veces se pregunta."""
+    if not ventanas:
+        return {}
     with sesion(fabrica) as db:
-        if v.fase == FASE_CAMBIOS:
-            foto_id = db.get(Jornada, v.jornada_id).foto_id
-        else:
-            foto_id = db.execute(text("""
-                select j.foto_id from liga.jornadas j
-                join liga.inscripciones i on i.jornada_id = j.id where i.id = :i
-            """), {"i": v.inscripcion_id}).scalar()
-        cartera = [dict(f._mapping) for f in db.execute(text("""
-            select p.ticker, p.peso, s.name as nombre, s.sector
-            from liga.posiciones p
-            left join lateral (
-              select f.name, f.sector from fundamentals_snapshot f
-              where f.foto_id = :f and f.ticker = p.ticker order by f.id desc limit 1) s on true
-            where p.inscripcion_id = :i order by p.peso desc, p.ticker
-        """), {"f": foto_id, "i": v.inscripcion_id})]
-        vigente = db.execute(text("select receta_id from liga.estrategias where id = :e"),
-                             {"e": v.estrategia_id}).scalar()
-        receta_id = v.receta_inscripcion if v.fase == FASE_CAMBIOS else vigente
-        quitadas = list(db.get(Receta, receta_id).excluidas or []) if receta_id else []
-        nombres = dict(db.execute(text("""
-            select distinct on (ticker) ticker, name from fundamentals_snapshot
-            where foto_id = :f and ticker = any(:t) order by ticker, id desc
-        """), {"f": foto_id, "t": quitadas}).all()) if quitadas else {}
-        refs = nombres_referencia(
-            db, [p["ticker"] for p in cartera] + list(nombres))
-        for p in cartera:
-            p["nombre"] = nombre_completo(p["ticker"], p["nombre"], refs)
-        nombres = {t: nombre_completo(t, n, refs) for t, n in nombres.items()}
-        original = (receta_de_la_formacion(db, v) if v.fase == FASE_CAMBIOS
-                    else v.receta_inscripcion)
-        de_la_formacion = list(db.get(Receta, original).excluidas or []) if original else []
-        proxima, motivos = (_proxima(db, v, [p["ticker"] for p in cartera])
-                            if v.fase == FASE_SIGUIENTE else (None, {}))
-    for p in (*cartera, *(proxima or ())):
-        p["corto"] = corto(p["ticker"], p["nombre"])
-    return {"cartera": cartera,
-            "quitadas": [{"ticker": t, "nombre": nombres.get(t), "corto": corto(t, nombres.get(t))}
-                         for t in quitadas],
-            "quitadas_formacion": de_la_formacion, "proxima": proxima, "motivos": motivos}
+        insc_ids = sorted({v.inscripcion_id for v in ventanas if v.inscripcion_id is not None})
+        foto_insc: dict[int, int | None] = {}
+        carteras: dict[int, list[dict]] = {i: [] for i in insc_ids}
+        if insc_ids:
+            for f in db.execute(text("""
+                select i.id as inscripcion_id, j.foto_id from liga.inscripciones i
+                join liga.jornadas j on j.id = i.jornada_id where i.id = any(:ids)
+            """), {"ids": insc_ids}):
+                foto_insc[f.inscripcion_id] = f.foto_id
+            for f in db.execute(text("""
+                select p.inscripcion_id, p.ticker, p.peso, s.name as nombre, s.sector
+                from liga.posiciones p
+                join liga.inscripciones i on i.id = p.inscripcion_id
+                join liga.jornadas j on j.id = i.jornada_id
+                left join lateral (
+                  select fn.name, fn.sector from fundamentals_snapshot fn
+                  where fn.foto_id = j.foto_id and fn.ticker = p.ticker
+                  order by fn.id desc limit 1) s on true
+                where p.inscripcion_id = any(:ids)
+                order by p.inscripcion_id, p.peso desc, p.ticker
+            """), {"ids": insc_ids}):
+                carteras[f.inscripcion_id].append(
+                    {"ticker": f.ticker, "peso": f.peso, "nombre": f.nombre, "sector": f.sector})
+        est_ids = sorted({uuid.UUID(str(v.estrategia_id)) for v in ventanas
+                          if v.estrategia_id is not None})
+        filas_est: dict[str, SimpleNamespace] = {}
+        if est_ids:
+            for f in db.execute(text("""
+                select id, nombre, cada_dia_1, receta_id from liga.estrategias where id = any(:ids)
+            """), {"ids": est_ids}):
+                filas_est[str(f.id)] = SimpleNamespace(
+                    id=f.id, nombre=f.nombre, cada_dia_1=f.cada_dia_1, receta_id=f.receta_id)
+        primeras: dict[int, int] = {}
+        insc_cambios = sorted({v.inscripcion_id for v in ventanas
+                               if v.fase == FASE_CAMBIOS and v.inscripcion_id is not None})
+        if insc_cambios:
+            for f in db.execute(text("""
+                select inscripcion_id, receta_antes from (
+                    select distinct on ((detalle ->> 'inscripcion_id')::bigint)
+                           ((detalle ->> 'inscripcion_id')::bigint) as inscripcion_id,
+                           (detalle ->> 'receta_antes')::bigint as receta_antes
+                    from liga.auditoria
+                    where accion in ('cambios.quitar', 'cambios.recuperar', 'cambios.volver')
+                      and (detalle ->> 'inscripcion_id')::bigint = any(:ids)
+                    order by (detalle ->> 'inscripcion_id')::bigint, id
+                ) primeras_por_inscripcion
+            """), {"ids": insc_cambios}):
+                if f.receta_antes is not None:
+                    primeras[f.inscripcion_id] = f.receta_antes
+
+        def receta_de(v: Ventana) -> int | None:
+            if v.fase == FASE_CAMBIOS:
+                return primeras.get(v.inscripcion_id, v.receta_inscripcion)  # type: ignore[arg-type]
+            return v.receta_inscripcion
+
+        def vigente_de(v: Ventana) -> int | None:
+            if v.fase == FASE_CAMBIOS:
+                return v.receta_inscripcion
+            fila = filas_est.get(str(v.estrategia_id))
+            return fila.receta_id if fila else None
+
+        receta_ids = sorted({r for v in ventanas
+                             for r in (vigente_de(v), receta_de(v)) if r is not None})
+        recetas: dict[int, Receta] = {}
+        if receta_ids:
+            # Precargarlas deja cada `db.get(Receta, ...)` posterior sin ir a la base.
+            recetas = {r.id: r for r in db.scalars(
+                select(Receta).where(Receta.id.in_(receta_ids))).all()}
+
+        def excluidas(receta_id: int | None) -> list[str]:
+            receta = recetas.get(receta_id) if receta_id is not None else None
+            return list(receta.excluidas or []) if receta else []
+
+        quitadas_por_v: dict[str, list[str]] = {
+            str(v.estrategia_id): excluidas(vigente_de(v)) for v in ventanas}
+        pares = {(foto_insc.get(v.inscripcion_id), t) for v in ventanas
+                 for t in quitadas_por_v[str(v.estrategia_id)]
+                 if foto_insc.get(v.inscripcion_id) is not None}
+        nombres_q: dict[tuple[int, str], str] = {}
+        if pares:
+            for f in db.execute(text("""
+                select distinct on (foto_id, ticker) foto_id, ticker, name
+                from fundamentals_snapshot
+                where foto_id = any(:fotos) and ticker = any(:tickers)
+                order by foto_id, ticker, id desc
+            """), {"fotos": sorted({f for f, _ in pares}),
+                   "tickers": sorted({t for _, t in pares})}):
+                nombres_q[(f.foto_id, f.ticker)] = f.name
+        todos = [p["ticker"] for lista in carteras.values() for p in lista]
+        todos += [t for lista in quitadas_por_v.values() for t in lista]
+        refs = nombres_referencia(db, todos) if todos else {}
+        for lista in carteras.values():
+            for p in lista:
+                p["nombre"] = nombre_completo(p["ticker"], p["nombre"], refs)
+        nombres_q = {clave: nombre_completo(clave[1], n, refs) for clave, n in nombres_q.items()}
+
+        proximas: dict[str, tuple[list[dict] | None, dict[str, str]]] = {}
+        sigs = [v for v in ventanas if v.fase == FASE_SIGUIENTE]
+        if sigs:
+            jornadas = {j.id: j for j in db.scalars(select(Jornada).where(
+                Jornada.id.in_(sorted({v.jornada_id for v in sigs})))).all()}
+            contextos: dict[int, formar.Contexto] = {}
+            for jid, j in jornadas.items():
+                if j.foto_id is None or j.scan_run_id is None:
+                    continue
+                ctx = formar.contexto(db, j)
+                if ctx.cambio_de_mes:
+                    contextos[jid] = ctx
+            crudas: dict[str, list] = {}
+            for v in sigs:
+                clave, j = str(v.estrategia_id), jornadas.get(v.jornada_id)
+                fila = filas_est.get(clave)
+                ctx = contextos.get(v.jornada_id) if j else None
+                if j is None or ctx is None or fila is None or fila.receta_id is None:
+                    continue
+                if fila.cada_dia_1 == "mantener":
+                    if v.inscripcion_id is None:
+                        continue
+                    crudas[clave] = [(p["ticker"], p["peso"])
+                                     for p in carteras.get(v.inscripcion_id, [])]
+                else:
+                    entrada, _o, _a = formar.entrada_de(
+                        db, ctx, list(ctx.empresas), set(), fila, vaciar_si_cambio=False)
+                    if entrada is not None:
+                        crudas[clave] = list(entrada.posiciones)
+            nombres_p: dict[tuple[int, str], tuple[str | None, str | None]] = {}
+            if crudas:
+                fotos_p = sorted({jornadas[v.jornada_id].foto_id for v in sigs
+                                  if str(v.estrategia_id) in crudas})
+                tickers_p = sorted({t for lista in crudas.values() for t, _ in lista})
+                filas_p = db.execute(text("""
+                    select distinct on (foto_id, ticker) foto_id, ticker, name, sector
+                    from fundamentals_snapshot
+                    where foto_id = any(:fotos) and ticker = any(:tickers)
+                    order by foto_id, ticker, id desc
+                """), {"fotos": fotos_p, "tickers": tickers_p}).all() if tickers_p else []
+                refs_p = nombres_referencia(db, [f.ticker for f in filas_p]) if filas_p else {}
+                nombres_p = {(f.foto_id, f.ticker): (nombre_completo(f.ticker, f.name, refs_p),
+                                                     f.sector) for f in filas_p}
+            for v in sigs:
+                clave = str(v.estrategia_id)
+                if clave not in crudas:
+                    proximas[clave] = (None, {})
+                    continue
+                j = jornadas[v.jornada_id]
+                posiciones = crudas[clave]
+                salen = ({p["ticker"] for p in carteras.get(v.inscripcion_id, [])}
+                         - {t for t, _ in posiciones})
+                fila = filas_est[clave]
+                motivos = (_por_que_salen(recetas[fila.receta_id], contextos[v.jornada_id], salen)
+                           if salen else {})
+                proximas[clave] = ([{"ticker": t, "peso": p,
+                                     "nombre": nombres_p.get((j.foto_id, t), (None, None))[0],
+                                     "sector": nombres_p.get((j.foto_id, t), (None, None))[1]}
+                                    for t, p in sorted(posiciones,
+                                                       key=lambda posicion: (-posicion[1],
+                                                                             posicion[0]))],
+                                   motivos)
+        salida: dict[str, dict] = {}
+        for v in ventanas:
+            clave = str(v.estrategia_id)
+            cartera = carteras.get(v.inscripcion_id, []) if v.inscripcion_id is not None else []
+            foto = foto_insc.get(v.inscripcion_id) if v.inscripcion_id is not None else None
+            quitadas = quitadas_por_v[clave]
+            proxima, motivos = proximas.get(clave, (None, {}))
+            salida[clave] = {
+                "cartera": cartera,
+                "quitadas": [{"ticker": t,
+                              "nombre": nombres_q.get((foto, t)) if foto is not None else None,
+                              "corto": corto(t, nombres_q.get((foto, t))
+                                             if foto is not None else None)}
+                             for t in quitadas],
+                "quitadas_formacion": excluidas(receta_de(v)),
+                "proxima": proxima, "motivos": motivos}
+    for detalle_v in salida.values():
+        for p in (*detalle_v["cartera"], *(detalle_v["proxima"] or ())):
+            p["corto"] = corto(p["ticker"], p["nombre"])
+    return salida
 
 
 def _por_que_salen(receta: Receta, ctx: formar.Contexto, salen: set[str]) -> dict[str, str]:
@@ -304,45 +511,3 @@ def _por_que_salen(receta: Receta, ctx: formar.Contexto, salen: set[str]) -> dic
         return {}
     fallos = {e.ticker: primer_fallo(e, reglas) for e in ctx.empresas if e.ticker in salen}
     return {t: presentar(m, current_locale.get()) for t, m in fallos.items() if m is not None}
-
-
-def _proxima(db: Session, v: Ventana,
-             actuales: list[str]) -> tuple[list[dict] | None, dict[str, str]]:
-    """La cartera de la semana que viene con la receta vigente, solo si estrena escaneo, y por
-    qué salen las que salen; sin pedir precios ni escribir nada."""
-    j = db.get(Jornada, v.jornada_id)
-    if j.foto_id is None or j.scan_run_id is None:
-        return None, {}
-    ctx = formar.contexto(db, j)
-    if not ctx.cambio_de_mes:
-        return None, {}
-    fila = db.execute(text("""
-        select id, nombre, cada_dia_1, receta_id from liga.estrategias where id = :e
-    """), {"e": v.estrategia_id}).one()
-    if fila.receta_id is None:
-        return None, {}
-    if fila.cada_dia_1 == "mantener":
-        if v.inscripcion_id is None:
-            return None, {}
-        posiciones = db.execute(text("""
-            select ticker, peso from liga.posiciones where inscripcion_id = :i
-        """), {"i": v.inscripcion_id}).all()
-    else:
-        entrada, _o, _a = formar.entrada_de(
-            db, ctx, list(ctx.empresas), set(), fila, vaciar_si_cambio=False)
-        if entrada is None:
-            return None, {}
-        posiciones = entrada.posiciones
-    filas_nombres = db.execute(text("""
-        select distinct on (ticker) ticker, name, sector from fundamentals_snapshot
-        where foto_id = :f and ticker = any(:t) order by ticker, id desc
-    """), {"f": j.foto_id, "t": [t for t, _ in posiciones]}).all()
-    refs = nombres_referencia(db, [f.ticker for f in filas_nombres])
-    nombres = {f.ticker: (nombre_completo(f.ticker, f.name, refs), f.sector)
-               for f in filas_nombres}
-    salen = set(actuales) - {t for t, _ in posiciones}
-    motivos = _por_que_salen(db.get(Receta, fila.receta_id), ctx, salen) if salen else {}
-    return [{"ticker": t, "peso": p, "nombre": nombres.get(t, (None, None))[0],
-             "sector": nombres.get(t, (None, None))[1]}
-            for t, p in sorted(posiciones, key=lambda posicion: (-posicion[1], posicion[0]))
-            ], motivos

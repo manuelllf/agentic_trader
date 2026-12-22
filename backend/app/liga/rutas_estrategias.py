@@ -392,12 +392,16 @@ def mi_ventana(db: Session = Depends(db_usuario)) -> list[VentanaOut]:
           and estado in ('apuntada', 'jugando')
         order by creada
     """)).scalars().all()
+    ventanas = cambios.ventanas_de(db, ids)
+    con_ventana = [ventanas[str(i)] for i in ids if str(i) in ventanas]
+    detalles = cambios.detalles_de(
+        [v for v in con_ventana if v.fase != cambios.FASE_FORMANDO])
     salida = []
     for estrategia_id in ids:
-        v = cambios.ventana_de(db, estrategia_id)
+        v = ventanas.get(str(estrategia_id))
         if v is None:
             continue
-        extra = cambios.detalle(v) if v.fase != cambios.FASE_FORMANDO else {}
+        extra = detalles[str(estrategia_id)] if v.fase != cambios.FASE_FORMANDO else {}
         salida.append(VentanaOut(estrategia_id=estrategia_id, fase=v.fase, jornada_id=v.jornada_id,
                                  cierra=v.cierra, **extra))
     return salida

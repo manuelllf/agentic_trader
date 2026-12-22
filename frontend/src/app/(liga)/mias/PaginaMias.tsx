@@ -304,7 +304,7 @@ export function PaginaJugando({
 
   const { datos: ficha } = useCache<Ficha | string>(
     cercana ? `ficha:${elemento.id}` : null,
-    () => getFicha(elemento.id),
+    (senal) => getFicha(elemento.id, senal),
     120_000,
   );
   const fichaObj = typeof ficha === "object" && ficha ? ficha : null;
@@ -499,7 +499,7 @@ export function PaginaTexto({
 
   const { datos: ficha } = useCache<Ficha | string>(
     cercana && !esBorrador && !elemento.esNueva ? `ficha:${elemento.id}` : null,
-    () => getFicha(elemento.id),
+    (senal) => getFicha(elemento.id, senal),
     120_000,
   );
   const fichaObj = typeof ficha === "object" && ficha ? ficha : null;
@@ -507,7 +507,7 @@ export function PaginaTexto({
 
   const { datos: preview } = useCache<PreviewSeleccion | string>(
     cercana && !esBorrador && receta ? clavePreviewHoy(elemento.id, receta.id) : null,
-    () => previsualizarSeleccion({
+    (senal) => previsualizarSeleccion({
       idea: receta!.idea,
       reglas: receta!.reglas,
       excluidas: receta!.excluidas ?? [],
@@ -516,7 +516,7 @@ export function PaginaTexto({
       n_empresas: receta!.n_empresas,
       reparto: receta!.reparto,
       max_por_sector: receta!.max_por_sector,
-    }),
+    }, senal),
     300_000,
   );
   const previewObj = typeof preview === "object" && preview ? preview : null;

@@ -7,8 +7,8 @@ export function useMisLigas(activa: boolean) {
   return useQuery({
     queryKey: ["liga", "ligas"],
     enabled: activa,
-    queryFn: async () => {
-      const { data, response } = await api.GET("/liga/ligas");
+    queryFn: async ({ signal }) => {
+      const { data, response } = await api.GET("/liga/ligas", { signal });
       if (!data) throw new ErrorApi(response.status);
       return data;
     },
@@ -22,8 +22,8 @@ export function useLiga(id: string, activa: boolean) {
   return useQuery({
     queryKey: ["liga", "ligas", id],
     enabled: activa && Boolean(id),
-    queryFn: async () => {
-      const { data, response } = await api.GET("/liga/ligas/{id}", { params: { path: { id } } });
+    queryFn: async ({ signal }) => {
+      const { data, response } = await api.GET("/liga/ligas/{id}", { params: { path: { id } }, signal });
       if (!data) throw new ErrorApi(response.status);
       return data;
     },
@@ -38,8 +38,8 @@ export function useDetallesLigas(ids: readonly string[], activa: boolean) {
     queries: ids.map((id) => ({
       queryKey: ["liga", "ligas", id],
       enabled: activa && Boolean(id),
-      queryFn: async () => {
-        const { data, response } = await api.GET("/liga/ligas/{id}", { params: { path: { id } } });
+      queryFn: async ({ signal }) => {
+        const { data, response } = await api.GET("/liga/ligas/{id}", { params: { path: { id } }, signal });
         if (!data) throw new ErrorApi(response.status);
         return data;
       },

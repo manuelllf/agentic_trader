@@ -26,6 +26,7 @@ import { PaginaLiga } from "../componentes/PaginaLiga";
 import { PaginaOtraLiga } from "../componentes/PaginaOtraLiga";
 import { useDetallesLigas, useMisLigas } from "../consultas/ligas";
 import { suscribirLigaDestino, tomarLigaPendiente } from "../modelo/navegacion";
+import { debeMontar, ligasEnVentana } from "../modelo/ventana";
 import type { Miembro } from "../modelo/ranking";
 
 /** Privadas v3: paginador horizontal por liga con halo del escudo y página final «Otra liga». */
@@ -45,7 +46,6 @@ export function PantallaPrivadas({ ligaInicialId }: { ligaInicialId?: string }) 
 
   const lista = useMemo(() => ligas.data ?? [], [ligas.data]);
   const ids = useMemo(() => lista.map((l) => l.id), [lista]);
-  const detalles = useDetallesLigas(ids, dentro && !ligas.isPending);
 
   const [pagina, setPagina] = useState(0);
   const [refrescando, setRefrescando] = useState(false);
@@ -63,6 +63,18 @@ export function PantallaPrivadas({ ligaInicialId }: { ligaInicialId?: string }) 
 
   const totalPaginas = lista.length + 1;
   const paginaSegura = Math.max(0, Math.min(pagina, totalPaginas - 1));
+  // Solo se piden la liga activa y la siguiente; con enlace directo, las de la liga destino.
+  const paginaDestino = destinoId ? lista.findIndex((l) => l.id === destinoId) : -1;
+  const idsVentana = ligasEnVentana(ids, paginaDestino >= 0 ? paginaDestino : paginaSegura);
+  const detalles = useDetallesLigas(idsVentana, dentro && !ligas.isPending);
+  const detallesPorId = useMemo(() => {
+    const mapa = new Map<string, (typeof detalles)[number]>();
+    idsVentana.forEach((id, i) => {
+      const consulta = detalles[i];
+      if (consulta) mapa.set(id, consulta);
+    });
+    return mapa;
+  }, [detalles, idsVentana]);
 
   useEffect(() => {
     if (!destinoId || lista.length === 0 || width <= 0) return;
@@ -78,13 +90,13 @@ export function PantallaPrivadas({ ligaInicialId }: { ligaInicialId?: string }) 
   }, [destinoId, lista, width]);
 
   const colores = useMemo(() => {
-    const deLigas = lista.map((_, i) => {
-      const miembros = (detalles[i]?.data?.miembros ?? []) as unknown as Miembro[];
+    const deLigas = lista.map((liga) => {
+      const miembros = (detallesPorId.get(liga.id)?.data?.miembros ?? []) as unknown as Miembro[];
       const escudo = miembros.find((m) => m.es_yo)?.estrategia?.escudo;
       return escudo ? tinteEscudo(escudoDeApi(escudo)) : color.accent;
     });
     return [...deLigas, color.accent];
-  }, [lista, detalles, color.accent]);
+  }, [lista, detallesPorId, color.accent]);
 
   const alDesplazar = useCallback(
     (ev: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -99,7 +111,9 @@ export function PantallaPrivadas({ ligaInicialId }: { ligaInicialId?: string }) 
   const refrescar = useCallback(async () => {
     setRefrescando(true);
     try {
-      const activa = detalles[paginaSegura];
+      const activa = paginaSegura < lista.length
+        ? detallesPorId.get(lista[paginaSegura]!.id)
+        : undefined;
       await Promise.all([
         ligas.refetch(),
         yo.refetch(),
@@ -108,7 +122,7 @@ export function PantallaPrivadas({ ligaInicialId }: { ligaInicialId?: string }) 
     } finally {
       setRefrescando(false);
     }
-  }, [detalles, ligas, paginaSegura, yo]);
+  }, [detallesPorId, lista, ligas, paginaSegura, yo]);
 
   // En iOS la zona segura ya incluye la barra de pestañas nativa; en Android la cápsula flota por encima.
   const paddingAbajo = Platform.OS === "ios" ? zona.bottom + 14 : zona.bottom + 84;
@@ -169,20 +183,28 @@ export function PantallaPrivadas({ ligaInicialId }: { ligaInicialId?: string }) 
               style={styles.paginador}
             >
               {lista.map((liga, i) => {
-                const consulta = detalles[i];
+                const consulta = detallesPorId.get(liga.id);
                 return (
                   <View key={liga.id} style={[styles.envolturaPagina, { width }]}>
-                    <PaginaLiga
-                      id={liga.id}
-                      nombreInicial={liga.nombre}
-                      nMiembrosInicial={liga.n_miembros}
-                      detalle={consulta?.data}
-                      cargando={Boolean(consulta?.isPending)}
-                      error={Boolean(consulta?.isError)}
-                      refrescando={refrescando}
-                      alReintentar={() => void consulta?.refetch()}
-                      alRefrescar={() => void refrescar()}
-                    />
+                    {debeMontar(i, paginaSegura, Boolean(consulta?.data)) ? (
+                      <PaginaLiga
+                        id={liga.id}
+                        nombreInicial={liga.nombre}
+                        nMiembrosInicial={liga.n_miembros}
+                        detalle={consulta?.data}
+                        cargando={Boolean(consulta?.isPending)}
+                        error={Boolean(consulta?.isError)}
+                        refrescando={refrescando}
+                        alReintentar={() => void consulta?.refetch()}
+                        alRefrescar={() => void refrescar()}
+                      />
+                    ) : (
+                      <View style={styles.hueco}>
+                        <Esqueleto alto={58} ancho="65%" />
+                        <Esqueleto alto={38} ancho="100%" />
+                        <Esqueleto alto={60} ancho="100%" />
+                      </View>
+                    )}
                   </View>
                 );
               })}
@@ -228,6 +250,7 @@ const styles = StyleSheet.create({
   cuerpo: { flex: 1 },
   paginador: { flex: 1 },
   envolturaPagina: { flex: 1 },
+  hueco: { flex: 1, gap: 14, paddingHorizontal: 16, paddingTop: 34 },
   indicador: {
     height: 22,
     flexDirection: "row",

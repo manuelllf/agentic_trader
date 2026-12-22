@@ -45,8 +45,8 @@ export type CursorRevision = {
   resultado_inscripcion_id: number | null;
 };
 
-export function getSeguimiento() {
-  return llamar<SeguimientoEstrategia[]>("/liga/seguimiento");
+export function getSeguimiento(senal?: AbortSignal) {
+  return llamar<SeguimientoEstrategia[]>("/liga/seguimiento", { signal: senal });
 }
 
 export function marcarSeguimientos(items: CursorRevision[]) {

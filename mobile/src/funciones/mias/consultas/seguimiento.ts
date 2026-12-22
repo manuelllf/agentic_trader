@@ -27,8 +27,8 @@ export function useResumenSeguimiento(activa: boolean) {
   return useQuery({
     queryKey: CLAVE_RESUMEN,
     enabled: activa,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET("/liga/yo/seguimiento");
+    queryFn: async ({ signal }) => {
+      const { data, error, response } = await api.GET("/liga/yo/seguimiento", { signal });
       if (!data) throw errorDeApi(response.status, error);
       return data;
     },
@@ -44,9 +44,10 @@ export function useBuscarEmpresaSeguimiento(texto: string) {
   return useQuery({
     queryKey: ["liga", "seguimiento", "buscar-empresas", q] as const,
     enabled: q.length > 0,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data, error, response } = await api.GET("/liga/yo/seguimiento/empresas/buscar", {
         params: { query: { q } },
+        signal,
       });
       if (!data) throw errorDeApi(response.status, error);
       return data;
@@ -64,9 +65,10 @@ export function useDetalleCartera(id: string | null) {
   return useQuery({
     queryKey: claveDetalle(id ?? ""),
     enabled: id != null,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data, error, response } = await api.GET("/liga/yo/seguimiento/carteras/{id}", {
         params: { path: { id: id as string } },
+        signal,
       });
       if (!data) throw errorDeApi(response.status, error);
       return data;
@@ -84,9 +86,10 @@ export function useSerieCartera(id: string | null, per: PeriodoSerie) {
   return useQuery({
     queryKey: claveSerie(id ?? "", per),
     enabled: id != null && per !== "total",
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data, error, response } = await api.GET("/liga/yo/seguimiento/carteras/{id}/serie", {
         params: { path: { id: id as string }, query: { per } },
+        signal,
       });
       if (!data) throw errorDeApi(response.status, error);
       return data;
@@ -102,9 +105,10 @@ export function useCoincidenciasCartera(id: string | null, activa: boolean) {
   return useQuery({
     queryKey: claveCoincidencias(id ?? ""),
     enabled: id != null && activa,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data, error, response } = await api.GET("/liga/yo/seguimiento/carteras/{id}/coincidencias", {
         params: { path: { id: id as string } },
+        signal,
       });
       if (!data) throw errorDeApi(response.status, error);
       return data;

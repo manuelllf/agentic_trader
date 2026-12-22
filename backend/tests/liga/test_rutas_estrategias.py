@@ -513,6 +513,221 @@ def test_ventana_de_cambios_por_la_api(api) -> None:  # noqa: ANN001
         cx.execute("delete from liga.temporadas where id = %s", (tid,))
 
 
+def _foto_para(cx, creado, empresas):  # noqa: ANN001, ANN202
+    fin = datetime.now(UTC) - timedelta(hours=1)
+    fid = cx.execute(
+        "insert into foto (alcance, inicio, fin, estado) values ('nasdaq', %s, %s, 'completa') "
+        "returning id", (fin - timedelta(hours=1), fin)).fetchone()[0]
+    creado["fotos"].append(fid)
+    for t, nombre in empresas:
+        cx.execute(
+            "insert into fundamentals_snapshot (ticker, captured_at, sector, industry, name, "
+            "price, market_cap_usd, pe_trailing, high_52w, foto_id) "
+            "values (%s, %s, 'Technology', 'Software', %s, 50, 1e9, 15, 60, %s)",
+            (t, fin, nombre, fid))
+    rid = cx.execute(
+        "insert into scan_runs (scan_at, cadence, decide, foto_id) values "
+        "(%s, 'decisión/full', true, %s) returning id", (fin + timedelta(minutes=15), fid),
+    ).fetchone()[0]
+    for t, _nombre in empresas:
+        cx.execute(
+            "insert into scan_audit (scan_at, ticker, scan_run_id, decide, jev_fundamentals, "
+            "jev_valuation, jev_financing, jev_catalyst) "
+            "values (%s, %s, %s, true, 9, 8, 7, 6)", (fin + timedelta(minutes=15), t, rid))
+    return fid, rid
+
+
+def _temporada(cx, creado):  # noqa: ANN001, ANN202
+    tid = cx.execute(
+        "insert into liga.temporadas (nombre, n_jornadas, cuenta, estado) values "
+        "('T. sonda', 12, true, 'en_juego') returning id").fetchone()[0]
+    creado["temporadas"].append(tid)
+    return tid
+
+
+def _contar(cliente, cab, uid):  # noqa: ANN001, ANN202
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+
+    sentencias: list[str] = []
+    activo = {"si": False}
+
+    def cuenta(conn, cursor, sentencia, params, context, many):  # noqa: ANN001, ANN002, ANN003, ANN202
+        if activo["si"]:
+            sentencias.append(sentencia)
+
+    event.listen(Engine, "before_cursor_execute", cuenta)
+    try:
+        activo["si"] = True
+        r = cliente.get("/liga/estrategias/ventana", headers=cab(uid))
+    finally:
+        activo["si"] = False
+        event.remove(Engine, "before_cursor_execute", cuenta)
+    return r, sentencias
+
+
+def _empresa_esperada(ticker: str, nombre: str) -> dict:
+    return {"ticker": ticker, "nombre": nombre, "sector": "Technology",
+            "peso": "20.0000", "corto": nombre}
+
+
+def _iso(instante: datetime) -> str:
+    return instante.isoformat().replace("+00:00", "Z")
+
+
+def test_ventana_respuesta_y_consultas(api) -> None:  # noqa: ANN001
+    import json
+    from zoneinfo import ZoneInfo
+
+    cliente, cab, usuario, _foto, _jornada, cx = api
+    hoy = datetime.now(UTC).date()
+    creado = {"fotos": [], "temporadas": []}
+    jornadas: list[int] = []
+
+    def apuntada(uid, nombre, **kw):  # noqa: ANN001, ANN202
+        eid = _crear(cliente, cab, uid, nombre)
+        rec = _receta(cliente, cab, uid, eid, **kw).json()
+        assert cliente.post(f"/liga/estrategias/{eid}/apuntar",
+                            headers=cab(uid)).status_code == 200
+        return eid, rec["id"]
+
+    try:
+        # 0 estrategias y sin ventana
+        u0 = usuario()
+        assert cliente.get("/liga/estrategias/ventana", headers=cab(u0)).content == b"[]"
+        u1 = usuario()
+        apuntada(u1, "Sin ventana")
+        assert cliente.get("/liga/estrategias/ventana", headers=cab(u1)).content == b"[]"
+
+        foto_id, scan_id = _foto_para(cx, creado, [(t, f"Empresa {t}") for t, *_ in _EMPRESAS])
+        tid = _temporada(cx, creado)
+        ahora = datetime.now(UTC)
+
+        def jornada(numero, estado, dia_base, dia_inicio, cierre, foto=None, scan=None):  # noqa: ANN001, ANN202
+            jid = cx.execute(
+                "insert into liga.jornadas (temporada_id, numero, dia_base, dia_inicio, dia_fin, "
+                "cierre_inscripcion, estado, foto_id, scan_run_id) "
+                "values (%s,%s,%s,%s,%s,%s,%s,%s,%s) returning id",
+                (tid, numero, dia_base, dia_inicio, dia_inicio + timedelta(days=7), cierre,
+                 estado, foto, scan)).fetchone()[0]
+            jornadas.append(jid)
+            return jid
+
+        def inscripcion(jid, eid, rid, tickers):  # noqa: ANN001, ANN202
+            iid = cx.execute(
+                "insert into liga.inscripciones (jornada_id, estrategia_id, receta_id, estado) "
+                "values (%s,%s,%s,'formada') returning id", (jid, eid, rid)).fetchone()[0]
+            for t in tickers:
+                cx.execute("insert into liga.posiciones (inscripcion_id, ticker, peso) "
+                           "values (%s,%s,20)", (iid, t))
+            return iid
+
+        # Formando: programada con corte pasado, abre mañana
+        uf = usuario()
+        ef, _rf = apuntada(uf, "Formando")
+        jform = jornada(11, "programada", hoy, hoy + timedelta(days=1),
+                        ahora - timedelta(hours=1))
+        from datetime import time as _hora
+        cierra_manana = _iso(datetime.combine(hoy + timedelta(days=1), _hora(9),
+                                              ZoneInfo("America/New_York")).astimezone(UTC))
+        esperado_formando = [{"estrategia_id": ef, "fase": "formando", "jornada_id": jform,
+                              "cierra": cierra_manana, "cartera": [], "quitadas": [],
+                              "quitadas_formacion": [], "proxima": None, "motivos": {}}]
+        respuesta = cliente.get("/liga/estrategias/ventana", headers=cab(uf))
+        assert respuesta.content == json.dumps(
+            esperado_formando, separators=(",", ":"), ensure_ascii=False).encode()
+        cx.execute("delete from liga.jornadas where id = %s", (jform,))
+        jornadas.remove(jform)
+
+        # Cambios con 2 y 5 estrategias compartiendo jornada formada
+        jcamb = jornada(12, "formada", hoy, hoy + timedelta(days=1),
+                        ahora - timedelta(hours=1), foto_id, scan_id)
+        conteos: dict[str, int] = {}
+        for n, etiqueta in ((2, "DOS"), (5, "CINCO")):
+            u = usuario()
+            ids_cambios: list[str] = []
+            for i in range(n):
+                eid, rid = apuntada(u, f"Cambios {etiqueta} {i}",
+                                    excluidas=["ZPA"] if i == 0 else [])
+                ids_cambios.append(eid)
+                todas = [t for t, *_ in _EMPRESAS]
+                tickers = todas[1:] if i == 0 else todas[:3]
+                inscripcion(jcamb, eid, rid, tickers)
+            r, sentencias = _contar(cliente, cab, u)
+            conteos[etiqueta] = len(sentencias)
+            esperado_cambios = []
+            for i, eid in enumerate(ids_cambios):
+                if i == 0:
+                    cartera = [_empresa_esperada(t, f"Empresa {t}") for t, *_ in _EMPRESAS[1:]]
+                    quitadas = [{"ticker": "ZPA", "nombre": "Empresa ZPA", "corto": "Empresa ZPA"}]
+                    quitadas_formacion = ["ZPA"]
+                else:
+                    cartera = [_empresa_esperada(t, f"Empresa {t}") for t, *_ in _EMPRESAS[:3]]
+                    quitadas, quitadas_formacion = [], []
+                esperado_cambios.append({
+                    "estrategia_id": eid, "fase": "cambios", "jornada_id": jcamb,
+                    "cierra": cierra_manana, "cartera": cartera, "quitadas": quitadas,
+                    "quitadas_formacion": quitadas_formacion, "proxima": None, "motivos": {}})
+            assert r.status_code == 200, r.text
+            assert r.content == json.dumps(
+                esperado_cambios, separators=(",", ":"), ensure_ascii=False).encode()
+        # El número de consultas no crece con el número de estrategias y baja de las 16.
+        assert conteos["DOS"] <= 16, conteos
+        assert conteos["CINCO"] == conteos["DOS"], conteos
+        cx.execute("delete from liga.inscripciones where jornada_id = %s", (jcamb,))
+        cx.execute("delete from liga.jornadas where id = %s", (jcamb,))
+        jornadas.remove(jcamb)
+
+        # Siguiente sin escaneo nuevo y con escaneo nuevo (mantener)
+        jant = jornada(13, "formada", hoy - timedelta(days=7), hoy - timedelta(days=6),
+                       ahora - timedelta(days=7), foto_id, scan_id)
+        us = usuario()
+        es, rs = apuntada(us, "Siguiente")
+        inscripcion(jant, es, rs, ["ZPA", "ZPB"])
+        jsig = jornada(14, "programada", hoy + timedelta(days=7), hoy + timedelta(days=8),
+                       ahora + timedelta(days=7))
+        cierre_sig = ahora + timedelta(days=7)
+        esperado_sig = [{"estrategia_id": es, "fase": "siguiente", "jornada_id": jsig,
+                         "cierra": _iso(cierre_sig),
+                         "cartera": [_empresa_esperada("ZPA", "Empresa ZPA"),
+                                     _empresa_esperada("ZPB", "Empresa ZPB")],
+                         "quitadas": [], "quitadas_formacion": [], "proxima": None, "motivos": {}}]
+        respuesta = cliente.get("/liga/estrategias/ventana", headers=cab(us))
+        assert respuesta.content == json.dumps(
+            esperado_sig, separators=(",", ":"), ensure_ascii=False).encode()
+        foto2, scan2 = _foto_para(cx, creado, [("ZPA", "Zeta Dos"), ("ZPB", "Zeta Be Dos"),
+                                               ("ZPC", "Zeta Ce Dos")])
+        cx.execute("update liga.jornadas set foto_id = %s, scan_run_id = %s where id = %s",
+                   (foto2, scan2, jsig))
+        esperado_sig[0]["proxima"] = [_empresa_esperada("ZPA", "Zeta Dos"),
+                                      _empresa_esperada("ZPB", "Zeta Be Dos"),
+                                      _empresa_esperada("ZPC", "Zeta Ce Dos")]
+        respuesta = cliente.get("/liga/estrategias/ventana", headers=cab(us))
+        assert respuesta.content == json.dumps(
+            esperado_sig, separators=(",", ":"), ensure_ascii=False).encode()
+        # mantener: la siguiente copia la cartera actual
+        cliente.post(f"/liga/estrategias/{es}/cada-dia-1", json={"opcion": "mantener"},
+                     headers=cab(us))
+        esperado_sig[0]["proxima"] = [_empresa_esperada("ZPA", "Zeta Dos"),
+                                      _empresa_esperada("ZPB", "Zeta Be Dos")]
+        respuesta = cliente.get("/liga/estrategias/ventana", headers=cab(us))
+        assert respuesta.content == json.dumps(
+            esperado_sig, separators=(",", ":"), ensure_ascii=False).encode()
+    finally:
+        for jid in jornadas:
+            cx.execute("delete from liga.inscripciones where jornada_id = %s", (jid,))
+            cx.execute("delete from liga.jornadas where id = %s", (jid,))
+        for fid in creado["fotos"]:
+            cx.execute("delete from scan_audit where scan_run_id in "
+                       "(select id from scan_runs where foto_id = %s)", (fid,))
+            cx.execute("delete from scan_runs where foto_id = %s", (fid,))
+            cx.execute("delete from fundamentals_snapshot where foto_id = %s", (fid,))
+            cx.execute("delete from foto where id = %s", (fid,))
+        for tid in creado["temporadas"]:
+            cx.execute("delete from liga.jornadas where temporada_id = %s", (tid,))
+            cx.execute("delete from liga.temporadas where id = %s", (tid,))
+
+
 def test_avisos_por_la_api_son_de_la_cuenta(api, monkeypatch) -> None:  # noqa: ANN001
     cliente, cab, usuario, *_ = api
     from app import push

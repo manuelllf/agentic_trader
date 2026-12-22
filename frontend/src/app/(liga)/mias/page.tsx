@@ -113,7 +113,7 @@ function MiasInterna() {
   const { datos: estrategias, fallo, refrescar } = useCache<ListaEstrategias>(
     estado !== "cargando" && dentro ? "mis-estrategias" : null, misEstrategias);
   const { datos: borradorNueva } = useCache<BorradorGuardado | null | string>(
-    estado !== "cargando" && dentro ? "borrador:nueva" : null, () => leerBorrador("nueva"), 60_000);
+    estado !== "cargando" && dentro ? "borrador:nueva" : null, (senal) => leerBorrador("nueva", senal), 60_000);
   const { datos: catalogo } = useCache<Catalogo | string>(
     dentro ? "catalogo-ampliado" : null, getCatalogoAmpliado, 300_000);
   const lista = Array.isArray(estrategias) ? estrategias : [];
@@ -123,9 +123,11 @@ function MiasInterna() {
   const jornadaId = typeof portada === "object" && portada ? portada.en_juego?.id ?? null : null;
   const pideClasificacion = dentro && !!yo && hayJugando && !!temporada;
   const { datos: clasificacion, fallo: falloClasificacion } = useCache<Clasificacion | string>(
-    pideClasificacion ? `clasificacion:${yo?.alias ?? ""}` : null, () => getClasificacion({ alias: yo?.alias }), 120_000);
+    pideClasificacion ? `clasificacion:${yo?.alias ?? ""}` : null,
+    (senal) => getClasificacion({ alias: yo?.alias }, senal), 120_000);
   const { datos: jornada, fallo: falloJornada } = useCache<JornadaDetalle | string>(
-    hayJugando && jornadaId !== null ? `jornada:${jornadaId}` : null, () => getJornadaPublica(jornadaId as number), 120_000);
+    hayJugando && jornadaId !== null ? `jornada:${jornadaId}` : null,
+    (senal) => getJornadaPublica(jornadaId as number, senal), 120_000);
   const { datos: seguimiento, fallo: falloSeguimiento } = useCache<SeguimientoEstrategia[] | string>(
     dentro ? "seguimiento" : null, getSeguimiento);
   const { datos: ventanas, fallo: falloVentanas } = useCache<Ventana[] | string>(dentro ? "ventana" : null, miVentana);

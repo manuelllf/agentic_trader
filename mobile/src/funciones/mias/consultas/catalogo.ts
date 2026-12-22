@@ -10,10 +10,10 @@ export function useCatalogoAmpliadoMias(activa: boolean) {
   return useQuery({
     queryKey: ["liga", "catalogo", "ampliado", idioma],
     enabled: activa,
-    queryFn: async (): Promise<CatalogoAmpliadoMias> => {
+    queryFn: async ({ signal }): Promise<CatalogoAmpliadoMias> => {
       const { data, response } = await api.GET(
         "/liga/catalogo",
-        { params: { query: { ampliado: true } } } as never,
+        { params: { query: { ampliado: true } }, signal } as never,
       );
       if (!data) throw new ErrorApi(response.status);
       return data as unknown as CatalogoAmpliadoMias;

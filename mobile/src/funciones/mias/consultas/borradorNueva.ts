@@ -8,9 +8,10 @@ export function useBorradorNueva(activa: boolean) {
   return useQuery({
     queryKey: ["liga", "borrador", "nueva"],
     enabled: activa,
-    queryFn: async (): Promise<BorradorNuevaApi | null> => {
+    queryFn: async ({ signal }): Promise<BorradorNuevaApi | null> => {
       const { data, response } = await api.GET("/liga/borradores/{clave}", {
         params: { path: { clave: "nueva" } },
+        signal,
       });
       if (response.status === 404) return null;
       if (!response.ok) throw new ErrorApi(response.status);
