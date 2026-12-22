@@ -5672,6 +5672,8 @@ export interface components {
             edad: number;
             /** Email */
             email: string;
+            /** Idioma */
+            idioma?: ("es" | "en") | null;
             /** Origen */
             origen: string;
             procedencia?: components["schemas"]["ProcedenciaIn"] | null;

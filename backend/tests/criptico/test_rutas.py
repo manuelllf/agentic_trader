@@ -240,7 +240,7 @@ def test_suscripcion_confirmacion_baja(api):
     c.post("/criptico/suscripcion", json={"email": prefijo + "-en@prueba.local", "idioma": "en"})
     urls = re.findall(r"https?://[^\s]+", mensajes[-1][2])
     assert {urlsplit(url).path for url in urls if "token=" in url} == {
-        "/en/criptico/confirmar", "/en/criptico/baja"}
+        "/en/criptico/confirm", "/en/criptico/unsubscribe"}
 
 
 def test_limite_y_correo_fallido(api, monkeypatch):

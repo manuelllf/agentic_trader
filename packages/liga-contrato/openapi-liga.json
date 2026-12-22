@@ -8312,6 +8312,21 @@
             "title": "Email",
             "type": "string"
           },
+          "idioma": {
+            "anyOf": [
+              {
+                "enum": [
+                  "es",
+                  "en"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idioma"
+          },
           "origen": {
             "maxLength": 300,
             "minLength": 1,
