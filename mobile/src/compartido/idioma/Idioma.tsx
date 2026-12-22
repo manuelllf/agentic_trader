@@ -20,6 +20,7 @@ import esComun from "@vennett/textos/messages/es/common.json";
 import esLiga from "@vennett/textos/messages/es/league.json";
 import esSistema from "@vennett/textos/messages/es/system.json";
 import esEstrategias from "@vennett/textos/messages/es/strategies.json";
+import esSeguimiento from "@vennett/textos/messages/es/seguimiento.json";
 import enApp from "@vennett/textos/messages/en/app.json";
 import enAppBase from "@vennett/textos/messages/en/appBase.json";
 import enAppCrear from "@vennett/textos/messages/en/appCrear.json";
@@ -38,11 +39,12 @@ import enComun from "@vennett/textos/messages/en/common.json";
 import enLiga from "@vennett/textos/messages/en/league.json";
 import enSistema from "@vennett/textos/messages/en/system.json";
 import enEstrategias from "@vennett/textos/messages/en/strategies.json";
+import enSeguimiento from "@vennett/textos/messages/en/seguimiento.json";
 
 // Catálogos planos (claves con prefijo de dominio, como en la web). Se amplía por dominio al crecer.
 const CATALOGOS = {
-  es: { ...esApp, ...esAppBase, ...esAppCrear, ...esAppCuenta, ...esAppFicha, ...esAppLiga, ...esAppMias, ...esAccount, ...esAuth, ...esBuilder, ...esComun, ...esEditorial, ...esEstrategias, ...esHelp, ...esLearn, ...esLegal, ...esLiga, ...esSistema },
-  en: { ...enApp, ...enAppBase, ...enAppCrear, ...enAppCuenta, ...enAppFicha, ...enAppLiga, ...enAppMias, ...enAccount, ...enAuth, ...enBuilder, ...enComun, ...enEditorial, ...enEstrategias, ...enHelp, ...enLearn, ...enLegal, ...enLiga, ...enSistema },
+  es: { ...esApp, ...esAppBase, ...esAppCrear, ...esAppCuenta, ...esAppFicha, ...esAppLiga, ...esAppMias, ...esAccount, ...esAuth, ...esBuilder, ...esComun, ...esEditorial, ...esEstrategias, ...esHelp, ...esLearn, ...esLegal, ...esLiga, ...esSeguimiento, ...esSistema },
+  en: { ...enApp, ...enAppBase, ...enAppCrear, ...enAppCuenta, ...enAppFicha, ...enAppLiga, ...enAppMias, ...enAccount, ...enAuth, ...enBuilder, ...enComun, ...enEditorial, ...enEstrategias, ...enHelp, ...enLearn, ...enLegal, ...enLiga, ...enSeguimiento, ...enSistema },
 } as const;
 
 export type Idioma = keyof typeof CATALOGOS;

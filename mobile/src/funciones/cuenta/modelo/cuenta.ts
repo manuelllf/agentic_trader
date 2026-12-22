@@ -23,6 +23,24 @@ export function aliasLimpio(valor: string): string {
   return valor.trim().toLowerCase();
 }
 
+/** Clave del resumen de avisos de Cuenta, como la web: push de este dispositivo y correo. */
+export function resumenAvisosCuenta(
+  cargando: boolean,
+  push: boolean,
+  correo: boolean,
+): string | null {
+  if (cargando) return null;
+  if (push && correo) return "app_cuenta_avisos_resumen";
+  if (push) return "app_cuenta_avisos_solo_push";
+  if (correo) return "account_avisos_resumen_correo";
+  return "account_avisos_resumen_ninguno";
+}
+
+/** El bloqueo por permiso denegado solo se limpia cuando el permiso ya esta concedido. */
+export function limpiaBloqueo(permiso: string, bloqueado: boolean): boolean {
+  return permiso === "concedido" ? false : bloqueado;
+}
+
 /** Texto de un comentario listo para enviar, o null si está vacío o solo tiene espacios. */
 export function comentarioListo(valor: string): string | null {
   const limpio = valor.trim();

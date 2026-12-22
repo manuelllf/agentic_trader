@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Stack, useRouter } from "expo-router";
@@ -30,6 +30,8 @@ type Props = {
   tituloAlBajar?: boolean;
   /** Color de halo superior (p. ej. el color principal del escudo en la Ficha). */
   haloColor?: string;
+  /** Tirar para refrescar, igual que en PaginaNivel. */
+  refreshControl?: ComponentProps<typeof ScrollView>["refreshControl"];
 };
 
 // A partir de aquí la cabeza de la página (escudo y nombre) ya ha pasado por debajo de la barra.
@@ -52,6 +54,7 @@ export function PaginaDetalle({
   hoja = false,
   tituloAlBajar = false,
   haloColor,
+  refreshControl,
 }: Props) {
   const { color } = useTema();
   const t = useTranslations();
@@ -113,6 +116,7 @@ export function PaginaDetalle({
           onScroll={alDesplazar}
           scrollEventThrottle={32}
           keyboardShouldPersistTaps="handled"
+          refreshControl={refreshControl}
           contentContainerStyle={[styles.pagina, { paddingBottom: (conBarra ? 110 : 0) + zona.bottom + 24 }]}
         >
           {children}
@@ -195,6 +199,7 @@ export function PaginaDetalle({
           contentInsetAdjustmentBehavior="automatic"
           automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
+          refreshControl={refreshControl}
           contentContainerStyle={[styles.pagina, { paddingBottom: (conBarra ? 110 : 0) + zona.bottom + 24 }]}
         >
           {children}

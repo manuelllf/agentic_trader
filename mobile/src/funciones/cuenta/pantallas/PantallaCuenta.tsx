@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { AppState, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
@@ -8,7 +8,9 @@ import { useTranslations } from "use-intl";
 import { useUrlWeb } from "@/compartido/api/Api";
 import { urlWeb } from "@/compartido/idioma/urlWeb";
 import { useIdiomaApp } from "@/compartido/idioma/Idioma";
+import { notificaciones } from "@/compartido/avisos/puerto";
 import { useAvisosSinLeer, useYo } from "@/compartido/liga/datos";
+import { usePreferencia } from "@/compartido/preferencias/Preferencias";
 import { useSesion, useSesiones } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
 import { useToast } from "@/compartido/toast/ProveedorToast";
@@ -19,7 +21,7 @@ import { PaginaNivel } from "@/compartido/ui/PaginaNivel";
 import { Chevron, Fila } from "@/compartido/ui/Fila";
 import { Lista } from "@/compartido/ui/Lista";
 import { Vacio } from "@/compartido/ui/Vacio";
-import { correoOculto } from "../modelo/cuenta";
+import { correoOculto, resumenAvisosCuenta } from "../modelo/cuenta";
 import { useDescargarMisDatos } from "./exportar";
 import { Pie } from "./Marco";
 import { BloqueAsistentes } from "./BloqueAsistentes";
@@ -44,10 +46,84 @@ export function PantallaCuenta() {
   const dentro = sesion.estado === "dentro";
   const yo = useYo(dentro);
   const sinLeer = useAvisosSinLeer(dentro);
+  const [dispositivo] = usePreferencia<"activo" | "apagado">("avisos.dispositivo", "apagado", ["activo", "apagado"]);
+  const [pushDispositivo, setPushDispositivo] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!dentro) return;
+    let vivo = true;
+    void (async () => {
+      try {
+        const permiso = await notificaciones().permiso();
+        if (vivo) setPushDispositivo(dispositivo === "activo" && permiso === "concedido");
+      } catch {
+        if (vivo) setPushDispositivo(false);
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [dentro, dispositivo]);
+  // Al volver del sistema o de Avisos el resumen se recalcula con el permiso actual.
+  useEffect(() => {
+    if (!dentro) return;
+    const sub = AppState.addEventListener("change", (estado) => {
+      if (estado !== "active") return;
+      void notificaciones()
+        .permiso()
+        .then((permiso) => setPushDispositivo(dispositivo === "activo" && permiso === "concedido"))
+        .catch(() => setPushDispositivo(false));
+    });
+    return () => sub.remove();
+  }, [dentro, dispositivo]);
   const datos = useDescargarMisDatos();
   const WEB = useUrlWeb();
 
   const campana = <Campana sinLeer={sinLeer.data ?? 0} alPulsar={() => router.push("/avisos")} />;
+
+  const valor = (texto: string) => (
+    <View style={styles.final}>
+      {texto ? <Text numberOfLines={1} style={[styles.valor, { color: color.muted }]}>{texto}</Text> : null}
+      <Chevron />
+    </View>
+  );
+
+  // Mismas filas con sesión y sin sesión: idioma, cómo funciona y legal no piden cuenta.
+  const filaIdioma = (
+    <Fila
+      titulo={t("common_idioma")}
+      inicio={<IconoCuenta nombre="idioma" />}
+      final={valor(preferencia === "auto" ? t("app_cuenta_idioma_auto") : idioma === "en" ? t("account_idioma_en") : t("account_idioma_es"))}
+      alPulsar={() => setHojaIdioma(true)}
+    />
+  );
+  const filaComoFunciona = (
+    <Fila
+      titulo={t("app_cuenta_como_funciona")}
+      inicio={<IconoCuenta nombre="metodo" />}
+      final={<Chevron />}
+      alPulsar={() => router.push("/paginas/como-funciona")}
+    />
+  );
+  const filaLegal = (
+    <Fila
+      titulo={t("account_legal")}
+      inicio={<IconoCuenta nombre="legal" />}
+      final={<Chevron />}
+      alPulsar={() => router.push("/cuenta/legal")}
+    />
+  );
+  const hojaIdiomaEl = (
+    <HojaAcciones
+      visible={hojaIdioma}
+      titulo={t("common_idioma")}
+      acciones={[
+        { texto: t("app_cuenta_idioma_auto"), onPress: () => elegir("auto") },
+        { texto: t("account_idioma_es"), onPress: () => elegir("es") },
+        { texto: t("account_idioma_en"), onPress: () => elegir("en") },
+      ]}
+      onCerrar={() => setHojaIdioma(false)}
+    />
+  );
 
   if (sesion.estado === "cargando") return null;
   if (!dentro) {
@@ -72,6 +148,16 @@ export function PantallaCuenta() {
       <PaginaNivel titulo={t("app_cuenta_titulo")} derecha={botonEntrar}>
         <Vacio titulo={t("app_cuenta_sin_sesion_t")} texto={t("app_cuenta_sin_sesion_d")} />
         <Boton texto={t("auth_entrar")} onPress={() => router.push("/(acceso)/entrar")} />
+        <Grupo>
+          <Lista sangria={57}>{filaIdioma}</Lista>
+        </Grupo>
+        <Grupo>
+          <Lista sangria={57}>
+            {filaComoFunciona}
+            {filaLegal}
+          </Lista>
+        </Grupo>
+        {hojaIdiomaEl}
       </PaginaNivel>
     );
   }
@@ -85,12 +171,7 @@ export function PantallaCuenta() {
 
   const alias = yo.data?.alias ?? "";
   const correo = sesion.estado === "dentro" ? correoOculto(sesion.sesion.user.email ?? "") : "";
-  const valor = (texto: string) => (
-    <View style={styles.final}>
-      {texto ? <Text numberOfLines={1} style={[styles.valor, { color: color.muted }]}>{texto}</Text> : null}
-      <Chevron />
-    </View>
-  );
+  const claveResumen = resumenAvisosCuenta(pushDispositivo === null, pushDispositivo === true, Boolean(yo.data?.avisos_correo));
 
   return (
     <PaginaNivel titulo={t("app_cuenta_titulo")} derecha={campana}>
@@ -159,14 +240,9 @@ export function PantallaCuenta() {
                 titulo={t("account_avisos")}
                 inicio={<IconoCuenta nombre="avisos" />}
                 alPulsar={() => router.push("/cuenta/avisos")}
-                final={valor(yo.data.avisos_correo ? t("app_cuenta_avisos_resumen") : t("app_cuenta_avisos_solo_push"))}
+                final={valor(claveResumen ? t(claveResumen) : "")}
               />
-              <Fila
-                titulo={t("common_idioma")}
-                inicio={<IconoCuenta nombre="idioma" />}
-                final={valor(preferencia === "auto" ? t("app_cuenta_idioma_auto") : idioma === "en" ? t("account_idioma_en") : t("account_idioma_es"))}
-                alPulsar={() => setHojaIdioma(true)}
-              />
+              {filaIdioma}
             </Lista>
           </Grupo>
 
@@ -192,24 +268,14 @@ export function PantallaCuenta() {
 
           <Grupo>
             <Lista sangria={57}>
-              <Fila
-                titulo={t("app_cuenta_como_funciona")}
-                inicio={<IconoCuenta nombre="metodo" />}
-                final={<Chevron />}
-                alPulsar={() => router.push("/paginas/como-funciona")}
-              />
+              {filaComoFunciona}
               <Fila
                 titulo={t("app_cuenta_aprender")}
                 inicio={<IconoCuenta nombre="aprender" />}
                 final={<Chevron />}
                 alPulsar={() => router.push("/paginas/aprender")}
               />
-              <Fila
-                titulo={t("account_legal")}
-                inicio={<IconoCuenta nombre="legal" />}
-                final={<Chevron />}
-                alPulsar={() => router.push("/cuenta/legal")}
-              />
+              {filaLegal}
               <Fila
                 titulo={t("account_enviar_comentarios")}
                 inicio={<IconoCuenta nombre="bug" />}
@@ -242,16 +308,7 @@ export function PantallaCuenta() {
           </Grupo>
         </View>
       )}
-      <HojaAcciones
-        visible={hojaIdioma}
-        titulo={t("common_idioma")}
-        acciones={[
-          { texto: t("app_cuenta_idioma_auto"), onPress: () => elegir("auto") },
-          { texto: t("account_idioma_es"), onPress: () => elegir("es") },
-          { texto: t("account_idioma_en"), onPress: () => elegir("en") },
-        ]}
-        onCerrar={() => setHojaIdioma(false)}
-      />
+      {hojaIdiomaEl}
       <HojaComentarios visible={hojaComentarios} onCerrar={() => setHojaComentarios(false)} />
     </PaginaNivel>
   );

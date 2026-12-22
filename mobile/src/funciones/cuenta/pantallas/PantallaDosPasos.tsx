@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SvgXml } from "react-native-svg";
 import { useTranslations } from "use-intl";
@@ -95,8 +96,12 @@ export function PantallaDosPasos() {
             />
             <Boton
               neutro
-              texto={t("app_cuenta_verif_copiar")}
-              onPress={() => void Share.share({ message: actual.secreto.replace(/\s/g, "") })}
+              texto={t("app_cuenta_verif_copiar_clave")}
+              onPress={() => {
+                void Clipboard.setStringAsync(actual.secreto.replace(/\s/g, ""))
+                  .then(() => aviso.mostrar({ texto: t("account_clave_copiada") }))
+                  .catch(() => aviso.mostrar({ texto: t("system_operation_failed") }));
+              }}
             />
           </View>
           <Pressable

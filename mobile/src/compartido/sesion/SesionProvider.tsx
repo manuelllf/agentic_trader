@@ -16,9 +16,15 @@ export function ProveedorSesion({ sesiones, children }: { sesiones: Sesiones; ch
 
   useEffect(() => {
     let vigente = true;
-    sesiones.obtener().then((sesion) => {
-      if (vigente) setEstado(sesion ? { estado: "dentro", sesion } : { estado: "fuera" });
-    });
+    sesiones
+      .obtener()
+      .then((sesion) => {
+        if (vigente) setEstado(sesion ? { estado: "dentro", sesion } : { estado: "fuera" });
+      })
+      // Si la lectura falla, mejor entrar sin sesion que quedarse cargando para siempre.
+      .catch(() => {
+        if (vigente) setEstado({ estado: "fuera" });
+      });
     const parar = sesiones.escuchar((sesion) => {
       setEstado(sesion ? { estado: "dentro", sesion } : { estado: "fuera" });
     });

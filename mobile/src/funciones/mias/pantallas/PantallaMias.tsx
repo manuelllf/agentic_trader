@@ -20,16 +20,26 @@ import { Boton } from "@/compartido/ui/Boton";
 import { hapticaSeleccion } from "@/compartido/ui/haptica";
 import { CabeceraMias } from "../componentes/CabeceraMias";
 import { EsqueletoMias } from "../componentes/EsqueletoMias";
+import {
+  HojaCarteraSeguimiento,
+  HojaCrearSeguimiento,
+  HojaImportarSeguimiento,
+  HojaListaSeguimiento,
+} from "../componentes/HojasSeguimiento";
+import { ListaSeguimiento } from "../componentes/ListaSeguimiento";
 import { HaloMias, type MandoHalo } from "../componentes/HaloMias";
 import { PaginaJugando } from "../componentes/PaginaJugando";
 import { PaginaTexto } from "../componentes/PaginaTexto";
 import { useBorradorNueva } from "../consultas/borradorNueva";
+import { useResumenSeguimiento } from "../consultas/seguimiento";
 import { useCatalogoAmpliadoMias } from "../consultas/catalogo";
 import { useMisEstrategias } from "../consultas/estrategias";
 import { useVentanas } from "../consultas/ventana";
 import { clasificarEstrategias, filtrarEstrategias } from "../modelo/clasificar";
 import { tinteEscudo } from "../modelo/colores";
 import type { FiltroMias, PeriodoMias, VentanaApi } from "../modelo/tipos";
+import { SEGUIMIENTO_VISIBLE } from "../modelo/plataformaSeguimiento";
+import type { VistaMias } from "../modelo/seguimiento";
 
 const FILTRO_VACIO: Record<Exclude<FiltroMias, "todas">, [string, string]> = {
   apun: ["mias_filtro_vacio_apun_t", "mias_filtro_vacio_apun_d"],
@@ -47,6 +57,9 @@ export function PantallaMias() {
   const zona = useSafeAreaInsets();
   const dentro = sesion.estado === "dentro";
 
+  const [vista, setVista] = useState<VistaMias>("estrategias");
+  const [hojaCrear, setHojaCrear] = useState(false);
+  const [tipoCrear, setTipoCrear] = useState<"cartera" | "lista" | "importar" | null>(null);
   const [filtro, setFiltro] = useState<FiltroMias>("todas");
   const [pagina, setPagina] = useState(0);
   const [periodo, setPeriodo] = usePreferencia<PeriodoMias>("mias.periodo", "T", ["T", "J"]);
@@ -54,6 +67,7 @@ export function PantallaMias() {
   const paginadorRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const estrategias = useMisEstrategias(dentro);
+  const resumenSeguimiento = useResumenSeguimiento(dentro && SEGUIMIENTO_VISIBLE);
   const borradorNueva = useBorradorNueva(dentro);
   const ventanas = useVentanas(dentro);
   const portada = usePortada();
@@ -80,6 +94,11 @@ export function PantallaMias() {
     () => new Map((resultados.data?.estrategias ?? []).map((r) => [r.id, r])),
     [resultados.data?.estrategias],
   );
+
+  const cambiarVista = useCallback((nueva: VistaMias) => {
+    hapticaSeleccion();
+    setVista(nueva);
+  }, []);
 
   const cambiarFiltro = useCallback((nuevo: FiltroMias) => {
     hapticaSeleccion();
@@ -117,26 +136,36 @@ export function PantallaMias() {
     setPeriodo(periodo === "T" ? "J" : "T");
   }, [periodo, setPeriodo]);
 
-  const mostrarFiltro = dentro && !estrategias.isPending && !estrategias.isError && todas.length > 0;
+  const mostrarFiltro =
+    dentro && vista === "estrategias" && !estrategias.isPending && !estrategias.isError && todas.length > 0;
+  const coloresHalo = vista === "seguimiento" ? [color.accent] : colores;
   // En iOS la zona segura ya incluye la barra de pestañas nativa; en Android la cápsula flota por encima.
   const paddingAbajo = Platform.OS === "ios" ? zona.bottom + 14 : zona.bottom + 84;
 
   return (
     <View style={[styles.raiz, { backgroundColor: color.bg }]}>
-      <HaloMias ref={haloRef} colores={colores} pagina={paginaSegura} />
+      <HaloMias ref={haloRef} colores={coloresHalo} pagina={paginaSegura} />
 
       <CabeceraMias
         mostrarFiltro={mostrarFiltro}
         filtro={filtro}
         alCambiarFiltro={cambiarFiltro}
+        // Sin vista de Seguimiento en Android: ver SEGUIMIENTO_VISIBLE en modelo/plataformaSeguimiento.
+        mostrarVista={dentro && SEGUIMIENTO_VISIBLE}
+        vista={vista}
+        alCambiarVista={cambiarVista}
         mostrarAcciones={dentro}
+        mostrarCrear={dentro}
         sinLeer={sinLeer.data ?? 0}
-        alCrear={() => router.push("/(pestanas)/crear")}
+        alCrear={() => {
+          if (vista === "seguimiento" && SEGUIMIENTO_VISIBLE) setHojaCrear(true);
+          else router.push("/(pestanas)/crear");
+        }}
         alAbrirAvisos={() => router.push("/avisos")}
       />
 
       <View style={[styles.cuerpo, { paddingBottom: paddingAbajo }]}>
-        {sesion.estado === "cargando" || (dentro && estrategias.isPending) ? (
+        {sesion.estado === "cargando" || (dentro && vista === "estrategias" && estrategias.isPending) ? (
           <EsqueletoMias />
         ) : sesion.estado === "fuera" ? (
           <View style={styles.estadoVacio}>
@@ -146,6 +175,8 @@ export function PantallaMias() {
               <Boton texto={t("auth_entrar")} onPress={() => router.push("/(acceso)/entrar")} />
             </View>
           </View>
+        ) : dentro && vista === "seguimiento" && SEGUIMIENTO_VISIBLE ? (
+          <ListaSeguimiento activa onCrear={() => setHojaCrear(true)} />
         ) : estrategias.isError ? (
           <View style={styles.estadoVacio}>
             <Text style={[styles.tituloMedio, { color: color.ink }]}>{t("mias_error_t")}</Text>
@@ -250,6 +281,48 @@ export function PantallaMias() {
           </>
         )}
       </View>
+
+      {/* Sin hojas de Seguimiento en Android: ver SEGUIMIENTO_VISIBLE en modelo/plataformaSeguimiento. */}
+      {SEGUIMIENTO_VISIBLE ? (
+        <>
+          <HojaCrearSeguimiento
+            visible={hojaCrear}
+            onCerrar={() => setHojaCrear(false)}
+            onElegir={setTipoCrear}
+          />
+          <HojaCarteraSeguimiento
+            key={tipoCrear === "cartera" ? "cartera-abierta" : "cartera-cerrada"}
+            visible={tipoCrear === "cartera"}
+            onCerrar={() => setTipoCrear(null)}
+            estrategias={estrategias.data ?? []}
+            cartera={null}
+            onGuardada={(nuevaId) => {
+              setTipoCrear(null);
+              router.push({ pathname: "/seguimiento/cartera/[id]", params: { id: nuevaId } } as never);
+            }}
+          />
+          <HojaListaSeguimiento
+            key={tipoCrear === "lista" ? "lista-abierta" : "lista-cerrada"}
+            visible={tipoCrear === "lista"}
+            onCerrar={() => setTipoCrear(null)}
+            lista={null}
+            onGuardada={(nuevaId) => {
+              setTipoCrear(null);
+              router.push({ pathname: "/seguimiento/lista/[id]", params: { id: nuevaId } } as never);
+            }}
+          />
+          <HojaImportarSeguimiento
+            key={tipoCrear === "importar" ? "importar-abierta" : "importar-cerrada"}
+            visible={tipoCrear === "importar"}
+            onCerrar={() => setTipoCrear(null)}
+            carteras={resumenSeguimiento.data?.carteras ?? []}
+            onVerCartera={(nuevaId) => {
+              setTipoCrear(null);
+              router.push({ pathname: "/seguimiento/cartera/[id]", params: { id: nuevaId } } as never);
+            }}
+          />
+        </>
+      ) : null}
     </View>
   );
 }

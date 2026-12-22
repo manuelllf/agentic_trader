@@ -42,6 +42,7 @@ const config: ExpoConfig = {
     "@bacons/apple-targets",
     "./plugins/withVennettWidgetsAndroid.js",
     "expo-localization",
+    "expo-document-picker",
     ["expo-secure-store", { faceIDPermission: false }],
     "expo-sqlite",
     "expo-status-bar",

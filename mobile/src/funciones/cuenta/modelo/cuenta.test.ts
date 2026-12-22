@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { aliasLimpio, claveValida, comentarioListo, correoOculto, requisitosClave } from "./cuenta";
+import {
+  aliasLimpio,
+  claveValida,
+  comentarioListo,
+  correoOculto,
+  limpiaBloqueo,
+  requisitosClave,
+  resumenAvisosCuenta,
+} from "./cuenta";
 
 describe("claveValida", () => {
   it("pide ocho caracteres, una mayúscula y un símbolo", () => {
@@ -14,9 +22,30 @@ describe("claveValida", () => {
   });
 });
 
+describe("resumenAvisosCuenta", () => {
+  it("espeja los cuatro estados de la web segun push del dispositivo y correo", () => {
+    expect(resumenAvisosCuenta(false, true, true)).toBe("app_cuenta_avisos_resumen");
+    expect(resumenAvisosCuenta(false, true, false)).toBe("app_cuenta_avisos_solo_push");
+    expect(resumenAvisosCuenta(false, false, true)).toBe("account_avisos_resumen_correo");
+    expect(resumenAvisosCuenta(false, false, false)).toBe("account_avisos_resumen_ninguno");
+  });
+
+  it("mientras el push se resuelve no hay resumen, como en la web", () => {
+    expect(resumenAvisosCuenta(true, true, true)).toBeNull();
+  });
+});
+
 describe("correoOculto", () => {
   it("deja la primera letra y el dominio", () => {
     expect(correoOculto("manuel@vennett.app")).toBe("m•••••@vennett.app");
+  });
+});
+
+describe("limpiaBloqueo", () => {
+  it("limpia el bloqueo solo con el permiso concedido", () => {
+    expect(limpiaBloqueo("concedido", true)).toBe(false);
+    expect(limpiaBloqueo("denegado", true)).toBe(true);
+    expect(limpiaBloqueo("denegado", false)).toBe(false);
   });
 });
 

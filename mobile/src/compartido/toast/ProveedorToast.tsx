@@ -5,10 +5,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
 
-export type Aviso = { texto: string; deshacer?: () => void };
+export type Aviso = { texto: string; deshacer?: () => void; duracionMs?: number; id?: string };
 
-type Contexto = { mostrar: (aviso: Aviso) => void };
-const ToastContexto = createContext<Contexto>({ mostrar: () => {} });
+type Contexto = { mostrar: (aviso: Aviso) => void; ocultar: (id?: string) => void };
+const ToastContexto = createContext<Contexto>({ mostrar: () => {}, ocultar: () => {} });
 
 const DURACION_MS = 4000;
 const VIDRIO = Platform.OS === "ios" && isLiquidGlassAvailable();
@@ -16,6 +16,7 @@ const VIDRIO = Platform.OS === "ios" && isLiquidGlassAvailable();
 /** Aviso breve en pastilla sobre la barra de pestañas: Liquid Glass en iOS 26+ y cápsula sólida en el resto. */
 export function ProveedorToast({ children }: { children: ReactNode }) {
   const [aviso, setAviso] = useState<Aviso | null>(null);
+  const avisoRef = useRef<Aviso | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { color } = useTema();
   const zona = useSafeAreaInsets();
@@ -24,17 +25,24 @@ export function ProveedorToast({ children }: { children: ReactNode }) {
 
   const ocultar = useCallback(() => {
     if (temporizador.current) clearTimeout(temporizador.current);
+    avisoRef.current = null;
     Animated.timing(opacidad, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => setAviso(null));
   }, [opacidad]);
 
+  const ocultarConId = useCallback((id?: string) => {
+    if (id && avisoRef.current?.id !== id) return;
+    ocultar();
+  }, [ocultar]);
+
   const mostrar = useCallback((nuevo: Aviso) => {
     if (temporizador.current) clearTimeout(temporizador.current);
+    avisoRef.current = nuevo;
     setAviso(nuevo);
     Animated.timing(opacidad, { toValue: 1, duration: 200, useNativeDriver: true }).start();
-    temporizador.current = setTimeout(ocultar, DURACION_MS);
+    temporizador.current = setTimeout(ocultar, nuevo.duracionMs ?? DURACION_MS);
   }, [ocultar, opacidad]);
 
-  const valor = useMemo(() => ({ mostrar }), [mostrar]);
+  const valor = useMemo(() => ({ mostrar, ocultar: ocultarConId }), [mostrar, ocultarConId]);
   const abajo = Math.max(100, zona.bottom + 84);
 
   const contenido = aviso ? (

@@ -13,3 +13,23 @@ export function compararVersiones(a: string, b: string): number {
 export function debeActualizar(instalada: string, minima: string): boolean {
   return compararVersiones(instalada, minima) < 0;
 }
+
+export type DestinoArranque = "esperar" | "actualizar" | "bienvenida" | "liga";
+
+/** Destino al arrancar: sin red no se espera la config, pero la minima en cache sigue mandando. */
+export function destinoArranque(entrada: {
+  instalada: string;
+  minima: string | null;
+  sesion: "cargando" | "fuera" | "dentro";
+  bienvenida: "si" | "no";
+  configLista: boolean;
+  enLinea: boolean;
+  restaurando: boolean;
+}): DestinoArranque {
+  if (entrada.restaurando) return "esperar";
+  if (entrada.sesion === "cargando") return "esperar";
+  if (!entrada.configLista && entrada.enLinea) return "esperar";
+  if (entrada.minima && debeActualizar(entrada.instalada, entrada.minima)) return "actualizar";
+  if (entrada.sesion === "fuera" && entrada.bienvenida === "no") return "bienvenida";
+  return "liga";
+}

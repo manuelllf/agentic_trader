@@ -41,7 +41,7 @@ export function textoAviso(aviso: AvisoApp, t: T, locale: "es" | "en", zona?: st
     case "informe_tres_meses":
       return { titulo: t("aviso_informe_tres_meses_t", { nombre }), texto: t("aviso_informe_tres_meses_d"), ir: "cartera" };
     case "resumen_semanal":
-      return { titulo: t("aviso_resumen_semanal_t", { numero }), texto: rent && sp ? t("aviso_resumen_semanal_d", { rent, sp, puesto }) : t("aviso_resumen_sin_datos"), ir: null };
+      return { titulo: t("aviso_resumen_semanal_t", { numero }), texto: rent && sp ? t("aviso_resumen_semanal_d", { rent, sp, puesto }) : t("aviso_resumen_sin_datos"), ir: "cartera" };
     case "resumen_cierre":
       return { titulo: t(datos.total == null ? "aviso_resumen_cierre_t_sin_total" : "aviso_resumen_cierre_t", { numero, puesto, total: Number(datos.total) }), texto: rent && sp ? t("aviso_resumen_cierre_d", { rent, sp }) : t("aviso_resumen_sin_datos"), ir: "clasificacion" };
     default:

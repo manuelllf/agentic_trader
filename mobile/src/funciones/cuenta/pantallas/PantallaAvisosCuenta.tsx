@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Animated, StyleSheet, Switch, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, AppState, Linking, StyleSheet, Switch, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useTranslations } from "use-intl";
 import { useYo } from "@/compartido/liga/datos";
@@ -13,6 +13,7 @@ import { Mensaje } from "@/compartido/ui/Mensaje";
 import { hapticaExito } from "@/compartido/ui/haptica";
 import { SIN_TOKEN, useActivarDispositivo, useCorreoAvisos, useQuitarDispositivo } from "@/compartido/liga/avisos";
 import { useCambiarResumen, useProbarAvisos, useResumenAvisos } from "../consultas/avisos";
+import { limpiaBloqueo } from "../modelo/cuenta";
 import { CampoCuenta, MarcoCuenta } from "./Marco";
 
 const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -68,6 +69,7 @@ export function PantallaAvisosCuenta() {
   const quitar = useQuitarDispositivo();
   const [dispositivo, setDispositivo] = usePreferencia<"activo" | "apagado">("avisos.dispositivo", "apagado", ["activo", "apagado"]);
   const [error, setError] = useState<string | null>(null);
+  const [bloqueado, setBloqueado] = useState(false);
   const [direccion, setDireccion] = useState<string | null>(null);
   // Marca breve junto al interruptor que acaba de guardar, como en la maqueta.
   const [hecho, setHecho] = useState<string | null>(null);
@@ -87,16 +89,42 @@ export function PantallaAvisosCuenta() {
   const correoGuardado = yo.data?.correo_avisos ?? "";
   const valorDireccion = direccion ?? correoGuardado;
 
-  // Si el sistema ya no deja avisar, el interruptor vuelve a apagado.
+  // Si el permiso se revoca con el interruptor encendido, se avisa y se ofrece abrir los ajustes.
+  // La escucha sigue aunque el interruptor se apague: al volver de ajustes el bloqueo se limpia.
   useEffect(() => {
-    if (!dentro || !activo) return;
-    void notificaciones().permiso().then((p) => {
-      if (p !== "concedido") setDispositivo("apagado");
+    if (!dentro) return;
+    let vivo = true;
+    const comprobar = () => {
+      void notificaciones()
+        .permiso()
+        .then((p) => {
+          if (!vivo) return;
+          setBloqueado((prev) => limpiaBloqueo(p, prev));
+          if (p === "concedido") {
+            setError((prev) => (prev === t("app_cuenta_avisos_bloqueados") ? null : prev));
+          } else if (activo && p === "denegado") {
+            setBloqueado(true);
+            setError(t("app_cuenta_avisos_bloqueados"));
+            setDispositivo("apagado");
+          } else if (activo) {
+            setDispositivo("apagado");
+          }
+        })
+        .catch(() => {});
+    };
+    comprobar();
+    const sub = AppState.addEventListener("change", (estado) => {
+      if (estado === "active") comprobar();
     });
-  }, [dentro, activo, setDispositivo]);
+    return () => {
+      vivo = false;
+      sub.remove();
+    };
+  }, [dentro, activo, setDispositivo, t]);
 
   const alternarDispositivo = async (encender: boolean) => {
     setError(null);
+    setBloqueado(false);
     if (!encender) {
       const token = await notificaciones().tokenEnvio();
       if (token) quitar.mutate(token, { onSuccess: () => setDispositivo("apagado"), onError: () => setError(t("account_avisos_error")) });
@@ -106,7 +134,10 @@ export function PantallaAvisosCuenta() {
     activar.mutate(undefined, {
       onSuccess: (permiso) => {
         if (permiso === "concedido") setDispositivo("activo");
-        else setError(t(permiso === "denegado" ? "account_avisos_bloqueados" : "account_avisos_error"));
+        else if (permiso === "denegado") {
+          setBloqueado(true);
+          setError(t("app_cuenta_avisos_bloqueados"));
+        } else setError(t("account_avisos_error"));
       },
       onError: (e) => setError(e.message === SIN_TOKEN ? t("app_avisos_sin_configurar") : t("account_avisos_error")),
     });
@@ -228,6 +259,10 @@ export function PantallaAvisosCuenta() {
       </View>
 
       <Mensaje texto={error} />
+
+      {bloqueado ? (
+        <Boton neutro texto={t("app_cuenta_avisos_abrir_ajustes")} onPress={() => void Linking.openSettings()} />
+      ) : null}
 
       <Boton
         neutro

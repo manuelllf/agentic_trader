@@ -2,14 +2,15 @@ import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useQuery } from "@tanstack/react-query";
+import { useIsRestoring, useQuery } from "@tanstack/react-query";
 import { pedirConfigApp } from "@/compartido/red/configApp";
+import { useEnLinea } from "@/compartido/red/RedProvider";
 import { useTema } from "@/compartido/tema/useTema";
 import { usePreferencia } from "@/compartido/preferencias/Preferencias";
 import { useSesion } from "@/compartido/sesion/SesionProvider";
 import { HaloAmbiental } from "@/compartido/ui/HaloAmbiental";
 import { Marca } from "@/compartido/ui/Marca";
-import { debeActualizar } from "./version";
+import { destinoArranque } from "./version";
 
 /** Arranque: pide la configuración y decide a dónde va (actualizar, bienvenida o liga). */
 export function PantallaArranque({ apiUrl, versionInstalada }: { apiUrl: string; versionInstalada: string }) {
@@ -17,16 +18,26 @@ export function PantallaArranque({ apiUrl, versionInstalada }: { apiUrl: string;
   const { color } = useTema();
   const config = useQuery({ queryKey: ["app", "config"], queryFn: ({ signal }) => pedirConfigApp(apiUrl, signal), staleTime: 0, retry: 1 });
   const sesion = useSesion();
+  const enLinea = useEnLinea();
   const [bienvenidaVista] = usePreferencia<"si" | "no">("bienvenida.vista", "no", ["si", "no"]);
+  const restaurando = useIsRestoring();
 
   useEffect(() => {
-    if (!config.isFetchedAfterMount || sesion.estado === "cargando") return;
-    const obsoleta = config.data && debeActualizar(versionInstalada, config.data.version_minima);
+    const destino = destinoArranque({
+      instalada: versionInstalada,
+      minima: config.data?.version_minima ?? null,
+      sesion: sesion.estado,
+      bienvenida: bienvenidaVista,
+      configLista: config.isFetchedAfterMount,
+      enLinea,
+      restaurando,
+    });
+    if (destino === "esperar") return;
     SplashScreen.hideAsync();
-    if (obsoleta) router.replace("/actualizar");
-    else if (sesion.estado === "fuera" && bienvenidaVista === "no") router.replace("/bienvenida");
+    if (destino === "actualizar") router.replace("/actualizar");
+    else if (destino === "bienvenida") router.replace("/bienvenida");
     else router.replace("/liga");
-  }, [config.isFetchedAfterMount, config.data, router, versionInstalada, sesion.estado, bienvenidaVista]);
+  }, [config.isFetchedAfterMount, config.data, router, versionInstalada, sesion.estado, bienvenidaVista, enLinea, restaurando]);
 
   return (
     <View style={[styles.caja, { backgroundColor: color.bg }]}>

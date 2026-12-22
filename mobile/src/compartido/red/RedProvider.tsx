@@ -10,7 +10,10 @@ export function ProveedorRed({ red, children }: { red: Red; children: ReactNode 
   const [enLinea, setEnLinea] = useState(true);
 
   useEffect(() => {
-    red.enLinea().then(setEnLinea);
+    red.enLinea().then((estado) => {
+      setEnLinea(estado);
+      onlineManager.setOnline(estado);
+    });
     const parar = red.suscribir((estado) => {
       setEnLinea(estado);
       onlineManager.setOnline(estado);
