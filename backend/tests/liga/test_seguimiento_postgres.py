@@ -240,17 +240,18 @@ def test_dos_importaciones_a_la_vez_no_duplican(api) -> None:  # noqa: ANN001
     app, headers, user, _cx, _reales = api
     uid = user()
     cab = headers(uid)
+    # Un solo cliente (y un solo bucle) para los dos hilos: uno por hilo también
+    # construye las rutas a la vez en bucles distintos y puede dar 404.
     with TestClient(app, raise_server_exceptions=False) as c:
         creada = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Carrera"},
                         headers=cab)
         cartera_id = creada.json()["id"]
-    fila = {"fila": 1, "ticker": "NVDA", "acciones": "3", "precio": "120",
-            "fecha": "2026-12-16"}
-    importadas: list[int] = []
-    errores: list[str] = []
+        fila = {"fila": 1, "ticker": "NVDA", "acciones": "3", "precio": "120",
+                "fecha": "2026-12-16"}
+        importadas: list[int] = []
+        errores: list[str] = []
 
-    def importar() -> None:
-        with TestClient(app, raise_server_exceptions=False) as c:
+        def importar() -> None:
             r = c.post("/liga/yo/seguimiento/importar",
                        json={"nombre": "X", "cartera_id": cartera_id, "filas": [fila]},
                        headers=cab)
@@ -259,11 +260,11 @@ def test_dos_importaciones_a_la_vez_no_duplican(api) -> None:  # noqa: ANN001
             else:
                 importadas.append(r.json()["importadas"])
 
-    hilos = [threading.Thread(target=importar) for _ in range(2)]
-    for hilo in hilos:
-        hilo.start()
-    for hilo in hilos:
-        hilo.join()
+        hilos = [threading.Thread(target=importar) for _ in range(2)]
+        for hilo in hilos:
+            hilo.start()
+        for hilo in hilos:
+            hilo.join()
     assert errores == []
     assert sorted(importadas) == [0, 1]
 
@@ -276,17 +277,18 @@ def test_b27_ocho_creaciones_a_la_vez_dejan_tres(api) -> None:  # noqa: ANN001
     cabeceras = headers(uid)
     codigos: list[int] = []
 
-    def crear() -> None:
-        with TestClient(app, raise_server_exceptions=False) as c:
+    # Un solo cliente (y un solo bucle) para los ocho hilos, como en el test anterior.
+    with TestClient(app, raise_server_exceptions=False) as c:
+        def crear() -> None:
             r = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "A la vez"},
                        headers=cabeceras)
             codigos.append(r.status_code)
 
-    hilos = [threading.Thread(target=crear) for _ in range(8)]
-    for hilo in hilos:
-        hilo.start()
-    for hilo in hilos:
-        hilo.join()
+        hilos = [threading.Thread(target=crear) for _ in range(8)]
+        for hilo in hilos:
+            hilo.start()
+        for hilo in hilos:
+            hilo.join()
     assert codigos.count(201) == 3, codigos
     assert codigos.count(422) == 5, codigos
 

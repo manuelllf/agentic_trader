@@ -28,7 +28,10 @@ def client(token_admin) -> TestClient:  # noqa: ANN001
     app = FastAPI()
     app.include_router(routes_admin.router, dependencies=[Depends(auth.require_auth)])
     app.dependency_overrides[get_db] = lambda: None     # ninguna ruta probada llega a leer la base
-    return TestClient(app, headers={"Authorization": f"Bearer {token_admin}"})
+    # Un solo bucle para todos los hilos: sin `with` cada hilo construye las rutas en el suyo
+    # y la construcción concurrente de FastAPI 0.139 puede responder 404.
+    with TestClient(app, headers={"Authorization": f"Bearer {token_admin}"}) as cliente:
+        yield cliente
 
 
 @pytest.fixture

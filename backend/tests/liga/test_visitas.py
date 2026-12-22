@@ -56,7 +56,6 @@ def api(monkeypatch):  # noqa: ANN001, ANN201
     app = FastAPI()
     app.include_router(router, prefix="/liga")
     app.include_router(router_admin, prefix="/liga/admin")
-    cliente = TestClient(app)
     cx = psycopg.connect(URL, autocommit=True)
     creados: list[uuid.UUID] = []
 
@@ -71,7 +70,10 @@ def api(monkeypatch):  # noqa: ANN001, ANN201
         return str(uid)
 
     try:
-        yield cliente, cab, usuario, cx
+        # Un solo bucle para todos los hilos: sin `with` cada hilo construye las rutas en el
+        # suyo y la construcción concurrente de FastAPI 0.139 puede responder 404.
+        with TestClient(app) as cliente:
+            yield cliente, cab, usuario, cx
     finally:
         for uid in creados:
             cx.execute("delete from liga.visitas where usuario_id = %s", (uid,))

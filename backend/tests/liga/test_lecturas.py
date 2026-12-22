@@ -79,7 +79,6 @@ def api(monkeypatch):  # noqa: ANN001, ANN201
 
     app = FastAPI()
     app.include_router(router)
-    cliente = TestClient(app)
 
     cx = psycopg.connect(URL, autocommit=True)
     creado: dict[str, list] = {"usuarios": [], "fotos": []}
@@ -124,7 +123,10 @@ def api(monkeypatch):  # noqa: ANN001, ANN201
             "values (%s, 1, %s, %s)", (scan_run_id, ticker, texto))
 
     try:
-        yield cliente, cab, usuario, foto_con_escaneo, finalista, cx
+        # Un solo bucle para todos los hilos: sin `with` cada hilo construye las rutas en el
+        # suyo y la construcción concurrente de FastAPI 0.139 puede responder 404.
+        with TestClient(app) as cliente:
+            yield cliente, cab, usuario, foto_con_escaneo, finalista, cx
     finally:
         cx.execute("set session_replication_role = replica")
         for uid in creado["usuarios"]:
