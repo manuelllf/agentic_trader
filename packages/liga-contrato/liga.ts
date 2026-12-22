@@ -3296,6 +3296,8 @@ export interface components {
         };
         /** Body_previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post */
         Body_previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post: {
+            /** Cartera Id */
+            cartera_id?: string | null;
             /** Fichero */
             fichero: string;
         };
