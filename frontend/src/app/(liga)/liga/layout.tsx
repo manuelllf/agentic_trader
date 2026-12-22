@@ -4,6 +4,7 @@ import { JsonLd, migasJsonLd } from "@/lib/jsonLd";
 import { normalizeLocale } from "@/i18n/locale";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { ProveedorHojaCuenta } from "../cuenta/HojaCuenta";
+import { Lateral } from "../_ui/Lateral";
 
 export async function generateMetadata() {
   const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
@@ -27,6 +28,7 @@ export default async function Layout({ children }: Readonly<{ children: React.Re
   return (
     <MensajesCliente ambito="liga">
       <JsonLd datos={datos} />
+      <Lateral />
       <ProveedorHojaCuenta>{children}</ProveedorHojaCuenta>
     </MensajesCliente>
   );

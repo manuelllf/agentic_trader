@@ -278,7 +278,11 @@ html[data-vt="empuja"]::view-transition-new(root) { animation: pv-entra-der 0.35
 html[data-vt="vuelve"]::view-transition-old(root) { z-index: 1; animation: pv-sale-der 0.3s cubic-bezier(0.32, 0.72, 0, 1) both; }
 html[data-vt="vuelve"]::view-transition-new(root) { animation: pv-entra-izq 0.3s cubic-bezier(0.32, 0.72, 0, 1) both; }
 html[data-vt] .lg .tabbar { view-transition-name: pv-barra; }
+html[data-vt] .lg .rl { view-transition-name: rl-menu; }
+html[data-vt] .lg .rl-marco { view-transition-name: rl-marco; }
+html[data-vt] .lg .rl-fin { view-transition-name: rl-fin; }
 ::view-transition-group(pv-barra) { animation: none; }
+::view-transition-group(rl-menu), ::view-transition-group(rl-marco), ::view-transition-group(rl-fin) { animation: none; }
 @keyframes pv-entra-der { from { transform: translateX(100%); } }
 @keyframes pv-sale-izq { to { transform: translateX(-28%); opacity: 0.5; } }
 @keyframes pv-entra-izq { from { transform: translateX(-28%); opacity: 0.5; } }

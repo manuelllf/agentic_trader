@@ -83,7 +83,20 @@ function suscribir(clave: string, fn: () => void): () => void {
   };
 }
 
+/** Descarte programado de un vuelo sin nadie: cambiar de pantalla y volver enseguida no debe repetir la petición. */
+const descartes = new Map<string, ReturnType<typeof setTimeout>>();
+const GRACIA_DESCARTE_MS = 1500;
+
+function cancelarDescarte(clave: string): void {
+  const temporizador = descartes.get(clave);
+  if (temporizador !== undefined) {
+    clearTimeout(temporizador);
+    descartes.delete(clave);
+  }
+}
+
 function tomar(clave: string): void {
+  cancelarDescarte(clave);
   esperando.set(clave, (esperando.get(clave) ?? 0) + 1);
 }
 
@@ -98,14 +111,21 @@ function decrementar(clave: string): number {
   return 0;
 }
 
-/** Suelta a un suscriptor; si era el último y queda una petición en vuelo, la aborta sin marcar fallo. */
+/** Suelta a un suscriptor; si era el último y queda una petición en vuelo, la aborta tras una gracia sin marcar fallo. */
 function soltar(clave: string): void {
-  if (decrementar(clave) === 0) descartarVuelo(clave);
+  if (decrementar(clave) === 0 && enVuelo.has(clave)) {
+    cancelarDescarte(clave);
+    descartes.set(clave, setTimeout(() => {
+      descartes.delete(clave);
+      if ((esperando.get(clave) ?? 0) === 0) descartarVuelo(clave);
+    }, GRACIA_DESCARTE_MS));
+  }
 }
 
 /** Olvida la petición en vuelo; solo la aborta si nadie la espera: invalidar nunca rechaza a un suscriptor.
  *  La versión ya impide que su resultado se guarde, también al cambiar de cuenta. */
 function descartarVuelo(clave: string): void {
+  cancelarDescarte(clave);
   const vuelo = enVuelo.get(clave);
   if (!vuelo) return;
   enVuelo.delete(clave);
@@ -120,6 +140,7 @@ function pedir<T>(clave: string, fetcher: Lector<T>): Promise<T> {
   const vuelo: Vuelo = { promesa: Promise.resolve() as Promise<unknown>, controlador };
   const p = Promise.resolve().then(() => fetcher(controlador.signal))
     .then((datos) => {
+      if (enVuelo.get(clave) === vuelo) cancelarDescarte(clave);
       if ((versiones.get(clave) ?? 0) !== version) return datos;
       if (enVuelo.get(clave) !== vuelo) return datos;
       cache.set(clave, { datos, en: Date.now() });
@@ -129,10 +150,11 @@ function pedir<T>(clave: string, fetcher: Lector<T>): Promise<T> {
       return datos;
     })
     .catch((err) => {
+      if (enVuelo.get(clave) === vuelo) cancelarDescarte(clave);
       if ((versiones.get(clave) ?? 0) !== version) throw err;
       if (enVuelo.get(clave) === vuelo) enVuelo.delete(clave);
-      // Abortada porque ya no la esperaba nadie: no es un fallo, y la caché queda como estaba.
-      if (controlador.signal.aborted) throw err;
+      // Sin nadie esperando (en la gracia tras marcharse) un fallo no se registra: nadie vio ese error.
+      if (controlador.signal.aborted || (esperando.get(clave) ?? 0) === 0) throw err;
       fallidas.add(clave);
       notificar(clave);
       throw err;
@@ -183,8 +205,8 @@ export function refrescarPresentacion(): void {
 export function limpiarPrivado(): void {
   const claves = new Set([...cache.keys(), ...enVuelo.keys(), ...suscriptores.keys(), ...fallidas]);
   for (const clave of claves) {
-    if (["yo", "creditos", "avisos", "avisos-estado", "oauth-grants", "mcp-permisos", "mis-estrategias", "mis-ligas", "seguimiento", "premio-yo", "ventana"].includes(clave)
-      || /^(ficha:|liga:|lecturas:|seguimiento:|preview-hoy:|borrador:|estrategia:|clasificacion:)/.test(clave)) {
+    if (["yo", "creditos", "avisos", "avisos-estado", "oauth-grants", "mcp-permisos", "mis-estrategias", "mis-ligas", "seguimiento", "premio-yo", "ventana", "portada"].includes(clave)
+      || /^(ficha:|liga:|lecturas:|seguimiento:|preview-hoy:|borrador:|estrategia:|clasificacion:|jornada:)/.test(clave)) {
       versiones.set(clave, (versiones.get(clave) ?? 0) + 1);
       descartarVuelo(clave);
       cache.delete(clave);
@@ -219,6 +241,20 @@ export async function obtener<T>(clave: string, fetcher: Lector<T>, frescuraMs =
   } finally {
     soltar(clave);
   }
+}
+
+/** Lee `clave` solo de la caché, sin pedir nada nunca: `undefined` si aún no hay dato.
+ *  Para quien enseña lo que otra pantalla ya cargó y no debe provocar lecturas nuevas. */
+export function useCacheLectura<T>(clave: string | null): T | undefined {
+  const suscribirClave = useCallback(
+    (fn: () => void) => (clave ? suscribir(clave, fn) : () => {}),
+    [clave],
+  );
+  const leer = useCallback(
+    () => (clave ? (cache.get(clave) as Entrada<T> | undefined)?.datos : undefined),
+    [clave],
+  );
+  return useSyncExternalStore(suscribirClave, leer, leer);
 }
 
 /** Lee `clave` con caché de módulo: si el dato es fresco, se devuelve al instante (sin `cargando`)

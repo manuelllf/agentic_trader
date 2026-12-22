@@ -623,7 +623,7 @@ html[data-theme="dark"] .lg .cr { --btn-ink: #000000; }
   .lg .cr .cr-estilo-card:hover { background: var(--surface2); }
 
   .lg .cr-en-estudio { padding-bottom: 48px; }
-  .lg .cr-halo { left: var(--rail-ancho); }
+  .lg .cr-halo { left: var(--rail-ancho); right: 8px; top: 8px; }
 
   .lg .cr .cr-est-cab {
     position: static; margin: 0 0 24px; padding: 0; background: none; backdrop-filter: none;

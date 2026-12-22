@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { MensajesCliente } from "@/i18n/MensajesCliente";
 import { metadataSinIndexar } from "@/lib/sitio";
+import { Lateral } from "../_ui/Lateral";
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -8,5 +9,5 @@ export async function generateMetadata() {
 }
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <MensajesCliente ambito="cuenta">{children}</MensajesCliente>;
+  return <MensajesCliente ambito="cuenta"><Lateral />{children}</MensajesCliente>;
 }

@@ -48,10 +48,6 @@ html[data-sin-sesion] .lg main.cu-pagina { background-image: none; }
   html[data-sin-sesion][data-superado] .lg .cab.cab-sello,
   html[data-sin-sesion][data-superado] .lg .cab.centrada { background: color-mix(in srgb, var(--p-petroleo-50, #EEF7F6) 88%, transparent); }
 }
-@media (min-width: 1024px) {
-  /* El riel de escritorio pinta un blanco casi opaco: transparente deja ver el degradado. */
-  html[data-sin-sesion] .lg .tabbar { background: transparent; }
-}
 
 /* Cabecera */
 .lg .cp-cab {

@@ -26,6 +26,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   div.remove();
+  vi.useRealTimers();
 });
 
 /** Lector que nunca resuelve solo: queda en vuelo hasta que la prueba lo resuelve o se aborta. */
@@ -49,7 +50,8 @@ const pintar = (elementos: React.ReactNode) => act(() => root.render(<>{elemento
 const tick = async () => { await act(async () => {}); };
 
 describe("cancelar al marcharse el último suscriptor", () => {
-  it("con dos suscriptores, al irse uno la petición sigue; al irse el otro se aborta", async () => {
+  it("con dos suscriptores, al irse uno la petición sigue; al irse el otro se aborta tras la gracia", async () => {
+    vi.useFakeTimers();
     pintar(<><LectorClave key="uno" id="uno" /><LectorClave key="dos" id="dos" /></>);
     await tick();
     expect(vuelos).toHaveLength(1);
@@ -58,14 +60,18 @@ describe("cancelar al marcharse el último suscriptor", () => {
     expect(vuelos[0]!.senal.aborted).toBe(false);
 
     pintar(<></>);
+    expect(vuelos[0]!.senal.aborted).toBe(false);
+    act(() => { vi.advanceTimersByTime(1500); });
     expect(vuelos[0]!.senal.aborted).toBe(true);
     expect(haFallado("cancelar-clave")).toBe(false);
   });
 
   it("al volver tras cancelar pide de nuevo y pinta el dato, sin fallo previo", async () => {
+    vi.useFakeTimers();
     pintar(<LectorClave id="uno" />);
     await tick();
     pintar(<></>);
+    act(() => { vi.advanceTimersByTime(1500); });
     expect(vuelos[0]!.senal.aborted).toBe(true);
 
     pintar(<LectorClave id="uno" />);
@@ -78,6 +84,56 @@ describe("cancelar al marcharse el último suscriptor", () => {
     await act(async () => { vuelos[1]!.resolver("dato"); });
     expect(div.querySelector("[data-id='uno']")!.textContent).toBe("dato");
     expect(haFallado("cancelar-clave")).toBe(false);
+  });
+});
+
+describe("fallo sin nadie esperando", () => {
+  it("si la petición falla durante la gracia sin suscriptores, al volver no hay fallo previo", async () => {
+    let rechazar: (e: Error) => void = () => {};
+    const lectorRechaza = vi.fn((signal: AbortSignal) => new Promise<string>((_resolve, reject) => {
+      rechazar = reject;
+      signal.addEventListener("abort", () => reject(new Error("abortada")), { once: true });
+    }));
+    function LectorFalla() {
+      const { cargando, fallo } = useCache<string>("cancelar-clave", lectorRechaza);
+      return <span data-cargando={String(cargando)} data-fallo={String(fallo)}>x</span>;
+    }
+    act(() => root.render(<LectorFalla />));
+    await tick();
+    act(() => root.render(<></>));
+    await act(async () => { rechazar(new Error("red")); });
+    act(() => root.render(<LectorFalla />));
+    const marca = div.querySelector("span")!;
+    expect(marca.getAttribute("data-fallo")).toBe("false");
+    expect(marca.getAttribute("data-cargando")).toBe("true");
+  });
+});
+
+describe("vuelo viejo que se asienta tarde", () => {
+  it("no cancela el temporizador de descarte de un vuelo más nuevo", async () => {
+    vi.useFakeTimers();
+    try {
+      let resolverViejo: (v: string) => void = () => {};
+      const lectorViejo = () => new Promise<string>((resolve) => { resolverViejo = resolve; });
+      function LectorViejo() {
+        useCache<string>("cancelar-clave", lectorViejo);
+        return null;
+      }
+      pintar(<LectorViejo />);
+      await tick();
+      pintar(<></>);
+      invalidar("cancelar-clave");
+      pintar(<LectorClave id="uno" />);
+      await tick();
+      expect(vuelos).toHaveLength(1);
+      pintar(<></>);
+      await act(async () => { resolverViejo("viejo"); });
+      await tick();
+      act(() => { vi.advanceTimersByTime(1500); });
+      expect(vuelos[0]!.senal.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

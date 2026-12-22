@@ -955,8 +955,8 @@ export async function unirseLiga(codigo: string): Promise<LigaResumen | string> 
   });
 }
 
-export async function verLiga(id: string): Promise<LigaDetalle | string> {
-  return llamar<LigaDetalle>(`/liga/ligas/${id}`);
+export async function verLiga(id: string, senal?: AbortSignal): Promise<LigaDetalle | string> {
+  return llamar<LigaDetalle>(`/liga/ligas/${id}`, { signal: senal });
 }
 
 export async function salirLiga(id: string): Promise<true | string> {

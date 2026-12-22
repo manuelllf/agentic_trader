@@ -213,7 +213,7 @@ export default function PrivadaDetalle() {
 
   const { datos: liga, cargando, fallo, refrescar: cargar } = useCache<LigaDetalle | string>(
     !debeUsarPaginador && estado === "dentro" && id ? `liga:${id}` : null,
-    () => verLiga(id),
+    (senal) => verLiga(id, senal),
     120000,
   );
 

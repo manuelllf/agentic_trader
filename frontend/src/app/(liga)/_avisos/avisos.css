@@ -135,8 +135,6 @@ html[data-theme="dark"] .lg .sheet.avisos-hoja {
 /* En escritorio: tarjeta centrada con la marca de la app; al abrir un aviso, lista y detalle lado a lado. */
 @media (min-width: 1024px) {
   .lg .cab .campana-caja { display: none; }
-  .lg .campana-caja.en-barra { justify-self: stretch; }
-  .lg .tabbar .campana { width: auto; height: auto; justify-items: start; display: flex; }
   .lg .avisos-asa { display: none; }
   .lg .sheet.avisos-hoja {
     top: 50%; bottom: auto; left: 50%; right: auto;

@@ -36,6 +36,9 @@ export function atributoTema(ruta: string, conSesion: boolean): "light" | null {
 // Misma clave que guarda la sesión de Supabase (lib/liga/supabase.ts): sin leerla, /liga saldría oscura con sesión.
 export const CLAVE_SESION = "liguilla-sesion";
 
+// Misma clave que recuerda si el menú lateral quedó contraído (_ui/Lateral.tsx), para aplicarlo antes de pintar.
+export const CLAVE_BARRA = "liga-barra";
+
 export function haySesionGuardada(): boolean {
   try {
     return localStorage.getItem(CLAVE_SESION) !== null;
@@ -61,4 +64,5 @@ export function aplicarTema(ruta: string, conSesion: boolean): void {
 }
 
 // Antes de la primera pintura (script inline del layout raíz): misma regla, sin esperar a React.
-export const SCRIPT_TEMA_RUTA = `try{var p=location.pathname.replace(/\\/+$/,"")||"/";if(p==="/en")p="/";else if(p.startsWith("/en/"))p=p.slice(3);var s=${JSON.stringify(PREFIJOS_SISTEMA)};var f=${JSON.stringify(PREFIJOS_SESION)};var enSistema=s.some(function(x){return p===x||p.startsWith(x+"/")});var segun=p==="/liga"||f.some(function(x){return p===x||p.startsWith(x+"/")});var sesion=localStorage.getItem("${CLAVE_SESION}");var claro=!enSistema&&(!segun||!sesion);if(claro)document.documentElement.setAttribute("data-theme","light");else document.documentElement.removeAttribute("data-theme");if(segun&&!sesion)document.documentElement.setAttribute("data-sin-sesion","");else document.documentElement.removeAttribute("data-sin-sesion");}catch(e){}`;
+// La barra contraída se marca aquí también: tras pintar, el cambio de ancho sí animaría.
+export const SCRIPT_TEMA_RUTA = `try{var p=location.pathname.replace(/\\/+$/,"")||"/";if(p==="/en")p="/";else if(p.startsWith("/en/"))p=p.slice(3);var s=${JSON.stringify(PREFIJOS_SISTEMA)};var f=${JSON.stringify(PREFIJOS_SESION)};var enSistema=s.some(function(x){return p===x||p.startsWith(x+"/")});var segun=p==="/liga"||f.some(function(x){return p===x||p.startsWith(x+"/")});var sesion=localStorage.getItem("${CLAVE_SESION}");var claro=!enSistema&&(!segun||!sesion);if(claro)document.documentElement.setAttribute("data-theme","light");else document.documentElement.removeAttribute("data-theme");if(segun&&!sesion)document.documentElement.setAttribute("data-sin-sesion","");else document.documentElement.removeAttribute("data-sin-sesion");try{if(segun&&localStorage.getItem("${CLAVE_BARRA}")==="contraida")document.documentElement.setAttribute("data-barra","contraida");}catch(e){}}catch(e){}`;

@@ -387,6 +387,7 @@ html[data-theme="dark"] .lg .cu-hoja { --cu-fondo: var(--surface); --cu-celda: v
   .lg .cu-dos {
     display: grid; grid-template-columns: 320px minmax(0, 1fr); column-gap: 40px; align-items: start;
   }
+  .lg .cu-dividida > .cu-dos { margin-top: 12px; }
   .lg .cu-menu-lateral { position: sticky; top: 24px; min-width: 0; }
   .lg .cu-detalle {
     min-width: 0; width: 100%; max-width: 580px; padding: 28px 32px 32px;

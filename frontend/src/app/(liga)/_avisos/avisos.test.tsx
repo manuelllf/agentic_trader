@@ -10,10 +10,12 @@ import type { Aviso } from "@/lib/liga/api";
 import { cuando, textoAviso } from "./textoAviso";
 import { HojaAvisos } from "./HojaAvisos";
 import { Campana } from "./Campana";
+import { fijar, invalidar } from "@/lib/liga/cache";
 
 const messages = { ...leagueEs, ...appEs, ...appLigaEs };
 
-vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => ({ estado: "fuera", yo: null }) }));
+const sesion = vi.hoisted(() => ({ estado: "fuera" as string, yo: null as null | { alias: string } }));
+vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => sesion }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const t = createTranslator({ locale: "es", messages }) as unknown as Parameters<typeof textoAviso>[1];
 const aviso = (tipo: string, datos: Record<string, unknown> = {}): Aviso => ({
@@ -97,6 +99,8 @@ describe("cuando", () => {
 let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
+  sesion.estado = "fuera";
+  sesion.yo = null;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -216,6 +220,30 @@ it("en escritorio muestra lista y detalle lado a lado al abrir un aviso", () => 
     expect(container.querySelector(".avisos-detalle-col h2")?.textContent).toBe("Jornada 2, a mitad");
   } finally {
     window.matchMedia = original;
+  }
+});
+
+it("la campana de cabecera pinta el punto, anuncia los sin leer y abre la hoja", () => {
+  sesion.estado = "dentro";
+  sesion.yo = { alias: "mia" };
+  invalidar("avisos");
+  fijar("avisos", { sin_leer: 2, avisos: [aviso("empieza")] });
+  try {
+    act(() =>
+      root.render(
+        <NextIntlClientProvider locale="es" messages={messages}>
+          <Campana variante="cabecera" />
+        </NextIntlClientProvider>,
+      ),
+    );
+    const campana = container.querySelector<HTMLButtonElement>("button.campana")!;
+    expect(campana).not.toBeNull();
+    expect(campana.getAttribute("aria-label")).toBe("Avisos, 2 nuevos");
+    expect(container.querySelector(".campana-punto")).not.toBeNull();
+    act(() => campana.click());
+    expect(document.querySelector(".avisos-hoja")).not.toBeNull();
+  } finally {
+    invalidar("avisos");
   }
 });
 

@@ -1,5 +1,11 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clavePreviewHoy, estaVencida, fijar, haFallado, invalidar, limpiarPrivado, obtener } from "./cache";
+import { clavePreviewHoy, estaVencida, fijar, haFallado, invalidar, limpiarPrivado, obtener, useCache, useCacheLectura } from "./cache";
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("caché de la liga", () => {
   beforeEach(() => invalidar("k"));
@@ -91,6 +97,78 @@ describe("caché de la liga", () => {
     expect(antes).toBe("preview-hoy:e1:r1:2026-01-14");
     expect(mismoDia).toBe(antes);
     expect(alDiaSiguiente).toBe("preview-hoy:e1:r1:2026-01-15");
+  });
+
+  it("cambiar de cuenta olvida también la portada y la jornada ya vistas como invitado", async () => {
+    fijar("portada", { de: "invitado" });
+    fijar("jornada:9", { de: "invitado" });
+    limpiarPrivado();
+    expect(await obtener("portada", async () => ({ de: "sesion" }))).toEqual({ de: "sesion" });
+    expect(await obtener("jornada:9", async () => ({ de: "sesion" }))).toEqual({ de: "sesion" });
+  });
+
+  it("useCacheLectura sigue un cambio de clave, respeta la clave nula y olvida al invalidar", () => {
+    invalidar("jornada:9", "jornada:10");
+    fijar("jornada:9", "nueve");
+    fijar("jornada:10", "diez");
+    const espiaFetch = vi.spyOn(globalThis, "fetch");
+    function Sonda({ clave }: { clave: string | null }) {
+      const datos = useCacheLectura<string>(clave);
+      return createElement("span", null, datos ?? "sin-dato");
+    }
+    const contenedor = document.createElement("div");
+    document.body.append(contenedor);
+    const raiz = createRoot(contenedor);
+    try {
+      act(() => raiz.render(createElement(Sonda, { clave: null })));
+      expect(contenedor.textContent).toBe("sin-dato");
+      act(() => raiz.render(createElement(Sonda, { clave: "jornada:9" })));
+      expect(contenedor.textContent).toBe("nueve");
+      act(() => raiz.render(createElement(Sonda, { clave: "jornada:10" })));
+      expect(contenedor.textContent).toBe("diez");
+      act(() => invalidar("jornada:10"));
+      expect(contenedor.textContent).toBe("sin-dato");
+      expect(espiaFetch).not.toHaveBeenCalled();
+    } finally {
+      act(() => raiz.unmount());
+      contenedor.remove();
+      espiaFetch.mockRestore();
+    }
+  });
+
+  it("remontar enseguida reutiliza la petición en vuelo; abandonada de verdad, se aborta tras la gracia", async () => {
+    vi.useFakeTimers();
+    try {
+      invalidar("gracia:1");
+      let senal: AbortSignal | undefined;
+      const lector = vi.fn((s: AbortSignal) => {
+        senal = s;
+        return new Promise<string>(() => {});
+      });
+      function Sonda() {
+        useCache<string>("gracia:1", lector);
+        return null;
+      }
+      const contenedor = document.createElement("div");
+      document.body.append(contenedor);
+      let raiz = createRoot(contenedor);
+      const montar = () => act(() => raiz.render(createElement(Sonda)));
+      const desmontar = () => act(() => raiz.unmount());
+      montar();
+      await act(async () => { await Promise.resolve(); });
+      expect(lector).toHaveBeenCalledTimes(1);
+      desmontar();
+      raiz = createRoot(contenedor);
+      montar();
+      await act(async () => { await Promise.resolve(); });
+      expect(lector).toHaveBeenCalledTimes(1);
+      desmontar();
+      act(() => { vi.advanceTimersByTime(1600); });
+      expect(senal?.aborted).toBe(true);
+      contenedor.remove();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("null es un dato válido (sin perfil) y no cuenta como fallo", async () => {

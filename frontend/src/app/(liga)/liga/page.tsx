@@ -224,8 +224,9 @@ function LigaContenido() {
     pie: pieDeJornada(jornada, traducir, locale),
     nota: null,
   } : null;
+  const jornadaSubtitulo = portada.en_juego ?? portada.ultima_cerrada?.jornada ?? null;
   return (
-    <main className="scroll liga-escritorio lv-pagina">
+    <main className={`scroll liga-escritorio lv-pagina${jornadaSubtitulo ? " con-temporada-jornada" : " sin-jornada-subtitulo"}`}>
       <CabeceraApp anio={anio} tituloBarra={t("league_titulo")} />
       <h1 ref={titulo} className="lv-titulo">{t("league_titulo")}</h1>
       <p className="meta anio-escritorio">{anio}</p>
@@ -242,13 +243,20 @@ function LigaContenido() {
         />
       ) : (
         <>
-          <p className="lv-sub">
-            {portada.en_juego
-              ? t("league_jornada_de", { round: portada.en_juego.numero, total: temporada.n_jornadas })
-              : portada.ultima_cerrada
-                ? t("league_jornada_de", { round: portada.ultima_cerrada.jornada.numero, total: temporada.n_jornadas })
-                : resumenJuego(portada, (key, values) => t(key, values))}
-          </p>
+          {jornadaSubtitulo ? (
+            <>
+              <p className="lv-sub lv-sub-movil">
+                {t("league_jornada_de", { round: jornadaSubtitulo.numero, total: temporada.n_jornadas })}
+              </p>
+              <p className="lv-sub lv-sub-escritorio">
+                {t("league_temporada_jornada", { anio, round: jornadaSubtitulo.numero, total: temporada.n_jornadas })}
+              </p>
+            </>
+          ) : (
+            <p className="lv-sub">
+              {resumenJuego(portada, (key, values) => t(key, values))}
+            </p>
+          )}
           <div className={`lv-escritorio-grid${jornadasTarjeta.length > 0 ? " con-jornadas" : ""}`}>
             {jornadasTarjeta.length > 0 && (
               <aside className="lv-aside">

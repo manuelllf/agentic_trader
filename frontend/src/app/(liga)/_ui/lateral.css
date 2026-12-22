@@ -1,0 +1,296 @@
+/* Menú lateral de escritorio (maqueta v4, propuesta B): piezas rl- sobre tokens reales.
+   Todo cuelga de .lg:has(.rl) dentro de >= 1024 px: por debajo no existe, y las páginas
+   públicas nunca montan Lateral, así que ninguna regla les llega. */
+
+.lg .rl, .lg .rl-globo, .lg .rl-marco, .lg .rl-fin { display: none; }
+.lg .lv-sub-escritorio { display: none; }
+
+@media (min-width: 1024px) {
+  :root {
+    --rl-ventana: #E9EDEB; --rl-pagina: #FFFFFF; --rl-zona: #F5F6F4; --rl-borde: #E1E3E3;
+    --rl-bg-base: #F5F6F4; --rl-surface-base: #FFFFFF;
+  }
+  html[data-theme="dark"] {
+    --rl-ventana: #000000; --rl-pagina: #0D1112; --rl-zona: #161B1D; --rl-borde: #212829;
+    --rl-bg-base: #000000; --rl-surface-base: #121617;
+  }
+
+  .lg .tabbar { display: none; }
+
+  /* Hasta que el lateral marca `barra-listo` no hay transición: la primera carga no se anima. */
+  html:not(.barra-listo) .lg .rl, html:not(.barra-listo) .lg .rl *,
+  html:not(.barra-listo) .lg .rl-marco, html:not(.barra-listo) .lg .rl-fin,
+  html:not(.barra-listo) .lg .scroll, html:not(.barra-listo) .lg .halo-ambiental,
+  html:not(.barra-listo) .lg .cr-halo { transition: none !important; }
+
+  /* La ventana es el fondo del menú y la página, una superficie. Doble clase para ganar
+     en especificidad al degradado sin sesión de marco-publico.css. */
+  body:has(.lg .rl.rl) { background: var(--rl-ventana); }
+  .lg:has(.rl.rl) { background: var(--rl-pagina); }
+  .lg:has(.rl) .scroll.scroll {
+    --bg: var(--rl-pagina); --surface: var(--rl-zona);
+    padding-bottom: 64px;
+  }
+  /* Lo que flota dentro de la superficie recupera los fondos de base: si no, una hoja
+     saldría gris en vez de blanca y perdería contraste. */
+  .lg:has(.rl) .scroll.scroll :is(dialog, .hoja-liga, [role="menu"], .cr-toast, .sg-deshacer, .mi-aviso) {
+    --bg: var(--rl-bg-base); --surface: var(--rl-surface-base);
+  }
+  /* Dentro de la superficie no hay más tarjetas: los bloques son zonas de tono, sin borde. */
+  .lg:has(.rl) .scroll :is(.lv-jornadas, .mi-maestro, .mi-detalle, .cu-detalle, .fi-desk-izq, .pv-lateral, .cr-cab-icono, .pv-maestro .pv-grupo-lista, .cu-sin-sesion, .cr-est-muro-bloque, .cr-est-cab-btn, .cr-firmar-lateral .cr-panel-derecho) {
+    border-color: transparent !important;
+  }
+  .lg:has(.rl) .cu-dividida > .cu-dos { margin-top: 12px; }
+
+  /* El halo cruza la ventana hasta el marco: no se queda en el riel. */
+  .lg:has(.rl) .halo-ambiental, .lg:has(.rl) .cr-halo { left: var(--rail-ancho) !important; right: 8px; top: 8px; }
+  /* La marca ya está en el menú: en Liga no se repite la cabecera del sello. */
+  .lg:has(.rl) .scroll > .cab.cab-sello { display: none; }
+  /* En escritorio el subtítulo lleva la temporada; sin jornada, se enseña la línea del año. */
+  .lg:has(.rl) .con-temporada-jornada .lv-sub-movil { display: none; }
+  .lg:has(.rl) .con-temporada-jornada .lv-sub-escritorio { display: block; }
+  .lg:has(.rl) .sin-jornada-subtitulo .anio-escritorio { display: block; }
+
+  /* El marco se pinta encima del contenido: la página sigue desplazándose con la ventana. */
+  .lg .rl-marco {
+    display: block; position: fixed; z-index: 11; pointer-events: none;
+    left: var(--rail-ancho); top: 8px; right: 8px; bottom: -40px;
+    border-radius: 16px; border: 1px solid var(--rl-borde);
+    box-shadow: 0 0 0 100vmax var(--rl-ventana);
+    transition: left 200ms cubic-bezier(.32, .72, 0, 1);
+  }
+  /* La superficie acaba donde acaba la página, no en la ventana: otro borde para el final. */
+  .lg .rl-fin {
+    display: block; position: absolute; z-index: 11; pointer-events: none; overflow: hidden;
+    left: var(--rail-ancho); right: 0; bottom: 0; height: 24px;
+    transition: left 200ms cubic-bezier(.32, .72, 0, 1);
+  }
+  .lg .rl-fin::before {
+    content: ""; position: absolute; left: 0; right: 8px; top: -40px; bottom: 8px;
+    border-radius: 16px; border: 1px solid var(--rl-borde);
+    box-shadow: 0 0 0 100vmax var(--rl-ventana);
+  }
+
+  .lg nav.rl.rl {
+    --rl-linea: color-mix(in srgb, var(--ink) 12%, transparent);
+    --rl-activa: color-mix(in srgb, var(--ink) 9%, transparent);
+    --rl-pasa: color-mix(in srgb, var(--ink) 5%, transparent);
+    position: fixed; left: 0; top: 0; bottom: 0; z-index: 12; width: var(--rail-ancho); max-width: none;
+    display: flex; flex-direction: column; padding: 20px 12px 16px;
+    transition: width 200ms cubic-bezier(.32, .72, 0, 1);
+  }
+
+  /* Marca: contraída se queda en las dos velas, sin cambiar de dibujo. */
+  .lg .rl-marca { position: relative; flex: none; height: 64px; transition: height 200ms cubic-bezier(.32, .72, 0, 1); }
+  .lg .rl-marca svg.rl-palabra {
+    position: absolute; left: 10px; top: 8px; width: 112px; height: auto; color: var(--ink); overflow: visible;
+    transform-origin: 90.2% 50%;
+    transition: top 200ms cubic-bezier(.32, .72, 0, 1), transform 200ms cubic-bezier(.32, .72, 0, 1);
+  }
+  .lg .rl-palabra .rl-letras { transition: opacity 120ms; }
+  .lg .rl-alternar {
+    position: absolute; right: 2px; top: 0; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+    border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer;
+  }
+  .lg .rl-alternar svg { width: 20px; height: 20px; }
+
+  /* Una sola fila para todo: destinos, estrategias y pie. Mismo alto, mismo radio y la misma columna de iconos. */
+  .lg .rl-fila {
+    position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
+    width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: none;
+    font: inherit; font-size: 15px; line-height: 20px; font-weight: 400; color: var(--ink2);
+    text-align: left; text-decoration: none; cursor: pointer;
+    transition: color 150ms, min-height 200ms cubic-bezier(.32, .72, 0, 1), grid-template-columns 200ms cubic-bezier(.32, .72, 0, 1), column-gap 200ms cubic-bezier(.32, .72, 0, 1);
+  }
+  .lg .rl-fila > * { position: relative; z-index: 1; }
+  .lg .rl-fila > svg.rl-ico { width: 22px; height: 22px; margin-left: 1px; color: var(--muted); stroke-width: 1.7; transition: opacity 120ms, color 150ms; }
+  .lg .rl-fila > .rl-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity 120ms; }
+  .lg .rl-fila > .rl-pastilla { position: absolute; inset: 0; z-index: 0; border-radius: inherit; background: var(--surface2); view-transition-name: rl-pastilla; }
+  .lg .rl-fila[aria-current="page"] { font-weight: 600; color: var(--ink); }
+  .lg .rl-fila[aria-current="page"] > svg.rl-ico { color: var(--accent); }
+  .lg .rl-fila[aria-current="page"] .relleno { fill: currentColor; }
+  .lg .rl-fila[aria-current="page"] .hueco { stroke: var(--surface2); stroke-width: 2; }
+  .lg .rl-fila:focus-visible, .lg .rl-alternar:focus-visible, .lg .rl-salir:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* La marca de pendiente va dentro de la fila, en su columna de texto (o bajo el icono contraída). */
+  .lg .rl .tab-pendiente { left: 10px; right: 10px; bottom: 3px; }
+  html[data-barra="contraida"] .lg .rl .tab-pendiente { left: 11px; right: auto; width: 22px; }
+  /* En la píldora de Crear sería del mismo color que el botón y rompería sus esquinas: no se pinta. */
+  .lg .rl-crear .tab-pendiente { display: none; }
+
+  /* Crear es la acción, no un sitio más: lleva fondo y va la primera. */
+  .lg .rl-crear {
+    flex: none; min-height: 44px; margin-bottom: 12px; border-radius: 999px; background: var(--surface); font-weight: 600; color: var(--ink);
+    transition: width 200ms cubic-bezier(.32, .72, 0, 1), margin 200ms cubic-bezier(.32, .72, 0, 1), background 150ms, color 150ms;
+  }
+  .lg .rl-crear > svg.rl-ico { color: var(--accent); }
+
+  /* El centro se desplaza si la ventana es baja: el pie sigue al contenido y nunca se pisa. */
+  .lg .rl-centro { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+  .lg .rl-centro::-webkit-scrollbar { display: none; }
+  .lg .rl-lista { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+
+  /* Tu jornada: tus estrategias apuntadas, con su diferencia frente al S&P. */
+  .lg .rl-jornada { margin-top: 24px; }
+  .lg .rl-jornada-cab {
+    display: flex; justify-content: space-between; gap: 8px; margin: 0 0 4px; padding: 0 10px; font-size: 13px; line-height: 18px;
+    font-weight: 400; color: var(--muted); white-space: nowrap; transition: opacity 120ms;
+  }
+  .lg .rl-jornada .rl-fila { font-size: 14px; }
+  .lg .rl-jornada .rl-dif { margin-left: -7px; }
+  .lg .rl-fila > svg.crest { width: 24px; height: 24px; }
+  .lg .rl-dif { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink2); transition: opacity 120ms; }
+  .lg .rl-dif.bien { color: var(--good); }
+  .lg .rl-dif.mal { color: var(--bad); }
+  .lg .rl-fila[aria-current="page"] .rl-dif { color: var(--ink); }
+  .lg .rl-mas.rl-fila { color: var(--accent); }
+  .lg .rl-mas.rl-fila > svg.rl-ico { color: var(--accent); }
+
+  .lg .rl-pie { flex: none; display: grid; gap: 2px; padding-top: 12px; }
+  .lg .rl-num { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); }
+  .lg .rl-punto { position: absolute; left: 27px; top: 8px; z-index: 2; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: 0; }
+  .lg .rl-cuenta { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 2px; }
+  .lg .rl-salir {
+    display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px;
+    background: none; color: var(--muted); cursor: pointer;
+  }
+  .lg .rl-salir svg { width: 20px; height: 20px; }
+  .lg .rl-salir-txt { display: none; }
+  .lg .rl-entrar {
+    display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 8px; border-radius: 999px;
+    background: var(--accent-bg); color: var(--accent); font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none;
+  }
+  .lg .rl-entrar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .lg .rl-entrar svg { display: none; width: 22px; height: 22px; }
+
+  /* Contraída: los iconos no se mueven ni un píxel en horizontal; solo se apagan los textos. */
+  html[data-barra="contraida"] .lg .rl-marca { height: 100px; }
+  html[data-barra="contraida"] .lg .rl-marca svg.rl-palabra { transform: translateX(-89px) scale(1.2); }
+  html[data-barra="contraida"] .lg .rl-letras,
+  html[data-barra="contraida"] .lg .rl-txt,
+  html[data-barra="contraida"] .lg .rl-dif,
+  html[data-barra="contraida"] .lg .rl-num,
+  html[data-barra="contraida"] .lg .rl-jornada-cab { opacity: 0; }
+  html[data-barra="contraida"] .lg .rl-alternar { top: 44px; }
+  html[data-barra="contraida"] .lg .rl-fila { overflow: hidden; }
+  html[data-barra="contraida"] .lg .rl-lista { grid-template-columns: minmax(0, 1fr); }
+  html[data-barra="contraida"] .lg .rl-dif { width: 0; margin: 0; overflow: hidden; }
+  html[data-barra="contraida"] .lg .rl-punto { opacity: 1; }
+  html[data-barra="contraida"] .lg .rl-cuenta { grid-template-columns: minmax(0, 1fr); }
+  html[data-barra="contraida"] .lg .rl-salir { width: 44px; }
+  html[data-barra="contraida"] .lg .rl-entrar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html[data-barra="contraida"] .lg .rl-entrar svg { display: block; }
+
+  /* Nombre del icono: con ratón y con teclado. */
+  .lg .rl-globo {
+    position: fixed; z-index: 13; padding: 6px 10px; border-radius: 8px; background: var(--ink); color: var(--bg);
+    font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; pointer-events: none; transform: translateY(-50%);
+  }
+  .lg .rl-globo[data-visible] { display: block; }
+}
+@media (min-width: 1024px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --rl-ventana: #000000; --rl-pagina: #0D1112; --rl-zona: #161B1D; --rl-borde: #212829;
+    --rl-bg-base: #000000; --rl-surface-base: #121617;
+  }
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .lg .rl-fila:hover { color: var(--ink); }
+  .lg .rl-fila:not([aria-current]):hover, .lg .rl-alternar:hover, .lg .rl-salir:hover { background: color-mix(in srgb, var(--surface2) 55%, transparent); }
+  .lg .rl-crear:not([aria-current]):hover { background: var(--surface2); }
+  .lg .rl-fila:hover > svg.rl-ico, .lg .rl-alternar:hover, .lg .rl-salir:hover { color: var(--ink); }
+  .lg .rl-fila[aria-current="page"]:hover > svg.rl-ico, .lg .rl-crear:hover > svg.rl-ico { color: var(--accent); }
+}
+
+/* Abierta manda la palabra: el icono solo existe donde falta el nombre, que es la barra contraída. */
+@media (min-width: 1024px) {
+  html:not([data-barra="contraida"]) .lg .rl-marca { height: 92px; }
+  html:not([data-barra="contraida"]) .lg .rl-marca svg.rl-palabra { top: 17px; }
+  html:not([data-barra="contraida"]) .lg .rl-alternar { top: 9px; }
+
+  /* Crear: botón macizo de su propio ancho, en el mismo margen que las palabras. */
+  html:not([data-barra="contraida"]) .lg .rl-crear {
+    width: 110px; min-height: 40px; margin: 0 0 28px 10px; padding: 0 16px 0 13px; grid-template-columns: 18px minmax(0, 1fr); column-gap: 8px;
+    background: var(--btn); color: var(--btn-ink); font-size: 15px;
+  }
+  html:not([data-barra="contraida"]) .lg .rl-crear > svg.rl-ico { width: 18px; height: 18px; margin: 0; color: inherit; stroke-width: 2; opacity: 1; }
+  html:not([data-barra="contraida"]) .lg .rl-crear circle { display: none; }
+  html:not([data-barra="contraida"]) .lg .rl-crear .hueco { stroke: currentColor; }
+  html:not([data-barra="contraida"]) .lg .rl-crear > svg.rl-ico { transform: scale(1.45); stroke-width: 1.5; }
+  html:not([data-barra="contraida"]) .lg .rl-crear:not([aria-current]):hover { background: color-mix(in srgb, var(--btn) 88%, var(--ink)); color: var(--btn-ink); }
+  html:not([data-barra="contraida"]) .lg .rl-crear:not([aria-current]):hover > svg.rl-ico { color: inherit; }
+  html:not([data-barra="contraida"]) .lg .rl-crear:focus-visible { outline-offset: 2px; }
+  /* Ya estás en Crear: deja de ser una llamada y pasa a señalar dónde estás. */
+  html:not([data-barra="contraida"]) .lg .rl-crear[aria-current="page"] { background: var(--accent-bg); color: var(--accent); }
+
+  /* Secciones: palabras con tamaño de título, sin icono ni recuadro. La activa es tinta; las demás esperan. */
+  html:not([data-barra="contraida"]) .lg .rl-fila:not(.rl-crear) { grid-template-columns: 0 minmax(0, 1fr) auto; column-gap: 0; border-radius: 8px; }
+  html:not([data-barra="contraida"]) .lg .rl-fila:not(.rl-crear) > svg.rl-ico { opacity: 0; }
+  html:not([data-barra="contraida"]) .lg .rl-fila > .rl-pastilla { display: none; }
+  html:not([data-barra="contraida"]) .lg .rl-fila:not(.rl-crear):hover { background: none; color: var(--ink); }
+  html:not([data-barra="contraida"]) .lg .rl-centro > .rl-lista { gap: 0; }
+  html:not([data-barra="contraida"]) .lg .rl-centro > .rl-lista > .rl-fila { min-height: 36px; font-size: 20px; line-height: 26px; letter-spacing: -.02em; font-weight: 500; color: var(--muted); }
+  html:not([data-barra="contraida"]) .lg .rl-centro > .rl-lista > .rl-fila:hover { color: var(--ink); }
+  html:not([data-barra="contraida"]) .lg .rl-centro > .rl-lista > .rl-fila[aria-current="page"] { font-weight: 700; color: var(--ink); }
+
+  /* La jornada: una tabla pequeña, no otra lista de botones. */
+  html:not([data-barra="contraida"]) .lg .rl-jornada { margin-top: 32px; }
+  html:not([data-barra="contraida"]) .lg .rl-jornada .rl-lista { gap: 0; }
+  html:not([data-barra="contraida"]) .lg .rl-jornada .rl-fila { min-height: 32px; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 10px; }
+  html:not([data-barra="contraida"]) .lg .rl-jornada .rl-fila > svg.crest { width: 20px; height: 20px; }
+  html:not([data-barra="contraida"]) .lg .rl-jornada .rl-mas { grid-template-columns: 0 minmax(0, 1fr); column-gap: 0; }
+
+  /* Pie: lo de la cuenta, en pequeño y todo con palabras. */
+  html:not([data-barra="contraida"]) .lg .rl-pie { gap: 0; }
+  html:not([data-barra="contraida"]) .lg .rl-pie .rl-fila { min-height: 32px; font-size: 14px; color: var(--muted); }
+  html:not([data-barra="contraida"]) .lg .rl-pie .rl-fila:hover,
+  html:not([data-barra="contraida"]) .lg .rl-pie .rl-fila[aria-current="page"] { color: var(--ink); }
+  html:not([data-barra="contraida"]) .lg .rl-pie > .rl-fila { grid-template-columns: 0 auto minmax(0, 1fr); }
+  html:not([data-barra="contraida"]) .lg .rl-num { margin-left: 8px; }
+  html:not([data-barra="contraida"]) .lg .rl-cuenta { grid-template-columns: minmax(0, 1fr) auto; }
+  html:not([data-barra="contraida"]) .lg .rl-salir { width: auto; height: 32px; padding: 0 10px; border-radius: 8px; font: inherit; font-size: 14px; line-height: 20px; }
+  html:not([data-barra="contraida"]) .lg .rl-salir:hover { background: none; }
+  html:not([data-barra="contraida"]) .lg .rl-salir svg { display: none; }
+  html:not([data-barra="contraida"]) .lg .rl-salir-txt { display: inline; }
+  html:not([data-barra="contraida"]) .lg .rl-entrar { justify-self: start; min-height: 40px; margin: 8px 10px 0; padding: 0 20px; }
+
+  /* B: el pie sigue al contenido y se lee como menú, con fondo en la activa y al pasar. */
+  html:not([data-barra="contraida"]) .lg .rl-pie { margin: 16px 10px 0; padding: 12px 0 0; border-top: 1px solid var(--rl-linea); }
+  html:not([data-barra="contraida"]) .lg .rl-pie .rl-fila { width: calc(100% + 20px); margin: 0 -10px; }
+  html:not([data-barra="contraida"]) .lg .rl-pie .rl-salir { margin-right: -10px; }
+  html:not([data-barra="contraida"]) .lg .rl-pie .rl-cuenta > .rl-fila { width: calc(100% + 10px); }
+  html:not([data-barra="contraida"]) .lg .rl-pie > .rl-entrar { margin: 8px 0 0; background: var(--surface); }
+  html:not([data-barra="contraida"]) .lg .rl-crear[aria-current="page"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: color-mix(in srgb, var(--accent) 72%, var(--ink)); }
+  html:not([data-barra="contraida"]) .lg .rl-jornada { margin: 16px 10px 0; padding: 16px 0 0; border-top: 1px solid var(--rl-linea); }
+  html:not([data-barra="contraida"]) .lg .rl-jornada-cab { padding: 0; }
+  html:not([data-barra="contraida"]) .lg .rl-jornada .rl-fila { width: calc(100% + 20px); margin: 0 -10px; min-height: 34px; }
+  html:not([data-barra="contraida"]) .lg .rl-centro > .rl-lista { gap: 2px; }
+  html:not([data-barra="contraida"]) .lg .rl-centro > .rl-lista > .rl-fila { min-height: 40px; border-radius: 10px; color: var(--ink2); }
+  html:not([data-barra="contraida"]) .lg .rl-centro > .rl-lista > .rl-fila[aria-current="page"] { font-weight: 650; }
+  html:not([data-barra="contraida"]) .lg .rl-crear { margin-bottom: 20px; }
+  html:not([data-barra="contraida"]) .lg .rl-pie .rl-fila, html:not([data-barra="contraida"]) .lg .rl-salir { color: var(--ink2); }
+  html:not([data-barra="contraida"]) .lg .rl-fila:not(.rl-crear):not([aria-current]):hover,
+  html:not([data-barra="contraida"]) .lg .rl-salir:hover, html:not([data-barra="contraida"]) .lg .rl-alternar:hover { background: var(--rl-pasa); }
+  html:not([data-barra="contraida"]) .lg .rl-fila:not(.rl-crear) > .rl-pastilla { display: block; background: var(--rl-activa); }
+}
+@media (min-width: 1024px) {
+  .lg .rl-dif.bien { color: color-mix(in srgb, var(--good) 86%, var(--ink)); }
+  .lg .rl-fila[aria-current="page"] .rl-dif { color: var(--ink); }
+  .lg .rl-fila[aria-current="page"]:not(.rl-crear) .hueco { stroke: color-mix(in srgb, var(--ink) 9%, var(--surface2)); }
+  html[data-barra="contraida"] .lg .rl-fila:not(.rl-crear) > .rl-pastilla { background: var(--rl-activa); }
+}
+@media (min-width: 1024px) and (pointer: coarse) {
+  .lg .rl-fila, .lg .rl-esq { min-height: 44px; }
+  .lg .rl-alternar, .lg .rl-salir { width: 44px; height: 44px; }
+  .lg .rl-cuenta { grid-template-columns: minmax(0, 1fr) 44px; }
+  html:not([data-barra="contraida"]) .lg .rl-centro > .rl-lista > .rl-fila,
+  html:not([data-barra="contraida"]) .lg .rl-jornada .rl-fila,
+  html:not([data-barra="contraida"]) .lg .rl-pie .rl-fila { min-height: 44px; }
+  html:not([data-barra="contraida"]) .lg .rl-crear { min-height: 44px; }
+  html:not([data-barra="contraida"]) .lg .rl-salir { height: 44px; }
+}
+
+::view-transition-group(rl-pastilla) { animation-duration: 250ms; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(rl-pastilla) { animation: none; }
+  .lg .rl.rl, .lg .rl *, .lg .rl.rl .rl-palabra, .lg .rl-marco, .lg .rl-fin { transition: none !important; }
+}

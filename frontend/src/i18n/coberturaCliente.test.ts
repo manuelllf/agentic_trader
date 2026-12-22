@@ -264,6 +264,9 @@ const CLAVES_DINAMICAS_AUDITADAS: Record<string, { domains?: readonly Domain[]; 
   "app/(liga)/_ui/BarraPestanas.tsx::etiquetaDe(p.clave, ruta)": {
     keys: ["common_liga", "common_privadas", "common_crear", "common_editar", "common_mias", "common_cuenta"],
   },
+  "app/(liga)/_ui/Lateral.tsx::etiquetaDe(p.clave, ruta)": {
+    keys: ["common_liga", "common_privadas", "common_crear", "common_editar", "common_mias", "common_cuenta"],
+  },
   "app/(liga)/_crear/BloqueElige.tsx::p.texto": { domains: ["appCrear"] },
   "app/(liga)/_crear/BloqueHoyEntran.tsx::destaca": { domains: ["appCrear", "builder"] },
   "app/(liga)/_crear/FaseFirmar.tsx::f.etiqueta": { domains: ["appCrear", "builder"] },

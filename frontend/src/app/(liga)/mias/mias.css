@@ -342,6 +342,7 @@ html[data-theme="dark"] .lg .mi .mi-halo {
 
   /* Panel de detalle derecho con halo suave y controles directos. */
   .lg .mi .mi-detalle {
+    position: relative;
     border-radius: 20px; background: var(--surface); border: 1px solid var(--line);
     padding: 28px; overflow: hidden;
   }

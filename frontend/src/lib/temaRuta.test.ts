@@ -68,6 +68,47 @@ describe("temaDeRuta", () => {
       expect(SCRIPT_TEMA_RUTA).toContain(trozo);
     }
   });
+
+  it("el script marca la barra contraída antes de pintar solo en rutas con lateral", () => {
+    const ejecutar = (pathname: string, barra: string | null, bloquearBarra = false) => {
+      const atributos = new Map<string, string>();
+      const documento = {
+        documentElement: {
+          setAttribute: (k: string, v: string) => atributos.set(k, v),
+          removeAttribute: (k: string) => atributos.delete(k),
+        },
+      };
+      const originalDoc = globalThis.document;
+      const originalLoc = globalThis.location;
+      const originalStorage = globalThis.localStorage;
+      Object.defineProperty(globalThis, "document", { value: documento, configurable: true });
+      Object.defineProperty(globalThis, "location", { value: { pathname }, configurable: true });
+      Object.defineProperty(globalThis, "localStorage", {
+        value: {
+          getItem: (k: string) => {
+            if (bloquearBarra && k === "liga-barra") throw new Error("bloqueado");
+            return k === "liga-barra" ? barra : null;
+          },
+        },
+        configurable: true,
+      });
+      try {
+        new Function(SCRIPT_TEMA_RUTA)();
+        return atributos;
+      } finally {
+        Object.defineProperty(globalThis, "document", { value: originalDoc, configurable: true });
+        Object.defineProperty(globalThis, "location", { value: originalLoc, configurable: true });
+        Object.defineProperty(globalThis, "localStorage", { value: originalStorage, configurable: true });
+      }
+    };
+    expect(ejecutar("/liga", "contraida").get("data-barra")).toBe("contraida");
+    expect(ejecutar("/en/mias", "contraida").get("data-barra")).toBe("contraida");
+    expect(ejecutar("/estrategias", "contraida").has("data-barra")).toBe(false);
+    expect(ejecutar("/liga", "abierta").has("data-barra")).toBe(false);
+    const bloqueado = ejecutar("/liga", "contraida", true);
+    expect(bloqueado.has("data-barra")).toBe(false);
+    expect(bloqueado.get("data-theme")).toBe("light");
+  });
 });
 
 describe("aplicarTema", () => {

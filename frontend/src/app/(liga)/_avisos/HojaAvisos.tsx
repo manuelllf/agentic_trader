@@ -46,10 +46,12 @@ export function HojaAvisos({
   lista,
   fallo,
   onCerrar,
+  botonOrigen,
 }: {
   lista: ListaAvisos | undefined;
   fallo: boolean;
   onCerrar: () => void;
+  botonOrigen?: HTMLElement | null;
 }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
@@ -62,6 +64,10 @@ export function HojaAvisos({
   const cerrarRef = useRef(onCerrar);
   useLayoutEffect(() => {
     cerrarRef.current = onCerrar;
+  });
+  const origenRef = useRef(botonOrigen);
+  useLayoutEffect(() => {
+    origenRef.current = botonOrigen;
   });
 
   const filas = (lista?.avisos ?? [])
@@ -97,7 +103,8 @@ export function HojaAvisos({
     return () => {
       document.removeEventListener("keydown", tecla);
       document.body.style.overflow = overflow;
-      anterior?.focus();
+      // Con el ratón el botón nunca tuvo el foco (en WebKit ni se enfoca): se devuelve a quien abrió.
+      (origenRef.current ?? anterior)?.focus();
     };
   }, []);
 

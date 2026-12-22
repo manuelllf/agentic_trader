@@ -49,6 +49,23 @@ describe("navegarConTransicion", () => {
     await expect(cambio).resolves.toBeUndefined();
   });
 
+  it("apaga el pendiente antes de abrir la transición, no después de la foto", async () => {
+    const orden: string[] = [];
+    const push = vi.fn(() => { orden.push("push"); });
+    let cambio: Promise<void> | undefined;
+    const doc = {
+      startViewTransition: vi.fn((callback: () => Promise<void>) => {
+        orden.push("transicion");
+        cambio = callback();
+        return {};
+      }),
+    } as unknown as Document;
+    navegarConTransicion("/privadas", { push }, doc, () => { orden.push("limpiar"); });
+    expect(orden).toEqual(["limpiar", "transicion", "push"]);
+    terminarTransicion();
+    await expect(cambio).resolves.toBeUndefined();
+  });
+
   it("terminar sin transición pendiente no hace nada", () => {
     expect(() => terminarTransicion()).not.toThrow();
   });
