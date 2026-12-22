@@ -24,6 +24,10 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Las librerías nativas de la app las fija Expo: se suben con `expo install`.
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native-community/*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
