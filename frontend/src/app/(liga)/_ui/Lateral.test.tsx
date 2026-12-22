@@ -327,7 +327,14 @@ describe("Lateral", () => {
       expect(globo.hasAttribute("data-visible")).toBe(false);
       // jsdom no distingue el foco de teclado del de ratón: se simula que el navegador lo marca :focus-visible.
       const original = liga.matches.bind(liga);
-      liga.matches = (selector: string) => (selector === ":focus-visible" ? true : original(selector));
+      function matchesSimulado(selectors: string): boolean;
+      function matchesSimulado<K extends keyof HTMLElementTagNameMap>(selectors: K): this is HTMLElementTagNameMap[K];
+      function matchesSimulado<K extends keyof SVGElementTagNameMap>(selectors: K): this is SVGElementTagNameMap[K];
+      function matchesSimulado<K extends keyof MathMLElementTagNameMap>(selectors: K): this is MathMLElementTagNameMap[K];
+      function matchesSimulado(selectors: string): boolean {
+        return selectors === ":focus-visible" ? true : original(selectors);
+      }
+      liga.matches = matchesSimulado;
       act(() => { liga.focus(); liga.dispatchEvent(new FocusEvent("focusin", { bubbles: true })); });
       expect(globo.hasAttribute("data-visible")).toBe(true);
     } finally {
