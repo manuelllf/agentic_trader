@@ -71,5 +71,6 @@
   "mias_sp_este_mes": "S&P {sp} this month",
   "mias_detalle_aria": "Details for {nombre}",
   "mias_abrir_ficha": "Open detail",
-  "mias_pie_cierres": "Latest closes, {date}"
+  "mias_pie_cierres": "Latest closes, {date}",
+  "mias_curva_aria_valores": "Performance chart. {fecha}: your strategy {estrategia} and the S&P 500 {sp500}."
 }

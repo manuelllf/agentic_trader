@@ -71,5 +71,6 @@
   "mias_sp_este_mes": "S&P {sp} este mes",
   "mias_detalle_aria": "Detalle de {nombre}",
   "mias_abrir_ficha": "Abrir ficha",
-  "mias_pie_cierres": "Últimos cierres, {date}"
+  "mias_pie_cierres": "Últimos cierres, {date}",
+  "mias_curva_aria_valores": "Curva de rendimiento. {fecha}: tu estrategia {estrategia} y S&P 500 {sp500}."
 }

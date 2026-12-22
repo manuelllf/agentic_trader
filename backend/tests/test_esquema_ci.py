@@ -89,9 +89,15 @@ def test_esquema_ci_refleja_091_procedencia() -> None:
     assert "procedencias" in copia.TABLAS
 
 
+def test_esquema_ci_refleja_093_seguimiento_movimientos() -> None:
+    texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8").lower()
+    assert _marca("migraciones-liga") == "093"
+    assert "tipo text not null default 'compra'" in texto
+    assert "constraint compras_tipo_datos check" in texto
+
+
 def test_esquema_ci_refleja_092_nombres_referencia() -> None:
     texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8").lower()
-    assert _marca("migraciones-liga") == "092"
     assert "create view liga.v_pantallas_nombres_referencia as" in texto
     assert "grant select on liga.v_pantallas_nombres_referencia" in texto
 

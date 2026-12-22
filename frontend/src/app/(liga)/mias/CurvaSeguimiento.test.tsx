@@ -138,6 +138,24 @@ describe("CurvaSeguimiento", () => {
     expect(lectura.textContent).toContain("+2,0");
   });
 
+  it("w1 la línea de la estrategia empieza en su primer valor real, no en cero", () => {
+    act(() => {
+      raiz.render(
+        <CurvaSeguimiento
+          serie={{
+            c: ["0", "1", "2"], s: ["0", "0.5", "1"], e: ["", "2", "5"], excluidas: [],
+            d: ["2026-12-15", "2026-12-16", "2026-12-17"], inicio: "2026-12-15",
+          }}
+          etiquetaEstrategia="Calidad y baja de deuda"
+        />,
+      );
+    });
+    const trazos = [...caja.querySelectorAll(".mi-curva-svg path[d^=\"M\"]")]
+      .map((p) => p.getAttribute("d") ?? "");
+    // La estrategia tiene su primer valor en el segundo punto (x=160): su trazo nace ahi.
+    expect(trazos.filter((d) => d.startsWith("M160.0")).length).toBe(1);
+  });
+
   it("D5 sin puntos dice desde cuándo cuenta la primera sesión", () => {
     act(() => {
       raiz.render(

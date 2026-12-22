@@ -540,3 +540,14 @@ html[data-theme="dark"] .lg .mi .mi-halo {
   .lg .mi .sg-movil { padding-bottom: 20px; }
 }
 
+/* F2/F3/F7: periodo, bloque de ventas, cerradas y coincidencias (maqueta v20). */
+.lg .mi .sg-periodo-btn { justify-self: start; }
+.lg .mi .sg-bloque-pie { margin: 8px 4px 0; }
+.lg .mi .sg-coinc-caja { margin-top: 12px; }
+.lg .mi .sg-peso-par { font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; }
+.lg .mi .sg-peso-par b { color: var(--ink); font-weight: 650; }
+.lg .mi .sg-cerradas-cab { margin-top: 26px; }
+.lg .mi .sg-vacio-acciones { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; max-width: 340px; }
+.lg .mi .sg-hoja-seg { margin: 6px 0 18px; height: 36px; }
+.lg .mi .sg-hoja-seg button { font-size: 14px; text-align: center; }
+

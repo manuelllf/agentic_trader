@@ -129,7 +129,7 @@ def exportar(db: Session) -> dict:
     """)).all()
     seguimiento_compras = db.execute(text("""
         select p.id::text as id, p.cartera_id::text as cartera_id, p.ticker, p.acciones,
-               p.precio, p.fecha, p.origen, p.hash_fila, p.creada_en
+               p.precio, p.fecha, p.origen, p.hash_fila, p.creada_en, p.tipo, p.importe
         from liga.compras p
         join liga.carteras_propias c on c.id = p.cartera_id
         where c.usuario_id = (select auth.uid()) order by p.creada_en, p.id

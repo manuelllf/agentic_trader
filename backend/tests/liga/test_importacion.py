@@ -25,10 +25,11 @@ def test_csv_estadounidense_con_comilla_en_campo() -> None:
         "separador": ",",
         "codificacion": "utf-8-sig",
         "filas_ok": [
-            {"fila": 2, "ticker": "NVDA", "acciones": "10", "precio": "175.20",
-             "fecha": "2026-11-03"},
+            {"fila": 2, "ticker": "NVDA", "tipo": "compra", "acciones": "10", "precio": "175.20",
+             "importe": "", "fecha": "2026-11-03"},
         ],
         "filas_error": [],
+        "omitidas": [],
         "duplicadas": [],
         "ya_importadas": [],
         "error": None,
@@ -41,8 +42,8 @@ def test_csv_espanol_bom_punto_y_coma_coma_decimal() -> None:
     assert resultado["codificacion"] == "utf-8-sig"
     assert resultado["error"] is None
     assert resultado["filas_ok"] == [
-        {"fila": 2, "ticker": "NVDA", "acciones": "10", "precio": "175.20",
-         "fecha": "2026-11-03"},
+        {"fila": 2, "ticker": "NVDA", "tipo": "compra", "acciones": "10", "precio": "175.20",
+         "importe": "", "fecha": "2026-11-03"},
     ]
     assert resultado["filas_error"] == []
     assert resultado["duplicadas"] == []
@@ -52,8 +53,8 @@ def test_csv_con_finales_crlf() -> None:
     resultado = previsualizar("crlf.csv", _bytes("crlf.csv"), {"MSFT"})
     assert resultado["error"] is None
     assert resultado["filas_ok"] == [
-        {"fila": 2, "ticker": "MSFT", "acciones": "5", "precio": "400.50",
-         "fecha": "2026-10-01"},
+        {"fila": 2, "ticker": "MSFT", "tipo": "compra", "acciones": "5", "precio": "400.50",
+         "importe": "", "fecha": "2026-10-01"},
     ]
 
 
@@ -63,8 +64,8 @@ def test_csv_cp1252_con_cabecera_acentuada() -> None:
     assert resultado["separador"] == ";"
     assert resultado["error"] is None
     assert resultado["filas_ok"] == [
-        {"fila": 2, "ticker": "AAPL", "acciones": "2", "precio": "200.00",
-         "fecha": "2026-09-15"},
+        {"fila": 2, "ticker": "AAPL", "tipo": "compra", "acciones": "2", "precio": "200.00",
+         "importe": "", "fecha": "2026-09-15"},
     ]
 
 
@@ -89,8 +90,8 @@ def test_ticker_desconocido_mezclado_con_fila_valida() -> None:
     resultado = previsualizar("tickers.csv", _bytes("ticker_desconocido.csv"), {"NVDA"})
     assert resultado["error"] is None
     assert resultado["filas_ok"] == [
-        {"fila": 2, "ticker": "NVDA", "acciones": "10", "precio": "175.20",
-         "fecha": "2026-11-03"},
+        {"fila": 2, "ticker": "NVDA", "tipo": "compra", "acciones": "10", "precio": "175.20",
+         "importe": "", "fecha": "2026-11-03"},
     ]
     assert resultado["filas_error"] == [
         {"fila": 3, "motivo": "ticker_desconocido", "contenido": "FAKE · 5 · 10.00 · 2026-11-04"}]
@@ -107,8 +108,8 @@ def test_fecha_futura_y_numeros_invalidos() -> None:
         {"fila": 5, "motivo": "fecha_invalida", "contenido": "NVDA · 10 · 175.20 · 31/02/2026"},
     ]
     assert resultado["filas_ok"] == [
-        {"fila": 6, "ticker": "NVDA", "acciones": "10", "precio": "175.20",
-         "fecha": "2026-11-03"},
+        {"fila": 6, "ticker": "NVDA", "tipo": "compra", "acciones": "10", "precio": "175.20",
+         "importe": "", "fecha": "2026-11-03"},
     ]
 
 
@@ -143,12 +144,13 @@ def test_xlsx_construido_en_memoria() -> None:
         "separador": None,
         "codificacion": None,
         "filas_ok": [
-            {"fila": 2, "ticker": "NVDA", "acciones": "10", "precio": "175.2",
-             "fecha": "2026-11-03"},
-            {"fila": 3, "ticker": "MSFT", "acciones": "2", "precio": "400",
-             "fecha": "2026-11-04"},
+            {"fila": 2, "ticker": "NVDA", "tipo": "compra", "acciones": "10", "precio": "175.2",
+             "importe": "", "fecha": "2026-11-03"},
+            {"fila": 3, "ticker": "MSFT", "tipo": "compra", "acciones": "2", "precio": "400",
+             "importe": "", "fecha": "2026-11-04"},
         ],
         "filas_error": [],
+        "omitidas": [],
         "duplicadas": [],
         "ya_importadas": [],
         "error": None,
@@ -180,8 +182,8 @@ def test_sin_columna_fecha_usa_ultimo_dia_laborable() -> None:
     resultado = previsualizar("sinfecha.csv", _bytes("sin_fecha.csv"), {"NVDA"})
     assert resultado["error"] is None
     assert resultado["filas_ok"] == [
-        {"fila": 2, "ticker": "NVDA", "acciones": "10", "precio": "175.20",
-         "fecha": hoy},
+        {"fila": 2, "ticker": "NVDA", "tipo": "compra", "acciones": "10", "precio": "175.20",
+         "importe": "", "fecha": hoy},
     ]
 
 
@@ -210,19 +212,25 @@ def test_b7_punto_con_tres_cifras_es_decimal_no_miles() -> None:
     assert resultado["filas_ok"][0]["precio"] == "175.125"
 
 
-def test_b8_ventas_y_dividendos_se_rechazan_con_motivo() -> None:
+def test_f3_ventas_y_dividendos_entran_con_su_tipo() -> None:
     contenido = (
         b"ticker,tipo,acciones,precio,fecha\n"
         b"NVDA,Buy,10,175.20,2026-11-03\n"
         b"NVDA,Sell,10,175.20,2026-11-04\n"
         b"NVDA,Dividend,0,1.50,2026-11-05\n"
+        b"NVDA,Split,10,0,2026-11-06\n"
+        b"AAPL,Sell,5,200,2026-11-06\n"
     )
-    resultado = previsualizar("tipos.csv", contenido, {"NVDA"})
+    resultado = previsualizar("tipos.csv", contenido, {"NVDA", "AAPL"})
     assert resultado["error"] is None
-    assert [f["ticker"] for f in resultado["filas_ok"]] == ["NVDA"]
+    assert [(f["tipo"], f["ticker"]) for f in resultado["filas_ok"]] == [
+        ("compra", "NVDA"), ("venta", "NVDA"), ("dividendo", "NVDA")]
+    assert resultado["filas_ok"][2]["importe"] == "1.50"
+    assert resultado["filas_ok"][2]["acciones"] == ""
+    assert [o["fila"] for o in resultado["omitidas"]] == [5]
+    assert resultado["omitidas"][0]["motivo"] == "split_omitido"
     motivos = {e["fila"]: e["motivo"] for e in resultado["filas_error"]}
-    assert motivos[3] == "venta_no_soportada"
-    assert motivos[4] == "dividendo_no_soportado"
+    assert motivos[6] == "venta_supera"
 
 
 def test_b11_cabecera_company_y_ejemplo_en_ingles() -> None:

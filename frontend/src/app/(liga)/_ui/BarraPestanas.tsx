@@ -148,11 +148,12 @@ function BarraPestanasInterna() {
   const idioma = normalizeLocale(useLocale()) ?? "es";
   const rutaActual = usePathname();
   const parametros = useSearchParams();
-  // Tocar Mías estando en Seguimiento no cambia a Estrategias: se conserva la vista.
-  const hrefMias = parametros.get("vista") === "seguimiento" ? "/mias?vista=seguimiento" : "/mias";
-  const hrefDe = (clave: string, href: string) => (clave === "mias" ? hrefMias : href);
   // Las pestañas se reconocen por la ruta sin el prefijo de idioma.
   const ruta = rutaActual ? quitarIdioma(rutaActual) : rutaActual;
+  // La vista solo se conserva dentro de Mías: en otra página, vista=seguimiento no aplica.
+  const hrefMias = ruta === "/mias" && parametros.get("vista") === "seguimiento"
+    ? "/mias?vista=seguimiento" : "/mias";
+  const hrefDe = (clave: string, href: string) => (clave === "mias" ? hrefMias : href);
   const router = useRouter();
   const { estado, yo, cerrarSesion } = useSesion();
   const panel = yo?.aal2 ? "/admin" : "/cuenta/verificacion?next=/admin";

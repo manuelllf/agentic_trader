@@ -131,9 +131,17 @@ function MiasInterna() {
   const { datos: ventanas, fallo: falloVentanas } = useCache<Ventana[] | string>(dentro ? "ventana" : null, miVentana);
 
   const [filtro, setFiltro] = useState<FiltroMias>("todas");
+  // La URL manda cuando cambia por fuera (pestaña Mías, atrás o adelante): se ajusta
+  // durante el render, sin efecto, para que URL y vista no queden en sitios distintos.
+  const vistaParam = searchParams.get("vista");
   const [vista, setVista] = useState<VistaMias>(
-    () => (searchParams.get("vista") === "seguimiento" ? "seguimiento" : "estrategias"),
+    () => (vistaParam === "seguimiento" ? "seguimiento" : "estrategias"),
   );
+  const [vistaParamPrevio, setVistaParamPrevio] = useState(vistaParam);
+  if (vistaParam !== vistaParamPrevio) {
+    setVistaParamPrevio(vistaParam);
+    setVista(vistaParam === "seguimiento" ? "seguimiento" : "estrategias");
+  }
   const [crearSeguimiento, setCrearSeguimiento] = useState(false);
   const [pagina, setPagina] = useState(0);
   const [periodo, setPeriodo] = useState<PeriodoMias>("T");
@@ -554,7 +562,8 @@ function MiasInterna() {
     );
   }
 
-  if (vista === "seguimiento") {
+  // Sin sesión dentro no se monta Seguimiento: nada pide datos antes de la redirección.
+  if (vista === "seguimiento" && dentro) {
     contenido = (
       <VistaSeguimiento
         escritorio={escritorio}

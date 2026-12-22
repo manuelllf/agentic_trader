@@ -8,6 +8,7 @@ import { Escudo } from "../_ui/Escudo";
 import { Hoja } from "../_ui/Hoja";
 import { IconoSeguimiento, TileSeguimiento } from "./IconosSeguimiento";
 import { recordarNombre } from "./nombres";
+import { SegmentoLiga } from "../liga/SegmentoLiga";
 import {
   anadirItem,
   buscarEmpresaSeguimiento,
@@ -15,19 +16,24 @@ import {
   crearCartera,
   crearCompra,
   crearLista,
+  crearMovimiento,
   editarCartera,
-  editarCompra,
   editarLista,
+  editarMovimiento,
   previsualizarImportacion,
   type Compra,
   type EmpresaBusquedaSeguimiento as EmpresaBusqueda,
   type ImportarResultado,
+  type Posicion,
   type PrevisualizacionImportacion,
+  type TipoMovimiento,
 } from "./seguimientoApi";
 import {
   accionesTexto,
   dolares,
+  dolaresConSigno,
   fechaCorta,
+  fechaLarga,
   fechaEsValida,
   fechaNoFutura,
   hoyNY,
@@ -83,6 +89,10 @@ function mensajeMotivo(motivo: string, t: (clave: string) => string): string {
       return t("seguimiento_motivo_venta_no_soportada");
     case "dividendo_no_soportado":
       return t("seguimiento_motivo_dividendo_no_soportado");
+    case "venta_supera":
+      return t("seguimiento_motivo_venta_supera");
+    case "split_omitido":
+      return t("seguimiento_motivo_split_omitido");
     case "tipo_no_soportado":
       return t("seguimiento_motivo_tipo_no_soportado");
     case "duplicada":
@@ -97,6 +107,58 @@ function mensajeMotivo(motivo: string, t: (clave: string) => string): string {
 function ErrorLinea({ texto }: { texto: string | null }) {
   if (!texto) return null;
   return <p className="cu-error sg-error" role="alert">{texto}</p>;
+}
+
+/** Hoja «Periodo de la curva»: inicio, último mes o última semana, con la elegida marcada. */
+export function HojaPeriodo({
+  abierta, onCerrar, periodo, fechaInicio, onElegir,
+}: {
+  abierta: boolean;
+  onCerrar: () => void;
+  periodo: "total" | "mes" | "semana";
+  fechaInicio: string | null;
+  onElegir: (periodo: "total" | "mes" | "semana") => void;
+}) {
+  const t = useTranslations();
+  const locale = normalizeLocale(useLocale()) ?? "es";
+  const opciones: { valor: "total" | "mes" | "semana"; titulo: string; sub: string }[] = [
+    {
+      valor: "total",
+      titulo: t("seguimiento_periodo_inicio"),
+      sub: fechaInicio
+        ? t("seguimiento_periodo_inicio_sub", { fecha: fechaLarga(fechaInicio, locale) })
+        : t("seguimiento_periodo_inicio_sub_todo"),
+    },
+    { valor: "mes", titulo: t("seguimiento_periodo_mes"), sub: t("seguimiento_periodo_mes_sub") },
+    { valor: "semana", titulo: t("seguimiento_periodo_semana"), sub: t("seguimiento_periodo_semana_sub") },
+  ];
+  return (
+    <Hoja abierta={abierta} titulo={t("seguimiento_periodo_titulo")} accion={t("seguimiento_cerrar")} onCerrar={onCerrar}>
+      <div className="cu sg-form">
+        <ul className="cu-grupo">
+          {opciones.map((op) => (
+            <li key={op.valor}>
+              <button
+                type="button"
+                className="cu-celda sg-op"
+                aria-pressed={periodo === op.valor}
+                onClick={() => { onElegir(op.valor); onCerrar(); }}
+              >
+                <span className="t">
+                  <b>{op.titulo}</b>
+                  <small>{op.sub}</small>
+                </span>
+                <span className="sg-ok" aria-hidden="true">
+                  {periodo === op.valor && <IconoSeguimiento glifo="check" tamano={20} grosor={2.2} />}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="cu-pie">{t("seguimiento_periodo_pie")}</p>
+      </div>
+    </Hoja>
+  );
 }
 
 /** Hoja «¿Qué quieres crear?» con cartera, lista o importar. */
@@ -760,42 +822,86 @@ export function HojaAddPosicion({
   );
 }
 
-/** Hoja «Añadir compra» con la empresa ya fijada en la posición. */
-export function HojaCompra({
-  abierta, onCerrar, carteraId, ticker, nombre, onAnadida, onAvisar,
+/** Hoja «Registrar operación»: compra, venta o dividendo, con empresa fijada o buscador. */
+export function HojaMovimiento({
+  abierta, onCerrar, carteraId, ticker: tickerFijo, nombre: nombreFijo,
+  accionesDisponibles: disponiblesProp, precioMedio: precioMedioProp, posiciones,
+  onAnadida, onAvisar,
 }: {
   abierta: boolean;
   onCerrar: () => void;
   carteraId: string;
-  ticker: string;
-  nombre: string;
+  ticker?: string | null;
+  nombre?: string;
+  accionesDisponibles?: number | null;
+  precioMedio?: number | null;
+  posiciones?: Posicion[];
   onAnadida: () => void;
   onAvisar: Avisar;
 }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
+  const [tipo, setTipo] = useState<TipoMovimiento>("compra");
+  const [consulta, setConsulta] = useState(nombreFijo ?? tickerFijo ?? "");
+  const [ticker, setTicker] = useState<string | null>(tickerFijo ?? null);
   const [acciones, setAcciones] = useState("");
   const [precio, setPrecio] = useState("");
+  const [importe, setImporte] = useState("");
   const [fecha, setFecha] = useState(ultimoDiaLaborableNY());
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  const valido = compraValida(acciones, precio, fecha, locale);
+  // Sin ticker fijo, lo disponible y el medio salen de la posicion elegida en el buscador.
+  const posicionElegida = ticker && posiciones
+    ? posiciones.find((p) => p.ticker.toUpperCase() === ticker.toUpperCase()) ?? null
+    : null;
+  const accionesDisponibles = disponiblesProp != null
+    ? disponiblesProp
+    : posicionElegida && !posicionElegida.cerrada ? Number(posicionElegida.acciones) : null;
+  const precioMedio = precioMedioProp != null
+    ? precioMedioProp
+    : posicionElegida ? Number(posicionElegida.precio_medio) : null;
+  const accionesNum = Number(normalizarNumero(acciones, locale) ?? NaN);
+  const superaVenta = tipo === "venta"
+    && accionesDisponibles != null
+    && Number.isFinite(accionesNum)
+    && accionesNum > accionesDisponibles;
+  const valido = Boolean(ticker) && !superaVenta && (tipo === "dividendo"
+    ? numeroCabeEnCompra(importe, locale) && fechaNoFutura(fecha)
+    : compraValida(acciones, precio, fecha, locale));
+
+  const elegir = (emp: EmpresaBusqueda) => {
+    const nombreEmp = emp.corto?.trim() || emp.nombre?.trim() || emp.ticker;
+    recordarNombre(emp.ticker, nombreEmp);
+    setTicker(emp.ticker);
+    setConsulta(nombreEmp);
+    setError(null);
+  };
 
   const guardar = async () => {
-    if (!valido || enviando) return;
-    const accionesNorm = normalizarNumero(acciones, locale);
-    const precioNorm = normalizarNumero(precio, locale);
-    if (accionesNorm === null || precioNorm === null) return;
+    if (!ticker || !valido || enviando) return;
+    const fechaNorm = fecha;
     setEnviando(true);
     setError(null);
     try {
-      const r = await crearCompra(carteraId, { ticker, acciones: accionesNorm, precio: precioNorm, fecha });
+      const base = { tipo, ticker, fecha: fechaNorm };
+      const datos = tipo === "dividendo"
+        ? { ...base, importe: normalizarNumero(importe, locale) ?? "" }
+        : {
+          ...base,
+          acciones: normalizarNumero(acciones, locale) ?? "",
+          precio: normalizarNumero(precio, locale) ?? "",
+        };
+      const r = await crearMovimiento(carteraId, datos);
       if (typeof r === "string") {
         setError(r);
         return;
       }
-      onAvisar(t("seguimiento_compra_anadida"));
+      onAvisar(t(tipo === "venta"
+        ? "seguimiento_venta_registrada"
+        : tipo === "dividendo"
+          ? "seguimiento_dividendo_registrado"
+          : "seguimiento_compra_registrada"));
       onAnadida();
       onCerrar();
     } catch {
@@ -805,10 +911,16 @@ export function HojaCompra({
     }
   };
 
+  const estimadoVenta = tipo === "venta" && precioMedio != null
+    && Number.isFinite(accionesNum) && accionesNum > 0
+    ? accionesNum * (Number(normalizarNumero(precio, locale) ?? NaN) - precioMedio)
+    : null;
+  const hoy = hoyNY();
+
   return (
     <Hoja
       abierta={abierta}
-      titulo={t("seguimiento_anadir_compra")}
+      titulo={t(tickerFijo ? "seguimiento_registrar_operacion" : "seguimiento_nueva_operacion")}
       cancelar={t("seguimiento_cancelar")}
       accion={t("seguimiento_anadir")}
       accionDesactivada={!valido || enviando}
@@ -816,23 +928,117 @@ export function HojaCompra({
       onCerrar={onCerrar}
     >
       <div className="cu sg-form">
-        <p className="cu-frase sg-frase">{nombre || ticker}</p>
-        <CamposCompra
-          acciones={acciones}
-          precio={precio}
-          fecha={fecha}
-          onAcciones={(v) => { setAcciones(v); setError(null); }}
-          onPrecio={(v) => { setPrecio(v); setError(null); }}
-          onFecha={(v) => { setFecha(v); setError(null); }}
-          disabled={enviando}
+        {tickerFijo ? (
+          <p className="cu-frase sg-frase">{nombreFijo || tickerFijo}</p>
+        ) : (
+          <>
+            <ul className="cu-grupo">
+              <li>
+                <label className="cu-celda dato">
+                  <span>{t("seguimiento_empresa")}</span>
+                  <input
+                    className="sg-in sg-in-izq"
+                    type="search"
+                    autoComplete="off"
+                    placeholder={t("seguimiento_buscar_ph")}
+                    value={consulta}
+                    disabled={enviando}
+                    onChange={(e) => { setConsulta(e.target.value); setTicker(null); setError(null); }}
+                  />
+                </label>
+              </li>
+            </ul>
+            <ResultadosBusqueda consulta={consulta} activa={ticker === null} onElegir={elegir} />
+          </>
+        )}
+        <SegmentoLiga
+          className="sg-hoja-seg"
+          etiquetaGrupo={t("seguimiento_tipo_grupo_aria")}
+          valor={tipo}
+          desactivado={enviando}
+          opciones={[
+            { valor: "compra" as const, etiqueta: t("seguimiento_tipo_compra") },
+            { valor: "venta" as const, etiqueta: t("seguimiento_tipo_venta") },
+            { valor: "dividendo" as const, etiqueta: t("seguimiento_tipo_dividendo") },
+          ]}
+          onChange={(v) => { setTipo(v); setError(null); }}
         />
+        {tipo === "dividendo" ? (
+          <>
+            <ul className="cu-grupo">
+              <li>
+                <label className="cu-celda dato">
+                  <span>{t("seguimiento_campo_importe")}</span>
+                  <input
+                    className="sg-in"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    autoComplete="off"
+                    value={importe}
+                    disabled={enviando}
+                    onChange={(e) => { setImporte(e.target.value); setError(null); }}
+                  />
+                </label>
+              </li>
+              <li>
+                <label className="cu-celda dato">
+                  <span>{t("seguimiento_fecha")}</span>
+                  <input
+                    className="sg-in"
+                    type="date"
+                    max={hoy}
+                    value={fecha}
+                    disabled={enviando}
+                    onChange={(e) => { setFecha(e.target.value); setError(null); }}
+                  />
+                </label>
+              </li>
+            </ul>
+            <p className="cu-pie">{t("seguimiento_dividendo_ayuda")}</p>
+          </>
+        ) : (
+          <>
+            <CamposCompra
+              acciones={acciones}
+              precio={precio}
+              fecha={fecha}
+              onAcciones={(v) => { setAcciones(v); setError(null); }}
+              onPrecio={(v) => { setPrecio(v); setError(null); }}
+              onFecha={(v) => { setFecha(v); setError(null); }}
+              disabled={enviando}
+            />
+            {tipo === "venta" && estimadoVenta !== null && Number.isFinite(estimadoVenta) && (
+              <ul className="cu-grupo">
+                <li>
+                  <div className="cu-celda dato">
+                    <span>{t("seguimiento_resultado_realizado")}</span>
+                    <span className="valor fuerte num">{dolaresConSigno(estimadoVenta, locale)}</span>
+                  </div>
+                </li>
+              </ul>
+            )}
+            <p className="cu-pie">
+              {tipo === "venta"
+                ? (accionesDisponibles != null && accionesDisponibles > 0
+                  ? t("seguimiento_venta_ayuda", { acciones: accionesTexto(accionesDisponibles, locale) })
+                  : t("seguimiento_venta_sin_acciones"))
+                : t("seguimiento_compra_ayuda")}
+            </p>
+          </>
+        )}
+        {superaVenta && accionesDisponibles != null && (
+          <ErrorLinea texto={t("seguimiento_venta_supera", {
+            acciones: accionesTexto(accionesDisponibles, locale),
+          })} />
+        )}
         <ErrorLinea texto={error} />
       </div>
     </Hoja>
   );
 }
 
-/** Hoja «Editar compra» con campos precargados, guardar y eliminar en rojo. */
+/** Hoja «Editar movimiento» con campos precargados, guardar y eliminar en rojo. */
 export function HojaEditarCompra({
   abierta, onCerrar, carteraId, ticker, nombre, compra, onGuardada, onEliminar, onAvisar,
 }: {
@@ -848,28 +1054,37 @@ export function HojaEditarCompra({
 }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
-  const [acciones, setAcciones] = useState(textoNumero(compra.acciones, locale));
-  const [precio, setPrecio] = useState(textoNumero(compra.precio, locale));
+  const tipoMov: TipoMovimiento = (compra.tipo as TipoMovimiento) ?? "compra";
+  const esDividendo = tipoMov === "dividendo";
+  const [acciones, setAcciones] = useState(textoNumero(compra.acciones ?? "", locale));
+  const [precio, setPrecio] = useState(textoNumero(compra.precio ?? "", locale));
+  const [importe, setImporte] = useState(textoNumero(compra.importe ?? "", locale));
   const [fecha, setFecha] = useState(compra.fecha);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  const valido = compraValida(acciones, precio, fecha, locale);
+  const valido = esDividendo
+    ? numeroCabeEnCompra(importe, locale) && fechaNoFutura(fecha)
+    : compraValida(acciones, precio, fecha, locale);
 
   const guardar = async () => {
     if (!valido || enviando) return;
-    const accionesNorm = normalizarNumero(acciones, locale);
-    const precioNorm = normalizarNumero(precio, locale);
-    if (accionesNorm === null || precioNorm === null) return;
     setEnviando(true);
     setError(null);
     try {
-      const r = await editarCompra(carteraId, compra.id, { acciones: accionesNorm, precio: precioNorm, fecha });
+      const datos = esDividendo
+        ? { importe: normalizarNumero(importe, locale) ?? "", fecha }
+        : {
+          acciones: normalizarNumero(acciones, locale) ?? "",
+          precio: normalizarNumero(precio, locale) ?? "",
+          fecha,
+        };
+      const r = await editarMovimiento(carteraId, compra.id, datos);
       if (typeof r === "string") {
         setError(r);
         return;
       }
-      onAvisar(t("seguimiento_compra_actualizada"));
+      onAvisar(t("seguimiento_movimiento_actualizado"));
       onGuardada();
       onCerrar();
     } catch {
@@ -893,7 +1108,11 @@ export function HojaEditarCompra({
   return (
     <Hoja
       abierta={abierta}
-      titulo={t("seguimiento_editar_compra")}
+      titulo={t(esDividendo
+        ? "seguimiento_editar_dividendo"
+        : tipoMov === "venta"
+          ? "seguimiento_editar_venta"
+          : "seguimiento_editar_compra")}
       cancelar={t("seguimiento_cancelar")}
       accion={t("seguimiento_guardar")}
       accionDesactivada={!valido || enviando}
@@ -902,22 +1121,54 @@ export function HojaEditarCompra({
     >
       <div className="cu sg-form">
         <p className="cu-frase sg-frase">{nombre || ticker}</p>
-        <CamposCompra
-          acciones={acciones}
-          precio={precio}
-          fecha={fecha}
-          onAcciones={(v) => { setAcciones(v); setError(null); }}
-          onPrecio={(v) => { setPrecio(v); setError(null); }}
-          onFecha={(v) => { setFecha(v); setError(null); }}
-          disabled={enviando}
-        />
+        {esDividendo ? (
+          <ul className="cu-grupo">
+            <li>
+              <label className="cu-celda dato">
+                <span>{t("seguimiento_campo_importe")}</span>
+                <input
+                  className="sg-in"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={importe}
+                  disabled={enviando}
+                  onChange={(e) => { setImporte(e.target.value); setError(null); }}
+                />
+              </label>
+            </li>
+            <li>
+              <label className="cu-celda dato">
+                <span>{t("seguimiento_fecha")}</span>
+                <input
+                  className="sg-in"
+                  type="date"
+                  max={hoyNY()}
+                  value={fecha}
+                  disabled={enviando}
+                  onChange={(e) => { setFecha(e.target.value); setError(null); }}
+                />
+              </label>
+            </li>
+          </ul>
+        ) : (
+          <CamposCompra
+            acciones={acciones}
+            precio={precio}
+            fecha={fecha}
+            onAcciones={(v) => { setAcciones(v); setError(null); }}
+            onPrecio={(v) => { setPrecio(v); setError(null); }}
+            onFecha={(v) => { setFecha(v); setError(null); }}
+            disabled={enviando}
+          />
+        )}
         <ul className="cu-grupo sg-acciones-peligro">
           <li>
             <button type="button" className="cu-celda sg-op peligro" disabled={enviando} onClick={() => void eliminar()}>
               <span className="sg-op-ico"><IconoSeguimiento glifo="borrar" /></span>
               <span className="t">
-                <b>{t("seguimiento_eliminar_compra")}</b>
-                <small>{t("seguimiento_eliminar_compra_sub")}</small>
+                <b>{t("seguimiento_eliminar_movimiento")}</b>
+                <small>{t("seguimiento_eliminar_movimiento_sub")}</small>
               </span>
               <span />
             </button>
@@ -1023,6 +1274,25 @@ export function HojaImportar({
   const nombreListo = destinoCarteraId !== null || nombreEfectivo.length > 0;
   const puedeImportar = Boolean(prev && !prev.error && prev.filas_ok.length > 0 && nombreListo && !cargando && !enviando);
 
+  // Al cambiar el destino se rehace la vista previa: las ventas se contrastan con su cartera.
+  const elegirDestino = (nuevo: string) => {
+    setDestino(nuevo);
+    setError(null);
+    if (!archivo) return;
+    setCargando(true);
+    void previsualizarImportacion(archivo, nuevo === "nueva" ? null : nuevo)
+      .then((r) => {
+        if (typeof r === "string") {
+          setError(r);
+          return;
+        }
+        setPrev(r);
+        if (r.error) setError(mensajeErrorImportacion(r.error, t));
+      })
+      .catch(() => setError(t("seguimiento_error_generico")))
+      .finally(() => setCargando(false));
+  };
+
   const alElegirFichero = async (evento: ChangeEvent<HTMLInputElement>) => {
     const fichero = evento.target.files?.[0] ?? null;
     if (!fichero) return;
@@ -1032,7 +1302,7 @@ export function HojaImportar({
     setError(null);
     setCargando(true);
     try {
-      const r = await previsualizarImportacion(fichero);
+      const r = await previsualizarImportacion(fichero, destinoCarteraId);
       if (typeof r === "string") {
         setError(r);
         return;
@@ -1105,6 +1375,26 @@ export function HojaImportar({
                 </ul>
               </>
             )}
+            {(resultado.omitidas?.length ?? 0) > 0 && (
+              <>
+                <p className="sg-prev-cuenta">{t("seguimiento_importar_omitidas", { count: resultado.omitidas!.length })}</p>
+                <ul className="cu-grupo">
+                  {resultado.omitidas!.map((f) => (
+                    <li key={`omit-${f.fila}-${f.motivo}`}>
+                      <div className="cu-celda alta">
+                        <span className="t">
+                          <b>{mensajeMotivo(f.motivo, t)}</b>
+                          <small>
+                            {t("seguimiento_importar_fila", { fila: f.fila })}
+                            {f.contenido ? ` · ${f.contenido}` : ""}
+                          </small>
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             {resultado.cartera_id && (
               <button type="button" className="mi-boton-pri" onClick={verCartera}>
                 {t("seguimiento_importar_ver_cartera")}
@@ -1113,7 +1403,7 @@ export function HojaImportar({
           </div>
         ) : (
           <>
-            <p className="cu-frase sg-frase">{t("seguimiento_importar_frase")}</p>
+            <p className="cu-frase sg-frase">{t("seguimiento_importar_frase_v3")}</p>
             <input
               id={fileId}
               type="file"
@@ -1141,26 +1431,69 @@ export function HojaImportar({
             {prev && !prev.error && (
               <div className="sg-preview">
                 <p className="cu-cab sg-cab-form">{t("seguimiento_importar_leido")}</p>
-                <p className="sg-prev-cuenta">{t("seguimiento_importar_ok", { count: prev.filas_ok.length })}</p>
+                <p className="sg-prev-cuenta">
+                  {t("seguimiento_importar_ok", { count: prev.filas_ok.length })}
+                  {" "}
+                  {t("seguimiento_importar_ok_detalle", {
+                    compras: prev.filas_ok.filter((f) => (f.tipo ?? "compra") === "compra").length,
+                    ventas: prev.filas_ok.filter((f) => f.tipo === "venta").length,
+                    dividendos: prev.filas_ok.filter((f) => f.tipo === "dividendo").length,
+                  })}
+                </p>
                 {prev.filas_ok.length > 0 && (
                   <ul className="cu-grupo">
-                    {prev.filas_ok.map((f) => (
-                      <li key={`ok-${f.fila}-${f.ticker}`}>
-                        <div className="cu-celda alta sg-dos">
-                          <span className="t">
-                            <b>{t("seguimiento_importar_fila_ok_titulo", { ticker: f.ticker, acciones: Number(f.acciones), texto: accionesTexto(f.acciones, locale) })}</b>
-                            <small>
-                              {t("seguimiento_importar_fila_ok_sub", {
-                                fecha: fechaCorta(f.fecha, locale),
-                                precio: dolares(Number(f.precio), locale),
-                              })}
-                            </small>
-                          </span>
-                          <span className="valor fuerte">{dolares(Number(f.acciones) * Number(f.precio), locale)}</span>
-                        </div>
-                      </li>
-                    ))}
+                    {prev.filas_ok.map((f) => {
+                      const tipoF = f.tipo ?? "compra";
+                      return (
+                        <li key={`ok-${f.fila}-${f.ticker}`}>
+                          <div className="cu-celda alta sg-dos">
+                            <span className="t">
+                              <b>{tipoF === "dividendo"
+                                ? t("seguimiento_importar_fila_ok_titulo_dividendo", { ticker: f.ticker })
+                                : tipoF === "venta"
+                                  ? t("seguimiento_importar_fila_ok_titulo_venta", {
+                                    ticker: f.ticker, texto: accionesTexto(f.acciones, locale),
+                                  })
+                                  : t("seguimiento_importar_fila_ok_titulo", { ticker: f.ticker, acciones: Number(f.acciones), texto: accionesTexto(f.acciones, locale) })}</b>
+                              <small>
+                                {tipoF === "dividendo"
+                                  ? t("seguimiento_importar_fila_ok_sub_div", {
+                                    fecha: fechaCorta(f.fecha, locale),
+                                  })
+                                  : t("seguimiento_importar_fila_ok_sub", {
+                                    fecha: fechaCorta(f.fecha, locale),
+                                    precio: dolares(Number(f.precio), locale),
+                                  })}
+                              </small>
+                            </span>
+                            <span className="valor fuerte">{tipoF === "dividendo"
+                              ? dolaresConSigno(Number(f.importe ?? 0), locale)
+                              : dolares(Number(f.acciones) * Number(f.precio), locale)}</span>
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
+                )}
+                {(prev.omitidas?.length ?? 0) > 0 && (
+                  <>
+                    <p className="sg-prev-cuenta">{t("seguimiento_importar_omitidas", { count: prev.omitidas!.length })}</p>
+                    <ul className="cu-grupo">
+                      {prev.omitidas!.map((f) => (
+                        <li key={`omit-${f.fila}-${f.motivo}`}>
+                          <div className="cu-celda alta">
+                            <span className="t">
+                              <b>{mensajeMotivo(f.motivo, t)}</b>
+                              <small>
+                                {t("seguimiento_importar_fila", { fila: f.fila })}
+                                {f.contenido ? ` · ${f.contenido}` : ""}
+                              </small>
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
                 )}
                 {prev.filas_error.length > 0 && (
                   <>
@@ -1200,7 +1533,7 @@ export function HojaImportar({
                 {prev.filas_ok.length === 0 && (
                   <p className="sg-prev-cuenta">{t("seguimiento_importar_ninguna")}</p>
                 )}
-                {prev.filas_ok.length > 0 && carteras && carteras.length > 0 && (
+                {(prev.filas_ok.length > 0 || prev.filas_error.length > 0) && carteras && carteras.length > 0 && (
                   <>
                     <p className="cu-cab sg-cab-form">{t("seguimiento_importar_destino")}</p>
                     <ul className="cu-grupo">
@@ -1210,7 +1543,7 @@ export function HojaImportar({
                           className="cu-celda sg-op"
                           aria-pressed={destino === "nueva"}
                           disabled={enviando}
-                          onClick={() => { setDestino("nueva"); setError(null); }}
+                          onClick={() => elegirDestino("nueva")}
                         >
                           <TileSeguimiento tipo="importar" tamano={34} />
                           <span className="t"><b>{t("seguimiento_importar_nueva")}</b></span>
@@ -1226,7 +1559,7 @@ export function HojaImportar({
                             className="cu-celda sg-op"
                             aria-pressed={destino === c.id}
                             disabled={enviando}
-                            onClick={() => { setDestino(c.id); setError(null); }}
+                            onClick={() => elegirDestino(c.id)}
                           >
                             <TileSeguimiento tipo="wallet" tamano={34} />
                             <span className="t"><b>{c.nombre}</b></span>
@@ -1259,7 +1592,7 @@ export function HojaImportar({
                 )}
               </div>
             )}
-            <p className="cu-pie sg-pie-importar">{t("seguimiento_importar_ayuda")}</p>
+            <p className="cu-pie sg-pie-importar">{t("seguimiento_importar_ayuda_v3")}</p>
             <p className="cu-pie sg-pie-importar">{t("seguimiento_importar_ayuda_limites")}</p>
           </>
         )}

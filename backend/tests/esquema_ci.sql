@@ -1,4 +1,4 @@
--- migraciones-liga: 092
+-- migraciones-liga: 093
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -14824,12 +14824,18 @@ create table liga.compras (
   id uuid primary key default gen_random_uuid(),
   cartera_id uuid not null references liga.carteras_propias (id) on delete cascade,
   ticker text not null check (ticker = btrim(ticker) and char_length(btrim(ticker)) between 1 and 12),
-  acciones numeric(18,6) not null check (acciones > 0),
-  precio numeric(18,6) not null check (precio > 0),
+  acciones numeric(18,6) check (acciones is null or acciones > 0),
+  precio numeric(18,6) check (precio is null or precio > 0),
   fecha date not null,
   origen text not null default 'manual' check (origen in ('manual','importada')),
   hash_fila text,
-  creada_en timestamptz not null default now()
+  creada_en timestamptz not null default now(),
+  tipo text not null default 'compra' check (tipo in ('compra', 'venta', 'dividendo')),
+  importe numeric(18,6) check (importe is null or importe > 0),
+  constraint compras_tipo_datos check (
+    (tipo in ('compra', 'venta') and acciones is not null and precio is not null and importe is null)
+    or (tipo = 'dividendo' and acciones is null and precio is null and importe is not null)
+  )
 );
 create index compras_cartera on liga.compras (cartera_id);
 create index compras_hash on liga.compras (hash_fila) where hash_fila is not null;

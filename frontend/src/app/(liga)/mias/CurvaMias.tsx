@@ -104,7 +104,8 @@ function puntosDeSerie(serie: SerieCartera): PuntoTres[] {
     const c = Number(serie.c[i]);
     const s = Number(serie.s[i]);
     if (!Number.isFinite(c) || !Number.isFinite(s)) continue;
-    const eBruto = serie.e.length > i ? Number(serie.e[i]) : NaN;
+    const eTxt = serie.e.length > i ? serie.e[i] : "";
+    const eBruto = eTxt === "" ? NaN : Number(eTxt);
     const fechaBruta = serie.d?.[i];
     puntos.push({ c, s, e: Number.isFinite(eBruto) ? eBruto : null, fecha: fechaBruta ?? null });
   }
@@ -169,7 +170,11 @@ export function CurvaSeguimiento({
   const X = (i: number) => (i / (puntos.length - 1)) * CURVA_ANCHO;
   const ptsC = puntos.map((p, i) => [X(i), Y(p.c)] as const);
   const ptsS = puntos.map((p, i) => [X(i), Y(p.s)] as const);
-  const ptsE = hayEstrategia ? puntos.map((p, i) => [X(i), Y(p.e ?? 0)] as const) : null;
+  // La estrategia empieza en su primer valor real: antes no se pinta un cero falso.
+  const idxE = puntos.findIndex((p) => p.e !== null);
+  const ptsE = hayEstrategia && idxE >= 0
+    ? puntos.flatMap((p, i) => (p.e !== null ? [[X(i), Y(p.e)] as const] : []))
+    : null;
   const caminoC = trazoSuave(ptsC);
   const caminoS = trazoSuave(ptsS);
   const caminoE = ptsE ? trazoSuave(ptsE) : null;

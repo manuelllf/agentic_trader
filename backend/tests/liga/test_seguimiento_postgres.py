@@ -289,3 +289,311 @@ def test_b27_ocho_creaciones_a_la_vez_dejan_tres(api) -> None:  # noqa: ANN001
         hilo.join()
     assert codigos.count(201) == 3, codigos
     assert codigos.count(422) == 5, codigos
+
+
+def test_f3_movimientos_reales_y_curva_twr(api, monkeypatch) -> None:  # noqa: ANN001
+    from fastapi.testclient import TestClient
+
+    from app.liga import rutas_seguimiento as rs
+
+    app, headers, user, cx, reales = api
+    uid = user()
+    cab = headers(uid)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        creada = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "F3"},
+                        headers=cab)
+        assert creada.status_code == 201, creada.text
+        cartera_id = creada.json()["id"]
+        compra = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+            "ticker": "NVDA", "acciones": "10", "precio": "100",
+            "fecha": "2026-12-15"}, headers=cab)
+        assert compra.status_code == 201, compra.text
+        dividendo = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos", json={
+            "tipo": "dividendo", "ticker": "NVDA", "importe": "5",
+            "fecha": "2026-12-16"}, headers=cab)
+        assert dividendo.status_code == 201, dividendo.text
+        venta = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos", json={
+            "tipo": "venta", "ticker": "NVDA", "acciones": "4", "precio": "150",
+            "fecha": "2026-12-17"}, headers=cab)
+        assert venta.status_code == 201, venta.text
+        imposible = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos", json={
+            "tipo": "venta", "ticker": "NVDA", "acciones": "99", "precio": "150",
+            "fecha": "2026-12-17"}, headers=cab)
+        assert imposible.status_code == 422, imposible.text
+        detalle = c.get(f"/liga/yo/seguimiento/carteras/{cartera_id}", headers=cab)
+        assert detalle.status_code == 200, detalle.text
+        posicion = detalle.json()["posiciones"][0]
+        assert posicion["acciones"] == "6"
+        assert posicion["realizado"] == "200"
+        assert posicion["dividendos"] == "5"
+        assert posicion["cerrada"] is False
+        assert [m["tipo"] for m in posicion["movimientos"]] == [
+            "compra", "dividendo", "venta"]
+        editado = c.patch(
+            f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos/"
+            f"{dividendo.json()['id']}",
+            json={"importe": "7"}, headers=cab)
+        assert editado.status_code == 200, editado.text
+        detalle2 = c.get(f"/liga/yo/seguimiento/carteras/{cartera_id}", headers=cab)
+        assert detalle2.json()["posiciones"][0]["dividendos"] == "7"
+        borrado = c.delete(
+            f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos/"
+            f"{venta.json()['id']}", headers=cab)
+        assert borrado.status_code == 200, borrado.text
+        detalle3 = c.get(f"/liga/yo/seguimiento/carteras/{cartera_id}", headers=cab)
+        assert detalle3.json()["posiciones"][0]["acciones"] == "10"
+        assert detalle3.json()["posiciones"][0]["realizado"] == "0"
+        sin_est = c.get(f"/liga/yo/seguimiento/carteras/{cartera_id}/coincidencias",
+                        headers=cab)
+        assert sin_est.status_code == 200, sin_est.text
+        assert sin_est.json()["estrategia_id"] is None
+        assert sin_est.json()["compartidas"] == []
+    # Curva TWR con cierres reales: una segunda compra el 16 no mueve la rentabilidad.
+    monkeypatch.setattr(rs, "_leer_cierres", reales["_leer_cierres"])
+    with TestClient(app, raise_server_exceptions=False) as c:
+        segunda = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+            "ticker": "NVDA", "acciones": "5", "precio": "110",
+            "fecha": "2026-12-16"}, headers=cab)
+        assert segunda.status_code == 201, segunda.text
+    for ticker, base in (("NVDA", 100), ("SPY", 600)):
+        for dia, extra in (("2026-12-15", 0), ("2026-12-16", 10), ("2026-12-17", 21)):
+            cx.execute(
+                "insert into public.precio_cierre (ticker, dia, cierre, fuente) "
+                "values (%s, %s, %s, 'prueba_f3')",
+                (ticker, dia, base + extra if ticker == "NVDA" else base))
+    try:
+        with TestClient(app, raise_server_exceptions=False) as c:
+            serie = c.get(f"/liga/yo/seguimiento/carteras/{cartera_id}/serie",
+                          headers=cab)
+            assert serie.status_code == 200, serie.text
+            cuerpo = serie.json()
+            assert cuerpo["d"] == ["2026-12-15", "2026-12-16", "2026-12-17"]
+            assert cuerpo["inicio"] == "2026-12-15"
+            # Holdings al cierre anterior: +10 % el 16 y +10 % el 17, compuesto 21 %.
+            assert abs(float(cuerpo["c"][-1]) - 21.0) < 0.01, cuerpo["c"]
+    finally:
+        cx.execute("delete from public.precio_cierre where fuente = 'prueba_f3'")
+
+
+def test_rev4_reales_segunda_venta_patch_y_borrado(api) -> None:  # noqa: ANN001
+    from fastapi.testclient import TestClient
+
+    app, headers, user, _cx, _reales = api
+    uid = user()
+    cab = headers(uid)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        cartera_id = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Rev4"},
+                            headers=cab).json()["id"]
+        compra = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+            "ticker": "NVDA", "acciones": "10", "precio": "100", "fecha": "2026-12-15"},
+            headers=cab)
+        assert compra.status_code == 201, compra.text
+        compra_id = compra.json()["id"]
+        venta = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos", json={
+            "tipo": "venta", "ticker": "NVDA", "acciones": "6", "precio": "100",
+            "fecha": "2026-12-15"}, headers=cab)
+        assert venta.status_code == 201, venta.text
+        segunda = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos", json={
+            "tipo": "venta", "ticker": "NVDA", "acciones": "5", "precio": "100",
+            "fecha": "2026-12-15"}, headers=cab)
+        assert segunda.status_code == 422, segunda.text
+        dividendo = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos", json={
+            "tipo": "dividendo", "ticker": "NVDA", "importe": "5", "fecha": "2026-12-16"},
+            headers=cab)
+        assert dividendo.status_code == 201, dividendo.text
+        # PATCH /compras sobre un dividendo: 404, nunca 500 por el check de la tabla.
+        ajeno = c.patch(
+            f"/liga/yo/seguimiento/carteras/{cartera_id}/compras/{dividendo.json()['id']}",
+            json={"acciones": "5"}, headers=cab)
+        assert ajeno.status_code == 404, ajeno.text
+        # Encoger la compra bajo la venta existente: 422 sin tocar la fila.
+        encoger = c.patch(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras/{compra_id}",
+                          json={"acciones": "5"}, headers=cab)
+        assert encoger.status_code == 422, encoger.text
+        borrado = c.delete(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras/{compra_id}",
+                           headers=cab)
+        assert borrado.status_code == 422, borrado.text
+
+
+def test_rev6_reales_importar_sin_huerfana_y_previa_con_cartera(api, monkeypatch) -> None:  # noqa: ANN001
+    from fastapi.testclient import TestClient
+
+    from app.liga import rutas_seguimiento as rs
+
+    app, headers, user, _cx, _reales = api
+    monkeypatch.setattr(rs, "_cargar_snapshot_importacion", lambda: ({"NVDA"}, {}))
+    uid = user()
+    cab = headers(uid)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        primera = c.post("/liga/yo/seguimiento/importar", json={
+            "nombre": "Origen",
+            "filas": [{"fila": 1, "ticker": "NVDA", "tipo": "compra", "acciones": "10",
+                       "precio": "100", "fecha": "2026-12-10"}]}, headers=cab)
+        assert primera.status_code == 200, primera.text
+        assert primera.json()["importadas"] == 1, primera.text
+        destino = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Destino"},
+                         headers=cab).json()["id"]
+        huerfana = c.post("/liga/yo/seguimiento/importar", json={
+            "cartera_id": destino,
+            "filas": [
+                {"fila": 1, "ticker": "NVDA", "tipo": "compra", "acciones": "10",
+                 "precio": "100", "fecha": "2026-12-10"},
+                {"fila": 2, "ticker": "NVDA", "tipo": "venta", "acciones": "10",
+                 "precio": "100", "fecha": "2026-12-11"},
+            ]}, headers=cab)
+        assert huerfana.status_code == 200, huerfana.text
+        datos = huerfana.json()
+        assert datos["importadas"] == 0, datos
+        assert {r["fila"]: r["motivo"] for r in datos["rechazadas"]} == {
+            1: "duplicada", 2: "venta_supera"}, datos
+        detalle = c.get(f"/liga/yo/seguimiento/carteras/{destino}", headers=cab)
+        assert detalle.json()["posiciones"] == [], detalle.text
+        previa = c.post("/liga/yo/seguimiento/importar/previsualizar",
+                        files={"fichero": ("v.csv", b"ticker,tipo,acciones,precio,fecha\n"
+                                                   b"NVDA,Sell,8,100,2026-12-11\n", "text/csv")},
+                        data={"cartera_id": primera.json()["cartera_id"]}, headers=cab)
+        assert previa.status_code == 200, previa.text
+        assert [f["tipo"] for f in previa.json()["filas_ok"]] == ["venta"], previa.text
+
+
+def test_rev8_coincidencias_usa_jornada_cerrada_no_programada(api) -> None:  # noqa: ANN001
+    from fastapi.testclient import TestClient
+
+    app, headers, user, cx, _reales = api
+    uid = user()
+    cab = headers(uid)
+    temporada = cx.execute(
+        "insert into liga.temporadas (nombre, n_jornadas, cuenta) "
+        "values ('Rev8', 12, false) returning id").fetchone()[0]
+    cerrada = cx.execute(
+        "insert into liga.jornadas (temporada_id, numero, dia_base, dia_inicio, dia_fin,"
+        " cierre_inscripcion, estado, sp_rentabilidad) values (%s, 1, '2030-01-07',"
+        " '2030-01-14', '2030-02-08', '2030-01-14', 'cerrada', 10) returning id",
+        (temporada,)).fetchone()[0]
+    programada = cx.execute(
+        "insert into liga.jornadas (temporada_id, numero, dia_base, dia_inicio, dia_fin,"
+        " cierre_inscripcion, estado) values (%s, 2, '2030-02-11', '2030-02-18',"
+        " '2030-03-15', '2030-02-18', 'programada') returning id",
+        (temporada,)).fetchone()[0]
+    estrategia = cx.execute(
+        "insert into liga.estrategias (dueno_id, nombre, forma, dibujo, color1, color2, creado_por)"
+        " values (%s, 'Rev8', 'circulo', 'liso', '#000000', '#ffffff', %s) returning id",
+        (uid, uid)).fetchone()[0]
+    receta = cx.execute(
+        "insert into liga.recetas (estrategia_id, reglas, catalogo_version, pregunta,"
+        " peso_negocio, peso_precio, peso_deuda, peso_pronto, peso_pregunta, n_empresas,"
+        " reparto, max_por_sector) values (%s, '[]', 1, null, 30, 20, 20, 0, 0, 5,"
+        " 'igual', 2) returning id", (estrategia,)).fetchone()[0]
+    cx.execute("update liga.estrategias set receta_id = %s where id = %s",
+               (receta, estrategia))
+    ins_cerrada = cx.execute(
+        "insert into liga.inscripciones (jornada_id, estrategia_id, receta_id, estado)"
+        " values (%s, %s, %s, 'formada') returning id",
+        (cerrada, estrategia, receta)).fetchone()[0]
+    ins_prog = cx.execute(
+        "insert into liga.inscripciones (jornada_id, estrategia_id, receta_id, estado)"
+        " values (%s, %s, %s, 'inscrita') returning id",
+        (programada, estrategia, receta)).fetchone()[0]
+    cx.execute("insert into liga.posiciones (inscripcion_id, ticker, peso)"
+               " values (%s, 'NVDA', 100)", (ins_cerrada,))
+    cx.execute("insert into liga.posiciones (inscripcion_id, ticker, peso)"
+               " values (%s, 'MSFT', 100)", (ins_prog,))
+    cartera_id = cx.execute(
+        "insert into liga.carteras_propias (usuario_id, nombre, estrategia_id)"
+        " values (%s, 'Rev8', %s) returning id", (uid, estrategia)).fetchone()[0]
+    try:
+        with TestClient(app, raise_server_exceptions=False) as c:
+            compra = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+                "ticker": "NVDA", "acciones": "10", "precio": "100", "fecha": "2026-12-15"},
+                headers=cab)
+            assert compra.status_code == 201, compra.text
+            resp = c.get(f"/liga/yo/seguimiento/carteras/{cartera_id}/coincidencias",
+                         headers=cab)
+            assert resp.status_code == 200, resp.text
+            datos = resp.json()
+            assert [f["ticker"] for f in datos["compartidas"]] == ["NVDA"], datos
+            assert datos["solo_estrategia"] == [], datos
+    finally:
+        cx.execute("delete from liga.inscripciones where id in (%s, %s)",
+                   (ins_cerrada, ins_prog))
+        cx.execute("delete from liga.jornadas where id in (%s, %s)", (cerrada, programada))
+        cx.execute("delete from liga.temporadas where id = %s", (temporada,))
+        cx.execute("delete from liga.estrategias where id = %s", (estrategia,))
+
+
+def test_rev3_importar_no_deja_negativa_una_venta_posterior_real(api) -> None:  # noqa: ANN001
+    from fastapi.testclient import TestClient
+
+    app, headers, user, _cx, _reales = api
+    uid = user()
+    cab = headers(uid)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        cartera_id = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Rev3"},
+                            headers=cab).json()["id"]
+        compra = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+            "ticker": "NVDA", "acciones": "10", "precio": "100", "fecha": "2026-12-10"},
+            headers=cab)
+        assert compra.status_code == 201, compra.text
+        venta = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos", json={
+            "tipo": "venta", "ticker": "NVDA", "acciones": "10", "precio": "100",
+            "fecha": "2026-12-16"}, headers=cab)
+        assert venta.status_code == 201, venta.text
+        imp = c.post("/liga/yo/seguimiento/importar", json={
+            "cartera_id": cartera_id,
+            "filas": [{"fila": 1, "ticker": "NVDA", "tipo": "venta", "acciones": "10",
+                       "precio": "100", "fecha": "2026-12-14"}]}, headers=cab)
+        assert imp.status_code == 200, imp.text
+        assert imp.json()["importadas"] == 0, imp.text
+        assert imp.json()["rechazadas"][0]["motivo"] == "venta_supera", imp.text
+
+
+def test_rev4_patch_solo_precio_real_con_venta_posterior(api) -> None:  # noqa: ANN001
+    from fastapi.testclient import TestClient
+
+    app, headers, user, _cx, _reales = api
+    uid = user()
+    cab = headers(uid)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        cartera_id = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Rev4b"},
+                            headers=cab).json()["id"]
+        compra = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+            "ticker": "NVDA", "acciones": "10", "precio": "100", "fecha": "2026-12-10"},
+            headers=cab)
+        assert compra.status_code == 201, compra.text
+        venta = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos", json={
+            "tipo": "venta", "ticker": "NVDA", "acciones": "8", "precio": "120",
+            "fecha": "2026-12-15"}, headers=cab)
+        assert venta.status_code == 201, venta.text
+        editada = c.patch(
+            f"/liga/yo/seguimiento/carteras/{cartera_id}/compras/{compra.json()['id']}",
+            json={"precio": "90"}, headers=cab)
+        assert editada.status_code == 200, editada.text
+
+
+def test_rev5_pendiente_orden_mismo_dia_real(api) -> None:  # noqa: ANN001
+    from fastapi.testclient import TestClient
+
+    app, headers, user, cx, _reales = api
+    uid = user()
+    cab = headers(uid)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        cartera_id = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Rev5"},
+                            headers=cab).json()["id"]
+        # La venta se creo antes que la compra, mismo dia: aun asi la compra va primero.
+        cx.execute(
+            "insert into liga.compras (cartera_id, ticker, tipo, acciones, precio, fecha,"
+            " origen, creada_en) values (%s, 'NVDA', 'venta', 8, 120, '2026-12-10',"
+            " 'manual', now() - interval '1 hour')", (cartera_id,))
+        cx.execute(
+            "insert into liga.compras (cartera_id, ticker, tipo, acciones, precio, fecha,"
+            " origen, creada_en) values (%s, 'NVDA', 'compra', 10, 100, '2026-12-10',"
+            " 'manual', now())", (cartera_id,))
+        disparo = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+            "ticker": "KO", "acciones": "1", "precio": "10", "fecha": "2026-12-17"},
+            headers=cab)
+        assert disparo.status_code == 201, disparo.text
+        version = cx.execute(
+            "select posiciones from liga.carteras_versiones where cartera_id = %s"
+            " order by creada_en desc limit 1", (cartera_id,)).fetchone()[0]
+        nvda = next(p for p in version if p["ticker"] == "NVDA")
+        assert nvda["acciones"] == "2", version

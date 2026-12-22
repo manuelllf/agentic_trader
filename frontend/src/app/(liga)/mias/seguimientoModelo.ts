@@ -107,6 +107,12 @@ export function precioActual(pos: Posicion): number | null {
 }
 
 export function costePosicion(pos: Posicion): number {
+  // Con ventas, el coste vivo es el restante del servidor; si viene nulo, se suma lo comprado.
+  const restanteCrudo = (pos as { coste_restante?: string | null }).coste_restante;
+  if (restanteCrudo != null) {
+    const restante = Number(restanteCrudo);
+    if (Number.isFinite(restante)) return restante;
+  }
   let coste = 0;
   for (const compra of pos.compras) {
     const acciones = Number(compra.acciones);
@@ -125,7 +131,8 @@ export function resultadoPosicion(pos: Posicion): number | null {
 }
 
 export function parsearPct(valor: string | null | undefined): number | null {
-  if (valor == null) return null;
+  // "" es el hueco de la estrategia antes de empezar: no vale cero.
+  if (valor == null || valor === "") return null;
   const n = Number(valor);
   return Number.isFinite(n) ? n : null;
 }
@@ -138,8 +145,7 @@ export function puntoFinalSerie(serie: SerieCartera | null | undefined): {
   if (!serie) return { c: null, s: null, e: null };
   const ultimo = (lista: readonly string[] | undefined) => {
     if (!lista || lista.length === 0) return null;
-    const n = Number(lista[lista.length - 1]);
-    return Number.isFinite(n) ? n : null;
+    return parsearPct(lista[lista.length - 1]);
   };
   return { c: ultimo(serie.c), s: ultimo(serie.s), e: ultimo(serie.e) };
 }
@@ -147,9 +153,20 @@ export function puntoFinalSerie(serie: SerieCartera | null | undefined): {
 export function diferenciaSerie(serie: SerieCartera | null | undefined, conEstrategia: boolean): number | null {
   const fin = puntoFinalSerie(serie);
   if (fin.c === null) return null;
-  const ref = conEstrategia && fin.e !== null ? fin.e : fin.s;
-  if (ref === null) return null;
-  return fin.c - ref;
+  if (conEstrategia && fin.e !== null && serie?.e) {
+    // Estrategia que empezó tarde: se compara solo el tramo común a las dos.
+    const primero = serie.e.findIndex((v) => parsearPct(v) !== null);
+    if (primero > 0) {
+      const cIni = parsearPct(serie.c[primero]);
+      if (cIni !== null && (1 + cIni / 100) !== 0) {
+        const tramo = ((1 + fin.c / 100) / (1 + cIni / 100) - 1) * 100;
+        return tramo - fin.e;
+      }
+    }
+    return fin.c - fin.e;
+  }
+  if (fin.s === null) return null;
+  return fin.c - fin.s;
 }
 
 export function hoyNY(ahora = new Date()): string {
@@ -233,6 +250,105 @@ export function posicionSinCompras(pos: Posicion, idsOcultos: ReadonlySet<string
     valor: valor !== null ? String(valor) : null,
     total_pct: totalPct,
     // El peso es del total anterior: con una compra menos ya no vale.
+    peso: null,
+  };
+}
+
+/** Posición sin los movimientos ocultos al deshacer: replay con coste medio ponderado. */
+export function posicionSinMovimientos(pos: Posicion, idsOcultos: ReadonlySet<string>): Posicion {
+  const originales = pos.movimientos && pos.movimientos.length > 0 ? pos.movimientos : pos.compras;
+  const visibles = originales.filter((m) => !idsOcultos.has(m.id));
+  const netoCrudo = originales.reduce((acc, m) => {
+    const tipo = (m as { tipo?: string }).tipo ?? "compra";
+    if (tipo === "dividendo") return acc;
+    const n = Number(m.acciones) || 0;
+    return acc + (tipo === "venta" ? -n : n);
+  }, 0);
+  const factorGlobal = netoCrudo > 0 && Number.isFinite(Number(pos.acciones))
+    ? Number(pos.acciones) / netoCrudo
+    : 1;
+  // Factor por lote desde su acciones ajustada: un solo factor global mezcla lotes
+  // de antes y despues del split y la venta sale con otro numero.
+  const factorCompra = (m: (typeof originales)[number]): number => {
+    const tipo = (m as { tipo?: string }).tipo ?? "compra";
+    if (tipo !== "compra") return factorGlobal;
+    const crudas = Number(m.acciones) || 0;
+    const ajustadaRaw = (m as { acciones_ajustadas?: string | null }).acciones_ajustadas;
+    if (crudas > 0 && ajustadaRaw != null && Number.isFinite(Number(ajustadaRaw))) {
+      return Number(ajustadaRaw) / crudas;
+    }
+    return factorGlobal;
+  };
+  const indicePorId = new Map(originales.map((m, i) => [m.id, i] as const));
+  const factorParaVenta = (idx: number): number => {
+    let factor: number | null = null;
+    for (let i = idx - 1; i >= 0; i--) {
+      const m = originales[i]!;
+      if (((m as { tipo?: string }).tipo ?? "compra") === "compra") {
+        factor = factorCompra(m);
+        break;
+      }
+    }
+    if (factor === null) {
+      const primera = originales.find((m) => ((m as { tipo?: string }).tipo ?? "compra") === "compra");
+      factor = primera ? factorCompra(primera) : factorGlobal;
+    }
+    return factor;
+  };
+  let acciones = 0;
+  let coste = 0;
+  let realizado = 0;
+  let dividendos = 0;
+  let costeHistorico = 0;
+  for (const m of visibles) {
+    const tipo = (m as { tipo?: string }).tipo ?? "compra";
+    if (tipo === "dividendo") {
+      dividendos += Number((m as { importe?: string | null }).importe) || 0;
+      continue;
+    }
+    const crudas = Number(m.acciones) || 0;
+    const precioRaw = Number(m.precio) || 0;
+    if (tipo === "venta") {
+      // Si el servidor manda la cantidad ya ajustada de la venta, esa manda sobre el factor del lote.
+      const ajustadaVenta = (m as { acciones_ajustadas?: string | null }).acciones_ajustadas;
+      const factor = ajustadaVenta != null && crudas > 0 && Number.isFinite(Number(ajustadaVenta))
+        ? Number(ajustadaVenta) / crudas
+        : factorParaVenta(indicePorId.get(m.id) ?? -1);
+      const medio = acciones > 0 ? coste / acciones : 0;
+      const vendidas = Math.min(crudas * factor, acciones);
+      realizado += vendidas * (factor > 0 ? precioRaw / factor - medio : precioRaw - medio);
+      coste -= vendidas * medio;
+      acciones -= vendidas;
+      if (acciones <= 1e-9) { acciones = 0; coste = 0; }
+    } else {
+      const ajustadaRaw = (m as { acciones_ajustadas?: string | null }).acciones_ajustadas;
+      const ajustada = ajustadaRaw != null && Number.isFinite(Number(ajustadaRaw))
+        ? Number(ajustadaRaw)
+        : crudas * factorCompra(m);
+      acciones += ajustada;
+      coste += crudas * precioRaw;
+      costeHistorico += crudas * precioRaw;
+    }
+  }
+  const precio = precioActual(pos);
+  const valor = precio !== null ? precio * acciones : null;
+  const medio = acciones > 0 ? coste / acciones : 0;
+  const cerrada = acciones <= 0;
+  const totalPct = cerrada
+    ? (costeHistorico > 0 ? String(((realizado + dividendos) / costeHistorico) * 100) : null)
+    : (valor !== null && precio !== null && medio > 0 ? String((precio / medio - 1) * 100) : null);
+  return {
+    ...pos,
+    compras: visibles.filter((m) => ((m as { tipo?: string }).tipo ?? "compra") === "compra"),
+    movimientos: visibles,
+    acciones: String(acciones),
+    precio_medio: String(medio),
+    coste_restante: String(coste),
+    realizado: String(realizado),
+    dividendos: String(dividendos),
+    cerrada,
+    valor: valor !== null ? String(valor) : null,
+    total_pct: totalPct,
     peso: null,
   };
 }

@@ -14,11 +14,12 @@ import {
   HojaAnadirEmpresa,
   HojaCartera,
   HojaComparar,
-  HojaCompra,
   HojaCrear,
   HojaEditarCompra,
   HojaImportar,
   HojaLista,
+  HojaMovimiento,
+  HojaPeriodo,
 } from "./HojasSeguimiento";
 import { IconoMas, IconoSeguimiento, TileSeguimiento } from "./IconosSeguimiento";
 import { useNombresEmpresas } from "./nombres";
@@ -26,9 +27,10 @@ import { SegmentoLiga } from "../liga/SegmentoLiga";
 import { tokenSesion } from "@/lib/liga/supabase";
 import {
   borrarCartera,
-  borrarCompra,
-  borrarCompraKeepalive,
   borrarLista,
+  borrarMovimiento,
+  borrarMovimientoKeepalive,
+  getCoincidencias,
   getDetalleCartera,
   getResumenSeguimiento,
   getSerieCartera,
@@ -36,6 +38,7 @@ import {
   quitarItemKeepalive,
   type CarteraDetalle,
   type CarteraResumen,
+  type Coincidencias,
   type Compra,
   type ListaResumen,
   type PeriodoSerie,
@@ -50,10 +53,11 @@ import {
   dolares,
   dolaresConSigno,
   fechaCorta,
+  fechaLarga,
   parsearPct,
   porcentajeSeguimiento as porcentaje,
   pesoTexto,
-  posicionSinCompras,
+  posicionSinMovimientos,
   puntoFinalSerie,
   precioActual,
   resultadoPosicion,
@@ -66,7 +70,7 @@ type PrecioLista = { precio: number | null; hoy: number | null };
 /** Borrado aplazado: la fila ya colapsó en pantalla pero el DELETE aún no ha salido. */
 type BorradoPendiente =
   | { vez: number; tipo: "empresa"; listaId: string; ticker: string; nombre: string; fase: "colapsando" | "oculto" | "enviando" }
-  | { vez: number; tipo: "compra"; carteraId: string; compraId: string; fase: "colapsando" | "oculto" | "enviando" };
+  | { vez: number; tipo: "compra"; carteraId: string; compraId: string; tipoMov?: string; fase: "colapsando" | "oculto" | "enviando" };
 
 const DURACION_COLAPSO = 280;
 const PLAZO_DESHACER = 5000;
@@ -276,10 +280,18 @@ function MaestroSeguimiento({
   );
 }
 
+export type CoinResumen = {
+  compartidas: number;
+  soloTuya: number;
+  soloEstrategia: number;
+  totalEstrategia: number;
+};
+
 function DetalleCartera({
   cartera, detalle, serie, periodo, modoPos, nombres, estrategiaEnlazada, movil, horaConsulta,
-  detalleError = false, onReintentar,
-  onVolver, onPeriodo, onModo, onComparar, onAbrirPosicion, onAddPosicion, onOpciones,
+  detalleError = false, onReintentar, coinResumen = null,
+  onVolver, onAbrirPeriodo, onModo, onComparar, onAbrirPosicion, onAddPosicion, onOpciones,
+  onImportar, onVerCoincidencias,
 }: {
   cartera: CarteraResumen;
   detalle: CarteraDetalle | null;
@@ -292,13 +304,16 @@ function DetalleCartera({
   horaConsulta: string;
   detalleError?: boolean;
   onReintentar?: () => void;
+  coinResumen?: CoinResumen | null;
   onVolver: () => void;
-  onPeriodo: (periodo: PeriodoSerie) => void;
+  onAbrirPeriodo: () => void;
   onModo: (modo: "diario" | "total") => void;
   onComparar: () => void;
   onAbrirPosicion: (ticker: string) => void;
   onAddPosicion: () => void;
   onOpciones: () => void;
+  onImportar: () => void;
+  onVerCoincidencias: () => void;
 }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
@@ -315,9 +330,33 @@ function DetalleCartera({
     ? estrategiaEnlazada.nombre
     : t("seguimiento_sp500");
   const dif = serie
-    ? diferenciaSerie(serie, Boolean(cartera.estrategia_id) && fin.e !== null)
+    ? diferenciaSerie(serie, Boolean(cartera.estrategia_id))
     : (periodo === "total" ? parsearPct(cartera.dif) : null);
   const etiquetaEstrategia = estrategiaEnlazada?.nombre ?? (cartera.estrategia_id ? t("seguimiento_estrategia") : null);
+  const abiertas = posiciones
+    .filter((p) => !p.cerrada)
+    .slice()
+    .sort((a, b) => Number(b.valor ?? 0) - Number(a.valor ?? 0));
+  const cerradas = posiciones.filter((p) => p.cerrada);
+  const realizadoTotal = posiciones.reduce((acc, p) => acc + (Number(p.realizado) || 0), 0);
+  const dividendosTotal = posiciones.reduce((acc, p) => acc + (Number(p.dividendos) || 0), 0);
+  const primerIndiceE = serie?.e
+    ? serie.e.findIndex((v) => parsearPct(v) !== null)
+    : -1;
+  const pieCurva = serie && serie.d?.length
+    ? (primerIndiceE > 0 && serie.d[primerIndiceE]
+      ? t("seguimiento_curva_bloque_pie_tarde", {
+        fecha: fechaCorta(serie.d[0]!, locale),
+        estrategia: estrategiaEnlazada?.nombre ?? t("seguimiento_estrategia"),
+        fechaEstrategia: fechaCorta(serie.d[primerIndiceE]!, locale),
+      })
+      : t("seguimiento_curva_bloque_pie", { fecha: fechaCorta(serie.d[0]!, locale) }))
+    : null;
+  const textoPeriodoBtn = periodo === "semana"
+    ? t("seguimiento_semana")
+    : periodo === "mes"
+      ? t("seguimiento_periodo_btn_mes")
+      : t("seguimiento_periodo_btn_inicio");
 
   return (
     <div className="sg-pag" aria-label={t("seguimiento_detalle_aria", { nombre: cartera.nombre })}>
@@ -350,11 +389,17 @@ function DetalleCartera({
       ) : vacia ? (
         <>
           <div className="sg-hueco sg-hueco-cartera">
-            <h2>{t("seguimiento_primera_posicion_t")}</h2>
+            <h2>{t("seguimiento_primera_operacion_t")}</h2>
+            <p>{t("seguimiento_primera_operacion_d")}</p>
+            <div className="sg-vacio-acciones">
+              <button type="button" className="mi-boton-pri" onClick={onAddPosicion}>
+                {t("seguimiento_registrar_operacion")}
+              </button>
+              <button type="button" className="mi-boton-neu" onClick={onImportar}>
+                {t("seguimiento_importar_fichero")}
+              </button>
+            </div>
           </div>
-          <button type="button" className="mi-boton-pri" onClick={onAddPosicion}>
-            {t("seguimiento_anadir_posicion")}
-          </button>
         </>
       ) : (
         <>
@@ -367,22 +412,15 @@ function DetalleCartera({
                 </span>
               </>
             ) : <span className="mi-cf-vacio" />}
-            <div className="sg-periodo" role="group" aria-label={t("seguimiento_periodo_grupo")}>
-              <button
-                type="button"
-                aria-pressed={periodo === "total"}
-                onClick={() => onPeriodo("total")}
-              >
-                {t("seguimiento_total")}
-              </button>
-              <button
-                type="button"
-                aria-pressed={periodo === "semana"}
-                onClick={() => onPeriodo("semana")}
-              >
-                {t("seguimiento_semana")}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="mi-periodo sg-periodo-btn"
+              aria-label={t("seguimiento_cambiar_periodo_aria")}
+              onClick={onAbrirPeriodo}
+            >
+              <span>{textoPeriodoBtn}</span>
+              <IconoSeguimiento glifo="selector" tamano={14} grosor={2} />
+            </button>
           </div>
           {sinSerieEstrategia && (
             <p className="sg-pie">{t("seguimiento_estrategia_sin_sesiones")}</p>
@@ -437,6 +475,50 @@ function DetalleCartera({
               </div>
             </li>
           </ul>
+          {pieCurva && <p className="cu-pie sg-bloque-pie">{pieCurva}</p>}
+
+          {cartera.estrategia_id ? (
+            <ul className="cu-grupo sg-coinc-caja">
+              <li>
+                <button
+                  type="button"
+                  className="cu-celda alta"
+                  onClick={onVerCoincidencias}
+                  style={{ gridTemplateColumns: "minmax(0,1fr) auto auto" }}
+                >
+                  <span className="t">
+                    <b style={{ fontWeight: 600 }}>{t("seguimiento_coincidencias")}</b>
+                    <small>
+                      {coinResumen
+                        ? `${t("seguimiento_coin_compartidas", { count: coinResumen.compartidas })} · ${t("seguimiento_coin_solo_tuyas", { count: coinResumen.soloTuya })} · ${t("seguimiento_coin_solo_estrategia_corto", { count: coinResumen.soloEstrategia })}`
+                        : t("seguimiento_coin_sin_estrategia_sub")}
+                    </small>
+                  </span>
+                  <span className="valor fuerte num">
+                    {coinResumen ? `${coinResumen.compartidas}/${coinResumen.totalEstrategia}` : ""}
+                  </span>
+                  <span className="sg-chev"><IconoSeguimiento glifo="chev" tamano={16} grosor={2} /></span>
+                </button>
+              </li>
+            </ul>
+          ) : (
+            <ul className="cu-grupo sg-coinc-caja">
+              <li>
+                <button
+                  type="button"
+                  className="cu-celda alta"
+                  onClick={onComparar}
+                  style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}
+                >
+                  <span className="t">
+                    <b style={{ fontWeight: 600 }}>{t("seguimiento_coincidencias")}</b>
+                    <small>{t("seguimiento_coin_sin_estrategia_sub")}</small>
+                  </span>
+                  <span className="sg-chev"><IconoSeguimiento glifo="chev" tamano={16} grosor={2} /></span>
+                </button>
+              </li>
+            </ul>
+          )}
 
           <SegmentoLiga
             className="sg-modpos"
@@ -453,7 +535,7 @@ function DetalleCartera({
             <span>{t(modoPos === "diario" ? "seguimiento_hoy" : "seguimiento_resultado")}</span>
           </div>
           <ul className="fi-lista-plana">
-            {posiciones.map((p, i) => {
+            {abiertas.map((p, i) => {
               const nombre = nombres[p.ticker] ?? p.ticker;
               const valorPct = parsearPct(modoPos === "diario" ? p.hoy_pct : p.total_pct);
               const clase = valorPct === null ? "" : valorPct >= 0 ? "bien" : "mal";
@@ -482,8 +564,72 @@ function DetalleCartera({
             })}
           </ul>
 
+          {(realizadoTotal !== 0 || dividendosTotal > 0) && (
+            <>
+              <p className="cu-cab">{t("seguimiento_ventas_dividendos_cab")}</p>
+              <ul className="cu-grupo">
+                {realizadoTotal !== 0 && (
+                  <li>
+                    <div className="cu-celda dato">
+                      <span>{t("seguimiento_resultado_realizado")}</span>
+                      <span className="valor fuerte num">{dolaresConSigno(realizadoTotal, locale)}</span>
+                    </div>
+                  </li>
+                )}
+                {dividendosTotal > 0 && (
+                  <li>
+                    <div className="cu-celda dato">
+                      <span>{t("seguimiento_dividendos_cobrados")}</span>
+                      <span className="valor fuerte num">{dolaresConSigno(dividendosTotal, locale)}</span>
+                    </div>
+                  </li>
+                )}
+              </ul>
+            </>
+          )}
+
+          {cerradas.length > 0 && (
+            <>
+              <div className="sg-emp-cab sg-cerradas-cab">
+                <span>{t("seguimiento_posiciones_cerradas")}</span>
+                <span>{t("seguimiento_realizado_cab")}</span>
+              </div>
+              <ul className="fi-lista-plana">
+                {cerradas.map((p, i) => {
+                  const nombre = nombres[p.ticker] ?? p.ticker;
+                  const movs = p.movimientos && p.movimientos.length > 0 ? p.movimientos : p.compras;
+                  const ultVenta = [...movs].reverse()
+                    .find((m) => (m.tipo ?? "compra") === "venta");
+                  const cerradoPct = parsearPct(p.total_pct);
+                  const subFila = `${ultVenta
+                    ? t("seguimiento_cerrada_el", { fecha: fechaCorta(ultVenta.fecha, locale) })
+                    : t("seguimiento_posicion_estado_cerrada")} · ${dolaresConSigno(Number(p.realizado) || 0, locale)}`;
+                  return (
+                    <li key={p.ticker}>
+                      <button
+                        type="button"
+                        className={`fi-emp-fila${i > 0 ? " sep" : ""}`}
+                        onClick={() => onAbrirPosicion(p.ticker)}
+                      >
+                        <span className="fi-emp-izq">
+                          <b>{nombre}</b>
+                          <small>{subFila}</small>
+                        </span>
+                        <span className="lv-pildora neutro num">
+                          {cerradoPct !== null
+                            ? porcentaje(cerradoPct, 1, locale)
+                            : t("seguimiento_acciones", { acciones: 0, texto: accionesTexto(0, locale) })}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+
           <button type="button" className="mi-boton-pri" onClick={onAddPosicion}>
-            {t("seguimiento_anadir_posicion")}
+            {t("seguimiento_registrar_operacion")}
           </button>
           {horaConsulta && (
             <p className="sg-pie">
@@ -497,14 +643,14 @@ function DetalleCartera({
 }
 
 function DetallePosicion({
-  cartera, posicion, nombre, colapsandoCompraId, onVolver, onEditarCompra, onAddCompra,
+  cartera, posicion, nombre, colapsandoCompraId, onVolver, onEditarMovimiento, onAddCompra,
 }: {
   cartera: CarteraResumen;
   posicion: Posicion;
   nombre: string;
   colapsandoCompraId: string | null;
   onVolver: () => void;
-  onEditarCompra: (compra: Compra) => void;
+  onEditarMovimiento: (movimiento: Compra) => void;
   onAddCompra: () => void;
 }) {
   const t = useTranslations();
@@ -519,6 +665,15 @@ function DetallePosicion({
   const valorTexto = posicion.valor != null ? dolares(Number(posicion.valor), locale) : "-";
   const resultadoUsd = resultado !== null ? dolaresConSigno(resultado, locale) : "-";
   const resultadoPct = totalPct !== null ? porcentaje(totalPct, 1, locale) : "-";
+  const realizado = Number(posicion.realizado) || 0;
+  const dividendos = Number(posicion.dividendos) || 0;
+  const cerrada = Boolean(posicion.cerrada);
+  const heroSub = cerrada
+    ? `${t("seguimiento_usd_realizado", { usd: dolaresConSigno(realizado, locale) })}${dividendos > 0 ? `\n${t("seguimiento_usd_en_dividendos", { usd: dolaresConSigno(dividendos, locale) })}` : ""}`
+    : `${t("seguimiento_usd_abierto", { usd: resultadoUsd })}${(realizado !== 0 || dividendos > 0) ? `\n${t("seguimiento_usd_realizado_div", { usd: dolaresConSigno(realizado + dividendos, locale) })}` : ""}`;
+  const movimientos = posicion.movimientos && posicion.movimientos.length > 0
+    ? posicion.movimientos
+    : posicion.compras;
 
   return (
     <div className="sg-pag" aria-label={t("seguimiento_detalle_aria", { nombre: nombre || posicion.ticker })}>
@@ -545,43 +700,70 @@ function DetallePosicion({
         {totalPct !== null ? (
           <span className="mi-cifra num">{porcentaje(totalPct, 1, locale)}</span>
         ) : <span className="mi-cf-vacio" />}
-        <span className="mi-cf-texto num">{resultadoUsd}</span>
+        <span className="mi-cf-texto num" style={{ whiteSpace: "pre-line" }}>{heroSub}</span>
       </div>
 
       <p className="cu-cab">{t("seguimiento_tu_posicion")}</p>
       <ul className="cu-grupo">
-        <li>
-          <div className="cu-celda dato">
-            <span>{t("seguimiento_acciones_label")}</span>
-            <span className="valor fuerte num">{accionesTexto(posicion.acciones, locale)}</span>
-          </div>
-        </li>
-        <li>
-          <div className="cu-celda dato">
-            <span>{t("seguimiento_precio_medio")}</span>
-            <span className="valor fuerte num">{dolares(Number(posicion.precio_medio), locale)}</span>
-          </div>
-        </li>
-        <li>
-          <div className="cu-celda dato">
-            <span>{t("seguimiento_coste_total")}</span>
-            <span className="valor fuerte num">{dolares(coste, locale)}</span>
-          </div>
-        </li>
-        <li>
-          <div className="cu-celda dato">
-            <span>{t("seguimiento_valor_mercado")}</span>
-            <span className="valor fuerte num">{valorTexto}</span>
-          </div>
-        </li>
-        <li>
-          <div className="cu-celda dato">
-            <span>{t("seguimiento_resultado")}</span>
-            <span className="valor fuerte num">
-              {t("seguimiento_resultado_junto", { usd: resultadoUsd, pct: resultadoPct })}
-            </span>
-          </div>
-        </li>
+        {cerrada ? (
+          <li>
+            <div className="cu-celda dato">
+              <span>{t("seguimiento_posicion_estado_cerrada")}</span>
+              <span className="valor fuerte num">{accionesTexto(posicion.acciones, locale)}</span>
+            </div>
+          </li>
+        ) : (
+          <>
+            <li>
+              <div className="cu-celda dato">
+                <span>{t("seguimiento_acciones_label")}</span>
+                <span className="valor fuerte num">{accionesTexto(posicion.acciones, locale)}</span>
+              </div>
+            </li>
+            <li>
+              <div className="cu-celda dato">
+                <span>{t("seguimiento_precio_medio")}</span>
+                <span className="valor fuerte num">{dolares(Number(posicion.precio_medio), locale)}</span>
+              </div>
+            </li>
+            <li>
+              <div className="cu-celda dato">
+                <span>{t("seguimiento_coste_total")}</span>
+                <span className="valor fuerte num">{dolares(coste, locale)}</span>
+              </div>
+            </li>
+            <li>
+              <div className="cu-celda dato">
+                <span>{t("seguimiento_valor_mercado")}</span>
+                <span className="valor fuerte num">{valorTexto}</span>
+              </div>
+            </li>
+            <li>
+              <div className="cu-celda dato">
+                <span>{t("seguimiento_resultado")}</span>
+                <span className="valor fuerte num">
+                  {t("seguimiento_resultado_junto", { usd: resultadoUsd, pct: resultadoPct })}
+                </span>
+              </div>
+            </li>
+          </>
+        )}
+        {realizado !== 0 && (
+          <li>
+            <div className="cu-celda dato">
+              <span>{t("seguimiento_resultado_realizado")}</span>
+              <span className="valor fuerte num">{dolaresConSigno(realizado, locale)}</span>
+            </div>
+          </li>
+        )}
+        {dividendos > 0 && (
+          <li>
+            <div className="cu-celda dato">
+              <span>{t("seguimiento_dividendos_cobrados")}</span>
+              <span className="valor fuerte num">{dolaresConSigno(dividendos, locale)}</span>
+            </div>
+          </li>
+        )}
         {parsearPct(posicion.peso) !== null && (
           <li>
             <div className="cu-celda dato">
@@ -592,24 +774,260 @@ function DetallePosicion({
         )}
       </ul>
 
-      <p className="cu-cab">{t("seguimiento_compras")}</p>
+      <p className="cu-cab">{t("seguimiento_movimientos")}</p>
       <ul className="cu-grupo">
-        {posicion.compras.map((c) => (
-          <FilaColapsable key={c.id} colapsa={colapsandoCompraId === c.id}>
-            <button type="button" className="cu-celda alta sg-compra" data-repone={c.id}
-              disabled={colapsandoCompraId === c.id} onClick={() => onEditarCompra(c)}>
-              <span className="t">
-                <b>{t("seguimiento_acciones", { acciones: Number(c.acciones), texto: accionesTexto(c.acciones, locale) })}</b>
-                <small>{fechaCorta(c.fecha, locale)}</small>
+        {[...movimientos].reverse().map((m) => {
+          const tipoM = (m.tipo ?? "compra") as "compra" | "venta" | "dividendo";
+          const tituloMov = tipoM === "dividendo"
+            ? t("seguimiento_tipo_dividendo")
+            : tipoM === "venta"
+              ? `${t("seguimiento_tipo_venta")} · ${t("seguimiento_acciones", { acciones: Number(m.acciones), texto: accionesTexto(m.acciones ?? "", locale) })}`
+              : `${t("seguimiento_tipo_compra")} · ${t("seguimiento_acciones", { acciones: Number(m.acciones), texto: accionesTexto(m.acciones ?? "", locale) })}`;
+          const subMov = tipoM === "venta" && m.realizado != null
+            ? `${fechaLarga(m.fecha, locale)} · ${t("seguimiento_usd_realizado", { usd: dolaresConSigno(Number(m.realizado), locale) })}`
+            : fechaLarga(m.fecha, locale);
+          const valorMov = tipoM === "dividendo"
+            ? dolaresConSigno(Number(m.importe ?? 0), locale)
+            : dolares(Number(m.precio ?? 0), locale);
+          return (
+            <FilaColapsable key={m.id} colapsa={colapsandoCompraId === m.id}>
+              <button type="button" className="cu-celda alta sg-compra" data-repone={m.id}
+                disabled={colapsandoCompraId === m.id} onClick={() => onEditarMovimiento(m)}>
+                <span className="t">
+                  <b>{tituloMov}</b>
+                  <small>{subMov}</small>
+                </span>
+                <span className="valor fuerte num">{valorMov}</span>
+              </button>
+            </FilaColapsable>
+          );
+        })}
+      </ul>
+      <p className="cu-pie sg-bloque-pie">{t("seguimiento_compra_ayuda")}</p>
+      <button type="button" className="mi-boton-pri" onClick={onAddCompra}>
+        {t("seguimiento_registrar_operacion")}
+      </button>
+    </div>
+  );
+}
+
+function DetalleCoincidencias({
+  cartera, datos, cargando, fallo, movil, horaConsulta, nombres, estrategiaEnlazada,
+  onVolver, onComparar, onReintentar, onAbrirPosicion,
+}: {
+  cartera: CarteraResumen;
+  datos: Coincidencias | null;
+  cargando: boolean;
+  fallo: string | null;
+  movil: boolean;
+  horaConsulta: string;
+  nombres: Record<string, string>;
+  estrategiaEnlazada: Estrategia | null;
+  onVolver: () => void;
+  onComparar: () => void;
+  onReintentar: () => void;
+  onAbrirPosicion: (ticker: string) => void;
+}) {
+  const t = useTranslations();
+  const locale = normalizeLocale(useLocale()) ?? "es";
+  const pesoOT = (v: string | null | undefined) => {
+    const n = parsearPct(v);
+    return n === null ? "-" : pesoTexto(n, locale);
+  };
+  const cabecera = (
+    <>
+      <div className="mi-top">
+        <button type="button" className="mi-volver" aria-label={t("seguimiento_volver")} onClick={onVolver}>
+          <IconoSeguimiento glifo="atras" tamano={19} grosor={2} />
+          <span>{t("seguimiento_volver")}</span>
+        </button>
+        <h1>{t("seguimiento_coincidencias")}</h1>
+        <span className="mi-top-acciones" />
+      </div>
+      {movil && (
+        <p className="mi-subt" style={{ marginTop: 8 }}>
+          {datos?.estrategia_id
+            ? t("seguimiento_coin_frente", {
+              cartera: cartera.nombre,
+              estrategia: datos.estrategia_nombre ?? estrategiaEnlazada?.nombre ?? t("seguimiento_estrategia"),
+            })
+            : cartera.nombre}
+        </p>
+      )}
+    </>
+  );
+  if (cargando && !datos) {
+    return (
+      <div>
+        {cabecera}
+        <div className="mi-vacio-app sg-vacio-app" aria-hidden="true">
+          <span className="sk sk-cifra" />
+          <span className="sk sk-linea" />
+          <span className="sk sk-linea" />
+        </div>
+      </div>
+    );
+  }
+  if (fallo || !datos) {
+    return (
+      <div>
+        {cabecera}
+        <div className="mi-vacio-app" role="alert">
+          <h2>{fallo ?? t("seguimiento_error_cargar")}</h2>
+          <button type="button" className="mi-boton-pri" onClick={onReintentar}>
+            {t("seguimiento_reintentar")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (!datos.estrategia_id) {
+    return (
+      <div>
+        {cabecera}
+        <div className="sg-hueco">
+          <h2>{t("seguimiento_coin_titulo_sin")}</h2>
+          <p>{t("seguimiento_coin_sin_d")}</p>
+          <button type="button" className="mi-boton-pri" onClick={onComparar}>
+            {t("seguimiento_elegir_estrategia")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const nombreEstrategia = datos.estrategia_nombre ?? estrategiaEnlazada?.nombre ?? t("seguimiento_estrategia");
+  const sumaPeso = (lista: Coincidencias["compartidas"]) =>
+    lista.reduce((acc, f) => acc + (parsearPct(f.peso_cartera) ?? 0), 0);
+  const resumen = [
+    {
+      clave: "ambas",
+      etiqueta: t("seguimiento_coin_en_las_dos"),
+      cuenta: datos.compartidas.length,
+      peso: sumaPeso(datos.compartidas),
+    },
+    {
+      clave: "suya",
+      etiqueta: t("seguimiento_coin_solo_tuya_cab"),
+      cuenta: datos.solo_tuya.length,
+      peso: sumaPeso(datos.solo_tuya),
+    },
+    {
+      clave: "estrategia",
+      etiqueta: t("seguimiento_coin_solo_estrategia_cab", { estrategia: nombreEstrategia }),
+      cuenta: datos.solo_estrategia.length,
+      peso: null as number | null,
+    },
+  ];
+  const filaSimple = (
+    f: Coincidencias["compartidas"][number],
+    indice: number,
+    conEstrategia: boolean,
+  ) => (
+    <li key={f.ticker}>
+      <button
+        type="button"
+        className={`fi-emp-fila${indice > 0 ? " sep" : ""}`}
+        onClick={() => onAbrirPosicion(f.ticker)}
+        style={{ gridTemplateColumns: "minmax(0,1fr) auto", width: "100%" }}
+      >
+        <span className="fi-emp-izq">
+          <b>{nombres[f.ticker] ?? f.nombre ?? f.ticker}</b>
+          <small>
+            {f.ticker}
+            {f.acciones != null ? ` · ${t("seguimiento_acciones", { acciones: Number(f.acciones), texto: accionesTexto(f.acciones, locale) })}` : ""}
+          </small>
+        </span>
+        <span className="sg-peso-par num">
+          {conEstrategia
+            ? <><b>{pesoOT(f.peso_cartera)}</b> / {pesoOT(f.peso_estrategia)}</>
+            : <b>{pesoOT(f.peso_cartera)}</b>}
+        </span>
+      </button>
+    </li>
+  );
+  return (
+    <div>
+      {cabecera}
+      {!movil && (
+        <p className="mi-subt">
+          {t("seguimiento_coin_frente", { cartera: cartera.nombre, estrategia: nombreEstrategia })}
+        </p>
+      )}
+
+      <p className="cu-cab">{t("seguimiento_coin_resumen_cab")}</p>
+      <ul className="cu-grupo">
+        {resumen.map((r) => (
+          <li key={r.clave}>
+            <div className="cu-celda dato">
+              <span>{r.etiqueta}</span>
+              <span className="valor fuerte num">
+                {r.cuenta}
+                {r.peso !== null ? ` · ${pesoTexto(r.peso, locale)}` : ""}
               </span>
-              <span className="valor fuerte num">{dolares(Number(c.precio), locale)}</span>
-            </button>
-          </FilaColapsable>
+            </div>
+          </li>
         ))}
       </ul>
-      <button type="button" className="mi-boton-pri" onClick={onAddCompra}>
-        {t("seguimiento_anadir_compra")}
-      </button>
+
+      {datos.compartidas.length === 0 ? (
+        <>
+          <p className="cu-cab">{t("seguimiento_coin_en_las_dos")}</p>
+          <p className="mi-vacio-app" style={{ minHeight: 0, padding: "10px 0 2px" }}>
+            {t("seguimiento_coin_ninguna")}
+          </p>
+        </>
+      ) : (
+        <>
+          <div className="sg-emp-cab">
+            <span>{t("seguimiento_coin_en_las_dos")}</span>
+            <span>{t("seguimiento_coin_peso_par")}</span>
+          </div>
+          <ul className="fi-lista-plana">{datos.compartidas.map((f, i) => filaSimple(f, i, true))}</ul>
+        </>
+      )}
+
+      {datos.solo_tuya.length > 0 && (
+        <>
+          <div className="sg-emp-cab sg-cerradas-cab">
+            <span>{t("seguimiento_coin_solo_tuya_cab")}</span>
+            <span>{t("seguimiento_coin_peso_tuyo")}</span>
+          </div>
+          <ul className="fi-lista-plana">{datos.solo_tuya.map((f, i) => filaSimple(f, i, false))}</ul>
+        </>
+      )}
+
+      {datos.solo_estrategia.length > 0 && (
+        <>
+          <div className="sg-emp-cab sg-cerradas-cab">
+            <span>{t("seguimiento_coin_solo_estrategia_cab", { estrategia: nombreEstrategia })}</span>
+            <span>{t("seguimiento_coin_peso_estrategia")}</span>
+          </div>
+          <ul className="fi-lista-plana">
+            {datos.solo_estrategia.map((f, i) => (
+              <li key={f.ticker}>
+                <div
+                  className={`fi-emp-fila${i > 0 ? " sep" : ""}`}
+                  style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}
+                >
+                  <span className="fi-emp-izq">
+                    <b>{nombres[f.ticker] ?? f.nombre ?? f.ticker}</b>
+                    <small>
+                      {f.ticker}
+                      {f.precio != null ? ` · ${dolares(Number(f.precio), locale)}` : ""}
+                    </small>
+                  </span>
+                  <span className="sg-peso-par num">{pesoOT(f.peso_estrategia)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <p className="cu-pie" style={{ marginTop: 22 }}>
+        {horaConsulta ? `${t("seguimiento_pie_vivo_hora", { hora: horaConsulta })} ` : ""}
+        {t("seguimiento_coin_pie")}
+      </p>
     </div>
   );
 }
@@ -751,6 +1169,8 @@ export function VistaSeguimiento({
   const [hojaLista, setHojaLista] = useState(false);
   const [hojaComparar, setHojaComparar] = useState(false);
   const [hojaAddPosicion, setHojaAddPosicion] = useState(false);
+  const [hojaPeriodo, setHojaPeriodo] = useState(false);
+  const [verCoincidencias, setVerCoincidencias] = useState(false);
   const [hojaAddCompra, setHojaAddCompra] = useState(false);
   const [hojaAddEmpresa, setHojaAddEmpresa] = useState(false);
   const [hojaEditarCompra, setHojaEditarCompra] = useState<Compra | null>(null);
@@ -787,12 +1207,25 @@ export function VistaSeguimiento({
     () => getDetalleCartera(carteraId as string),
     120_000,
   );
-  // En total la serie ya viene en el detalle: solo se pide la de semana.
+  // En total la serie ya viene en el detalle: solo se pide la de semana o la del mes.
   const serieHook = useCache<SerieCartera | string>(
-    carteraId && periodo === "semana" ? `seguimiento:serie:${carteraId}:semana` : null,
-    () => getSerieCartera(carteraId as string, "semana"),
+    carteraId && periodo !== "total" ? `seguimiento:serie:${carteraId}:${periodo}` : null,
+    () => getSerieCartera(carteraId as string, periodo),
     120_000,
   );
+  const coincHook = useCache<Coincidencias | string>(
+    carteraId && carteraActiva?.estrategia_id ? `seguimiento:coin:${carteraId}` : null,
+    () => getCoincidencias(carteraId as string),
+    120_000,
+  );
+  const coincDatos = coincHook.datos && typeof coincHook.datos === "object"
+    && "compartidas" in coincHook.datos ? coincHook.datos : null;
+  const coinResumen: CoinResumen | null = coincDatos?.estrategia_id ? {
+    compartidas: coincDatos.compartidas.length,
+    soloTuya: coincDatos.solo_tuya.length,
+    soloEstrategia: coincDatos.solo_estrategia.length,
+    totalEstrategia: coincDatos.compartidas.length + coincDatos.solo_estrategia.length,
+  } : null;
   const detalle = esDetalle(detalleHook.datos) ? detalleHook.datos : null;
   const serie = esSerie(serieHook.datos) ? serieHook.datos : null;
   if (detalle && carteraId && ultimoDetalle?.detalle !== detalle) {
@@ -809,7 +1242,7 @@ export function VistaSeguimiento({
   const serieVisible = periodo === "total"
     ? (detalleVisible?.serie ?? null)
     : (serie
-      ?? (serieHook.cargando && ultimaSerie?.clave === `${carteraId}:semana`
+      ?? (serieHook.cargando && ultimaSerie?.clave === `${carteraId}:${periodo}`
         ? ultimaSerie.serie
         : null));
   const detalleError = (detalleHook.fallo || typeof detalleHook.datos === "string")
@@ -856,8 +1289,19 @@ export function VistaSeguimiento({
     : (resumen?.hora_consulta ?? "");
 
   const refrescarCartera = () => {
+    // La serie de semana o mes puede quedar en caché sin hook montado (periodo Total):
+    // se invalida siempre, no solo cuando se está viendo.
+    if (carteraId) {
+      invalidar(
+        `seguimiento:serie:${carteraId}:semana`,
+        `seguimiento:serie:${carteraId}:mes`,
+        `seguimiento:serie:${carteraId}:total`,
+        `seguimiento:coin:${carteraId}`,
+      );
+    }
     detalleHook.refrescar();
     serieHook.refrescar();
+    coincHook.refrescar();
     resumenHook.refrescar();
   };
 
@@ -900,16 +1344,32 @@ export function VistaSeguimiento({
     }
     // Se invalidan las claves del borrado, no las de la vista actual: pudo cambiar entretanto.
     if (p.tipo === "empresa") {
-      invalidar("seguimiento:resumen");
+      // Quitar de una lista no toca carteras, pero sus series y coincidencias se refrescan igual.
+      const claves = ["seguimiento:resumen"];
+      for (const cartera of resumen?.carteras ?? []) {
+        claves.push(
+          `seguimiento:serie:${cartera.id}:semana`,
+          `seguimiento:serie:${cartera.id}:mes`,
+          `seguimiento:serie:${cartera.id}:total`,
+          `seguimiento:coin:${cartera.id}`,
+        );
+      }
+      invalidar(...claves);
       if (vivoRef.current) avisar(t("seguimiento_empresa_quitada"));
     } else {
       invalidar(
         `seguimiento:cartera:${p.carteraId}`,
         `seguimiento:serie:${p.carteraId}:total`,
         `seguimiento:serie:${p.carteraId}:semana`,
+        `seguimiento:serie:${p.carteraId}:mes`,
+        `seguimiento:coin:${p.carteraId}`,
         "seguimiento:resumen",
       );
-      if (vivoRef.current) avisar(t("seguimiento_compra_eliminada"));
+      if (vivoRef.current) {
+        avisar(t(p.tipoMov && p.tipoMov !== "compra"
+          ? "seguimiento_movimiento_eliminado"
+          : "seguimiento_compra_eliminada"));
+      }
     }
   };
 
@@ -919,7 +1379,7 @@ export function VistaSeguimiento({
     try {
       const r = p.tipo === "empresa"
         ? await quitarItem(p.listaId, p.ticker)
-        : await borrarCompra(p.carteraId, p.compraId);
+        : await borrarMovimiento(p.carteraId, p.compraId);
       if (typeof r === "string") error = r;
       else if (!r.ok) error = t("seguimiento_error_generico");
     } catch {
@@ -933,7 +1393,7 @@ export function VistaSeguimiento({
     // Con la pestaña cerrándose no da tiempo a pedir la sesión: se usa la ya conocida.
     const enviar = (token: string | null): Promise<Response> => (p.tipo === "empresa"
       ? quitarItemKeepalive(p.listaId, p.ticker, token)
-      : borrarCompraKeepalive(p.carteraId, p.compraId, token));
+      : borrarMovimientoKeepalive(p.carteraId, p.compraId, token));
     const promesa = tokenRef.current
       ? enviar(tokenRef.current)
       : tokenSesion().then((s) => enviar(s?.token ?? null)).catch(() => enviar(null));
@@ -970,7 +1430,7 @@ export function VistaSeguimiento({
   // El anterior sale sin esperar su respuesta: este colapsa ya y aquel sigue oculto en curso.
   const empezarBorrado = (
     datos: { tipo: "empresa"; listaId: string; ticker: string; nombre: string }
-    | { tipo: "compra"; carteraId: string; compraId: string },
+    | { tipo: "compra"; carteraId: string; compraId: string; tipoMov?: string },
   ) => {
     const anterior = pendienteRef.current;
     if (anterior) void enviarPendiente(anterior);
@@ -998,6 +1458,22 @@ export function VistaSeguimiento({
     });
   };
 
+  // Tocar Mías en la barra o atrás/adelante cambia la URL sin pasar por seleccionar():
+  // la selección y las subpantallas se resincronizan con lo que diga la dirección.
+  const inicialUrlRef = useRef(`${carteraInicial ?? ""}|${listaInicial ?? ""}`);
+  useEffect(() => {
+    const clave = `${carteraInicial ?? ""}|${listaInicial ?? ""}`;
+    if (inicialUrlRef.current === clave) return;
+    inicialUrlRef.current = clave;
+    setVerCoincidencias(false);
+    setPosicionTicker(null);
+    setSeleccion(carteraInicial
+      ? { tipo: "cartera", id: carteraInicial }
+      : listaInicial
+        ? { tipo: "lista", id: listaInicial }
+        : null);
+  }, [carteraInicial, listaInicial]);
+
   const seleccionar = (tipo: "cartera" | "lista", id: string) => {
     const p = pendienteRef.current;
     if (p) void enviarPendienteKeepalive(p);
@@ -1005,6 +1481,7 @@ export function VistaSeguimiento({
     setSeleccion(siguiente);
     onSeleccionCambio?.(siguiente);
     setPosicionTicker(null);
+    setVerCoincidencias(false);
     setPeriodo("total");
     setModoPos("diario");
   };
@@ -1015,6 +1492,7 @@ export function VistaSeguimiento({
     setSeleccion(null);
     onSeleccionCambio?.(null);
     setPosicionTicker(null);
+    setVerCoincidencias(false);
     setPeriodo("total");
   };
 
@@ -1057,7 +1535,9 @@ export function VistaSeguimiento({
     invalidar(
       `seguimiento:cartera:${cartera.id}`,
       `seguimiento:serie:${cartera.id}:semana`,
+      `seguimiento:serie:${cartera.id}:mes`,
       `seguimiento:serie:${cartera.id}:total`,
+      `seguimiento:coin:${cartera.id}`,
     );
     setPosicionTicker(null);
     refrescarTodo();
@@ -1084,10 +1564,13 @@ export function VistaSeguimiento({
     refrescarTodo();
   };
 
-  const eliminarCompra = (compra: Compra) => {
+  const eliminarMovimiento = (movimiento: Compra) => {
     if (!carteraId) return;
     setHojaEditarCompra(null);
-    void empezarBorrado({ tipo: "compra", carteraId, compraId: compra.id });
+    void empezarBorrado({
+      tipo: "compra", carteraId, compraId: movimiento.id,
+      tipoMov: movimiento.tipo ?? "compra",
+    });
   };
 
   const quitarEmpresa = (ticker: string) => {
@@ -1102,7 +1585,9 @@ export function VistaSeguimiento({
     invalidar(
       `seguimiento:cartera:${nuevoId}`,
       `seguimiento:serie:${nuevoId}:semana`,
+      `seguimiento:serie:${nuevoId}:mes`,
       `seguimiento:serie:${nuevoId}:total`,
+      `seguimiento:coin:${nuevoId}`,
     );
     refrescarTodo();
     seleccionar("cartera", nuevoId);
@@ -1138,11 +1623,15 @@ export function VistaSeguimiento({
       && pendiente.carteraId === carteraActiva.id) comprasOcultas.add(pendiente.compraId);
   }
   const posicionVisible = posicionSel && comprasOcultas.size > 0
-    ? posicionSinCompras(posicionSel, comprasOcultas)
+    ? posicionSinMovimientos(posicionSel, comprasOcultas)
     : posicionSel;
   const avisoDeshacer = pendiente && pendiente.fase !== "enviando" ? (
     <AvisoDeshacer
-      texto={pendiente.tipo === "empresa" ? t("seguimiento_empresa_quitada") : t("seguimiento_compra_quitada")}
+      texto={pendiente.tipo === "empresa"
+        ? t("seguimiento_empresa_quitada")
+        : pendiente.tipo === "compra" && pendiente.tipoMov && pendiente.tipoMov !== "compra"
+          ? t("seguimiento_movimiento_eliminado")
+          : t("seguimiento_compra_quitada")}
       alDeshacer={deshacerBorrado} />
   ) : null;
   const nombrePosicionSel = posicionTicker
@@ -1170,7 +1659,8 @@ export function VistaSeguimiento({
           } : null}
           onGuardada={(id, nombre) => {
             if (hojaCartera) {
-              refrescarTodo();
+              // Cambiar la estrategia enlazada cambia detalle y serie, no solo el resumen.
+              refrescarCartera();
               void nombre;
             } else {
               guardarCartera(id);
@@ -1209,21 +1699,33 @@ export function VistaSeguimiento({
         />
       )}
       {hojaAddPosicion && carteraActiva && (
-        <HojaAddPosicion
+        <HojaMovimiento
           abierta
           onCerrar={() => setHojaAddPosicion(false)}
           carteraId={carteraActiva.id}
+          posiciones={detalleVisible?.posiciones}
           onAnadida={refrescarCartera}
           onAvisar={avisar}
         />
       )}
+      {hojaPeriodo && carteraActiva && (
+        <HojaPeriodo
+          abierta
+          onCerrar={() => setHojaPeriodo(false)}
+          periodo={periodo}
+          fechaInicio={detalleVisible?.serie?.inicio ?? serieVisible?.d?.[0] ?? null}
+          onElegir={setPeriodo}
+        />
+      )}
       {hojaAddCompra && carteraActiva && posicionTicker && (
-        <HojaCompra
+        <HojaMovimiento
           abierta
           onCerrar={() => setHojaAddCompra(false)}
           carteraId={carteraActiva.id}
           ticker={posicionTicker}
           nombre={nombrePosicionSel}
+          accionesDisponibles={posicionVisible ? Number(posicionVisible.acciones) : null}
+          precioMedio={posicionVisible ? Number(posicionVisible.precio_medio) : null}
           onAnadida={refrescarCartera}
           onAvisar={avisar}
         />
@@ -1237,7 +1739,7 @@ export function VistaSeguimiento({
           nombre={nombrePosicionSel}
           compra={hojaEditarCompra}
           onGuardada={refrescarCartera}
-          onEliminar={() => eliminarCompra(hojaEditarCompra)}
+          onEliminar={() => eliminarMovimiento(hojaEditarCompra)}
           onAvisar={avisar}
         />
       )}
@@ -1353,6 +1855,26 @@ export function VistaSeguimiento({
       );
     }
     if (carteraActiva) {
+      if (verCoincidencias && !posicionTicker) {
+        return (
+          <DetalleCoincidencias
+            cartera={carteraActiva}
+            datos={coincDatos}
+            cargando={coincHook.cargando}
+            fallo={typeof coincHook.datos === "string"
+              ? coincHook.datos
+              : coincHook.fallo ? t("seguimiento_error_cargar") : null}
+            movil={!escritorio}
+            horaConsulta={horaConsulta}
+            nombres={nombres}
+            estrategiaEnlazada={estrategiaEnlazada}
+            onVolver={() => setVerCoincidencias(false)}
+            onComparar={() => setHojaComparar(true)}
+            onReintentar={refrescarCartera}
+            onAbrirPosicion={(ticker) => setPosicionTicker(ticker)}
+          />
+        );
+      }
       if (posicionTicker && posicionVisible) {
         return (
           <DetallePosicion
@@ -1362,7 +1884,7 @@ export function VistaSeguimiento({
             colapsandoCompraId={pendiente?.tipo === "compra" && pendiente.fase === "colapsando"
               && pendiente.carteraId === carteraActiva.id ? pendiente.compraId : null}
             onVolver={() => setPosicionTicker(null)}
-            onEditarCompra={(compra) => setHojaEditarCompra(compra)}
+            onEditarMovimiento={(movimiento) => setHojaEditarCompra(movimiento)}
             onAddCompra={() => setHojaAddCompra(true)}
           />
         );
@@ -1380,13 +1902,16 @@ export function VistaSeguimiento({
           horaConsulta={horaConsulta}
           detalleError={detalleError}
           onReintentar={refrescarCartera}
+          coinResumen={coinResumen}
           onVolver={volverLista}
-          onPeriodo={(p) => setPeriodo(p)}
+          onAbrirPeriodo={() => setHojaPeriodo(true)}
           onModo={setModoPos}
           onComparar={() => setHojaComparar(true)}
           onAbrirPosicion={setPosicionTicker}
           onAddPosicion={() => setHojaAddPosicion(true)}
           onOpciones={() => setHojaCartera(true)}
+          onImportar={() => setHojaCrear("importar")}
+          onVerCoincidencias={() => setVerCoincidencias(true)}
         />
       );
     }

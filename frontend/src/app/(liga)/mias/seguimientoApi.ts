@@ -16,13 +16,18 @@ export type Compra = components["schemas"]["CompraOut"];
 export type SerieCartera = components["schemas"]["SerieOut"];
 export type ImportarResultado = components["schemas"]["ImportarOut"];
 export type RechazoImportacion = components["schemas"]["RechazoOut"];
-export type PeriodoSerie = "total" | "semana";
+export type PeriodoSerie = "total" | "semana" | "mes";
+export type TipoMovimiento = "compra" | "venta" | "dividendo";
+export type Coincidencias = components["schemas"]["CoincidenciasOut"];
+export type CoincidenciaFila = components["schemas"]["CoincidenciaFilaOut"];
 
 export type FilaImportacionOk = {
   fila: number;
   ticker: string;
+  tipo?: TipoMovimiento;
   acciones: string;
   precio: string;
+  importe?: string;
   fecha: string;
 };
 
@@ -33,6 +38,7 @@ export type PrevisualizacionImportacion = {
   codificacion: string | null;
   filas_ok: FilaImportacionOk[];
   filas_error: FilaImportacionError[];
+  omitidas?: FilaImportacionError[];
   duplicadas: number[];
   ya_importadas?: number[];
   error: string | null;
@@ -115,6 +121,41 @@ export function borrarCompra(carteraId: string, compraId: string): Promise<OkOut
   });
 }
 
+export function crearMovimiento(
+  carteraId: string,
+  datos: {
+    tipo: TipoMovimiento; ticker: string;
+    acciones?: string; precio?: string; importe?: string; fecha: string;
+  },
+): Promise<IdOut | string> {
+  return llamar<IdOut>(`/liga/yo/seguimiento/carteras/${carteraId}/movimientos`, {
+    method: "POST",
+    body: JSON.stringify(datos),
+  });
+}
+
+export function editarMovimiento(
+  carteraId: string,
+  movId: string,
+  datos: { acciones?: string; precio?: string; importe?: string; fecha: string },
+): Promise<OkOut | string> {
+  return llamar<OkOut>(`/liga/yo/seguimiento/carteras/${carteraId}/movimientos/${movId}`, {
+    method: "PATCH",
+    body: JSON.stringify(datos),
+  });
+}
+
+export function borrarMovimiento(carteraId: string, movId: string): Promise<OkOut | string> {
+  return llamar<OkOut>(`/liga/yo/seguimiento/carteras/${carteraId}/movimientos/${movId}`, {
+    method: "DELETE",
+  });
+}
+
+export function getCoincidencias(carteraId: string): Promise<Coincidencias | string> {
+  return llamar<Coincidencias>(
+    `/liga/yo/seguimiento/carteras/${carteraId}/coincidencias`);
+}
+
 export function crearLista(nombre: string): Promise<IdOut | string> {
   return llamar<IdOut>("/liga/yo/seguimiento/listas", {
     method: "POST",
@@ -165,6 +206,13 @@ export async function borrarCompraKeepalive(
     { method: "DELETE", ...opcionesKeepalive(token) });
 }
 
+export async function borrarMovimientoKeepalive(
+  carteraId: string, movId: string, token: string | null,
+): Promise<Response> {
+  return fetch(`${API_URL}/liga/yo/seguimiento/carteras/${carteraId}/movimientos/${movId}`,
+    { method: "DELETE", ...opcionesKeepalive(token) });
+}
+
 export async function quitarItemKeepalive(
   listaId: string, ticker: string, token: string | null,
 ): Promise<Response> {
@@ -175,12 +223,15 @@ export async function quitarItemKeepalive(
 /** Sube el CSV o Excel como multipart; devuelve la vista previa o el mensaje de error. */
 export async function previsualizarImportacion(
   fichero: File,
+  carteraId?: string | null,
 ): Promise<PrevisualizacionImportacion | string> {
   const sesion = await tokenSesion();
   if (!sesion) return browserText("system_session_expired");
   try {
     const cuerpo = new FormData();
     cuerpo.append("fichero", fichero);
+    // Con cartera destino, la vista previa contrasta las ventas con lo que ya tenia.
+    if (carteraId) cuerpo.append("cartera_id", carteraId);
     const res = await fetch(`${API_URL}/liga/yo/seguimiento/importar/previsualizar`, {
       method: "POST",
       body: cuerpo,
@@ -209,7 +260,10 @@ export function confirmarImportacion(
       nombre,
       ...(carteraId ? { cartera_id: carteraId } : {}),
       filas: filas.map((f) => ({
-        fila: f.fila, ticker: f.ticker, acciones: f.acciones, precio: f.precio, fecha: f.fecha,
+        fila: f.fila, ticker: f.ticker, tipo: f.tipo ?? "compra",
+        acciones: f.acciones, precio: f.precio,
+        ...(f.importe ? { importe: f.importe } : {}),
+        fecha: f.fecha,
       })),
     }),
   });

@@ -104,7 +104,8 @@ def _fila(**datos):  # noqa: ANN202
 
 def _reglas_pendiente(db: _Db, posiciones: list, *, pendiente: object = None,
                       vigente: object = None) -> None:
-    db.poner("select ticker, acciones, fecha from liga.compras", posiciones)
+    db.poner("select ticker, acciones, fecha, tipo from liga.compras", posiciones)
+    db.poner("select ticker, tipo, acciones, fecha from liga.compras", [])
     db.poner("select ticker, sum(acciones) as acciones from liga.compras", posiciones)
     db.poner("select posiciones from liga.carteras_versiones", vigente)
     db.poner("and vigente_desde = :objetivo", pendiente)
@@ -197,9 +198,9 @@ def test_resumen_forma_con_vivo_una_llamada(cliente, monkeypatch) -> None:  # no
     }
     assert re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", datos["hora_consulta"])
     assert llamadas_vivo == [["AAPL", "NVDA"]]
-    # Una sola precarga de cierres (cartera + SPY) y una sola consulta de versiones.
+    # Una sola precarga de cierres (cartera + SPY); F2 ya no lee versiones para la curva.
     assert llamadas_cierres == [(["NVDA", "SPY"], date(2026, 12, 15), date(2026, 12, 18))]
-    assert sum("distinct on (cartera_id)" in s for s, _ in db.llamadas) == 1
+    assert sum("distinct on (cartera_id)" in s for s, _ in db.llamadas) == 0
 
 
 def test_resumen_cae_a_cierres_sin_vivo(
@@ -386,6 +387,12 @@ def test_detalle_precio_medio_y_porcentajes(cliente, monkeypatch) -> None:  # no
 def test_editar_compra_recalcula_y_actualiza_pendiente(cliente) -> None:  # noqa: ANN001
     c, db = cliente
     _cartera_propia(db)
+    db.poner("where id = cast(:m as uuid)", _fila(
+        id=COMPRA, ticker="NVDA", tipo="compra", acciones=Decimal("20"),
+        precio=Decimal("126.5"), fecha=date(2026, 12, 15)))
+    db.poner("and ticker = :ticker", [_fila(
+        id=COMPRA, ticker="NVDA", tipo="compra", acciones=Decimal("20"),
+        precio=Decimal("126.5"), fecha=date(2026, 12, 15))])
     db.poner("update liga.compras set", _fila(id=COMPRA))
     _reglas_pendiente(db, [_fila(ticker="NVDA", acciones=Decimal("20"), fecha=date(2026, 12, 15))],
                       pendiente=_fila(posiciones=[{"ticker": "NVDA", "acciones": "5"}]))
@@ -407,6 +414,12 @@ def test_editar_compra_recalcula_y_actualiza_pendiente(cliente) -> None:  # noqa
 def test_borrar_compra_y_compra_ajena_404(cliente) -> None:  # noqa: ANN001
     c, db = cliente
     _cartera_propia(db)
+    db.poner("where id = cast(:m as uuid)", _fila(
+        id=COMPRA, ticker="NVDA", tipo="compra", acciones=Decimal("5"),
+        precio=Decimal("100"), fecha=date(2026, 12, 15)))
+    db.poner("and ticker = :ticker", [_fila(
+        id=COMPRA, ticker="NVDA", tipo="compra", acciones=Decimal("5"),
+        precio=Decimal("100"), fecha=date(2026, 12, 15))])
     db.poner("delete from liga.compras", _fila(id=COMPRA))
     _reglas_pendiente(db, [_fila(ticker="NVDA", acciones=Decimal("5"), fecha=date(2026, 12, 15))])
     respuesta = c.delete(f"/liga/yo/seguimiento/carteras/{CARTERA}/compras/{COMPRA}")
@@ -416,6 +429,7 @@ def test_borrar_compra_y_compra_ajena_404(cliente) -> None:  # noqa: ANN001
 
     db2 = _Db()
     _cartera_propia(db2)
+    db2.poner("where id = cast(:m as uuid)", [])
     db2.poner("update liga.compras set", [])
     app = FastAPI()
     app.include_router(rutas.router)
@@ -465,7 +479,7 @@ def test_previsualizar_pasa_el_dict_y_limita_tamano(cliente, monkeypatch) -> Non
     mod = _importacion(monkeypatch)
     capturado = {}
 
-    def previsualizar(nombre, contenido, validos, nombres=None):  # noqa: ANN001, ANN202
+    def previsualizar(nombre, contenido, validos, nombres=None, **k):  # noqa: ANN001, ANN202
         capturado.update(nombre=nombre, contenido=contenido, validos=validos, nombres=nombres)
         return {"separador": ";", "codificacion": "utf-8-sig", "filas_ok": [],
                 "filas_error": [], "duplicadas": [], "error": "cabecera"}
@@ -522,6 +536,7 @@ def test_importar_crea_cartera_y_rechaza_duplicadas(cliente, monkeypatch) -> Non
     assert respuesta.json() == {
         "cartera_id": CARTERA,
         "importadas": 2,
+        "omitidas": [],
         "rechazadas": [
             {"fila": 2, "motivo": "duplicada", "contenido": "NVDA · 10 · 100 · 2026-12-15"},
             {"fila": 4, "motivo": "ticker_desconocido", "contenido": "ZZZZ · 2 · 300 · 2026-12-16"},
@@ -577,7 +592,7 @@ def test_importar_en_cartera_existente_f5(cliente, monkeypatch) -> None:  # noqa
     assert all(fila["c"] == CARTERA for fila in compras)
 
 
-def test_detalle_sin_version_vigente_dice_el_lunes_de_inicio(cliente, monkeypatch) -> None:  # noqa: ANN001
+def test_detalle_curva_desde_la_primera_compra(cliente, monkeypatch) -> None:  # noqa: ANN001
     c, db = cliente
     _cartera_propia(db)
     db.poner("from liga.compras where cartera_id", [
@@ -592,7 +607,8 @@ def test_detalle_sin_version_vigente_dice_el_lunes_de_inicio(cliente, monkeypatc
     monkeypatch.setattr(rs, "_nombres_empresas", lambda tickers: {})
     respuesta = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}")
     assert respuesta.status_code == 200
-    assert respuesta.json()["serie"]["inicio"] == "2026-12-21"
+    # F2: la curva nace en la primera compra (15-dic), no en la version del lunes.
+    assert respuesta.json()["serie"]["inicio"] == "2026-12-17"
 
 
 def test_p7_redondeo_al_enviar() -> None:
@@ -613,6 +629,7 @@ def test_importar_cero_validas_no_crea_cartera(cliente) -> None:  # noqa: ANN001
     assert respuesta.json() == {
         "cartera_id": None,
         "importadas": 0,
+        "omitidas": [],
         "rechazadas": [{"fila": 1, "motivo": "ticker_desconocido",
                         "contenido": "ZZZZ · 1 · 2 · 2026-12-15"}],
     }
@@ -623,9 +640,9 @@ def test_importar_cero_validas_no_crea_cartera(cliente) -> None:  # noqa: ANN001
 def test_serie_alineada_y_semana_ultimas_cinco(cliente, monkeypatch) -> None:  # noqa: ANN001
     c, db = cliente
     _cartera_propia(db, estrategia_id=ESTRATEGIA)
-    db.poner("select vigente_desde, posiciones from liga.carteras_versiones", [
-        _fila(vigente_desde=date(2026, 12, 10),
-              posiciones=[{"ticker": "NVDA", "acciones": "10"}])])
+    db.poner("from liga.compras where cartera_id", [
+        _fila(id="c1", ticker="NVDA", acciones=Decimal("10"), precio=Decimal("100"),
+              fecha=date(2026, 12, 10), origen="manual")])
     dias = [date(2026, 12, 10 + i) for i in range(7)]
     monkeypatch.setattr(rs, "_serie_cartera", lambda *a: (
         dias, [Decimal(i) for i in range(7)], []))
@@ -655,9 +672,9 @@ def test_serie_alineada_y_semana_ultimas_cinco(cliente, monkeypatch) -> None:  #
 def test_serie_sin_estrategia_devuelve_e_vacio(cliente, monkeypatch) -> None:  # noqa: ANN001
     c, db = cliente
     _cartera_propia(db, estrategia_id=None)
-    db.poner("select vigente_desde, posiciones from liga.carteras_versiones", [
-        _fila(vigente_desde=date(2026, 12, 10),
-              posiciones=[{"ticker": "NVDA", "acciones": "10"}])])
+    db.poner("from liga.compras where cartera_id", [
+        _fila(id="c1", ticker="NVDA", acciones=Decimal("10"), precio=Decimal("100"),
+              fecha=date(2026, 12, 10), origen="manual")])
     dias = [date(2026, 12, 10), date(2026, 12, 11)]
     monkeypatch.setattr(rs, "_serie_cartera", lambda *a: (dias, [Decimal(0), Decimal(1)], []))
     monkeypatch.setattr(rs, "_serie_referencia", lambda *a: (
@@ -792,7 +809,7 @@ def test_p3_previsualizar_es_sincrona_y_una_sola_exploracion(monkeypatch) -> Non
     mod = _importacion(monkeypatch)
     capturado = {}
 
-    def lenta(nombre, contenido, validos, nombres=None):  # noqa: ANN001, ANN202
+    def lenta(nombre, contenido, validos, nombres=None, **k):  # noqa: ANN001, ANN202
         capturado.update(validos=validos, nombres=nombres)
         return {"filas_ok": [], "filas_error": [], "duplicadas": [], "ya_importadas": [],
                 "error": None}
@@ -805,7 +822,8 @@ def test_p3_previsualizar_es_sincrona_y_una_sola_exploracion(monkeypatch) -> Non
     # Sincrona: FastAPI la corre en el pool de hilos y la sesion de usuario ni se abre al parsear.
     assert not inspect.iscoroutinefunction(rs.previsualizar_importacion)
     fichero = UploadFile(filename="ops.xlsx", file=io.BytesIO(b"datos"))
-    resultado = rs.previsualizar_importacion(fichero=fichero, ident=None, db=_Db())
+    resultado = rs.previsualizar_importacion(
+        fichero=fichero, cartera_id=None, ident=None, db=_Db())
     assert resultado["filas_ok"] == []
     assert exploraciones == [1]
     assert capturado["validos"] == {"NVDA"}
@@ -815,7 +833,7 @@ def test_b14_previsualizar_avisa_de_ya_importadas(cliente, monkeypatch) -> None:
     c, db = cliente
     mod = _importacion(monkeypatch)
 
-    def previsualizar(nombre, contenido, validos, nombres=None):  # noqa: ANN001, ANN202
+    def previsualizar(nombre, contenido, validos, nombres=None, **k):  # noqa: ANN001, ANN202
         return {"separador": ",", "codificacion": "utf-8-sig",
                 "filas_ok": [{"fila": 2, "ticker": "NVDA", "acciones": "10",
                               "precio": "100", "fecha": "2026-12-15"}],
@@ -1165,3 +1183,502 @@ def test_sin_sesion_responde_401() -> None:
     app.include_router(rutas.router)
     with TestClient(app) as c:
         assert c.get("/liga/yo/seguimiento").status_code == 401
+
+
+def _mov_fila(id_: str, ticker: str, tipo: str, fecha: date,  # noqa: ANN202
+              acciones: str | None = None, precio: str | None = None,
+              importe: str | None = None) -> object:
+    return _fila(id=id_, ticker=ticker, tipo=tipo,
+                 acciones=Decimal(acciones) if acciones else None,
+                 precio=Decimal(precio) if precio else None,
+                 importe=Decimal(importe) if importe else None,
+                 fecha=fecha, origen="manual")
+
+
+def test_f3_detalle_venta_parcial_dividendo_y_cerrada(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    _cartera_propia(db)
+    db.poner("from liga.compras where cartera_id", [
+        _mov_fila("m1", "NVDA", "compra", date(2026, 12, 10), "10", "100"),
+        _mov_fila("m2", "NVDA", "dividendo", date(2026, 12, 11), importe="5"),
+        _mov_fila("m3", "NVDA", "venta", date(2026, 12, 14), "4", "150"),
+        _mov_fila("m4", "KO", "compra", date(2026, 12, 10), "10", "50"),
+        _mov_fila("m5", "KO", "venta", date(2026, 12, 14), "10", "60"),
+    ])
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, tickers: (
+        {"NVDA": {"precio": Decimal("200"), "hoy_pct": Decimal("0")},
+         "KO": {"precio": Decimal("70"), "hoy_pct": Decimal("0")}}, "11:30"))
+    monkeypatch.setattr(rs, "_series_para", lambda *a, **k: {
+        "c": [], "s": [], "e": [], "excluidas": []})
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}").json()
+    por_ticker = {p["ticker"]: p for p in datos["posiciones"]}
+    nvda = por_ticker["NVDA"]
+    assert nvda["acciones"] == "6"
+    assert nvda["realizado"] == "200"
+    assert nvda["dividendos"] == "5"
+    assert nvda["coste_restante"] == "600"
+    assert nvda["cerrada"] is False
+    assert [m["tipo"] for m in nvda["movimientos"]] == ["compra", "dividendo", "venta"]
+    assert nvda["movimientos"][2]["realizado"] == "200"
+    ko = por_ticker["KO"]
+    assert ko["cerrada"] is True
+    assert ko["peso"] is None
+    assert ko["acciones"] == "0"
+    assert ko["realizado"] == "100"
+    # Cerrada: (100 realizado + 0 dividendos) / 500 de coste historico = 20 %.
+    assert ko["total_pct"] == "20.0000"
+
+
+def test_f3_venta_sin_acciones_422(cliente) -> None:  # noqa: ANN001
+    c, db = cliente
+    _cartera_propia(db)
+    db.poner("select count(*) from liga.compras where cartera_id", 0)
+    db.poner("and ticker = :ticker", [])
+    respuesta = c.post(f"/liga/yo/seguimiento/carteras/{CARTERA}/movimientos", json={
+        "tipo": "venta", "ticker": "NVDA", "acciones": "5", "precio": "100",
+        "fecha": "2026-12-15"})
+    assert respuesta.status_code == 422
+    assert not any("insert into liga.compras" in s for s, _ in db.llamadas)
+
+
+def test_f3_dividendo_sin_precio_ni_acciones(cliente) -> None:  # noqa: ANN001
+    c, db = cliente
+    _cartera_propia(db)
+    db.poner("select count(*) from liga.compras where cartera_id", 0)
+    db.poner("insert into liga.compras", _fila(id=COMPRA))
+    _reglas_pendiente(db, [])
+    respuesta = c.post(f"/liga/yo/seguimiento/carteras/{CARTERA}/movimientos", json={
+        "tipo": "dividendo", "ticker": "NVDA", "importe": "12.50", "fecha": "2026-12-15"})
+    assert respuesta.status_code == 201
+    insercion = next(p for s, p in db.llamadas if "insert into liga.compras" in s)
+    assert insercion["tipo"] == "dividendo"
+    assert insercion["acciones"] is None and insercion["precio"] is None
+    assert insercion["importe"] == Decimal("12.50")
+
+
+def test_f2_twr_descuenta_las_compras_del_camino(monkeypatch) -> None:  # noqa: ANN001
+    def cierres(db_, tickers, desde, hasta):  # noqa: ANN001, ANN202
+        return {
+            "SPY": [precios.Cierre(date(2026, 12, 10), 100),
+                    precios.Cierre(date(2026, 12, 11), 100),
+                    precios.Cierre(date(2026, 12, 14), 100)],
+            "NVDA": [precios.Cierre(date(2026, 12, 10), 100),
+                     precios.Cierre(date(2026, 12, 11), 110),
+                     precios.Cierre(date(2026, 12, 14), 121)],
+        }
+    monkeypatch.setattr(rs, "_cierres", cierres)
+    monkeypatch.setattr(rs, "_splits_por_ticker", lambda *a: {})
+    posiciones = [{"ticker": "NVDA", "movimientos": [
+        {"tipo": "compra", "fecha": date(2026, 12, 10),
+         "acciones": Decimal("10"), "precio": Decimal("100"), "importe": None},
+        {"tipo": "compra", "fecha": date(2026, 12, 14),
+         "acciones": Decimal("10"), "precio": Decimal("110"), "importe": None},
+    ]}]
+    _dias, valores, _exc = rs._serie_cartera(
+        _Db(), date(2026, 12, 10), posiciones, date(2026, 12, 14))
+    # Dietz: el segundo tramo rinde (2420-1100-1100)/(1100+1100) = 10 %: 1,1*1,1-1 = 21 %.
+    assert valores[0] == Decimal("0")
+    assert abs(valores[1] - Decimal("10")) < Decimal("0.0001")
+    assert abs(valores[2] - Decimal("21")) < Decimal("0.0001")
+
+
+def test_f2_referencia_empieza_en_su_fecha_real(monkeypatch) -> None:  # noqa: ANN001
+    monkeypatch.setattr(rs, "rendimiento", types.SimpleNamespace(
+        datos_ficha=lambda db, eid: {"serie": [
+            {"dia": "2026-12-14", "estrategia": "10"},
+            {"dia": "2026-12-15", "estrategia": "21"}]}))
+    monkeypatch.setattr(rs, "_cierres", lambda *a: {
+        "SPY": [precios.Cierre(date(2026, 12, 10), 100),
+                precios.Cierre(date(2026, 12, 11), 100),
+                precios.Cierre(date(2026, 12, 14), 100),
+                precios.Cierre(date(2026, 12, 15), 100)]})
+    dias = [date(2026, 12, 10), date(2026, 12, 11), date(2026, 12, 14), date(2026, 12, 15)]
+    _s, e = rs._serie_referencia(_Db(), ESTRATEGIA, dias, date(2026, 12, 15))
+    assert e[0] is None and e[1] is None
+    assert e[2] == Decimal("0")
+    assert e[3] == Decimal("10.000000000000000000000000000")
+
+
+def test_f7_coincidencias_tres_listas(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    _cartera_propia(db, estrategia_id=ESTRATEGIA)
+    db.poner("from liga.compras where cartera_id", [
+        _mov_fila("m1", "NVDA", "compra", date(2026, 12, 10), "10", "100"),
+        _mov_fila("m2", "KO", "compra", date(2026, 12, 10), "10", "50"),
+    ])
+    db.poner("from liga.posiciones p", [
+        _fila(ticker="NVDA", peso=Decimal("60"), estrategia_nombre="Mi estrategia"),
+        _fila(ticker="MSFT", peso=Decimal("40"), estrategia_nombre="Mi estrategia")])
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, tickers: (
+        {"NVDA": {"precio": Decimal("200"), "hoy_pct": Decimal("1")},
+         "KO": {"precio": Decimal("100"), "hoy_pct": Decimal("0")},
+         "MSFT": {"precio": Decimal("300"), "hoy_pct": Decimal("2")}}, "11:30"))
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/coincidencias").json()
+    assert datos["estrategia_id"] == ESTRATEGIA
+    assert datos["estrategia_nombre"] == "Mi estrategia"
+    assert [f["ticker"] for f in datos["compartidas"]] == ["NVDA"]
+    assert datos["compartidas"][0]["peso_cartera"] == "66.6667"
+    assert datos["compartidas"][0]["peso_estrategia"] == "60.0000"
+    assert [f["ticker"] for f in datos["solo_tuya"]] == ["KO"]
+    assert [f["ticker"] for f in datos["solo_estrategia"]] == ["MSFT"]
+    assert datos["solo_estrategia"][0]["precio"] == "300"
+
+
+def _reglas_mov(db: _Db, movs: list) -> None:  # noqa: ANN001
+    _cartera_propia(db)
+    db.poner("select count(*) from liga.compras where cartera_id", len(movs))
+    db.poner("and ticker = :ticker", movs)
+    db.poner("where id = cast(:m as uuid)", movs)
+    db.poner("insert into liga.compras", _fila(id=COMPRA))
+    db.poner("update liga.compras set", [])
+    db.poner("delete from liga.compras", [_fila(id=COMPRA)])
+    _reglas_pendiente(db, movs)
+
+
+def test_f3_segunda_venta_el_mismo_dia_no_cabe(cliente) -> None:  # noqa: ANN001
+    c, db = cliente
+    dia = date(2026, 12, 10)
+    _reglas_mov(db, [
+        _mov_fila("m1", "NVDA", "compra", dia, "10", "100"),
+        _mov_fila("m2", "NVDA", "venta", dia, "6", "100"),
+    ])
+    respuesta = c.post(f"/liga/yo/seguimiento/carteras/{CARTERA}/movimientos", json={
+        "tipo": "venta", "ticker": "NVDA", "acciones": "5", "precio": "100",
+        "fecha": "2026-12-10"})
+    assert respuesta.status_code == 422
+    assert not any("insert into liga.compras" in s for s, _ in db.llamadas)
+
+
+def test_f3_venta_antes_de_la_compra_422(cliente) -> None:  # noqa: ANN001
+    c, db = cliente
+    _reglas_mov(db, [_mov_fila("m1", "NVDA", "compra", date(2026, 12, 10), "10", "100")])
+    respuesta = c.post(f"/liga/yo/seguimiento/carteras/{CARTERA}/movimientos", json={
+        "tipo": "venta", "ticker": "NVDA", "acciones": "5", "precio": "100",
+        "fecha": "2026-12-09"})
+    assert respuesta.status_code == 422
+
+
+def test_f3_editar_compra_no_deja_venta_huerfana(cliente) -> None:  # noqa: ANN001
+    c, db = cliente
+    _reglas_mov(db, [
+        _mov_fila(COMPRA, "NVDA", "compra", date(2026, 12, 10), "10", "100"),
+        _mov_fila("m2", "NVDA", "venta", date(2026, 12, 14), "8", "100"),
+    ])
+    respuesta = c.patch(f"/liga/yo/seguimiento/carteras/{CARTERA}/compras/{COMPRA}",
+                        json={"acciones": "5"})
+    assert respuesta.status_code == 422
+    assert not any(s.startswith("update liga.compras") for s, _ in db.llamadas)
+
+
+def test_f3_borrar_compra_no_deja_venta_huerfana(cliente) -> None:  # noqa: ANN001
+    c, db = cliente
+    _reglas_mov(db, [
+        _mov_fila(COMPRA, "NVDA", "compra", date(2026, 12, 10), "10", "100"),
+        _mov_fila("m2", "NVDA", "venta", date(2026, 12, 14), "8", "100"),
+    ])
+    respuesta = c.delete(f"/liga/yo/seguimiento/carteras/{CARTERA}/compras/{COMPRA}")
+    assert respuesta.status_code == 422
+    assert not any(s.startswith("delete from liga.compras") for s, _ in db.llamadas)
+
+
+def test_f3_patch_compras_sobre_dividendo_es_404(cliente) -> None:  # noqa: ANN001
+    c, db = cliente
+    _reglas_mov(db, [_mov_fila(COMPRA, "NVDA", "dividendo", date(2026, 12, 10),
+                               importe="5")])
+    respuesta = c.patch(f"/liga/yo/seguimiento/carteras/{CARTERA}/compras/{COMPRA}",
+                        json={"acciones": "5"})
+    assert respuesta.status_code == 404
+
+
+def test_f3_borrar_compras_sobre_venta_es_404(cliente) -> None:  # noqa: ANN001
+    c, db = cliente
+    _reglas_mov(db, [_mov_fila(COMPRA, "NVDA", "venta", date(2026, 12, 10), "5", "100")])
+    respuesta = c.delete(f"/liga/yo/seguimiento/carteras/{CARTERA}/compras/{COMPRA}")
+    assert respuesta.status_code == 404
+
+
+def test_f3_editar_venta_a_antes_de_la_compra_422(cliente) -> None:  # noqa: ANN001
+    c, db = cliente
+    _reglas_mov(db, [
+        _mov_fila("m1", "NVDA", "compra", date(2026, 12, 10), "10", "100"),
+        _mov_fila(COMPRA, "NVDA", "venta", date(2026, 12, 14), "8", "100"),
+    ])
+    respuesta = c.patch(f"/liga/yo/seguimiento/carteras/{CARTERA}/movimientos/{COMPRA}",
+                        json={"fecha": "2026-12-09"})
+    assert respuesta.status_code == 422
+
+
+def _huellas_simples(monkeypatch, mod) -> None:  # noqa: ANN001
+    monkeypatch.setattr(mod, "huella_movimiento",
+                        lambda tipo, t, a, p, f: f"{tipo}|{t}|{a}|{p}|{f}")
+    monkeypatch.setattr(mod, "huella_fila", lambda t, a, p, f: f"compra|{t}|{a}|{p}|{f}")
+
+
+def test_rev6_confirmar_no_inserta_venta_huerfana_tras_duplicada(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    mod = _importacion(monkeypatch)
+    _huellas_simples(monkeypatch, mod)
+    _cartera_propia(db)
+    db.poner("select p.hash_fila from liga.compras p",
+             [_fila(hash_fila="compra|NVDA|10|100|2026-12-10")])
+    db.poner("select count(*) from liga.compras where cartera_id", 0)
+    db.poner("insert into liga.compras", [])
+    _reglas_pendiente(db, [])
+    respuesta = c.post("/liga/yo/seguimiento/importar", json={
+        "nombre": "Ignorado", "cartera_id": CARTERA,
+        "filas": [
+            {"fila": 1, "ticker": "NVDA", "tipo": "compra", "acciones": "10",
+             "precio": "100", "fecha": "2026-12-10"},
+            {"fila": 2, "ticker": "NVDA", "tipo": "venta", "acciones": "10",
+             "precio": "100", "fecha": "2026-12-11"},
+        ]})
+    assert respuesta.status_code == 200
+    datos = respuesta.json()
+    assert datos["importadas"] == 0
+    motivos = {r["fila"]: r["motivo"] for r in datos["rechazadas"]}
+    assert motivos == {1: "duplicada", 2: "venta_supera"}
+
+
+def test_rev6_previa_con_cartera_acepta_venta_con_respaldo(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    _importacion(monkeypatch)
+    monkeypatch.setattr(rs, "_cargar_snapshot_importacion",
+                        lambda: ({"NVDA"}, {}))
+    _cartera_propia(db)
+    db.poner("select ticker, tipo, acciones, fecha from liga.compras", [
+        _fila(ticker="NVDA", tipo="compra", acciones=Decimal("10"),
+              fecha=date(2026, 12, 10))])
+    db.poner("select p.hash_fila from liga.compras p", [])
+    contenido = b"ticker,tipo,acciones,precio,fecha\nNVDA,Sell,8,100,2026-12-11\n"
+    respuesta = c.post("/liga/yo/seguimiento/importar/previsualizar",
+                       files={"fichero": ("v.csv", contenido, "text/csv")},
+                       data={"cartera_id": CARTERA})
+    assert respuesta.status_code == 200
+    datos = respuesta.json()
+    assert [f["tipo"] for f in datos["filas_ok"]] == ["venta"]
+    assert datos["filas_error"] == []
+
+
+def test_rev6_previa_con_cartera_aplica_splits(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    _importacion(monkeypatch)
+    monkeypatch.setattr(rs, "_cargar_snapshot_importacion",
+                        lambda: ({"NVDA"}, {}))
+    monkeypatch.setattr(rs, "_splits_por_ticker",
+                        lambda tickers, desde: {"NVDA": [(date(2026, 12, 11), Decimal(2))]})
+    _cartera_propia(db)
+    db.poner("select ticker, tipo, acciones, fecha from liga.compras", [
+        _fila(ticker="NVDA", tipo="compra", acciones=Decimal("10"),
+              fecha=date(2026, 12, 10))])
+    db.poner("select p.hash_fila from liga.compras p", [])
+    contenido = b"ticker,tipo,acciones,precio,fecha\nNVDA,Sell,15,60,2026-12-14\n"
+    respuesta = c.post("/liga/yo/seguimiento/importar/previsualizar",
+                       files={"fichero": ("v.csv", contenido, "text/csv")},
+                       data={"cartera_id": CARTERA})
+    assert respuesta.status_code == 200
+    assert len(respuesta.json()["filas_ok"]) == 1
+
+
+def test_rev_minor_pendiente_venta_post_split_fifo(cliente, monkeypatch) -> None:  # noqa: ANN001
+    _c, db = cliente
+    monkeypatch.setattr(rs, "_splits_por_ticker",
+                        lambda tickers, desde: {"NVDA": [(date(2026, 12, 11), Decimal(2))]})
+    _reglas_pendiente(db, [
+        _fila(ticker="NVDA", tipo="compra", acciones=Decimal("10"), fecha=date(2026, 12, 10)),
+        _fila(ticker="NVDA", tipo="venta", acciones=Decimal("15"), fecha=date(2026, 12, 15)),
+    ])
+    rs._actualizar_pendiente(db, CARTERA)
+    versiones = [p for s, p in db.llamadas if "insert into liga.carteras_versiones" in s]
+    assert len(versiones) == 1
+    # 10 pre-split son 20 tras el 2:1; vender 15 deja 5 posteriores = 2,5 crudas.
+    assert '"acciones":"2.5"' in versiones[0]["pos"]
+
+
+def test_rev3_importar_venta_que_deja_negativa_una_posterior(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    mod = _importacion(monkeypatch)
+    _huellas_simples(monkeypatch, mod)
+    _cartera_propia(db)
+    db.poner("select p.hash_fila from liga.compras p", [])
+    db.poner("select count(*) from liga.compras where cartera_id", 0)
+    db.poner("insert into liga.compras", [])
+    _reglas_pendiente(db, [])
+    db.poner("select ticker, tipo, acciones, fecha from liga.compras", [
+        _fila(ticker="NVDA", tipo="compra", acciones=Decimal("10"), fecha=date(2026, 12, 2)),
+        _fila(ticker="NVDA", tipo="venta", acciones=Decimal("10"), fecha=date(2026, 12, 10)),
+    ])
+    respuesta = c.post("/liga/yo/seguimiento/importar", json={
+        "cartera_id": CARTERA,
+        "filas": [{"fila": 1, "ticker": "NVDA", "tipo": "venta", "acciones": "10",
+                   "precio": "100", "fecha": "2026-12-04"}]})
+    assert respuesta.status_code == 200, respuesta.text
+    datos = respuesta.json()
+    assert datos["importadas"] == 0, datos
+    assert datos["rechazadas"][0]["motivo"] == "venta_supera", datos
+
+
+def test_rev5_hesion_ordena_compras_antes_que_ventas_el_mismo_dia(cliente) -> None:  # noqa: ANN001
+    _c, _db = cliente
+    dia = date(2026, 12, 10)
+    venta = _fila(id="v1", ticker="NVDA", tipo="venta", acciones=Decimal("8"),
+                  precio=Decimal("120"), fecha=dia, origen="manual", importe=None)
+    compra = _fila(id="c1", ticker="NVDA", tipo="compra", acciones=Decimal("10"),
+                   precio=Decimal("100"), fecha=dia, origen="manual", importe=None)
+    posiciones = rs._hesion_cartera(None, [venta, compra])
+    pos = posiciones[0]
+    # La compra se procesa primero aunque la venta se creo antes: quedan 2 a coste 100.
+    assert pos["acciones"] == Decimal("2")
+    assert pos["precio_medio"] == Decimal("100")
+    assert pos["movimientos"][1]["realizado"] == Decimal("160")
+
+
+def test_rev4_editar_precio_compra_con_venta_posterior_pasa(cliente) -> None:  # noqa: ANN001
+    c, db = cliente
+    _reglas_mov(db, [
+        _mov_fila(COMPRA, "NVDA", "compra", date(2026, 12, 10), "10", "100"),
+        _mov_fila("m2", "NVDA", "venta", date(2026, 12, 14), "8", "100"),
+    ])
+    db.poner("update liga.compras set", [_fila(id=COMPRA)])
+    respuesta = c.patch(f"/liga/yo/seguimiento/carteras/{CARTERA}/compras/{COMPRA}",
+                        json={"precio": "90"})
+    assert respuesta.status_code == 200, respuesta.text
+
+
+def test_rev_hesion_venta_lleva_cantidad_ajustada(cliente, monkeypatch) -> None:  # noqa: ANN001
+    _c, _db = cliente
+    monkeypatch.setattr(rs, "_splits_por_ticker",
+                        lambda tickers, desde: {"NVDA": [(date(2026, 12, 11), Decimal(2))]})
+    compra = _fila(id="c1", ticker="NVDA", tipo="compra", acciones=Decimal("10"),
+                   precio=Decimal("100"), fecha=date(2026, 12, 10), origen="manual", importe=None)
+    venta = _fila(id="v1", ticker="NVDA", tipo="venta", acciones=Decimal("5"),
+                  precio=Decimal("100"), fecha=date(2026, 12, 10), origen="manual", importe=None)
+    posiciones = rs._hesion_cartera(None, [compra, venta])
+    # La venta va antes del split del 11: sus 5 acciones ya ajustadas son 10.
+    assert posiciones[0]["ajustadas"]["v1"] == Decimal("10")
+
+
+def test_rev_previa_sin_cartera_aplica_splits(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    _importacion(monkeypatch)
+    monkeypatch.setattr(rs, "_cargar_snapshot_importacion",
+                        lambda: ({"NVDA"}, {}))
+    monkeypatch.setattr(rs, "_splits_por_ticker",
+                        lambda tickers, desde: {"NVDA": [(date(2026, 12, 11), Decimal(2))]})
+    db.poner("select p.hash_fila from liga.compras p", [])
+    contenido = (b"ticker,tipo,acciones,precio,fecha\n"
+                 b"NVDA,Buy,10,100,2026-12-10\nNVDA,Sell,15,60,2026-12-14\n")
+    respuesta = c.post("/liga/yo/seguimiento/importar/previsualizar",
+                       files={"fichero": ("v.csv", contenido, "text/csv")})
+    assert respuesta.status_code == 200, respuesta.text
+    datos = respuesta.json()
+    assert [f["tipo"] for f in datos["filas_ok"]] == ["compra", "venta"], datos
+    assert datos["filas_error"] == [], datos
+
+
+def test_rev_previa_cartera_id_invalido_es_422(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, _db = cliente
+    _importacion(monkeypatch)
+    monkeypatch.setattr(rs, "_cargar_snapshot_importacion",
+                        lambda: ({"NVDA"}, {}))
+    contenido = b"ticker,tipo,acciones,precio,fecha\nNVDA,Buy,10,100,2026-12-10\n"
+    respuesta = c.post("/liga/yo/seguimiento/importar/previsualizar",
+                       files={"fichero": ("v.csv", contenido, "text/csv")},
+                       data={"cartera_id": "basura"})
+    assert respuesta.status_code == 422, respuesta.text
+
+
+def test_rev_minor_dividendo_rechazado_muestra_importe(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    mod = _importacion(monkeypatch)
+    _huellas_simples(monkeypatch, mod)
+    db.poner("select p.hash_fila from liga.compras p",
+             [_fila(hash_fila="dividendo|NVDA||7.50|2026-12-10")])
+    db.poner("select count(*) from liga.carteras_propias", 0)
+    db.poner("insert into liga.carteras_propias", _fila(id=CARTERA))
+    db.poner("insert into liga.compras", [])
+    _reglas_pendiente(db, [])
+    respuesta = c.post("/liga/yo/seguimiento/importar", json={
+        "nombre": "Nueva",
+        "filas": [{"fila": 1, "ticker": "NVDA", "tipo": "dividendo",
+                   "importe": "7.50", "fecha": "2026-12-10"}]})
+    assert respuesta.status_code == 200
+    rechazada = respuesta.json()["rechazadas"][0]
+    assert rechazada["motivo"] == "duplicada"
+    assert "7.50" in rechazada["contenido"]
+
+
+def test_fin1_cascada_no_la_tapa_una_negativa_de_otro_ticker(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    mod = _importacion(monkeypatch)
+    _huellas_simples(monkeypatch, mod)
+    # Los splits solo llegan si se piden para el NVDA ya existente, no solo lo importado.
+    monkeypatch.setattr(rs, "_splits_por_ticker",
+                        lambda tickers, desde: {"NVDA": [(date(2024, 6, 10), Decimal("10"))]}
+                        if "NVDA" in tickers else {})
+    _cartera_propia(db)
+    db.poner("select p.hash_fila from liga.compras p", [])
+    db.poner("select count(*) from liga.compras where cartera_id", 0)
+    db.poner("insert into liga.compras", [])
+    _reglas_pendiente(db, [])
+    existentes = [
+        _fila(ticker="AAPL", tipo="compra", acciones=Decimal("10"), fecha=date(2024, 1, 2)),
+        _fila(ticker="AAPL", tipo="venta", acciones=Decimal("10"), fecha=date(2024, 1, 10)),
+        _fila(ticker="NVDA", tipo="compra", acciones=Decimal("1"), fecha=date(2024, 6, 3)),
+        _fila(ticker="NVDA", tipo="venta", acciones=Decimal("10"), fecha=date(2024, 6, 14)),
+    ]
+    db.poner("select ticker, tipo, acciones, fecha from liga.compras", existentes)
+    respuesta = c.post("/liga/yo/seguimiento/importar", json={
+        "cartera_id": CARTERA,
+        "filas": [{"fila": 1, "ticker": "AAPL", "tipo": "venta", "acciones": "5",
+                   "precio": "100", "fecha": "2024-01-05"}]})
+    assert respuesta.status_code == 200, respuesta.text
+    datos = respuesta.json()
+    assert datos["importadas"] == 0, datos
+    assert datos["rechazadas"][0]["motivo"] == "venta_supera", datos
+    previos = [{"ticker": e.ticker, "tipo": e.tipo, "fecha": e.fecha,
+                "acciones": e.acciones} for e in existentes]
+    assert not rs._hay_negativos(previos, {"NVDA": [(date(2024, 6, 10), Decimal("10"))]})
+
+
+def test_fin1_filtrar_negativas_independientes_por_ticker() -> None:
+    existentes = [
+        {"ticker": "AAPL", "tipo": "compra", "acciones": Decimal("10"), "fecha": date(2024, 1, 2)},
+        {"ticker": "AAPL", "tipo": "venta", "acciones": Decimal("10"), "fecha": date(2024, 1, 10)},
+        {"ticker": "NVDA", "tipo": "compra", "acciones": Decimal("1"), "fecha": date(2024, 6, 3)},
+        {"ticker": "NVDA", "tipo": "venta", "acciones": Decimal("10"), "fecha": date(2024, 6, 14)},
+    ]
+    propuestas = [{"fila": 7, "ticker": "AAPL", "tipo": "venta",
+                   "acciones": Decimal("5"), "fecha": date(2024, 1, 5)}]
+    # Sin splits de NVDA su venta ya nace negativa y no debe tapar la cascada de AAPL.
+    assert rs._filtrar_ventas_invalidas(existentes, propuestas, {}) == {7}
+
+
+def test_fin2_fila_repetida_no_tumba_la_compra(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    mod = _importacion(monkeypatch)
+    _huellas_simples(monkeypatch, mod)
+    _cartera_propia(db)
+    db.poner("select p.hash_fila from liga.compras p", [])
+    db.poner("select count(*) from liga.compras where cartera_id", 0)
+    db.poner("insert into liga.compras", [])
+    _reglas_pendiente(db, [])
+    db.poner("select ticker, tipo, acciones, fecha from liga.compras", [])
+    respuesta = c.post("/liga/yo/seguimiento/importar", json={
+        "cartera_id": CARTERA,
+        "filas": [
+            {"fila": 1, "ticker": "AAPL", "tipo": "compra", "acciones": "10",
+             "precio": "100", "fecha": "2025-01-02"},
+            {"fila": 1, "ticker": "AAPL", "tipo": "venta", "acciones": "20",
+             "precio": "100", "fecha": "2025-01-03"},
+            {"fila": 2, "ticker": "AAPL", "tipo": "venta", "acciones": "5",
+             "precio": "100", "fecha": "2025-01-06"},
+        ]})
+    assert respuesta.status_code == 200, respuesta.text
+    datos = respuesta.json()
+    assert datos["importadas"] == 2, datos
+    assert [r["motivo"] for r in datos["rechazadas"]] == ["venta_supera"], datos
+    insertadas = [p for s, p in db.llamadas if "insert into liga.compras" in s]
+    params = insertadas[0] if insertadas else []
+    movs = [{"ticker": p["ticker"], "tipo": p["tipo"], "fecha": p["fecha"],
+             "acciones": p["acciones"]} for p in params]
+    assert not rs._hay_negativos(movs, {})

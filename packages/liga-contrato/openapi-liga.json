@@ -820,6 +820,17 @@
       },
       "Body_previsualizar_importacion_liga_yo_seguimiento_importar_previsualizar_post": {
         "properties": {
+          "cartera_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cartera Id"
+          },
           "fichero": {
             "contentMediaType": "application/octet-stream",
             "title": "Fichero",
@@ -1763,6 +1774,145 @@
         "title": "CohorteOut",
         "type": "object"
       },
+      "CoincidenciaFilaOut": {
+        "properties": {
+          "acciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acciones"
+          },
+          "hoy_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoy Pct"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "peso_cartera": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peso Cartera"
+          },
+          "peso_estrategia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peso Estrategia"
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker"
+        ],
+        "title": "CoincidenciaFilaOut",
+        "type": "object"
+      },
+      "CoincidenciasOut": {
+        "properties": {
+          "cartera_id": {
+            "title": "Cartera Id",
+            "type": "string"
+          },
+          "compartidas": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CoincidenciaFilaOut"
+            },
+            "title": "Compartidas",
+            "type": "array"
+          },
+          "estrategia_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estrategia Id"
+          },
+          "estrategia_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estrategia Nombre"
+          },
+          "solo_estrategia": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CoincidenciaFilaOut"
+            },
+            "title": "Solo Estrategia",
+            "type": "array"
+          },
+          "solo_tuya": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CoincidenciaFilaOut"
+            },
+            "title": "Solo Tuya",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cartera_id",
+          "estrategia_id"
+        ],
+        "title": "CoincidenciasOut",
+        "type": "object"
+      },
       "ComentarioIn": {
         "additionalProperties": false,
         "properties": {
@@ -1847,8 +1997,15 @@
       "CompraOut": {
         "properties": {
           "acciones": {
-            "title": "Acciones",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acciones"
           },
           "acciones_ajustadas": {
             "anyOf": [
@@ -1870,12 +2027,46 @@
             "title": "Id",
             "type": "string"
           },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
           "origen": {
             "title": "Origen",
             "type": "string"
           },
           "precio": {
-            "title": "Precio",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio"
+          },
+          "realizado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Realizado"
+          },
+          "tipo": {
+            "default": "compra",
+            "title": "Tipo",
             "type": "string"
           }
         },
@@ -4203,6 +4394,9 @@
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Acciones"
@@ -4230,6 +4424,27 @@
             ],
             "title": "Fila"
           },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
           "precio": {
             "anyOf": [
               {
@@ -4244,6 +4459,9 @@
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Precio"
@@ -4266,8 +4484,6 @@
         },
         "required": [
           "ticker",
-          "acciones",
-          "precio",
           "fecha"
         ],
         "title": "FilaImportIn",
@@ -4768,6 +4984,14 @@
           "importadas": {
             "title": "Importadas",
             "type": "integer"
+          },
+          "omitidas": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RechazoOut"
+            },
+            "title": "Omitidas",
+            "type": "array"
           },
           "rechazadas": {
             "items": {
@@ -6160,6 +6384,193 @@
         "title": "MovidaOut",
         "type": "object"
       },
+      "MovimientoIn": {
+        "additionalProperties": false,
+        "properties": {
+          "acciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acciones"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "tipo": {
+            "enum": [
+              "compra",
+              "venta",
+              "dividendo"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo",
+          "ticker"
+        ],
+        "title": "MovimientoIn",
+        "type": "object"
+      },
+      "MovimientoPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "acciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acciones"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio"
+          }
+        },
+        "title": "MovimientoPatch",
+        "type": "object"
+      },
       "NotasEmpresaOut": {
         "description": "Las 4 notas de una empresa sobre 100 (como la nota final y Crear),\ncon su jornada y el día de la foto.",
         "properties": {
@@ -7186,12 +7597,39 @@
             "title": "Acciones",
             "type": "string"
           },
+          "cerrada": {
+            "default": false,
+            "title": "Cerrada",
+            "type": "boolean"
+          },
           "compras": {
             "items": {
               "$ref": "#/components/schemas/CompraOut"
             },
             "title": "Compras",
             "type": "array"
+          },
+          "coste_restante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coste Restante"
+          },
+          "dividendos": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dividendos"
           },
           "hoy_pct": {
             "anyOf": [
@@ -7203,6 +7641,14 @@
               }
             ],
             "title": "Hoy Pct"
+          },
+          "movimientos": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CompraOut"
+            },
+            "title": "Movimientos",
+            "type": "array"
           },
           "nombre": {
             "anyOf": [
@@ -7240,6 +7686,17 @@
           "precio_medio": {
             "title": "Precio Medio",
             "type": "string"
+          },
+          "realizado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Realizado"
           },
           "ticker": {
             "title": "Ticker",
@@ -20395,6 +20852,60 @@
         ]
       }
     },
+    "/liga/yo/seguimiento/carteras/{id}/coincidencias": {
+      "get": {
+        "operationId": "coincidencias_cartera_liga_yo_seguimiento_carteras__id__coincidencias_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoincidenciasOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coincidencias Cartera",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
     "/liga/yo/seguimiento/carteras/{id}/compras": {
       "post": {
         "operationId": "crear_compra_liga_yo_seguimiento_carteras__id__compras_post",
@@ -20595,6 +21106,206 @@
         ]
       }
     },
+    "/liga/yo/seguimiento/carteras/{id}/movimientos": {
+      "post": {
+        "operationId": "crear_movimiento_liga_yo_seguimiento_carteras__id__movimientos_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovimientoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__liga__rutas_seguimiento__IdOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crear Movimiento",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/carteras/{id}/movimientos/{mov_id}": {
+      "delete": {
+        "operationId": "borrar_movimiento_liga_yo_seguimiento_carteras__id__movimientos__mov_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mov_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mov Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Borrar Movimiento",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      },
+      "patch": {
+        "operationId": "editar_movimiento_liga_yo_seguimiento_carteras__id__movimientos__mov_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mov_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mov Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovimientoPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Editar Movimiento",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
     "/liga/yo/seguimiento/carteras/{id}/serie": {
       "get": {
         "operationId": "serie_cartera_liga_yo_seguimiento_carteras__id__serie_get",
@@ -20617,7 +21328,8 @@
               "default": "total",
               "enum": [
                 "total",
-                "semana"
+                "semana",
+                "mes"
               ],
               "title": "Per",
               "type": "string"

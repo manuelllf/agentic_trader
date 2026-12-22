@@ -590,6 +590,8 @@
   "api_error_seg_duplicada": "Esa empresa ya está en la lista.",
   "api_error_seg_estrategia": "Elige una estrategia tuya.",
   "api_error_seg_fichero_grande": "El fichero supera el máximo de 2 MB.",
+  "api_error_seg_venta_supera": "Esa venta supera las acciones disponibles en esa fecha.",
+  "api_error_seg_cartera_invalida": "Esa cartera no existe.",
   "api_error_seg_demasiadas_filas": "El fichero tiene más de 1000 filas.",
   "api_error_seg_formato": "No hemos podido leer el fichero. Revisa el formato.",
   "api_error_seg_cabecera": "La primera fila tiene que ser una cabecera con empresa, acciones y precio.",

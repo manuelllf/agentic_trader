@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { cierreMercadoNY } from "./modelo";
 import {
+  costePosicion,
   fechaNoFutura,
   numeroCabeEnCompra,
   parsearDecimal,
   posicionSinCompras,
+  posicionSinMovimientos,
   ultimoDiaLaborableNY,
 } from "./seguimientoModelo";
 import type { Posicion } from "./seguimientoApi";
@@ -68,9 +70,11 @@ describe("seguimientoModelo (auditoría)", () => {
       valor: "2700",
       hoy_pct: "1",
       total_pct: "35",
+      cerrada: false,
+      movimientos: [],
       compras: [
-        { id: "co1", acciones: "10", precio: "150", fecha: "2026-11-12", origen: "manual" },
-        { id: "co2", acciones: "5", precio: "100", fecha: "2026-11-13", origen: "manual" },
+        { id: "co1", tipo: "compra", acciones: "10", precio: "150", fecha: "2026-11-12", origen: "manual" },
+        { id: "co2", tipo: "compra", acciones: "5", precio: "100", fecha: "2026-11-13", origen: "manual" },
       ],
     };
     const sin = posicionSinCompras(pos, new Set(["co1"]));
@@ -88,9 +92,11 @@ describe("seguimientoModelo (auditoría)", () => {
       valor: "19800",
       hoy_pct: "1",
       total_pct: "35",
+      cerrada: false,
+      movimientos: [],
       compras: [
-        { id: "pre", acciones: "10", acciones_ajustadas: "100", precio: "480", fecha: "2024-01-02", origen: "manual" },
-        { id: "post", acciones: "10", acciones_ajustadas: "10", precio: "180", fecha: "2026-12-01", origen: "manual" },
+        { id: "pre", tipo: "compra", acciones: "10", acciones_ajustadas: "100", precio: "480", fecha: "2024-01-02", origen: "manual" },
+        { id: "post", tipo: "compra", acciones: "10", acciones_ajustadas: "10", precio: "180", fecha: "2026-12-01", origen: "manual" },
       ],
     };
     const sinPre = posicionSinCompras(pos, new Set(["pre"]));
@@ -103,6 +109,33 @@ describe("seguimientoModelo (auditoría)", () => {
     expect(sinPost.precio_medio).toBe("48");
   });
 
+  it("la vista previa de una venta usa el factor de su lote, no uno global", () => {
+    const pos: Posicion = {
+      ticker: "NVDA",
+      nombre: null,
+      acciones: "21",
+      precio_medio: "50",
+      valor: "1260",
+      hoy_pct: "1",
+      total_pct: "20",
+      cerrada: false,
+      compras: [],
+      movimientos: [
+        { id: "pre", tipo: "compra", acciones: "10", acciones_ajustadas: "20", precio: "100", fecha: "2026-12-10", origen: "manual" },
+        { id: "post", tipo: "compra", acciones: "10", acciones_ajustadas: "10", precio: "50", fecha: "2026-12-11", origen: "manual" },
+        { id: "v1", tipo: "venta", acciones: "9", precio: "60", fecha: "2026-12-14", origen: "manual" },
+      ],
+    };
+    const sin = posicionSinMovimientos(pos, new Set());
+    // La venta va en unidades posteriores al split: son 9 de las 30; medio 50.
+    expect(sin.acciones).toBe("21");
+    expect(sin.realizado).toBe("90");
+    expect(sin.coste_restante).toBe("1050");
+    const sinVenta = posicionSinMovimientos(pos, new Set(["v1"]));
+    expect(sinVenta.acciones).toBe("30");
+    expect(sinVenta.realizado).toBe("0");
+  });
+
   it("la vista previa al deshacer no conserva el peso anterior", () => {
     const pos: Posicion = {
       ticker: "NVDA",
@@ -113,9 +146,11 @@ describe("seguimientoModelo (auditoría)", () => {
       hoy_pct: "1",
       total_pct: "35",
       peso: "48.6486",
+      cerrada: false,
+      movimientos: [],
       compras: [
-        { id: "co1", acciones: "10", precio: "150", fecha: "2026-11-12", origen: "manual" },
-        { id: "co2", acciones: "5", precio: "100", fecha: "2026-11-13", origen: "manual" },
+        { id: "co1", tipo: "compra", acciones: "10", precio: "150", fecha: "2026-11-12", origen: "manual" },
+        { id: "co2", tipo: "compra", acciones: "5", precio: "100", fecha: "2026-11-13", origen: "manual" },
       ],
     };
     const sin = posicionSinCompras(pos, new Set(["co1"]));
@@ -128,6 +163,42 @@ describe("seguimientoModelo (auditoría)", () => {
     const ano = new Date().getFullYear();
     expect(fechaLarga(`${ano}-12-28`, "es")).not.toContain(String(ano));
     expect(fechaLarga(`${ano - 1}-12-28`, "es")).toContain(String(ano - 1));
+  });
+
+  it("w4 el coste usa el coste_restante del servidor y el nulo no vale cero", () => {
+    const base: Posicion = {
+      ticker: "NVDA", nombre: null, acciones: "6", precio_medio: "100",
+      valor: "900", hoy_pct: "1", total_pct: "50", cerrada: false,
+      compras: [
+        { id: "c1", tipo: "compra", acciones: "4", precio: "100", fecha: "2026-12-10", origen: "manual" },
+        { id: "c2", tipo: "compra", acciones: "6", precio: "100", fecha: "2026-12-11", origen: "manual" },
+      ],
+      movimientos: [],
+    };
+    expect(costePosicion({ ...base, coste_restante: "300" })).toBe(300);
+    expect(costePosicion({ ...base, coste_restante: null })).toBe(1000);
+  });
+
+  it("la vista previa de una venta usa sus acciones ajustadas si vienen", () => {
+    const pos: Posicion = {
+      ticker: "NVDA",
+      nombre: null,
+      acciones: "1",
+      precio_medio: "50",
+      valor: "60",
+      hoy_pct: "1",
+      total_pct: "20",
+      cerrada: false,
+      compras: [],
+      movimientos: [
+        { id: "post", tipo: "compra", acciones: "10", acciones_ajustadas: "10", precio: "50", fecha: "2026-12-11", origen: "manual" },
+        { id: "v1", tipo: "venta", acciones: "9", acciones_ajustadas: "18", precio: "60", fecha: "2026-12-10", origen: "manual" },
+      ],
+    };
+    const sin = posicionSinMovimientos(pos, new Set());
+    // Con la ajustada de la venta (18) se vende todo lo abierto: 10 x (30 - 50) = -200.
+    expect(sin.acciones).toBe("0");
+    expect(sin.realizado).toBe("-200");
   });
 
   it("el peso se pinta sin signo: ni + ni menos", async () => {

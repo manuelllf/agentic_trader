@@ -13,6 +13,7 @@ const estado = vi.hoisted(() => ({
   resumen: null as unknown,
   detalle: null as unknown,
   serieSemana: null as unknown,
+  coincidencias: null as unknown,
 }));
 
 function traducir(catalogo: Record<string, string>, clave: string, valores?: Record<string, string | number>) {
@@ -98,6 +99,7 @@ vi.mock("@/lib/liga/api", () => ({
 }));
 
 import { VistaSeguimiento, type VistaSeguimientoProps } from "./Seguimiento";
+import { HojaMovimiento } from "./HojasSeguimiento";
 import Mias from "./page";
 
 const ESTRATEGIA: Estrategia = {
@@ -161,13 +163,13 @@ const DETALLE: CarteraDetalle = {
   posiciones: [
     {
       ticker: "NVDA", nombre: "Nvidia", acciones: "10", precio_medio: "150", precio: "180", valor: "1800",
-      hoy_pct: "1.8", total_pct: "20", peso: "48.6486",
-      compras: [{ id: "co1", acciones: "10", precio: "150", fecha: "2026-11-12", origen: "manual" }],
+      hoy_pct: "1.8", total_pct: "20", peso: "48.6486", cerrada: false, movimientos: [],
+      compras: [{ id: "co1", tipo: "compra", acciones: "10", precio: "150", fecha: "2026-11-12", origen: "manual" }],
     },
     {
       ticker: "MSFT", nombre: null, acciones: "5", precio_medio: "400", precio: "380", valor: "1900",
-      hoy_pct: "-0.4", total_pct: "-5", peso: "51.3514",
-      compras: [{ id: "co2", acciones: "5", precio: "400", fecha: "2026-11-12", origen: "manual" }],
+      hoy_pct: "-0.4", total_pct: "-5", peso: "51.3514", cerrada: false, movimientos: [],
+      compras: [{ id: "co2", tipo: "compra", acciones: "5", precio: "400", fecha: "2026-11-12", origen: "manual" }],
     },
   ],
   serie: SERIE_TOTAL,
@@ -233,6 +235,16 @@ beforeEach(() => {
     if (ruta === "/liga/yo/seguimiento/carteras/c1/compras/co1" && (metodo === "PATCH" || metodo === "DELETE")) {
       return Promise.resolve({ ok: true });
     }
+    if (ruta.includes("/coincidencias")) {
+      return Promise.resolve(estado.coincidencias ?? {
+        cartera_id: "c1",
+        estrategia_id: "e1",
+        estrategia_nombre: "Calidad",
+        compartidas: [{ ticker: "NVDA", nombre: "Nvidia", acciones: "10", peso_cartera: "48.6", peso_estrategia: "50", precio: "180", hoy_pct: "1.8" }],
+        solo_tuya: [{ ticker: "MSFT", nombre: "Microsoft", acciones: "5", peso_cartera: "51.4", peso_estrategia: null, precio: "380", hoy_pct: "-0.4" }],
+        solo_estrategia: [{ ticker: "AAPL", nombre: "Apple", acciones: null, peso_cartera: null, peso_estrategia: "25", precio: "200", hoy_pct: "0.5" }],
+      });
+    }
     if (ruta === "/liga/seguimiento") return Promise.resolve([]);
     if (ruta.startsWith("/liga/yo/seguimiento/empresas/buscar")) {
       return estado.buscar(decodeURIComponent(ruta.split("q=")[1] ?? ""));
@@ -246,6 +258,7 @@ afterEach(() => {
   caja.remove();
   limpiarPrivado();
   invalidar("borrador:nueva", "catalogo-ampliado", "portada", "ventana");
+  vi.unstubAllGlobals();
 });
 
 describe("Mías con Seguimiento", () => {
@@ -286,12 +299,13 @@ describe("VistaSeguimiento", () => {
     expect(botonModo("Acumulado").getAttribute("aria-pressed")).toBe("false");
     expect(pagina().querySelector(".sg-emp-cab span:last-child")?.textContent).toBe("Hoy");
     const pildoras = () => [...pagina().querySelectorAll(".fi-lista-plana .lv-pildora")];
+    // Las abiertas van por valor, mayor primero: MSFT (1900) antes que NVDA (1800).
     expect(pildoras().map((p) => p.textContent)).toEqual([
-      expect.stringContaining("+1,8"),
       expect.stringContaining("0,4"),
+      expect.stringContaining("+1,8"),
     ]);
-    expect(pildoras()[0]!.classList.contains("bien")).toBe(true);
-    expect(pildoras()[1]!.classList.contains("mal")).toBe(true);
+    expect(pildoras()[0]!.classList.contains("mal")).toBe(true);
+    expect(pildoras()[1]!.classList.contains("bien")).toBe(true);
 
     act(() => botonModo("Acumulado").click());
     await flush();
@@ -299,8 +313,8 @@ describe("VistaSeguimiento", () => {
     expect(botonModo("Acumulado").getAttribute("aria-pressed")).toBe("true");
     expect(pagina().querySelector(".sg-emp-cab span:last-child")?.textContent).toBe("Resultado");
     expect(pildoras().map((p) => p.textContent)).toEqual([
-      expect.stringContaining("+20,0"),
       expect.stringContaining("5,0"),
+      expect.stringContaining("+20,0"),
     ]);
   });
 
@@ -311,10 +325,14 @@ describe("VistaSeguimiento", () => {
       .map(([ruta]) => String(ruta)).filter((r) => r.includes("/serie"));
     expect(rutasSerie()).toEqual([]);
     const pagina = caja.querySelector(".sg-pag")!;
-    const botonesPeriodo = [...pagina.querySelectorAll(".sg-periodo button")];
-    expect(botonesPeriodo.map((b) => b.textContent?.trim())).toEqual(["Total", "Semana"]);
-    expect(botonesPeriodo[0]!.getAttribute("aria-pressed")).toBe("true");
-    act(() => (botonesPeriodo[1] as HTMLButtonElement).click());
+    const botonPeriodo = pagina.querySelector(".sg-periodo-btn") as HTMLButtonElement;
+    expect(botonPeriodo.textContent?.trim()).toBe("Inicio");
+    act(() => botonPeriodo.click());
+    await esperar();
+    const opcionSemana = [...document.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("Última semana")) as HTMLButtonElement;
+    expect(opcionSemana).toBeTruthy();
+    act(() => opcionSemana.click());
     await esperar();
     expect(rutasSerie()).toEqual([
       expect.stringContaining("/carteras/c1/serie?per=semana"),
@@ -326,10 +344,11 @@ describe("VistaSeguimiento", () => {
     await esperar();
     const filas = [...caja.querySelectorAll(".fi-lista-plana .fi-emp-fila")]
       .map((f) => f.textContent?.replace(/\u00A0/g, " ") ?? "");
-    expect(filas[0]).toContain("48,6 % de la cartera");
-    expect(filas[1]).toContain("51,4 % de la cartera");
-    expect(filas[0]).not.toContain("+48");
-    expect(filas[1]).not.toContain("+51");
+    // Por valor: MSFT (1900) va antes que NVDA (1800).
+    expect(filas[0]).toContain("51,4 % de la cartera");
+    expect(filas[1]).toContain("48,6 % de la cartera");
+    expect(filas[0]).not.toContain("+51");
+    expect(filas[1]).not.toContain("+48");
   });
 
   it("pasar de lista a cartera invalida el detalle cacheado de esa cartera", async () => {
@@ -493,7 +512,7 @@ describe("VistaSeguimiento", () => {
     });
     await esperar();
     const patch = estado.llamar.mock.calls.find(([ruta, opciones]) =>
-      ruta === "/liga/yo/seguimiento/carteras/c1/compras/co1"
+      ruta === "/liga/yo/seguimiento/carteras/c1/movimientos/co1"
       && (opciones as RequestInit | undefined)?.method === "PATCH");
     expect(patch).toBeTruthy();
     expect(JSON.parse((patch![1] as RequestInit).body as string)).toMatchObject({ precio: "160" });
@@ -549,8 +568,8 @@ describe("VistaSeguimiento", () => {
     };
     montarVista({ escritorio: true });
     await esperar();
-    expect(caja.textContent).toContain("Añade tu primera posición");
-    expect(caja.querySelector(".mi-boton-pri")?.textContent).toContain("Añadir posición");
+    expect(caja.textContent).toContain("Añade tu primera operación");
+    expect(caja.querySelector(".mi-boton-pri")?.textContent).toContain("Registrar operación");
   });
 
   it("B3 estrategia sin serie: la cifra nombra al S&P 500 y avisa", async () => {
@@ -711,9 +730,9 @@ describe("VistaSeguimiento", () => {
     const dialogo = [...document.querySelectorAll("dialog.hoja-liga")]
       .find((d) => d.hasAttribute("open")) as HTMLDialogElement;
     const botonEliminar = [...dialogo.querySelectorAll("button")]
-      .find((b) => b.textContent?.includes("Eliminar compra")) as HTMLButtonElement;
+      .find((b) => b.textContent?.includes("Eliminar movimiento")) as HTMLButtonElement;
     const borradosCompra = () => estado.llamar.mock.calls.filter(([ruta, opciones]) =>
-      String(ruta).includes("/compras/co1") && (opciones as RequestInit | undefined)?.method === "DELETE");
+      String(ruta).includes("/movimientos/co1") && (opciones as RequestInit | undefined)?.method === "DELETE");
     vi.useFakeTimers();
     try {
       act(() => botonEliminar.click());
@@ -735,7 +754,7 @@ describe("VistaSeguimiento", () => {
       const dialogo2 = [...document.querySelectorAll("dialog.hoja-liga")]
         .find((d) => d.hasAttribute("open")) as HTMLDialogElement;
       const botonEliminar2 = [...dialogo2.querySelectorAll("button")]
-        .find((b) => b.textContent?.includes("Eliminar compra")) as HTMLButtonElement;
+        .find((b) => b.textContent?.includes("Eliminar movimiento")) as HTMLButtonElement;
       act(() => botonEliminar2.click());
       await microtareas();
       await avanzar(5200);
@@ -873,14 +892,173 @@ describe("VistaSeguimiento", () => {
   it("al cambiar a semana pide la serie semanal", async () => {
     montarVista();
     await esperar();
-    const botones = [...caja.querySelectorAll(".sg-periodo button")] as HTMLButtonElement[];
-    expect(botones.map((b) => b.textContent?.trim())).toEqual(["Total", "Semana"]);
-    act(() => botones[1]!.click());
+    const botonPeriodo = caja.querySelector(".sg-periodo-btn") as HTMLButtonElement;
+    expect(botonPeriodo.textContent?.trim()).toBe("Inicio");
+    act(() => botonPeriodo.click());
+    await esperar();
+    const opcionSemana = [...document.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("Última semana")) as HTMLButtonElement;
+    expect(opcionSemana).toBeTruthy();
+    act(() => opcionSemana.click());
     await esperar();
     expect(estado.llamar.mock.calls.some(([ruta]) =>
       String(ruta).includes("/carteras/c1/serie?per=semana"))).toBe(true);
-    const activos = [...caja.querySelectorAll(".sg-periodo button")]
-      .find((b) => b.getAttribute("aria-pressed") === "true");
-    expect(activos?.textContent?.trim()).toBe("Semana");
+    const botonTras = caja.querySelector(".sg-periodo-btn") as HTMLButtonElement;
+    expect(botonTras.textContent?.trim()).toBe("Semana");
+  });
+
+  it("w2 el subtítulo Inicio usa la primera compra aunque se vea el mes", async () => {
+    const impl = estado.llamar.getMockImplementation();
+    estado.llamar.mockImplementation(async (ruta: unknown, init?: unknown) =>
+      String(ruta).includes("per=mes")
+        ? { ...SERIE_SEMANA, c: ["0", "1.1"], s: ["0", "0.3"], e: ["0", "0.6"],
+            d: ["2026-12-16", "2026-12-17"], inicio: "2026-12-16" }
+        : impl?.(ruta, init));
+    montarVista();
+    await esperar();
+    const botonPeriodo = caja.querySelector(".sg-periodo-btn") as HTMLButtonElement;
+    act(() => botonPeriodo.click());
+    await esperar();
+    const opcionMes = [...document.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("Último mes")) as HTMLButtonElement;
+    expect(opcionMes).toBeTruthy();
+    act(() => opcionMes.click());
+    await esperar();
+    const botonTras = caja.querySelector(".sg-periodo-btn") as HTMLButtonElement;
+    act(() => botonTras.click());
+    await esperar();
+    const dialogo = [...document.querySelectorAll("dialog.hoja-liga")]
+      .filter((d) => d.hasAttribute("open")).at(-1) as HTMLDialogElement;
+    expect(dialogo.textContent).toContain("Desde el");
+    expect(dialogo.textContent).toContain("15 de diciembre");
+    expect(dialogo.textContent).not.toContain("16 de diciembre");
+  });
+
+  it("F7 la fila de coincidencias abre las tres listas frente a la estrategia", async () => {
+    montarVista();
+    await esperar();
+    const filaCoin = [...caja.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("Coincidencias")) as HTMLButtonElement;
+    expect(filaCoin).toBeTruthy();
+    expect(filaCoin.textContent).toContain("1 compartida");
+    act(() => filaCoin.click());
+    await esperar();
+    expect(caja.textContent).toContain("En las dos");
+    expect(caja.textContent).toContain("Nvidia");
+    expect(caja.textContent).toContain("Solo en tu cartera");
+    expect(caja.textContent).toContain("Solo en Calidad");
+    expect(caja.textContent).toContain("no es una recomendación");
+  });
+
+  it("F3 registrar una venta envía el movimiento con tipo venta", async () => {
+    montarVista();
+    await esperar();
+    const filaPosicion = [...caja.querySelectorAll("button.fi-emp-fila")]
+      .find((b) => b.textContent?.includes("Nvidia")) as HTMLButtonElement;
+    act(() => filaPosicion.click());
+    await esperar();
+    const botonRegistrar = [...caja.querySelectorAll("button")]
+      .find((b) => b.textContent?.trim() === "Registrar operación") as HTMLButtonElement;
+    expect(botonRegistrar).toBeTruthy();
+    act(() => botonRegistrar.click());
+    await esperar();
+    const dialogo = [...document.querySelectorAll("dialog.hoja-liga")]
+      .find((d) => d.hasAttribute("open")) as HTMLDialogElement;
+    expect(dialogo).toBeTruthy();
+    const botonVenta = [...dialogo.querySelectorAll("button")]
+      .find((b) => b.textContent?.trim() === "Venta") as HTMLButtonElement;
+    expect(botonVenta).toBeTruthy();
+    act(() => botonVenta.click());
+    await flush();
+    const campos = dialogo.querySelectorAll("input");
+    act(() => fijarValor(campos[0] as HTMLInputElement, "4"));
+    act(() => fijarValor(campos[1] as HTMLInputElement, "180"));
+    await flush();
+    await act(async () => {
+      (dialogo.querySelector(".hoja-liga-acc.der") as HTMLButtonElement).click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const envio = estado.llamar.mock.calls.find(([ruta, opciones]) =>
+      ruta === "/liga/yo/seguimiento/carteras/c1/movimientos"
+      && (opciones as RequestInit | undefined)?.method === "POST");
+    expect(envio).toBeTruthy();
+    expect(JSON.parse((envio![1] as RequestInit).body as string)).toMatchObject({
+      tipo: "venta", ticker: "NVDA", acciones: "4", precio: "180",
+    });
+  });
+
+  it("el estimado de venta en negativo lleva signo", async () => {
+    montarVista();
+    await esperar();
+    const filaPosicion = [...caja.querySelectorAll("button.fi-emp-fila")]
+      .find((b) => b.textContent?.includes("Nvidia")) as HTMLButtonElement;
+    act(() => filaPosicion.click());
+    await esperar();
+    const botonRegistrar = [...caja.querySelectorAll("button")]
+      .find((b) => b.textContent?.trim() === "Registrar operación") as HTMLButtonElement;
+    act(() => botonRegistrar.click());
+    await esperar();
+    const dialogo = [...document.querySelectorAll("dialog.hoja-liga")]
+      .find((d) => d.hasAttribute("open")) as HTMLDialogElement;
+    const botonVenta = [...dialogo.querySelectorAll("button")]
+      .find((b) => b.textContent?.trim() === "Venta") as HTMLButtonElement;
+    act(() => botonVenta.click());
+    await flush();
+    const campos = dialogo.querySelectorAll("input");
+    act(() => fijarValor(campos[0] as HTMLInputElement, "4"));
+    act(() => fijarValor(campos[1] as HTMLInputElement, "100"));
+    await flush();
+    // 4 x (100 - 150) = -200: sin signo se leeria como ganancia.
+    expect(dialogo.textContent).toContain("-200");
+  });
+
+  it("la hoja sin ticker fijo sabe las acciones disponibles del elegido", async () => {
+    const caja2 = document.createElement("div");
+    document.body.appendChild(caja2);
+    const raiz2 = createRoot(caja2);
+    act(() => {
+      raiz2.render(
+        <HojaMovimiento
+          abierta
+          onCerrar={vi.fn()}
+          carteraId="c1"
+          posiciones={DETALLE.posiciones}
+          onAnadida={vi.fn()}
+          onAvisar={vi.fn()}
+        />,
+      );
+    });
+    await esperar();
+    const dialogoAbierto = () => [...document.querySelectorAll("dialog.hoja-liga")]
+      .filter((d) => d.hasAttribute("open")).at(-1) as HTMLDialogElement;
+    let dialogo = dialogoAbierto();
+    expect(dialogo).toBeTruthy();
+    const buscador = dialogo.querySelector("input") as HTMLInputElement;
+    act(() => fijarValor(buscador, "NVDA"));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 250));
+    });
+    await esperar();
+    await flush();
+    dialogo = dialogoAbierto();
+    const resultado = [...dialogo.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("NVDA")) as HTMLButtonElement;
+    expect(resultado).toBeTruthy();
+    act(() => resultado.click());
+    await esperar();
+    dialogo = dialogoAbierto();
+    const botonVenta = [...dialogo.querySelectorAll("button")]
+      .find((b) => b.textContent?.trim() === "Venta") as HTMLButtonElement;
+    act(() => botonVenta.click());
+    await flush();
+    dialogo = dialogoAbierto();
+    // El buscador sigue montado tras elegir: los campos son los de tipo texto.
+    const campos = [...dialogo.querySelectorAll("input")].filter((i) => i.type === "text");
+    act(() => fijarValor(campos[0] as HTMLInputElement, "99"));
+    act(() => fijarValor(campos[1] as HTMLInputElement, "100"));
+    await flush();
+    expect(caja2.textContent).toContain("Solo tienes 10");
+    act(() => raiz2.unmount());
+    caja2.remove();
   });
 });

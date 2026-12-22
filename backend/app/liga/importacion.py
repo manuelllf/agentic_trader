@@ -26,7 +26,8 @@ _ZONA_NY = ZoneInfo("America/New_York")
 _ALIAS_EMPRESA = {"ticker", "symbol", "simbolo", "activo", "valor", "empresa", "company"}
 _ALIAS_ACCIONES = {"shares", "quantity", "cantidad", "acciones", "numerodeacciones", "unidades"}
 _ALIAS_PRECIO = {"price", "precio", "preciomedio", "precioentrada", "entryprice", "avgprice"}
-_ALIAS_COSTE_TOTAL = {"costbasis", "coste", "costetotal", "totalcost", "cost", "importe"}
+_ALIAS_COSTE_TOTAL = {"costbasis", "coste", "costetotal", "totalcost", "cost", "importe",
+                      "amount", "importenet", "netamount", "cashamount"}
 _ALIAS_FECHA = {"date", "fecha", "tradedate", "fechadecompra", "fechadeoperacion", "operationdate"}
 _ALIAS_TIPO = {"tipo", "type", "operacion", "operation", "transaction", "transaccion", "movimiento"}
 
@@ -75,6 +76,13 @@ def huella_fila(ticker: str, acciones: str, precio: str, fecha: str) -> str:
     return hashlib.sha256(base.encode("utf-8")).hexdigest()
 
 
+def huella_movimiento(tipo: str, ticker: str, acciones: str, precio_o_importe: str,
+                      fecha: str) -> str:
+    """Huella con tipo: misma fila como compra y como venta no es la misma operacion."""
+    base = f"{tipo}|{ticker}|{acciones}|{precio_o_importe}|{fecha}"
+    return hashlib.sha256(base.encode("utf-8")).hexdigest()
+
+
 def _resultado_error(
     error: str,
     separador: str | None = None,
@@ -85,6 +93,7 @@ def _resultado_error(
         "codificacion": codificacion,
         "filas_ok": [],
         "filas_error": [],
+        "omitidas": [],
         "duplicadas": [],
         "ya_importadas": [],
         "error": error,
@@ -408,20 +417,29 @@ def _detectar_convencion_numeros(datos: list[tuple[int, list[object]]],
     return None
 
 
-def _motivo_tipo(fila: list[object], indices: dict[str, int]) -> str | None:
+def _tipo_de_fila(fila: list[object],
+                  indices: dict[str, int]) -> tuple[str | None, str | None]:
+    # Sin columna de tipo, todo era compra: asi llegaron siempre los ficheros viejos.
     if "tipo" not in indices:
-        return None
+        return "compra", None
     valor = _clave_nombre(_celda(fila, indices["tipo"])).replace(" ", "")
     if not valor:
-        return None
+        return "compra", None
+    if "split" in valor:
+        return "split", None
     if valor.startswith(("sell", "vent", "sold", "sale")) or valor in {"salida", "cierre"}:
-        return "venta_no_soportada"
+        return "venta", None
     if "divid" in valor or valor in {"div", "distribution", "distribucion"}:
-        return "dividendo_no_soportado"
+        return "dividendo", None
     if valor.startswith(("buy", "compra", "bought", "purchase")) \
             or valor in {"entrada", "long", "apertura", "adquisicion"}:
-        return None
-    return "tipo_no_soportado"
+        return "compra", None
+    return None, "tipo_no_soportado"
+
+
+def _motivo_tipo(fila: list[object], indices: dict[str, int]) -> str | None:
+    _tipo, motivo = _tipo_de_fila(fila, indices)
+    return motivo
 
 
 def _normalizar_fila(
@@ -433,12 +451,46 @@ def _normalizar_fila(
     nombres: dict[str, str] | None = None,
     convencion: str | None = None,
 ) -> dict | str:
-    motivo_tipo = _motivo_tipo(fila, indices)
+    tipo, motivo_tipo = _tipo_de_fila(fila, indices)
     if motivo_tipo is not None:
         return motivo_tipo
     ticker = _normalizar_ticker(_celda(fila, indices["empresa"]), tickers_validos, nombres)
     if ticker not in tickers_validos:
         return "ticker_desconocido"
+    if "fecha" in indices:
+        celda_fecha = _celda(fila, indices["fecha"])
+        if isinstance(celda_fecha, (date, datetime)):
+            fecha_valor = _parsear_fecha(celda_fecha, formato_fecha)
+        elif _texto(celda_fecha).strip() == "":
+            fecha_valor = hoy
+        else:
+            fecha_valor = _parsear_fecha(celda_fecha, formato_fecha)
+            if fecha_valor is None:
+                return "fecha_invalida"
+    else:
+        fecha_valor = hoy
+    if fecha_valor is None:
+        return "fecha_invalida"
+    if fecha_valor > hoy:
+        return "fecha_futura"
+    fecha_txt = fecha_valor.isoformat()
+    if tipo == "split":
+        # El split no se importa: ya lo aplica el calendario de mercado al leer.
+        return {"ticker": ticker, "tipo": "split", "acciones": "", "precio": "",
+                "importe": "", "fecha": fecha_txt}
+    if tipo == "dividendo":
+        # El importe cobrado manda: columna de importe si la hay, si no la de precio.
+        columna = "coste_total" if "coste_total" in indices else "precio"
+        if columna not in indices:
+            return "numero_invalido"
+        try:
+            importe = _numero_a_decimal(_celda(fila, indices[columna]), convencion)
+        except ValueError as exc:
+            return "numero_ambiguo" if str(exc) == "ambiguo" else "numero_invalido"
+        if importe <= 0:
+            return "valor_no_positivo"
+        return {"ticker": ticker, "tipo": "dividendo", "acciones": "", "precio": "",
+                "importe": format(importe, "f"), "fecha": fecha_txt}
     try:
         acciones = _numero_a_decimal(_celda(fila, indices["acciones"]), convencion)
     except ValueError as exc:
@@ -463,27 +515,13 @@ def _normalizar_fila(
             precio = (coste_total / acciones).quantize(Decimal("0.000001")).normalize()
     if precio <= 0:
         return "valor_no_positivo"
-    if "fecha" in indices:
-        celda_fecha = _celda(fila, indices["fecha"])
-        if isinstance(celda_fecha, (date, datetime)):
-            fecha_valor = _parsear_fecha(celda_fecha, formato_fecha)
-        elif _texto(celda_fecha).strip() == "":
-            fecha_valor = hoy
-        else:
-            fecha_valor = _parsear_fecha(celda_fecha, formato_fecha)
-            if fecha_valor is None:
-                return "fecha_invalida"
-    else:
-        fecha_valor = hoy
-    if fecha_valor is None:
-        return "fecha_invalida"
-    if fecha_valor > hoy:
-        return "fecha_futura"
     return {
         "ticker": ticker,
+        "tipo": tipo or "compra",
         "acciones": format(acciones, "f"),
         "precio": format(precio, "f"),
-        "fecha": fecha_valor.isoformat(),
+        "importe": "",
+        "fecha": fecha_txt,
     }
 
 
@@ -498,6 +536,7 @@ def _procesar_filas(
     codificacion: str | None,
     tickers_validos: set[str],
     nombres: dict[str, str] | None = None,
+    validar_ventas: bool = True,
 ) -> dict:
     # Los informes del broker suelen traer título antes de la cabecera: se busca.
     posicion_cabecera = None
@@ -535,20 +574,64 @@ def _procesar_filas(
     hoy = _ultimo_dia_laborable(datetime.now(_ZONA_NY).date())
     filas_ok: list[dict] = []
     filas_error: list[dict] = []
+    omitidas: list[dict] = []
+    contenido_por_fila: dict[int, str] = {}
     for numero, fila in datos:
+        contenido_por_fila[numero] = _contenido_fila(fila)
         normalizada = _normalizar_fila(
             fila, indices, tickers_validos, hoy, formato_fecha, nombres, convencion)
         if isinstance(normalizada, str):
             filas_error.append(
                 {"fila": numero, "motivo": normalizada, "contenido": _contenido_fila(fila)})
             continue
+        if normalizada.get("tipo") == "split":
+            omitidas.append({"fila": numero, "motivo": "split_omitido",
+                             "contenido": _contenido_fila(fila)})
+            continue
         # Dos filas iguales pueden ser dos compras reales: entran las dos (B15).
         filas_ok.append({"fila": numero, **normalizada})
+    # Una venta sin acciones previas en el propio fichero ya nace rechazada; con
+    # cartera destino la valida la ruta contra lo que ya tenia, con splits incluidos.
+    if not validar_ventas:
+        return {
+            "separador": separador,
+            "codificacion": codificacion,
+            "filas_ok": filas_ok,
+            "filas_error": filas_error,
+            "omitidas": omitidas,
+            "duplicadas": [],
+            "ya_importadas": [],
+            "error": None,
+        }
+    disponibles: dict[str, Decimal] = {}
+    ordenadas = sorted(filas_ok, key=lambda f: (
+        f["fecha"], 1 if f.get("tipo") == "venta" else 0, f["fila"]))
+    rechazadas_venta: set[int] = set()
+    for fila_ok in ordenadas:
+        tipo_f = fila_ok.get("tipo") or "compra"
+        if tipo_f == "dividendo":
+            continue
+        cantidad = Decimal(fila_ok["acciones"])
+        if tipo_f == "venta":
+            if cantidad > disponibles.get(fila_ok["ticker"], Decimal(0)):
+                rechazadas_venta.add(fila_ok["fila"])
+            else:
+                disponibles[fila_ok["ticker"]] -= cantidad
+        else:
+            disponibles[fila_ok["ticker"]] = \
+                disponibles.get(fila_ok["ticker"], Decimal(0)) + cantidad
+    if rechazadas_venta:
+        filas_ok = [f for f in filas_ok if f["fila"] not in rechazadas_venta]
+        for numero in sorted(rechazadas_venta):
+            filas_error.append({"fila": numero, "motivo": "venta_supera",
+                                "contenido": contenido_por_fila.get(numero, "")})
+        filas_error.sort(key=lambda f: f["fila"])
     return {
         "separador": separador,
         "codificacion": codificacion,
         "filas_ok": filas_ok,
         "filas_error": filas_error,
+        "omitidas": omitidas,
         "duplicadas": [],
         "ya_importadas": [],
         "error": None,
@@ -682,7 +765,8 @@ def _leer_xlsx(contenido: bytes) -> list[tuple[int, list[object]]] | None:
 
 def previsualizar(nombre_fichero: str, contenido: bytes,
                   tickers_validos: set[str],
-                  nombres: dict[str, str] | None = None) -> dict:
+                  nombres: dict[str, str] | None = None,
+                  validar_ventas: bool = True) -> dict:
     """Returns the preview dict described in the Seguimiento import plan."""
     if len(contenido) > MAX_BYTES:
         return _resultado_error("fichero_demasiado_grande")
@@ -695,7 +779,7 @@ def previsualizar(nombre_fichero: str, contenido: bytes,
         filas = _leer_xlsx(contenido)
         if filas is None:
             return _resultado_error("formato_no_soportado")
-        return _procesar_filas(filas, None, None, tickers_validos, nombres)
+        return _procesar_filas(filas, None, None, tickers_validos, nombres, validar_ventas)
     if extension != ".csv":
         return _resultado_error("formato_no_soportado")
     if not contenido.strip():
@@ -752,4 +836,5 @@ def previsualizar(nombre_fichero: str, contenido: bytes,
     if len(candidatos) > 1:
         return _resultado_error("separador_ambiguo", None, codificacion)
     separador, filas = candidatos[0]
-    return _procesar_filas(filas, separador, codificacion, tickers_validos, nombres)
+    return _procesar_filas(filas, separador, codificacion, tickers_validos, nombres,
+                           validar_ventas)

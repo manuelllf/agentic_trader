@@ -14,7 +14,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -92,9 +92,12 @@ class OkOut(BaseModel):
 
 class CompraOut(BaseModel):
     id: str
-    acciones: str
+    tipo: str = "compra"
+    acciones: str | None
     acciones_ajustadas: str | None = None
-    precio: str
+    precio: str | None
+    importe: str | None = None
+    realizado: str | None = None
     fecha: date
     origen: str
 
@@ -109,7 +112,12 @@ class PosicionSeguimientoOut(BaseModel):
     hoy_pct: str | None
     total_pct: str | None
     peso: str | None = None
+    realizado: str | None = None
+    dividendos: str | None = None
+    coste_restante: str | None = None
+    cerrada: bool = False
     compras: list[CompraOut]
+    movimientos: list[CompraOut] = []
 
 
 class SerieOut(BaseModel):
@@ -148,6 +156,26 @@ class ImportarOut(BaseModel):
     cartera_id: str | None
     importadas: int
     rechazadas: list[RechazoOut]
+    omitidas: list[RechazoOut] = []
+
+
+class CoincidenciaFilaOut(BaseModel):
+    ticker: str
+    nombre: str | None = None
+    acciones: str | None = None
+    peso_cartera: str | None = None
+    peso_estrategia: str | None = None
+    precio: str | None = None
+    hoy_pct: str | None = None
+
+
+class CoincidenciasOut(BaseModel):
+    cartera_id: str
+    estrategia_id: str | None
+    estrategia_nombre: str | None = None
+    compartidas: list[CoincidenciaFilaOut] = []
+    solo_tuya: list[CoincidenciaFilaOut] = []
+    solo_estrategia: list[CoincidenciaFilaOut] = []
 
 
 class CarteraIn(BaseModel):
@@ -193,10 +221,29 @@ class ItemIn(BaseModel):
     ticker: str
 
 
+class MovimientoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tipo: Literal["compra", "venta", "dividendo"]
+    ticker: str
+    acciones: str | int | float | Decimal | None = None
+    precio: str | int | float | Decimal | None = None
+    importe: str | int | float | Decimal | None = None
+    fecha: str | date | None = None
+
+
+class MovimientoPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    acciones: str | int | float | Decimal | None = None
+    precio: str | int | float | Decimal | None = None
+    importe: str | int | float | Decimal | None = None
+    fecha: str | date | None = None
+
+
 class FilaImportIn(BaseModel):
     ticker: str
-    acciones: str | int | float | Decimal
-    precio: str | int | float | Decimal
+    acciones: str | int | float | Decimal | None = None
+    precio: str | int | float | Decimal | None = None
+    importe: str | int | float | Decimal | None = None
     fecha: str | date
     fila: int | None = None
     tipo: str | None = None
@@ -780,6 +827,10 @@ def _splits_por_ticker(tickers: list[str], desde: date) -> dict[str, list[tuple[
     return salida
 
 
+# Orden unico de movimientos: por fecha y, el mismo dia, compras antes que ventas.
+_ORDEN_MOVS = "fecha, case when tipo = 'venta' then 1 else 0 end, creada_en, id"
+
+
 def _factor_splits(eventos: list[tuple[date, Decimal]], fecha_compra: date,
                    hasta: date | None = None) -> Decimal:
     factor = Decimal(1)
@@ -787,6 +838,15 @@ def _factor_splits(eventos: list[tuple[date, Decimal]], fecha_compra: date,
         if dia > fecha_compra and (hasta is None or dia <= hasta):
             factor *= valor
     return factor
+
+
+def _factor_a_base(eventos: list[tuple[date, Decimal]], fecha: date, base_t: date) -> Decimal:
+    # Acciones crudas de `fecha` en unidades del dia base del ticker: si la compra es
+    # posterior al split, se divide; el nivel ajustado ya lleva el split aplicado.
+    if fecha <= base_t:
+        return _factor_splits(eventos, fecha, base_t)
+    divisor = _factor_splits(eventos, base_t, fecha)
+    return Decimal(1) / divisor if divisor else Decimal(1)
 
 
 def _insertar_version(db: Session, cartera_id: str, vigente_desde: date,
@@ -811,21 +871,50 @@ def _actualizar_pendiente(db: Session, cartera_id: str) -> None:
     semana se acumulan en una versión pendiente creada hoy, sin reescribir el pasado."""
     ahora = _ahora_ny()
     objetivo = _objetivo_cambios(ahora)
-    filas = db.execute(text("""
-        select ticker, acciones, fecha from liga.compras
-        where cartera_id = cast(:c as uuid) order by ticker, fecha, creada_en
+    filas = db.execute(text(f"""
+        select ticker, acciones, fecha, tipo from liga.compras
+        where cartera_id = cast(:c as uuid) order by ticker, {_ORDEN_MOVS}
     """), {"c": cartera_id}).all()
     # Lotes crudos: los splits se aplican al leer la curva, cuando ya han llegado (no al guardar).
+    # La venta consume los lotes mas viejos primero, convertida a las unidades de cada lote.
+    splits_pend = _splits_por_ticker(
+        sorted({str(f.ticker).upper() for f in filas}),
+        min((f.fecha for f in filas), default=objetivo)) if filas else {}
     por_ticker: dict[str, dict] = {}
     for f in filas:
         entrada = por_ticker.setdefault(
             str(f.ticker).upper(), {"acciones": Decimal(0), "lotes": []})
-        crudas = _decimal_de(f.acciones)
+        tipo = _tipo_movimiento(f)
+        if tipo == "dividendo":
+            continue
+        crudas = _decimal_de(f.acciones) if f.acciones is not None else Decimal(0)
+        if tipo == "venta":
+            eventos = splits_pend.get(str(f.ticker).upper(), [])
+            restante = crudas
+            while restante > 0 and entrada["lotes"]:
+                lote = entrada["lotes"][0]
+                factor = _factor_splits(eventos, lote["_fecha"], f.fecha)
+                en_venta = lote["_crudas"] * factor
+                if en_venta <= restante:
+                    restante -= en_venta
+                    entrada["acciones"] -= lote["_crudas"]
+                    entrada["lotes"].pop(0)
+                else:
+                    consumido = restante / factor if factor else restante
+                    lote["_crudas"] -= consumido
+                    lote["acciones"] = _decimal6(lote["_crudas"])
+                    entrada["acciones"] -= consumido
+                    restante = Decimal(0)
+            continue
         entrada["acciones"] += crudas
-        entrada["lotes"].append({"acciones": _decimal6(crudas),
-                                 "fecha": f.fecha.isoformat()})
+        entrada["lotes"].append({"acciones": _decimal6(crudas), "_crudas": crudas,
+                                 "_fecha": f.fecha, "fecha": f.fecha.isoformat()})
+    for entrada in por_ticker.values():
+        for lote in entrada["lotes"]:
+            lote.pop("_crudas", None)
+            lote.pop("_fecha", None)
     posiciones = [{"ticker": t, "acciones": _decimal6(v["acciones"]), "lotes": v["lotes"]}
-                  for t, v in sorted(por_ticker.items())]
+                  for t, v in sorted(por_ticker.items()) if v["lotes"]]
     # Siempre INSERT: authenticated no tiene UPDATE aqui (B1) y la ultima version manda (B24).
     ultima = db.execute(text("""
         select posiciones from liga.carteras_versiones
@@ -862,14 +951,35 @@ def _ajustar_posiciones_version(posiciones: list[dict],
             salida.append(p)
             continue
         ticker = str(p["ticker"]).upper()
-        ajustadas = sum((_decimal_de(lote["acciones"]) * _factor_splits(
+        ajustadas = sum((_decimal_de(lote["acciones"]) * _factor_a_base(
             splits.get(ticker, []), _fecha_de_lote(lote["fecha"]), hasta)
             for lote in p["lotes"]), Decimal(0))
         salida.append({**p, "acciones": _decimal6(ajustadas)})
     return salida
 
 
+def _tipo_movimiento(fila: Any) -> str:
+    # Filas de meses anteriores no traen tipo: son compras, como siempre fueron.
+    tipo = getattr(fila, "tipo", None)
+    return tipo if tipo in ("compra", "venta", "dividendo") else "compra"
+
+
+def _movimiento_dict(fila: Any) -> dict:
+    tipo = _tipo_movimiento(fila)
+    def _dec(campo: str) -> Decimal | None:
+        valor = getattr(fila, campo, None)
+        return _decimal_de(valor) if valor is not None else None
+
+    return {
+        "id": str(getattr(fila, "id", "")), "tipo": tipo, "ticker": str(fila.ticker).upper(),
+        "acciones": _dec("acciones"), "precio": _dec("precio"), "importe": _dec("importe"),
+        "fecha": fila.fecha, "origen": getattr(fila, "origen", "manual"), "fila": fila,
+    }
+
+
 def _hesion_cartera(db: Session, compras: list[Any]) -> list[dict]:
+    # Coste medio ponderado: la venta descuenta al precio medio vigente en su fecha
+    # y lo realizado queda fijado; los splits ajustan acciones y precio medio a la vez.
     por_ticker: dict[str, list[Any]] = {}
     for compra in compras:
         por_ticker.setdefault(compra.ticker, []).append(compra)
@@ -879,22 +989,177 @@ def _hesion_cartera(db: Session, compras: list[Any]) -> list[dict]:
         splits = _splits_por_ticker(sorted(por_ticker), desde)
     posiciones = []
     for ticker in sorted(por_ticker):
-        grupo = por_ticker[ticker]
+        grupo = sorted(por_ticker[ticker], key=lambda c: (
+            c.fecha, _tipo_movimiento(c) == "venta",
+            str(getattr(c, "creada_en", "")), str(getattr(c, "id", ""))))
         eventos = splits.get(ticker, [])
-        total = Decimal(0)
+        acciones = Decimal(0)
+        coste = Decimal(0)
+        realizado = Decimal(0)
+        dividendos = Decimal(0)
+        coste_historico = Decimal(0)
         ajustadas: dict[str, Decimal] = {}
+        movimientos: list[dict] = []
+        ult_venta: date | None = None
         for c in grupo:
-            ajustada = _decimal_de(c.acciones) * _factor_splits(eventos, c.fecha)
-            ajustadas[str(c.id)] = ajustada
-            total += ajustada
-        coste = sum((_decimal_de(c.acciones) * _decimal_de(c.precio) for c in grupo), Decimal(0))
+            tipo = _tipo_movimiento(c)
+            mov = _movimiento_dict(c)
+            factor = _factor_splits(eventos, c.fecha) if c.fecha else Decimal(1)
+            if tipo == "compra":
+                cantidad = _decimal_de(c.acciones) * factor
+                ajustadas[str(c.id)] = cantidad
+                acciones += cantidad
+                coste += _decimal_de(c.acciones) * _decimal_de(c.precio)
+                coste_historico += _decimal_de(c.acciones) * _decimal_de(c.precio)
+            elif tipo == "venta":
+                # La venta tambien lleva su cantidad ajustada: sin ella la
+                # vista previa mezcla unidades distintas.
+                ajustadas[str(c.id)] = _decimal_de(c.acciones) * factor
+                precio_venta = _decimal_de(c.precio) / factor if factor else _decimal_de(c.precio)
+                medio_vigente = coste / acciones if acciones > 0 else Decimal(0)
+                vendidas = min(_decimal_de(c.acciones) * factor, acciones)
+                res_venta = vendidas * (precio_venta - medio_vigente)
+                mov["realizado"] = res_venta
+                realizado += res_venta
+                coste -= vendidas * medio_vigente
+                acciones -= vendidas
+                if acciones <= Decimal("0.000000001"):
+                    acciones = Decimal(0)
+                    coste = Decimal(0)
+                ult_venta = c.fecha
+            elif getattr(c, "importe", None) is not None:
+                dividendos += _decimal_de(c.importe)
+            movimientos.append(mov)
         with localcontext() as ctx:
             ctx.prec = 28
-            medio = coste / total if total else Decimal(0)
-        posiciones.append({"ticker": ticker, "acciones": _decimal6(total),
-                           "precio_medio": _decimal6(medio), "compras": grupo,
-                           "ajustadas": ajustadas})
+            medio = coste / acciones if acciones else Decimal(0)
+        posiciones.append({
+            "ticker": ticker, "acciones": _decimal6(acciones),
+            "precio_medio": _decimal6(medio), "compras": [c for c in grupo
+                                                          if _tipo_movimiento(c) == "compra"],
+            "ajustadas": ajustadas, "movimientos": movimientos,
+            "coste_restante": _decimal6(coste), "realizado": _decimal6(realizado),
+            "dividendos": _decimal6(dividendos), "coste_historico": _decimal6(coste_historico),
+            "cerrada": acciones <= 0, "ult_venta": ult_venta,
+            "splits": eventos,
+        })
     return posiciones
+
+
+def _movs_ticker_cartera(db: Session, cartera_id: str, ticker: str) -> list[dict]:
+    filas = db.execute(text(f"""
+        select id::text as id, ticker, tipo, acciones, precio, importe, fecha, origen
+        from liga.compras where cartera_id = cast(:c as uuid) and ticker = :ticker
+        order by {_ORDEN_MOVS}
+    """), {"c": cartera_id, "ticker": ticker}).all()
+    return [{"id": str(f.id), "tipo": _tipo_movimiento(f), "fecha": f.fecha,
+             "acciones": _decimal_de(f.acciones) if f.acciones is not None else Decimal(0)}
+            for f in filas]
+
+
+def _hay_negativos(movs: list[dict], splits: dict[str, list]) -> bool:
+    # Repeticion cronologica por ticker: compras antes que ventas el mismo dia y
+    # cantidades convertidas con los splits hasta cada venta. Nunca por debajo de cero.
+    por_ticker: dict[str, list[dict]] = {}
+    for m in movs:
+        if m["tipo"] != "dividendo":
+            por_ticker.setdefault(str(m["ticker"]).upper(), []).append(m)
+    for ticker, lista in por_ticker.items():
+        eventos = splits.get(ticker, [])
+        ordenados = [m for _, m in sorted(
+            enumerate(lista), key=lambda p: (p[1]["fecha"], p[1]["tipo"] == "venta", p[0]))]
+        disponibles = Decimal(0)
+        vigente: date | None = None
+        for m in ordenados:
+            if vigente is None:
+                vigente = m["fecha"]
+            if m["fecha"] > vigente:
+                disponibles *= _factor_splits(eventos, vigente, m["fecha"])
+                vigente = m["fecha"]
+            if m["tipo"] == "compra":
+                disponibles += _decimal_de(m["acciones"])
+            else:
+                disponibles -= _decimal_de(m["acciones"])
+                if disponibles < Decimal("-0.000001"):
+                    return True
+    return False
+
+
+def _comprobar_sin_negativos(db: Session, cartera_id: str, ticker: str,
+                               movs: list[dict]) -> None:
+    if not movs:
+        return
+    splits = _splits_por_ticker([ticker], min(m["fecha"] for m in movs))
+    con_ticker = [{**m, "ticker": ticker} for m in movs]
+    if _hay_negativos(con_ticker, splits):
+        raise HTTPException(422, translate("api_error_seg_venta_supera"))
+
+
+def _filtrar_ventas_invalidas(existentes: list[dict], propuestas: list[dict],
+                               splits: dict[str, list]) -> set[int]:
+    # Repaso cronologico (compras antes que ventas el mismo dia, con splits) de lo
+    # que ya habia mas lo que entra: devuelve las filas de venta sin respaldo.
+    # Una venta importada tampoco vale si deja negativa una venta posterior que ya
+    # existia: se retira la ultima propuesta que la precede y se repite el repaso.
+    # La baja se clavea por posicion interna: el `fila` lo pone el cliente y puede repetirse.
+    def clave(p: dict) -> int:
+        return int(p.get("_pos", p["fila"]))
+
+    bajas: set[int] = set()
+    while True:
+        vivas = [p for p in propuestas if clave(p) not in bajas]
+        nuevas: set[int] = set()
+        negativas: dict[str, date] = {}
+        combinados = [{**m, "propuesta": False} for m in existentes] + \
+            [{**m, "propuesta": True} for m in vivas]
+        por_ticker: dict[str, list[dict]] = {}
+        for m in combinados:
+            if m["tipo"] != "dividendo":
+                por_ticker.setdefault(str(m["ticker"]).upper(), []).append(m)
+        for ticker, lista in por_ticker.items():
+            eventos = splits.get(ticker, [])
+            ordenados = [m for _, m in sorted(
+                enumerate(lista), key=lambda p: (p[1]["fecha"], p[1]["tipo"] == "venta", p[0]))]
+            disponibles = Decimal(0)
+            vigente: date | None = None
+            for m in ordenados:
+                if vigente is None:
+                    vigente = m["fecha"]
+                if m["fecha"] > vigente:
+                    disponibles *= _factor_splits(eventos, vigente, m["fecha"])
+                    vigente = m["fecha"]
+                cantidad = _decimal_de(m["acciones"])
+                if m["tipo"] == "compra":
+                    disponibles += cantidad
+                elif m["propuesta"] and cantidad > disponibles + Decimal("0.000001"):
+                    nuevas.add(clave(m))
+                else:
+                    if not m["propuesta"] and cantidad > disponibles + Decimal("0.000001"):
+                        negativas.setdefault(ticker, m["fecha"])
+                    disponibles -= cantidad
+        bajas |= nuevas
+        # Cada ticker negativa se resuelve por su cuenta: la de otro ticker,
+        # previa o sin respaldo, no tapa la cascada de esta.
+        retirada = False
+        for ticker_neg, fecha_neg in negativas.items():
+            candidatas = [p for p in vivas if p["tipo"] == "venta"
+                          and str(p["ticker"]).upper() == ticker_neg
+                          and p["fecha"] <= fecha_neg]
+            if candidatas:
+                bajas.add(clave(max(candidatas, key=lambda p: (p["fecha"], clave(p)))))
+                retirada = True
+                break
+        if not retirada:
+            # Toda negativa ya venia de antes: no se toca lo existente ni lo que entra.
+            return bajas
+
+
+def _fila_movimiento(db: Session, cartera_id: str, mov_id: str) -> Any:
+    return db.execute(text("""
+        select id::text as id, ticker, tipo, acciones, precio, importe, fecha, origen
+        from liga.compras
+        where id = cast(:m as uuid) and cartera_id = cast(:c as uuid)
+    """), {"m": mov_id, "c": cartera_id}).one_or_none()
 
 
 # --- Series de comparación ----------------------------------------------------------------------
@@ -912,7 +1177,8 @@ def _con_base(serie: list, base: date) -> list:
         return [c for c in serie if c.dia >= base]
     previos = [c for c in serie if c.dia < base]
     if not previos:
-        return []
+        # Sin cierre en la base (salio a bolsa despues): entra desde su primer cierre.
+        return [c for c in serie if c.dia > base]
     ultimo = previos[-1]
     return [precios.Cierre(base, ultimo.cierre), *[c for c in serie if c.dia > base]]
 
@@ -935,6 +1201,90 @@ def _subcierres(precargados: dict[str, list], tickers: list[str],
     return salida
 
 
+def _serie_twr(db: Session, desde: date, posiciones: list[dict], hasta: date,
+               cierres_precargados: dict | None = None,
+               splits_precargados: dict | None = None,
+               ) -> tuple[list[date], list[Decimal], list[str]]:
+    # Cada dia rinde lo que rindieron las posiciones abiertas al cierre anterior,
+    # ponderadas por su valor a ese cierre: lo operado hoy cuenta desde manana.
+    # El indice ajustado ya lleva splits y dividendos; ni el precio operado ni el
+    # dividendo anotado entran en la curva (si en coste y realizado, por su precio real).
+    movs_por_ticker: dict[str, list[dict]] = {}
+    for p in posiciones:
+        ticker = str(p["ticker"]).upper()
+        for m in p.get("movimientos") or []:
+            movs_por_ticker.setdefault(ticker, []).append(m)
+    tickers = sorted(movs_por_ticker)
+    if not tickers:
+        return [], [], []
+    cierres = (_subcierres(cierres_precargados, [*tickers, "SPY"], desde, hasta)
+               if cierres_precargados is not None
+               else _cierres(db, [*tickers, "SPY"], desde, hasta))
+    dias = [c.dia for c in cierres.get("SPY", []) if desde <= c.dia <= hasta]
+    if not dias:
+        return [], [], []
+    base = dias[0]
+    desde_movs = min((m["fecha"] for ms in movs_por_ticker.values() for m in ms
+                      if m.get("fecha") is not None), default=desde)
+    splits = splits_precargados if splits_precargados is not None else \
+        _splits_por_ticker(tickers, desde_movs)
+    curvas: dict[str, tuple[list, list[tuple[date, float]]]] = {}
+    excluidas: list[str] = []
+    for ticker in tickers:
+        con_base = _con_base(cierres.get(ticker, []), base)
+        if not con_base:
+            excluidas.append(ticker)
+            continue
+        niveles = precios.indice(con_base, dividendos=1.0)
+        curvas[ticker] = (con_base, sorted(niveles.items()))
+    if not curvas:
+        return [], [], excluidas
+    incluidos = sorted(curvas)
+
+    def acciones_en(ticker: str, dia: date) -> Decimal:
+        # Acciones abiertas al cierre de `dia`, en las unidades de ese dia (con splits).
+        eventos = splits.get(ticker, [])
+        total = Decimal(0)
+        for m in movs_por_ticker.get(ticker, []):
+            if m.get("fecha") is None or m["fecha"] > dia:
+                continue
+            if m["tipo"] == "dividendo":
+                continue
+            cantidad = _decimal_de(m["acciones"]) * _factor_splits(eventos, m["fecha"], dia)
+            total += cantidad if m["tipo"] == "compra" else -cantidad
+        return total
+
+    with localcontext() as ctx:
+        ctx.prec = 28
+        salida: list[Decimal] = [Decimal(0)]
+        nivel = Decimal(1)
+        for i in range(1, len(dias)):
+            previo, dia = dias[i - 1], dias[i]
+            total_previo = Decimal(0)
+            ponderado = Decimal(0)
+            for t in incluidos:
+                acciones = acciones_en(t, previo)
+                if acciones <= Decimal("0.000000001"):
+                    continue
+                serie, puntos = curvas[t]
+                cierre_previo = precios.cierre_en(serie, previo)
+                if cierre_previo is None:
+                    # Sin cierre a fecha del previo (salida a bolsa posterior):
+                    # ese ticker aun no pesa; jamas se valora con un cierre futuro.
+                    continue
+                valor_previo = acciones * _decimal_de(cierre_previo)
+                nivel_previo = _decimal_de(_nivel_en(puntos, previo))
+                if nivel_previo == 0:
+                    continue
+                rendimiento = _decimal_de(_nivel_en(puntos, dia)) / nivel_previo - Decimal(1)
+                total_previo += valor_previo
+                ponderado += valor_previo * rendimiento
+            if total_previo > 0:
+                nivel *= Decimal(1) + ponderado / total_previo
+            salida.append((nivel - Decimal(1)) * Decimal(100))
+    return dias, salida, excluidas
+
+
 def _serie_cartera(db: Session, desde: date, posiciones: list[dict],
                    hasta: date,
                    cierres_precargados: dict | None = None,
@@ -942,6 +1292,8 @@ def _serie_cartera(db: Session, desde: date, posiciones: list[dict],
                    ) -> tuple[list[date], list[Decimal], list[str]]:
     if not posiciones:
         return [], [], []
+    if any(p.get("movimientos") for p in posiciones):
+        return _serie_twr(db, desde, posiciones, hasta, cierres_precargados, splits_precargados)
     acciones: dict[str, Decimal] = {}
     for p in posiciones:
         ticker = str(p["ticker"]).upper()
@@ -1025,13 +1377,20 @@ def _serie_referencia(db: Session, estrategia_id: str | None, dias: list[date],
         i = bisect_right(fechas, dia) - 1
         return puntos[max(i, 0)][1]
 
-    base = valor_en(dias[0])
+    # La estrategia empieza en su fecha real: antes no hay linea, no un cero plano.
+    primero = next((i for i, dia in enumerate(dias) if dia >= fechas[0]), None)
+    if primero is None:
+        return s, []
+    base = valor_en(dias[primero])
     with localcontext() as ctx:
         ctx.prec = 28
         if base <= Decimal(-100):
             return s, []
-        e = []
-        for dia in dias:
+        e: list[Decimal | None] = []
+        for i, dia in enumerate(dias):
+            if i < primero:
+                e.append(None)
+                continue
             valor = valor_en(dia)
             e.append(((Decimal(1) + valor / Decimal(100)) /
                       (Decimal(1) + base / Decimal(100)) - Decimal(1)) * Decimal(100))
@@ -1055,22 +1414,25 @@ def _series_para(db: Session, desde: date, posiciones: list[dict],
     s, e = _serie_referencia(db, estrategia_id, dias, hasta,
                              cierres_precargados, cache_estrategia)
     dias_txt = [d.isoformat() for d in dias]
-    if per == "semana" and len(c) > 1:
-        # Cinco sesiones necesitan el cierre anterior como base y volver a cero (B2).
-        corte = -6 if len(c) >= 6 else None
+    # "Mes" son las ultimas 4 semanas de mercado (unas 20 sesiones), no 8 puntos.
+    cortes = {"semana": -6, "mes": -21}
+    if per in cortes and len(c) > 1:
+        # La ventana necesita el cierre anterior como base y volver a cero (B2).
+        corte = cortes[per] if len(c) >= -cortes[per] else None
         ventana_c = c[corte:] if corte else c
         ventana_s = s[corte:] if corte and s else s
         ventana_e = e[corte:] if corte and e else e
 
-        def _rebasar(valores: list[Decimal]) -> list[Decimal]:
-            if not valores:
-                return []
-            base = valores[0]
+        def _rebasar(valores: list) -> list:
+            base = next((v for v in valores if v is not None), None)
+            if base is None:
+                return list(valores)
             with localcontext() as ctx:
                 ctx.prec = 28
                 if Decimal(1) + base / Decimal(100) == 0:
                     return valores
-                return [((Decimal(1) + v / Decimal(100)) /
+                return [None if v is None else
+                        ((Decimal(1) + v / Decimal(100)) /
                          (Decimal(1) + base / Decimal(100)) - Decimal(1)) * Decimal(100)
                         for v in valores]
 
@@ -1079,7 +1441,8 @@ def _series_para(db: Session, desde: date, posiciones: list[dict],
     return {
         "c": [_fmt_pct(v) for v in c],
         "s": [_fmt_pct(v) for v in s],
-        "e": [_fmt_pct(v) for v in e] if estrategia_id else [],
+        # Sin valor (la estrategia aun no habia empezado) viaja "" para no romper a las apps.
+        "e": [(_fmt_pct(v) if v is not None else "") for v in e] if estrategia_id else [],
         "excluidas": excluidas,
         "d": dias_txt,
         "inicio": dias_txt[0] if dias_txt else desde.isoformat(),
@@ -1108,31 +1471,68 @@ def _versiones_vigentes(db: Session, ids: list[str]) -> dict[str, Any]:
     return {str(f.cartera_id): f for f in filas}
 
 
+def _pct_de(valor: Any) -> Decimal | None:
+    if valor is None or valor == "":
+        return None
+    numero = _decimal_de(valor)
+    return numero if numero.is_finite() else None
+
+
 def _dif_de_serie(serie: dict, estrategia_id: str | None) -> str | None:
+    # Con estrategia que empezar tarde, la dif compara solo el tramo comun a ambas.
     if not serie["c"]:
         return None
-    referencia = serie["e"] if estrategia_id and serie["e"] else serie["s"]
+    c_fin = _pct_de(serie["c"][-1])
+    if c_fin is None:
+        return None
+    if estrategia_id and serie.get("e"):
+        primero = next((i for i, v in enumerate(serie["e"]) if _pct_de(v) is not None), None)
+        if primero is not None:
+            e_fin = _pct_de(serie["e"][-1])
+            c_ini = _pct_de(serie["c"][primero]) if primero < len(serie["c"]) else None
+            if e_fin is None or c_ini is None or Decimal(1) + c_ini / Decimal(100) == 0:
+                return None
+            with localcontext() as ctx:
+                ctx.prec = 28
+                tramo_c = ((Decimal(1) + c_fin / Decimal(100)) /
+                           (Decimal(1) + c_ini / Decimal(100)) - Decimal(1)) * Decimal(100)
+                return _fmt_pct(tramo_c - e_fin)
+    referencia = serie["s"]
     if not referencia:
+        return None
+    ref_fin = _pct_de(referencia[-1])
+    if ref_fin is None:
         return None
     with localcontext() as ctx:
         ctx.prec = 28
-        return _fmt_pct(Decimal(serie["c"][-1]) - Decimal(referencia[-1]))
+        return _fmt_pct(c_fin - ref_fin)
+
+
+def _serie_desde_movimientos(agrupadas: list[dict]) -> tuple[date | None, list[dict]]:
+    # La curva nace en la primera compra; sin compras no hay curva que pintar.
+    fechas = [m["fecha"] for p in agrupadas for m in p.get("movimientos", [])
+              if m["tipo"] == "compra" and m.get("fecha") is not None]
+    if not fechas:
+        return None, []
+    posiciones = [{"ticker": p["ticker"], "acciones": str(p["acciones"]),
+                   "movimientos": p.get("movimientos", [])} for p in agrupadas]
+    return min(fechas), posiciones
 
 
 def _dif_cartera(db: Session, cartera_id: str, estrategia_id: str | None) -> str | None:
-    version = _ultima_version_vigente(db, cartera_id)
-    if version is None:
+    filas = db.execute(text("""
+        select id::text as id, ticker, tipo, acciones, precio, importe, fecha, origen
+        from liga.compras where cartera_id = cast(:c as uuid)
+        order by creada_en, id
+    """), {"c": cartera_id}).all()
+    if not filas:
         return None
-    serie = _series_para(db, version.vigente_desde, _posiciones(version.posiciones),
-                         estrategia_id, "total")
-    if not serie["c"]:
+    agrupadas = _hesion_cartera(db, filas)
+    desde, posiciones = _serie_desde_movimientos(agrupadas)
+    if desde is None:
         return None
-    referencia = serie["e"] if estrategia_id and serie["e"] else serie["s"]
-    if not referencia:
-        return None
-    with localcontext() as ctx:
-        ctx.prec = 28
-        return _fmt_pct(Decimal(serie["c"][-1]) - Decimal(referencia[-1]))
+    serie = _series_para(db, desde, posiciones, estrategia_id, "total")
+    return _dif_de_serie(serie, estrategia_id)
 
 
 # --- Resumen ------------------------------------------------------------------------------------
@@ -1149,21 +1549,34 @@ def resumen_seguimiento(ident: Identidad = Depends(require_usuario),
         order by creada_en, id
     """)).all()
     posiciones = db.execute(text("""
-        select p.cartera_id::text as cartera_id, p.ticker, p.acciones, p.fecha
+        select p.cartera_id::text as cartera_id, p.ticker, p.acciones, p.fecha,
+               p.tipo, p.precio, p.importe
         from liga.compras p join liga.carteras_propias c on c.id = p.cartera_id
         where c.usuario_id = (select auth.uid())
-        order by p.cartera_id, p.ticker, p.fecha
+        order by p.cartera_id, p.ticker, p.fecha, p.creada_en
     """)).all() if carteras else []
     por_cartera: dict[str, dict[str, Decimal]] = {}
+    movs_resumen: dict[str, dict[str, list[dict]]] = {}
     splits_resumen: dict[str, list[tuple[date, Decimal]]] = {}
     if posiciones:
         splits_resumen = _splits_por_ticker(
             sorted({f.ticker for f in posiciones}), min(f.fecha for f in posiciones))
     for fila in posiciones:
+        tipo = _tipo_movimiento(fila)
+        movs_resumen.setdefault(fila.cartera_id, {}).setdefault(
+            fila.ticker, []).append(_movimiento_dict(fila))
+        if tipo == "dividendo" or fila.acciones is None:
+            continue
         ajustadas = _decimal_de(fila.acciones) * _factor_splits(
             splits_resumen.get(fila.ticker, []), fila.fecha)
         destino = por_cartera.setdefault(fila.cartera_id, {})
-        destino[fila.ticker] = destino.get(fila.ticker, Decimal(0)) + ajustadas
+        if tipo == "venta":
+            destino[fila.ticker] = destino.get(fila.ticker, Decimal(0)) - ajustadas
+        else:
+            destino[fila.ticker] = destino.get(fila.ticker, Decimal(0)) + ajustadas
+    # Mismo umbral de polvo que en la posicion (1e-9): si no, el resumen y el detalle difieren.
+    por_cartera = {cid: {t: v for t, v in ps.items() if v > Decimal("0.000000001")}
+                   for cid, ps in por_cartera.items()}
     listas = db.execute(text("""
         select id::text as id, nombre from liga.listas_seguimiento
         where usuario_id = (select auth.uid()) order by creada_en, id
@@ -1181,33 +1594,33 @@ def resumen_seguimiento(ident: Identidad = Depends(require_usuario),
                      | {t for suyos in por_lista.values() for t in suyos})
     vivo, hora = _filas_vivas(db, tickers) if tickers else ({}, None)
     nombres = _nombres_empresas(tickers) if tickers else {}
-    # Versiones, cierres y splits se piden una vez para todas las carteras.
-    versiones = _versiones_vigentes(db, [c.id for c in carteras]) if carteras else {}
-    datos_version: dict[str, tuple[date, list[dict]]] = {}
-    for cid, version in versiones.items():
-        datos_version[cid] = (version.vigente_desde, _posiciones(version.posiciones))
+    # Cierres y splits se piden una vez para todas las carteras.
+    datos_movs: dict[str, tuple[date, list[dict]]] = {}
+    for cid, por_ticker_movs in movs_resumen.items():
+        agrupadas = [{"ticker": t, "acciones": por_cartera.get(cid, {}).get(t, Decimal(0)),
+                      "movimientos": ms} for t, ms in sorted(por_ticker_movs.items())]
+        desde, posiciones_serie = _serie_desde_movimientos(agrupadas)
+        if desde is not None:
+            datos_movs[cid] = (desde, posiciones_serie)
     precargados: dict[str, list] = {}
     splits_precargados: dict[str, list[tuple[date, Decimal]]] = {}
-    if datos_version:
+    if datos_movs:
         union = sorted({str(p["ticker"]).upper()
-                        for _desde, ps in datos_version.values() for p in ps})
-        desde_min = min(desde for desde, _ps in datos_version.values())
+                        for _desde, ps in datos_movs.values() for p in ps})
+        desde_min = min(desde for desde, _ps in datos_movs.values())
         try:
             precargados = _leer_cierres([*union, "SPY"], desde_min, _hoy_ny())
         except Exception:
             precargados = {}
-        fechas_lote = [_fecha_de_lote(lote["fecha"])
-                       for _desde, ps in datos_version.values() for p in ps
-                       for lote in (p.get("lotes") or []) if isinstance(lote, dict)]
-        if union and fechas_lote:
+        if union:
             try:
-                splits_precargados = _splits_por_ticker(union, min(fechas_lote))
+                splits_precargados = _splits_por_ticker(union, desde_min)
             except Exception:
                 splits_precargados = {}
     cache_estrategia: dict[str, Any] = {}
 
     def _dif_batch(cartera_id: str, estrategia_id: str | None) -> str | None:
-        datos = datos_version.get(cartera_id)
+        datos = datos_movs.get(cartera_id)
         if datos is None:
             return None
         serie = _series_para(db, datos[0], datos[1], estrategia_id, "total",
@@ -1317,7 +1730,7 @@ def detalle_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
     del ident
     cartera = _cartera_propia(db, id)
     compras = db.execute(text("""
-        select id::text as id, ticker, acciones, precio, fecha, origen
+        select id::text as id, ticker, acciones, precio, fecha, origen, tipo, importe
         from liga.compras where cartera_id = cast(:c as uuid)
         order by creada_en, id
     """), {"c": str(id)}).all()
@@ -1335,7 +1748,15 @@ def detalle_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
         medio = grupo["precio_medio"]
         valor = acciones * precio_actual if precio_actual is not None else None
         total_pct = None
-        if precio_actual is not None and medio > 0:
+        if grupo.get("cerrada"):
+            # Cerrada: el resultado es lo realizado y cobrado, sobre todo lo que costo.
+            historico = grupo.get("coste_historico", Decimal(0))
+            if historico > 0:
+                with localcontext() as ctx:
+                    ctx.prec = 28
+                    total_pct = _fmt_pct((grupo["realizado"] + grupo["dividendos"])
+                                         / historico * Decimal(100))
+        elif precio_actual is not None and medio > 0:
             with localcontext() as ctx:
                 ctx.prec = 28
                 total_pct = _fmt_pct((precio_actual / medio - Decimal(1)) * Decimal(100))
@@ -1346,10 +1767,25 @@ def detalle_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
     for grupo, precio_actual, valor, total_pct, hoy_pct in calculadas:
         ticker = grupo["ticker"]
         peso = None
-        if valor is not None and valor_total > 0:
+        if not grupo["cerrada"] and valor is not None and valor_total > 0:
             with localcontext() as ctx:
                 ctx.prec = 28
                 peso = _fmt_pct(valor / valor_total * Decimal(100))
+        ajustadas_grupo = dict(grupo["ajustadas"])
+
+        def _salida_mov(mov: dict, ajustadas: dict = ajustadas_grupo) -> CompraOut:
+            fila = mov["fila"]
+            ajustada = ajustadas.get(
+                mov["id"], _decimal_de(fila.acciones) if fila.acciones is not None else None)
+            return CompraOut(
+                id=mov["id"], tipo=mov["tipo"],
+                acciones=_fmt(mov["acciones"]) if mov["acciones"] is not None else None,
+                acciones_ajustadas=_fmt(ajustada) if ajustada is not None else None,
+                precio=_fmt(mov["precio"]) if mov["precio"] is not None else None,
+                importe=_fmt(mov["importe"]) if mov["importe"] is not None else None,
+                realizado=_fmt(mov["realizado"]) if mov.get("realizado") is not None else None,
+                fecha=mov["fecha"], origen=mov["origen"])
+
         posiciones.append(PosicionSeguimientoOut(
             ticker=ticker, nombre=nombres.get(ticker),
             acciones=_fmt(grupo["acciones"]), precio_medio=_fmt(grupo["precio_medio"]),
@@ -1357,19 +1793,17 @@ def detalle_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
             valor=_fmt_importe(valor) if valor is not None else None,
             hoy_pct=_fmt_pct(_decimal_de(hoy_pct)) if hoy_pct is not None else None,
             total_pct=total_pct, peso=peso,
-            compras=[CompraOut(
-                id=c.id, acciones=_fmt(_decimal_de(c.acciones)),
-                acciones_ajustadas=_fmt(grupo["ajustadas"].get(
-                    str(c.id), _decimal_de(c.acciones))),
-                precio=_fmt(_decimal_de(c.precio)), fecha=c.fecha,
-                origen=c.origen) for c in grupo["compras"]],
+            realizado=_fmt(grupo["realizado"]), dividendos=_fmt(grupo["dividendos"]),
+            coste_restante=_fmt(grupo["coste_restante"]), cerrada=bool(grupo.get("cerrada")),
+            compras=[_salida_mov(m) for m in grupo["movimientos"] if m["tipo"] == "compra"],
+            movimientos=[_salida_mov(m) for m in grupo["movimientos"]],
         ))
-    version = _ultima_version_vigente(db, str(id))
-    if version is None:
+    desde_serie, posiciones_serie = _serie_desde_movimientos(agrupadas)
+    if desde_serie is None:
         serie = {"c": [], "s": [], "e": [], "d": [],
                  "inicio": _objetivo_cambios(_ahora_ny()).isoformat()}
     else:
-        serie = _series_para(db, version.vigente_desde, _posiciones(version.posiciones),
+        serie = _series_para(db, desde_serie, posiciones_serie,
                              cartera.estrategia_id, "total")
     return CarteraDetalleOut(
         id=cartera.id, nombre=cartera.nombre, estrategia_id=cartera.estrategia_id,
@@ -1379,18 +1813,92 @@ def detalle_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
 
 
 @router.get("/carteras/{id}/serie", response_model=SerieOut)
-def serie_cartera(id: uuid.UUID, per: Literal["total", "semana"] = Query("total"),
+def serie_cartera(id: uuid.UUID, per: Literal["total", "semana", "mes"] = Query("total"),
                   ident: Identidad = Depends(require_usuario),
                   db: Session = Depends(db_usuario)) -> SerieOut:
     del ident
     cartera = _cartera_propia(db, id)
-    version = _ultima_version_vigente(db, str(id))
-    if version is None:
+    compras = db.execute(text("""
+        select id::text as id, ticker, acciones, precio, fecha, origen, tipo, importe
+        from liga.compras where cartera_id = cast(:c as uuid)
+        order by creada_en, id
+    """), {"c": str(id)}).all()
+    desde, posiciones = _serie_desde_movimientos(_hesion_cartera(db, compras))
+    if desde is None:
         return SerieOut(c=[], s=[], e=[], d=[],
                         inicio=_objetivo_cambios(_ahora_ny()).isoformat())
-    serie = _series_para(db, version.vigente_desde, _posiciones(version.posiciones),
-                         cartera.estrategia_id, per)
+    serie = _series_para(db, desde, posiciones, cartera.estrategia_id, per)
     return SerieOut(**serie)
+
+
+@router.get("/carteras/{id}/coincidencias", response_model=CoincidenciasOut)
+def coincidencias_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
+                          db: Session = Depends(db_usuario)) -> CoincidenciasOut:
+    # Hechos sobre empresas abiertas y pesos: nunca una recomendacion de compra o venta.
+    del ident
+    cartera = _cartera_propia(db, id)
+    if not cartera.estrategia_id:
+        return CoincidenciasOut(cartera_id=str(id), estrategia_id=None)
+    compras = db.execute(text("""
+        select id::text as id, ticker, acciones, precio, fecha, origen, tipo, importe
+        from liga.compras where cartera_id = cast(:c as uuid)
+        order by creada_en, id
+    """), {"c": str(id)}).all()
+    agrupadas = _hesion_cartera(db, compras)
+    abiertas = {p["ticker"]: p for p in agrupadas if not p.get("cerrada")}
+    # La ultima jornada ya formada o cerrada manda: una aun en registro no.
+    filas_est = db.execute(text("""
+        select p.ticker, p.peso, e.nombre as estrategia_nombre
+        from liga.posiciones p
+        join liga.inscripciones i on i.id = p.inscripcion_id
+        join liga.estrategias e on e.id = i.estrategia_id
+        where i.estrategia_id = cast(:e as uuid)
+          and i.jornada_id = (select max(i2.jornada_id) from liga.inscripciones i2
+                              join liga.jornadas j on j.id = i2.jornada_id
+                              where i2.estrategia_id = cast(:e as uuid)
+                                and j.estado in ('formada', 'cerrada'))
+        order by p.ticker
+    """), {"e": str(cartera.estrategia_id)}).all()
+    nombre_est = str(filas_est[0].estrategia_nombre) if filas_est else None
+    sumas = sum((_decimal_de(f.peso) for f in filas_est), Decimal(0))
+    peso_est: dict[str, Decimal] = {}
+    for f in filas_est:
+        peso_est[str(f.ticker).upper()] = (
+            _decimal_de(f.peso) / sumas * Decimal(100) if sumas > 0
+            else Decimal(100) / max(len(filas_est), 1))
+    todos = sorted({*abiertas, *peso_est})
+    vivo, _hora = _filas_vivas(db, todos) if todos else ({}, None)
+    nombres = _nombres_empresas(todos) if todos else {}
+    valor_total = Decimal(0)
+    valores: dict[str, Decimal] = {}
+    for ticker, grupo in abiertas.items():
+        precio_actual = (vivo.get(ticker) or {}).get("precio")
+        if precio_actual is not None:
+            valores[ticker] = grupo["acciones"] * _decimal_de(precio_actual)
+            valor_total += valores[ticker]
+
+    def _fila(ticker: str) -> CoincidenciaFilaOut:
+        dato = (vivo.get(ticker) or {})
+        grupo = abiertas.get(ticker)
+        return CoincidenciaFilaOut(
+            ticker=ticker, nombre=nombres.get(ticker),
+            acciones=_fmt(grupo["acciones"]) if grupo else None,
+            peso_cartera=(_fmt_pct(valores[ticker] / valor_total * Decimal(100))
+                          if ticker in valores and valor_total > 0 else None),
+            peso_estrategia=_fmt_pct(peso_est[ticker]) if ticker in peso_est else None,
+            precio=_fmt_precio(dato["precio"]) if dato.get("precio") is not None else None,
+            hoy_pct=_fmt_pct(dato["hoy_pct"]) if dato.get("hoy_pct") is not None else None)
+
+    compartidas = sorted((t for t in abiertas if t in peso_est), key=lambda t: t)
+    solo_tuya = sorted((t for t in abiertas if t not in peso_est), key=lambda t: t)
+    solo_est = sorted((t for t in peso_est if t not in abiertas), key=lambda t: t)
+    return CoincidenciasOut(
+        cartera_id=str(id), estrategia_id=str(cartera.estrategia_id),
+        estrategia_nombre=nombre_est,
+        compartidas=[_fila(t) for t in compartidas],
+        solo_tuya=[_fila(t) for t in solo_tuya],
+        solo_estrategia=[_fila(t) for t in solo_est],
+    )
 
 
 # --- Compras ------------------------------------------------------------------------------------
@@ -1433,8 +1941,13 @@ def crear_compra(id: uuid.UUID, body: CompraIn, ident: Identidad = Depends(requi
 def editar_compra(id: uuid.UUID, compra_id: uuid.UUID, body: CompraPatch,
                   ident: Identidad = Depends(require_usuario),
                   db: Session = Depends(db_usuario)) -> OkOut:
-    del ident
+    # Mismo candado que al crear: editar no se cuela entre el conteo y la insercion.
+    _candado_usuario(db, f"cartera:{ident.uid}")
     _cartera_propia(db, id)
+    actual = _fila_movimiento(db, str(id), str(compra_id))
+    # /compras solo toca compras: una venta o dividendo aqui es inexistente, no un 500.
+    if actual is None or _tipo_movimiento(actual) != "compra":
+        raise _no_existe()
     cambios = body.model_dump(exclude_unset=True)
     sets: dict[str, Any] = {}
     if "ticker" in cambios:
@@ -1445,6 +1958,22 @@ def editar_compra(id: uuid.UUID, compra_id: uuid.UUID, body: CompraPatch,
         sets["precio"] = _numero_positivo(cambios["precio"])
     if "fecha" in cambios:
         sets["fecha"] = _fecha_valida(cambios["fecha"])
+    ticker_viejo = str(actual.ticker).upper()
+    ticker_nuevo = str(sets.get("ticker", actual.ticker)).upper()
+    fecha_nueva = sets.get("fecha", actual.fecha)
+    acciones_nuevas = sets.get("acciones", _decimal_de(actual.acciones))
+    propuesta = {"id": str(compra_id), "tipo": "compra", "fecha": fecha_nueva,
+                 "acciones": acciones_nuevas}
+    previos = [m for m in _movs_ticker_cartera(db, str(id), ticker_viejo)
+               if m["id"] != str(compra_id)]
+    # Se valida una sola vez el estado resultante, con la fila ya editada dentro:
+    # sin ella, editar solo el precio de una compra con venta detras fallaria.
+    if ticker_nuevo != ticker_viejo:
+        _comprobar_sin_negativos(db, str(id), ticker_viejo, previos)
+        destino = _movs_ticker_cartera(db, str(id), ticker_nuevo) + [propuesta]
+        _comprobar_sin_negativos(db, str(id), ticker_nuevo, destino)
+    else:
+        _comprobar_sin_negativos(db, str(id), ticker_viejo, previos + [propuesta])
     params: dict[str, Any] = {"id": str(id), "compra_id": str(compra_id)}
     if sets:
         sql_sets = ", ".join(f"{campo} = :{campo}" for campo in sets)
@@ -1455,10 +1984,7 @@ def editar_compra(id: uuid.UUID, compra_id: uuid.UUID, body: CompraPatch,
             returning id
         """), params).one_or_none()
     else:
-        fila = db.execute(text("""
-            select id from liga.compras
-            where id = cast(:compra_id as uuid) and cartera_id = cast(:id as uuid)
-        """), params).one_or_none()
+        fila = _fila_movimiento(db, str(id), str(compra_id))
     if fila is None:
         raise _no_existe()
     _actualizar_pendiente(db, str(id))
@@ -1469,13 +1995,129 @@ def editar_compra(id: uuid.UUID, compra_id: uuid.UUID, body: CompraPatch,
 def borrar_compra(id: uuid.UUID, compra_id: uuid.UUID,
                   ident: Identidad = Depends(require_usuario),
                   db: Session = Depends(db_usuario)) -> OkOut:
-    del ident
+    # Mismo candado que al crear y editar: el borrado tampoco se cuela.
+    _candado_usuario(db, f"cartera:{ident.uid}")
     _cartera_propia(db, id)
+    actual = _fila_movimiento(db, str(id), str(compra_id))
+    if actual is None or _tipo_movimiento(actual) != "compra":
+        raise _no_existe()
+    movs = [m for m in _movs_ticker_cartera(db, str(id), str(actual.ticker))
+            if m["id"] != str(compra_id)]
+    _comprobar_sin_negativos(db, str(id), str(actual.ticker), movs)
     fila = db.execute(text("""
         delete from liga.compras
         where id = cast(:compra_id as uuid) and cartera_id = cast(:id as uuid)
         returning id
     """), {"id": str(id), "compra_id": str(compra_id)}).one_or_none()
+    if fila is None:
+        raise _no_existe()
+    _actualizar_pendiente(db, str(id))
+    return OkOut(ok=True)
+
+
+@router.post("/carteras/{id}/movimientos", response_model=IdOut, status_code=201)
+def crear_movimiento(id: uuid.UUID, body: MovimientoIn,
+                     ident: Identidad = Depends(require_usuario),
+                     db: Session = Depends(db_usuario)) -> IdOut:
+    _cartera_propia(db, id)
+    ticker = _ticker_valido_db(db, body.ticker)
+    fecha = _ultimo_dia_laborable(_hoy_ny()) if body.fecha is None else _fecha_valida(body.fecha)
+    acciones = precio = importe = None
+    if body.tipo == "dividendo":
+        importe = _numero_positivo(body.importe)
+    else:
+        acciones = _numero_positivo(body.acciones)
+        precio = _numero_positivo(body.precio)
+    _candado_usuario(db, f"cartera:{ident.uid}")
+    _cartera_propia(db, id)
+    total = db.execute(text(
+        "select count(*) from liga.compras where cartera_id = cast(:c as uuid)"
+    ), {"c": str(id)}).scalar_one()
+    if int(total) >= MAX_COMPRAS:
+        raise _error_limite()
+    if body.tipo == "venta":
+        assert acciones is not None
+        movs = _movs_ticker_cartera(db, str(id), ticker)
+        movs.append({"id": None, "tipo": "venta", "fecha": fecha, "acciones": acciones})
+        _comprobar_sin_negativos(db, str(id), ticker, movs)
+    try:
+        fila = db.execute(text("""
+            insert into liga.compras
+              (cartera_id, ticker, tipo, acciones, precio, importe, fecha, origen, hash_fila)
+            values (cast(:c as uuid), :ticker, :tipo, :acciones, :precio, :importe,
+                    :fecha, 'manual', null)
+            returning id::text as id
+        """), {"c": str(id), "ticker": ticker, "tipo": body.tipo, "acciones": acciones,
+               "precio": precio, "importe": importe, "fecha": fecha}).one()
+    except IntegrityError:
+        db.rollback()
+        raise _no_existe() from None
+    _actualizar_pendiente(db, str(id))
+    return IdOut(id=fila.id)
+
+
+@router.patch("/carteras/{id}/movimientos/{mov_id}", response_model=OkOut)
+def editar_movimiento(id: uuid.UUID, mov_id: uuid.UUID, body: MovimientoPatch,
+                      ident: Identidad = Depends(require_usuario),
+                      db: Session = Depends(db_usuario)) -> OkOut:
+    _candado_usuario(db, f"cartera:{ident.uid}")
+    _cartera_propia(db, id)
+    actual = _fila_movimiento(db, str(id), str(mov_id))
+    if actual is None:
+        raise _no_existe()
+    tipo = _tipo_movimiento(actual)
+    cambios = body.model_dump(exclude_unset=True)
+    sets: dict[str, Any] = {}
+    fecha_nueva = actual.fecha
+    acciones_nuevas = _decimal_de(actual.acciones) if actual.acciones is not None else Decimal(0)
+    if tipo == "dividendo":
+        if "importe" in cambios:
+            sets["importe"] = _numero_positivo(cambios["importe"])
+    else:
+        if "acciones" in cambios:
+            sets["acciones"] = _numero_positivo(cambios["acciones"])
+            acciones_nuevas = sets["acciones"]
+        if "precio" in cambios:
+            sets["precio"] = _numero_positivo(cambios["precio"])
+    if "fecha" in cambios:
+        fecha_nueva = _fecha_valida(cambios["fecha"])
+        sets["fecha"] = fecha_nueva
+    if tipo != "dividendo":
+        # Vale para ventas y para compras editadas: ninguna fecha puede quedar negativa.
+        movs = _movs_ticker_cartera(db, str(id), str(actual.ticker))
+        movs = [{**m, "fecha": fecha_nueva, "acciones": acciones_nuevas}
+                if m["id"] == str(mov_id) else m for m in movs]
+        _comprobar_sin_negativos(db, str(id), str(actual.ticker), movs)
+    if sets:
+        sql_sets = ", ".join(f"{campo} = :{campo}" for campo in sets)
+        params = {"id": str(id), "mov_id": str(mov_id), **sets}
+        db.execute(text(f"""
+            update liga.compras set {sql_sets}
+            where id = cast(:mov_id as uuid) and cartera_id = cast(:id as uuid)
+        """), params)
+    _actualizar_pendiente(db, str(id))
+    return OkOut(ok=True)
+
+
+@router.delete("/carteras/{id}/movimientos/{mov_id}", response_model=OkOut)
+def borrar_movimiento(id: uuid.UUID, mov_id: uuid.UUID,
+                      ident: Identidad = Depends(require_usuario),
+                      db: Session = Depends(db_usuario)) -> OkOut:
+    _candado_usuario(db, f"cartera:{ident.uid}")
+    _cartera_propia(db, id)
+    actual = _fila_movimiento(db, str(id), str(mov_id))
+    if actual is None:
+        raise _no_existe()
+    if _tipo_movimiento(actual) != "dividendo":
+        # Borrar una compra no puede dejar una venta sin acciones en su fecha.
+        movs = [m for m in _movs_ticker_cartera(db, str(id), str(actual.ticker))
+                if m["id"] != str(mov_id)]
+        _comprobar_sin_negativos(db, str(id), str(actual.ticker), movs)
+    fila = db.execute(text("""
+        delete from liga.compras
+        where id = cast(:mov_id as uuid) and cartera_id = cast(:id as uuid)
+        returning id
+    """), {"id": str(id), "mov_id": str(mov_id)}).one_or_none()
     if fila is None:
         raise _no_existe()
     _actualizar_pendiente(db, str(id))
@@ -1578,26 +2220,44 @@ def buscar_empresas(q: str = Query(min_length=1, max_length=60),
 # --- Importación --------------------------------------------------------------------------------
 
 
-def _motivo_tipo_texto(valor: str | None) -> str | None:
+def _tipo_import(valor: str | None) -> tuple[str | None, str | None]:
+    # Devuelve (tipo, motivo): sin tipo en el JSON, la fila es una compra de siempre.
     from .importacion import _clave_nombre
 
     if valor is None:
-        return None
+        return "compra", None
     clave = _clave_nombre(valor).replace(" ", "")
     if not clave:
-        return None
+        return "compra", None
+    if "split" in clave:
+        return "split", None
     if clave.startswith(("sell", "vent", "sold", "sale")) or clave in {"salida", "cierre"}:
-        return "venta_no_soportada"
+        return "venta", None
     if "divid" in clave or clave in {"div", "distribution", "distribucion"}:
-        return "dividendo_no_soportado"
+        return "dividendo", None
     if clave.startswith(("buy", "compra", "bought", "purchase")) \
             or clave in {"entrada", "long", "apertura", "adquisicion"}:
-        return None
-    return "tipo_no_soportado"
+        return "compra", None
+    return None, "tipo_no_soportado"
+
+
+def _motivo_tipo_texto(valor: str | None) -> str | None:
+    _tipo, motivo = _tipo_import(valor)
+    return motivo
+
+
+def _huella_fila_import(fila: dict) -> str:
+    from . import importacion
+
+    tipo = fila.get("tipo") or "compra"
+    precio = fila.get("importe") if tipo == "dividendo" else fila.get("precio", "")
+    return importacion.huella_movimiento(
+        tipo, fila["ticker"], fila.get("acciones", ""), precio, fila["fecha"])
 
 
 @router.post("/importar/previsualizar")
 def previsualizar_importacion(fichero: UploadFile = File(...),
+                              cartera_id: str | None = Form(None),
                               ident: Identidad = Depends(require_usuario),
                               db: Session = Depends(db_usuario)) -> dict:
     del ident
@@ -1611,7 +2271,50 @@ def previsualizar_importacion(fichero: UploadFile = File(...),
         raise HTTPException(422, translate("api_error_seg_fichero_grande"))
     nombre = fichero.filename or ""
     validos, nombres = _cargar_snapshot_importacion()
-    resultado = importacion.previsualizar(nombre, contenido, validos, nombres)
+    # Las ventas se validan siempre aqui, con splits: el parser no los conoce y
+    # rechazaria una venta buena posterior a un split (o aceptaria una mala).
+    resultado = importacion.previsualizar(
+        nombre, contenido, validos, nombres, validar_ventas=False)
+    if not resultado.get("error"):
+        destino = None
+        if cartera_id is not None:
+            try:
+                destino = uuid.UUID(cartera_id)
+            except ValueError:
+                raise HTTPException(422, translate("api_error_seg_cartera_invalida")) from None
+            _cartera_propia(db, destino)
+        previos = db.execute(text(f"""
+            select ticker, tipo, acciones, fecha from liga.compras
+            where cartera_id = cast(:c as uuid) order by {_ORDEN_MOVS}
+        """), {"c": str(destino)}).all() if destino is not None else []
+        existentes = [{"ticker": str(p.ticker).upper(), "tipo": _tipo_movimiento(p),
+                       "fecha": p.fecha, "acciones": _decimal_de(p.acciones)}
+                      for p in previos if p.acciones is not None]
+        propuestas = [{"fila": f["fila"], "_pos": i,
+                       "ticker": str(f["ticker"]).upper(),
+                       "tipo": f.get("tipo") or "compra",
+                       "fecha": date.fromisoformat(str(f["fecha"])),
+                       "acciones": _decimal_de(f.get("acciones") or 0)}
+                      for i, f in enumerate(resultado.get("filas_ok", []))]
+        fechas = [m["fecha"] for m in existentes + propuestas]
+        # Splits para todo lo que se repasa, tambien lo ya existente: sin ellos,
+        # una venta ajena al import puede parecer negativa y tapar la cascada.
+        splits = _splits_por_ticker(
+            sorted({m["ticker"] for m in existentes + propuestas}),
+            min(fechas) if fechas else date.today())
+        bajas = _filtrar_ventas_invalidas(existentes, propuestas, splits)
+        if bajas:
+            quedan = []
+            for i, f in enumerate(resultado["filas_ok"]):
+                if i in bajas:
+                    resultado["filas_error"].append(
+                        {"fila": f["fila"], "motivo": "venta_supera",
+                         "contenido": " · ".join(str(f.get(k, "")) for k in
+                                                  ("ticker", "acciones", "precio", "fecha"))})
+                else:
+                    quedan.append(f)
+            resultado["filas_ok"] = quedan
+            resultado["filas_error"].sort(key=lambda e: e["fila"])
     if not resultado.get("error") and resultado.get("filas_ok"):
         existentes = db.execute(text("""
             select p.hash_fila from liga.compras p
@@ -1622,8 +2325,11 @@ def previsualizar_importacion(fichero: UploadFile = File(...),
         hashes = {f.hash_fila for f in existentes}
         resultado["ya_importadas"] = [
             fila["fila"] for fila in resultado["filas_ok"]
-            if importacion.huella_fila(
-                fila["ticker"], fila["acciones"], fila["precio"], fila["fecha"]) in hashes
+            if _huella_fila_import(fila) in hashes
+            or (not fila.get("tipo") or fila.get("tipo") == "compra")
+            and importacion.huella_fila(
+                fila["ticker"], fila.get("acciones", ""), fila.get("precio", ""),
+                fila["fecha"]) in hashes
         ]
     return resultado
 
@@ -1642,19 +2348,47 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
         nombre = _nombre_valido(body.nombre)
     validos = _tickers_validos(db, [(f.ticker or "") for f in body.filas])
     rechazadas: list[dict] = []
+    omitidas: list[dict] = []
     validas: list[dict] = []
     for indice, fila in enumerate(body.filas):
         numero_fila = fila.fila if fila.fila is not None else indice + 1
-        contenido = f"{fila.ticker} · {fila.acciones} · {fila.precio} · {fila.fecha}"
-        motivo_tipo = _motivo_tipo_texto(fila.tipo)
+        tipo_fila, motivo_tipo = _tipo_import(fila.tipo)
+        # La fila rechazada se muestra tal cual vino: el dividendo enseña su importe.
+        valor_contenido = fila.importe if tipo_fila == "dividendo" else fila.precio
+        contenido = f"{fila.ticker} · {fila.acciones} · {valor_contenido} · {fila.fecha}"
         if motivo_tipo is not None:
             rechazadas.append(
                 {"fila": numero_fila, "motivo": motivo_tipo, "contenido": contenido})
+            continue
+        if tipo_fila == "split":
+            # El split se omite sin error: ya lo aplica el calendario de mercado.
+            omitidas.append({"fila": numero_fila, "motivo": "split_omitido",
+                             "contenido": contenido})
             continue
         ticker = (fila.ticker or "").strip().upper()
         if not ticker or ticker not in validos:
             rechazadas.append(
                 {"fila": numero_fila, "motivo": "ticker_desconocido", "contenido": contenido})
+            continue
+        fecha, motivo = _fecha_import(fila.fecha)
+        if motivo is not None:
+            rechazadas.append({"fila": numero_fila, "motivo": motivo, "contenido": contenido})
+            continue
+        assert fecha is not None and tipo_fila is not None
+        if tipo_fila == "dividendo":
+            importe, motivo = _numero_import(
+                fila.importe if fila.importe is not None else fila.precio)
+            if motivo is not None:
+                rechazadas.append(
+                    {"fila": numero_fila, "motivo": motivo, "contenido": contenido})
+                continue
+            assert importe is not None
+            huella = importacion.huella_movimiento(
+                "dividendo", ticker, "", format(importe, "f"), fecha.isoformat())
+            validas.append({"fila": numero_fila, "_pos": indice, "ticker": ticker,
+                            "tipo": "dividendo",
+                            "acciones": None, "precio": None, "importe": importe,
+                            "fecha": fecha, "huella": huella, "contenido": contenido})
             continue
         acciones, motivo = _numero_import(fila.acciones)
         if motivo is not None:
@@ -1664,19 +2398,20 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
         if motivo is not None:
             rechazadas.append({"fila": numero_fila, "motivo": motivo, "contenido": contenido})
             continue
-        fecha, motivo = _fecha_import(fila.fecha)
-        if motivo is not None:
-            rechazadas.append({"fila": numero_fila, "motivo": motivo, "contenido": contenido})
-            continue
-        assert acciones is not None and precio is not None and fecha is not None
-        huella = importacion.huella_fila(
-            ticker, format(acciones, "f"), format(precio, "f"), fecha.isoformat())
+        assert acciones is not None and precio is not None
+        huella = importacion.huella_movimiento(
+            tipo_fila, ticker, format(acciones, "f"), format(precio, "f"), fecha.isoformat())
+        huella_legada = importacion.huella_fila(
+            ticker, format(acciones, "f"), format(precio, "f"), fecha.isoformat()) \
+            if tipo_fila == "compra" else None
         # Igualdad dentro del fichero no es duplicado (B15): dos compras iguales entran.
-        validas.append({"fila": numero_fila, "ticker": ticker, "acciones": acciones,
-                        "precio": precio, "fecha": fecha, "huella": huella,
+        validas.append({"fila": numero_fila, "_pos": indice, "ticker": ticker, "tipo": tipo_fila,
+                        "acciones": acciones, "precio": precio, "importe": None,
+                        "fecha": fecha, "huella": huella, "huella_legada": huella_legada,
                         "contenido": contenido})
+    omitidas_out = [RechazoOut(**r) for r in sorted(omitidas, key=lambda r: r["fila"])]
     if not validas:
-        return ImportarOut(cartera_id=destino_id, importadas=0,
+        return ImportarOut(cartera_id=destino_id, importadas=0, omitidas=omitidas_out,
                            rechazadas=[RechazoOut(**r) for r in sorted(
                                rechazadas, key=lambda r: r["fila"])])
     # Hashes, cupo y tope de carteras se leen ya con el candado puesto: fuera de el,
@@ -1691,6 +2426,8 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
           and p.hash_fila is not null
     """)).all()
     hashes = {f.hash_fila for f in existentes}
+    # Primero duplicadas y cupo: la venta solo se valida sobre lo que de verdad entrara,
+    # nunca contra una compra que luego se descarta.
     cupo = MAX_COMPRAS
     if destino_id is not None:
         ya = db.execute(text(
@@ -1699,7 +2436,7 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
         cupo = max(0, MAX_COMPRAS - int(ya))
     aceptadas: list[dict] = []
     for valida in validas:
-        if valida["huella"] in hashes:
+        if valida["huella"] in hashes or valida.get("huella_legada") in hashes:
             rechazadas.append({"fila": valida["fila"], "motivo": "duplicada",
                                "contenido": valida["contenido"]})
             continue
@@ -1708,8 +2445,32 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
                                "contenido": valida["contenido"]})
             continue
         aceptadas.append(valida)
+    # La venta se contrasta con lo que ya habia en la cartera destino y con lo que
+    # entra ahora, en orden de fecha y con splits: sin acciones abiertas, no entra.
+    existentes_previos: list[dict] = []
+    if destino_id is not None:
+        previos = db.execute(text(f"""
+            select ticker, tipo, acciones, fecha from liga.compras
+            where cartera_id = cast(:c as uuid) order by {_ORDEN_MOVS}
+        """), {"c": destino_id}).all()
+        existentes_previos = [
+            {"ticker": str(p.ticker).upper(), "tipo": _tipo_movimiento(p), "fecha": p.fecha,
+             "acciones": _decimal_de(p.acciones)}
+            for p in previos if p.acciones is not None]
+    todas_fechas = [m["fecha"] for m in existentes_previos] + \
+        [v["fecha"] for v in aceptadas if v["acciones"] is not None]
+    splits_imp = _splits_por_ticker(
+        sorted({v["ticker"] for v in aceptadas} | {m["ticker"] for m in existentes_previos}),
+        min(todas_fechas) if todas_fechas else date.today())
+    bajas = _filtrar_ventas_invalidas(existentes_previos, aceptadas, splits_imp)
+    if bajas:
+        for valida in aceptadas:
+            if valida.get("_pos", valida["fila"]) in bajas:
+                rechazadas.append({"fila": valida["fila"], "motivo": "venta_supera",
+                                   "contenido": valida["contenido"]})
+        aceptadas = [v for v in aceptadas if v.get("_pos", v["fila"]) not in bajas]
     if not aceptadas:
-        return ImportarOut(cartera_id=destino_id, importadas=0,
+        return ImportarOut(cartera_id=destino_id, importadas=0, omitidas=omitidas_out,
                            rechazadas=[RechazoOut(**r) for r in sorted(
                                rechazadas, key=lambda r: r["fila"])])
     if destino_id is not None:
@@ -1725,14 +2486,17 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
             values (cast(:u as uuid), :nombre, null) returning id::text as id
         """), {"u": ident.uid, "nombre": nombre}).one()
         cartera_id_final = cartera.id
-    params = [{"c": cartera_id_final, "ticker": v["ticker"], "acciones": v["acciones"],
-               "precio": v["precio"], "fecha": v["fecha"], "huella": v["huella"]}
+    # La compra guarda la huella de siempre; venta y dividendo, la suya con tipo.
+    params = [{"c": cartera_id_final, "ticker": v["ticker"], "tipo": v["tipo"],
+               "acciones": v["acciones"], "precio": v["precio"], "importe": v["importe"],
+               "fecha": v["fecha"], "huella": v.get("huella_legada") or v["huella"]}
               for v in aceptadas]
     try:
         db.execute(text("""
             insert into liga.compras
-              (cartera_id, ticker, acciones, precio, fecha, origen, hash_fila)
-            values (cast(:c as uuid), :ticker, :acciones, :precio, :fecha, 'importada', :huella)
+              (cartera_id, ticker, tipo, acciones, precio, importe, fecha, origen, hash_fila)
+            values (cast(:c as uuid), :ticker, :tipo, :acciones, :precio, :importe,
+                    :fecha, 'importada', :huella)
         """), params)
     except IntegrityError:
         db.rollback()
@@ -1740,7 +2504,7 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
     _actualizar_pendiente(db, cartera_id_final)
     db.commit()
     return ImportarOut(
-        cartera_id=cartera_id_final, importadas=len(aceptadas),
+        cartera_id=cartera_id_final, importadas=len(aceptadas), omitidas=omitidas_out,
         rechazadas=[RechazoOut(**r) for r in sorted(rechazadas, key=lambda r: r["fila"])],
     )
 

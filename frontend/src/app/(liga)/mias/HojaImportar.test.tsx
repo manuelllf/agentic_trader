@@ -107,7 +107,7 @@ describe("HojaImportar", () => {
       method: "POST",
       body: JSON.stringify({
         nombre: "Cartera importada",
-        filas: [{ fila: 2, ticker: "NVDA", acciones: "10", precio: "172.4", fecha: "2026-11-12" }],
+        filas: [{ fila: 2, ticker: "NVDA", tipo: "compra", acciones: "10", precio: "172.4", fecha: "2026-11-12" }],
       }),
     });
     expect(caja.textContent).toContain("1 operación importada");
@@ -152,6 +152,32 @@ describe("HojaImportar", () => {
     const cuerpo = JSON.parse((llamar.mock.calls[0][1] as RequestInit).body as string) as Record<string, unknown>;
     expect(cuerpo.cartera_id).toBe("c1");
     expect(onImportada).toHaveBeenCalledWith("c1");
+  });
+
+  it("w3 el resultado muestra las omitidas que devuelve la confirmación", async () => {
+    act(() => {
+      raiz.render(<HojaImportar abierta onCerrar={vi.fn()} onImportada={vi.fn()} onAvisar={vi.fn()} />);
+    });
+    const entrada = caja.querySelector('input[type="file"]') as HTMLInputElement;
+    const fichero = new File(["ticker;acciones;precio;fecha\nNVDA;10;172,4;2026-11-12"], "compras.csv", { type: "text/csv" });
+    Object.defineProperty(entrada, "files", { value: [fichero], configurable: true });
+    await act(async () => {
+      entrada.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    llamar.mockResolvedValue({
+      cartera_id: "c9",
+      importadas: 1,
+      rechazadas: [],
+      omitidas: [{ fila: 3, motivo: "split_omitido", contenido: "AAPL · 1 · 2 · 2026-11-12" }],
+    });
+    await act(async () => {
+      (caja.querySelector(".hoja-liga-acc.der") as HTMLButtonElement).click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(caja.textContent).toContain("1 fila omitida automáticamente");
+    expect(caja.textContent).toContain("Los splits se aplican solos, no se importan");
+    expect(caja.textContent).toContain("Fila 3");
   });
 });
 
