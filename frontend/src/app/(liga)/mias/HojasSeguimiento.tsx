@@ -3,13 +3,14 @@
 import { useEffect, useId, useState, type ChangeEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
-import { buscarUniverso, type EmpresaBusqueda, type Estrategia } from "@/lib/liga/api";
+import { type Estrategia } from "@/lib/liga/api";
 import { Escudo } from "../_ui/Escudo";
 import { Hoja } from "../_ui/Hoja";
 import { IconoSeguimiento, TileSeguimiento } from "./IconosSeguimiento";
 import { recordarNombre } from "./nombres";
 import {
   anadirItem,
+  buscarEmpresaSeguimiento,
   confirmarImportacion,
   crearCartera,
   crearCompra,
@@ -19,6 +20,7 @@ import {
   editarLista,
   previsualizarImportacion,
   type Compra,
+  type EmpresaBusquedaSeguimiento as EmpresaBusqueda,
   type ImportarResultado,
   type PrevisualizacionImportacion,
 } from "./seguimientoApi";
@@ -26,11 +28,13 @@ import {
   accionesTexto,
   dolares,
   fechaCorta,
+  fechaEsValida,
   fechaNoFutura,
   hoyNY,
   normalizarNumero,
-  parsearDecimal,
+  numeroCabeEnCompra,
   textoNumero,
+  ultimoDiaLaborableNY,
 } from "./seguimientoModelo";
 
 type Avisar = (texto: string, error?: boolean) => void;
@@ -40,6 +44,8 @@ function mensajeErrorImportacion(codigo: string, t: (clave: string) => string): 
     case "fichero_grande":
     case "fichero_demasiado_grande":
       return t("seguimiento_importar_error_fichero_grande");
+    case "fichero_vacio":
+      return t("seguimiento_importar_error_vacio");
     case "demasiadas_filas":
       return t("seguimiento_importar_error_demasiadas_filas");
     case "cabecera":
@@ -65,12 +71,20 @@ function mensajeMotivo(motivo: string, t: (clave: string) => string): string {
       return t("seguimiento_motivo_ticker_desconocido");
     case "numero_invalido":
       return t("seguimiento_motivo_numero_invalido");
+    case "numero_ambiguo":
+      return t("seguimiento_motivo_numero_ambiguo");
     case "valor_no_positivo":
       return t("seguimiento_motivo_valor_no_positivo");
     case "fecha_invalida":
       return t("seguimiento_motivo_fecha_invalida");
     case "fecha_futura":
       return t("seguimiento_motivo_fecha_futura");
+    case "venta_no_soportada":
+      return t("seguimiento_motivo_venta_no_soportada");
+    case "dividendo_no_soportado":
+      return t("seguimiento_motivo_dividendo_no_soportado");
+    case "tipo_no_soportado":
+      return t("seguimiento_motivo_tipo_no_soportado");
     case "duplicada":
       return t("seguimiento_motivo_duplicada");
     case "limite":
@@ -179,9 +193,10 @@ function FilaSoloSp({ seleccionada, onElegir }: { seleccionada: boolean; onElegi
 function SelectorEstrategia({
   estrategias, valor, onCambiar,
 }: { estrategias: readonly Estrategia[]; valor: string | null; onCambiar: (id: string | null) => void }) {
+  const elegibles = estrategias.filter((e) => e.estado !== "borrador");
   return (
     <ul className="cu-grupo sg-estrategias">
-      {estrategias.map((e) => (
+      {elegibles.map((e) => (
         <FilaEstrategia key={e.id} estrategia={e} seleccionada={valor === e.id} onElegir={() => onCambiar(e.id)} />
       ))}
       <FilaSoloSp seleccionada={valor === null} onElegir={() => onCambiar(null)} />
@@ -454,7 +469,7 @@ export function HojaComparar({
     <Hoja abierta={abierta} titulo={t("seguimiento_comparar_con")} accion={t("seguimiento_cerrar")} onCerrar={onCerrar}>
       <div className="cu sg-form">
         <ul className="cu-grupo sg-estrategias">
-          {estrategias.map((e) => (
+          {estrategias.filter((e) => e.estado !== "borrador").map((e) => (
             <FilaEstrategia
               key={e.id}
               estrategia={e}
@@ -477,7 +492,7 @@ function useBusquedaEmpresa(consulta: string, activa: boolean) {
     if (!activa || !q) return;
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
-      void buscarUniverso(q, ctrl.signal)
+      void buscarEmpresaSeguimiento(q, ctrl.signal)
         .then((r) => {
           if (ctrl.signal.aborted) return;
           setEstado({ q, r: typeof r === "string" ? r : r.slice(0, 8) });
@@ -549,6 +564,7 @@ function CamposCompra({
   const t = useTranslations();
   const hoy = hoyNY();
   return (
+    <>
     <ul className="cu-grupo">
       <li>
         <label className="cu-celda dato">
@@ -594,13 +610,17 @@ function CamposCompra({
         </label>
       </li>
     </ul>
+    {fecha && fechaEsValida(fecha) && !fechaNoFutura(fecha) && (
+      <p className="cu-pie sg-pie-importar">{t("seguimiento_fecha_no_bolsa")}</p>
+    )}
+    </>
   );
 }
 
-function compraValida(acciones: string, precio: string, fecha: string): boolean {
-  const a = parsearDecimal(acciones);
-  const p = parsearDecimal(precio);
-  return a !== null && a > 0 && p !== null && p > 0 && fechaNoFutura(fecha);
+function compraValida(acciones: string, precio: string, fecha: string,
+                      locale: "es" | "en"): boolean {
+  return numeroCabeEnCompra(acciones, locale) && numeroCabeEnCompra(precio, locale)
+    && fechaNoFutura(fecha);
 }
 
 /** Hoja «Añadir posición»: buscador de empresa del catálogo y primera compra. */
@@ -614,15 +634,16 @@ export function HojaAddPosicion({
   onAvisar: Avisar;
 }) {
   const t = useTranslations();
+  const locale = normalizeLocale(useLocale()) ?? "es";
   const [consulta, setConsulta] = useState("");
   const [ticker, setTicker] = useState<string | null>(null);
   const [acciones, setAcciones] = useState("");
   const [precio, setPrecio] = useState("");
-  const [fecha, setFecha] = useState(hoyNY());
+  const [fecha, setFecha] = useState(ultimoDiaLaborableNY());
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  const valido = Boolean(ticker) && compraValida(acciones, precio, fecha);
+  const valido = Boolean(ticker) && compraValida(acciones, precio, fecha, locale);
 
   const elegir = (emp: EmpresaBusqueda) => {
     const nombre = emp.corto?.trim() || emp.nombre?.trim() || emp.ticker;
@@ -634,8 +655,8 @@ export function HojaAddPosicion({
 
   const guardar = async () => {
     if (!ticker || !valido || enviando) return;
-    const accionesNorm = normalizarNumero(acciones);
-    const precioNorm = normalizarNumero(precio);
+    const accionesNorm = normalizarNumero(acciones, locale);
+    const precioNorm = normalizarNumero(precio, locale);
     if (accionesNorm === null || precioNorm === null) return;
     setEnviando(true);
     setError(null);
@@ -711,18 +732,19 @@ export function HojaCompra({
   onAvisar: Avisar;
 }) {
   const t = useTranslations();
+  const locale = normalizeLocale(useLocale()) ?? "es";
   const [acciones, setAcciones] = useState("");
   const [precio, setPrecio] = useState("");
-  const [fecha, setFecha] = useState(hoyNY());
+  const [fecha, setFecha] = useState(ultimoDiaLaborableNY());
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  const valido = compraValida(acciones, precio, fecha);
+  const valido = compraValida(acciones, precio, fecha, locale);
 
   const guardar = async () => {
     if (!valido || enviando) return;
-    const accionesNorm = normalizarNumero(acciones);
-    const precioNorm = normalizarNumero(precio);
+    const accionesNorm = normalizarNumero(acciones, locale);
+    const precioNorm = normalizarNumero(precio, locale);
     if (accionesNorm === null || precioNorm === null) return;
     setEnviando(true);
     setError(null);
@@ -791,12 +813,12 @@ export function HojaEditarCompra({
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  const valido = compraValida(acciones, precio, fecha);
+  const valido = compraValida(acciones, precio, fecha, locale);
 
   const guardar = async () => {
     if (!valido || enviando) return;
-    const accionesNorm = normalizarNumero(acciones);
-    const precioNorm = normalizarNumero(precio);
+    const accionesNorm = normalizarNumero(acciones, locale);
+    const precioNorm = normalizarNumero(precio, locale);
     if (accionesNorm === null || precioNorm === null) return;
     setEnviando(true);
     setError(null);
@@ -1028,7 +1050,10 @@ export function HojaImportar({
                       <div className="cu-celda alta">
                         <span className="t">
                           <b>{mensajeMotivo(r.motivo, t)}</b>
-                          <small>{t("seguimiento_importar_fila", { fila: r.fila })}</small>
+                          <small>
+                            {t("seguimiento_importar_fila", { fila: r.fila })}
+                            {r.contenido ? ` · ${r.contenido}` : ""}
+                          </small>
                         </span>
                       </div>
                     </li>
@@ -1074,7 +1099,7 @@ export function HojaImportar({
                       <li key={`ok-${f.fila}-${f.ticker}`}>
                         <div className="cu-celda alta sg-dos">
                           <span className="t">
-                            <b>{t("seguimiento_importar_fila_ok_titulo", { ticker: f.ticker, acciones: accionesTexto(f.acciones, locale) })}</b>
+                            <b>{t("seguimiento_importar_fila_ok_titulo", { ticker: f.ticker, acciones: Number(f.acciones), texto: accionesTexto(f.acciones, locale) })}</b>
                             <small>
                               {t("seguimiento_importar_fila_ok_sub", {
                                 fecha: fechaCorta(f.fecha, locale),
@@ -1097,7 +1122,10 @@ export function HojaImportar({
                           <div className="cu-celda alta">
                             <span className="t">
                               <b>{mensajeMotivo(f.motivo, t)}</b>
-                              <small>{t("seguimiento_importar_fila", { fila: f.fila })}</small>
+                              <small>
+                                {t("seguimiento_importar_fila", { fila: f.fila })}
+                                {f.contenido ? ` · ${f.contenido}` : ""}
+                              </small>
                             </span>
                           </div>
                         </li>
@@ -1110,6 +1138,14 @@ export function HojaImportar({
                     {t("seguimiento_importar_duplicadas", { count: prev.duplicadas.length })}
                     {" "}
                     {t("seguimiento_importar_duplicadas_filas", { filas: prev.duplicadas.join(", ") })}
+                  </p>
+                )}
+                {(prev.ya_importadas?.length ?? 0) > 0 && (
+                  <p className="sg-prev-cuenta">
+                    {t("seguimiento_importar_ya_importadas", {
+                      count: prev.ya_importadas!.length,
+                      filas: prev.ya_importadas!.join(", "),
+                    })}
                   </p>
                 )}
                 {prev.filas_ok.length === 0 && (

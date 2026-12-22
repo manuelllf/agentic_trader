@@ -29,6 +29,7 @@ TABLAS = (
     "suscripciones_push", "avisos", "premios_temporada", "premios", "compras_pago", "eventos_pago",
     "intenciones_sin_regla", "actualizaciones", "avisos_admin", "dispositivos",
     "preferencias_avisos", "mcp_permisos", "componentes_sp500", "procedencias",
+    "carteras_propias", "compras", "carteras_versiones", "listas_seguimiento", "listas_items",
 )
 
 # El número más alto de `sql/liga/NNN_*.sql` aplicado (plan §6.3): se guarda en el manifiesto

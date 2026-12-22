@@ -17,8 +17,25 @@ def _app(maximo: int = 1000) -> TestClient:
     async def eco(request: Request) -> dict:
         return {"bytes": len(await request.body())}
 
-    app.add_middleware(CuerpoAcotado, maximo=maximo, prefijo="/liga")
+    app.add_middleware(CuerpoAcotado, maximo=maximo, prefijo="/liga",
+                       rutas={"/liga/yo/seguimiento/importar/previsualizar": 2500})
     return TestClient(app)
+
+
+def test_b16_la_ruta_de_importacion_admite_su_tope_propio() -> None:
+    app = FastAPI()
+
+    @app.post("/liga/yo/seguimiento/importar/previsualizar")
+    async def eco(request: Request) -> dict:
+        return {"bytes": len(await request.body())}
+
+    app.add_middleware(CuerpoAcotado, maximo=1000, prefijo="/liga",
+                       rutas={"/liga/yo/seguimiento/importar/previsualizar": 2500})
+    cliente = TestClient(app)
+    assert cliente.post("/liga/yo/seguimiento/importar/previsualizar",
+                        content=b"x" * 1500).json() == {"bytes": 1500}
+    assert cliente.post("/liga/yo/seguimiento/importar/previsualizar",
+                        content=b"x" * 2501).status_code == 413
 
 
 def test_un_cuerpo_normal_pasa() -> None:

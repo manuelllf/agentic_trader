@@ -37,7 +37,7 @@ describe("CurvaSeguimiento", () => {
     act(() => {
       raiz.render(
         <CurvaSeguimiento
-          serie={{ c: ["0", "1", "2"], s: ["0", "0.5", "1"], e: ["0", "0.2", "1.5"] }}
+          serie={{ c: ["0", "1", "2"], s: ["0", "0.5", "1"], e: ["0", "0.2", "1.5"], excluidas: [] }}
           etiquetaEstrategia="Calidad y baja de deuda"
         />,
       );

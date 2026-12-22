@@ -166,6 +166,24 @@ def test_cotizaciones_recientes_deduplica_y_respeta_ttl(monkeypatch) -> None:  #
     diario.olvidar_vivo()
 
 
+def test_cotizaciones_recientes_descarga_sin_candado_y_deduplica(monkeypatch) -> None:  # noqa: ANN001
+    diario.olvidar_vivo()
+    candado_libre_durante_descarga = []
+
+    def descargar(tickers, desde):  # noqa: ANN001, ANN202
+        adquirido = diario._vivo_candado.acquire(blocking=False)
+        candado_libre_durante_descarga.append(adquirido)
+        if adquirido:
+            diario._vivo_candado.release()
+        return {t: [precios.Cierre(desde, 10.0)] for t in tickers}
+
+    monkeypatch.setattr(precios, "descargar", descargar)
+    diario.cotizaciones_recientes(["NVDA"])
+    diario.cotizaciones_recientes(["NVDA"])
+    assert candado_libre_durante_descarga == [True]
+    diario.olvidar_vivo()
+
+
 def test_vivo_tickers_usa_la_barra_de_hoy_y_omite_sin_barras(monkeypatch) -> None:  # noqa: ANN001
     diario.olvidar_vivo()
     hoy = datetime.now(UTC).astimezone(diario.calendario.TZ_NUEVA_YORK).date()

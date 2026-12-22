@@ -147,6 +147,7 @@
   "GET /liga/yo/seguimiento",
   "GET /liga/yo/seguimiento/carteras/{id}",
   "GET /liga/yo/seguimiento/carteras/{id}/serie",
+  "GET /liga/yo/seguimiento/empresas/buscar",
   "GET /liga/yo/widget",
   "GET /momentum/alertas",
   "GET /momentum/candidatos",

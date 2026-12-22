@@ -7,7 +7,7 @@ const { llamar, tokenSesion } = vi.hoisted(() => ({ llamar: vi.fn(), tokenSesion
 
 function traducir(catalogo: Record<string, string>, clave: string, valores?: Record<string, string | number>) {
   let texto = catalogo[clave] ?? clave;
-  texto = texto.replace(/\{(\w+), plural, one \{([^}]*)\} other \{([^}]*)\}\}/g, (_, nombre: string, uno: string, otros: string) => {
+  texto = texto.replace(/\{(\w+), plural, one \{((?:[^{}]|\{[^{}]*\})*)\} other \{((?:[^{}]|\{[^{}]*\})*)\}\}/g, (_, nombre: string, uno: string, otros: string) => {
     const n = Number(valores?.[nombre] ?? 0);
     return (n === 1 ? uno : otros).replace(/#/g, String(n));
   });

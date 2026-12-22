@@ -222,7 +222,8 @@ async def _log_peticiones_lentas(request: Request, call_next):  # noqa: ANN001, 
     return respuesta
 
 
-app.add_middleware(CuerpoAcotado, maximo=1024 * 1024, prefijo="/liga")
+app.add_middleware(CuerpoAcotado, maximo=1024 * 1024, prefijo="/liga",
+                   rutas={"/liga/yo/seguimiento/importar/previsualizar": 2_500_000})
 # ETag antes que la compresión: la etiqueta se calcula sobre el cuerpo sin comprimir.
 app.add_middleware(EtagLiga)
 # Menos datos por la red móvil: las respuestas grandes salen comprimidas (no hay streams que

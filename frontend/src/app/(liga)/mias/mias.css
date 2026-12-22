@@ -26,7 +26,9 @@ html[data-theme="dark"] .lg .mi .mi-halo {
 }
 
 /* La barra de pestañas queda fuera: es fija (abajo en móvil, riel en escritorio). */
-.lg .mi > :not(.mi-halo, .tabbar) { position: relative; z-index: 1; }
+.lg .mi > :not(.mi-halo, .tabbar, dialog) { position: relative; z-index: 1; }
+/* Las hojas son fijas tambien cuando cuelgan directas de main (B10). */
+.lg .mi > .hoja-liga { position: fixed; }
 
 /* Cabecera: «+» en tinta dentro de la cápsula de cristal; botón píldora en escritorio. */
 .lg .mi .mi-crear { display: grid; place-items: center; width: 40px; height: 40px; color: var(--ink); }

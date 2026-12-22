@@ -17,7 +17,7 @@ const estado = vi.hoisted(() => ({
 
 function traducir(catalogo: Record<string, string>, clave: string, valores?: Record<string, string | number>) {
   let texto = catalogo[clave] ?? clave;
-  texto = texto.replace(/\{(\w+), plural, one \{([^}]*)\} other \{([^}]*)\}\}/g, (_, nombre: string, uno: string, otros: string) => {
+  texto = texto.replace(/\{(\w+), plural, one \{((?:[^{}]|\{[^{}]*\})*)\} other \{((?:[^{}]|\{[^{}]*\})*)\}\}/g, (_, nombre: string, uno: string, otros: string) => {
     const n = Number(valores?.[nombre] ?? 0);
     return (n === 1 ? uno : otros).replace(/#/g, String(n));
   });
@@ -115,12 +115,14 @@ const SERIE_TOTAL: SerieCartera = {
   c: ["0", "1", "2.5"],
   s: ["0", "0.5", "1"],
   e: ["0", "0.4", "1.5"],
+  excluidas: [],
 };
 
 const SERIE_SEMANA: SerieCartera = {
   c: ["0", "0.5", "1.1"],
   s: ["0", "0.1", "0.3"],
   e: ["0", "0.2", "0.6"],
+  excluidas: [],
 };
 
 const CARTERA: CarteraResumen = {
@@ -128,7 +130,7 @@ const CARTERA: CarteraResumen = {
 };
 
 const LISTA: ListaResumen = {
-  id: "l1", nombre: "Para vigilar", empresas: 2, items: ["NVDA", "MSFT"],
+  id: "l1", nombre: "Para vigilar", empresas: 2, items: ["NVDA", "MSFT"], precios: [],
 };
 
 const RESUMEN: SeguimientoResumen = {
@@ -145,12 +147,12 @@ const DETALLE: CarteraDetalle = {
   hora_consulta: "10:30",
   posiciones: [
     {
-      ticker: "NVDA", acciones: "10", precio_medio: "150", valor: "1800",
+      ticker: "NVDA", nombre: "Nvidia", acciones: "10", precio_medio: "150", valor: "1800",
       hoy_pct: "1.8", total_pct: "20",
       compras: [{ id: "co1", acciones: "10", precio: "150", fecha: "2026-11-12", origen: "manual" }],
     },
     {
-      ticker: "MSFT", acciones: "5", precio_medio: "400", valor: "1900",
+      ticker: "MSFT", nombre: null, acciones: "5", precio_medio: "400", valor: "1900",
       hoy_pct: "-0.4", total_pct: "-5",
       compras: [{ id: "co2", acciones: "5", precio: "400", fecha: "2026-11-12", origen: "manual" }],
     },
@@ -219,6 +221,9 @@ beforeEach(() => {
       return Promise.resolve({ ok: true });
     }
     if (ruta === "/liga/seguimiento") return Promise.resolve([]);
+    if (ruta.startsWith("/liga/yo/seguimiento/empresas/buscar")) {
+      return estado.buscar(decodeURIComponent(ruta.split("q=")[1] ?? ""));
+    }
     return Promise.resolve({ ok: true });
   });
 });
@@ -250,7 +255,7 @@ describe("Mías con Seguimiento", () => {
     expect(lista.textContent).toContain("Mi criterio");
     expect(lista.textContent).toContain("Para vigilar");
     expect(lista.textContent).toContain("2 empresas");
-    expect(caja.textContent).toContain("Cotizaciones consultadas a las 10:30.");
+    expect(caja.textContent).toContain("Cotizaciones consultadas a las 10:30 de Nueva York.");
     expect(caja.querySelector(".sg-sec")).toBeNull();
     expect(caja.textContent).not.toContain("Carteras");
     expect(caja.textContent).not.toContain("Todavía no tienes estrategias");
@@ -339,12 +344,66 @@ describe("VistaSeguimiento", () => {
     };
     estado.detalle = {
       id: "c1", nombre: "Vacía", estrategia_id: null, valor: "0", hora_consulta: "10:30",
-      posiciones: [], serie: { c: [], s: [], e: [] },
+      posiciones: [], serie: { c: [], s: [], e: [], excluidas: [] },
     };
     montarVista({ escritorio: true });
     await esperar();
     expect(caja.textContent).toContain("Añade tu primera posición");
     expect(caja.querySelector(".mi-boton-pri")?.textContent).toContain("Añadir posición");
+  });
+
+  it("B3 estrategia sin serie: la cifra nombra al S&P 500 y avisa", async () => {
+    estado.detalle = {
+      ...DETALLE,
+      serie: { c: ["0", "2.5"], s: ["0", "1"], e: [], excluidas: [] },
+    };
+    montarVista();
+    await esperar();
+    expect(caja.textContent).toContain("aún no tiene sesiones");
+    expect(caja.textContent).toContain("puntos sobre\nS&P 500");
+    expect(caja.textContent).not.toContain("puntos sobre\nCalidad");
+  });
+
+  it("B23 detalle que falla muestra error con reintentar, no un vacío infinito", async () => {
+    (estado as { detalle: unknown }).detalle = "Error feo de red";
+    invalidar("seguimiento:cartera:c1", "seguimiento:cartera:c1:serie:total");
+    montarVista();
+    await esperar();
+    expect(caja.textContent).toContain("No hemos podido cargar tu seguimiento");
+    expect(caja.textContent).not.toContain("Añade tu primera posición");
+    const boton = [...caja.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("Reintentar"));
+    expect(boton).toBeTruthy();
+  });
+
+  it("fracciones de menos de milésima se escriben con hasta 6 decimales, no como 0", async () => {
+    estado.detalle = {
+      ...DETALLE,
+      posiciones: [{
+        ticker: "NVDA", nombre: "Nvidia", acciones: "0.0004", precio_medio: "150",
+        valor: "0.06", hoy_pct: "1.8", total_pct: "20",
+        compras: [{ id: "co1", acciones: "0.0004", precio: "150", fecha: "2026-11-12", origen: "manual" }],
+      }],
+    };
+    montarVista();
+    await esperar();
+    expect(caja.textContent).toContain("0,0004 acciones");
+    expect(caja.textContent).not.toContain("0 acciones");
+  });
+
+  it("B31 una sola acción se escribe en singular", async () => {
+    estado.detalle = {
+      ...DETALLE,
+      posiciones: [{
+        ticker: "NVDA", nombre: "Nvidia", acciones: "1", precio_medio: "150",
+        valor: "180", hoy_pct: "1.8", total_pct: "20",
+        compras: [{ id: "co1", acciones: "1", precio: "150", fecha: "2026-11-12", origen: "manual" }],
+      }],
+    };
+    montarVista();
+    await esperar();
+    expect(caja.textContent).toContain("1 acción");
+    expect(caja.textContent).not.toContain("1 acciones");
   });
 
   // A partir de aquí: borrados con deshacer (sin confirmación, envío a los 5 s).

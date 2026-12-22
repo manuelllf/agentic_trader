@@ -59,6 +59,12 @@ RASTRO = {
     "suscripciones_push": ("creado", "creado_por", "actualizado_en", "actualizado_por"),
     "avisos": ("creado", "creado_por", "actualizado_en", "actualizado_por"),
     "avisos_admin": ("creado", "creado_por", "actualizado_en", "actualizado_por"),
+    # Seguimiento es privado de cada cuenta (RLS): el autor es siempre su dueño.
+    "carteras_propias": ("creada_en", "usuario_id", None, None),
+    "listas_seguimiento": ("creada_en", "usuario_id", None, None),
+    "compras": ("creada_en", None, None, None),  # hija de carteras_propias
+    "carteras_versiones": ("creada_en", None, None, None),  # hija, solo_anadir
+    "listas_items": ("creada_en", None, None, None),  # hija de listas_seguimiento
     "reportes": ("creado", "autor_id", "resuelto", "resuelto_por"),  # su única mutación real
     "respuestas_ia": ("creada", "creado_por", None, None),  # de solo añadir, caché de IA
     "resultados": (None, None, None, None),  # hija de inscripciones (solo_anadir)

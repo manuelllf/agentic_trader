@@ -62,6 +62,20 @@ def test_esquema_ci_refleja_090_vistas_pantallas() -> None:
     assert "grant select on liga.v_pantallas_escaneos" in texto
 
 
+def test_esquema_ci_refleja_085_seguimiento() -> None:
+    texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
+    bajo = texto.lower()
+    assert "create table liga.carteras_propias (" in bajo
+    assert "create table liga.compras (" in bajo
+    assert "create table liga.carteras_versiones (" in bajo
+    assert "create table liga.listas_seguimiento (" in bajo
+    assert "create table liga.listas_items (" in bajo
+    # carteras_versiones es solo SELECT e INSERT para authenticated (sin UPDATE: B1).
+    assert "grant select, insert on table liga.carteras_versiones to authenticated;" in bajo
+    assert ("create policy propio_crea on liga.carteras_versiones "
+            "for insert to authenticated" in bajo)
+
+
 def test_esquema_ci_refleja_091_procedencia() -> None:
     texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
     bajo = texto.lower()

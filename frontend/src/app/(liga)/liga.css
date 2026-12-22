@@ -541,9 +541,9 @@ html[data-theme="dark"] .lg {
   }
   /* Las páginas de lectura sin riel se centran en toda la ventana. */
   .lg .scroll:not(:has(.tabbar)) { margin-left: 0; width: 100%; }
-  .lg .scroll > :not(.tabbar), .lg .sencilla.con-barra > :not(.tabbar) { width: 100%; max-width: var(--ancho-app); }
+  .lg .scroll > :not(.tabbar, .hoja-liga, dialog), .lg .sencilla.con-barra > :not(.tabbar, .hoja-liga, dialog) { width: 100%; max-width: var(--ancho-app); }
   /* El main ocupa el espacio libre; el límite se aplica a la columna que centra. */
-  .lg .scroll.ancho-amplio > :not(.tabbar) { max-width: var(--ancho-app); }
+  .lg .scroll.ancho-amplio > :not(.tabbar, .hoja-liga, dialog) { max-width: var(--ancho-app); }
   .lg .sencilla.con-barra > .sencilla-top { display: none; }
   .lg .sencilla.con-barra .sencilla-cuerpo.arriba > .ajustes { max-width: none; width: 100%; }
   :root[data-barra="contraida"] .lg { --rail-ancho: 68px; }

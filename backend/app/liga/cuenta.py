@@ -122,6 +122,36 @@ def exportar(db: Session) -> dict:
         from liga.estrategias_revisadas
         where usuario_id = (select auth.uid()) order by estrategia_id
     """)).all()
+    seguimiento_carteras = db.execute(text("""
+        select id::text as id, nombre, estrategia_id::text as estrategia_id, creada_en
+        from liga.carteras_propias
+        where usuario_id = (select auth.uid()) order by creada_en, id
+    """)).all()
+    seguimiento_compras = db.execute(text("""
+        select p.id::text as id, p.cartera_id::text as cartera_id, p.ticker, p.acciones,
+               p.precio, p.fecha, p.origen, p.hash_fila, p.creada_en
+        from liga.compras p
+        join liga.carteras_propias c on c.id = p.cartera_id
+        where c.usuario_id = (select auth.uid()) order by p.creada_en, p.id
+    """)).all()
+    seguimiento_versiones = db.execute(text("""
+        select v.id::text as id, v.cartera_id::text as cartera_id, v.vigente_desde,
+               v.posiciones, v.creada_en
+        from liga.carteras_versiones v
+        join liga.carteras_propias c on c.id = v.cartera_id
+        where c.usuario_id = (select auth.uid()) order by v.creada_en, v.id
+    """)).all()
+    seguimiento_listas = db.execute(text("""
+        select id::text as id, nombre, creada_en
+        from liga.listas_seguimiento
+        where usuario_id = (select auth.uid()) order by creada_en, id
+    """)).all()
+    seguimiento_lista_items = db.execute(text("""
+        select i.lista_id::text as lista_id, i.ticker, i.creada_en
+        from liga.listas_items i
+        join liga.listas_seguimiento l on l.id = i.lista_id
+        where l.usuario_id = (select auth.uid()) order by i.creada_en, i.ticker
+    """)).all()
     visitas = db.execute(text("""
         select inicio, ultima_actividad from liga.exportar_visitas()
         order by inicio, ultima_actividad
@@ -154,6 +184,11 @@ def exportar(db: Session) -> dict:
         "borradores": _filas(borradores),
         "revisiones_estrategia": _filas(revisiones_estrategia),
         "visitas": _filas(visitas),
+        "seguimiento_carteras": _filas(seguimiento_carteras),
+        "seguimiento_compras": _filas(seguimiento_compras),
+        "seguimiento_versiones": _filas(seguimiento_versiones),
+        "seguimiento_listas": _filas(seguimiento_listas),
+        "seguimiento_lista_items": _filas(seguimiento_lista_items),
     }
 
 

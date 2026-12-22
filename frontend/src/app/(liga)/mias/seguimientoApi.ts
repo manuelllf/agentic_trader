@@ -26,7 +26,7 @@ export type FilaImportacionOk = {
   fecha: string;
 };
 
-export type FilaImportacionError = { fila: number; motivo: string };
+export type FilaImportacionError = { fila: number; motivo: string; contenido?: string };
 
 export type PrevisualizacionImportacion = {
   separador: string | null;
@@ -34,8 +34,25 @@ export type PrevisualizacionImportacion = {
   filas_ok: FilaImportacionOk[];
   filas_error: FilaImportacionError[];
   duplicadas: number[];
+  ya_importadas?: number[];
   error: string | null;
 };
+
+export type EmpresaBusquedaSeguimiento = {
+  ticker: string;
+  nombre: string | null;
+  corto: string | null;
+  sector: string | null;
+};
+
+/** Buscador del catálogo comprable: lo que ofrece se puede guardar después. */
+export function buscarEmpresaSeguimiento(
+  q: string, senal?: AbortSignal,
+): Promise<EmpresaBusquedaSeguimiento[] | string> {
+  return llamar<EmpresaBusquedaSeguimiento[]>(
+    `/liga/yo/seguimiento/empresas/buscar?q=${encodeURIComponent(q)}`, { signal: senal },
+  );
+}
 
 type IdOut = components["schemas"]["app__liga__rutas_seguimiento__IdOut"];
 type OkOut = components["schemas"]["OkOut"];

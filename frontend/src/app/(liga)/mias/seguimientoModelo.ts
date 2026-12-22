@@ -46,19 +46,25 @@ export function accionesTexto(valor: string | number, locale: Locale): string {
   return new Intl.NumberFormat(localeTag(locale), { maximumFractionDigits: 6 }).format(n);
 }
 
-export function parsearDecimal(entrada: string): number | null {
+export function parsearDecimal(entrada: string, locale: Locale = "es"): number | null {
   let t = entrada.replace(/[\s$€£%]/g, "").trim();
   if (!t) return null;
   if (t.includes(",") && t.includes(".")) {
     if (t.lastIndexOf(",") > t.lastIndexOf(".")) t = t.replace(/\./g, "").replace(",", ".");
     else t = t.replace(/,/g, "");
   } else if (t.includes(",")) {
-    if (/^[+-]?[1-9]\d{0,2}(,\d{3})+$/.test(t)) t = t.replace(/,/g, "");
-    else if (/^[+-]?\d+,\d+$/.test(t)) t = t.replace(",", ".");
-    else return null;
+    if (t.split(",").length >= 3 && /^[+-]?[1-9]\d{0,2}(,\d{3})+$/.test(t)) t = t.replace(/,/g, "");
+    else if (/^[+-]?\d+,\d+$/.test(t)) {
+      // "1,250" a secas: miles en ingles, decimal con coma en espanol. Manda el idioma.
+      if (/^[+-]?[1-9]\d{0,2},\d{3}$/.test(t) && locale === "en") t = t.replace(/,/g, "");
+      else t = t.replace(",", ".");
+    } else return null;
   } else if (t.includes(".")) {
-    if (/^[+-]?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
-    else if (!/^[+-]?\d+\.\d+$/.test(t)) return null;
+    if (t.split(".").length >= 3 && /^[+-]?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+    else if (/^[+-]?\d+\.\d+$/.test(t)) {
+      // "1.250" a secas: miles en espanol, decimal con punto en ingles. Manda el idioma.
+      if (/^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(t) && locale === "es") t = t.replace(/\./g, "");
+    } else return null;
   } else if (!/^[+-]?\d+$/.test(t)) {
     return null;
   }
@@ -66,8 +72,8 @@ export function parsearDecimal(entrada: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export function normalizarNumero(entrada: string): string | null {
-  const n = parsearDecimal(entrada);
+export function normalizarNumero(entrada: string, locale: Locale = "es"): string | null {
+  const n = parsearDecimal(entrada, locale);
   if (n === null) return null;
   return String(n);
 }
@@ -137,6 +143,18 @@ export function hoyNY(ahora = new Date()): string {
   }
 }
 
+/** Hoy en Nueva York retrocediendo el fin de semana: el defecto de una compra tiene que caber. */
+export function ultimoDiaLaborableNY(ahora = new Date()): string {
+  let dia = hoyNY(ahora);
+  for (;;) {
+    const fecha = new Date(`${dia}T00:00:00Z`);
+    if (Number.isNaN(fecha.getTime())) return dia;
+    const semana = fecha.getUTCDay();
+    if (semana >= 1 && semana <= 5) return dia;
+    dia = new Date(fecha.getTime() - 86_400_000).toISOString().slice(0, 10);
+  }
+}
+
 export function fechaEsValida(valor: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
   const fecha = new Date(`${valor}T00:00:00Z`);
@@ -144,7 +162,58 @@ export function fechaEsValida(valor: string): boolean {
 }
 
 export function fechaNoFutura(valor: string, hoy = hoyNY()): boolean {
-  return fechaEsValida(valor) && valor <= hoy;
+  if (!fechaEsValida(valor) || valor > hoy || valor < "1970-01-01") return false;
+  const diaSemana = new Date(`${valor}T00:00:00Z`).getUTCDay();
+  return diaSemana >= 1 && diaSemana <= 5;
+}
+
+/** Cabe en numeric(18,6) y se escribe sin exponente: es lo que la BD acepta sin 500. */
+export function numeroCabeEnCompra(entrada: string, locale: Locale = "es"): boolean {
+  const n = parsearDecimal(entrada, locale);
+  if (n === null || !(n > 0) || n >= 1e12) return false;
+  const texto = String(n);
+  if (texto.includes("e") || texto.includes("E")) return false;
+  const decimales = texto.includes(".") ? texto.split(".")[1]!.length : 0;
+  return decimales <= 6;
+}
+
+/** Posición recalculada sin las compras ocultas al deshacer: valor y coste van a la par. */
+export function posicionSinCompras(pos: Posicion, idsOcultos: ReadonlySet<string>): Posicion {
+  const visibles = pos.compras.filter((c) => !idsOcultos.has(c.id));
+  // Cada lote lleva su acciones ya ajustada por splits: sin eso, un factor global mezcla
+  // lotes de antes y despues del split y el resto sale inventado (55 en vez de 100 o 10).
+  const ajustadas = (c: Posicion["compras"][number]): number | null => {
+    const valor = (c as { acciones_ajustadas?: string | null }).acciones_ajustadas;
+    if (valor == null) return null;
+    const n = Number(valor);
+    return Number.isFinite(n) ? n : null;
+  };
+  let acciones: number;
+  if (pos.compras.length > 0 && pos.compras.every((c) => ajustadas(c) !== null)) {
+    acciones = visibles.reduce((acc, c) => acc + (ajustadas(c) ?? 0), 0);
+  } else {
+    const rawTotal = pos.compras.reduce((acc, c) => acc + (Number(c.acciones) || 0), 0);
+    const factor = rawTotal > 0 && Number.isFinite(Number(pos.acciones))
+      ? Number(pos.acciones) / rawTotal
+      : 1;
+    const accionesRaw = visibles.reduce((acc, c) => acc + (Number(c.acciones) || 0), 0);
+    acciones = accionesRaw * factor;
+  }
+  const coste = visibles.reduce((acc, c) => acc + (Number(c.acciones) || 0) * (Number(c.precio) || 0), 0);
+  const precio = precioActual(pos);
+  const valor = precio !== null ? precio * acciones : null;
+  const medio = acciones > 0 ? coste / acciones : 0;
+  const totalPct = valor !== null && precio !== null && medio > 0
+    ? String((precio / medio - 1) * 100)
+    : null;
+  return {
+    ...pos,
+    compras: visibles,
+    acciones: String(acciones),
+    precio_medio: String(medio),
+    valor: valor !== null ? String(valor) : null,
+    total_pct: totalPct,
+  };
 }
 
 export function fechaCorta(ymd: string, locale: Locale): string {

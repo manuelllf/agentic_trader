@@ -7,28 +7,53 @@ import hashlib
 import io
 import os
 import re
+import struct
 import unicodedata
-from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+import zipfile
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation, localcontext
 from zoneinfo import ZoneInfo
 
 MAX_BYTES = 2_000_000
 MAX_FILAS = 1000
+MAX_XLSX_DESCOMPRIMIDO = 20_000_000
+MAX_XLSX_FILAS_VISITADAS = 5000
+FECHA_MINIMA = date(1970, 1, 1)
 
 _SEPARADORES = (",", ";", "\t", "|")
 _ZONA_NY = ZoneInfo("America/New_York")
 
-_ALIAS_EMPRESA = {"ticker", "symbol", "simbolo", "activo", "valor", "empresa"}
-_ALIAS_ACCIONES = {"shares", "quantity", "cantidad", "acciones", "numerodeacciones"}
-_ALIAS_PRECIO = {"price", "precio", "preciomedio", "coste", "costbasis"}
-_ALIAS_FECHA = {"date", "fecha", "tradedate", "fechadecompra"}
+_ALIAS_EMPRESA = {"ticker", "symbol", "simbolo", "activo", "valor", "empresa", "company"}
+_ALIAS_ACCIONES = {"shares", "quantity", "cantidad", "acciones", "numerodeacciones", "unidades"}
+_ALIAS_PRECIO = {"price", "precio", "preciomedio", "precioentrada", "entryprice", "avgprice"}
+_ALIAS_COSTE_TOTAL = {"costbasis", "coste", "costetotal", "totalcost", "cost", "importe"}
+_ALIAS_FECHA = {"date", "fecha", "tradedate", "fechadecompra", "fechadeoperacion", "operationdate"}
+_ALIAS_TIPO = {"tipo", "type", "operacion", "operation", "transaction", "transaccion", "movimiento"}
 
 _ALIAS_CABECERA = {
     "empresa": _ALIAS_EMPRESA,
     "acciones": _ALIAS_ACCIONES,
     "precio": _ALIAS_PRECIO,
+    "coste_total": _ALIAS_COSTE_TOTAL,
     "fecha": _ALIAS_FECHA,
+    "tipo": _ALIAS_TIPO,
 }
+
+_MESES_TEXTO = {
+    "ene": 1, "enero": 1, "jan": 1, "january": 1,
+    "feb": 2, "febrero": 2, "february": 2,
+    "mar": 3, "marzo": 3, "march": 3,
+    "abr": 4, "abril": 4, "apr": 4, "april": 4,
+    "may": 5, "mayo": 5,
+    "jun": 6, "junio": 6, "june": 6,
+    "jul": 7, "julio": 7, "july": 7,
+    "ago": 8, "agosto": 8, "aug": 8, "august": 8,
+    "sep": 9, "sept": 9, "septiembre": 9, "september": 9,
+    "oct": 10, "octubre": 10, "october": 10,
+    "nov": 11, "noviembre": 11, "november": 11,
+    "dic": 12, "diciembre": 12, "dec": 12, "december": 12,
+}
+_PIES_BROKER = {"total", "totales", "suma", "resumen", "summary", "grandtotal", "saldo"}
 
 _RE_AMBOS_ES = re.compile(r"^[+-]?[1-9]\d{0,2}(?:\.\d{3})+,\d+$")
 _RE_AMBOS_US = re.compile(r"^[+-]?[1-9]\d{0,2}(?:,\d{3})+\.\d+$")
@@ -61,6 +86,7 @@ def _resultado_error(
         "filas_ok": [],
         "filas_error": [],
         "duplicadas": [],
+        "ya_importadas": [],
         "error": error,
     }
 
@@ -117,7 +143,9 @@ def _mapear_cabecera(fila: list[object]) -> dict[str, int] | None:
         for campo, alias in _ALIAS_CABECERA.items():
             if clave in alias and campo not in indices:
                 indices[campo] = posicion
-    if not {"empresa", "acciones", "precio"} <= indices.keys():
+    if "empresa" not in indices or "acciones" not in indices:
+        return None
+    if "precio" not in indices and "coste_total" not in indices:
         return None
     return indices
 
@@ -126,18 +154,43 @@ def _celda(fila: list[object], indice: int) -> object:
     return fila[indice] if indice < len(fila) else ""
 
 
-def _normalizar_ticker(valor: object) -> str:
+def _clave_nombre(valor: object) -> str:
+    descompuesto = unicodedata.normalize("NFKD", _texto(valor))
+    sin_acentos = "".join(c for c in descompuesto if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", " ", sin_acentos.lower()).strip()
+
+
+def _normalizar_ticker(valor: object, tickers_validos: set[str],
+                       nombres: dict[str, str] | None = None) -> str:
     texto = _texto(valor).strip().upper()
-    for prefijo in ("NASDAQ:", "NYSE:"):
-        if texto.startswith(prefijo):
-            texto = texto[len(prefijo):]
+    texto = re.sub(r"^(NASDAQ|NYSE|AMEX|LSE|OTC)\s*:\s*", "", texto)
+    texto = texto.strip()
     for sufijo in (".O", ".N"):
         if texto.endswith(sufijo):
             texto = texto[:-len(sufijo)]
+    # El snapshot escribe BRK-B: caben punto, barra y guion como separador de clase.
+    variantes = tuple(dict.fromkeys((
+        texto, texto.replace(".", "-"), texto.replace("/", "-"),
+        texto.replace("-", "/"), texto.replace("-", "."),
+        texto.replace(".", "/"), texto.replace("/", "."))))
+    for variante in variantes:
+        if variante in tickers_validos:
+            return variante
+    if nombres:
+        resuelto = nombres.get(_clave_nombre(valor))
+        if resuelto in tickers_validos:
+            return str(resuelto).upper()
     return texto
 
 
-def _numero_a_decimal(valor: object) -> Decimal:
+def _grupo_miles_unico(limpio: str, separador: str) -> bool:
+    # "1,250": un solo grupo de tres cifras; sin convencion del fichero no se sabe si son miles.
+    entera, _, decimales = limpio.partition(separador)
+    return (bool(re.fullmatch(r"[+-]?[1-9]\d{0,2}", entera))
+            and len(decimales) == 3 and decimales.isdigit())
+
+
+def _numero_a_decimal(valor: object, convencion: str | None = None) -> Decimal:
     if isinstance(valor, bool):
         raise ValueError("booleano")
     if isinstance(valor, Decimal):
@@ -160,17 +213,34 @@ def _numero_a_decimal(valor: object) -> Decimal:
                     raise ValueError("formato")
                 normal = limpio.replace(",", "")
         elif "," in limpio:
-            if _RE_MILES_US.fullmatch(limpio):
+            if limpio.count(",") >= 2 and _RE_MILES_US.fullmatch(limpio):
                 normal = limpio.replace(",", "")
             elif _RE_DEC_COMA.fullmatch(limpio):
-                normal = limpio.replace(",", ".")
+                # Con un solo grupo de tres: miles o decimal segun la convencion del fichero.
+                if _grupo_miles_unico(limpio, ","):
+                    if convencion == "US":
+                        normal = limpio.replace(",", "")
+                    elif convencion == "ES":
+                        normal = limpio.replace(",", ".")
+                    else:
+                        raise ValueError("ambiguo")
+                else:
+                    normal = limpio.replace(",", ".")
             else:
                 raise ValueError("formato")
         elif "." in limpio:
-            if _RE_MILES_ES.fullmatch(limpio):
+            if limpio.count(".") >= 2 and _RE_MILES_ES.fullmatch(limpio):
                 normal = limpio.replace(".", "")
             elif _RE_DEC_PUNTO.fullmatch(limpio):
-                normal = limpio
+                if _grupo_miles_unico(limpio, "."):
+                    if convencion == "ES":
+                        normal = limpio.replace(".", "")
+                    elif convencion == "US":
+                        normal = limpio
+                    else:
+                        raise ValueError("ambiguo")
+                else:
+                    normal = limpio
             else:
                 raise ValueError("formato")
         else:
@@ -183,20 +253,53 @@ def _numero_a_decimal(valor: object) -> Decimal:
             raise ValueError("decimal") from exc
     if not numero.is_finite():
         raise ValueError("no finito")
+    # Cabe en numeric(18,6) de compras: sin el corte, la BD rechazaría con un 500.
+    if abs(numero) >= Decimal(10) ** 12:
+        raise ValueError("fuera de rango")
+    with localcontext() as ctx:
+        ctx.prec = 60
+        try:
+            ajustado = numero.quantize(Decimal("0.000001"))
+        except InvalidOperation as exc:
+            raise ValueError("fuera de rango") from exc
+    if ajustado != numero:
+        raise ValueError("demasiados decimales")
     return numero
 
 
-def _parsear_fecha(valor: object) -> date | None:
+def _fecha_cabe(fecha: date) -> date | None:
+    # Bolsa cerrada en fin de semana y fechas absurdas: mejor error de fila que dato falso.
+    if fecha < FECHA_MINIMA or fecha.weekday() >= 5:
+        return None
+    return fecha
+
+
+def _ultimo_dia_laborable(fecha: date) -> date:
+    # Sin fecha en el fichero manda el ultimo dia de bolsa, no un sabado que luego no cabe.
+    while fecha.weekday() >= 5:
+        fecha -= timedelta(days=1)
+    return fecha
+
+
+def _sin_hora(texto: str) -> str:
+    # Con hora: se queda el dia, que es lo que el broker anota como fecha de la operacion.
+    return re.sub(
+        r"[T ]\d{1,2}:\d{2}(:\d{2})?(\.\d+)?[ ]?(AM|PM|A\.M\.|P\.M\.)?"
+        r"([+-]\d{2}:?\d{2}|Z)?$",
+        "", texto, flags=re.IGNORECASE)
+
+
+def _parsear_fecha(valor: object, formato: str = "DMY") -> date | None:
     if isinstance(valor, datetime):
-        return valor.date()
+        return _fecha_cabe(valor.date())
     if isinstance(valor, date):
-        return valor
-    texto = _texto(valor).strip()
+        return _fecha_cabe(valor)
+    texto = _sin_hora(_texto(valor).strip())
     coincidencia = _RE_ISO.fullmatch(texto)
     if coincidencia:
         try:
-            return date(int(coincidencia.group(1)), int(coincidencia.group(2)),
-                        int(coincidencia.group(3)))
+            return _fecha_cabe(date(int(coincidencia.group(1)), int(coincidencia.group(2)),
+                                     int(coincidencia.group(3))))
         except ValueError:
             return None
     coincidencia = _RE_DMY.fullmatch(texto)
@@ -204,18 +307,121 @@ def _parsear_fecha(valor: object) -> date | None:
         primero = int(coincidencia.group(1))
         segundo = int(coincidencia.group(3))
         anio = int(coincidencia.group(4))
-        try:
-            return date(anio, segundo, primero)
-        except ValueError:
-            pass
-        # MM/DD solo si el dia (segundo numero) es inequivoco.
-        if segundo > 12:
+        orden = [(anio, primero, segundo), (anio, segundo, primero)] \
+            if formato == "MDY" else [(anio, segundo, primero), (anio, primero, segundo)]
+        for anio_c, mes, dia in orden:
             try:
-                return date(anio, primero, segundo)
+                return _fecha_cabe(date(anio_c, mes, dia))
+            except ValueError:
+                continue
+        return None
+    coincidencia = re.fullmatch(r"(\d{1,2})[ ./-]([^\W\d_]+?)[ ./-](\d{4})", texto, re.IGNORECASE)
+    if coincidencia:
+        clave = _clave_nombre(coincidencia.group(2)).replace(" ", "")
+        mes = _MESES_TEXTO.get(clave) or _MESES_TEXTO.get(clave[:3])
+        if mes:
+            try:
+                return _fecha_cabe(date(int(coincidencia.group(3)), mes,
+                                        int(coincidencia.group(1))))
             except ValueError:
                 return None
         return None
+    coincidencia = re.fullmatch(r"([^\W\d_]+?)[ ]+(\d{1,2})(?:,)?[ ]+(\d{4})", texto, re.IGNORECASE)
+    if coincidencia:
+        clave = _clave_nombre(coincidencia.group(1)).replace(" ", "")
+        mes = _MESES_TEXTO.get(clave) or _MESES_TEXTO.get(clave[:3])
+        if mes:
+            try:
+                return _fecha_cabe(date(int(coincidencia.group(3)), mes,
+                                        int(coincidencia.group(2))))
+            except ValueError:
+                return None
     return None
+
+
+def _detectar_formato_fechas(datos: list[tuple[int, list[object]]],
+                              indice: int) -> tuple[str, bool]:
+    # Una fecha inequivoca en el fichero fija el orden de todas las demas del mismo fichero.
+    # La hora se quita antes: "03/16/2026 10:15:00" tambien es prueba de orden MDY.
+    dmy = mdy = 0
+    for _, fila in datos:
+        texto = _sin_hora(_texto(_celda(fila, indice)).strip())
+        coincidencia = _RE_DMY.fullmatch(texto)
+        if not coincidencia:
+            continue
+        primero, segundo = int(coincidencia.group(1)), int(coincidencia.group(3))
+        if primero > 12 and segundo <= 12:
+            dmy += 1
+        elif segundo > 12 and primero <= 12:
+            mdy += 1
+    return ("MDY" if mdy > dmy else "DMY"), (dmy + mdy) > 0
+
+
+def _convencion_de_numero(limpio: str) -> str | None:
+    # Prueba US/ES que deja un numero, o None si no prueba nada ("1,250" a secas no prueba).
+    # Una celda no numerica ("N.A") no vota: su punto no es separador decimal de nada.
+    if not re.fullmatch(r"[+-]?[0-9][0-9.,]*", limpio):
+        return None
+    if "." in limpio and "," in limpio:
+        return "ES" if limpio.rfind(",") > limpio.rfind(".") else "US"
+    for separador, convencion_miles in ((",", "US"), (".", "ES")):
+        if separador not in limpio:
+            continue
+        partes = limpio.lstrip("+-").split(separador)
+        if len(partes) >= 3:
+            if (re.fullmatch(r"[1-9]\d{0,2}", partes[0])
+                    and all(len(p) == 3 and p.isdigit() for p in partes[1:])):
+                return convencion_miles
+            return None
+        if len(partes) == 2 and not _grupo_miles_unico(limpio, separador):
+            # Un solo separador fuera del patron de miles: ese signo es el decimal.
+            return "ES" if separador == "," else "US"
+        return None
+    return None
+
+
+def _detectar_convencion_numeros(datos: list[tuple[int, list[object]]],
+                                 indices: dict[str, int], separador: str | None,
+                                 formato: str, formato_probado: bool) -> str | None:
+    # Primero la evidencia del propio fichero; el separador y el orden de fechas, despues.
+    votos: set[str] = set()
+    for _, fila in datos:
+        for campo in ("acciones", "precio", "coste_total"):
+            if campo not in indices:
+                continue
+            celda = _celda(fila, indices[campo])
+            if not isinstance(celda, str):
+                continue
+            limpio = _RE_ESPACIOS.sub("", celda.strip())
+            if limpio:
+                convencion = _convencion_de_numero(limpio)
+                if convencion:
+                    votos.add(convencion)
+    if len(votos) == 1:
+        return votos.pop()
+    if separador == ";":
+        return "ES"
+    if separador == ",":
+        return "US"
+    if formato_probado:
+        return "US" if formato == "MDY" else "ES"
+    return None
+
+
+def _motivo_tipo(fila: list[object], indices: dict[str, int]) -> str | None:
+    if "tipo" not in indices:
+        return None
+    valor = _clave_nombre(_celda(fila, indices["tipo"])).replace(" ", "")
+    if not valor:
+        return None
+    if valor.startswith(("sell", "vent", "sold", "sale")) or valor in {"salida", "cierre"}:
+        return "venta_no_soportada"
+    if "divid" in valor or valor in {"div", "distribution", "distribucion"}:
+        return "dividendo_no_soportado"
+    if valor.startswith(("buy", "compra", "bought", "purchase")) \
+            or valor in {"entrada", "long", "apertura", "adquisicion"}:
+        return None
+    return "tipo_no_soportado"
 
 
 def _normalizar_fila(
@@ -223,30 +429,48 @@ def _normalizar_fila(
     indices: dict[str, int],
     tickers_validos: set[str],
     hoy: date,
+    formato_fecha: str = "DMY",
+    nombres: dict[str, str] | None = None,
+    convencion: str | None = None,
 ) -> dict | str:
-    ticker = _normalizar_ticker(_celda(fila, indices["empresa"]))
+    motivo_tipo = _motivo_tipo(fila, indices)
+    if motivo_tipo is not None:
+        return motivo_tipo
+    ticker = _normalizar_ticker(_celda(fila, indices["empresa"]), tickers_validos, nombres)
     if ticker not in tickers_validos:
         return "ticker_desconocido"
     try:
-        acciones = _numero_a_decimal(_celda(fila, indices["acciones"]))
-    except ValueError:
-        return "numero_invalido"
+        acciones = _numero_a_decimal(_celda(fila, indices["acciones"]), convencion)
+    except ValueError as exc:
+        return "numero_ambiguo" if str(exc) == "ambiguo" else "numero_invalido"
     if acciones <= 0:
         return "valor_no_positivo"
-    try:
-        precio = _numero_a_decimal(_celda(fila, indices["precio"]))
-    except ValueError:
-        return "numero_invalido"
+    if "precio" in indices:
+        try:
+            precio = _numero_a_decimal(_celda(fila, indices["precio"]), convencion)
+        except ValueError as exc:
+            return "numero_ambiguo" if str(exc) == "ambiguo" else "numero_invalido"
+    else:
+        # Cost Basis es el coste total: el precio por acción sale de dividirlo.
+        try:
+            coste_total = _numero_a_decimal(_celda(fila, indices["coste_total"]), convencion)
+        except ValueError as exc:
+            return "numero_ambiguo" if str(exc) == "ambiguo" else "numero_invalido"
+        if coste_total <= 0:
+            return "valor_no_positivo"
+        with localcontext() as ctx:
+            ctx.prec = 28
+            precio = (coste_total / acciones).quantize(Decimal("0.000001")).normalize()
     if precio <= 0:
         return "valor_no_positivo"
     if "fecha" in indices:
         celda_fecha = _celda(fila, indices["fecha"])
         if isinstance(celda_fecha, (date, datetime)):
-            fecha_valor = _parsear_fecha(celda_fecha)
+            fecha_valor = _parsear_fecha(celda_fecha, formato_fecha)
         elif _texto(celda_fecha).strip() == "":
             fecha_valor = hoy
         else:
-            fecha_valor = _parsear_fecha(celda_fecha)
+            fecha_valor = _parsear_fecha(celda_fecha, formato_fecha)
             if fecha_valor is None:
                 return "fecha_invalida"
     else:
@@ -263,58 +487,151 @@ def _normalizar_fila(
     }
 
 
+def _contenido_fila(fila: list[object]) -> str:
+    partes = [_texto(celda).strip() for celda in fila]
+    return " · ".join(p for p in partes if p)[:160]
+
+
 def _procesar_filas(
     filas: list[tuple[int, list[object]]],
     separador: str | None,
     codificacion: str | None,
     tickers_validos: set[str],
+    nombres: dict[str, str] | None = None,
 ) -> dict:
+    # Los informes del broker suelen traer título antes de la cabecera: se busca.
     posicion_cabecera = None
+    indices = None
+    no_vacias = 0
     for posicion, (_, fila) in enumerate(filas):
-        if not _fila_vacia(fila):
+        # Las vacias tambien cuentan: sin tope se pasean cientos de miles de filas en blanco.
+        if posicion >= MAX_XLSX_FILAS_VISITADAS:
+            break
+        if _fila_vacia(fila):
+            continue
+        no_vacias += 1
+        if no_vacias > 20:
+            break
+        indices = _mapear_cabecera(fila)
+        if indices is not None:
             posicion_cabecera = posicion
             break
-    if posicion_cabecera is None:
+    if posicion_cabecera is None or indices is None:
         return _resultado_error("cabecera_invalida", separador, codificacion)
-    indices = _mapear_cabecera(filas[posicion_cabecera][1])
-    if indices is None:
-        return _resultado_error("cabecera_invalida", separador, codificacion)
-    datos = [
-        (numero, fila)
-        for numero, fila in filas[posicion_cabecera + 1:]
-        if not _fila_vacia(fila)
-    ]
-    if len(datos) > MAX_FILAS:
-        return _resultado_error("demasiadas_filas", separador, codificacion)
-    hoy = datetime.now(_ZONA_NY).date()
+    datos = []
+    for numero, fila in filas[posicion_cabecera + 1:]:
+        if _fila_vacia(fila):
+            continue
+        clave_empresa = _clave_nombre(_celda(fila, indices["empresa"])).replace(" ", "")
+        if clave_empresa in _PIES_BROKER:
+            continue
+        datos.append((numero, fila))
+        if len(datos) > MAX_FILAS:
+            return _resultado_error("demasiadas_filas", separador, codificacion)
+    formato_fecha, formato_probado = _detectar_formato_fechas(datos, indices["fecha"]) \
+        if "fecha" in indices else ("DMY", False)
+    convencion = _detectar_convencion_numeros(
+        datos, indices, separador, formato_fecha, formato_probado)
+    hoy = _ultimo_dia_laborable(datetime.now(_ZONA_NY).date())
     filas_ok: list[dict] = []
     filas_error: list[dict] = []
-    duplicadas: list[int] = []
-    vistas: set[str] = set()
     for numero, fila in datos:
-        normalizada = _normalizar_fila(fila, indices, tickers_validos, hoy)
+        normalizada = _normalizar_fila(
+            fila, indices, tickers_validos, hoy, formato_fecha, nombres, convencion)
         if isinstance(normalizada, str):
-            filas_error.append({"fila": numero, "motivo": normalizada})
+            filas_error.append(
+                {"fila": numero, "motivo": normalizada, "contenido": _contenido_fila(fila)})
             continue
-        huella = huella_fila(
-            normalizada["ticker"],
-            normalizada["acciones"],
-            normalizada["precio"],
-            normalizada["fecha"],
-        )
-        if huella in vistas:
-            duplicadas.append(numero)
-            continue
-        vistas.add(huella)
+        # Dos filas iguales pueden ser dos compras reales: entran las dos (B15).
         filas_ok.append({"fila": numero, **normalizada})
     return {
         "separador": separador,
         "codificacion": codificacion,
         "filas_ok": filas_ok,
         "filas_error": filas_error,
-        "duplicadas": duplicadas,
+        "duplicadas": [],
+        "ya_importadas": [],
         "error": None,
     }
+
+
+def _contar_miembro_crudo(zf: zipfile.ZipFile, info: zipfile.ZipInfo,
+                           total: int) -> int | None:
+    # Descomprime el flujo real del miembro sin fiarse del tamano declarado en el indice.
+    # Devuelve el nuevo total, o None si el miembro no se puede contar (openpyxl lo rechazara).
+    import zlib
+
+    if info.flag_bits & 0x1:
+        return None
+    fp = zf.fp
+    try:
+        fp.seek(info.header_offset)
+        cabecera = fp.read(30)
+        if len(cabecera) < 30 or cabecera[:4] != b"PK\x03\x04":
+            return None
+        largo_nombre, largo_extra = struct.unpack("<HH", cabecera[26:30])
+        fp.seek(largo_nombre + largo_extra, io.SEEK_CUR)
+        restantes = info.compress_size
+        if info.compress_type == zipfile.ZIP_STORED:
+            while restantes > 0:
+                trozo = fp.read(min(65536, restantes))
+                if not trozo:
+                    return None
+                restantes -= len(trozo)
+                total += len(trozo)
+                if total > MAX_XLSX_DESCOMPRIMIDO:
+                    return total
+            return total
+        if info.compress_type != zipfile.ZIP_DEFLATED:
+            with zf.open(info) as miembro:
+                while True:
+                    trozo = miembro.read(65536)
+                    if not trozo:
+                        break
+                    total += len(trozo)
+                    if total > MAX_XLSX_DESCOMPRIMIDO:
+                        return total
+            return total
+        descompresor = zlib.decompressobj(-15)
+        while restantes > 0 and not descompresor.eof:
+            entrada = fp.read(min(65536, restantes))
+            if not entrada:
+                return None
+            restantes -= len(entrada)
+            while entrada:
+                salida = descompresor.decompress(entrada, 65536)
+                total += len(salida)
+                if total > MAX_XLSX_DESCOMPRIMIDO:
+                    return total
+                entrada = descompresor.unconsumed_tail
+                if not salida and not entrada:
+                    break
+        # Flujo deflate truncado: no se conto entero y openpyxl podria inflarlo igual.
+        if info.compress_size > 0 and not descompresor.eof:
+            return None
+        return total
+    except Exception:
+        return None
+
+
+def _xlsx_demasiado_grande(contenido: bytes) -> bool:
+    # El tamano declarado del zip se puede falsear: se cuentan los bytes reales al descomprimir.
+    total = 0
+    try:
+        with zipfile.ZipFile(io.BytesIO(contenido)) as zf:
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                contado = _contar_miembro_crudo(zf, info, total)
+                # Sin conteo no hay envio: un miembro ilegible cierra el archivo entero.
+                if contado is None:
+                    return True
+                total = contado
+                if total > MAX_XLSX_DESCOMPRIMIDO:
+                    return True
+    except Exception:
+        return False
+    return False
 
 
 def _leer_xlsx(contenido: bytes) -> list[tuple[int, list[object]]] | None:
@@ -327,27 +644,62 @@ def _leer_xlsx(contenido: bytes) -> list[tuple[int, list[object]]] | None:
     except Exception:
         return None
     try:
-        hoja = libro.worksheets[0]
-        return [
-            (indice, list(fila))
-            for indice, fila in enumerate(hoja.iter_rows(values_only=True), start=1)
-        ]
+        primera: list[tuple[int, list[object]]] | None = None
+        for hoja in libro.worksheets:
+            filas: list[tuple[int, list[object]]] = []
+            cabecera = False
+            datos = 0
+            no_vacias = 0
+            visitadas = 0
+            for indice, fila_tupla in enumerate(hoja.iter_rows(values_only=True), start=1):
+                # Tope de filas paseadas, vacias incluidas: 200.000 en blanco paran aqui.
+                visitadas += 1
+                if visitadas > MAX_XLSX_FILAS_VISITADAS:
+                    break
+                fila = list(fila_tupla)
+                if _fila_vacia(fila):
+                    continue
+                no_vacias += 1
+                if not cabecera and _mapear_cabecera(fila) is not None:
+                    cabecera = True
+                    filas.append((indice, fila))
+                    continue
+                filas.append((indice, fila))
+                if cabecera:
+                    datos += 1
+                    if datos > MAX_FILAS:
+                        break
+                elif no_vacias > 25:
+                    break
+            if primera is None:
+                primera = filas
+            if cabecera:
+                return filas
+        return primera
     finally:
         libro.close()
 
 
-def previsualizar(nombre_fichero: str, contenido: bytes, tickers_validos: set[str]) -> dict:
+def previsualizar(nombre_fichero: str, contenido: bytes,
+                  tickers_validos: set[str],
+                  nombres: dict[str, str] | None = None) -> dict:
     """Returns the preview dict described in the Seguimiento import plan."""
     if len(contenido) > MAX_BYTES:
         return _resultado_error("fichero_demasiado_grande")
     extension = os.path.splitext(nombre_fichero.lower())[1]
     if extension == ".xlsx":
+        if not contenido.strip():
+            return _resultado_error("fichero_vacio")
+        if _xlsx_demasiado_grande(contenido):
+            return _resultado_error("fichero_demasiado_grande")
         filas = _leer_xlsx(contenido)
         if filas is None:
             return _resultado_error("formato_no_soportado")
-        return _procesar_filas(filas, None, None, tickers_validos)
+        return _procesar_filas(filas, None, None, tickers_validos, nombres)
     if extension != ".csv":
         return _resultado_error("formato_no_soportado")
+    if not contenido.strip():
+        return _resultado_error("fichero_vacio")
     try:
         texto = contenido.decode("utf-8-sig", errors="strict")
         codificacion = "utf-8-sig"
@@ -358,13 +710,46 @@ def previsualizar(nombre_fichero: str, contenido: bytes, tickers_validos: set[st
         except UnicodeDecodeError:
             return _resultado_error("codificacion_no_soportada")
     validos: list[tuple[str, list[tuple[int, list[str]]]]] = []
+    con_cabecera: list[tuple[str, list[tuple[int, list[str]]]]] = []
     for separador in _SEPARADORES:
         filas = _leer_csv(texto, separador)
-        if filas is not None and _columnas_consistentes(filas):
+        if filas is None:
+            continue
+        if _columnas_consistentes(filas):
             validos.append((separador, filas))
-    if not validos:
+        # Con título o pie del broker las columnas no son uniformes: manda la cabecera.
+        posicion_cabecera = None
+        indices = None
+        no_vacias = 0
+        for posicion, (_, fila) in enumerate(filas):
+            if _fila_vacia(fila):
+                continue
+            no_vacias += 1
+            if no_vacias > 20:
+                break
+            indices = _mapear_cabecera(fila)
+            if indices is not None:
+                posicion_cabecera = posicion
+                break
+        if posicion_cabecera is None or indices is None:
+            continue
+        ancho = len(filas[posicion_cabecera][1])
+        buenas = malas = 0
+        for _, fila in filas[posicion_cabecera + 1:]:
+            if _fila_vacia(fila):
+                continue
+            if _clave_nombre(_celda(fila, indices["empresa"])).replace(" ", "") in _PIES_BROKER:
+                continue
+            if len(fila) == ancho:
+                buenas += 1
+            else:
+                malas += 1
+        if buenas and malas <= buenas // 5:
+            con_cabecera.append((separador, filas))
+    candidatos = con_cabecera or validos
+    if not candidatos:
         return _resultado_error("separador_no_detectado", None, codificacion)
-    if len(validos) > 1:
+    if len(candidatos) > 1:
         return _resultado_error("separador_ambiguo", None, codificacion)
-    separador, filas = validos[0]
-    return _procesar_filas(filas, separador, codificacion, tickers_validos)
+    separador, filas = candidatos[0]
+    return _procesar_filas(filas, separador, codificacion, tickers_validos, nombres)

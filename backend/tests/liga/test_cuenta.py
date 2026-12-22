@@ -187,6 +187,23 @@ def test_exportar_solo_trae_lo_propio(api) -> None:  # noqa: ANN001
                    "(lemon_id, usuario_id, producto, estado, actualizado_lemon) "
                    "values (%s, %s, 'mensual', 'subscription_created', now())", (compra, uid))
 
+    # B32: la descarga incluye también el Seguimiento propio, y solo el propio.
+    cartera_a, cartera_b = uuid.uuid4(), uuid.uuid4()
+    lista_a, lista_b = uuid.uuid4(), uuid.uuid4()
+    for uid, cartera_id, lista_id, ticker in (
+            (a, cartera_a, lista_a, "NVDA"), (b, cartera_b, lista_b, "KO")):
+        cx.execute("insert into liga.carteras_propias (id, usuario_id, nombre) "
+                   "values (%s, %s, 'Seguimiento export')", (cartera_id, uid))
+        cx.execute("insert into liga.compras (cartera_id, ticker, acciones, precio, fecha) "
+                   "values (%s, %s, 2, 100, '2026-11-03')", (cartera_id, ticker))
+        cx.execute("insert into liga.carteras_versiones (cartera_id, vigente_desde, posiciones) "
+                   "values (%s, '2026-11-09', %s::jsonb)",
+                   (cartera_id, '[{"ticker": "' + ticker + '", "acciones": "2"}]'))
+        cx.execute("insert into liga.listas_seguimiento (id, usuario_id, nombre) "
+                   "values (%s, %s, 'Lista export')", (lista_id, uid))
+        cx.execute("insert into liga.listas_items (lista_id, ticker) values (%s, %s)",
+                   (lista_id, ticker))
+
     r = cliente.get("/liga/yo/exportar", headers=cab(a))
     assert r.status_code == 200, r.text
     cuerpo = r.json()
@@ -222,6 +239,16 @@ def test_exportar_solo_trae_lo_propio(api) -> None:  # noqa: ANN001
     assert eid_a not in ids_b
     assert [c["lemon_id"] for c in r_b.json()["compras"]] == [compras[1]]
     assert r_b.json()["procedencia"] is None
+    assert [c["nombre"] for c in cuerpo["seguimiento_carteras"]] == ["Seguimiento export"]
+    assert cuerpo["seguimiento_carteras"][0]["id"] == str(cartera_a)
+    assert [c["ticker"] for c in cuerpo["seguimiento_compras"]] == ["NVDA"]
+    assert cuerpo["seguimiento_compras"][0]["cartera_id"] == str(cartera_a)
+    assert len(cuerpo["seguimiento_versiones"]) == 1
+    assert cuerpo["seguimiento_versiones"][0]["cartera_id"] == str(cartera_a)
+    assert [c["nombre"] for c in cuerpo["seguimiento_listas"]] == ["Lista export"]
+    assert [i["ticker"] for i in cuerpo["seguimiento_lista_items"]] == ["NVDA"]
+    assert [c["ticker"] for c in r_b.json()["seguimiento_compras"]] == ["KO"]
+    assert [i["ticker"] for i in r_b.json()["seguimiento_lista_items"]] == ["KO"]
 
 
 # ---- baja: confirmación, admin y 503 sin clave -------------------------------------------------

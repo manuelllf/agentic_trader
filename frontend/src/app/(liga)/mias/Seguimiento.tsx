@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { useConfirmar } from "@/components/Confirmar";
 import { normalizeLocale } from "@/i18n/locale";
@@ -50,6 +51,7 @@ import {
   dolaresConSigno,
   fechaCorta,
   parsearPct,
+  posicionSinCompras,
   puntoFinalSerie,
   precioActual,
   resultadoPosicion,
@@ -127,20 +129,6 @@ function esSerie(valor: unknown): valor is SerieCartera {
   return typeof valor === "object" && valor !== null && "c" in valor && "s" in valor;
 }
 
-function DetallePreciosOculto({
-  id, onDatos,
-}: { id: string; onDatos: (posiciones: readonly Posicion[]) => void }) {
-  const { datos } = useCache<CarteraDetalle | string>(
-    `seguimiento:cartera:${id}`,
-    () => getDetalleCartera(id),
-    120_000,
-  );
-  useEffect(() => {
-    if (esDetalle(datos)) onDatos(datos.posiciones);
-  }, [datos, onDatos]);
-  return null;
-}
-
 function ListaSeguimiento({
   carteras, listas, horaConsulta, onAbrir,
 }: {
@@ -197,7 +185,9 @@ function ListaSeguimiento({
           </li>
         ))}
       </ul>
-      <p className="sg-pie">{t("seguimiento_pie_vivo_hora", { hora: horaConsulta })}</p>
+      {horaConsulta && (
+        <p className="sg-pie">{t("seguimiento_pie_vivo_hora", { hora: horaConsulta })}</p>
+      )}
     </>
   );
 }
@@ -271,13 +261,16 @@ function MaestroSeguimiento({
           );
         })}
       </ul>
-      <p className="mi-maestro-pie">{t("seguimiento_pie_vivo_hora", { hora: horaConsulta })}</p>
+      {horaConsulta && (
+        <p className="mi-maestro-pie">{t("seguimiento_pie_vivo_hora", { hora: horaConsulta })}</p>
+      )}
     </section>
   );
 }
 
 function DetalleCartera({
   cartera, detalle, serie, periodo, modoPos, nombres, estrategiaEnlazada, movil, horaConsulta,
+  detalleError = false, onReintentar,
   onVolver, onPeriodo, onModo, onComparar, onAbrirPosicion, onAddPosicion, onOpciones,
 }: {
   cartera: CarteraResumen;
@@ -289,6 +282,8 @@ function DetalleCartera({
   estrategiaEnlazada: Estrategia | null;
   movil: boolean;
   horaConsulta: string;
+  detalleError?: boolean;
+  onReintentar?: () => void;
   onVolver: () => void;
   onPeriodo: () => void;
   onModo: (modo: "diario" | "total") => void;
@@ -305,12 +300,15 @@ function DetalleCartera({
   const sub = vacia
     ? t("seguimiento_cartera_sub_nueva")
     : t("seguimiento_cartera_sub", { valor: dolares(valor, locale) });
-  const nombreRef = estrategiaEnlazada?.nombre
-    ?? (cartera.estrategia_id ? t("seguimiento_estrategia") : t("seguimiento_sp500"));
-  const dif = serie
-    ? diferenciaSerie(serie, Boolean(cartera.estrategia_id))
-    : (periodo === "total" ? parsearPct(cartera.dif) : null);
   const fin = puntoFinalSerie(serie);
+  const sinSerieEstrategia = Boolean(cartera.estrategia_id) && serie !== null
+    && serie.c.length > 0 && fin.e === null;
+  const nombreRef = !sinSerieEstrategia && estrategiaEnlazada?.nombre
+    ? estrategiaEnlazada.nombre
+    : t("seguimiento_sp500");
+  const dif = serie
+    ? diferenciaSerie(serie, Boolean(cartera.estrategia_id) && fin.e !== null)
+    : (periodo === "total" ? parsearPct(cartera.dif) : null);
   const etiquetaEstrategia = estrategiaEnlazada?.nombre ?? (cartera.estrategia_id ? t("seguimiento_estrategia") : null);
 
   return (
@@ -334,7 +332,14 @@ function DetalleCartera({
         </button>
       </div>
 
-      {vacia ? (
+      {detalleError && !detalle ? (
+        <div className="sg-hueco sg-hueco-cartera" role="alert">
+          <h2>{t("seguimiento_error_cargar")}</h2>
+          <button type="button" className="mi-boton-pri" onClick={onReintentar}>
+            {t("seguimiento_reintentar")}
+          </button>
+        </div>
+      ) : vacia ? (
         <>
           <div className="sg-hueco sg-hueco-cartera">
             <h2>{t("seguimiento_primera_posicion_t")}</h2>
@@ -363,6 +368,14 @@ function DetalleCartera({
               {t(periodo === "total" ? "seguimiento_total" : "seguimiento_semana")}
             </button>
           </div>
+          {sinSerieEstrategia && (
+            <p className="sg-pie">{t("seguimiento_estrategia_sin_sesiones")}</p>
+          )}
+          {(serie?.excluidas?.length ?? 0) > 0 && (
+            <p className="sg-pie">
+              {t("seguimiento_sin_cotizaciones_curva", { tickers: serie!.excluidas!.join(", ") })}
+            </p>
+          )}
 
           {serie ? (
             <CurvaSeguimiento
@@ -438,7 +451,7 @@ function DetalleCartera({
                       <b>{nombre}</b>
                       <small>
                         {t("seguimiento_acciones_valor", {
-                          acciones: accionesTexto(p.acciones, locale),
+                          acciones: Number(p.acciones), texto: accionesTexto(p.acciones, locale),
                           valor: p.valor != null ? dolares(Number(p.valor), locale) : "-",
                         })}
                       </small>
@@ -455,11 +468,11 @@ function DetalleCartera({
           <button type="button" className="mi-boton-pri" onClick={onAddPosicion}>
             {t("seguimiento_anadir_posicion")}
           </button>
-          <p className="sg-pie">
-            {t("seguimiento_pie_vivo_hora", { hora: horaConsulta })}
-            {" "}
-            {t("seguimiento_pie_dividendos")}
-          </p>
+          {horaConsulta && (
+            <p className="sg-pie">
+              {t("seguimiento_pie_vivo_hora", { hora: horaConsulta })}
+            </p>
+          )}
         </>
       )}
     </div>
@@ -561,7 +574,7 @@ function DetallePosicion({
             <button type="button" className="cu-celda alta sg-compra" data-repone={c.id}
               disabled={colapsandoCompraId === c.id} onClick={() => onEditarCompra(c)}>
               <span className="t">
-                <b>{t("seguimiento_acciones", { acciones: accionesTexto(c.acciones, locale) })}</b>
+                <b>{t("seguimiento_acciones", { acciones: Number(c.acciones), texto: accionesTexto(c.acciones, locale) })}</b>
                 <small>{fechaCorta(c.fecha, locale)}</small>
               </span>
               <span className="valor fuerte num">{dolares(Number(c.precio), locale)}</span>
@@ -654,7 +667,9 @@ function DetalleLista({
       <button type="button" className="mi-boton-pri" onClick={onAnadir}>
         {t("seguimiento_anadir_empresa")}
       </button>
-      <p className="sg-pie">{t("seguimiento_pie_vivo_hora", { hora: horaConsulta })}</p>
+      {horaConsulta && (
+        <p className="sg-pie">{t("seguimiento_pie_vivo_hora", { hora: horaConsulta })}</p>
+      )}
     </div>
   );
 }
@@ -685,7 +700,7 @@ export function VistaSeguimiento({
   const [posicionTicker, setPosicionTicker] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<PeriodoSerie>("total");
   const [modoPos, setModoPos] = useState<"diario" | "total">("diario");
-  const [precios, setPrecios] = useState<Record<string, PrecioLista>>({});
+  const montado = useSyncExternalStore(() => () => undefined, () => true, () => false);
   const [hojaCrear, setHojaCrear] = useState<"cartera" | "lista" | "importar" | null>(null);
   const [hojaCartera, setHojaCartera] = useState(false);
   const [hojaLista, setHojaLista] = useState(false);
@@ -704,6 +719,8 @@ export function VistaSeguimiento({
   const temporizadorColapsoRef = useRef<number | null>(null);
   const tokenRef = useRef<string | null>(null);
   const vezRef = useRef(0);
+  const [ultimoDetalle, setUltimoDetalle] = useState<{ id: string; detalle: CarteraDetalle } | null>(null);
+  const [ultimaSerie, setUltimaSerie] = useState<{ clave: string; serie: SerieCartera } | null>(null);
 
   const seleccionValida: Seleccion | null = seleccion
     ? (seleccion.tipo === "cartera"
@@ -732,29 +749,51 @@ export function VistaSeguimiento({
   );
   const detalle = esDetalle(detalleHook.datos) ? detalleHook.datos : null;
   const serie = esSerie(serieHook.datos) ? serieHook.datos : null;
+  if (detalle && carteraId && ultimoDetalle?.detalle !== detalle) {
+    setUltimoDetalle({ id: carteraId, detalle });
+  }
+  if (serie && carteraId && ultimaSerie?.serie !== serie) {
+    setUltimaSerie({ clave: `${carteraId}:${periodo}`, serie });
+  }
+  // Lo que se ve se queda hasta que llegue lo nuevo: nada de huecos al refrescar (B30).
+  const detalleVisible = detalle
+    ?? (detalleHook.cargando && ultimoDetalle?.id === carteraId
+      ? ultimoDetalle.detalle
+      : null);
+  const serieVisible = serie
+    ?? (serieHook.cargando && ultimaSerie?.clave === `${carteraId}:${periodo}`
+      ? ultimaSerie.serie
+      : null);
+  const detalleError = (detalleHook.fallo || typeof detalleHook.datos === "string")
+    && detalle === null && detalleVisible === null;
 
-  const guardarPrecios = useCallback((posiciones: readonly Posicion[]) => {
-    setPrecios((prev) => {
-      let cambio = false;
-      const siguiente = { ...prev };
-      for (const p of posiciones) {
-        const clave = p.ticker.toUpperCase();
-        const dato = { precio: precioActual(p), hoy: parsearPct(p.hoy_pct) };
-        const actual = siguiente[clave];
-        if (!actual || actual.precio !== dato.precio || actual.hoy !== dato.hoy) {
-          siguiente[clave] = dato;
-          cambio = true;
-        }
-      }
-      return cambio ? siguiente : prev;
-    });
-  }, []);
-
+  const nombresApi: Record<string, string> = {};
+  if (detalleVisible) {
+    for (const p of detalleVisible.posiciones) {
+      if (p.nombre) nombresApi[p.ticker.toUpperCase()] = p.nombre;
+    }
+  }
+  if (listaActiva) {
+    for (const p of listaActiva.precios ?? []) {
+      if (p.nombre) nombresApi[p.ticker.toUpperCase()] = p.nombre;
+    }
+  }
   const tickersNombres: string[] = [];
-  if (detalle) for (const p of detalle.posiciones) tickersNombres.push(p.ticker);
-  if (listaActiva) tickersNombres.push(...listaActiva.items);
-  if (posicionTicker) tickersNombres.push(posicionTicker);
-  const nombres = useNombresEmpresas(tickersNombres);
+  if (detalleVisible) {
+    for (const p of detalleVisible.posiciones) {
+      if (!nombresApi[p.ticker.toUpperCase()]) tickersNombres.push(p.ticker);
+    }
+  }
+  if (listaActiva) {
+    tickersNombres.push(...listaActiva.items.filter(
+      (ticker) => !nombresApi[ticker.toUpperCase()],
+    ));
+  }
+  if (posicionTicker && !nombresApi[posicionTicker.toUpperCase()]) {
+    tickersNombres.push(posicionTicker);
+  }
+  const nombresBuscados = useNombresEmpresas(tickersNombres);
+  const nombres = { ...nombresBuscados, ...nombresApi };
 
   const estrategiaEnlazada = carteraActiva?.estrategia_id
     ? estrategias.find((e) => e.id === carteraActiva.estrategia_id) ?? null
@@ -995,8 +1034,8 @@ export function VistaSeguimiento({
     seleccionar("cartera", nuevoId);
   };
 
-  const posicionSel = posicionTicker && detalle
-    ? detalle.posiciones.find((p) => p.ticker === posicionTicker) ?? null
+  const posicionSel = posicionTicker && detalleVisible
+    ? detalleVisible.posiciones.find((p) => p.ticker === posicionTicker) ?? null
     : null;
   // Ocultan a la vez lo deshacible ya colapsado y lo enviado aún sin respuesta, cada uno en
   // su lista o cartera: la caché vieja no repone ninguna fila mientras tanto.
@@ -1025,7 +1064,7 @@ export function VistaSeguimiento({
       && pendiente.carteraId === carteraActiva.id) comprasOcultas.add(pendiente.compraId);
   }
   const posicionVisible = posicionSel && comprasOcultas.size > 0
-    ? { ...posicionSel, compras: posicionSel.compras.filter((c) => !comprasOcultas.has(c.id)) }
+    ? posicionSinCompras(posicionSel, comprasOcultas)
     : posicionSel;
   const avisoDeshacer = pendiente && pendiente.fase !== "enviando" ? (
     <AvisoDeshacer
@@ -1145,6 +1184,13 @@ export function VistaSeguimiento({
     </>
   );
 
+  // Dentro de main.mi: las reglas de hoja cuelgan de .lg .mi y fuera pierden el estilo.
+  const destinoPortal = montado
+    ? (document.querySelector(".lg .mi") ?? document.querySelector(".lg") ?? document.body)
+    : null;
+  const hojasPortal = destinoPortal ? createPortal(hojas, destinoPortal) : hojas;
+  const dialogoPortal = destinoPortal ? createPortal(dialogo, destinoPortal) : dialogo;
+
   if (!resumen && !resumenHook.fallo && typeof resumenHook.datos !== "string") {
     const esqueleto = (
       <div className="mi-vacio-app" role="status" aria-live="polite">
@@ -1191,7 +1237,12 @@ export function VistaSeguimiento({
         <DetalleLista
           lista={listaVisible}
           nombres={nombres}
-          precios={precios}
+          precios={Object.fromEntries(
+            (listaVisible.precios ?? []).map((p) => [p.ticker.toUpperCase(), {
+              precio: p.precio != null ? Number(p.precio) : null,
+              hoy: p.hoy_pct != null ? Number(p.hoy_pct) : null,
+            }]),
+          )}
           movil={!escritorio}
           horaConsulta={horaConsulta}
           colapsandoTicker={pendiente?.tipo === "empresa" && pendiente.fase === "colapsando"
@@ -1221,14 +1272,16 @@ export function VistaSeguimiento({
       return (
         <DetalleCartera
           cartera={carteraActiva}
-          detalle={detalle}
-          serie={serie}
+          detalle={detalleVisible}
+          serie={serieVisible}
           periodo={periodo}
           modoPos={modoPos}
           nombres={nombres}
           estrategiaEnlazada={estrategiaEnlazada}
           movil={!escritorio}
           horaConsulta={horaConsulta}
+          detalleError={detalleError}
+          onReintentar={refrescarCartera}
           onVolver={volverLista}
           onPeriodo={() => setPeriodo((p) => (p === "total" ? "semana" : "total"))}
           onModo={setModoPos}
@@ -1279,15 +1332,8 @@ export function VistaSeguimiento({
             </div>
           )}
         </div>
-        {listaActiva && carteras.length > 0 && (
-          <div hidden>
-            {carteras.map((c) => (
-              <DetallePreciosOculto key={c.id} id={c.id} onDatos={guardarPrecios} />
-            ))}
-          </div>
-        )}
-        {hojas}
-        {dialogo}
+        {hojasPortal}
+        {dialogoPortal}
         {avisoDeshacer}
       </>
     );
@@ -1295,7 +1341,7 @@ export function VistaSeguimiento({
 
   return (
     <>
-      <div className="lv-principal sg-movil">
+      <div className="fi lv-principal sg-movil">
         {activa ? detalleActivo : (
           <ListaSeguimiento
             carteras={carteras}
@@ -1305,15 +1351,8 @@ export function VistaSeguimiento({
           />
         )}
       </div>
-      {listaActiva && carteras.length > 0 && (
-        <div hidden>
-          {carteras.map((c) => (
-            <DetallePreciosOculto key={c.id} id={c.id} onDatos={guardarPrecios} />
-          ))}
-        </div>
-      )}
-      {hojas}
-      {dialogo}
+      {hojasPortal}
+      {dialogoPortal}
       {avisoDeshacer}
     </>
   );

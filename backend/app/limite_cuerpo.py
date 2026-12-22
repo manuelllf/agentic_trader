@@ -15,15 +15,25 @@ class _Excedido(Exception):
 
 
 class CuerpoAcotado:
-    def __init__(self, app: ASGIApp, maximo: int, prefijo: str = "/") -> None:
+    def __init__(self, app: ASGIApp, maximo: int, prefijo: str = "/",
+                 rutas: dict[str, int] | None = None) -> None:
         self.app, self.maximo, self.prefijo = app, maximo, prefijo
+        self.rutas = rutas or {}
+
+    def _limite_para(self, ruta: str) -> int | None:
+        limite = self.maximo if ruta.startswith(self.prefijo) else None
+        for prefijo_ruta, maximo_ruta in self.rutas.items():
+            if ruta.startswith(prefijo_ruta):
+                limite = maximo_ruta
+        return limite
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or not scope["path"].startswith(self.prefijo):
+        limite = self._limite_para(scope["path"]) if scope["type"] == "http" else None
+        if limite is None:
             await self.app(scope, receive, send)
             return
         declarado = dict(scope["headers"]).get(b"content-length")
-        if declarado is not None and declarado.isdigit() and int(declarado) > self.maximo:
+        if declarado is not None and declarado.isdigit() and int(declarado) > limite:
             await self._rechazar(send)
             return
 
@@ -35,7 +45,7 @@ class CuerpoAcotado:
             mensaje = await receive()
             if mensaje["type"] == "http.request":
                 leidos += len(mensaje.get("body", b""))
-                if leidos > self.maximo:
+                if leidos > limite:
                     raise _Excedido
             return mensaje
 

@@ -585,7 +585,7 @@
   "api_error_seg_nombre_largo": "El nombre no puede tener más de 60 caracteres.",
   "api_error_seg_ticker": "Esa empresa no está en el catálogo.",
   "api_error_seg_numero": "Las acciones y el precio tienen que ser mayores que cero.",
-  "api_error_seg_fecha": "Elige una fecha válida que no sea futura.",
+  "api_error_seg_fecha": "Elige un día de lunes a viernes, desde 1970 y que no sea futuro.",
   "api_error_seg_limite": "Has alcanzado el límite de elementos de seguimiento.",
   "api_error_seg_duplicada": "Esa empresa ya está en la lista.",
   "api_error_seg_estrategia": "Elige una estrategia tuya.",

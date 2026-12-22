@@ -1798,6 +1798,9 @@
               {
                 "format": "date",
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Fecha"
@@ -1828,8 +1831,7 @@
         "required": [
           "ticker",
           "acciones",
-          "precio",
-          "fecha"
+          "precio"
         ],
         "title": "CompraIn",
         "type": "object"
@@ -1839,6 +1841,17 @@
           "acciones": {
             "title": "Acciones",
             "type": "string"
+          },
+          "acciones_ajustadas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acciones Ajustadas"
           },
           "fecha": {
             "format": "date",
@@ -2701,6 +2714,52 @@
           "sector"
         ],
         "title": "EmpresaBusquedaOut",
+        "type": "object"
+      },
+      "EmpresaBusquedaSeguimientoOut": {
+        "properties": {
+          "corto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corto"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker"
+        ],
+        "title": "EmpresaBusquedaSeguimientoOut",
         "type": "object"
       },
       "EmpresaElegidaOut": {
@@ -4184,6 +4243,17 @@
           "ticker": {
             "title": "Ticker",
             "type": "string"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
           }
         },
         "required": [
@@ -5774,6 +5844,14 @@
           "nombre": {
             "title": "Nombre",
             "type": "string"
+          },
+          "precios": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PrecioTickerOut"
+            },
+            "title": "Precios",
+            "type": "array"
           }
         },
         "required": [
@@ -7106,6 +7184,17 @@
             ],
             "title": "Hoy Pct"
           },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
           "precio_medio": {
             "title": "Precio Medio",
             "type": "string"
@@ -7147,6 +7236,52 @@
           "compras"
         ],
         "title": "PosicionSeguimientoOut",
+        "type": "object"
+      },
+      "PrecioTickerOut": {
+        "properties": {
+          "hoy_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoy Pct"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker"
+        ],
+        "title": "PrecioTickerOut",
         "type": "object"
       },
       "PremioOut": {
@@ -8268,6 +8403,17 @@
       },
       "RechazoOut": {
         "properties": {
+          "contenido": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contenido"
+          },
           "fila": {
             "title": "Fila",
             "type": "integer"
@@ -9361,6 +9507,14 @@
               "type": "string"
             },
             "title": "E",
+            "type": "array"
+          },
+          "excluidas": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluidas",
             "type": "array"
           },
           "s": {
@@ -20442,6 +20596,65 @@
           }
         },
         "summary": "Serie Cartera",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/empresas/buscar": {
+      "get": {
+        "operationId": "buscar_empresas_liga_yo_seguimiento_empresas_buscar_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 60,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmpresaBusquedaSeguimientoOut"
+                  },
+                  "title": "Response Buscar Empresas Liga Yo Seguimiento Empresas Buscar Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Buscar Empresas",
         "tags": [
           "liga",
           "liga-seguimiento"

@@ -585,7 +585,7 @@
   "api_error_seg_nombre_largo": "The name cannot be longer than 60 characters.",
   "api_error_seg_ticker": "That company is not in the catalog.",
   "api_error_seg_numero": "Shares and price must be greater than zero.",
-  "api_error_seg_fecha": "Choose a valid date that is not in the future.",
+  "api_error_seg_fecha": "Choose a Monday to Friday date, from 1970 onwards and not in the future.",
   "api_error_seg_limite": "You have reached the tracking limit.",
   "api_error_seg_duplicada": "That company is already in the list.",
   "api_error_seg_estrategia": "Choose one of your strategies.",

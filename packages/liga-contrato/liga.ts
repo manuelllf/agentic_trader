@@ -2795,6 +2795,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/yo/seguimiento/empresas/buscar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Buscar Empresas */
+        get: operations["buscar_empresas_liga_yo_seguimiento_empresas_buscar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/yo/seguimiento/importar": {
         parameters: {
             query?: never;
@@ -3551,7 +3568,7 @@ export interface components {
             /** Acciones */
             acciones: string | number;
             /** Fecha */
-            fecha: string;
+            fecha?: string | null;
             /** Precio */
             precio: string | number;
             /** Ticker */
@@ -3561,6 +3578,8 @@ export interface components {
         CompraOut: {
             /** Acciones */
             acciones: string;
+            /** Acciones Ajustadas */
+            acciones_ajustadas?: string | null;
             /**
              * Fecha
              * Format: date
@@ -3854,6 +3873,17 @@ export interface components {
             nombre: string | null;
             /** Sector */
             sector: string | null;
+            /** Ticker */
+            ticker: string;
+        };
+        /** EmpresaBusquedaSeguimientoOut */
+        EmpresaBusquedaSeguimientoOut: {
+            /** Corto */
+            corto?: string | null;
+            /** Nombre */
+            nombre?: string | null;
+            /** Sector */
+            sector?: string | null;
             /** Ticker */
             ticker: string;
         };
@@ -4275,6 +4305,8 @@ export interface components {
             precio: string | number;
             /** Ticker */
             ticker: string;
+            /** Tipo */
+            tipo?: string | null;
         };
         /** FilaJornada */
         FilaJornada: {
@@ -4833,6 +4865,11 @@ export interface components {
             items: string[];
             /** Nombre */
             nombre: string;
+            /**
+             * Precios
+             * @default []
+             */
+            precios: components["schemas"]["PrecioTickerOut"][];
         };
         /** ListaUsuarios */
         ListaUsuarios: {
@@ -5286,6 +5323,8 @@ export interface components {
             compras: components["schemas"]["CompraOut"][];
             /** Hoy Pct */
             hoy_pct: string | null;
+            /** Nombre */
+            nombre?: string | null;
             /** Precio Medio */
             precio_medio: string;
             /** Ticker */
@@ -5294,6 +5333,17 @@ export interface components {
             total_pct: string | null;
             /** Valor */
             valor: string | null;
+        };
+        /** PrecioTickerOut */
+        PrecioTickerOut: {
+            /** Hoy Pct */
+            hoy_pct?: string | null;
+            /** Nombre */
+            nombre?: string | null;
+            /** Precio */
+            precio?: string | null;
+            /** Ticker */
+            ticker: string;
         };
         /**
          * PremioOut
@@ -5652,6 +5702,8 @@ export interface components {
         };
         /** RechazoOut */
         RechazoOut: {
+            /** Contenido */
+            contenido?: string | null;
             /** Fila */
             fila: number;
             /** Motivo */
@@ -6045,6 +6097,11 @@ export interface components {
             c: string[];
             /** E */
             e: string[];
+            /**
+             * Excluidas
+             * @default []
+             */
+            excluidas: string[];
             /** S */
             s: string[];
         };
@@ -12420,6 +12477,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SerieOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buscar_empresas_liga_yo_seguimiento_empresas_buscar_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmpresaBusquedaSeguimientoOut"][];
                 };
             };
             /** @description Validation Error */

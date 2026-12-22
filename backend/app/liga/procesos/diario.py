@@ -158,6 +158,7 @@ _vivo_cache: dict[int, tuple[float, dict | None]] = {}
 _cache_tickers: dict[str, tuple[float, list[precios.Cierre]]] = {}
 _vivo_candado = threading.Lock()
 _vivo_en_vuelo: set[int] = set()
+_tickers_en_vuelo: set[str] = set()
 _vivo_generacion = 0
 
 
@@ -168,19 +169,26 @@ def cotizaciones_recientes(tickers: list[str]) -> dict[str, list[precios.Cierre]
     if not unicos:
         return {}
     hoy = datetime.now(UTC).astimezone(calendario.TZ_NUEVA_YORK).date()
+    # La red va sin candado: con el cerrojo puesto, una descarga lenta paraba a todos.
+    # Lo ya en vuelo lo devuelve la primera llamada; esta no duplica la descarga.
     with _vivo_candado:
         ahora = time.monotonic()
         faltan = [t for t in unicos
-                  if t not in _cache_tickers or ahora - _cache_tickers[t][0] >= _VIVO_TTL]
-        if faltan:
-            try:
-                nuevas = precios.descargar(faltan, hoy - timedelta(days=7))
-            except Exception:
-                logger.exception("No se pudieron descargar cotizaciones recientes")
-            else:
-                marca = time.monotonic()
-                for t in faltan:
-                    _cache_tickers[t] = (marca, nuevas.get(t, []))
+                  if (t not in _cache_tickers or ahora - _cache_tickers[t][0] >= _VIVO_TTL)
+                  and t not in _tickers_en_vuelo]
+        _tickers_en_vuelo.update(faltan)
+    if faltan:
+        nuevas: dict[str, list[precios.Cierre]] = {}
+        try:
+            nuevas = precios.descargar(faltan, hoy - timedelta(days=7))
+        except Exception:
+            logger.exception("No se pudieron descargar cotizaciones recientes")
+        with _vivo_candado:
+            marca = time.monotonic()
+            for t in faltan:
+                _cache_tickers[t] = (marca, nuevas.get(t, []))
+                _tickers_en_vuelo.discard(t)
+    with _vivo_candado:
         return {t: _cache_tickers[t][1] for t in unicos if t in _cache_tickers}
 
 
@@ -367,6 +375,7 @@ def olvidar_vivo() -> None:
         _vivo_generacion += 1
         _vivo_cache.clear()
         _cache_tickers.clear()
+        _tickers_en_vuelo.clear()
 
 
 # --- El proceso ----------------------------------------------------------------------------------
