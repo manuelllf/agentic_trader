@@ -43,7 +43,7 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --extra dev
       # Solo la liguilla bloquea: el resto arrastra deuda previa (imports sin ordenar). B008 =
       # `Depends` como valor por defecto, el idioma de FastAPI del código.
@@ -81,7 +81,7 @@ jobs:
       AGENTE_TEST_DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # `analytics` (duckdb) para las pruebas del archivo histórico; `postgres` (psycopg) para las
       # que hablan con la base de pruebas.
       - run: uv sync --extra dev --extra analytics --extra postgres
@@ -131,7 +131,7 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --extra dev
       # Solo informa por ahora: hay avisos conocidos sin triar todavía. Cuando se haga la primera
       # pasada de limpieza, quitar `continue-on-error` para que CI corte en adelante.
@@ -174,7 +174,7 @@ jobs:
           git diff --exit-code -- liga.ts
       - run: npm test
       # Cache oficial de Next: sin ella cada run compila desde cero.
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: frontend/.next/cache
           key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('frontend/src/**') }}
