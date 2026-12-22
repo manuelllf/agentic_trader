@@ -75,7 +75,8 @@ def enviar_lote(fabrica=fabrica_sistema):
                 ruta=("/en" if idioma == "en" else "") + "/blog/" + fila["slug"],
                 pie=translate("blog_correo_articulo_pie", idioma),
                 ajustes_texto=translate("blog_correo_baja_enlace", idioma),
-                ajustes_ruta=("/en" if idioma == "en" else "") + "/blog/boletin/baja?token="
+                ajustes_ruta=("/en/blog/newsletter/unsubscribe?token=" if idioma == "en"
+                              else "/blog/boletin/baja?token=")
                 + quote(fila["token_baja"], safe=""),
                 legal_texto=translate("correo_legal", idioma))
             aceptada = correo.enviar(fila["correo"], fila["titulo"], texto, html)

@@ -1,6 +1,6 @@
 // Menú y pie de la web pública: una sola fuente para la cabecera y el pie de todas las páginas públicas.
 import type { Locale } from "@/i18n/locale";
-import { esRutaTraducible, partir, quitarIdioma, rutaEnIngles } from "@/i18n/rutas";
+import { quitarIdioma, rutaEnIdioma } from "@/i18n/rutas";
 import { ORDEN_ESTILOS } from "@/lib/liga/portada";
 import { GUIAS } from "../aprender/guias";
 import { ESTRATEGIAS_CASA } from "../estrategias/casas";
@@ -27,10 +27,7 @@ export type SeccionPublica = (typeof MENU_PUBLICO)[number]["id"];
 
 /** La ruta en el idioma pedido. Solo lleva `/en` quien tiene versión inglesa: las páginas de la app no, y darían 404. */
 export function hrefPublico(ruta: string, idioma: Locale): string {
-  const [sola, resto] = partir(ruta);
-  const base = quitarIdioma(sola);
-  const tieneVersionEn = esRutaTraducible(base) || /^\/(blog|criptico)(\/|$)/.test(base);
-  return `${idioma === "en" && tieneVersionEn ? rutaEnIngles(base) : base}${resto}`;
+  return rutaEnIdioma(ruta, idioma);
 }
 
 /** La sección del menú a la que pertenece la ruta, o null si no es de ninguna (Quiénes somos, Legal...). */

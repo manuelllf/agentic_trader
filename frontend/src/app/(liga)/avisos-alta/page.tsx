@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
 import {
   activarAvisos, avisosAltaPara, correoInicial, guardarAvisosCorreo, marcarAvisosPreguntados, posponerAvisos,
   type PantallaAvisos,
@@ -12,6 +14,7 @@ import { AvisosAltaVista } from "./AvisosAltaVista";
 
 export default function AvisosAlta() {
   const t = useTranslations();
+  const idioma = normalizeLocale(useLocale()) ?? "es";
   const { estado, yo } = useSesionRequerida("/avisos-alta");
   const sb = useSupabase();
   const [destino, setDestino] = useState<string | null>(null);
@@ -26,7 +29,7 @@ export default function AvisosAlta() {
     if (estado !== "dentro" || !yo) return;
     let vivo = true;
     const params = new URLSearchParams(window.location.search);
-    const next = destinoSeguro(params.get("next"));
+    const next = rutaEnIdioma(destinoSeguro(params.get("next")), idioma);
     const origen = params.get("desde") === "estrategia" ? "estrategia" : "resto";
     const creada = sb ? sb.auth.getSession().then(({ data }) => data.session?.user.created_at) : Promise.resolve(undefined);
     void Promise.all([avisosAltaPara(origen, next), creada]).then(([resultado, creadaEn]) => {
@@ -39,7 +42,7 @@ export default function AvisosAlta() {
       setVariante(resultado);
     });
     return () => { vivo = false; };
-  }, [estado, yo, sb]);
+  }, [estado, yo, sb, idioma]);
 
   // El correo se guarda con cualquier salida de la pantalla; sin tocar la dirección que ya eligiera.
   async function guardarCorreo() {

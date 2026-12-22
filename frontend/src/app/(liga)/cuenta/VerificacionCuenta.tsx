@@ -3,8 +3,10 @@
 // Verificación en dos pasos con app de códigos (como PantallaDosPasos en la app).
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { useTranslations } from "next-intl";
+import Link from "@/components/Enlace";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
 import { useBusquedaUrl, useMedia } from "@/lib/navegador";
 import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { useSesion } from "../_sesion/SesionContext";
@@ -39,6 +41,7 @@ export function VerificacionCuenta() {
   const pedido = new URLSearchParams(useBusquedaUrl()).get("next");
   const next = destinoSeguro(pedido);
   const destino = pedido ? next : null;
+  const idioma = normalizeLocale(useLocale()) ?? "es";
 
   useEffect(() => {
     if (alta.current.cliente !== sb) alta.current = { cliente: sb, iniciada: false };
@@ -48,7 +51,7 @@ export function VerificacionCuenta() {
     (async () => {
       const { data: sesion } = await sb.auth.getSession();
       if (!sesion.session) {
-        window.location.replace(`/entrar?next=${encodeURIComponent("/cuenta/verificacion?next=" + next)}`);
+        window.location.replace(rutaEnIdioma(`/entrar?next=${encodeURIComponent("/cuenta/verificacion?next=" + next)}`, idioma));
         return;
       }
       const { data: nivel } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -76,7 +79,7 @@ export function VerificacionCuenta() {
       }
       setEstado({ paso: "alta", factorId: data.id, qr: data.totp.qr_code, secreto: data.totp.secret, uri: data.totp.uri });
     })();
-  }, [sb, next]);
+  }, [sb, next, idioma]);
 
   const verificar = async () => {
     if (!sb || ocupado || codigo.length !== LONGITUD_CODIGO || (estado.paso !== "alta" && estado.paso !== "codigo")) return;

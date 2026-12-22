@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { LOCALE_CHANGED, LOCALE_COOKIE, normalizeLocale, idiomaAlEntrar, idiomaDeRuta,
   deviceLocale, paginaPublicaIdioma, readCookie, VISITOR_COOKIE, type Locale } from "./locale";
-import { esRutaTraducible, rutaEnIdioma } from "./rutas";
+import { esRutaTraducible, quitarIdioma, rutaEnIdioma } from "./rutas";
 import { cargarDocumento } from "./documento";
 
 type Account = { id: string; locale: Locale | null };
@@ -157,6 +157,15 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
       clearVisitorLocale();
     });
   }, [applyLocale]);
+
+  // La entrada por el acceso en un idioma deja ese idioma en el dispositivo: la vuelta del correo lo encuentra igual.
+  // Sin elección de visitante: no pisa lo guardado en la cuenta.
+  useEffect(() => {
+    const base = quitarIdioma(window.location.pathname);
+    if (!["/entrar", "/registrar", "/recuperar"].includes(base)) return;
+    if (normalizeLocale(readCookie(LOCALE_COOKIE, document.cookie))) return;
+    saveCookies(idiomaDeRuta(window.location.pathname) ?? "es", false);
+  }, []);
 
   // En las páginas públicas el idioma del dispositivo no cambia la página; cambiarlo aquí dejaría el texto en español con `lang="en"`.
   useEffect(() => {

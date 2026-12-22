@@ -4,7 +4,7 @@
 // de la casa, confianza con tarjeta oscura simulada, boletín, suscripción y crucigrama críptico.
 
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useTranslations } from "next-intl";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import type { EstadoCriptico } from "@/lib/criptico/estado";

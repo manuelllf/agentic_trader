@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { Fragment, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { signo } from "@vennett/liga-dominio";

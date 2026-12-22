@@ -3,7 +3,7 @@
 // Cartera de la ficha como en la app: nombres de empresa, compra media, filas planas y tabla alineada en escritorio.
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useLocale, useTranslations } from "next-intl";
 import { localeTag, normalizeLocale } from "@/i18n/locale";
 import {

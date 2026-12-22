@@ -69,11 +69,17 @@ def _datos(datos: Sequence[tuple[str, str]]) -> str:
     return (f'<table {_PRES} style="border-collapse:collapse;margin:0 0 20px;">{filas}</table>')
 
 
-def _logo(base: str) -> str:
+def _logo(base: str, idioma: str = "es") -> str:
     # Enlaza a la liga. Lleva su pastilla clara: Gmail en modo oscuro no invierte las imágenes.
     imagen = (f'<img src="{escape(base)}/correo/marca-correo.png" width="200" height="48" '
               'alt="Vennett" style="display:block;border:0;margin:0 0 28px;">')
-    return f'<a href="{escape(base)}/liga" style="text-decoration:none;border:0;">{imagen}</a>'
+    liga = "/en/liga" if idioma == "en" else "/liga"
+    return f'<a href="{escape(base)}{liga}" style="text-decoration:none;border:0;">{imagen}</a>'
+
+
+def _ruta_en_idioma(ruta: str, idioma: str) -> str:
+    # Solo la liga llega sin prefijo desde los avisos: el resto ya va en su idioma o es de la app.
+    return "/en/liga" if idioma == "en" and ruta == "/liga" else ruta
 
 
 def render(*, idioma: str, asunto: str, intro: str, enlace_texto: str, ruta: str, pie: str,
@@ -83,7 +89,9 @@ def render(*, idioma: str, asunto: str, intro: str, enlace_texto: str, ruta: str
     """Devuelve (texto, html) del correo. `meta`, `filas` y `datos` son opcionales: sin ellas no hay
     fecha ni tablas."""
     base = settings.url_publica
-    enlace, ajustes, legal = base + ruta, base + ajustes_ruta, base + "/legal/aviso"
+    enlace = base + _ruta_en_idioma(ruta, idioma)
+    ajustes = base + ajustes_ruta
+    legal = base + ("/en/legal/notice" if idioma == "en" else "/legal/aviso")
     lista = ", ".join(f"{t} ({d})" if d else t for t, d in filas)
     dominio = base.removeprefix("https://")
     cifras = "\n".join(f"{etiqueta}: {valor}" for etiqueta, valor in datos)
@@ -109,7 +117,7 @@ def render(*, idioma: str, asunto: str, intro: str, enlace_texto: str, ruta: str
         f'<table {_PRES} class="hoja" '
         'style="max-width:600px;background:#FFFFFF;border-radius:6px;">',
         f'<tr><td style="padding:28px 28px 24px;{_LETRA}">',
-        _logo(base),
+        _logo(base, idioma),
         f'<h1 class="tinta" style="{_H1}">{e(asunto)}</h1>',
         f'<p class="gris" style="{_META}">{e(meta)}</p>',
         f'<p class="cita tinta" style="{_CITA}">{e(cita)}</p>' if cita else "",

@@ -179,6 +179,9 @@ describe("oauth consent helpers", () => {
     expect(rutaLoginConRetorno("auth-123")).toBe(
       "/entrar?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dauth-123",
     );
+    expect(rutaLoginConRetorno("auth-123", "en")).toBe(
+      "/en/sign-in?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dauth-123",
+    );
   });
 });
 

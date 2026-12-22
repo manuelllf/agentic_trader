@@ -3,6 +3,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useSyncExternalStore } from "react";
 import { irAPagina } from "@/lib/navegar";
+import { browserLocale, idiomaDeRuta } from "@/i18n/locale";
+import { quitarIdioma, rutaEnIdioma } from "@/i18n/rutas";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const CLAVE = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -62,13 +64,14 @@ export async function tokenSesion(signal?: AbortSignal): Promise<{ token: string
 export async function sesionCaducada(): Promise<void> {
   if (typeof window === "undefined") return;
   const aqui = window.location.pathname + window.location.search;
-  if (aqui.startsWith("/entrar")) return;
+  if (quitarIdioma(window.location.pathname) === "/entrar") return;
   try {
     await supabase()?.auth.signOut();
   } catch {
     // Sin red o sin sesión que cerrar: se va a entrar igualmente.
   }
-  irAPagina(`/entrar?next=${encodeURIComponent(aqui)}`);
+  const idioma = idiomaDeRuta(window.location.pathname) ?? browserLocale();
+  irAPagina(rutaEnIdioma(`/entrar?next=${encodeURIComponent(aqui)}`, idioma));
 }
 
 /** Solo rutas propias, para que `?next=` no pueda mandar a otra web. */

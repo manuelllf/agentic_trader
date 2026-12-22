@@ -7,6 +7,7 @@ import re
 import time
 import unicodedata
 import uuid
+from typing import Literal
 from urllib.parse import urlsplit
 
 import httpx
@@ -53,6 +54,8 @@ class RegistroIn(CorreoIn):
     alias: str = Field(min_length=3, max_length=20)
     clave: SecretStr
     acepta_terminos: bool
+    # Sin el campo (app ya instalada) vale la cabecera, como hasta ahora.
+    idioma: Literal["es", "en"] | None = None
     edad: int
     # Opcional: la app ya instalada no lo manda y el alta sigue igual.
     procedencia: ProcedenciaIn | None = None
@@ -185,7 +188,7 @@ def registrar(body: RegistroIn, request: Request, background: BackgroundTasks) -
         raise HTTPException(422, "Usa al menos 8 caracteres, una mayúscula y un símbolo.")
     respuesta = _enviar("signup", {"email": email, "password": clave,
                       "data": {"alias": alias, "terminos_version": VERSION_TERMINOS,
-                               "idioma": _idioma(request), "edad": body.edad}},
+                               "idioma": body.idioma or _idioma(request), "edad": body.edad}},
             origen + ENLACE_CONFIRMAR)
     _programar_tras_alta(respuesta, body, background)
     _vigilar_pico()

@@ -9,6 +9,7 @@ const reportar = vi.hoisted(() => vi.fn());
 vi.mock("next-intl", async (original) => ({
   ...(await original<typeof import("next-intl")>()),
   useTranslations: () => createTranslator({ locale: "es", messages: system }),
+  useLocale: () => "es",
 }));
 vi.mock("@/lib/liga/errores", () => ({ reportarError: reportar }));
 vi.mock("./_sesion/Sesion", () => ({ Sesion: () => <button data-testid="sesion" /> }));

@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { Marca } from "./(liga)/_ui/Marca";
 import "./(liga)/liga/ranking.css";
 import "./(liga)/_ui/grupos.css";

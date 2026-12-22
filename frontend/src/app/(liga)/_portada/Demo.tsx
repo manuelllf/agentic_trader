@@ -4,7 +4,7 @@
 // y criba en tres pasos con selector de tamaño de cartera (3, 5, 7 o 10 empresas).
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ORDEN_ESTILOS, type PortadaDemo } from "@/lib/liga/portada";

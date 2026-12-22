@@ -48,6 +48,7 @@ vi.mock("next-intl", async (importOriginal) => {
     ...(await importOriginal<object>()),
     useTranslations: () => (clave: string, vars?: Record<string, unknown>) =>
       (textos[clave] ?? clave).replace(/\{(\w+)\}/g, (_, k) => String(vars?.[k] ?? "")),
+    useLocale: () => "es",
   };
 });
 vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => ({ yo: {}, refrescarYo }) }));

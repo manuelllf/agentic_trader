@@ -3,7 +3,7 @@
 // Resultados de la ficha como en la app: gráfica limpia, 8 métricas planas, quitadas y jornadas.
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useLocale, useTranslations } from "next-intl";
 import { localeTag, normalizeLocale, type Locale } from "@/i18n/locale";
 import type { Ficha, Receta, RendimientoFicha } from "@/lib/liga/api";

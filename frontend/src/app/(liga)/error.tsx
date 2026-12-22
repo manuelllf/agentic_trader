@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 // Red de seguridad de la liga: si una pantalla falla al pintarse, nunca se queda en blanco. Tres
 // salidas: reintentar, ir a la liga y avisar al admin.
 
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useEffect, useState } from "react";
 import { reportarError } from "@/lib/liga/errores";
 import { Sesion } from "./_sesion/Sesion";

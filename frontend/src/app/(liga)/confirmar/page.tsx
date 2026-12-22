@@ -3,8 +3,10 @@
 // Vuelta del enlace de confirmación del alta: llega con `?code=`, con `token_hash` o con los tokens
 // en el fragmento, y `confirmarAlta` los reconoce todos.
 
-import { useTranslations } from "next-intl";
-import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
+import Link from "@/components/Enlace";
 import { useEffect, useRef, useState } from "react";
 import { destinoConAvisos } from "@/lib/liga/avisos";
 import { confirmarAlta } from "@/lib/liga/registro";
@@ -16,6 +18,7 @@ const DESTINO = "/liga";
 
 export default function Confirmar() {
   const t = useTranslations();
+  const idioma = normalizeLocale(useLocale()) ?? "es";
   const sb = useSupabase();
   const iniciado = useRef(false);
   const [estado, setEstado] = useState<"comprobando" | "confirmada" | "invalido">("comprobando");
@@ -36,7 +39,7 @@ export default function Confirmar() {
   async function entrar() {
     if (ocupado) return;
     setOcupado(true);
-    window.location.assign(await destinoConAvisos("confirmar", DESTINO));
+    window.location.assign(await destinoConAvisos("confirmar", rutaEnIdioma(DESTINO, idioma)));
   }
 
   return (

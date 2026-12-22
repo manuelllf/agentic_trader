@@ -114,6 +114,24 @@ def test_alta_guarda_idioma_ingles(cliente, idioma):
         "edad": 30}
 
 
+def test_alta_con_idioma_en_el_cuerpo_manda_sobre_la_cabecera(cliente):
+    client, pedidos = cliente
+    respuesta = client.post("/registro", json=datos(idioma="en"),
+                            headers={"Accept-Language": "es"})
+    assert respuesta.status_code == 200
+    assert pedidos[0][1]["json"]["data"] == {
+        "alias": "usuario", "terminos_version": registro.VERSION_TERMINOS, "idioma": "en",
+        "edad": 30}
+
+
+def test_alta_con_idioma_invalido_no_llega_al_proveedor(cliente):
+    client, pedidos = cliente
+    respuesta = client.post("/registro", json=datos(idioma="fr"),
+                            headers={"Accept-Language": "en"})
+    assert respuesta.status_code == 422
+    assert not pedidos
+
+
 @pytest.mark.parametrize("ruta", ["/recuperar", "/reenviar"])
 def test_correo_oculta_rechazo_del_proveedor(cliente, monkeypatch, ruta):
     client, _ = cliente

@@ -23,7 +23,7 @@ afterEach(() => { act(() => root.unmount()); vi.restoreAllMocks(); });
 it("pinta el aviso con reintentar e inicio, y reintentar llama a reset", async () => {
   await act(async () => { root.render(<ErrorGlobal error={fallo} reset={reset} />); });
   expect(document.querySelector("h1")?.textContent).toBe(en.system_error_titulo);
-  expect(document.querySelector("a.bt.tin")?.getAttribute("href")).toBe("/");
+  expect(document.querySelector("a.bt.tin")?.getAttribute("href")).toBe("/en");
   await act(async () => { document.querySelector<HTMLButtonElement>("button.bt")!.click(); });
   expect(reset).toHaveBeenCalledTimes(1);
 });

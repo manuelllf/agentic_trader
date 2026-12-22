@@ -1,7 +1,9 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
+import Link from "@/components/Enlace";
 import { useEffect, useState } from "react";
 import { useBusquedaUrl } from "@/lib/navegador";
 import { destinoConAvisos } from "@/lib/liga/avisos";
@@ -18,7 +20,8 @@ export default function Completar() {
   // El destino sale de la URL (?next=); en el servidor no hay URL y vale el de por defecto.
   const siguiente = new URLSearchParams(useBusquedaUrl()).get("next");
   const conDestino = Boolean(siguiente);
-  const destino = destinoSeguro(siguiente);
+  const idioma = normalizeLocale(useLocale()) ?? "es";
+  const destino = rutaEnIdioma(destinoSeguro(siguiente), idioma);
   const [alias, setAlias] = useState("");
   const [edad, setEdad] = useState("");
   const pideEdad = yo?.edad_declarada === false;
@@ -72,7 +75,7 @@ export default function Completar() {
         return;
       }
       // Una cuenta nueva sin destino propio empieza por los primeros pasos.
-      const final = pideAlias && !conDestino ? "/aprender" : destino;
+      const final = pideAlias && !conDestino ? rutaEnIdioma("/aprender", idioma) : destino;
       window.location.assign(await destinoConAvisos("resto", final));
     } finally {
       setOcupado(false);

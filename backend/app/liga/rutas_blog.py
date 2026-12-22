@@ -153,12 +153,16 @@ def _correo_confirmacion(destino, idioma, alta, baja):
 
     asunto = t("blog_correo_confirmar_asunto")
     prefijo = "/en" if idioma == "en" else ""
+    seccion = "/blog/newsletter" if idioma == "en" else "/blog/boletin"
+    confirmar = "/confirm" if idioma == "en" else "/confirmar"
+    baja_ruta = "/unsubscribe" if idioma == "en" else "/baja"
     texto, html = correo_plantilla.render(
         idioma=idioma, asunto=asunto, intro=t("blog_correo_confirmar_intro"),
         enlace_texto=t("blog_correo_confirmar_enlace"),
-        ruta=prefijo + "/blog/boletin/confirmar?token=" + alta,
+        ruta=prefijo + seccion + confirmar + "?token=" + alta,
         pie=t("blog_correo_confirmar_pie"), ajustes_texto=t("blog_correo_baja_enlace"),
-        ajustes_ruta=prefijo + "/blog/boletin/baja?token=" + baja, legal_texto=t("correo_legal"))
+        ajustes_ruta=prefijo + seccion + baja_ruta + "?token=" + baja,
+        legal_texto=t("correo_legal"))
     if not correo.enviar(destino, asunto, texto, html):
         logger.warning("No se pudo enviar la confirmación del boletín")
 

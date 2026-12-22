@@ -238,7 +238,7 @@ function LigaContenido() {
           texto={t("league_sin_inicio_texto")}
           accion={yo
             ? { texto: t("league_crear_estrategia"), onClick: () => { irAPagina("/crear"); } }
-            : { texto: t("league_entrar"), onClick: () => { irAPagina("/entrar?next=/crear"); } }}
+            : { texto: t("league_entrar"), onClick: () => { irAPagina(rutaEnIdioma("/entrar?next=/crear", locale)); } }}
         />
       ) : (
         <>
@@ -285,7 +285,7 @@ function LigaContenido() {
                          texto={textoSinClasificacion(portada, (key, values) => t(key, values), locale)}
                          accion={yo
                            ? { texto: t("league_crear_mia"), onClick: () => { irAPagina("/crear"); } }
-                           : { texto: t("league_entrar"), onClick: () => { irAPagina("/entrar"); } }} />
+                           : { texto: t("league_entrar"), onClick: () => { irAPagina(rutaEnIdioma("/entrar", locale)); } }} />
                 )
               ) : jornada === undefined ? (
                 portada.en_juego ? <div style={{ marginTop: 20 }}><EsqueletoRanking filas={6} /></div>

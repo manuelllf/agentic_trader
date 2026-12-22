@@ -3,7 +3,7 @@
 // Cabecera de todas las páginas públicas (maqueta v31): icono y nombre, ocho entradas (Pantallas en escritorio desde
 // 1400 px), selector de idioma, Entrar y «Crear una estrategia». Hasta 1180 px el menú es una hoja.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { SelectorIdioma } from "@/components/SelectorIdioma";

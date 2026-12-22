@@ -2,7 +2,7 @@
 
 // Hoja de una empresa como PantallaEmpresa de la app: semana, impacto, filas planas, notas en barras y reglas.
 
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useLocale, useTranslations } from "next-intl";
 import { localeTag, normalizeLocale } from "@/i18n/locale";
 import { getNotasEmpresa, type Ficha, type Receta, type RendimientoFicha } from "@/lib/liga/api";

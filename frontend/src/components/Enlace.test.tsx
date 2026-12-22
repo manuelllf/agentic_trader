@@ -43,9 +43,19 @@ describe("Enlace", () => {
     expect(hrefs("es", ["/", "/liga", "/entrar?next=/crear"])).toEqual(["/", "/liga", "/entrar?next=/crear"]);
   });
 
+  it("el blog y el críptico también van a su versión en inglés", () => {
+    expect(hrefs("en", ["/blog", "/blog/uno", "/criptico", "/criptico/3", "/criptico/archivo", "/blog?pagina=2"])).toEqual(
+      ["/en/blog", "/en/blog/uno", "/en/criptico", "/en/criptico/3", "/en/criptico/archive", "/en/blog?pagina=2"]);
+  });
+
+  it("desde el inglés, el blog y el críptico vuelven a la ruta española", () => {
+    expect(hrefs("es", ["/en/blog", "/en/criptico/archive", "/en/criptico/3"])).toEqual(
+      ["/blog", "/criptico/archivo", "/criptico/3"]);
+  });
+
   it("no toca lo privado, lo externo ni lo que ya lleva /en", () => {
     const destinos = ["/crear", "/mias", "/cuenta/plan", "/ficha/1", "#derechos", "https://x.test/liga",
-      "mailto:a@b.c", "/en/blog", "/blog/uno", "/en/criptico", "/en/liga"];
+      "mailto:a@b.c", "/en/blog", "/en/criptico", "/en/liga"];
     expect(hrefs("en", destinos)).toEqual(destinos);
   });
 });

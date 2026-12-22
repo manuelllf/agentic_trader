@@ -69,7 +69,7 @@ def render(*, idioma, acertijo, ayer, url_baja, url_resolver,
         f'<table {plantilla._PRES} class="hoja" '
         'style="max-width:600px;background:#FFFFFF;border-radius:6px;">',
         f'<tr><td style="padding:28px 28px 24px;{plantilla._LETRA}">',
-        plantilla._logo(settings.url_publica),
+        plantilla._logo(settings.url_publica, idioma),
         f'<h1 class="tinta" style="{plantilla._H1}">{e(titulo)}</h1>',
         f'<p class="gris" style="{plantilla._META}">{e(meta)}</p>',
         '<p class="tinta" style="margin:0 0 16px;font-size:22px;line-height:1.35;'

@@ -3,9 +3,11 @@
 // Cuenta como página: en móvil y tablet cada pantalla ocupa la columna; en escritorio, lista y detalle lado a lado.
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
 import { useSesion } from "../_sesion/SesionContext";
 import { BarraPestanas } from "../_ui/BarraPestanas";
 import { ErrorLiga } from "../_ui/ErrorLiga";
@@ -33,12 +35,13 @@ export function PaginaCuenta({ pantalla }: { pantalla: Pantalla }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const dividida = useMedia("(min-width: 1024px)");
 
+  const idioma = normalizeLocale(useLocale()) ?? "es";
   // Las subrutas de cuenta exigen sesión; la raíz /cuenta enseña el estado sin sesión como la app.
   useEffect(() => {
     if (estado === "fuera" && pantalla !== "inicio") {
-      router.replace(`/entrar?next=${encodeURIComponent(RUTAS[pantalla])}`);
+      router.replace(rutaEnIdioma(`/entrar?next=${encodeURIComponent(RUTAS[pantalla])}`, idioma));
     }
-  }, [estado, pantalla, router]);
+  }, [estado, pantalla, router, idioma]);
 
   const vista: Pantalla = dividida && pantalla === "inicio" ? "nombre" : pantalla;
   const navBase: NavCuenta = {

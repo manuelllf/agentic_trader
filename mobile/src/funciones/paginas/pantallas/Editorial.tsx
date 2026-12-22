@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useLocale, useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
+import { urlWeb } from "@/compartido/idioma/urlWeb";
 import { Chevron } from "@/compartido/ui/Fila";
 import { FECHA_EDITORIAL_PUBLICA, BLOQUES_QUIENES } from "../modelo/paginas";
 import { FilaPlana, PaginaTexto, Parrafo, Rico, Subtitulo, Titular, fechaLarga } from "./Texto";
@@ -13,6 +14,7 @@ const TITULAR_NOMBRE = "Manuel Llao";
 /** Quiénes somos: lectura editorial limpia sin tarjetas innecesarias. */
 export function PantallaQuienesSomos() {
   const t = useTranslations();
+  const idioma = useLocale() === "en" ? "en" : "es";
   const router = useRouter();
   const flecha = <Chevron />;
   return (
@@ -27,8 +29,8 @@ export function PantallaQuienesSomos() {
       <Subtitulo>{t("about_hacemos_titulo")}</Subtitulo>
       <View>
         <FilaPlana primera fuerte titulo={t("about_liga")} subtitulo={t("about_liga_sub")} final={flecha} alPulsar={() => router.navigate("/(pestanas)/liga")} />
-        <FilaPlana fuerte titulo={t("about_criptico")} subtitulo={t("about_criptico_sub")} final={flecha} alPulsar={() => void WebBrowser.openBrowserAsync(`${WEB}/criptico`)} />
-        <FilaPlana fuerte titulo={t("about_blog")} subtitulo={t("about_blog_sub")} final={flecha} alPulsar={() => void WebBrowser.openBrowserAsync(`${WEB}/blog`)} />
+        <FilaPlana fuerte titulo={t("about_criptico")} subtitulo={t("about_criptico_sub")} final={flecha} alPulsar={() => void WebBrowser.openBrowserAsync(urlWeb(WEB, idioma, "/criptico"))} />
+        <FilaPlana fuerte titulo={t("about_blog")} subtitulo={t("about_blog_sub")} final={flecha} alPulsar={() => void WebBrowser.openBrowserAsync(urlWeb(WEB, idioma, "/blog"))} />
       </View>
 
       <Subtitulo>{t("about_ia_titulo")}</Subtitulo>
@@ -77,7 +79,7 @@ export function PantallaPoliticaEditorial() {
       <Text style={[styles.mini, { color: color.muted }]}>
         {t("editorial_pie", { fecha: fechaLarga(FECHA_EDITORIAL_PUBLICA, idioma) })}
       </Text>
-      <Pressable accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(`${WEB}/politica-editorial`)} hitSlop={8} style={styles.enlace}>
+      <Pressable accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(urlWeb(WEB, idioma, "/politica-editorial"))} hitSlop={8} style={styles.enlace}>
         <Text style={[styles.enlaceTexto, { color: color.accent }]}>vennett.app</Text>
       </Pressable>
     </PaginaTexto>

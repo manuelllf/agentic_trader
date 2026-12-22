@@ -1,4 +1,6 @@
 import { destinoSeguro } from "@/lib/liga/supabase";
+import type { Locale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
 
 const HOSTS_LOCALES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -27,12 +29,12 @@ export function hostDeRedireccion(raw: string | null | undefined): string | null
 }
 
 /** Builds the login URL preserving a validated same-origin return path to this consent page. */
-export function rutaLoginConRetorno(authorizationId: string): string {
+export function rutaLoginConRetorno(authorizationId: string, idioma: Locale = "es"): string {
   const retorno = destinoSeguro(
     `/oauth/consent?authorization_id=${encodeURIComponent(authorizationId)}`,
     "/oauth/consent",
   );
-  return `/entrar?next=${encodeURIComponent(retorno)}`;
+  return rutaEnIdioma(`/entrar?next=${encodeURIComponent(retorno)}`, idioma);
 }
 
 export function esErrorSesion(error: { name?: string; status?: number } | null | undefined): boolean {

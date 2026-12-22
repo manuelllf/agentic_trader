@@ -134,6 +134,35 @@ describe("LanguageProvider en las páginas públicas con una URL por idioma", ()
   });
 });
 
+describe("LanguageProvider en la entrada a la cuenta", () => {
+  it("entrar por la URL en inglés deja el idioma en el dispositivo, sin marcar elección de visitante", async () => {
+    window.history.replaceState({}, "", "/en/sign-in");
+    await montar("en");
+    expect(cookie("vennett_locale")).toBe("en");
+    expect(cookie("vennett_visitor_locale")).toBeUndefined();
+  });
+
+  it("entrar por la URL en español deja el español en el dispositivo", async () => {
+    window.history.replaceState({}, "", "/registrar");
+    await montar("es");
+    expect(cookie("vennett_locale")).toBe("es");
+    expect(cookie("vennett_visitor_locale")).toBeUndefined();
+  });
+
+  it("con un idioma ya elegido en el dispositivo, la entrada no lo cambia", async () => {
+    document.cookie = "vennett_locale=es; Path=/";
+    window.history.replaceState({}, "", "/en/sign-in");
+    await montar("en");
+    expect(cookie("vennett_locale")).toBe("es");
+  });
+
+  it("fuera de las páginas de acceso no se escribe ninguna cookie al montar", async () => {
+    window.history.replaceState({}, "", "/en/blog");
+    await montar("en");
+    expect(cookie("vennett_locale")).toBeUndefined();
+  });
+});
+
 describe("LanguageProvider al entrar en la cuenta", () => {
   it("la elección hecha en la portada gana al idioma de la cuenta y se guarda en ella", async () => {
     document.cookie = "vennett_locale=en; Path=/";

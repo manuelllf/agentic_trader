@@ -59,8 +59,7 @@ export default function ErrorGlobal({ error, reset }: {
           <div className="acc">
             <button type="button" className="bt" onClick={reset}>{t("system_error_reintentar")}</button>
             {/* Un enlace normal (no `next/link`): recarga entera y sale del estado roto. */}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/" className="bt tin">{t("system_error_ir_inicio")}</a>
+            <a href={locale === "en" ? "/en" : "/"} className="bt tin">{t("system_error_ir_inicio")}</a>
             {fase === "enviado" ? (
               <p role="status">{t("system_error_gracias")}</p>
             ) : (

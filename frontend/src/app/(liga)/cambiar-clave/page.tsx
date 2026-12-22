@@ -1,6 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
 import Link from "@/components/Enlace";
 import { useState } from "react";
 import { useSupabase } from "@/lib/liga/supabase";
@@ -12,6 +14,7 @@ import { MarcoAcceso } from "../_ui/MarcoAcceso";
 
 export default function CambiarClave() {
   const t = useTranslations();
+  const idioma = normalizeLocale(useLocale()) ?? "es";
   const { estado } = useSesionRequerida("/cambiar-clave");
   const sb = useSupabase();
   const [clave, setClave] = useState("");
@@ -35,7 +38,7 @@ export default function CambiarClave() {
     try {
       const { error } = await sb.auth.updateUser({ password: clave });
       if (error) setError(t("auth_cambio_clave_fallo"));
-      else irAPagina("/liga");
+      else irAPagina(rutaEnIdioma("/liga", idioma));
     } catch {
       setError(t("auth_cambio_clave_fallo"));
     } finally {

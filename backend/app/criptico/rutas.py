@@ -113,14 +113,16 @@ class OkOut(BaseModel):
 def _correo_confirmacion(destino: str, idioma: str, alta: str, baja: str) -> None:
     # Los enlaces van a las páginas de la web, que llaman a la API con el token.
     pagina = "/en/criptico" if idioma == "en" else "/criptico"
+    confirmar = "/confirm" if idioma == "en" else "/confirmar"
+    baja_ruta = "/unsubscribe" if idioma == "en" else "/baja"
     asunto = translate("criptico_confirmar_asunto", locale=idioma)
     texto, html = correo_plantilla.render(
         idioma=idioma, asunto=asunto, intro=translate("criptico_confirmar_intro", locale=idioma),
         enlace_texto=translate("criptico_confirmar_enlace", locale=idioma),
-        ruta=pagina + "/confirmar?token=" + alta,
+        ruta=pagina + confirmar + "?token=" + alta,
         pie=translate("criptico_confirmar_pie", locale=idioma),
         ajustes_texto=translate("criptico_confirmar_baja", locale=idioma),
-        ajustes_ruta=pagina + "/baja?token=" + baja,
+        ajustes_ruta=pagina + baja_ruta + "?token=" + baja,
         legal_texto=translate("correo_legal", locale=idioma))
     if not correo.enviar(destino, asunto, texto, html):
         logger.warning("No se pudo enviar la confirmación del acertijo")

@@ -1,7 +1,7 @@
 "use client";
 
 // Pie de todas las páginas públicas: lema, cuatro grupos de enlaces (plegables en móvil), lo legal con el idioma y el aviso.
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";

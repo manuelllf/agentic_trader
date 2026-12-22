@@ -2,6 +2,7 @@ import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Locale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
 import { medioPropio } from "@/lib/blog/imagenes";
 import type { ArticuloResumen } from "@/lib/blog/publico";
 
@@ -93,13 +94,13 @@ function rutaInterna(href: string | undefined): string | null {
   }
 }
 
-export function Cuerpo({ cuerpo }: { cuerpo: string }) {
+export function Cuerpo({ cuerpo, idioma = "es" }: { cuerpo: string; idioma?: Locale }) {
   return <div className="blog-markdown"><ReactMarkdown remarkPlugins={[remarkGfm, imagenesAjenasComoTexto]}
     components={{
       a: ({ href, children }) => {
         const ruta = rutaInterna(href);
         return ruta
-          ? <Link href={ruta}>{children}</Link>
+          ? <Link href={rutaEnIdioma(ruta, idioma)}>{children}</Link>
           : <a href={href} rel={href && /^(https?:)?[\\/][\\/]/i.test(href) ? "noopener noreferrer" : undefined}>{children}</a>;
       },
       img: ({ src, alt, title }) => <Medio src={typeof src === "string" ? src : undefined} alt={alt} title={title} />,

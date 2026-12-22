@@ -1,7 +1,9 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { quitarIdioma, rutaEnIdioma } from "@/i18n/rutas";
+import Link from "@/components/Enlace";
 import { useEffect, useRef, useState } from "react";
 import { misEstrategias } from "@/lib/liga/api";
 import { destinoConAvisos } from "@/lib/liga/avisos";
@@ -11,7 +13,7 @@ import "../../_ui/marco-publico.css";
 
 // Mismo criterio que entrar: sin estrategias y sin destino explícito, la cuenta nueva va a Crear.
 async function destinoTrasEntrar(destino: string): Promise<string> {
-  if (destino !== "/liga") return destino;
+  if (quitarIdioma(destino) !== "/liga") return destino;
   try {
     const estrategias = await misEstrategias();
     return Array.isArray(estrategias) && estrategias.length === 0 ? "/crear" : destino;
@@ -22,6 +24,7 @@ async function destinoTrasEntrar(destino: string): Promise<string> {
 
 export default function Callback() {
   const t = useTranslations();
+  const idioma = normalizeLocale(useLocale()) ?? "es";
   const sb = useSupabase();
   const iniciado = useRef(false);
   const [fallo, setFallo] = useState(false);
@@ -37,7 +40,7 @@ export default function Callback() {
     const tokenHash = parametros.get("token_hash");
     const tipo = parametros.get("type");
     const recuperacion = tipo === "recovery";
-    const destino = destinoSeguro(parametros.get("next"));
+    const destino = rutaEnIdioma(destinoSeguro(parametros.get("next")), idioma);
     const procedencia = recuperacion ? null : decodificarProcedencia(parametros.get("de"));
     if (!sb) return;
     void (async () => {
@@ -67,7 +70,7 @@ export default function Callback() {
       }
       else setFallo(true);
     })();
-  }, [sb]);
+  }, [sb, idioma]);
 
   return <main className="sencilla auth-callback">
     {fallo ? <>

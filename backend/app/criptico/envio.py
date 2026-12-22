@@ -49,7 +49,7 @@ def enviar_del_dia(idioma: str, fabrica=fabrica_sistema, ahora: datetime | None 
         enviados = 0
         for suscriptor in suscriptores:
             token = quote(suscriptor["token_baja"], safe="")
-            url_baja = ruta + "/baja?token=" + token
+            url_baja = ruta + ("/unsubscribe?token=" if idioma == "en" else "/baja?token=") + token
             # La baja en un clic de Gmail y Outlook es un POST: va a una ruta sin página.
             url_un_clic = settings.url_publica + "/api/criptico/baja?token=" + token
             aceptado = False

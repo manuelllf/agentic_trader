@@ -132,7 +132,7 @@ export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }
       <LineaAutor clase="blog-autor" detalle={<><time dateTime={articulo.publicado_en}>{fecha}</time> · {minutos}</>}
         nombre={<a href={LINKEDIN_AUTOR} target="_blank" rel="me noopener noreferrer">{prefijo && <span className="firma-prefijo">{`${prefijo} `}</span>}<strong>{prefijo ? AUTOR_PUBLICO : textos.por_autor}</strong></a>}
         enlaces={<a href={LINK_X_AUTOR} target="_blank" rel="me noopener noreferrer">{textos.x}</a>} etiquetaEnlaces={textos.perfiles} />
-      <p className="blog-entradilla">{articulo.resumen}</p><Cuerpo cuerpo={articulo.cuerpo} />
+      <p className="blog-entradilla">{articulo.resumen}</p><Cuerpo cuerpo={articulo.cuerpo} idioma={idioma} />
       <FirmaAutor>{await firmaBlog(idioma)}</FirmaAutor>
       <Formulario idioma={idioma} titulo="blog_newsletter_article_title" />
       {articulos === null && <p role="alert">{textos.error}</p>}

@@ -136,9 +136,30 @@ describe("rutaEnIdioma", () => {
 
   it("no toca lo que no es una página pública traducible", () => {
     for (const href of ["/crear", "/mias", "/cuenta/plan", "/ficha/1", "#derechos", "https://x.test/liga",
-      "mailto:a@b.c", "/en/blog", "/blog/uno", "/criptico/3"]) {
+      "mailto:a@b.c", "/en/blog"]) {
       expect(rutaEnIdioma(href, "en")).toBe(href);
     }
+  });
+
+  it("el blog y el críptico llevan su versión en cada idioma, con sus slugs propios", () => {
+    expect(rutaEnIdioma("/blog", "en")).toBe("/en/blog");
+    expect(rutaEnIdioma("/blog/nuestra-historia", "en")).toBe("/en/blog/nuestra-historia");
+    expect(rutaEnIdioma("/blog/boletin", "en")).toBe("/en/blog/newsletter");
+    expect(rutaEnIdioma("/blog/boletin/baja?token=x", "en")).toBe("/en/blog/newsletter/unsubscribe?token=x");
+    expect(rutaEnIdioma("/criptico", "en")).toBe("/en/criptico");
+    expect(rutaEnIdioma("/criptico/12", "en")).toBe("/en/criptico/12");
+    expect(rutaEnIdioma("/criptico/archivo", "en")).toBe("/en/criptico/archive");
+    expect(rutaEnIdioma("/criptico/baja?token=x", "en")).toBe("/en/criptico/unsubscribe?token=x");
+    expect(rutaEnIdioma("/criptico/confirmar?token=x", "en")).toBe("/en/criptico/confirm?token=x");
+  });
+
+  it("en español el blog y el críptico quitan el prefijo y recuperan su slug", () => {
+    expect(rutaEnIdioma("/en/blog", "es")).toBe("/blog");
+    expect(rutaEnIdioma("/en/blog/nuestra-historia", "es")).toBe("/blog/nuestra-historia");
+    expect(rutaEnIdioma("/en/blog/newsletter/unsubscribe?token=x", "es")).toBe("/blog/boletin/baja?token=x");
+    expect(rutaEnIdioma("/en/criptico/12", "es")).toBe("/criptico/12");
+    expect(rutaEnIdioma("/en/criptico/archive", "es")).toBe("/criptico/archivo");
+    expect(rutaEnIdioma("/en/criptico", "en")).toBe("/en/criptico");
   });
 
   it("una ruta que ya está en inglés no se duplica", () => {

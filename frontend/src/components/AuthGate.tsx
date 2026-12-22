@@ -4,9 +4,11 @@
 // con sesión sin 2FA, a pedir el código; cualquier otra cuenta ve que aquí no hay nada. La
 // seguridad real está en el backend (require_auth); esto es la capa de UX.
 
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useTranslations } from "next-intl";
 import { useLanguage } from "@/i18n/Provider";
+import type { Locale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
 import { getYo } from "@/lib/liga/api";
 import { useEffect, useState } from "react";
 import { checkAuth, sesionRechazada } from "@/lib/api";
@@ -14,17 +16,17 @@ import { sesionCaducada, tokenSesion } from "@/lib/liga/supabase";
 
 type State = "checking" | "in" | "out";
 
-async function desvio(): Promise<string | null> {
+async function desvio(idioma: Locale): Promise<string | null> {
   const aqui = window.location.pathname + window.location.search;
   const sesion = await tokenSesion();
-  if (!sesion) return `/entrar?next=${encodeURIComponent(aqui)}`;
+  if (!sesion) return rutaEnIdioma(`/entrar?next=${encodeURIComponent(aqui)}`, idioma);
   if (sesion.aal !== "aal2") return `/cuenta/verificacion?next=${encodeURIComponent(aqui)}`;
   return null;
 }
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const t = useTranslations();
-  const { setAccount } = useLanguage();
+  const { setAccount, locale } = useLanguage();
   const [state, setState] = useState<State>("checking");
 
   useEffect(() => {
@@ -38,7 +40,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
         if (alive && session && profile) setAccount({ id: session.uid, locale: profile.idioma ?? null });
         return;
       }
-      const a = await desvio();
+      const a = await desvio(locale);
       if (a) window.location.replace(a);
       else if (sesionRechazada()) await sesionCaducada();  // token caducado: a entrar de nuevo
       else if (alive) setState("out");
@@ -48,7 +50,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     const onUnauth = () => { void decidir(false); };
     window.addEventListener("agentic-unauthorized", onUnauth);
     return () => { alive = false; window.removeEventListener("agentic-unauthorized", onUnauth); };
-  }, [setAccount]);
+  }, [setAccount, locale]);
 
   if (state === "in") return <>{children}</>;
 

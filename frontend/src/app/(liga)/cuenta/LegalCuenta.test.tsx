@@ -8,7 +8,11 @@ vi.mock("next-intl", async (importOriginal) => {
   const legal = (await import("@vennett/textos/messages/es/legal.json")).default as Record<string, string>;
   const editorial = (await import("@vennett/textos/messages/es/editorial.json")).default as Record<string, string>;
   const es = { ...legal, ...editorial, ...cuenta };
-  return { ...(await importOriginal<object>()), useTranslations: () => (key: string) => es[key] ?? key };
+  return {
+    ...(await importOriginal<object>()),
+    useTranslations: () => (key: string) => es[key] ?? key,
+    useLocale: () => "es",
+  };
 });
 vi.mock("../_avisos/Campana", () => ({ Campana: () => null }));
 import { LegalCuenta } from "./LegalCuenta";

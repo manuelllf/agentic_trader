@@ -1,6 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import Link from "@/components/Enlace";
 import { useState } from "react";
@@ -30,7 +32,8 @@ export default function Registrar() {
   const [turnstile, setTurnstile] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
   const captchaPendiente = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()) && !turnstile;
-  const destino = destinoSeguro(new URLSearchParams(useBusquedaUrl()).get("next"));
+  const idioma = normalizeLocale(useLocale()) ?? "es";
+  const destino = rutaEnIdioma(destinoSeguro(new URLSearchParams(useBusquedaUrl()).get("next")), idioma);
 
   const entrarProveedor = async (provider: "google" | "apple") => {
     if (!sb || ocupado) return;
@@ -83,6 +86,7 @@ export default function Registrar() {
       edad: edadNumero,
       clave,
       acepta_terminos: acepta,
+      idioma,
       turnstile,
       ...(procedencia ? { procedencia } : {}),
     });
@@ -102,7 +106,7 @@ export default function Registrar() {
       setClave("");
       setOcupado(false);
       if (falloAcceso) setEnviado(true);
-      else irAPagina("/liga");
+      else irAPagina(rutaEnIdioma("/liga", idioma));
     }
   }
 

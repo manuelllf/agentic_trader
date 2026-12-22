@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useTranslations } from "next-intl";
 import { BarraCuenta, Chevron, CuerpoCuenta } from "./marco";
 

@@ -31,6 +31,7 @@ vi.mock("../_ui/AccesoProveedor", () => ({
 vi.mock("next-intl", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useTranslations: () => (key: string) => mensajes[key as keyof typeof mensajes] ?? key,
+  useLocale: () => "es",
 }));
 import Entrar from "./page";
 

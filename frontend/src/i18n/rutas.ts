@@ -230,11 +230,15 @@ export function partir(href: string): [string, string] {
   return corte === -1 ? [href, ""] : [href.slice(0, corte), href.slice(corte)];
 }
 
-/** La ruta de esa página en el idioma pedido, conservando query y fragmento; igual si no es traducible. */
+const BLOG_Y_CRIPTICO = /^\/(blog|criptico)(\/|$)/;
+
+/** La ruta de esa página en el idioma pedido, conservando query y fragmento; igual si no tiene versión en el otro idioma.
+ * El blog y el críptico entran aquí aunque no estén en `TRADUCIBLES`: tienen fichero propio en `/en`, pero enlazarlos igual. */
 export function rutaEnIdioma(href: string, idioma: Locale): string {
   const [ruta, resto] = partir(href);
-  if (!ruta.startsWith("/") || !esRutaTraducible(ruta)) return href;
+  if (!ruta.startsWith("/")) return href;
   const base = quitarIdioma(ruta);
+  if (!esRutaTraducible(base) && !BLOG_Y_CRIPTICO.test(base)) return href;
   return `${idioma === "en" ? rutaEnIngles(base) : base}${resto}`;
 }
 

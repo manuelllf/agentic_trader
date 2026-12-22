@@ -24,6 +24,7 @@ vi.mock("next-intl", async (importOriginal) => {
     ...(await importOriginal<object>()),
     useTranslations: () => (key: string, values?: Record<string, string>) =>
       (es[key] ?? key).replace(/\{(\w+)\}/g, (_, n: string) => values?.[n] ?? `{${n}}`),
+    useLocale: () => "es",
   };
 });
 import { BorrarCuenta } from "./BorrarCuenta";

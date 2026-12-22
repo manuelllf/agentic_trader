@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from "react-dom/server";
-import { createTranslator } from "next-intl";
+import { createTranslator, NextIntlClientProvider } from "next-intl";
 import { expect, it } from "vitest";
 import es from "@vennett/textos/messages/es/common.json";
 import en from "@vennett/textos/messages/en/common.json";
@@ -12,7 +12,11 @@ function firma(idioma: "es" | "en") {
     rich: (clave: string, valores: Record<string, unknown>) => React.ReactNode;
   };
   const host = document.createElement("div");
-  host.innerHTML = renderToStaticMarkup(<FirmaAutor>{t.rich("firma_articulo", { autor: "Manuel", ...enlacesFirma(idioma) })}</FirmaAutor>);
+  host.innerHTML = renderToStaticMarkup(
+    <NextIntlClientProvider locale={idioma} messages={{}}>
+      <FirmaAutor>{t.rich("firma_articulo", { autor: "Manuel", ...enlacesFirma(idioma) })}</FirmaAutor>
+    </NextIntlClientProvider>,
+  );
   return host;
 }
 
@@ -29,7 +33,11 @@ it.each([
 
 it("el bloque de autor es una línea sin insignia, con rol y perfiles con rel me", () => {
   const host = document.createElement("div");
-  host.innerHTML = renderToStaticMarkup(<AutorBloque idioma="es" textos={{ rol: "Creador", linkedin: "LinkedIn", x: "X", quienes: "Quiénes somos", etiqueta: "Autoría" }} />);
+  host.innerHTML = renderToStaticMarkup(
+    <NextIntlClientProvider locale="es" messages={{}}>
+      <AutorBloque idioma="es" textos={{ rol: "Creador", linkedin: "LinkedIn", x: "X", quienes: "Quiénes somos", etiqueta: "Autoría" }} />
+    </NextIntlClientProvider>,
+  );
   const bloque = host.querySelector("aside.autor-bloque");
   expect(bloque?.getAttribute("aria-label")).toBe("Autoría");
   expect(host.textContent).not.toContain("ML");

@@ -12,7 +12,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useTranslations } from "next-intl";
 import { exportarMisDatos } from "@/lib/liga/cuenta";
 import { Campana } from "../_avisos/Campana";

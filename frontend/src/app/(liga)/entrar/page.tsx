@@ -3,7 +3,9 @@
 // Entrar con la cuenta. Si la cuenta tiene la verificación en dos pasos, se pide el código aquí
 // mismo: sin él la sesión se queda en aal1 y las salas no abren.
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import { useState } from "react";
 import { useBusquedaUrl } from "@/lib/navegador";
@@ -36,7 +38,8 @@ export default function Entrar() {
   const [reenviado, setReenviado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const next = new URLSearchParams(useBusquedaUrl()).get("next");
-  const destino = destinoSeguro(next);
+  const idioma = normalizeLocale(useLocale()) ?? "es";
+  const destino = rutaEnIdioma(destinoSeguro(next), idioma);
   const sb = useSupabase();
 
   const entrarProveedor = async (provider: "google" | "apple") => {

@@ -34,6 +34,7 @@ vi.mock("@/lib/liga/avisos", () => ({
 vi.mock("next-intl", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useTranslations: () => (key: string) => mensajes[key as keyof typeof mensajes] ?? key,
+  useLocale: () => "es",
 }));
 vi.mock("next/link", () => ({ default: ({ children }: { children: React.ReactNode }) => children }));
 import Callback from "./page";

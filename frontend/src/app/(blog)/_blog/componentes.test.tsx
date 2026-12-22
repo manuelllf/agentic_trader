@@ -1,4 +1,5 @@
 import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
 import { expect, it, vi } from "vitest";
 import { Leccion } from "./paginas";
 import { Cuerpo } from "./componentes";
@@ -48,6 +49,14 @@ it("las imágenes con referencia también se filtran", () => {
   expect(salida).not.toContain("<img");
 });
 
+it("en un artículo en inglés los enlaces internos van a la versión en inglés", () => {
+  const salida = renderToStaticMarkup(
+    <Cuerpo cuerpo={"Ve a [crear cuenta](/registrar) o a [la liga](/liga)."} idioma="en" />,
+  );
+  expect(salida).toContain('<a href="/en/sign-up">crear cuenta</a>');
+  expect(salida).toContain('<a href="/en/liga">la liga</a>');
+});
+
 it("los enlaces internos usan Link y los externos mantienen noopener noreferrer", () => {
   const salida = html("Ve a [crear cuenta](/registrar) o a [fuera](https://ejemplo.com/a).");
   expect(salida).toContain('<a href="/registrar">crear cuenta</a>');
@@ -79,7 +88,9 @@ it("un dominio que solo empieza como vennett.app sigue siendo externo", () => {
 });
 
 it("el artículo lleva la línea de autoría con la fecha, LinkedIn y X, sin insignia ni GitHub", async () => {
-  const flujo = await renderToReadableStream(await Leccion({ idioma: "es", slug: "prueba" }));
+  const flujo = await renderToReadableStream(
+    <NextIntlClientProvider locale="es" messages={{}}>{await Leccion({ idioma: "es", slug: "prueba" })}</NextIntlClientProvider>,
+  );
   await flujo.allReady;
   const salida = await new Response(flujo).text();
   expect(salida).toContain('class="blog-autor"');

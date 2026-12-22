@@ -1,7 +1,8 @@
 "use client";
 
 import type { OAuthAuthorizationDetails } from "@supabase/supabase-js";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/Enlace";
 import { useBusquedaUrl } from "@/lib/navegador";
@@ -49,6 +50,7 @@ function EsqueletoConsentimiento({ etiqueta }: { etiqueta: string }) {
 
 export default function OAuthConsentPage() {
   const t = useTranslations();
+  const idioma = normalizeLocale(useLocale()) ?? "es";
   const sb = useSupabase();
   const busqueda = useBusquedaUrl();
   const authorizationId = new URLSearchParams(busqueda).get("authorization_id")?.trim() ?? "";
@@ -67,14 +69,14 @@ export default function OAuthConsentPage() {
         const { data: sesionData, error: sesionError } = await sb.auth.getSession();
         if (!vivo) return;
         if (sesionError || !sesionData.session) {
-          window.location.replace(rutaLoginConRetorno(authorizationId));
+          window.location.replace(rutaLoginConRetorno(authorizationId, idioma));
           return;
         }
         const { data, error } = await sb.auth.oauth.getAuthorizationDetails(authorizationId);
         if (!vivo) return;
         if (error) {
           if (esErrorSesion(error)) {
-            window.location.replace(rutaLoginConRetorno(authorizationId));
+            window.location.replace(rutaLoginConRetorno(authorizationId, idioma));
             return;
           }
           setEstado({
@@ -105,7 +107,7 @@ export default function OAuthConsentPage() {
     return () => {
       vivo = false;
     };
-  }, [sb, authorizationId, intento]);
+  }, [sb, authorizationId, intento, idioma]);
 
   const estadoVisible: EstadoCarga =
     sb === undefined
@@ -140,7 +142,7 @@ export default function OAuthConsentPage() {
           : await sb.auth.oauth.denyAuthorization(id, { skipBrowserRedirect: true });
       if (res.error) {
         if (esErrorSesion(res.error)) {
-          window.location.replace(rutaLoginConRetorno(id));
+          window.location.replace(rutaLoginConRetorno(id, idioma));
           return;
         }
         setErrorAccion(t(esErrorRed(res.error) ? "auth_oauth_error_red" : "auth_oauth_error_accion"));

@@ -3,9 +3,11 @@
 // Cabecera de la ficha como la app: botón atrás circular, título al bajar y cápsula de acciones sin tres puntos.
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
 import { leerVolver } from "@/lib/liga/volver";
 import { useMontado } from "@/lib/montado";
 
@@ -78,9 +80,10 @@ export function CabeceraFicha({
   }
 
   const destino = volver?.texto ?? t("ficha_volver_liga");
+  const idioma = normalizeLocale(useLocale()) ?? "es";
   const atras = () => {
     if (window.history.length > 1) router.back();
-    else router.push(volver?.ruta ?? "/liga");
+    else router.push(rutaEnIdioma(volver?.ruta ?? "/liga", idioma));
   };
 
   const hayAcciones = !sinAcciones && (Boolean(onCompartir) || esDueno || puedeCopiar || true);

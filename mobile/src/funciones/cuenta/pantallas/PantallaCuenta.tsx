@@ -6,6 +6,7 @@ import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "use-intl";
 import { useUrlWeb } from "@/compartido/api/Api";
+import { urlWeb } from "@/compartido/idioma/urlWeb";
 import { useIdiomaApp } from "@/compartido/idioma/Idioma";
 import { useAvisosSinLeer, useYo } from "@/compartido/liga/datos";
 import { useSesion, useSesiones } from "@/compartido/sesion/SesionProvider";
@@ -221,9 +222,9 @@ export function PantallaCuenta() {
           <Grupo>
             <Text style={[styles.seccion, { color: color.muted }]}>{t("app_cuenta_web_titulo")}</Text>
             <Lista>
-              <Fila titulo={t("app_cuenta_web_inicio")} final={<Chevron />} alPulsar={() => void WebBrowser.openBrowserAsync(WEB)} />
-              <Fila titulo={t("app_cuenta_web_blog")} final={<Chevron />} alPulsar={() => void WebBrowser.openBrowserAsync(`${WEB}/blog`)} />
-              <Fila titulo={t("app_cuenta_web_criptico")} final={<Chevron />} alPulsar={() => void WebBrowser.openBrowserAsync(`${WEB}/criptico`)} />
+              <Fila titulo={t("app_cuenta_web_inicio")} final={<Chevron />} alPulsar={() => void WebBrowser.openBrowserAsync(urlWeb(WEB, idioma, "/"))} />
+              <Fila titulo={t("app_cuenta_web_blog")} final={<Chevron />} alPulsar={() => void WebBrowser.openBrowserAsync(urlWeb(WEB, idioma, "/blog"))} />
+              <Fila titulo={t("app_cuenta_web_criptico")} final={<Chevron />} alPulsar={() => void WebBrowser.openBrowserAsync(urlWeb(WEB, idioma, "/criptico"))} />
             </Lista>
           </Grupo>
 

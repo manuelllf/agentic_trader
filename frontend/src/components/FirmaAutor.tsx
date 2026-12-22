@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/Enlace";
 import "@/app/(blog)/_blog/blog.css";
 import type { Locale } from "@/i18n/locale";
 import { rutaEnIdioma } from "@/i18n/rutas";

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
+import { rutaEnIdioma } from "@/i18n/rutas";
 import { borrarMiCuenta } from "@/lib/liga/cuenta";
 import { useSupabase } from "@/lib/liga/supabase";
 import { useSesion } from "../_sesion/SesionContext";
@@ -9,6 +11,7 @@ import { BarraCuenta, CampoCuenta, CuerpoCuenta, useDescargarDatos } from "./mar
 
 export function BorrarCuenta() {
   const t = useTranslations();
+  const idioma = normalizeLocale(useLocale()) ?? "es";
   const sb = useSupabase();
   const { yo } = useSesion();
   const { descargando, error: errorDescarga, descargar } = useDescargarDatos();
@@ -29,7 +32,7 @@ export function BorrarCuenta() {
       return;
     }
     await sb.auth.signOut();
-    window.location.replace("/");
+    window.location.replace(rutaEnIdioma("/", idioma));
   };
 
   return (

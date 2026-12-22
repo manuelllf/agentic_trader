@@ -16,6 +16,7 @@ import { getYo, type Yo } from "@/lib/liga/api";
 import { supabase, tokenSesion, useSupabase } from "@/lib/liga/supabase";
 import { limpiarPrivado, useCache } from "@/lib/liga/cache";
 import { useLanguage } from "@/i18n/Provider";
+import { rutaEnIdioma } from "@/i18n/rutas";
 import { aplicarTema } from "@/lib/temaRuta";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -184,10 +185,11 @@ export function useSesion(): ContextoSesion {
  *  (mismo destino de siempre) sin tener que repetir el `getSession` en cada `page.tsx`. */
 export function useSesionRequerida(next: string): ContextoSesion {
   const ctx = useSesion();
+  const { locale } = useLanguage();
   const router = useRouter();
   useEffect(() => {
-    if (ctx.estado === "fuera") router.replace(`/entrar?next=${encodeURIComponent(next)}`);
-  }, [ctx.estado, next, router]);
+    if (ctx.estado === "fuera") router.replace(rutaEnIdioma(`/entrar?next=${encodeURIComponent(next)}`, locale));
+  }, [ctx.estado, next, router, locale]);
   return ctx;
 }
 
@@ -195,9 +197,10 @@ export function useSesionRequerida(next: string): ContextoSesion {
  *  nada de la portada mientras tanto (igual que antes, sin parpadeo). */
 export function useRedirigirSiHaySesion(): EstadoSesion {
   const { estado } = useSesion();
+  const { locale } = useLanguage();
   const router = useRouter();
   useEffect(() => {
-    if (estado === "dentro") router.replace("/liga");
-  }, [estado, router]);
+    if (estado === "dentro") router.replace(rutaEnIdioma("/liga", locale));
+  }, [estado, router, locale]);
   return estado;
 }
