@@ -1,39 +1,31 @@
 version: 2
+
+# Un solo PR al mes para todo. Se revisa a mano: nada se fusiona solo, y puede bajar
+# una librería de la app al igualarla con la web.
+multi-ecosystem-groups:
+  todo:
+    schedule:
+      interval: "monthly"
+
 updates:
-  # Una vez al mes, un solo PR por ecosistema. Se revisa a mano: nada se fusiona solo.
   # En código solo parches: las subidas mayores y menores rompen el PR y se hacen a mano.
   - package-ecosystem: "uv"
     directory: "/backend"
-    schedule:
-      interval: "monthly"
-    target-branch: "main"
-    open-pull-requests-limit: 1
+    patterns: ["*"]
+    multi-ecosystem-group: "todo"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-    groups:
-      todo:
-        patterns: ["*"]
 
   - package-ecosystem: "npm"
     directory: "/"
-    schedule:
-      interval: "monthly"
-    target-branch: "main"
-    open-pull-requests-limit: 1
+    patterns: ["*"]
+    multi-ecosystem-group: "todo"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-    groups:
-      todo:
-        patterns: ["*"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
-    schedule:
-      interval: "monthly"
-    target-branch: "main"
-    open-pull-requests-limit: 1
-    groups:
-      todo:
-        patterns: ["*"]
+    patterns: ["*"]
+    multi-ecosystem-group: "todo"
