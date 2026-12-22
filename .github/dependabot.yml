@@ -1,13 +1,16 @@
 version: 2
 updates:
-  # Una vez al mes, un solo PR por ecosistema con todas las subidas (también las mayores).
-  # Se revisa a mano: nada se fusiona solo.
+  # Una vez al mes, un solo PR por ecosistema. Se revisa a mano: nada se fusiona solo.
+  # En código solo parches: las subidas mayores y menores rompen el PR y se hacen a mano.
   - package-ecosystem: "uv"
     directory: "/backend"
     schedule:
       interval: "monthly"
     target-branch: "main"
     open-pull-requests-limit: 1
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       todo:
         patterns: ["*"]
@@ -18,6 +21,9 @@ updates:
       interval: "monthly"
     target-branch: "main"
     open-pull-requests-limit: 1
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       todo:
         patterns: ["*"]
