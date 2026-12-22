@@ -24,10 +24,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const navegacion = vi.hoisted(() => ({ ruta: "/cuenta", prefetch: vi.fn() }));
+const navegacion = vi.hoisted(() => ({ ruta: "/cuenta", busqueda: "", prefetch: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => navegacion.ruta,
   useRouter: () => ({ prefetch: navegacion.prefetch }),
+  useSearchParams: () => new URLSearchParams(navegacion.busqueda),
 }));
 const sesion = vi.hoisted(() => ({
   estado: "fuera", yo: { admin: false, aal2: false }, cerrarSesion: vi.fn(async () => {}),
@@ -43,6 +44,14 @@ const pintar = () => renderToStaticMarkup(
 );
 
 describe("BarraPestanas", () => {
+  it("la pestaña Mías conserva vista=seguimiento si la dirección la trae", () => {
+    navegacion.ruta = "/mias";
+    navegacion.busqueda = "vista=seguimiento";
+    const html = pintar();
+    expect(html).toContain('href="/mias?vista=seguimiento"');
+    navegacion.busqueda = "";
+  });
+
   it("no precarga al montar y sí al acercar el ratón a una pestaña", () => {
     sesion.estado = "dentro";
     navegacion.ruta = "/liga";

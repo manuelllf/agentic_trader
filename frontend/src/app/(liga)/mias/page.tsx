@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useConfirmar } from "@/components/Confirmar";
 import { normalizeLocale } from "@/i18n/locale";
@@ -100,9 +100,10 @@ function Aviso({ texto, error, alFin }: { texto: string; error: boolean; alFin: 
   return <div className="mi-aviso" role={error ? "alert" : "status"}>{texto}</div>;
 }
 
-export default function Mias() {
+function MiasInterna() {
   const t = useTranslations();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const locale = normalizeLocale(useLocale()) ?? "es";
   const { confirmar, dialogo } = useConfirmar();
   const { estado, yo } = useSesionRequerida("/mias");
@@ -130,7 +131,9 @@ export default function Mias() {
   const { datos: ventanas, fallo: falloVentanas } = useCache<Ventana[] | string>(dentro ? "ventana" : null, miVentana);
 
   const [filtro, setFiltro] = useState<FiltroMias>("todas");
-  const [vista, setVista] = useState<VistaMias>("estrategias");
+  const [vista, setVista] = useState<VistaMias>(
+    () => (searchParams.get("vista") === "seguimiento" ? "seguimiento" : "estrategias"),
+  );
   const [crearSeguimiento, setCrearSeguimiento] = useState(false);
   const [pagina, setPagina] = useState(0);
   const [periodo, setPeriodo] = useState<PeriodoMias>("T");
@@ -294,6 +297,25 @@ export default function Mias() {
   const cambiarVista = (nueva: VistaMias) => {
     setVista(nueva);
     setCrearSeguimiento(false);
+    const p = new URLSearchParams(searchParams.toString());
+    if (nueva === "seguimiento") {
+      p.set("vista", "seguimiento");
+    } else {
+      p.delete("vista");
+      p.delete("cartera");
+      p.delete("lista");
+    }
+    const qs = p.toString();
+    router.replace(qs ? `/mias?${qs}` : "/mias", { scroll: false });
+  };
+
+  const alSeleccionSeguimiento = (sel: { tipo: "cartera" | "lista"; id: string } | null) => {
+    const p = new URLSearchParams(searchParams.toString());
+    p.set("vista", "seguimiento");
+    p.delete("cartera");
+    p.delete("lista");
+    if (sel) p.set(sel.tipo, sel.id);
+    router.replace(`/mias?${p.toString()}`, { scroll: false });
   };
   const selectorVistaDesk = (
     <SegmentoLiga
@@ -541,6 +563,10 @@ export default function Mias() {
         abrirNuevo={crearSeguimiento}
         onCerrarNuevo={() => setCrearSeguimiento(false)}
         selectorVista={escritorio ? selectorVistaDesk : undefined}
+        onAbrirNuevo={() => setCrearSeguimiento(true)}
+        carteraInicial={searchParams.get("cartera")}
+        listaInicial={searchParams.get("lista")}
+        onSeleccionCambio={alSeleccionSeguimiento}
       />
     );
   }
@@ -611,5 +637,14 @@ export default function Mias() {
       <BarraPestanas />
       {dialogo}
     </main>
+  );
+}
+
+// useSearchParams exige un límite Suspense en esta misma página.
+export default function Mias() {
+  return (
+    <Suspense fallback={null}>
+      <MiasInterna />
+    </Suspense>
   );
 }

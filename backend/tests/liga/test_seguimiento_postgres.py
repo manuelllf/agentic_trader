@@ -49,6 +49,7 @@ def api(monkeypatch):  # noqa: ANN001, ANN201
     monkeypatch.setattr(app_db, "SessionLocal", factory)
     reales = {"_tickers_validos": rs._tickers_validos,
               "_es_ticker_valido": rs._es_ticker_valido,
+              "_leer_cierres": rs._leer_cierres,
               "_nombres_empresas": rs._nombres_empresas}
     monkeypatch.setattr(rs, "_tickers_validos",
                         lambda db, tickers=None: {"NVDA", "KO", "SPY"}
@@ -161,6 +162,110 @@ def test_f8_snapshot_completo_valida_busca_y_nombra(api, monkeypatch) -> None:  
     finally:
         cx.execute("delete from public.fundamentals_snapshot where foto_id = %s", (foto_id,))
         cx.execute("delete from public.foto where id = %s", (foto_id,))
+
+
+def test_resumen_detalle_serie_importacion_reales(api, monkeypatch) -> None:  # noqa: ANN001
+    from fastapi.testclient import TestClient
+
+    from app.liga import rutas_seguimiento as rs
+
+    app, headers, user, cx, reales = api
+    uid = user()
+    cab = headers(uid)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        creada = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Real"},
+                        headers=cab)
+        assert creada.status_code == 201, creada.text
+        cartera_id = creada.json()["id"]
+        for ticker in ("NVDA", "KO"):
+            anadida = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+                "ticker": ticker, "acciones": "10", "precio": "100",
+                "fecha": "2026-12-15"}, headers=cab)
+            assert anadida.status_code == 201, anadida.text
+        # El resumen por lotes (any sobre uuid) debe responder 200 con datos reales.
+        resumen = c.get("/liga/yo/seguimiento", headers=cab)
+        assert resumen.status_code == 200, resumen.text
+        datos = resumen.json()
+        assert datos["carteras"][0]["posiciones"]
+        assert {p["ticker"] for p in datos["carteras"][0]["posiciones"]} == {"NVDA", "KO"}
+        detalle = c.get(f"/liga/yo/seguimiento/carteras/{cartera_id}", headers=cab)
+        assert detalle.status_code == 200, detalle.text
+        assert "peso" in detalle.json()["posiciones"][0]
+        assert "precio" in detalle.json()["posiciones"][0]
+        serie = c.get(f"/liga/yo/seguimiento/carteras/{cartera_id}/serie", headers=cab)
+        assert serie.status_code == 200, serie.text
+        assert "d" in serie.json() and "inicio" in serie.json()
+        # Importar en la cartera existente y repetir: la segunda es duplicada.
+        fila = {"fila": 1, "ticker": "NVDA", "acciones": "3", "precio": "120",
+                "fecha": "2026-12-16"}
+        imp1 = c.post("/liga/yo/seguimiento/importar",
+                      json={"nombre": "X", "cartera_id": cartera_id, "filas": [fila]},
+                      headers=cab)
+        assert imp1.status_code == 200, imp1.text
+        assert imp1.json()["cartera_id"] == cartera_id
+        assert imp1.json()["importadas"] == 1
+        imp2 = c.post("/liga/yo/seguimiento/importar",
+                      json={"nombre": "X", "cartera_id": cartera_id, "filas": [fila]},
+                      headers=cab)
+        assert imp2.status_code == 200, imp2.text
+        assert imp2.json()["importadas"] == 0
+        assert imp2.json()["rechazadas"][0]["motivo"] == "duplicada"
+    # Serie con versión vigente y cierres reales: las fechas llegan en `d`.
+    monkeypatch.setattr(rs, "_leer_cierres", reales["_leer_cierres"])
+    cx.execute(
+        "insert into liga.carteras_versiones (cartera_id, vigente_desde, posiciones) "
+        "values (%s, '2026-12-15', %s::jsonb)",
+        (cartera_id,
+         '[{"ticker": "NVDA", "acciones": "13", '
+         '"lotes": [{"acciones": "10", "fecha": "2026-12-15"}, '
+         '{"acciones": "3", "fecha": "2026-12-16"}]}]'))
+    for ticker, base in (("NVDA", 100), ("SPY", 600)):
+        for dia, extra in (("2026-12-15", 0), ("2026-12-16", 1), ("2026-12-17", 2)):
+            cx.execute(
+                "insert into public.precio_cierre (ticker, dia, cierre, fuente) "
+                "values (%s, %s, %s, 'prueba')", (ticker, dia, base + extra))
+    try:
+        with TestClient(app, raise_server_exceptions=False) as c:
+            serie = c.get(f"/liga/yo/seguimiento/carteras/{cartera_id}/serie", headers=cab)
+            assert serie.status_code == 200, serie.text
+            assert serie.json()["d"] == ["2026-12-15", "2026-12-16", "2026-12-17"]
+            assert serie.json()["inicio"] == "2026-12-15"
+    finally:
+        cx.execute("delete from public.precio_cierre where fuente = 'prueba'")
+
+
+def test_dos_importaciones_a_la_vez_no_duplican(api) -> None:  # noqa: ANN001
+    from fastapi.testclient import TestClient
+
+    app, headers, user, _cx, _reales = api
+    uid = user()
+    cab = headers(uid)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        creada = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Carrera"},
+                        headers=cab)
+        cartera_id = creada.json()["id"]
+    fila = {"fila": 1, "ticker": "NVDA", "acciones": "3", "precio": "120",
+            "fecha": "2026-12-16"}
+    importadas: list[int] = []
+    errores: list[str] = []
+
+    def importar() -> None:
+        with TestClient(app, raise_server_exceptions=False) as c:
+            r = c.post("/liga/yo/seguimiento/importar",
+                       json={"nombre": "X", "cartera_id": cartera_id, "filas": [fila]},
+                       headers=cab)
+            if r.status_code != 200:
+                errores.append(r.text)
+            else:
+                importadas.append(r.json()["importadas"])
+
+    hilos = [threading.Thread(target=importar) for _ in range(2)]
+    for hilo in hilos:
+        hilo.start()
+    for hilo in hilos:
+        hilo.join()
+    assert errores == []
+    assert sorted(importadas) == [0, 1]
 
 
 def test_b27_ocho_creaciones_a_la_vez_dejan_tres(api) -> None:  # noqa: ANN001

@@ -102,4 +102,39 @@ describe("seguimientoModelo (auditoría)", () => {
     expect(Number(sinPost.valor)).toBe(18000);
     expect(sinPost.precio_medio).toBe("48");
   });
+
+  it("la vista previa al deshacer no conserva el peso anterior", () => {
+    const pos: Posicion = {
+      ticker: "NVDA",
+      nombre: null,
+      acciones: "15",
+      precio_medio: "133.333333",
+      valor: "2700",
+      hoy_pct: "1",
+      total_pct: "35",
+      peso: "48.6486",
+      compras: [
+        { id: "co1", acciones: "10", precio: "150", fecha: "2026-11-12", origen: "manual" },
+        { id: "co2", acciones: "5", precio: "100", fecha: "2026-11-13", origen: "manual" },
+      ],
+    };
+    const sin = posicionSinCompras(pos, new Set(["co1"]));
+    expect(sin.peso ?? null).toBeNull();
+  });
+
+  it("fechaLarga lleva el año solo cuando no es el año en curso", async () => {
+    const mod = await import("./seguimientoModelo") as Record<string, unknown>;
+    const fechaLarga = mod.fechaLarga as (ymd: string, locale: "es" | "en") => string;
+    const ano = new Date().getFullYear();
+    expect(fechaLarga(`${ano}-12-28`, "es")).not.toContain(String(ano));
+    expect(fechaLarga(`${ano - 1}-12-28`, "es")).toContain(String(ano - 1));
+  });
+
+  it("el peso se pinta sin signo: ni + ni menos", async () => {
+    const mod = await import("./seguimientoModelo") as Record<string, unknown>;
+    const pesoTexto = mod.pesoTexto as (valor: number, locale: "es" | "en") => string;
+    expect(pesoTexto(48.6486, "es")).toBe("48,6\u00A0%");
+    expect(pesoTexto(38.1498, "en")).toBe("38.1%");
+    expect(pesoTexto(48.6486, "es")).not.toContain("+");
+  });
 });

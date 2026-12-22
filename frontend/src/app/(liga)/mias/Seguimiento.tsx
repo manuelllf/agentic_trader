@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { useConfirmar } from "@/components/Confirmar";
 import { normalizeLocale } from "@/i18n/locale";
-import { porcentaje, signo } from "@vennett/liga-dominio";
+import { signo } from "@vennett/liga-dominio";
 import type { Estrategia } from "@/lib/liga/api";
 import { invalidar, useCache } from "@/lib/liga/cache";
 import { CurvaSeguimiento } from "./CurvaMias";
@@ -51,6 +51,8 @@ import {
   dolaresConSigno,
   fechaCorta,
   parsearPct,
+  porcentajeSeguimiento as porcentaje,
+  pesoTexto,
   posicionSinCompras,
   puntoFinalSerie,
   precioActual,
@@ -130,12 +132,13 @@ function esSerie(valor: unknown): valor is SerieCartera {
 }
 
 function ListaSeguimiento({
-  carteras, listas, horaConsulta, onAbrir,
+  carteras, listas, horaConsulta, onAbrir, onCrear,
 }: {
   carteras: readonly CarteraResumen[];
   listas: readonly ListaResumen[];
   horaConsulta: string;
   onAbrir: (tipo: "cartera" | "lista", id: string) => void;
+  onCrear?: () => void;
 }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
@@ -144,6 +147,11 @@ function ListaSeguimiento({
       <div className="sg-hueco">
         <h2>{t("seguimiento_vacia_t")}</h2>
         <p>{t("seguimiento_vacia_d")}</p>
+        {onCrear && (
+          <button type="button" className="mi-boton-pri" onClick={onCrear}>
+            {t("seguimiento_vacia_boton")}
+          </button>
+        )}
       </div>
     );
   }
@@ -285,7 +293,7 @@ function DetalleCartera({
   detalleError?: boolean;
   onReintentar?: () => void;
   onVolver: () => void;
-  onPeriodo: () => void;
+  onPeriodo: (periodo: PeriodoSerie) => void;
   onModo: (modo: "diario" | "total") => void;
   onComparar: () => void;
   onAbrirPosicion: (ticker: string) => void;
@@ -359,14 +367,22 @@ function DetalleCartera({
                 </span>
               </>
             ) : <span className="mi-cf-vacio" />}
-            <button
-              type="button"
-              className="mi-periodo"
-              onClick={onPeriodo}
-              aria-label={t("seguimiento_cambiar_periodo_aria")}
-            >
-              {t(periodo === "total" ? "seguimiento_total" : "seguimiento_semana")}
-            </button>
+            <div className="sg-periodo" role="group" aria-label={t("seguimiento_periodo_grupo")}>
+              <button
+                type="button"
+                aria-pressed={periodo === "total"}
+                onClick={() => onPeriodo("total")}
+              >
+                {t("seguimiento_total")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={periodo === "semana"}
+                onClick={() => onPeriodo("semana")}
+              >
+                {t("seguimiento_semana")}
+              </button>
+            </div>
           </div>
           {sinSerieEstrategia && (
             <p className="sg-pie">{t("seguimiento_estrategia_sin_sesiones")}</p>
@@ -385,8 +401,9 @@ function DetalleCartera({
               className={movil ? undefined : "desk"}
             />
           ) : (
-            <div className="mi-curva vacia">
-              <p className="mi-curva-vacia">{t("seguimiento_cargando")}</p>
+            <div className="mi-curva vacia" role="status" aria-live="polite">
+              <span className="sr-only">{t("seguimiento_cargando")}</span>
+              <span aria-hidden="true" className="esqueleto-bloque sg-esq-curva" />
             </div>
           )}
 
@@ -427,7 +444,7 @@ function DetalleCartera({
             valor={modoPos}
             opciones={[
               { valor: "diario", etiqueta: t("seguimiento_diario") },
-              { valor: "total", etiqueta: t("seguimiento_total") },
+              { valor: "total", etiqueta: t("seguimiento_acumulado") },
             ]}
             onChange={onModo}
           />
@@ -440,6 +457,11 @@ function DetalleCartera({
               const nombre = nombres[p.ticker] ?? p.ticker;
               const valorPct = parsearPct(modoPos === "diario" ? p.hoy_pct : p.total_pct);
               const clase = valorPct === null ? "" : valorPct >= 0 ? "bien" : "mal";
+              const pesoPct = parsearPct(p.peso);
+              const subFila = `${t("seguimiento_acciones_valor", {
+                acciones: Number(p.acciones), texto: accionesTexto(p.acciones, locale),
+                valor: p.valor != null ? dolares(Number(p.valor), locale) : "-",
+              })}${pesoPct !== null ? ` · ${t("seguimiento_peso", { peso: pesoTexto(pesoPct, locale) })}` : ""}`;
               return (
                 <li key={p.ticker}>
                   <button
@@ -449,12 +471,7 @@ function DetalleCartera({
                   >
                     <span className="fi-emp-izq">
                       <b>{nombre}</b>
-                      <small>
-                        {t("seguimiento_acciones_valor", {
-                          acciones: Number(p.acciones), texto: accionesTexto(p.acciones, locale),
-                          valor: p.valor != null ? dolares(Number(p.valor), locale) : "-",
-                        })}
-                      </small>
+                      <small>{subFila}</small>
                     </span>
                     <span className={`lv-pildora num${clase ? ` ${clase}` : " neutro"}`}>
                       {valorPct === null ? "-" : porcentaje(valorPct, 1, locale)}
@@ -565,6 +582,14 @@ function DetallePosicion({
             </span>
           </div>
         </li>
+        {parsearPct(posicion.peso) !== null && (
+          <li>
+            <div className="cu-celda dato">
+              <span>{t("seguimiento_peso_label")}</span>
+              <span className="valor fuerte num">{pesoTexto(parsearPct(posicion.peso)!, locale)}</span>
+            </div>
+          </li>
+        )}
       </ul>
 
       <p className="cu-cab">{t("seguimiento_compras")}</p>
@@ -590,7 +615,7 @@ function DetallePosicion({
 }
 
 function DetalleLista({
-  lista, nombres, precios, movil, horaConsulta, colapsandoTicker, onVolver, onAnadir, onQuitar, onOpciones,
+  lista, nombres, precios, movil, horaConsulta, colapsandoTicker, onVolver, onAnadir, onQuitar, onPasar, onOpciones,
 }: {
   lista: ListaResumen;
   nombres: Record<string, string>;
@@ -601,6 +626,7 @@ function DetalleLista({
   onVolver: () => void;
   onAnadir: () => void;
   onQuitar: (ticker: string) => void;
+  onPasar: (ticker: string) => void;
   onOpciones: () => void;
 }) {
   const t = useTranslations();
@@ -651,6 +677,14 @@ function DetalleLista({
                 </span>
                 <button
                   type="button"
+                  className="sg-pasar"
+                  aria-label={`${t("seguimiento_pasar_a_cartera")}: ${nombre}`}
+                  onClick={() => onPasar(ticker)}
+                >
+                  <IconoSeguimiento glifo="mas" tamano={20} grosor={2.2} />
+                </button>
+                <button
+                  type="button"
                   className="sg-quita"
                   data-repone={ticker}
                   disabled={colapsandoTicker === ticker}
@@ -681,10 +715,15 @@ export type VistaSeguimientoProps = {
   abrirNuevo: boolean;
   onCerrarNuevo: () => void;
   selectorVista?: ReactNode;
+  onAbrirNuevo?: () => void;
+  carteraInicial?: string | null;
+  listaInicial?: string | null;
+  onSeleccionCambio?: (seleccion: Seleccion | null) => void;
 };
 
 export function VistaSeguimiento({
   escritorio, estrategias, avisar, abrirNuevo, onCerrarNuevo, selectorVista,
+  onAbrirNuevo, carteraInicial, listaInicial, onSeleccionCambio,
 }: VistaSeguimientoProps) {
   const t = useTranslations();
   const { confirmar, dialogo } = useConfirmar();
@@ -696,11 +735,17 @@ export function VistaSeguimiento({
   const carteras = resumen?.carteras ?? [];
   const listas = resumen?.listas ?? [];
 
-  const [seleccion, setSeleccion] = useState<Seleccion | null>(null);
+  const [seleccion, setSeleccion] = useState<Seleccion | null>(() => (
+    carteraInicial ? { tipo: "cartera", id: carteraInicial }
+      : listaInicial ? { tipo: "lista", id: listaInicial }
+        : null
+  ));
   const [posicionTicker, setPosicionTicker] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<PeriodoSerie>("total");
   const [modoPos, setModoPos] = useState<"diario" | "total">("diario");
   const montado = useSyncExternalStore(() => () => undefined, () => true, () => false);
+  const [crearLocal, setCrearLocal] = useState(false);
+  const [pasarTicker, setPasarTicker] = useState<string | null>(null);
   const [hojaCrear, setHojaCrear] = useState<"cartera" | "lista" | "importar" | null>(null);
   const [hojaCartera, setHojaCartera] = useState(false);
   const [hojaLista, setHojaLista] = useState(false);
@@ -742,9 +787,10 @@ export function VistaSeguimiento({
     () => getDetalleCartera(carteraId as string),
     120_000,
   );
+  // En total la serie ya viene en el detalle: solo se pide la de semana.
   const serieHook = useCache<SerieCartera | string>(
-    carteraId ? `seguimiento:serie:${carteraId}:${periodo}` : null,
-    () => getSerieCartera(carteraId as string, periodo),
+    carteraId && periodo === "semana" ? `seguimiento:serie:${carteraId}:semana` : null,
+    () => getSerieCartera(carteraId as string, "semana"),
     120_000,
   );
   const detalle = esDetalle(detalleHook.datos) ? detalleHook.datos : null;
@@ -760,14 +806,21 @@ export function VistaSeguimiento({
     ?? (detalleHook.cargando && ultimoDetalle?.id === carteraId
       ? ultimoDetalle.detalle
       : null);
-  const serieVisible = serie
-    ?? (serieHook.cargando && ultimaSerie?.clave === `${carteraId}:${periodo}`
-      ? ultimaSerie.serie
-      : null);
+  const serieVisible = periodo === "total"
+    ? (detalleVisible?.serie ?? null)
+    : (serie
+      ?? (serieHook.cargando && ultimaSerie?.clave === `${carteraId}:semana`
+        ? ultimaSerie.serie
+        : null));
   const detalleError = (detalleHook.fallo || typeof detalleHook.datos === "string")
     && detalle === null && detalleVisible === null;
 
   const nombresApi: Record<string, string> = {};
+  for (const cartera of carteras) {
+    for (const p of cartera.posiciones ?? []) {
+      if (p.nombre) nombresApi[p.ticker.toUpperCase()] = p.nombre;
+    }
+  }
   if (detalleVisible) {
     for (const p of detalleVisible.posiciones) {
       if (p.nombre) nombresApi[p.ticker.toUpperCase()] = p.nombre;
@@ -948,7 +1001,9 @@ export function VistaSeguimiento({
   const seleccionar = (tipo: "cartera" | "lista", id: string) => {
     const p = pendienteRef.current;
     if (p) void enviarPendienteKeepalive(p);
-    setSeleccion({ tipo, id });
+    const siguiente: Seleccion = { tipo, id };
+    setSeleccion(siguiente);
+    onSeleccionCambio?.(siguiente);
     setPosicionTicker(null);
     setPeriodo("total");
     setModoPos("diario");
@@ -958,8 +1013,14 @@ export function VistaSeguimiento({
     const p = pendienteRef.current;
     if (p) void enviarPendienteKeepalive(p);
     setSeleccion(null);
+    onSeleccionCambio?.(null);
     setPosicionTicker(null);
     setPeriodo("total");
+  };
+
+  const abrirCrear = () => {
+    if (onAbrirNuevo) onAbrirNuevo();
+    else setCrearLocal(true);
   };
 
   const alCerrarHojaYRefrescar = () => {
@@ -992,6 +1053,12 @@ export function VistaSeguimiento({
     avisar(t("seguimiento_cartera_eliminada"));
     setHojaCartera(false);
     setSeleccion(null);
+    onSeleccionCambio?.(null);
+    invalidar(
+      `seguimiento:cartera:${cartera.id}`,
+      `seguimiento:serie:${cartera.id}:semana`,
+      `seguimiento:serie:${cartera.id}:total`,
+    );
     setPosicionTicker(null);
     refrescarTodo();
   };
@@ -1012,6 +1079,7 @@ export function VistaSeguimiento({
     avisar(t("seguimiento_lista_eliminada"));
     setHojaLista(false);
     setSeleccion(null);
+    onSeleccionCambio?.(null);
     setPosicionTicker(null);
     refrescarTodo();
   };
@@ -1030,6 +1098,12 @@ export function VistaSeguimiento({
   };
 
   const importada = (nuevoId: string) => {
+    // El detalle de esa cartera puede estar cacheado de antes: se invalida al momento.
+    invalidar(
+      `seguimiento:cartera:${nuevoId}`,
+      `seguimiento:serie:${nuevoId}:semana`,
+      `seguimiento:serie:${nuevoId}:total`,
+    );
     refrescarTodo();
     seleccionar("cartera", nuevoId);
   };
@@ -1077,8 +1151,12 @@ export function VistaSeguimiento({
 
   const hojas = (
     <>
-      {abrirNuevo && (
-        <HojaCrear abierta onCerrar={onCerrarNuevo} onElegir={setHojaCrear} />
+      {(abrirNuevo || crearLocal) && (
+        <HojaCrear
+          abierta
+          onCerrar={() => { onCerrarNuevo(); setCrearLocal(false); }}
+          onElegir={(tipo) => { setCrearLocal(false); setHojaCrear(tipo); }}
+        />
       )}
       {(hojaCrear === "cartera" || hojaCartera) && (
         <HojaCartera
@@ -1177,7 +1255,26 @@ export function VistaSeguimiento({
         <HojaImportar
           abierta
           onCerrar={() => setHojaCrear(null)}
+          carteras={carteras}
           onImportada={importada}
+          onAvisar={avisar}
+        />
+      )}
+      {pasarTicker && (
+        <HojaAddPosicion
+          abierta
+          onCerrar={() => setPasarTicker(null)}
+          carteras={carteras}
+          tickerInicial={pasarTicker}
+          nombreInicial={nombres[pasarTicker] ?? pasarTicker}
+          onAnadida={(cid) => {
+            invalidar(
+              `seguimiento:cartera:${cid}`,
+              `seguimiento:serie:${cid}:semana`,
+              `seguimiento:serie:${cid}:total`,
+            );
+            refrescarTodo();
+          }}
           onAvisar={avisar}
         />
       )}
@@ -1250,6 +1347,7 @@ export function VistaSeguimiento({
           onVolver={volverLista}
           onAnadir={() => setHojaAddEmpresa(true)}
           onQuitar={quitarEmpresa}
+          onPasar={(ticker) => setPasarTicker(ticker)}
           onOpciones={() => setHojaLista(true)}
         />
       );
@@ -1283,7 +1381,7 @@ export function VistaSeguimiento({
           detalleError={detalleError}
           onReintentar={refrescarCartera}
           onVolver={volverLista}
-          onPeriodo={() => setPeriodo((p) => (p === "total" ? "semana" : "total"))}
+          onPeriodo={(p) => setPeriodo(p)}
           onModo={setModoPos}
           onComparar={() => setHojaComparar(true)}
           onAbrirPosicion={setPosicionTicker}
@@ -1310,6 +1408,9 @@ export function VistaSeguimiento({
             <div className="sg-hueco">
               <h2>{t("seguimiento_vacia_t")}</h2>
               <p>{t("seguimiento_vacia_d")}</p>
+              <button type="button" className="mi-boton-pri" onClick={abrirCrear}>
+                {t("seguimiento_vacia_boton")}
+              </button>
             </div>
           ) : (
             <div className="mi-md">
@@ -1348,6 +1449,7 @@ export function VistaSeguimiento({
             listas={listas}
             horaConsulta={resumen.hora_consulta}
             onAbrir={seleccionar}
+            onCrear={abrirCrear}
           />
         )}
       </div>

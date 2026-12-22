@@ -522,7 +522,15 @@ function ResultadosBusqueda({
   const { q, cargando, lista, error } = useBusquedaEmpresa(consulta, activa);
   if (!activa || !q) return null;
   if (cargando) {
-    return <p className="sg-busca-estado">{t("seguimiento_cargando")}</p>;
+    return (
+      <div role="status" aria-live="polite">
+        <span className="sr-only">{t("seguimiento_cargando")}</span>
+        <div aria-hidden="true">
+          <span className="esqueleto-bloque sg-esq-fila" />
+          <span className="esqueleto-bloque sg-esq-fila" />
+        </div>
+      </div>
+    );
   }
   if (error) return <p className="cu-error sg-error" role="alert">{error}</p>;
   const visibles = lista.filter((emp) => !excluir.includes(emp.ticker));
@@ -625,25 +633,30 @@ function compraValida(acciones: string, precio: string, fecha: string,
 
 /** Hoja «Añadir posición»: buscador de empresa del catálogo y primera compra. */
 export function HojaAddPosicion({
-  abierta, onCerrar, carteraId, onAnadida, onAvisar,
+  abierta, onCerrar, carteraId, carteras, tickerInicial, nombreInicial, onAnadida, onAvisar,
 }: {
   abierta: boolean;
   onCerrar: () => void;
-  carteraId: string;
-  onAnadida: () => void;
+  carteraId?: string;
+  carteras?: readonly { id: string; nombre: string }[];
+  tickerInicial?: string | null;
+  nombreInicial?: string | null;
+  onAnadida: (carteraId: string) => void;
   onAvisar: Avisar;
 }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
-  const [consulta, setConsulta] = useState("");
-  const [ticker, setTicker] = useState<string | null>(null);
+  const [consulta, setConsulta] = useState(nombreInicial ?? tickerInicial ?? "");
+  const [ticker, setTicker] = useState<string | null>(tickerInicial ?? null);
+  const [carteraSel, setCarteraSel] = useState<string | null>(carteraId ?? carteras?.[0]?.id ?? null);
+  const carteraEfectiva = carteras ? carteraSel : (carteraId ?? null);
   const [acciones, setAcciones] = useState("");
   const [precio, setPrecio] = useState("");
   const [fecha, setFecha] = useState(ultimoDiaLaborableNY());
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  const valido = Boolean(ticker) && compraValida(acciones, precio, fecha, locale);
+  const valido = Boolean(ticker) && Boolean(carteraEfectiva) && compraValida(acciones, precio, fecha, locale);
 
   const elegir = (emp: EmpresaBusqueda) => {
     const nombre = emp.corto?.trim() || emp.nombre?.trim() || emp.ticker;
@@ -654,20 +667,20 @@ export function HojaAddPosicion({
   };
 
   const guardar = async () => {
-    if (!ticker || !valido || enviando) return;
+    if (!ticker || !carteraEfectiva || !valido || enviando) return;
     const accionesNorm = normalizarNumero(acciones, locale);
     const precioNorm = normalizarNumero(precio, locale);
     if (accionesNorm === null || precioNorm === null) return;
     setEnviando(true);
     setError(null);
     try {
-      const r = await crearCompra(carteraId, { ticker, acciones: accionesNorm, precio: precioNorm, fecha });
+      const r = await crearCompra(carteraEfectiva, { ticker, acciones: accionesNorm, precio: precioNorm, fecha });
       if (typeof r === "string") {
         setError(r);
         return;
       }
       onAvisar(t("seguimiento_posicion_anadida"));
-      onAnadida();
+      onAnadida(carteraEfectiva);
       onCerrar();
     } catch {
       setError(t("seguimiento_error_generico"));
@@ -687,6 +700,34 @@ export function HojaAddPosicion({
       onCerrar={onCerrar}
     >
       <div className="cu sg-form">
+        {carteras && (
+          <>
+            <p className="cu-cab sg-cab-form">{t("seguimiento_cartera")}</p>
+            {carteras.length === 0 ? (
+              <p className="cu-pie sg-pie-importar">{t("seguimiento_pasar_sin_carteras")}</p>
+            ) : (
+              <ul className="cu-grupo">
+                {carteras.map((c) => (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      className="cu-celda sg-op"
+                      aria-pressed={carteraSel === c.id}
+                      disabled={enviando}
+                      onClick={() => { setCarteraSel(c.id); setError(null); }}
+                    >
+                      <TileSeguimiento tipo="wallet" tamano={34} />
+                      <span className="t"><b>{c.nombre}</b></span>
+                      <span className="sg-ok" aria-hidden="true">
+                        {carteraSel === c.id && <IconoSeguimiento glifo="check" tamano={20} grosor={2.2} />}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
         <ul className="cu-grupo">
           <li>
             <label className="cu-celda dato">
@@ -928,7 +969,6 @@ export function HojaAnadirEmpresa({
     <Hoja
       abierta={abierta}
       titulo={t("seguimiento_anadir_empresa")}
-      cancelar={t("seguimiento_cancelar")}
       accion={t("seguimiento_cerrar")}
       onCerrar={onCerrar}
     >
@@ -956,12 +996,13 @@ export function HojaAnadirEmpresa({
   );
 }
 
-/** Hoja «Importar operaciones»: fichero, vista previa, nombre y confirmación. */
+/** Hoja «Importar operaciones»: fichero, vista previa, destino y confirmación. */
 export function HojaImportar({
-  abierta, onCerrar, onImportada, onAvisar,
+  abierta, onCerrar, carteras, onImportada, onAvisar,
 }: {
   abierta: boolean;
   onCerrar: () => void;
+  carteras?: readonly { id: string; nombre: string }[];
   onImportada: (carteraId: string) => void;
   onAvisar: Avisar;
 }) {
@@ -975,9 +1016,12 @@ export function HojaImportar({
   const [cargando, setCargando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState<ImportarResultado | null>(null);
+  const [destino, setDestino] = useState<string>("nueva");
 
   const nombreEfectivo = (nombre ?? t("seguimiento_cartera_importada")).trim();
-  const puedeImportar = Boolean(prev && !prev.error && prev.filas_ok.length > 0 && nombreEfectivo.length > 0 && !cargando && !enviando);
+  const destinoCarteraId = destino === "nueva" ? null : destino;
+  const nombreListo = destinoCarteraId !== null || nombreEfectivo.length > 0;
+  const puedeImportar = Boolean(prev && !prev.error && prev.filas_ok.length > 0 && nombreListo && !cargando && !enviando);
 
   const alElegirFichero = async (evento: ChangeEvent<HTMLInputElement>) => {
     const fichero = evento.target.files?.[0] ?? null;
@@ -1007,7 +1051,7 @@ export function HojaImportar({
     setEnviando(true);
     setError(null);
     try {
-      const r = await confirmarImportacion(nombreEfectivo, prev.filas_ok);
+      const r = await confirmarImportacion(nombreEfectivo, prev.filas_ok, destinoCarteraId);
       if (typeof r === "string") {
         setError(r);
         return;
@@ -1087,7 +1131,12 @@ export function HojaImportar({
               </span>
               <span />
             </label>
-            {cargando && <p className="sg-busca-estado">{t("seguimiento_cargando")}</p>}
+            {cargando && (
+              <div role="status" aria-live="polite">
+                <span className="sr-only">{t("seguimiento_cargando")}</span>
+                <div aria-hidden="true"><span className="esqueleto-bloque sg-esq-fila" /></div>
+              </div>
+            )}
             <ErrorLinea texto={error} />
             {prev && !prev.error && (
               <div className="sg-preview">
@@ -1151,7 +1200,46 @@ export function HojaImportar({
                 {prev.filas_ok.length === 0 && (
                   <p className="sg-prev-cuenta">{t("seguimiento_importar_ninguna")}</p>
                 )}
-                {prev.filas_ok.length > 0 && (
+                {prev.filas_ok.length > 0 && carteras && carteras.length > 0 && (
+                  <>
+                    <p className="cu-cab sg-cab-form">{t("seguimiento_importar_destino")}</p>
+                    <ul className="cu-grupo">
+                      <li>
+                        <button
+                          type="button"
+                          className="cu-celda sg-op"
+                          aria-pressed={destino === "nueva"}
+                          disabled={enviando}
+                          onClick={() => { setDestino("nueva"); setError(null); }}
+                        >
+                          <TileSeguimiento tipo="importar" tamano={34} />
+                          <span className="t"><b>{t("seguimiento_importar_nueva")}</b></span>
+                          <span className="sg-ok" aria-hidden="true">
+                            {destino === "nueva" && <IconoSeguimiento glifo="check" tamano={20} grosor={2.2} />}
+                          </span>
+                        </button>
+                      </li>
+                      {carteras.map((c) => (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            className="cu-celda sg-op"
+                            aria-pressed={destino === c.id}
+                            disabled={enviando}
+                            onClick={() => { setDestino(c.id); setError(null); }}
+                          >
+                            <TileSeguimiento tipo="wallet" tamano={34} />
+                            <span className="t"><b>{c.nombre}</b></span>
+                            <span className="sg-ok" aria-hidden="true">
+                              {destino === c.id && <IconoSeguimiento glifo="check" tamano={20} grosor={2.2} />}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {prev.filas_ok.length > 0 && destinoCarteraId === null && (
                   <ul className="cu-grupo sg-nombre-importar">
                     <li>
                       <label className="cu-celda dato">

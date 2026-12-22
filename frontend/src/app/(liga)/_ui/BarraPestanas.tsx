@@ -4,11 +4,11 @@ import Image from "next/image";
 import { Campana } from "../_avisos/Campana";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "@/components/Enlace";
-import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import { useMontado } from "@/lib/montado";
 import { normalizeLocale } from "@/i18n/locale";
 import { quitarIdioma, rutaEnIdioma } from "@/i18n/rutas";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSesion } from "../_sesion/SesionContext";
 import {
   getCatalogoAmpliado, getMercadoAmpliado, getPortada, misEstrategias, misLigas,
@@ -143,10 +143,14 @@ export function CierreDeTransicion() {
   return null;
 }
 
-export function BarraPestanas() {
+function BarraPestanasInterna() {
   const t = useTranslations();
   const idioma = normalizeLocale(useLocale()) ?? "es";
   const rutaActual = usePathname();
+  const parametros = useSearchParams();
+  // Tocar Mías estando en Seguimiento no cambia a Estrategias: se conserva la vista.
+  const hrefMias = parametros.get("vista") === "seguimiento" ? "/mias?vista=seguimiento" : "/mias";
+  const hrefDe = (clave: string, href: string) => (clave === "mias" ? hrefMias : href);
   // Las pestañas se reconocen por la ruta sin el prefijo de idioma.
   const ruta = rutaActual ? quitarIdioma(rutaActual) : rutaActual;
   const router = useRouter();
@@ -206,10 +210,11 @@ export function BarraPestanas() {
       </div>
       {PESTANAS.map((p) => {
         const activa = activaEn(p.clave, ruta, origenFicha);
+        const destino = hrefDe(p.clave, p.href);
         return (
-          <Link key={p.clave} href={p.href} prefetch={false} aria-current={activa ? "page" : undefined}
-            onMouseEnter={alAcercar(p.clave, p.href)} onFocus={alAcercar(p.clave, p.href)}
-            onTouchStart={alAcercar(p.clave, p.href)}
+          <Link key={p.clave} href={destino} prefetch={false} aria-current={activa ? "page" : undefined}
+            onMouseEnter={alAcercar(p.clave, destino)} onFocus={alAcercar(p.clave, destino)}
+            onTouchStart={alAcercar(p.clave, destino)}
             onClick={(event: MouseEvent<HTMLAnchorElement>) => {
               const plano = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
               if (plano && event.currentTarget.querySelector('[aria-busy="true"]')) {
@@ -219,7 +224,7 @@ export function BarraPestanas() {
               // Tocar la pestaña activa no anima nada: sigue el enlace normal.
               if (plano && !activa) {
                 event.preventDefault();
-                navegarConTransicion(rutaEnIdioma(p.href, idioma), router);
+                navegarConTransicion(rutaEnIdioma(destino, idioma), router);
               }
             }}>
             <EstadoEnlace claseEtiqueta={contraida ? "etiqueta sr-only-escritorio" : "etiqueta"} texto={t(etiquetaDe(p.clave, ruta))} icono={p.icono} />
@@ -253,5 +258,14 @@ export function BarraPestanas() {
         </Link>}
       </div>
     </nav>
+  );
+}
+
+/** useSearchParams exige un límite Suspense dentro de la propia barra. */
+export function BarraPestanas() {
+  return (
+    <Suspense fallback={null}>
+      <BarraPestanasInterna />
+    </Suspense>
   );
 }

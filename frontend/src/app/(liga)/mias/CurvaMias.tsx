@@ -2,9 +2,10 @@
 
 import { useId, useState, type PointerEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { porcentaje, signo } from "@vennett/liga-dominio";
+import { signo } from "@vennett/liga-dominio";
 import { normalizeLocale } from "@/i18n/locale";
 import { calcularCurva, type PuntoRebasado } from "./modelo";
+import { fechaLarga, porcentajeSeguimiento } from "./seguimientoModelo";
 import type { SerieCartera } from "./seguimientoApi";
 
 const ANCHO = 320;
@@ -90,7 +91,7 @@ export function CurvaMias({
   );
 }
 
-type PuntoTres = { c: number; s: number; e: number | null };
+type PuntoTres = { c: number; s: number; e: number | null; fecha: string | null };
 
 const CURVA_ANCHO = 320;
 const CURVA_ALTO = 180;
@@ -104,7 +105,8 @@ function puntosDeSerie(serie: SerieCartera): PuntoTres[] {
     const s = Number(serie.s[i]);
     if (!Number.isFinite(c) || !Number.isFinite(s)) continue;
     const eBruto = serie.e.length > i ? Number(serie.e[i]) : NaN;
-    puntos.push({ c, s, e: Number.isFinite(eBruto) ? eBruto : null });
+    const fechaBruta = serie.d?.[i];
+    puntos.push({ c, s, e: Number.isFinite(eBruto) ? eBruto : null, fecha: fechaBruta ?? null });
   }
   return puntos;
 }
@@ -145,9 +147,12 @@ export function CurvaSeguimiento({
   const puntos = puntosDeSerie(serie);
 
   if (puntos.length < 2) {
+    const textoVacio = serie.inicio
+      ? t("seguimiento_curva_desde", { fecha: fechaLarga(serie.inicio, locale) })
+      : t("seguimiento_sin_datos_curva");
     return (
       <div className={`mi-curva vacia${className ? ` ${className}` : ""}`}>
-        <p className="mi-curva-vacia">{t("seguimiento_sin_datos_curva")}</p>
+        <p className="mi-curva-vacia">{textoVacio}</p>
       </div>
     );
   }
@@ -176,14 +181,14 @@ export function CurvaSeguimiento({
 
   const yFinalC = (Y(final.c) * 100) / CURVA_ALTO;
   let etiquetas: { clave: "c" | "s" | "e"; y: number; texto: string; propia: boolean }[] = [
-    { clave: "c", y: yFinalC, texto: porcentaje(final.c, 1, locale), propia: true },
-    { clave: "s", y: (Y(final.s) * 100) / CURVA_ALTO, texto: `${t("seguimiento_sp500")} ${porcentaje(final.s, 1, locale)}`, propia: false },
+    { clave: "c", y: yFinalC, texto: porcentajeSeguimiento(final.c, 1, locale), propia: true },
+    { clave: "s", y: (Y(final.s) * 100) / CURVA_ALTO, texto: `${t("seguimiento_sp500")} ${porcentajeSeguimiento(final.s, 1, locale)}`, propia: false },
   ];
   if (hayEstrategia && final.e !== null) {
     etiquetas.push({
       clave: "e",
       y: (Y(final.e) * 100) / CURVA_ALTO,
-      texto: t("seguimiento_etiqueta_estrategia", { valor: porcentaje(final.e, 1, locale) }),
+      texto: t("seguimiento_etiqueta_estrategia", { valor: porcentajeSeguimiento(final.e, 1, locale) }),
       propia: false,
     });
   }
@@ -206,14 +211,58 @@ export function CurvaSeguimiento({
     setCursor({ i, fraccion });
   };
 
+  const alTecla = (evento: React.KeyboardEvent<HTMLDivElement>) => {
+    const ultimo = puntos.length - 1;
+    const base = cursor?.i ?? ultimo;
+    if (evento.key === "Escape") {
+      evento.preventDefault();
+      setCursor(null);
+      return;
+    }
+    const paso = Math.max(1, Math.round(ultimo * 0.1));
+    let i: number | null = null;
+    if (evento.key === "ArrowLeft" || evento.key === "ArrowDown") i = Math.max(0, base - 1);
+    else if (evento.key === "ArrowRight" || evento.key === "ArrowUp") i = Math.min(ultimo, base + 1);
+    else if (evento.key === "PageDown") i = Math.max(0, base - paso);
+    else if (evento.key === "PageUp") i = Math.min(ultimo, base + paso);
+    else if (evento.key === "Home") i = 0;
+    else if (evento.key === "End") i = ultimo;
+    else return;
+    evento.preventDefault();
+    setCursor({ i, fraccion: ultimo > 0 ? i / ultimo : 0 });
+  };
+
+  const alFoco = () => {
+    if (!cursor) {
+      const i = puntos.length - 1;
+      setCursor({ i, fraccion: 1 });
+    }
+  };
+
+  const puntoTexto = activo?.punto ?? puntos[puntos.length - 1]!;
+  const textoValor = puntoTexto.fecha
+    ? `${fechaLarga(puntoTexto.fecha, locale)} · ${t("seguimiento_tu_cartera")} ${porcentajeSeguimiento(puntoTexto.c, 1, locale)} · ${t("seguimiento_sp500")} ${porcentajeSeguimiento(puntoTexto.s, 1, locale)}${hayEstrategia && etiquetaEstrategia && puntoTexto.e !== null ? ` · ${etiquetaEstrategia} ${porcentajeSeguimiento(puntoTexto.e, 1, locale)}` : ""}`
+    : undefined;
+
   return (
     <div className={`mi-curva${className ? ` ${className}` : ""}`}>
+      <div className="mi-curva-zona">
       <div
         className={`mi-curva-svg${activo ? " viendo" : ""}`}
+        tabIndex={0}
+        role="slider"
+        aria-label={t("seguimiento_curva_aria")}
+        aria-valuemin={0}
+        aria-valuemax={puntos.length - 1}
+        aria-valuenow={activo?.i ?? puntos.length - 1}
+        aria-valuetext={textoValor}
         onPointerDown={mover}
         onPointerMove={mover}
         onPointerLeave={() => setCursor(null)}
         onPointerCancel={() => setCursor(null)}
+        onKeyDown={alTecla}
+        onFocus={alFoco}
+        onBlur={() => setCursor(null)}
       >
         <svg viewBox={`0 0 ${CURVA_ANCHO} ${CURVA_ALTO}`} preserveAspectRatio="none" aria-hidden="true">
           <defs>
@@ -267,25 +316,29 @@ export function CurvaSeguimiento({
           style={activo ? { left: `${activo.fraccion * 100}%`, top: `${(Y(activo.punto.c) * 100) / CURVA_ALTO}%` } : undefined}
           aria-hidden="true"
         />
+      </div>
         <div className="sg-lectura" role="status">
           {activo && (
             <>
+              {activo.punto.fecha && (
+                <p className="sg-lectura-fecha">{fechaLarga(activo.punto.fecha, locale)}</p>
+              )}
               <div>
                 <span className="sw" />
                 <span>{t("seguimiento_tu_cartera")}</span>
-                <b className="num">{porcentaje(activo.punto.c, 1, locale)}</b>
+                <b className="num">{porcentajeSeguimiento(activo.punto.c, 1, locale)}</b>
               </div>
               {hayEstrategia && etiquetaEstrategia && activo.punto.e !== null && (
                 <div>
                   <span className="sw est" />
                   <span>{etiquetaEstrategia}</span>
-                  <b className="num">{porcentaje(activo.punto.e, 1, locale)}</b>
+                  <b className="num">{porcentajeSeguimiento(activo.punto.e, 1, locale)}</b>
                 </div>
               )}
               <div>
                 <span className="sw sp" />
                 <span>{t("seguimiento_sp500")}</span>
-                <b className="num">{porcentaje(activo.punto.s, 1, locale)}</b>
+                <b className="num">{porcentajeSeguimiento(activo.punto.s, 1, locale)}</b>
               </div>
             </>
           )}

@@ -113,7 +113,7 @@
   "seguimiento_lista_eliminada": "List deleted",
   "seguimiento_nombre_cambiado": "Name changed",
   "seguimiento_estrategia_actualizada": "Comparison updated",
-  "seguimiento_importar_frase": "Upload a file with your purchases and we will create a new portfolio. No bank or broker connection.",
+  "seguimiento_importar_frase": "Upload a file with your purchases and import them into a portfolio. No bank or broker connection.",
   "seguimiento_importar_fichero": "File",
   "seguimiento_importar_elegir": "Choose file",
   "seguimiento_importar_ayuda": "Columns: company, shares, price and date. Example: company,shares,price,date and NVDA,10,172.40,2026-11-12. In Excel, save as CSV or upload the .xlsx.",
@@ -161,5 +161,16 @@
   "seguimiento_motivo_tipo_no_soportado": "That transaction type cannot be imported: purchases only.",
   "seguimiento_importar_ya_importadas": "{count, plural, one {# row is already in your portfolios} other {# rows are already in your portfolios}}: {filas}",
   "seguimiento_fecha_no_bolsa": "Choose a Monday to Friday date, from 1970 onwards.",
-  "seguimiento_sin_cotizaciones_curva": "No stored quotes for {tickers}: the chart does not include them."
+  "seguimiento_sin_cotizaciones_curva": "No stored quotes for {tickers}: the chart does not include them.",
+  "seguimiento_acumulado": "Overall",
+  "seguimiento_periodo_grupo": "Chart period",
+  "seguimiento_curva_desde": "Your first session counts from {fecha}.",
+  "seguimiento_curva_aria": "Performance chart. Use the left and right arrow keys to move.",
+  "seguimiento_peso": "{peso} of the portfolio",
+  "seguimiento_peso_label": "Weight in portfolio",
+  "seguimiento_pasar_a_cartera": "Add to a portfolio",
+  "seguimiento_pasar_sin_carteras": "You do not have any portfolios yet. Create one first.",
+  "seguimiento_vacia_boton": "Create a portfolio or a list",
+  "seguimiento_importar_destino": "Destination",
+  "seguimiento_importar_nueva": "New portfolio"
 }

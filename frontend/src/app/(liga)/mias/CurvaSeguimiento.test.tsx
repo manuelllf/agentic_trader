@@ -37,7 +37,10 @@ describe("CurvaSeguimiento", () => {
     act(() => {
       raiz.render(
         <CurvaSeguimiento
-          serie={{ c: ["0", "1", "2"], s: ["0", "0.5", "1"], e: ["0", "0.2", "1.5"], excluidas: [] }}
+          serie={{
+            c: ["0", "1", "2"], s: ["0", "0.5", "1"], e: ["0", "0.2", "1.5"], excluidas: [],
+            d: ["2026-12-15", "2026-12-16", "2026-12-17"], inicio: "2026-12-15",
+          }}
           etiquetaEstrategia="Calidad y baja de deuda"
         />,
       );
@@ -67,5 +70,84 @@ describe("CurvaSeguimiento", () => {
     expect(lectura.textContent).toContain("+2,0");
     expect(lectura.textContent).toContain("+1,5");
     expect(lectura.textContent).toContain("+1,0");
+    expect(lectura.textContent).toContain("diciembre");
+  });
+
+  it("D2 con el teclado se mueve por la curva y se lee la fecha", () => {
+    act(() => {
+      raiz.render(
+        <CurvaSeguimiento
+          serie={{
+            c: ["0", "1", "2"], s: ["0", "0.5", "1"], e: [], excluidas: [],
+            d: ["2026-12-15", "2026-12-16", "2026-12-17"], inicio: "2026-12-15",
+          }}
+          etiquetaEstrategia={null}
+        />,
+      );
+    });
+    const grafico = caja.querySelector(".mi-curva-svg") as HTMLElement;
+    expect(grafico.getAttribute("role")).toBe("slider");
+    act(() => {
+      grafico.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    });
+    const lectura = caja.querySelector(".sg-lectura")!;
+    expect(lectura.textContent).toContain("+1,0");
+    expect(lectura.textContent).toContain("16 de diciembre");
+    expect(grafico.getAttribute("aria-valuenow")).toBe("1");
+  });
+
+  it("Dcontroles el foco ya lee el último punto con fecha y valores; Escape y blur limpian", () => {
+    act(() => {
+      raiz.render(
+        <CurvaSeguimiento
+          serie={{
+            c: ["0", "1", "2"], s: ["0", "0.5", "1"], e: [], excluidas: [],
+            d: ["2026-12-15", "2026-12-16", "2026-12-17"], inicio: "2026-12-15",
+          }}
+          etiquetaEstrategia={null}
+        />,
+      );
+    });
+    const grafico = caja.querySelector(".mi-curva-svg") as HTMLElement;
+    const lectura = caja.querySelector(".sg-lectura")!;
+    // La región viva vive fuera del slider.
+    expect(grafico.contains(lectura)).toBe(false);
+    expect(lectura.getAttribute("role")).toBe("status");
+    // Sin foco ni cursor, valuetext ya describe el último punto.
+    expect(grafico.getAttribute("aria-valuetext")).toContain("17 de diciembre");
+    expect(grafico.getAttribute("aria-valuetext")).toContain("+2,0");
+    act(() => {
+      grafico.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    });
+    expect(lectura.textContent).toContain("+2,0");
+    act(() => {
+      grafico.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(lectura.textContent).not.toContain("+2,0");
+    act(() => {
+      grafico.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    expect(lectura.textContent).toContain("+1,0");
+    act(() => {
+      grafico.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    });
+    expect(lectura.textContent).not.toContain("+1,0");
+    act(() => {
+      grafico.dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp", bubbles: true }));
+    });
+    expect(lectura.textContent).toContain("+2,0");
+  });
+
+  it("D5 sin puntos dice desde cuándo cuenta la primera sesión", () => {
+    act(() => {
+      raiz.render(
+        <CurvaSeguimiento
+          serie={{ c: [], s: [], e: [], excluidas: [], d: [], inicio: "2026-12-28" }}
+          etiquetaEstrategia={null}
+        />,
+      );
+    });
+    expect(caja.textContent).toContain("Tu primera sesión cuenta desde el");
+    expect(caja.textContent).toContain("28 de diciembre");
   });
 });

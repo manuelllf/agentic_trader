@@ -17,18 +17,35 @@ export function numero(valor: number, decimales: number, locale: Locale): string
   }).format(valor);
 }
 
-/** Importe en dólares como en la maqueta: «1.234,56 $». */
+/** Importe en dólares: en español «1.234,56 $» y en inglés «$1,234.56». */
 export function dolares(valor: number, locale: Locale, decimales = 2): string {
   if (!Number.isFinite(valor)) return "-";
   const r = redondear(Math.abs(valor), decimales);
-  return `${numero(r, decimales, locale)}${NB}$`;
+  const texto = numero(r, decimales, locale);
+  return locale === "en" ? `$${texto}` : `${texto}${NB}$`;
 }
 
 export function dolaresConSigno(valor: number, locale: Locale, decimales = 2): string {
   if (!Number.isFinite(valor)) return "-";
   const r = redondear(valor, decimales);
   const signo = r > 0 ? "+" : r < 0 ? "-" : "";
-  return `${signo}${numero(Math.abs(r), decimales, locale)}${NB}$`;
+  const texto = numero(Math.abs(r), decimales, locale);
+  return locale === "en" ? `${signo}$${texto}` : `${signo}${texto}${NB}$`;
+}
+
+/** Porcentaje de Seguimiento: en español con espacio duro y en inglés sin espacio. */
+export function porcentajeSeguimiento(valor: number, decimales: number, locale: Locale): string {
+  const r = redondear(valor, decimales);
+  const signo = r > 0 ? "+" : r < 0 ? "\u2212" : "";
+  const texto = numero(Math.abs(r), decimales, locale);
+  return locale === "en" ? `${signo}${texto}%` : `${signo}${texto}${NB}%`;
+}
+
+/** Peso de una empresa en la cartera: una cuota nunca lleva signo. */
+export function pesoTexto(valor: number, locale: Locale): string {
+  const r = redondear(Math.abs(valor), 1);
+  const texto = numero(r, 1, locale);
+  return locale === "en" ? `${texto}%` : `${texto}${NB}%`;
 }
 
 /** Texto editable sin separador de miles y con coma decimal en español. */
@@ -78,8 +95,10 @@ export function normalizarNumero(entrada: string, locale: Locale = "es"): string
   return String(n);
 }
 
-/** Precio actual en vivo derivado de valor y acciones de la posición. */
+/** Precio actual en vivo: el que trae la posición o el derivado de valor y acciones. */
 export function precioActual(pos: Posicion): number | null {
+  const directo = Number((pos as { precio?: string | null }).precio);
+  if (Number.isFinite(directo) && directo > 0) return directo;
   if (pos.valor == null) return null;
   const acciones = Number(pos.acciones);
   const valor = Number(pos.valor);
@@ -213,7 +232,22 @@ export function posicionSinCompras(pos: Posicion, idsOcultos: ReadonlySet<string
     precio_medio: String(medio),
     valor: valor !== null ? String(valor) : null,
     total_pct: totalPct,
+    // El peso es del total anterior: con una compra menos ya no vale.
+    peso: null,
   };
+}
+
+/** Fecha larga con día de semana; el año solo cuando no es el año en curso. */
+export function fechaLarga(ymd: string, locale: Locale): string {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd);
+  if (!partes) return ymd;
+  const fecha = new Date(Date.UTC(Number(partes[1]), Number(partes[2]) - 1, Number(partes[3])));
+  if (Number.isNaN(fecha.getTime())) return ymd;
+  const conAno = Number(partes[1]) !== new Date().getFullYear();
+  return new Intl.DateTimeFormat(localeTag(locale), {
+    weekday: "long", day: "numeric", month: "long", timeZone: "UTC",
+    ...(conAno ? { year: "numeric" as const } : {}),
+  }).format(fecha);
 }
 
 export function fechaCorta(ymd: string, locale: Locale): string {

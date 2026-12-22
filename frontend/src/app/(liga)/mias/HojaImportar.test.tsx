@@ -114,4 +114,47 @@ describe("HojaImportar", () => {
     expect(onImportada).toHaveBeenCalledWith("c9");
     expect(onAvisar).toHaveBeenCalledWith("1 operación importada");
   });
+
+  it("F5 puede importar en una cartera existente sin pedir nombre nuevo", async () => {
+    const onCerrar = vi.fn();
+    const onImportada = vi.fn();
+    const onAvisar = vi.fn();
+    act(() => {
+      raiz.render(
+        <HojaImportar
+          abierta
+          onCerrar={onCerrar}
+          carteras={[{ id: "c1", nombre: "Mi cartera" }]}
+          onImportada={onImportada}
+          onAvisar={onAvisar}
+        />,
+      );
+    });
+    const entrada = caja.querySelector('input[type="file"]') as HTMLInputElement;
+    const fichero = new File(["ticker;acciones;precio;fecha\nNVDA;10;172,4;2026-11-12"], "compras.csv", { type: "text/csv" });
+    Object.defineProperty(entrada, "files", { value: [fichero], configurable: true });
+    await act(async () => {
+      entrada.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(caja.textContent).toContain("Destino");
+    const botonCartera = [...caja.querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("Mi cartera")) as HTMLButtonElement;
+    expect(botonCartera).toBeTruthy();
+    act(() => botonCartera.click());
+    await flushMicro();
+    expect(caja.querySelector('input[type="text"]')).toBeNull();
+    llamar.mockResolvedValue({ cartera_id: "c1", importadas: 1, rechazadas: [] });
+    await act(async () => {
+      (caja.querySelector(".hoja-liga-acc.der") as HTMLButtonElement).click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const cuerpo = JSON.parse((llamar.mock.calls[0][1] as RequestInit).body as string) as Record<string, unknown>;
+    expect(cuerpo.cartera_id).toBe("c1");
+    expect(onImportada).toHaveBeenCalledWith("c1");
+  });
 });
+
+async function flushMicro() {
+  await act(async () => { await Promise.resolve(); });
+}

@@ -201,12 +201,13 @@ export async function previsualizarImportacion(
 }
 
 export function confirmarImportacion(
-  nombre: string, filas: readonly FilaImportacionOk[],
+  nombre: string, filas: readonly FilaImportacionOk[], carteraId: string | null = null,
 ): Promise<ImportarResultado | string> {
   return llamar<ImportarResultado>("/liga/yo/seguimiento/importar", {
     method: "POST",
     body: JSON.stringify({
       nombre,
+      ...(carteraId ? { cartera_id: carteraId } : {}),
       filas: filas.map((f) => ({
         fila: f.fila, ticker: f.ticker, acciones: f.acciones, precio: f.precio, fecha: f.fecha,
       })),

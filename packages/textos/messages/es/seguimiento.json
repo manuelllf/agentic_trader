@@ -113,7 +113,7 @@
   "seguimiento_lista_eliminada": "Lista eliminada",
   "seguimiento_nombre_cambiado": "Nombre cambiado",
   "seguimiento_estrategia_actualizada": "Comparación actualizada",
-  "seguimiento_importar_frase": "Sube un fichero con tus compras y creamos una cartera nueva. Sin conectar ningún banco ni bróker.",
+  "seguimiento_importar_frase": "Sube un fichero con tus compras e impórtalas en una cartera. Sin conectar ningún banco ni bróker.",
   "seguimiento_importar_fichero": "Fichero",
   "seguimiento_importar_elegir": "Elegir fichero",
   "seguimiento_importar_ayuda": "Columnas: empresa, acciones, precio y fecha. Ejemplo: empresa;acciones;precio;fecha y NVDA;10;172,40;2026-11-12. En Excel, guarda como CSV o sube el .xlsx.",
@@ -161,5 +161,16 @@
   "seguimiento_motivo_tipo_no_soportado": "Ese tipo de operación no se puede importar: solo compras.",
   "seguimiento_importar_ya_importadas": "{count, plural, one {# fila ya está en tus carteras} other {# filas ya están en tus carteras}}: {filas}",
   "seguimiento_fecha_no_bolsa": "Elige un día de lunes a viernes, desde 1970.",
-  "seguimiento_sin_cotizaciones_curva": "Sin cotizaciones guardadas para {tickers}: la curva no los incluye."
+  "seguimiento_sin_cotizaciones_curva": "Sin cotizaciones guardadas para {tickers}: la curva no los incluye.",
+  "seguimiento_acumulado": "Acumulado",
+  "seguimiento_periodo_grupo": "Periodo de la curva",
+  "seguimiento_curva_desde": "Tu primera sesión cuenta desde el {fecha}.",
+  "seguimiento_curva_aria": "Curva de rendimiento. Usa las flechas izquierda y derecha para moverte.",
+  "seguimiento_peso": "{peso} de la cartera",
+  "seguimiento_peso_label": "Peso en la cartera",
+  "seguimiento_pasar_a_cartera": "Añadir a una cartera",
+  "seguimiento_pasar_sin_carteras": "Todavía no tienes carteras. Crea una primero.",
+  "seguimiento_vacia_boton": "Crear una cartera o una lista",
+  "seguimiento_importar_destino": "Destino",
+  "seguimiento_importar_nueva": "Cartera nueva"
 }

@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import precios
@@ -50,6 +51,13 @@ _SPLITS_MAX_LOTE = 50
 _semaforo_splits = threading.BoundedSemaphore(2)
 
 
+class PrecioTickerOut(BaseModel):
+    ticker: str
+    nombre: str | None = None
+    precio: str | None = None
+    hoy_pct: str | None = None
+
+
 class CarteraResumenOut(BaseModel):
     id: str
     nombre: str
@@ -57,13 +65,7 @@ class CarteraResumenOut(BaseModel):
     empresas: int
     valor: str
     dif: str | None = None
-
-
-class PrecioTickerOut(BaseModel):
-    ticker: str
-    nombre: str | None = None
-    precio: str | None = None
-    hoy_pct: str | None = None
+    posiciones: list[PrecioTickerOut] = []
 
 
 class ListaResumenOut(BaseModel):
@@ -102,9 +104,11 @@ class PosicionSeguimientoOut(BaseModel):
     nombre: str | None = None
     acciones: str
     precio_medio: str
+    precio: str | None = None
     valor: str | None
     hoy_pct: str | None
     total_pct: str | None
+    peso: str | None = None
     compras: list[CompraOut]
 
 
@@ -113,6 +117,8 @@ class SerieOut(BaseModel):
     s: list[str]
     e: list[str]
     excluidas: list[str] = []
+    d: list[str] = []
+    inicio: str | None = None
 
 
 class EmpresaBusquedaSeguimientoOut(BaseModel):
@@ -199,6 +205,7 @@ class FilaImportIn(BaseModel):
 class ImportarIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     nombre: str = "Cartera importada"
+    cartera_id: uuid.UUID | None = None
     filas: list[FilaImportIn]
 
 
@@ -517,7 +524,22 @@ def _ticker_valido_db(db: Session, ticker: str | None) -> str:
 
 
 def _fmt(d: Decimal) -> str:
-    return format(d, "f")
+    # Al enviar se redondea: sin esto salen decimales de float con 20 cifras.
+    with localcontext() as ctx:
+        ctx.prec = 60
+        return format(d.quantize(_SEIS, rounding=ROUND_HALF_UP).normalize(), "f")
+
+
+def _fmt_importe(d: Decimal) -> str:
+    with localcontext() as ctx:
+        ctx.prec = 60
+        return format(d.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP).normalize(), "f")
+
+
+def _fmt_precio(d: Decimal) -> str:
+    with localcontext() as ctx:
+        ctx.prec = 60
+        return format(d.quantize(_CUATRO, rounding=ROUND_HALF_UP).normalize(), "f")
 
 
 def _fmt_pct(d: Decimal) -> str:
@@ -824,14 +846,15 @@ def _fecha_de_lote(valor: Any) -> date:
 
 
 def _ajustar_posiciones_version(posiciones: list[dict],
-                                hasta: date) -> list[dict]:
+                                hasta: date,
+                                splits_precargados: dict | None = None) -> list[dict]:
     # La version guarda lotes crudos: al leer se aplica el split ya descargado, no el de al guardar.
     con_lotes = [p for p in posiciones
                  if isinstance(p.get("lotes"), list) and p.get("lotes")]
     if not con_lotes:
         return posiciones
     desde = min(_fecha_de_lote(lote["fecha"]) for p in con_lotes for lote in p["lotes"])
-    splits = _splits_por_ticker(
+    splits = splits_precargados if splits_precargados is not None else _splits_por_ticker(
         sorted({str(p["ticker"]).upper() for p in con_lotes}), desde)
     salida = []
     for p in posiciones:
@@ -902,8 +925,21 @@ def _nivel_en(puntos: list[tuple[date, float]], dia: date) -> float:
     return puntos[i][1]
 
 
+def _subcierres(precargados: dict[str, list], tickers: list[str],
+                desde: date, hasta: date) -> dict[str, list]:
+    salida: dict[str, list] = {}
+    for ticker in tickers:
+        puntos = [c for c in precargados.get(ticker, []) if desde <= c.dia <= hasta]
+        if puntos:
+            salida[ticker] = puntos
+    return salida
+
+
 def _serie_cartera(db: Session, desde: date, posiciones: list[dict],
-                   hasta: date) -> tuple[list[date], list[Decimal], list[str]]:
+                   hasta: date,
+                   cierres_precargados: dict | None = None,
+                   splits_precargados: dict | None = None,
+                   ) -> tuple[list[date], list[Decimal], list[str]]:
     if not posiciones:
         return [], [], []
     acciones: dict[str, Decimal] = {}
@@ -911,14 +947,16 @@ def _serie_cartera(db: Session, desde: date, posiciones: list[dict],
         ticker = str(p["ticker"]).upper()
         acciones[ticker] = acciones.get(ticker, Decimal(0)) + _decimal_de(p.get("acciones", 0))
     tickers = sorted(acciones)
-    cierres = _cierres(db, [*tickers, "SPY"], desde, hasta)
+    cierres = (_subcierres(cierres_precargados, [*tickers, "SPY"], desde, hasta)
+               if cierres_precargados is not None
+               else _cierres(db, [*tickers, "SPY"], desde, hasta))
     dias = [c.dia for c in cierres.get("SPY", []) if desde <= c.dia <= hasta]
     if not dias:
         return [], [], []
     base = dias[0]
     # El corte es el primer dia de bolsa de la curva (base), no `desde`: un lunes
     # festivo con split el martes dejaba fuera el split del propio dia base.
-    posiciones = _ajustar_posiciones_version(posiciones, base)
+    posiciones = _ajustar_posiciones_version(posiciones, base, splits_precargados)
     acciones = {}
     for p in posiciones:
         ticker = str(p["ticker"]).upper()
@@ -951,8 +989,13 @@ def _serie_cartera(db: Session, desde: date, posiciones: list[dict],
 
 
 def _serie_referencia(db: Session, estrategia_id: str | None, dias: list[date],
-                      hasta: date) -> tuple[list[Decimal], list[Decimal]]:
-    cierres_sp = _con_base(_cierres(db, ["SPY"], dias[0], hasta).get("SPY", []), dias[0])
+                      hasta: date,
+                      cierres_precargados: dict | None = None,
+                      cache_estrategia: dict | None = None) -> tuple[list[Decimal], list[Decimal]]:
+    serie_sp = (_subcierres(cierres_precargados, ["SPY"], dias[0], hasta).get("SPY", [])
+                if cierres_precargados is not None
+                else _cierres(db, ["SPY"], dias[0], hasta).get("SPY", []))
+    cierres_sp = _con_base(serie_sp, dias[0])
     if not cierres_sp:
         return [], []
     niveles_sp = sorted(precios.indice(cierres_sp, dividendos=1.0).items())
@@ -962,7 +1005,13 @@ def _serie_referencia(db: Session, estrategia_id: str | None, dias: list[date],
              for dia in dias]
     if not estrategia_id:
         return s, []
-    datos = rendimiento.datos_ficha(db, estrategia_id)
+    # La ficha de la estrategia se pide una vez por resumen, no por cartera.
+    if cache_estrategia is not None and estrategia_id in cache_estrategia:
+        datos = cache_estrategia[estrategia_id]
+    else:
+        datos = rendimiento.datos_ficha(db, estrategia_id)
+        if cache_estrategia is not None:
+            cache_estrategia[estrategia_id] = datos
     chart = datos.get("serie") if isinstance(datos, dict) else None
     if not chart:
         return s, []
@@ -990,14 +1039,22 @@ def _serie_referencia(db: Session, estrategia_id: str | None, dias: list[date],
 
 
 def _series_para(db: Session, desde: date, posiciones: list[dict],
-                 estrategia_id: str | None, per: str) -> dict[str, list[str]]:
+                 estrategia_id: str | None, per: str,
+                 cierres_precargados: dict | None = None,
+                 splits_precargados: dict | None = None,
+                 cache_estrategia: dict | None = None) -> dict:
     hasta = _hoy_ny()
     if desde > hasta or not posiciones:
-        return {"c": [], "s": [], "e": [], "excluidas": []}
-    dias, c, excluidas = _serie_cartera(db, desde, posiciones, hasta)
+        return {"c": [], "s": [], "e": [], "excluidas": [], "d": [],
+                "inicio": desde.isoformat()}
+    dias, c, excluidas = _serie_cartera(db, desde, posiciones, hasta,
+                                        cierres_precargados, splits_precargados)
     if not dias:
-        return {"c": [], "s": [], "e": [], "excluidas": excluidas}
-    s, e = _serie_referencia(db, estrategia_id, dias, hasta)
+        return {"c": [], "s": [], "e": [], "excluidas": excluidas, "d": [],
+                "inicio": desde.isoformat()}
+    s, e = _serie_referencia(db, estrategia_id, dias, hasta,
+                             cierres_precargados, cache_estrategia)
+    dias_txt = [d.isoformat() for d in dias]
     if per == "semana" and len(c) > 1:
         # Cinco sesiones necesitan el cierre anterior como base y volver a cero (B2).
         corte = -6 if len(c) >= 6 else None
@@ -1018,11 +1075,14 @@ def _series_para(db: Session, desde: date, posiciones: list[dict],
                         for v in valores]
 
         c, s, e = _rebasar(ventana_c), _rebasar(ventana_s), _rebasar(ventana_e)
+        dias_txt = dias_txt[corte:] if corte else dias_txt
     return {
         "c": [_fmt_pct(v) for v in c],
         "s": [_fmt_pct(v) for v in s],
         "e": [_fmt_pct(v) for v in e] if estrategia_id else [],
         "excluidas": excluidas,
+        "d": dias_txt,
+        "inicio": dias_txt[0] if dias_txt else desde.isoformat(),
     }
 
 
@@ -1032,6 +1092,31 @@ def _ultima_version_vigente(db: Session, cartera_id: str) -> Any:
         where cartera_id = cast(:c as uuid) and vigente_desde <= :hoy
         order by vigente_desde desc, creada_en desc limit 1
     """), {"c": cartera_id, "hoy": _hoy_ny()}).one_or_none()
+
+
+def _versiones_vigentes(db: Session, ids: list[str]) -> dict[str, Any]:
+    # Una consulta para todas las carteras: antes eran tres por cartera en el resumen.
+    if not ids:
+        return {}
+    filas = db.execute(text("""
+        select distinct on (cartera_id)
+               cartera_id::text as cartera_id, vigente_desde, posiciones
+        from liga.carteras_versiones
+        where cartera_id = any(cast(:ids as uuid[])) and vigente_desde <= :hoy
+        order by cartera_id, vigente_desde desc, creada_en desc
+    """), {"ids": ids, "hoy": _hoy_ny()}).all()
+    return {str(f.cartera_id): f for f in filas}
+
+
+def _dif_de_serie(serie: dict, estrategia_id: str | None) -> str | None:
+    if not serie["c"]:
+        return None
+    referencia = serie["e"] if estrategia_id and serie["e"] else serie["s"]
+    if not referencia:
+        return None
+    with localcontext() as ctx:
+        ctx.prec = 28
+        return _fmt_pct(Decimal(serie["c"][-1]) - Decimal(referencia[-1]))
 
 
 def _dif_cartera(db: Session, cartera_id: str, estrategia_id: str | None) -> str | None:
@@ -1096,6 +1181,47 @@ def resumen_seguimiento(ident: Identidad = Depends(require_usuario),
                      | {t for suyos in por_lista.values() for t in suyos})
     vivo, hora = _filas_vivas(db, tickers) if tickers else ({}, None)
     nombres = _nombres_empresas(tickers) if tickers else {}
+    # Versiones, cierres y splits se piden una vez para todas las carteras.
+    versiones = _versiones_vigentes(db, [c.id for c in carteras]) if carteras else {}
+    datos_version: dict[str, tuple[date, list[dict]]] = {}
+    for cid, version in versiones.items():
+        datos_version[cid] = (version.vigente_desde, _posiciones(version.posiciones))
+    precargados: dict[str, list] = {}
+    splits_precargados: dict[str, list[tuple[date, Decimal]]] = {}
+    if datos_version:
+        union = sorted({str(p["ticker"]).upper()
+                        for _desde, ps in datos_version.values() for p in ps})
+        desde_min = min(desde for desde, _ps in datos_version.values())
+        try:
+            precargados = _leer_cierres([*union, "SPY"], desde_min, _hoy_ny())
+        except Exception:
+            precargados = {}
+        fechas_lote = [_fecha_de_lote(lote["fecha"])
+                       for _desde, ps in datos_version.values() for p in ps
+                       for lote in (p.get("lotes") or []) if isinstance(lote, dict)]
+        if union and fechas_lote:
+            try:
+                splits_precargados = _splits_por_ticker(union, min(fechas_lote))
+            except Exception:
+                splits_precargados = {}
+    cache_estrategia: dict[str, Any] = {}
+
+    def _dif_batch(cartera_id: str, estrategia_id: str | None) -> str | None:
+        datos = datos_version.get(cartera_id)
+        if datos is None:
+            return None
+        serie = _series_para(db, datos[0], datos[1], estrategia_id, "total",
+                             precargados, splits_precargados, cache_estrategia)
+        return _dif_de_serie(serie, estrategia_id)
+
+    def _precio_out(ticker: str) -> PrecioTickerOut:
+        dato = vivo.get(ticker) or {}
+        return PrecioTickerOut(
+            ticker=ticker, nombre=nombres.get(ticker),
+            precio=_fmt_precio(dato["precio"]) if dato.get("precio") is not None else None,
+            hoy_pct=_fmt_pct(dato["hoy_pct"]) if dato.get("hoy_pct") is not None else None,
+        )
+
     carteras_out = []
     for cartera in carteras:
         ps = por_cartera.get(cartera.id, {})
@@ -1103,22 +1229,16 @@ def resumen_seguimiento(ident: Identidad = Depends(require_usuario),
                      if t in vivo and vivo[t].get("precio") is not None), Decimal(0))
         carteras_out.append(CarteraResumenOut(
             id=cartera.id, nombre=cartera.nombre, estrategia_id=cartera.estrategia_id,
-            empresas=len(ps), valor=_fmt(valor),
-            dif=_dif_cartera(db, cartera.id, cartera.estrategia_id),
+            empresas=len(ps), valor=_fmt_importe(valor),
+            dif=_dif_batch(cartera.id, cartera.estrategia_id),
+            posiciones=[_precio_out(t) for t in sorted(ps)],
         ))
     listas_out = []
     for lista in listas:
         suyos = por_lista.get(lista.id, [])
-        precios = []
-        for ticker in suyos:
-            dato = vivo.get(ticker) or {}
-            precios.append(PrecioTickerOut(
-                ticker=ticker, nombre=nombres.get(ticker),
-                precio=_fmt(dato["precio"]) if dato.get("precio") is not None else None,
-                hoy_pct=_fmt_pct(dato["hoy_pct"]) if dato.get("hoy_pct") is not None else None,
-            ))
-        listas_out.append(ListaResumenOut(id=lista.id, nombre=lista.nombre,
-                                          empresas=len(suyos), items=suyos, precios=precios))
+        listas_out.append(ListaResumenOut(
+            id=lista.id, nombre=lista.nombre, empresas=len(suyos), items=suyos,
+            precios=[_precio_out(t) for t in suyos]))
     return SeguimientoOut(carteras=carteras_out, listas=listas_out,
                           hora_consulta=hora or "")
 
@@ -1178,7 +1298,9 @@ def editar_cartera(id: uuid.UUID, body: CarteraPatch,
 @router.delete("/carteras/{id}", response_model=OkOut)
 def borrar_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
                    db: Session = Depends(db_usuario)) -> OkOut:
-    del ident
+    # Mismo candado que compras e importaciones: el borrado no se cuela entre la
+    # comprobacion y la insercion de otra peticion de la misma cuenta.
+    _candado_usuario(db, f"cartera:{ident.uid}")
     fila = db.execute(text("""
         delete from liga.carteras_propias
         where id = cast(:id as uuid) and usuario_id = (select auth.uid())
@@ -1203,7 +1325,7 @@ def detalle_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
     tickers = [p["ticker"] for p in agrupadas]
     vivo, hora = _filas_vivas(db, tickers) if tickers else ({}, None)
     nombres = _nombres_empresas(tickers) if tickers else {}
-    posiciones = []
+    calculadas = []
     valor_total = Decimal(0)
     for grupo in agrupadas:
         ticker = grupo["ticker"]
@@ -1217,15 +1339,24 @@ def detalle_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
             with localcontext() as ctx:
                 ctx.prec = 28
                 total_pct = _fmt_pct((precio_actual / medio - Decimal(1)) * Decimal(100))
-        hoy_pct = datos.get("hoy_pct")
         if valor is not None:
             valor_total += valor
+        calculadas.append((grupo, precio_actual, valor, total_pct, datos.get("hoy_pct")))
+    posiciones = []
+    for grupo, precio_actual, valor, total_pct, hoy_pct in calculadas:
+        ticker = grupo["ticker"]
+        peso = None
+        if valor is not None and valor_total > 0:
+            with localcontext() as ctx:
+                ctx.prec = 28
+                peso = _fmt_pct(valor / valor_total * Decimal(100))
         posiciones.append(PosicionSeguimientoOut(
             ticker=ticker, nombre=nombres.get(ticker),
-            acciones=_fmt(acciones), precio_medio=_fmt(medio),
-            valor=_fmt(valor) if valor is not None else None,
+            acciones=_fmt(grupo["acciones"]), precio_medio=_fmt(grupo["precio_medio"]),
+            precio=_fmt_precio(_decimal_de(precio_actual)) if precio_actual is not None else None,
+            valor=_fmt_importe(valor) if valor is not None else None,
             hoy_pct=_fmt_pct(_decimal_de(hoy_pct)) if hoy_pct is not None else None,
-            total_pct=total_pct,
+            total_pct=total_pct, peso=peso,
             compras=[CompraOut(
                 id=c.id, acciones=_fmt(_decimal_de(c.acciones)),
                 acciones_ajustadas=_fmt(grupo["ajustadas"].get(
@@ -1235,13 +1366,14 @@ def detalle_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
         ))
     version = _ultima_version_vigente(db, str(id))
     if version is None:
-        serie = {"c": [], "s": [], "e": []}
+        serie = {"c": [], "s": [], "e": [], "d": [],
+                 "inicio": _objetivo_cambios(_ahora_ny()).isoformat()}
     else:
         serie = _series_para(db, version.vigente_desde, _posiciones(version.posiciones),
                              cartera.estrategia_id, "total")
     return CarteraDetalleOut(
         id=cartera.id, nombre=cartera.nombre, estrategia_id=cartera.estrategia_id,
-        valor=_fmt(valor_total), hora_consulta=hora or "",
+        valor=_fmt_importe(valor_total), hora_consulta=hora or "",
         posiciones=posiciones, serie=SerieOut(**serie),
     )
 
@@ -1254,7 +1386,8 @@ def serie_cartera(id: uuid.UUID, per: Literal["total", "semana"] = Query("total"
     cartera = _cartera_propia(db, id)
     version = _ultima_version_vigente(db, str(id))
     if version is None:
-        return SerieOut(c=[], s=[], e=[])
+        return SerieOut(c=[], s=[], e=[], d=[],
+                        inicio=_objetivo_cambios(_ahora_ny()).isoformat())
     serie = _series_para(db, version.vigente_desde, _posiciones(version.posiciones),
                          cartera.estrategia_id, per)
     return SerieOut(**serie)
@@ -1266,24 +1399,32 @@ def serie_cartera(id: uuid.UUID, per: Literal["total", "semana"] = Query("total"
 @router.post("/carteras/{id}/compras", response_model=IdOut, status_code=201)
 def crear_compra(id: uuid.UUID, body: CompraIn, ident: Identidad = Depends(require_usuario),
                  db: Session = Depends(db_usuario)) -> IdOut:
-    del ident
     _cartera_propia(db, id)
     ticker = _ticker_valido_db(db, body.ticker)
     acciones = _numero_positivo(body.acciones)
     precio = _numero_positivo(body.precio)
     # Sin fecha se apunta el ultimo dia de bolsa, no un fin de semana imposible de guardar.
     fecha = _ultimo_dia_laborable(_hoy_ny()) if body.fecha is None else _fecha_valida(body.fecha)
+    # El conteo y la insercion van bajo el mismo candado que la importacion: sin el,
+    # dos peticiones a la vez se cuelan por encima del tope.
+    _candado_usuario(db, f"cartera:{ident.uid}")
+    _cartera_propia(db, id)
     total = db.execute(text(
         "select count(*) from liga.compras where cartera_id = cast(:c as uuid)"
     ), {"c": str(id)}).scalar_one()
     if int(total) >= MAX_COMPRAS:
         raise _error_limite()
-    fila = db.execute(text("""
-        insert into liga.compras (cartera_id, ticker, acciones, precio, fecha, origen, hash_fila)
-        values (cast(:c as uuid), :ticker, :acciones, :precio, :fecha, 'manual', null)
-        returning id::text as id
-    """), {"c": str(id), "ticker": ticker, "acciones": acciones, "precio": precio,
-           "fecha": fecha}).one()
+    try:
+        fila = db.execute(text("""
+            insert into liga.compras
+              (cartera_id, ticker, acciones, precio, fecha, origen, hash_fila)
+            values (cast(:c as uuid), :ticker, :acciones, :precio, :fecha, 'manual', null)
+            returning id::text as id
+        """), {"c": str(id), "ticker": ticker, "acciones": acciones, "precio": precio,
+               "fecha": fecha}).one()
+    except IntegrityError:
+        db.rollback()
+        raise _no_existe() from None
     _actualizar_pendiente(db, str(id))
     return IdOut(id=fila.id)
 
@@ -1492,7 +1633,13 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
                           db: Session = Depends(db_usuario)) -> ImportarOut:
     from . import importacion
 
-    nombre = _nombre_valido(body.nombre)
+    # Con cartera_id se importa en una cartera propia ya existente (F5).
+    destino_id: str | None = None
+    if body.cartera_id is not None:
+        destino_id = _cartera_propia(db, body.cartera_id).id
+        nombre = ""
+    else:
+        nombre = _nombre_valido(body.nombre)
     validos = _tickers_validos(db, [(f.ticker or "") for f in body.filas])
     rechazadas: list[dict] = []
     validas: list[dict] = []
@@ -1529,9 +1676,14 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
                         "precio": precio, "fecha": fecha, "huella": huella,
                         "contenido": contenido})
     if not validas:
-        return ImportarOut(cartera_id=None, importadas=0,
+        return ImportarOut(cartera_id=destino_id, importadas=0,
                            rechazadas=[RechazoOut(**r) for r in sorted(
                                rechazadas, key=lambda r: r["fila"])])
+    # Hashes, cupo y tope de carteras se leen ya con el candado puesto: fuera de el,
+    # dos importaciones a la vez duplican fichas o se pasan del tope.
+    _candado_usuario(db, f"cartera:{ident.uid}")
+    if destino_id is not None:
+        _cartera_propia(db, uuid.UUID(destino_id))
     existentes = db.execute(text("""
         select p.hash_fila from liga.compras p
         join liga.carteras_propias c on c.id = p.cartera_id
@@ -1539,43 +1691,56 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
           and p.hash_fila is not null
     """)).all()
     hashes = {f.hash_fila for f in existentes}
+    cupo = MAX_COMPRAS
+    if destino_id is not None:
+        ya = db.execute(text(
+            "select count(*) from liga.compras where cartera_id = cast(:c as uuid)"
+        ), {"c": destino_id}).scalar_one()
+        cupo = max(0, MAX_COMPRAS - int(ya))
     aceptadas: list[dict] = []
     for valida in validas:
         if valida["huella"] in hashes:
             rechazadas.append({"fila": valida["fila"], "motivo": "duplicada",
                                "contenido": valida["contenido"]})
             continue
-        if len(aceptadas) >= MAX_COMPRAS:
+        if len(aceptadas) >= cupo:
             rechazadas.append({"fila": valida["fila"], "motivo": "limite",
                                "contenido": valida["contenido"]})
             continue
         aceptadas.append(valida)
     if not aceptadas:
-        return ImportarOut(cartera_id=None, importadas=0,
+        return ImportarOut(cartera_id=destino_id, importadas=0,
                            rechazadas=[RechazoOut(**r) for r in sorted(
                                rechazadas, key=lambda r: r["fila"])])
-    _candado_usuario(db, f"cartera:{ident.uid}")
-    total_carteras = db.execute(text(
-        "select count(*) from liga.carteras_propias where usuario_id = (select auth.uid())"
-    )).scalar_one()
-    if int(total_carteras) >= MAX_CARTERAS:
-        raise _error_limite()
-    cartera = db.execute(text("""
-        insert into liga.carteras_propias (usuario_id, nombre, estrategia_id)
-        values (cast(:u as uuid), :nombre, null) returning id::text as id
-    """), {"u": ident.uid, "nombre": nombre}).one()
-    params = [{"c": cartera.id, "ticker": v["ticker"], "acciones": v["acciones"],
+    if destino_id is not None:
+        cartera_id_final = destino_id
+    else:
+        total_carteras = db.execute(text(
+            "select count(*) from liga.carteras_propias where usuario_id = (select auth.uid())"
+        )).scalar_one()
+        if int(total_carteras) >= MAX_CARTERAS:
+            raise _error_limite()
+        cartera = db.execute(text("""
+            insert into liga.carteras_propias (usuario_id, nombre, estrategia_id)
+            values (cast(:u as uuid), :nombre, null) returning id::text as id
+        """), {"u": ident.uid, "nombre": nombre}).one()
+        cartera_id_final = cartera.id
+    params = [{"c": cartera_id_final, "ticker": v["ticker"], "acciones": v["acciones"],
                "precio": v["precio"], "fecha": v["fecha"], "huella": v["huella"]}
               for v in aceptadas]
-    db.execute(text("""
-        insert into liga.compras
-          (cartera_id, ticker, acciones, precio, fecha, origen, hash_fila)
-        values (cast(:c as uuid), :ticker, :acciones, :precio, :fecha, 'importada', :huella)
-    """), params)
-    _actualizar_pendiente(db, cartera.id)
+    try:
+        db.execute(text("""
+            insert into liga.compras
+              (cartera_id, ticker, acciones, precio, fecha, origen, hash_fila)
+            values (cast(:c as uuid), :ticker, :acciones, :precio, :fecha, 'importada', :huella)
+        """), params)
+    except IntegrityError:
+        db.rollback()
+        raise _no_existe() from None
+    _actualizar_pendiente(db, cartera_id_final)
     db.commit()
     return ImportarOut(
-        cartera_id=cartera.id, importadas=len(aceptadas),
+        cartera_id=cartera_id_final, importadas=len(aceptadas),
         rechazadas=[RechazoOut(**r) for r in sorted(rechazadas, key=lambda r: r["fila"])],
     )
 

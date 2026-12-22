@@ -3406,6 +3406,11 @@ export interface components {
             id: string;
             /** Nombre */
             nombre: string;
+            /**
+             * Posiciones
+             * @default []
+             */
+            posiciones: components["schemas"]["PrecioTickerOut"][];
             /** Valor */
             valor: string;
         };
@@ -4458,6 +4463,8 @@ export interface components {
         };
         /** ImportarIn */
         ImportarIn: {
+            /** Cartera Id */
+            cartera_id?: string | null;
             /** Filas */
             filas: components["schemas"]["FilaImportIn"][];
             /**
@@ -5325,6 +5332,10 @@ export interface components {
             hoy_pct: string | null;
             /** Nombre */
             nombre?: string | null;
+            /** Peso */
+            peso?: string | null;
+            /** Precio */
+            precio?: string | null;
             /** Precio Medio */
             precio_medio: string;
             /** Ticker */
@@ -6095,6 +6106,11 @@ export interface components {
         SerieOut: {
             /** C */
             c: string[];
+            /**
+             * D
+             * @default []
+             */
+            d: string[];
             /** E */
             e: string[];
             /**
@@ -6102,6 +6118,8 @@ export interface components {
              * @default []
              */
             excluidas: string[];
+            /** Inicio */
+            inicio?: string | null;
             /** S */
             s: string[];
         };

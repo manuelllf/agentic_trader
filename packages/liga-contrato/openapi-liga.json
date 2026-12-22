@@ -1318,6 +1318,14 @@
             "title": "Nombre",
             "type": "string"
           },
+          "posiciones": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PrecioTickerOut"
+            },
+            "title": "Posiciones",
+            "type": "array"
+          },
           "valor": {
             "title": "Valor",
             "type": "string"
@@ -4713,6 +4721,18 @@
       "ImportarIn": {
         "additionalProperties": false,
         "properties": {
+          "cartera_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cartera Id"
+          },
           "filas": {
             "items": {
               "$ref": "#/components/schemas/FilaImportIn"
@@ -7195,6 +7215,28 @@
             ],
             "title": "Nombre"
           },
+          "peso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peso"
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio"
+          },
           "precio_medio": {
             "title": "Precio Medio",
             "type": "string"
@@ -9502,6 +9544,14 @@
             "title": "C",
             "type": "array"
           },
+          "d": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "D",
+            "type": "array"
+          },
           "e": {
             "items": {
               "type": "string"
@@ -9516,6 +9566,17 @@
             },
             "title": "Excluidas",
             "type": "array"
+          },
+          "inicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inicio"
           },
           "s": {
             "items": {
