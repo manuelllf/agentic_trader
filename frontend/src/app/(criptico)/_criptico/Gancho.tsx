@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Enlace from "@/components/Enlace";
 import type { Detalle, Traducir } from "@/lib/criptico/tipos";
 
 export default function Gancho({ detalle, t }: { detalle: Detalle; t: Traducir }) {
@@ -7,6 +7,6 @@ export default function Gancho({ detalle, t }: { detalle: Detalle; t: Traducir }
     <h2>{t(regla ? "cr_regla_titulo" : "cr_gancho_titulo")}</h2>
     <p>{regla ? t("cr_regla_texto", { regla }) : t("cr_gancho_texto")}</p>
     {regla && <p className="cr-regla">{regla}</p>}
-    <Link className="btn pri wide" href="/registrar">{t("cr_crear")}</Link>
+    <Enlace className="btn pri wide" href="/registrar">{t("cr_crear")}</Enlace>
   </section>;
 }

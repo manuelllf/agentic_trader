@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/lib/criptico/api";
 import type { Acertijo, Detalle } from "@/lib/criptico/tipos";
@@ -46,11 +47,11 @@ describe("Solución guardada de un día pasado", () => {
     afterEach(async () => { await act(async () => { root.unmount(); }); nodo.remove(); vi.unstubAllGlobals(); });
 
     it("sale en los días pasados, no en el de hoy, y desaparece al ver la solución", async () => {
-      await act(async () => { root.render(<Juego acertijo={a} textos={es} detalle={detalle} ultimoNumero={16} />); });
+      await act(async () => { root.render(<NextIntlClientProvider locale="es" messages={{}}><Juego acertijo={a} textos={es} detalle={detalle} ultimoNumero={16} /></NextIntlClientProvider>); });
       expect(nodo.querySelector("details.cr-solucion")).not.toBeNull();
-      await act(async () => { root.render(<Juego acertijo={{ ...a, id: 8, numero: 16 }} textos={es} ultimoNumero={16} />); });
+      await act(async () => { root.render(<NextIntlClientProvider locale="es" messages={{}}><Juego acertijo={{ ...a, id: 8, numero: 16 }} textos={es} ultimoNumero={16} /></NextIntlClientProvider>); });
       expect(nodo.querySelector("details.cr-solucion")).toBeNull();
-      await act(async () => { root.render(<Juego acertijo={a} textos={es} detalle={detalle} ultimoNumero={16} />); });
+      await act(async () => { root.render(<NextIntlClientProvider locale="es" messages={{}}><Juego acertijo={a} textos={es} detalle={detalle} ultimoNumero={16} /></NextIntlClientProvider>); });
       const ver = [...nodo.querySelectorAll("button")].find(b => b.textContent === "Ver la solución")!;
       await act(async () => { ver.click(); });
       expect(nodo.querySelector("details.cr-solucion")).toBeNull();
@@ -59,7 +60,7 @@ describe("Solución guardada de un día pasado", () => {
     });
 
     it("el archivo es un enlace y el juego no pinta cabecera ni pie propios", async () => {
-      await act(async () => { root.render(<Juego acertijo={a} textos={es} ultimoNumero={16} />); });
+      await act(async () => { root.render(<NextIntlClientProvider locale="es" messages={{}}><Juego acertijo={a} textos={es} ultimoNumero={16} /></NextIntlClientProvider>); });
       expect(nodo.querySelector('a.cr-icono')?.getAttribute("href")).toBe("/criptico/archivo");
       expect(nodo.querySelector('a.cr-icono')?.hasAttribute("aria-current")).toBe(false);
       expect(nodo.querySelector("header, footer, .sello")).toBeNull();

@@ -197,8 +197,8 @@ export default function Juego({ acertijo: a, textos, ultimoNumero = a.numero, de
           {terminado ? <div className="cr-solo-esc">
             <Ayudas acertijo={a} usadas={partida.ayudas} pedir={() => {}} verSolucion={() => {}} ocupado mostrarSolucion={false} t={t} />
           </div> : <Ayudas acertijo={a} usadas={partida.ayudas} pedir={tipo => void pedir(tipo)} verSolucion={() => void verSolucion()} ocupado={!listo || ocupado} t={t} />}
-          <Suscripcion idioma={a.idioma} t={t} />
           {terminado && partida.detalle && <Gancho detalle={partida.detalle} t={t} />}
+          <Suscripcion idioma={a.idioma} t={t} />
           <p className="cr-proximo">{t("cr_proximo")} <span className="cr-cuenta">{cuenta}</span></p>
           {recientes.length > 0 && <section className="cr-bloque cr-recientes" aria-label={t("cr_archivo")}>
             <div className="cr-encabezado">

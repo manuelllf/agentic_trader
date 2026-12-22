@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/lib/criptico/api";
 import { cargarPartida } from "@/lib/criptico/partida";
@@ -22,7 +23,10 @@ let root: Root;
 let nodo: HTMLDivElement;
 
 async function montar(acertijo = a) {
-  await act(async () => { root.render(<Juego acertijo={acertijo} textos={textos} />); });
+  await act(async () => { root.render(
+    <NextIntlClientProvider locale={acertijo.idioma} messages={{}}>
+      <Juego acertijo={acertijo} textos={textos} />
+    </NextIntlClientProvider>); });
 }
 async function pulsar(key: string) {
   await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); });
@@ -66,6 +70,12 @@ describe("Juego", () => {
     expect(nodo.textContent).toContain("Resuelto sin ayudas");
     expect(nodo.textContent).toContain(detalle.concepto);
     expect(nodo.textContent).toContain("Cómo se resuelve");
+    expect(nodo.textContent).toContain("¿Tu idea le gana al S&P 500?");
+    expect(nodo.textContent).toContain("Probar mi idea");
+    const gancho = nodo.querySelector(".cr-gancho");
+    const suscripcion = nodo.querySelector("#suscripcion");
+    expect(gancho).not.toBeNull(); expect(suscripcion).not.toBeNull();
+    expect(gancho!.compareDocumentPosition(suscripcion!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(nodo.textContent).not.toContain("Media de quien");
     expect(cargarPartida(a).resultado).toBe("resuelto");
     await act(async () => { root.unmount(); }); root = createRoot(nodo); await montar();

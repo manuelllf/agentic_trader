@@ -92,7 +92,10 @@
 .criptico-publico .cr-leyenda li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: baseline; }
 .criptico-publico .cr-dato { white-space: pre-wrap; padding: 2px 0 2px 12px; border-left: 2px solid var(--line2); font-family: var(--font-data), monospace; font-size: 14px; line-height: 1.6; color: var(--ink); }
 .criptico-publico .cr-nota { font-size: 13px; color: var(--muted); }
+/* Margen extra: el botón no debe quedar pegado al título de suscripción que sigue. */
 .criptico-publico .cr-gancho { border-top: 1px solid var(--line); padding-top: 18px; gap: 16px; }
+/* Solo en móvil: aire entre el botón y el título de la suscripción, que van en la misma columna. */
+@media (max-width: 767px) { .criptico-publico .cr-gancho { margin-bottom: 8px; } }
 .criptico-publico .cr-gancho h2 { font-family: var(--font-display), sans-serif; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -.01em; }
 .criptico-publico .cr-gancho p { font-size: 15px; }
 .criptico-publico .cr-regla { padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--ink); }
