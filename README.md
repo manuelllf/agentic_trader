@@ -28,6 +28,7 @@ Después, invita a tus amigos: crea una liga privada y comparte el código. Ver�
 - **Guías y Boletín.** Guías cortas en Aprender sobre cómo funciona una empresa y cómo se construye una estrategia, y el Boletín (`/blog`) en español e inglés con suscripción opcional de doble confirmación.
 - **Avisos y resumen.** Notificaciones en el móvil cuando empieza la jornada y una hora antes de cerrar cambios, y un resumen por correo cada sábado, con baja en un clic.
 - **Tu asistente de IA, conectado por MCP.** Lee tus estrategias y resultados desde Claude, ChatGPT, Mistral Vibe o Perplexity, crea borradores solo si le das permiso y lo desconectas cuando quieras desde Cuenta, en la web y en la app.
+- **Seguimiento de tu cartera real.** Apunta tus compras, ventas y dividendos en carteras propias y listas de vigilancia, impórtalos desde un CSV o un Excel y compara tu curva con el S&P 500 y con tu estrategia, por ahora en la web. Privado: no puntúa en ninguna liga ni se publica.
 
 ## Cómo se compara
 
