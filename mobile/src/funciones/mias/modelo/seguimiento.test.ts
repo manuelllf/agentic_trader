@@ -20,7 +20,10 @@ import {
   fechaEsValida,
   fechaNoFutura,
   filasSeguimiento,
+  estadoCoincidencias,
   hoyNY,
+  movimientoValido,
+  movimientosDe,
   nombreValido,
   nombresDePosiciones,
   nombresDePrecios,
@@ -31,7 +34,9 @@ import {
   pctPosicion,
   porcentajeSeguimiento,
   porcentajeSinSigno,
+  posicionPendienteBorrado,
   posicionSinCompras,
+  posicionSinMovimientos,
   precioActual,
   preciosDesdePosiciones,
   preciosDeLista,
@@ -40,6 +45,9 @@ import {
   estrategiasElegibles,
   resultadoPosicion,
   sinSerieEstrategia,
+  totalesRealizadoDividendos,
+  ultimaVenta,
+  ventaSinTener,
   ultimoDiaLaborableNY,
   textoNumero,
   tipoMimeFichero,
@@ -56,6 +64,7 @@ function compra(parcial: Partial<CompraPrueba>): CompraPrueba {
   return {
     id: "c1",
     ticker: "NVDA",
+    tipo: "compra",
     acciones: "10",
     precio: "100",
     fecha: "2026-11-03",
@@ -65,6 +74,7 @@ function compra(parcial: Partial<CompraPrueba>): CompraPrueba {
 }
 
 function posicion(parcial: Partial<PosicionApi>): PosicionApi {
+  const compras = [compra({ acciones: "10", precio: "100" }), compra({ id: "c2", acciones: "5", precio: "160" })];
   return {
     ticker: "NVDA",
     acciones: "15",
@@ -72,7 +82,10 @@ function posicion(parcial: Partial<PosicionApi>): PosicionApi {
     valor: "2700",
     hoy_pct: "1.5",
     total_pct: "50",
-    compras: [compra({ acciones: "10", precio: "100" }), compra({ id: "c2", acciones: "5", precio: "160" })],
+    peso: null,
+    cerrada: false,
+    compras,
+    movimientos: compras,
     ...parcial,
   };
 }
@@ -167,6 +180,7 @@ describe("formato y derivados de la web", () => {
     expect(resultadoPosicion(pos)).toBe(900);
     expect(precioActual(posicion({ valor: null }))).toBeNull();
     expect(parsearPct(undefined)).toBeNull();
+    expect(parsearPct("")).toBeNull();
     expect(parsearPct("2.5")).toBe(2.5);
   });
 });
@@ -311,10 +325,15 @@ describe("importación: fichero y multipart", () => {
     const contenido = new Blob(["empresa,acciones,precio,fecha"], { type: "text/csv" });
     try {
       cuerpoImportacion({ name: "mis-compras.csv", contenido });
+      cuerpoImportacion({ name: "mis-compras.csv", contenido }, "cartera-1");
     } finally {
       vi.unstubAllGlobals();
     }
-    expect(llamadas).toEqual([["fichero", contenido, "mis-compras.csv"]]);
+    expect(llamadas).toEqual([
+      ["fichero", contenido, "mis-compras.csv"],
+      ["fichero", contenido, "mis-compras.csv"],
+      ["cartera_id", "cartera-1"],
+    ]);
   });
 
   it("mapea cada código de error y motivo a su clave, como la web", () => {
@@ -329,6 +348,8 @@ describe("importación: fichero y multipart", () => {
     expect(claveMotivoImportacion("fecha_futura")).toBe("seguimiento_motivo_fecha_futura");
     expect(claveMotivoImportacion("limite")).toBe("seguimiento_motivo_limite");
     expect(claveMotivoImportacion("otro")).toBe("seguimiento_motivo_desconocido");
+    expect(claveMotivoImportacion("venta_supera")).toBe("seguimiento_motivo_venta_supera");
+    expect(claveMotivoImportacion("split_omitido")).toBe("seguimiento_motivo_split_omitido");
     expect(claveMotivoImportacion("venta_no_soportada")).toBe("seguimiento_motivo_venta_no_soportada");
     expect(claveMotivoImportacion("dividendo_no_soportado")).toBe("seguimiento_motivo_dividendo_no_soportado");
     expect(claveMotivoImportacion("tipo_no_soportado")).toBe("seguimiento_motivo_tipo_no_soportado");
@@ -389,6 +410,10 @@ describe("posicionSinCompras con deshacer pendiente (B6)", () => {
   });
 
   it("con lotes de antes y después de un split, quitar uno no inventa el resto", () => {
+    const comprasSplit = [
+      { id: "pre", tipo: "compra", acciones: "10", acciones_ajustadas: "100", precio: "480", fecha: "2024-01-02", origen: "manual" },
+      { id: "post", tipo: "compra", acciones: "10", acciones_ajustadas: "10", precio: "180", fecha: "2026-12-01", origen: "manual" },
+    ];
     const conSplit: PosicionApi = {
       ticker: "NVDA",
       nombre: null,
@@ -397,10 +422,10 @@ describe("posicionSinCompras con deshacer pendiente (B6)", () => {
       valor: "19800",
       hoy_pct: "1",
       total_pct: "35",
-      compras: [
-        { id: "pre", acciones: "10", acciones_ajustadas: "100", precio: "480", fecha: "2024-01-02", origen: "manual" },
-        { id: "post", acciones: "10", acciones_ajustadas: "10", precio: "180", fecha: "2026-12-01", origen: "manual" },
-      ],
+      peso: null,
+      cerrada: false,
+      compras: comprasSplit,
+      movimientos: comprasSplit,
     };
     const sinPre = posicionSinCompras(conSplit, new Set(["pre"]));
     expect(Number(sinPre.acciones)).toBe(10);
@@ -495,5 +520,159 @@ describe("estrategia sin serie y borradores (B3)", () => {
       { id: "3", estado: "apuntada" },
     ];
     expect(estrategiasElegibles(lista).map((e) => e.id)).toEqual(["1", "3"]);
+  });
+});
+
+describe("F2 serie vacia y F3 movimientos del servidor", () => {
+  it("la estrategia que aun no empezo viaja vacia y vale nulo, nunca cero", () => {
+    const serie = {
+      c: ["0", "10", "21"],
+      s: ["0", "1", "2"],
+      e: ["", "0", "10"],
+      excluidas: [],
+      d: ["2026-12-10", "2026-12-14", "2026-12-15"],
+      inicio: "2026-12-10",
+    };
+    expect(puntosDeSerie(serie).map((p) => p.e)).toEqual([null, 0, 10]);
+    expect(puntoFinalSerie(serie)).toEqual({ c: 21, s: 2, e: 10 });
+    // Tramo comun desde que la estrategia tiene valor: la cartera sube un 10 % ahi.
+    expect(diferenciaSerie(serie, true)).toBeCloseTo(0);
+    expect(diferenciaSerie(serie, false)).toBe(19);
+    expect(sinSerieEstrategia({ ...serie, e: ["", "", ""] }, true)).toBe(true);
+  });
+
+  it("el coste vivo es el restante del servidor, no la suma de compras crudas", () => {
+    const conVenta = posicion({
+      acciones: "6",
+      precio_medio: "100",
+      coste_restante: "600",
+      realizado: "-50",
+      dividendos: "20",
+      compras: [compra({ acciones: "10", precio: "100" })],
+      movimientos: [compra({ acciones: "10", precio: "100" })],
+    });
+    expect(costePosicion(conVenta)).toBe(600);
+    expect(costePosicion(posicion({}))).toBe(1800);
+    expect(totalesRealizadoDividendos([conVenta, posicion({ realizado: "10.5", dividendos: "5" })])).toEqual({
+      realizado: -39.5,
+      dividendos: 25,
+    });
+  });
+
+  it("valida cada tipo de movimiento con sus campos", () => {
+    const base = { acciones: "4", precio: "150", importe: "", fecha: "2026-11-03" };
+    expect(movimientoValido("compra", base)).toBe(true);
+    expect(movimientoValido("venta", base)).toBe(true);
+    expect(movimientoValido("venta", { ...base, acciones: "" })).toBe(false);
+    expect(movimientoValido("dividendo", { ...base, importe: "25,50" })).toBe(true);
+    expect(movimientoValido("dividendo", { ...base, importe: "" })).toBe(false);
+    expect(movimientoValido("dividendo", { ...base, importe: "25", fecha: "2026-11-07" })).toBe(false);
+  });
+
+  it("localiza la ultima venta y recalcula sin ella solo al deshacer", () => {
+    const movs = [
+      compra({ id: "b1", tipo: "compra", acciones: "10", precio: "100" }),
+      compra({ id: "d1", tipo: "dividendo", acciones: null, precio: null, importe: "20", fecha: "2026-11-10" }),
+      compra({ id: "v1", tipo: "venta", acciones: "4", precio: "150", fecha: "2026-11-17", realizado: "200" }),
+    ];
+    const pos = posicion({
+      acciones: "6",
+      precio_medio: "100",
+      coste_restante: "600",
+      realizado: "200",
+      dividendos: "20",
+      precio: "180",
+      valor: "1080",
+      compras: [movs[0]!],
+      movimientos: movs,
+    });
+    expect(ultimaVenta(pos)?.id).toBe("v1");
+    const sinVenta = posicionSinMovimientos(pos, new Set(["v1"]));
+    expect(sinVenta.movimientos.map((m) => m.id)).toEqual(["b1", "d1"]);
+    expect(Number(sinVenta.acciones)).toBe(10);
+    expect(sinVenta.coste_restante).toBe("1000");
+    expect(sinVenta.realizado).toBe("0");
+    expect(sinVenta.dividendos).toBe("20");
+    expect(Number(sinVenta.total_pct)).toBeCloseTo(80);
+    const cerrada = posicionSinMovimientos(pos, new Set(["b1", "v1"]));
+    expect(cerrada.cerrada).toBe(true);
+    expect(cerrada.dividendos).toBe("20");
+  });
+
+  it("usa el factor del lote previo a la venta, no uno global mezclado con el split", () => {
+    const movs = [
+      compra({ id: "pre", tipo: "compra", acciones: "10", acciones_ajustadas: "100", precio: "480", fecha: "2024-01-02" }),
+      compra({ id: "post", tipo: "compra", acciones: "10", acciones_ajustadas: "10", precio: "180", fecha: "2026-11-03" }),
+      compra({ id: "ven", tipo: "venta", acciones: "5", precio: "200", fecha: "2026-12-01" }),
+    ];
+    const pos = posicion({
+      acciones: "105",
+      precio: "190",
+      valor: "19950",
+      compras: [movs[0]!, movs[1]!],
+      movimientos: movs,
+    });
+    const replay = posicionSinMovimientos(pos, new Set());
+    expect(replay.acciones).toBe("105");
+    expect(replay.coste_restante).toBe("6300");
+    expect(replay.realizado).toBe("700");
+  });
+});
+
+describe("revision: servidor anterior, coincidencias, venta sin tener y borrado pendiente", () => {
+  it("una posicion sin movimientos vuelve a las compras sin lanzar", () => {
+    const vieja = {
+      ticker: "NVDA",
+      acciones: "15",
+      precio_medio: "120",
+      valor: "2700",
+      hoy_pct: "1.5",
+      total_pct: "50",
+      compras: [
+        compra({ id: "v1", acciones: "10", precio: "100" }),
+        compra({ id: "v2", acciones: "5", precio: "160" }),
+      ],
+    } as unknown as PosicionApi;
+    expect(movimientosDe(vieja).map((m) => m.id)).toEqual(["v1", "v2"]);
+    expect(movimientosDe({ ...vieja, movimientos: undefined }).map((m) => m.id)).toEqual(["v1", "v2"]);
+    expect(movimientosDe({ ...vieja, movimientos: null }).map((m) => m.id)).toEqual(["v1", "v2"]);
+    expect(movimientosDe({ ...vieja, movimientos: [] }).map((m) => m.id)).toEqual(["v1", "v2"]);
+    const replay = posicionSinMovimientos(vieja, new Set(["v2"]));
+    expect(replay.movimientos.map((m) => m.id)).toEqual(["v1"]);
+    expect(Number(replay.acciones)).toBe(10);
+    expect(ultimaVenta(vieja)).toBeUndefined();
+    expect(totalesRealizadoDividendos([vieja])).toEqual({ realizado: 0, dividendos: 0 });
+    expect(costePosicion(vieja)).toBe(1800);
+  });
+
+  it("la fila de coincidencias distingue sin estrategia, cargando, error y lista", () => {
+    expect(estadoCoincidencias(null, false, false)).toBe("sin");
+    expect(estadoCoincidencias(undefined, false, true)).toBe("sin");
+    expect(estadoCoincidencias("e1", false, false)).toBe("cargando");
+    expect(estadoCoincidencias("e1", false, true)).toBe("error");
+    expect(estadoCoincidencias("e1", true, false)).toBe("listo");
+    expect(estadoCoincidencias("e1", true, true)).toBe("listo");
+  });
+
+  it("vender lo que no se tiene o esta cerrado bloquea, comprar no", () => {
+    const abierta = posicion({ ticker: "AAPL" });
+    const cerradaPos = posicion({ ticker: "KO", cerrada: true, acciones: "0" });
+    const base = { tipo: "venta" as const, ticker: "MSFT", disponiblesProp: null, posiciones: [abierta, cerradaPos] };
+    expect(ventaSinTener({ ...base, posicionElegida: null })).toBe(true);
+    expect(ventaSinTener({ ...base, ticker: "KO", posicionElegida: cerradaPos })).toBe(true);
+    expect(ventaSinTener({ ...base, ticker: "AAPL", posicionElegida: abierta })).toBe(false);
+    expect(ventaSinTener({ ...base, tipo: "compra", posicionElegida: null })).toBe(false);
+    expect(ventaSinTener({ ...base, ticker: null, posicionElegida: null })).toBe(false);
+    expect(ventaSinTener({ ...base, disponiblesProp: 3, posicionElegida: null })).toBe(false);
+    expect(ventaSinTener({ ...base, posiciones: undefined, posicionElegida: null })).toBe(false);
+  });
+
+  it("ocultar todos los movimientos es borrado pendiente, ocultar uno no", () => {
+    const pos = posicion({});
+    expect(posicionPendienteBorrado(pos, new Set(["c1"]))).toBe(false);
+    expect(posicionPendienteBorrado(pos, new Set(["c1", "c2"]))).toBe(true);
+    expect(posicionPendienteBorrado(pos, new Set())).toBe(false);
+    const sinMovs = posicion({ compras: [], movimientos: [] });
+    expect(posicionPendienteBorrado(sinMovs, new Set(["c1"]))).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { PanResponder, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
-import Svg, { Defs, LinearGradient, Mask, Path, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, G, LinearGradient, Mask, Path, Rect, Stop } from "react-native-svg";
 import { useLocale, useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
 import { trazoCurva } from "../modelo/curva";
@@ -103,8 +103,16 @@ export function CurvaSeguimiento({
 
   const caminoC = trazoCurva(puntos.map((p) => p.c), anchoSvg, altoSvg, lo, hi, MARGEN);
   const caminoS = trazoCurva(puntos.map((p) => p.s), anchoSvg, altoSvg, lo, hi, MARGEN);
-  const caminoE = hayEstrategia
-    ? trazoCurva(puntos.map((p) => p.e ?? 0), anchoSvg, altoSvg, lo, hi, MARGEN)
+  // La estrategia solo se dibuja desde su primer valor real: antes no había línea.
+  const primerE = puntos.findIndex((p) => p.e !== null);
+  const valoresE = primerE >= 0 ? puntos.slice(primerE).map((p) => p.e as number) : [];
+  const hayLineaE = hayEstrategia && valoresE.length >= 2;
+  const anchoE = puntos.length > 1
+    ? (anchoSvg * (valoresE.length - 1)) / (puntos.length - 1)
+    : 0;
+  const xE = puntos.length > 1 && primerE > 0 ? (primerE * anchoSvg) / (puntos.length - 1) : 0;
+  const caminoE = hayLineaE
+    ? trazoCurva(valoresE, anchoE, altoSvg, lo, hi, MARGEN)
     : "";
   const caminoArea = `${caminoC}L${anchoSvg} ${altoSvg}L0 ${altoSvg}Z`;
 
@@ -113,7 +121,7 @@ export function CurvaSeguimiento({
     { clave: "c", y: yPct(final.c), texto: porcentajeSeguimiento(final.c, 1, locale), propia: true },
     { clave: "s", y: yPct(final.s), texto: `${t("seguimiento_sp500")} ${porcentajeSeguimiento(final.s, 1, locale)}`, propia: false },
   ];
-  if (hayEstrategia && final.e !== null) {
+  if (hayLineaE && final.e !== null) {
     etiquetas.push({
       clave: "e",
       y: yPct(final.e),
@@ -132,6 +140,16 @@ export function CurvaSeguimiento({
     ? { i: cursor.i, fraccion: cursor.fraccion, punto: puntos[cursor.i]! }
     : null;
 
+  const ultimoIdx = puntos.length - 1;
+  const puntoTexto = activo?.punto ?? final;
+  const textoValor = puntoTexto.fecha
+    ? `${fechaLarga(puntoTexto.fecha, locale)} · ${t("seguimiento_tu_cartera")} ${porcentajeSeguimiento(puntoTexto.c, 1, locale)} · ${t("seguimiento_sp500")} ${porcentajeSeguimiento(puntoTexto.s, 1, locale)}${hayEstrategia && etiquetaEstrategia && puntoTexto.e !== null ? ` · ${etiquetaEstrategia} ${porcentajeSeguimiento(puntoTexto.e, 1, locale)}` : ""}`
+    : undefined;
+  const moverA11y = (nuevoI: number) => {
+    const i = Math.max(0, Math.min(ultimoIdx, nuevoI));
+    setCursor({ i, fraccion: ultimoIdx > 0 ? i / ultimoIdx : 0 });
+  };
+
   const gradId = `scg-${uid}`;
   const maskGradId = `scmg-${uid}`;
   const maskId = `scm-${uid}`;
@@ -141,7 +159,26 @@ export function CurvaSeguimiento({
     <View style={styles.caja} onLayout={alMedir}>
       {listo ? (
         <View style={styles.fila}>
-          <View style={styles.zonaCurva} {...respondedor.panHandlers}>
+          <View
+            style={styles.zonaCurva}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel={t("seguimiento_curva_aria")}
+            accessibilityValue={{
+              min: 0,
+              max: ultimoIdx,
+              now: activo?.i ?? ultimoIdx,
+              text: textoValor,
+            }}
+            accessibilityActions={[{ name: "increment" }, { name: "decrement" }, { name: "escape" }]}
+            onAccessibilityAction={(e) => {
+              const base = activo?.i ?? ultimoIdx;
+              if (e.nativeEvent.actionName === "increment") moverA11y(base + 1);
+              else if (e.nativeEvent.actionName === "decrement") moverA11y(base - 1);
+              else if (e.nativeEvent.actionName === "escape") setCursor(null);
+            }}
+            {...respondedor.panHandlers}
+          >
             <Svg width={anchoSvg} height={altoSvg} style={styles.svg}>
               <Defs>
                 <LinearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -160,7 +197,9 @@ export function CurvaSeguimiento({
               <Path d={caminoArea} fill={`url(#${gradId})`} mask={`url(#${maskId})`} />
               <Path d={caminoS} fill="none" stroke={color.muted} strokeWidth={1.6} strokeDasharray="2 5" strokeLinecap="round" />
               {caminoE ? (
-                <Path d={caminoE} fill="none" stroke={color.accent} strokeWidth={1.8} strokeLinecap="round" />
+                <G transform={`translate(${xE} 0)`}>
+                  <Path d={caminoE} fill="none" stroke={color.accent} strokeWidth={1.8} strokeLinecap="round" />
+                </G>
               ) : null}
               <Path d={caminoC} fill="none" stroke={color.ink} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
             </Svg>
@@ -192,7 +231,8 @@ export function CurvaSeguimiento({
                 />
                 <View
                   pointerEvents="none"
-                  accessibilityLiveRegion="polite"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
                   style={[styles.lectura, { backgroundColor: color.surface2 }]}
                 >
                   {activo.punto.fecha ? (
@@ -210,7 +250,11 @@ export function CurvaSeguimiento({
             ) : null}
           </View>
 
-          <View style={styles.columnaEtiquetas}>
+          <View
+            style={styles.columnaEtiquetas}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
             {etiquetas.map((etq) => (
               <Text
                 key={etq.clave}

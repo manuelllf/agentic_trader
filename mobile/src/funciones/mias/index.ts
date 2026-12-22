@@ -4,6 +4,7 @@ export { PantallaVentana } from "./pantallas/PantallaVentana";
 export { PantallaCarteraSeguimiento } from "./pantallas/PantallaCarteraSeguimiento";
 export { PantallaListaSeguimiento } from "./pantallas/PantallaListaSeguimiento";
 export { PantallaPosicionSeguimiento } from "./pantallas/PantallaPosicionSeguimiento";
+export { PantallaCoincidenciasSeguimiento } from "./pantallas/PantallaCoincidenciasSeguimiento";
 export { useMisEstrategias } from "./consultas/estrategias";
 export { useVentanas } from "./consultas/ventana";
 export {
@@ -11,14 +12,18 @@ export {
   useBorrarCartera,
   useBorrarCompra,
   useBorrarLista,
+  useBorrarMovimiento,
+  useCoincidenciasCartera,
   useConfirmarImportacion,
   useCrearCartera,
   useCrearCompra,
   useCrearLista,
+  useCrearMovimiento,
   useDetalleCartera,
   useEditarCartera,
   useEditarCompra,
   useEditarLista,
+  useEditarMovimiento,
   usePrevisualizarImportacion,
   useQuitarItemLista,
   useResumenSeguimiento,

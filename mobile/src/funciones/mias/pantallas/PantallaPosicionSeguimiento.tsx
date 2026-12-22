@@ -10,27 +10,29 @@ import { Esqueleto } from "@/compartido/ui/Esqueleto";
 import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
 import { Vacio } from "@/compartido/ui/Vacio";
 import {
-  HojaCompraSeguimiento,
-  HojaEditarCompraSeguimiento,
+  HojaEditarMovimientoSeguimiento,
+  HojaMovimientoSeguimiento,
 } from "../componentes/HojasSeguimiento";
 import { useBorradoConDeshacer } from "../componentes/useBorradoConDeshacer";
-import { useBorrarCompra, useDetalleCartera } from "../consultas/seguimiento";
+import { useBorrarMovimiento, useDetalleCartera } from "../consultas/seguimiento";
 import {
   accionesTexto,
   costePosicion,
   dolares,
   dolaresConSigno,
-  fechaCorta,
+  fechaLarga,
+  movimientosDe,
   parsearPct,
+  posicionPendienteBorrado,
   porcentajeSeguimiento,
   porcentajeSinSigno,
-  posicionSinCompras,
+  posicionSinMovimientos,
   precioActual,
   resultadoPosicion,
   type CompraApi,
 } from "../modelo/seguimiento";
 
-/** Detalle de una posición dentro de su cartera, con sus compras en solo lectura. */
+/** Detalle de una posición dentro de su cartera, con compras, ventas y dividendos. */
 export function PantallaPosicionSeguimiento({
   carteraId,
   ticker,
@@ -43,9 +45,9 @@ export function PantallaPosicionSeguimiento({
   const router = useRouter();
   const { color } = useTema();
   const aviso = useToast();
-  const borrarCompra = useBorrarCompra();
+  const borrarMovimiento = useBorrarMovimiento();
   const [refrescando, setRefrescando] = useState(false);
-  const [hojaAddCompra, setHojaAddCompra] = useState(false);
+  const [hojaMovimiento, setHojaMovimiento] = useState(false);
   const [compraEdit, setCompraEdit] = useState<CompraApi | null>(null);
 
   const detalleQ = useDetalleCartera(carteraId);
@@ -54,19 +56,23 @@ export function PantallaPosicionSeguimiento({
   const posicion = detalle?.posiciones.find(
     (p) => p.ticker.toUpperCase() === ticker.toUpperCase(),
   );
-  const borrado = useBorradoConDeshacer(detalle?.posiciones.flatMap((p) => p.compras.map((c) => c.id)) ?? []);
+  const borrado = useBorradoConDeshacer(
+    detalle?.posiciones.flatMap((p) => movimientosDe(p).map((c) => c.id)) ?? [],
+  );
 
   const textoFallo = (e: unknown) =>
     e instanceof ErrorApi ? t("seguimiento_error_generico") : e instanceof Error && e.message ? e.message : t("seguimiento_error_generico");
 
-  // Sin alerta: la compra se oculta ya y el borrado sale a los 5 s si no se deshace.
-  const eliminarCompra = (compra: CompraApi) => {
+  // Sin alerta: el movimiento se oculta ya y el borrado sale a los 5 s si no se deshace.
+  const eliminarMovimiento = (compra: CompraApi) => {
     setCompraEdit(null);
     borrado.empezar({
       clave: compra.id,
-      texto: t("seguimiento_compra_quitada"),
+      texto: (compra.tipo ?? "compra") !== "compra"
+        ? t("seguimiento_movimiento_eliminado")
+        : t("seguimiento_compra_quitada"),
       enviar: async () => {
-        await borrarCompra.mutateAsync({ carteraId, compraId: compra.id });
+        await borrarMovimiento.mutateAsync({ carteraId, movId: compra.id });
       },
       alFallar: (e) => aviso.mostrar({ texto: textoFallo(e) }),
     });
@@ -121,12 +127,26 @@ export function PantallaPosicionSeguimiento({
     );
   }
 
+  const movimientosOriginales = movimientosDe(posicion);
   const ocultas = new Set(
-    posicion.compras.filter((c) => borrado.estaOculta(c.id)).map((c) => c.id),
+    movimientosOriginales.filter((c) => borrado.estaOculta(c.id)).map((c) => c.id),
   );
-  const posicionVisible = ocultas.size > 0 ? posicionSinCompras(posicion, ocultas) : posicion;
   // Nombre del detalle: sin búsqueda por empresa.
   const nombre = posicion.nombre?.trim() || posicion.ticker;
+
+  // Borrar el último movimiento no deja una posición a cero: queda pendiente de borrado.
+  if (posicionPendienteBorrado(posicion, ocultas)) {
+    return (
+      <PaginaDetalle titulo={nombre} refreshControl={refresco}>
+        <Vacio
+          titulo={t("seguimiento_pendiente_borrado_t")}
+          texto={t("seguimiento_pendiente_borrado_d")}
+        />
+      </PaginaDetalle>
+    );
+  }
+
+  const posicionVisible = ocultas.size > 0 ? posicionSinMovimientos(posicion, ocultas) : posicion;
   const precio = precioActual(posicionVisible);
   const hoy = parsearPct(posicionVisible.hoy_pct);
   const totalPct = parsearPct(posicionVisible.total_pct);
@@ -134,19 +154,36 @@ export function PantallaPosicionSeguimiento({
   const resultadoUsd = resultado !== null ? dolaresConSigno(resultado, locale) : "-";
   const resultadoPct = totalPct !== null ? porcentajeSeguimiento(totalPct, 1, locale) : "-";
   const pesoPct = parsearPct(posicionVisible.peso);
+  const realizado = Number(posicionVisible.realizado) || 0;
+  const dividendos = Number(posicionVisible.dividendos) || 0;
+  const cerrada = Boolean(posicionVisible.cerrada);
+  const heroSub = cerrada
+    ? `${t("seguimiento_usd_realizado", { usd: dolaresConSigno(realizado, locale) })}${dividendos > 0 ? `\n${t("seguimiento_usd_en_dividendos", { usd: dolaresConSigno(dividendos, locale) })}` : ""}`
+    : `${t("seguimiento_usd_abierto", { usd: resultadoUsd })}${(realizado !== 0 || dividendos > 0) ? `\n${t("seguimiento_usd_realizado_div", { usd: dolaresConSigno(realizado + dividendos, locale) })}` : ""}`;
+  const movimientos = movimientosDe(posicionVisible);
 
   const filasTuPosicion = [
-    { etiqueta: t("seguimiento_acciones_label"), valor: accionesTexto(posicionVisible.acciones, locale) },
-    { etiqueta: t("seguimiento_precio_medio"), valor: dolares(Number(posicionVisible.precio_medio), locale) },
-    { etiqueta: t("seguimiento_coste_total"), valor: dolares(costePosicion(posicionVisible), locale) },
-    {
-      etiqueta: t("seguimiento_valor_mercado"),
-      valor: posicionVisible.valor != null ? dolares(Number(posicionVisible.valor), locale) : "-",
-    },
-    {
-      etiqueta: t("seguimiento_resultado"),
-      valor: t("seguimiento_resultado_junto", { usd: resultadoUsd, pct: resultadoPct }),
-    },
+    ...(cerrada
+      ? [{ etiqueta: t("seguimiento_posicion_estado_cerrada"), valor: accionesTexto(posicionVisible.acciones, locale) }]
+      : [
+        { etiqueta: t("seguimiento_acciones_label"), valor: accionesTexto(posicionVisible.acciones, locale) },
+        { etiqueta: t("seguimiento_precio_medio"), valor: dolares(Number(posicionVisible.precio_medio), locale) },
+        { etiqueta: t("seguimiento_coste_total"), valor: dolares(costePosicion(posicionVisible), locale) },
+        {
+          etiqueta: t("seguimiento_valor_mercado"),
+          valor: posicionVisible.valor != null ? dolares(Number(posicionVisible.valor), locale) : "-",
+        },
+        {
+          etiqueta: t("seguimiento_resultado"),
+          valor: t("seguimiento_resultado_junto", { usd: resultadoUsd, pct: resultadoPct }),
+        },
+      ]),
+    ...(realizado !== 0
+      ? [{ etiqueta: t("seguimiento_resultado_realizado"), valor: dolaresConSigno(realizado, locale) }]
+      : []),
+    ...(dividendos > 0
+      ? [{ etiqueta: t("seguimiento_dividendos_cobrados"), valor: dolaresConSigno(dividendos, locale) }]
+      : []),
     ...(pesoPct !== null
       ? [{ etiqueta: t("seguimiento_peso_label"), valor: porcentajeSinSigno(pesoPct, 1, locale) }]
       : []),
@@ -180,7 +217,7 @@ export function PantallaPosicionSeguimiento({
         ) : (
           <View style={styles.flex1} />
         )}
-        <Text style={[styles.cfTexto, { color: color.ink2 }]}>{resultadoUsd}</Text>
+        <Text style={[styles.cfTexto, { color: color.ink2 }]}>{heroSub}</Text>
       </View>
 
       <Text style={[styles.cabGrupo, { color: color.muted }]}>{t("seguimiento_tu_posicion")}</Text>
@@ -199,51 +236,70 @@ export function PantallaPosicionSeguimiento({
         ))}
       </View>
 
-      <Text style={[styles.cabGrupo, { color: color.muted }]}>{t("seguimiento_compras")}</Text>
+      <Text style={[styles.cabGrupo, { color: color.muted }]}>{t("seguimiento_movimientos")}</Text>
       <View style={[styles.grupo, { backgroundColor: color.surface }]}>
-        {posicionVisible.compras.map((c, i) => (
-          <Pressable
-            key={c.id}
-            accessibilityRole="button"
-            accessibilityLabel={t("seguimiento_editar_compra")}
-            onPress={() => setCompraEdit(c)}
-            style={({ pressed }) => [
-              styles.filaCompra,
-              i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
-              pressed && styles.pulsada,
-            ]}
-          >
-            <View style={styles.compraTextos}>
-              <Text style={[styles.compraTitulo, { color: color.ink }]}>
-                {t("seguimiento_acciones", { acciones: Number(c.acciones), texto: accionesTexto(c.acciones, locale) })}
-              </Text>
-              <Text style={[styles.compraSub, { color: color.muted }]}>{fechaCorta(c.fecha, locale)}</Text>
-            </View>
-            <Text style={[styles.filaValor, { color: color.ink }]}>{dolares(Number(c.precio), locale)}</Text>
-          </Pressable>
-        ))}
+        {[...movimientos].reverse().map((c, i) => {
+          const tipoM = (c.tipo ?? "compra") as "compra" | "venta" | "dividendo";
+          const tituloMov = tipoM === "dividendo"
+            ? t("seguimiento_tipo_dividendo")
+            : tipoM === "venta"
+              ? `${t("seguimiento_tipo_venta")} · ${t("seguimiento_acciones", { acciones: Number(c.acciones), texto: accionesTexto(c.acciones ?? "", locale) })}`
+              : `${t("seguimiento_tipo_compra")} · ${t("seguimiento_acciones", { acciones: Number(c.acciones), texto: accionesTexto(c.acciones ?? "", locale) })}`;
+          const subMov = tipoM === "venta" && c.realizado != null
+            ? `${fechaLarga(c.fecha, locale)} · ${t("seguimiento_usd_realizado", { usd: dolaresConSigno(Number(c.realizado), locale) })}`
+            : fechaLarga(c.fecha, locale);
+          const valorMov = tipoM === "dividendo"
+            ? dolaresConSigno(Number(c.importe ?? 0), locale)
+            : dolares(Number(c.precio ?? 0), locale);
+          return (
+            <Pressable
+              key={c.id}
+              accessibilityRole="button"
+              accessibilityLabel={t(tipoM === "dividendo"
+                ? "seguimiento_editar_dividendo"
+                : tipoM === "venta"
+                  ? "seguimiento_editar_venta"
+                  : "seguimiento_editar_compra")}
+              onPress={() => setCompraEdit(c)}
+              style={({ pressed }) => [
+                styles.filaCompra,
+                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+                pressed && styles.pulsada,
+              ]}
+            >
+              <View style={styles.compraTextos}>
+                <Text style={[styles.compraTitulo, { color: color.ink }]}>{tituloMov}</Text>
+                <Text style={[styles.compraSub, { color: color.muted }]}>{subMov}</Text>
+              </View>
+              <Text style={[styles.filaValor, { color: color.ink }]}>{valorMov}</Text>
+            </Pressable>
+          );
+        })}
       </View>
+      <Text style={[styles.pieMovimientos, { color: color.muted }]}>{t("seguimiento_compra_ayuda")}</Text>
 
       <View style={styles.espacioBoton}>
-        <Boton texto={t("seguimiento_anadir_compra")} onPress={() => setHojaAddCompra(true)} />
+        <Boton texto={t("seguimiento_registrar_operacion")} onPress={() => setHojaMovimiento(true)} />
       </View>
 
-      <HojaCompraSeguimiento
-        key={hojaAddCompra ? "compra-abierta" : "compra-cerrada"}
-        visible={hojaAddCompra}
-        onCerrar={() => setHojaAddCompra(false)}
+      <HojaMovimientoSeguimiento
+        key={hojaMovimiento ? "movimiento-abierta" : "movimiento-cerrada"}
+        visible={hojaMovimiento}
+        onCerrar={() => setHojaMovimiento(false)}
         carteraId={carteraId}
         ticker={posicion.ticker}
         nombre={nombre}
+        accionesDisponibles={Number(posicionVisible.acciones)}
+        precioMedio={Number(posicionVisible.precio_medio)}
       />
-      <HojaEditarCompraSeguimiento
+      <HojaEditarMovimientoSeguimiento
         key={compraEdit ? `editar-abierta-${compraEdit.id}` : "editar-cerrada"}
         visible={compraEdit !== null}
         onCerrar={() => setCompraEdit(null)}
         carteraId={carteraId}
         compra={compraEdit}
         nombre={nombre}
-        onEliminar={eliminarCompra}
+        onEliminar={eliminarMovimiento}
       />
     </PaginaDetalle>
   );
@@ -287,5 +343,6 @@ const styles = StyleSheet.create({
   compraTitulo: { fontSize: 16, lineHeight: 21, fontWeight: "600" },
   compraSub: { fontSize: 14, lineHeight: 19, marginTop: 1 },
   pulsada: { opacity: 0.65 },
+  pieMovimientos: { fontSize: 13, lineHeight: 18, textAlign: "center", marginTop: 8, marginHorizontal: 4 },
   espacioBoton: { marginTop: 18 },
 });

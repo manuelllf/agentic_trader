@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { signo } from "@vennett/liga-dominio";
 import { useTema } from "@/compartido/tema/useTema";
 import { calcularCurva, type PuntoRebasado } from "../modelo/curva";
+import { fechaLarga } from "../modelo/seguimiento";
 
 type Props = {
   puntos: readonly PuntoRebasado[];
@@ -51,9 +52,20 @@ export function CurvaMias({ puntos, colorEscudo, muyBajo = false }: Props) {
   const gradId = `cg-${uid}`;
   const maskGradId = `cmg-${uid}`;
   const maskId = `cm-${uid}`;
+  const ultimo = puntos[puntos.length - 1]!;
+  const pctTxt = (v: number) => `${signo(v, 1, locale)}${locale === "en" ? "%" : "\u00A0%"}`;
 
   return (
-    <View style={[styles.caja, muyBajo && styles.cajaMuyBaja]} onLayout={alMedir}>
+    <View
+      style={[styles.caja, muyBajo && styles.cajaMuyBaja]}
+      onLayout={alMedir}
+      accessible
+      accessibilityLabel={t("mias_curva_aria_valores", {
+        fecha: fechaLarga(ultimo.dia, locale),
+        estrategia: pctTxt(ultimo.e),
+        sp500: pctTxt(ultimo.s),
+      })}
+    >
       {datos && (
         <>
           <Svg width={anchoSvg} height={altoSvg} style={styles.svg}>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { useRouter } from "expo-router";
 import { useLocale, useTranslations } from "use-intl";
 import { signo } from "@vennett/liga-dominio";
@@ -16,13 +17,16 @@ import { Vacio } from "@/compartido/ui/Vacio";
 import { Baldosa } from "../componentes/ListaSeguimiento";
 import { CurvaSeguimiento } from "../componentes/CurvaSeguimiento";
 import {
-  HojaAddPosicionSeguimiento,
   HojaCarteraSeguimiento,
   HojaCompararSeguimiento,
+  HojaImportarSeguimiento,
+  HojaMovimientoSeguimiento,
+  HojaPeriodoSeguimiento,
 } from "../componentes/HojasSeguimiento";
 import { useMisEstrategias } from "../consultas/estrategias";
 import {
   useBorrarCartera,
+  useCoincidenciasCartera,
   useDetalleCartera,
   useResumenSeguimiento,
   useSerieCartera,
@@ -31,6 +35,9 @@ import {
   accionesTexto,
   diferenciaSerie,
   dolares,
+  dolaresConSigno,
+  estadoCoincidencias,
+  fechaCorta,
   nombresDePosiciones,
   nombresDePrecios,
   parsearPct,
@@ -40,6 +47,8 @@ import {
   puntoFinalSerie,
   sinSerieEstrategia,
   tonoPct,
+  totalesRealizadoDividendos,
+  ultimaVenta,
   type ModoPosicion,
   type PeriodoSerie,
 } from "../modelo/seguimiento";
@@ -57,7 +66,9 @@ export function PantallaCarteraSeguimiento({ id }: { id: string }) {
   const [refrescando, setRefrescando] = useState(false);
   const [hojaEditar, setHojaEditar] = useState(false);
   const [hojaComparar, setHojaComparar] = useState(false);
-  const [hojaAddPosicion, setHojaAddPosicion] = useState(false);
+  const [hojaMovimiento, setHojaMovimiento] = useState(false);
+  const [hojaPeriodo, setHojaPeriodo] = useState(false);
+  const [hojaImportar, setHojaImportar] = useState(false);
 
   const resumen = useResumenSeguimiento(true);
   const detalleQ = useDetalleCartera(id);
@@ -80,8 +91,27 @@ export function PantallaCarteraSeguimiento({ id }: { id: string }) {
     : null;
   const etiquetaEstrategia = estrategiaEnlazada?.nombre
     ?? (estrategiaId ? t("seguimiento_estrategia") : null);
+  const coincQ = useCoincidenciasCartera(id, Boolean(estrategiaId));
+  const coincDatos = coincQ.data?.estrategia_id ? coincQ.data : null;
+  const coinResumen = coincDatos ? {
+    compartidas: coincDatos.compartidas.length,
+    soloTuya: coincDatos.solo_tuya.length,
+    soloEstrategia: coincDatos.solo_estrategia.length,
+    totalEstrategia: coincDatos.compartidas.length + coincDatos.solo_estrategia.length,
+  } : null;
+  const estadoCoin = estadoCoincidencias(estrategiaId, Boolean(coinResumen), coincQ.isError);
+  const textoCoinCuentas = coinResumen
+    ? `${t("seguimiento_coin_compartidas", { count: coinResumen.compartidas })} · ${t("seguimiento_coin_solo_tuyas", { count: coinResumen.soloTuya })} · ${t("seguimiento_coin_solo_estrategia_corto", { count: coinResumen.soloEstrategia })}`
+    : null;
+  const subCoin = estadoCoin === "listo" && textoCoinCuentas
+    ? textoCoinCuentas
+    : estadoCoin === "cargando"
+      ? t("seguimiento_cargando")
+      : estadoCoin === "error"
+        ? t("seguimiento_error_cargar")
+        : t("seguimiento_coin_sin_estrategia_sub");
 
-  // En Total la serie ya viene en el detalle: la petición propia solo va en Semana.
+  // En Total la serie ya viene en el detalle: la petición propia solo va en Semana o en el mes.
   const serie = periodo === "total" ? detalle?.serie : serieQ.data;
   const fin = puntoFinalSerie(serie);
   const sinSerie = sinSerieEstrategia(serie, Boolean(estrategiaId));
@@ -89,12 +119,33 @@ export function PantallaCarteraSeguimiento({ id }: { id: string }) {
     ? estrategiaEnlazada.nombre
     : t("seguimiento_sp500");
   const dif = serie
-    ? diferenciaSerie(serie, Boolean(estrategiaId) && fin.e !== null)
+    ? diferenciaSerie(serie, Boolean(estrategiaId))
     : periodo === "total"
       ? parsearPct(carteraResumen?.dif)
       : null;
   const hora = detalle?.hora_consulta ?? resumen.data?.hora_consulta ?? "";
   const posiciones = detalle?.posiciones ?? [];
+  const abiertas = posiciones
+    .filter((p) => !p.cerrada)
+    .slice()
+    .sort((a, b) => Number(b.valor ?? 0) - Number(a.valor ?? 0));
+  const cerradas = posiciones.filter((p) => p.cerrada);
+  const { realizado: realizadoTotal, dividendos: dividendosTotal } = totalesRealizadoDividendos(posiciones);
+  const primerIndiceE = serie?.e ? serie.e.findIndex((v) => parsearPct(v) !== null) : -1;
+  const pieCurva = serie && serie.d?.length
+    ? (primerIndiceE > 0 && serie.d[primerIndiceE]
+      ? t("seguimiento_curva_bloque_pie_tarde", {
+        fecha: fechaCorta(serie.d[0]!, locale),
+        estrategia: estrategiaEnlazada?.nombre ?? t("seguimiento_estrategia"),
+        fechaEstrategia: fechaCorta(serie.d[primerIndiceE]!, locale),
+      })
+      : t("seguimiento_curva_bloque_pie", { fecha: fechaCorta(serie.d[0]!, locale) }))
+    : null;
+  const textoPeriodoBtn = periodo === "semana"
+    ? t("seguimiento_semana")
+    : periodo === "mes"
+      ? t("seguimiento_periodo_btn_mes")
+      : t("seguimiento_periodo_btn_inicio");
   const vacia = Boolean(detalle && posiciones.length === 0);
   const valor = detalle ? Number(detalle.valor) : Number(carteraResumen?.valor ?? 0);
   const sub = vacia
@@ -130,7 +181,8 @@ export function PantallaCarteraSeguimiento({ id }: { id: string }) {
       await Promise.all([
         detalleQ.refetch(),
         resumen.refetch(),
-        ...(periodo === "semana" ? [serieQ.refetch()] : []),
+        ...(periodo !== "total" ? [serieQ.refetch()] : []),
+        ...(estrategiaId ? [coincQ.refetch()] : []),
       ]);
     } finally {
       setRefrescando(false);
@@ -182,9 +234,13 @@ export function PantallaCarteraSeguimiento({ id }: { id: string }) {
       {vacia ? (
         <>
           <View style={styles.hueco}>
-            <Text style={[styles.huecoTitulo, { color: color.ink }]}>{t("seguimiento_primera_posicion_t")}</Text>
+            <Text style={[styles.huecoTitulo, { color: color.ink }]}>{t("seguimiento_primera_operacion_t")}</Text>
+            <Text style={[styles.huecoDesc, { color: color.muted }]}>{t("seguimiento_primera_operacion_d")}</Text>
+            <View style={styles.vacioAcciones}>
+              <Boton texto={t("seguimiento_registrar_operacion")} onPress={() => setHojaMovimiento(true)} />
+              <Boton texto={t("seguimiento_importar_fichero")} neutro onPress={() => setHojaImportar(true)} />
+            </View>
           </View>
-          <Boton texto={t("seguimiento_anadir_posicion")} onPress={() => setHojaAddPosicion(true)} />
         </>
       ) : (
         <>
@@ -206,28 +262,21 @@ export function PantallaCarteraSeguimiento({ id }: { id: string }) {
             ) : (
               <View style={styles.flex1} />
             )}
-            <View
-              accessibilityLabel={t("seguimiento_periodo_grupo")}
-              style={[styles.periodoGrupo, { backgroundColor: color.surface2 }]}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("seguimiento_cambiar_periodo_aria")}
+              onPress={() => setHojaPeriodo(true)}
+              style={({ pressed }) => [
+                styles.periodoGrupo,
+                { backgroundColor: color.surface2 },
+                pressed && styles.pulsada,
+              ]}
             >
-              {(["total", "semana"] as const).map((p) => {
-                const activo = periodo === p;
-                return (
-                  <Pressable
-                    key={p}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: activo }}
-                    accessibilityLabel={t(p === "total" ? "seguimiento_total" : "seguimiento_semana")}
-                    onPress={() => setPeriodo(p)}
-                    style={[styles.periodoBoton, activo && { backgroundColor: color.raised }]}
-                  >
-                    <Text style={[styles.periodoTexto, { color: activo ? color.ink : color.muted }]}>
-                      {t(p === "total" ? "seguimiento_total" : "seguimiento_semana")}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+              <Text style={[styles.periodoTexto, { color: color.ink }]}>{textoPeriodoBtn}</Text>
+              <Svg width={14} height={14} viewBox="0 0 24 24">
+                <Path d="m7 15 5 5 5-5M7 9l5-5 5 5" fill="none" stroke={color.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </Pressable>
           </View>
 
           {sinSerie ? (
@@ -291,6 +340,43 @@ export function PantallaCarteraSeguimiento({ id }: { id: string }) {
             </View>
           </View>
 
+          {pieCurva ? (
+            <Text style={[styles.pie, styles.pieCurva, { color: color.muted }]}>{pieCurva}</Text>
+          ) : null}
+
+          <View style={[styles.coincCaja, { backgroundColor: color.surface }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${t("seguimiento_coincidencias")}. ${subCoin}`}
+              onPress={() => {
+                if (estadoCoin === "error") {
+                  void coincQ.refetch();
+                } else if (estrategiaId) {
+                  router.push({
+                    pathname: "/seguimiento/coincidencias",
+                    params: { carteraId: id },
+                  } as never);
+                } else {
+                  setHojaComparar(true);
+                }
+              }}
+              style={({ pressed }) => [styles.filaCoinc, pressed && styles.pulsada]}
+            >
+              <View style={styles.filaTextos}>
+                <Text style={[styles.coincTitulo, { color: color.ink }]}>{t("seguimiento_coincidencias")}</Text>
+                <Text numberOfLines={2} style={[styles.coincSub, { color: color.muted }]}>
+                  {subCoin}
+                </Text>
+              </View>
+              {estadoCoin === "listo" && coinResumen ? (
+                <Text style={[styles.coincValor, { color: color.ink }]}>
+                  {`${coinResumen.compartidas}/${coinResumen.totalEstrategia}`}
+                </Text>
+              ) : null}
+              <Text style={[styles.chev, { color: color.muted }]}>›</Text>
+            </Pressable>
+          </View>
+
           <View style={styles.segmentoFila}>
             <Segmento
               compacto
@@ -312,7 +398,7 @@ export function PantallaCarteraSeguimiento({ id }: { id: string }) {
           </View>
 
           <View>
-            {posiciones.map((p, i) => {
+            {abiertas.map((p, i) => {
               const pct = pctPosicion(p, modo);
               const pesoPct = parsearPct(p.peso);
               const subFila = `${t("seguimiento_acciones_valor", {
@@ -354,8 +440,89 @@ export function PantallaCarteraSeguimiento({ id }: { id: string }) {
             })}
           </View>
 
+          {(realizadoTotal !== 0 || dividendosTotal > 0) ? (
+            <>
+              <Text style={[styles.cabVentas, { color: color.muted }]}>{t("seguimiento_ventas_dividendos_cab")}</Text>
+              <View style={[styles.grupo, { backgroundColor: color.surface, marginTop: 0 }]}>
+                {realizadoTotal !== 0 ? (
+                  <View style={styles.filaDato}>
+                    <Text style={[styles.filaGrupoTexto, { color: color.ink }]}>{t("seguimiento_resultado_realizado")}</Text>
+                    <Text style={[styles.filaGrupoValor, { color: color.ink }]}>
+                      {dolaresConSigno(realizadoTotal, locale)}
+                    </Text>
+                  </View>
+                ) : null}
+                {dividendosTotal > 0 ? (
+                  <View
+                    style={[
+                      styles.filaDato,
+                      realizadoTotal !== 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+                    ]}
+                  >
+                    <Text style={[styles.filaGrupoTexto, { color: color.ink }]}>{t("seguimiento_dividendos_cobrados")}</Text>
+                    <Text style={[styles.filaGrupoValor, { color: color.ink }]}>
+                      {dolaresConSigno(dividendosTotal, locale)}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            </>
+          ) : null}
+
+          {cerradas.length > 0 ? (
+            <>
+              <View style={[styles.empCab, styles.cerradasCab]}>
+                <Text style={[styles.empCabTexto, { color: color.muted }]}>{t("seguimiento_posiciones_cerradas")}</Text>
+                <Text style={[styles.empCabTexto, { color: color.muted }]}>{t("seguimiento_realizado_cab")}</Text>
+              </View>
+              <View>
+                {cerradas.map((p, i) => {
+                  const ultVenta = ultimaVenta(p);
+                  const cerradoPct = parsearPct(p.total_pct);
+                  const subFila = `${ultVenta
+                    ? t("seguimiento_cerrada_el", { fecha: fechaCorta(ultVenta.fecha, locale) })
+                    : t("seguimiento_posicion_estado_cerrada")} · ${dolaresConSigno(Number(p.realizado) || 0, locale)}`;
+                  return (
+                    <Pressable
+                      key={p.ticker}
+                      accessibilityRole="button"
+                      accessibilityLabel={nombres[p.ticker.toUpperCase()] ?? p.ticker}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/seguimiento/posicion",
+                          params: { carteraId: id, ticker: p.ticker },
+                        } as never)
+                      }
+                      style={({ pressed }) => [
+                        styles.filaPosicion,
+                        i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+                        pressed && styles.pulsada,
+                      ]}
+                    >
+                      <View style={styles.filaTextos}>
+                        <Text numberOfLines={1} style={[styles.posicionNombre, { color: color.ink }]}>
+                          {nombres[p.ticker.toUpperCase()] ?? p.ticker}
+                        </Text>
+                        <Text numberOfLines={1} style={[styles.posicionSub, { color: color.muted }]}>
+                          {subFila}
+                        </Text>
+                      </View>
+                      <Pildora
+                        solida
+                        tono="neutro"
+                        texto={cerradoPct !== null
+                          ? porcentajeSeguimiento(cerradoPct, 1, locale)
+                          : t("seguimiento_acciones", { acciones: 0, texto: accionesTexto(0, locale) })}
+                      />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
+
           <View style={styles.espacioBoton}>
-            <Boton texto={t("seguimiento_anadir_posicion")} onPress={() => setHojaAddPosicion(true)} />
+            <Boton texto={t("seguimiento_registrar_operacion")} onPress={() => setHojaMovimiento(true)} />
           </View>
 
           {hora ? (
@@ -384,11 +551,32 @@ export function PantallaCarteraSeguimiento({ id }: { id: string }) {
         estrategiaActual={estrategiaId}
         onGuardada={() => setHojaComparar(false)}
       />
-      <HojaAddPosicionSeguimiento
-        key={hojaAddPosicion ? "posicion-abierta" : "posicion-cerrada"}
-        visible={hojaAddPosicion}
-        onCerrar={() => setHojaAddPosicion(false)}
+      <HojaMovimientoSeguimiento
+        key={hojaMovimiento ? "movimiento-abierta" : "movimiento-cerrada"}
+        visible={hojaMovimiento}
+        onCerrar={() => setHojaMovimiento(false)}
         carteraId={id}
+        posiciones={detalle.posiciones}
+      />
+      <HojaPeriodoSeguimiento
+        key={hojaPeriodo ? "periodo-abierta" : "periodo-cerrada"}
+        visible={hojaPeriodo}
+        onCerrar={() => setHojaPeriodo(false)}
+        periodo={periodo}
+        fechaInicio={detalle.serie.d?.[0] ?? null}
+        onElegir={setPeriodo}
+      />
+      <HojaImportarSeguimiento
+        key={hojaImportar ? "importar-abierta" : "importar-cerrada"}
+        visible={hojaImportar}
+        onCerrar={() => setHojaImportar(false)}
+        carteras={resumen.data?.carteras ?? []}
+        onVerCartera={(nuevaId) => {
+          setHojaImportar(false);
+          if (nuevaId !== id) {
+            router.push({ pathname: "/seguimiento/cartera/[id]", params: { id: nuevaId } } as never);
+          }
+        }}
       />
     </PaginaDetalle>
   );
@@ -401,6 +589,8 @@ const styles = StyleSheet.create({
   sub: { fontSize: 15, lineHeight: 20, marginTop: 1 },
   hueco: { paddingTop: 40, paddingBottom: 20 },
   huecoTitulo: { fontSize: 26, lineHeight: 32, fontWeight: "700", letterSpacing: -0.5 },
+  huecoDesc: { fontSize: 15, lineHeight: 20, marginTop: 6 },
+  vacioAcciones: { marginTop: 22, gap: 10, maxWidth: 340 },
   cf: { flexDirection: "row", alignItems: "flex-end", gap: 12, marginTop: 20 },
   flex1: { flex: 1 },
   cifra: {
@@ -413,20 +603,24 @@ const styles = StyleSheet.create({
   cfTexto: { flex: 1, fontSize: 15, lineHeight: 19, paddingBottom: 4 },
   periodoGrupo: {
     flexDirection: "row",
-    gap: 4,
-    padding: 3,
+    alignItems: "center",
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 16,
     borderRadius: 999,
     marginBottom: 4,
     flexShrink: 0,
   },
-  periodoBoton: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    justifyContent: "center",
-    alignItems: "center",
-  },
   periodoTexto: { fontSize: 15, fontWeight: "600" },
+  pieCurva: { marginTop: 8, marginHorizontal: 4 },
+  coincCaja: { borderRadius: 14, marginTop: 12 },
+  filaCoinc: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingHorizontal: 16, paddingVertical: 8 },
+  coincTitulo: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  coincSub: { fontSize: 15, lineHeight: 20, marginTop: 1 },
+  coincValor: { fontSize: 16, lineHeight: 21, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  cabVentas: { fontSize: 13, lineHeight: 18, marginTop: 26, marginBottom: 6 },
+  filaDato: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 16, paddingVertical: 8 },
+  cerradasCab: { marginTop: 26 },
   curvaCaja: { height: 170, marginTop: 12 },
   vacia: { alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
   curvaTexto: { fontSize: 15, textAlign: "center" },

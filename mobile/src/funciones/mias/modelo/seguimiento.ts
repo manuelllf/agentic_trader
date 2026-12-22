@@ -11,16 +11,21 @@ export type SerieApi = components["schemas"]["SerieOut"];
 export type ImportarResultadoApi = components["schemas"]["ImportarOut"];
 export type PrecioTickerApi = components["schemas"]["PrecioTickerOut"];
 export type EmpresaBusquedaSeguimientoApi = components["schemas"]["EmpresaBusquedaSeguimientoOut"];
+export type CoincidenciasApi = components["schemas"]["CoincidenciasOut"];
+export type CoincidenciaFilaApi = components["schemas"]["CoincidenciaFilaOut"];
 
 export type VistaMias = "estrategias" | "seguimiento";
 export type ModoPosicion = "diario" | "total";
-export type PeriodoSerie = "total" | "semana";
+export type PeriodoSerie = "total" | "semana" | "mes";
+export type TipoMovimiento = "compra" | "venta" | "dividendo";
 
 export type FilaImportacionOk = {
   fila: number;
   ticker: string;
+  tipo?: TipoMovimiento;
   acciones: string;
   precio: string;
+  importe?: string;
   fecha: string;
 };
 
@@ -34,6 +39,7 @@ export type PrevisualizacionImportacion = {
   codificacion: string | null;
   filas_ok: FilaImportacionOk[];
   filas_error: FilaImportacionError[];
+  omitidas?: FilaImportacionError[];
   duplicadas: number[];
   ya_importadas?: number[];
   error: string | null;
@@ -45,10 +51,22 @@ export type FilaSeguimiento =
   | { tipo: "lista"; id: string; nombre: string; empresas: number };
 
 /** Compra mínima para agrupar: el servidor agrupa por empresa en el detalle y no manda ticker en cada compra. */
+/** Posición tal como puede llegar de un servidor anterior a los movimientos. */
+export type PosicionCompat = Omit<PosicionApi, "movimientos"> & {
+  movimientos?: readonly CompraApi[] | null;
+};
+
+/** Movimientos de la posición: un servidor anterior no los traía y solo quedan las compras. */
+export function movimientosDe(posicion: PosicionCompat): CompraApi[] {
+  return posicion.movimientos && posicion.movimientos.length > 0
+    ? [...posicion.movimientos]
+    : [...posicion.compras];
+}
+
 export type CompraParaAgrupar = {
   ticker: string;
-  acciones: string | number;
-  precio: string | number;
+  acciones: string | number | null;
+  precio: string | number | null;
 };
 
 export type PosicionAgrupada<T extends CompraParaAgrupar = CompraParaAgrupar> = {
@@ -87,6 +105,8 @@ export function agruparCompras<T extends CompraParaAgrupar>(compras: readonly T[
   const porTicker = new Map<string, { acciones: number; coste: number; compras: T[] }>();
   for (const compra of compras) {
     const ticker = compra.ticker.toUpperCase();
+    // Un dividendo no tiene acciones ni precio: no entra en el coste de la posición.
+    if (compra.acciones == null || compra.precio == null) continue;
     const acciones = Number(compra.acciones);
     const precio = Number(compra.precio);
     if (!Number.isFinite(acciones) || !Number.isFinite(precio)) continue;
@@ -117,7 +137,8 @@ export function tonoPct(valor: number | null): "bien" | "mal" | "neutro" {
 }
 
 export function parsearPct(valor: string | null | undefined): number | null {
-  if (valor == null) return null;
+  // "" es el hueco de la estrategia antes de empezar: no vale cero.
+  if (valor == null || valor.trim() === "") return null;
   const n = Number(valor);
   return Number.isFinite(n) ? n : null;
 }
@@ -183,7 +204,7 @@ export function accionesTexto(valor: string | number, locale: Locale): string {
 }
 
 /** Precio actual: el que trae la posición o el derivado de valor y acciones. */
-export function precioActual(posicion: PosicionApi): number | null {
+export function precioActual(posicion: Pick<PosicionApi, "precio" | "valor" | "acciones">): number | null {
   const directo = Number(posicion.precio);
   if (Number.isFinite(directo) && directo > 0) return directo;
   if (posicion.valor == null) return null;
@@ -194,13 +215,13 @@ export function precioActual(posicion: PosicionApi): number | null {
 }
 
 export function costePosicion(posicion: PosicionApi): number {
-  let coste = 0;
-  for (const compra of posicion.compras) {
-    const acciones = Number(compra.acciones);
-    const precio = Number(compra.precio);
-    if (Number.isFinite(acciones) && Number.isFinite(precio)) coste += acciones * precio;
+  // El coste vivo lo manda el servidor: sumar las compras crudas ignora ventas y splits.
+  const restanteTxt = posicion.coste_restante;
+  if (restanteTxt != null && restanteTxt.trim() !== "") {
+    const restante = Number(restanteTxt);
+    if (Number.isFinite(restante)) return restante;
   }
-  if (coste === 0) coste = Number(posicion.acciones) * Number(posicion.precio_medio);
+  const coste = Number(posicion.acciones) * Number(posicion.precio_medio);
   return Number.isFinite(coste) ? coste : 0;
 }
 
@@ -251,6 +272,100 @@ export function posicionSinCompras(posicion: PosicionApi, idsOcultos: ReadonlySe
   };
 }
 
+/** Posición sin los movimientos ocultos al deshacer: replay con coste medio ponderado. */
+export function posicionSinMovimientos(posicion: PosicionCompat, idsOcultos: ReadonlySet<string>): PosicionApi {
+  const originales = movimientosDe(posicion);
+  const visibles = originales.filter((m) => !idsOcultos.has(m.id));
+  const netoCrudo = originales.reduce((acc, m) => {
+    const tipo = m.tipo ?? "compra";
+    if (tipo === "dividendo") return acc;
+    const n = Number(m.acciones) || 0;
+    return acc + (tipo === "venta" ? -n : n);
+  }, 0);
+  const factorGlobal = netoCrudo > 0 && Number.isFinite(Number(posicion.acciones))
+    ? Number(posicion.acciones) / netoCrudo
+    : 1;
+  // Factor por lote desde su acción ajustada: un solo factor global mezcla lotes
+  // de antes y después del split y la venta sale con otro número.
+  const factorCompra = (m: CompraApi): number => {
+    if ((m.tipo ?? "compra") !== "compra") return factorGlobal;
+    const crudas = Number(m.acciones) || 0;
+    const ajustadaRaw = m.acciones_ajustadas;
+    if (crudas > 0 && ajustadaRaw != null && Number.isFinite(Number(ajustadaRaw))) {
+      return Number(ajustadaRaw) / crudas;
+    }
+    return factorGlobal;
+  };
+  const indicePorId = new Map(originales.map((m, i) => [m.id, i] as const));
+  const factorParaVenta = (idx: number): number => {
+    let factor: number | null = null;
+    for (let i = idx - 1; i >= 0; i -= 1) {
+      const m = originales[i]!;
+      if ((m.tipo ?? "compra") === "compra") {
+        factor = factorCompra(m);
+        break;
+      }
+    }
+    if (factor === null) {
+      const primera = originales.find((m) => (m.tipo ?? "compra") === "compra");
+      factor = primera ? factorCompra(primera) : factorGlobal;
+    }
+    return factor;
+  };
+  let acciones = 0;
+  let coste = 0;
+  let realizado = 0;
+  let dividendos = 0;
+  let costeHistorico = 0;
+  for (const m of visibles) {
+    const tipo = m.tipo ?? "compra";
+    if (tipo === "dividendo") {
+      dividendos += Number(m.importe) || 0;
+      continue;
+    }
+    const crudas = Number(m.acciones) || 0;
+    const precioRaw = Number(m.precio) || 0;
+    if (tipo === "venta") {
+      const factor = factorParaVenta(indicePorId.get(m.id) ?? -1);
+      const medio = acciones > 0 ? coste / acciones : 0;
+      const vendidas = Math.min(crudas * factor, acciones);
+      realizado += vendidas * (factor > 0 ? precioRaw / factor - medio : precioRaw - medio);
+      coste -= vendidas * medio;
+      acciones -= vendidas;
+      if (acciones <= 1e-9) { acciones = 0; coste = 0; }
+    } else {
+      const ajustadaRaw = m.acciones_ajustadas;
+      const ajustada = ajustadaRaw != null && Number.isFinite(Number(ajustadaRaw))
+        ? Number(ajustadaRaw)
+        : crudas * factorCompra(m);
+      acciones += ajustada;
+      coste += crudas * precioRaw;
+      costeHistorico += crudas * precioRaw;
+    }
+  }
+  const precio = precioActual(posicion);
+  const valor = precio !== null ? precio * acciones : null;
+  const medio = acciones > 0 ? coste / acciones : 0;
+  const cerrada = acciones <= 0;
+  const totalPct = cerrada
+    ? (costeHistorico > 0 ? String(((realizado + dividendos) / costeHistorico) * 100) : null)
+    : (valor !== null && precio !== null && medio > 0 ? String((precio / medio - 1) * 100) : null);
+  return {
+    ...posicion,
+    compras: visibles.filter((m) => (m.tipo ?? "compra") === "compra"),
+    movimientos: visibles,
+    acciones: String(acciones),
+    precio_medio: String(medio),
+    coste_restante: String(coste),
+    realizado: String(realizado),
+    dividendos: String(dividendos),
+    cerrada,
+    valor: valor !== null ? String(valor) : null,
+    total_pct: totalPct,
+    peso: null,
+  };
+}
+
 export type PuntoTres = { c: number; s: number; e: number | null; fecha: string | null };
 
 /** Une las tres series del servidor por índice, como en la web: sin datos no hay punto. */
@@ -259,12 +374,13 @@ export function puntosDeSerie(serie: SerieApi | null | undefined): PuntoTres[] {
   const n = Math.min(serie.c.length, serie.s.length);
   const puntos: PuntoTres[] = [];
   for (let i = 0; i < n; i += 1) {
-    const c = Number(serie.c[i]);
-    const s = Number(serie.s[i]);
-    if (!Number.isFinite(c) || !Number.isFinite(s)) continue;
-    const eBruto = serie.e.length > i ? Number(serie.e[i]) : NaN;
+    const c = parsearPct(serie.c[i]);
+    const s = parsearPct(serie.s[i]);
+    if (c === null || s === null) continue;
+    // La estrategia viaja "" hasta que empieza: ese hueco es nulo, no cero.
+    const e = serie.e.length > i ? parsearPct(serie.e[i]) : null;
     const fechaBruta = serie.d?.[i];
-    puntos.push({ c, s, e: Number.isFinite(eBruto) ? eBruto : null, fecha: fechaBruta ?? null });
+    puntos.push({ c, s, e, fecha: fechaBruta ?? null });
   }
   return puntos;
 }
@@ -288,9 +404,20 @@ export function diferenciaSerie(
 ): number | null {
   const fin = puntoFinalSerie(serie);
   if (fin.c === null) return null;
-  const ref = conEstrategia && fin.e !== null ? fin.e : fin.s;
-  if (ref === null) return null;
-  return fin.c - ref;
+  if (conEstrategia && fin.e !== null && serie?.e) {
+    // Estrategia que empezó tarde: se compara solo el tramo común a las dos.
+    const primero = serie.e.findIndex((v) => parsearPct(v) !== null);
+    if (primero > 0) {
+      const cIni = parsearPct(serie.c[primero]);
+      if (cIni !== null && (1 + cIni / 100) !== 0) {
+        const tramo = ((1 + fin.c / 100) / (1 + cIni / 100) - 1) * 100;
+        return tramo - fin.e;
+      }
+    }
+    return fin.c - fin.e;
+  }
+  if (fin.s === null) return null;
+  return fin.c - fin.s;
 }
 
 export type PrecioLista = { precio: number | null; hoy: number | null };
@@ -444,6 +571,72 @@ export function compraValida(
   return numeroCabeEnCompra(acciones, locale) && numeroCabeEnCompra(precio, locale) && fechaNoFutura(fecha);
 }
 
+/** Movimiento enviable: la venta y la compra llevan acciones y precio; el dividendo, solo importe. */
+export function movimientoValido(
+  tipo: TipoMovimiento,
+  datos: { acciones: string; precio: string; importe: string; fecha: string },
+  locale: "es" | "en" = "es",
+): boolean {
+  return tipo === "dividendo"
+    ? numeroCabeEnCompra(datos.importe, locale) && fechaNoFutura(datos.fecha)
+    : compraValida(datos.acciones, datos.precio, datos.fecha, locale);
+}
+
+/** Totales de ventas y dividendos de la cartera, sumando lo realizado de cada posición. */
+export function totalesRealizadoDividendos(posiciones: readonly PosicionApi[]): {
+  realizado: number;
+  dividendos: number;
+} {
+  return posiciones.reduce(
+    (acc, p) => ({
+      realizado: acc.realizado + (Number(p.realizado) || 0),
+      dividendos: acc.dividendos + (Number(p.dividendos) || 0),
+    }),
+    { realizado: 0, dividendos: 0 },
+  );
+}
+
+/** Última venta de la posición, para fechar el cierre sin inventar la fecha. */
+export function ultimaVenta(posicion: PosicionCompat): CompraApi | undefined {
+  const movs = movimientosDe(posicion);
+  return [...movs].reverse().find((m) => (m.tipo ?? "compra") === "venta");
+}
+
+/** True si ocultar estos movimientos deja la posición sin ninguno: pendiente de borrado, no a cero. */
+export function posicionPendienteBorrado(
+  posicion: PosicionCompat,
+  idsOcultos: ReadonlySet<string>,
+): boolean {
+  const movs = movimientosDe(posicion);
+  return movs.length > 0 && movs.every((m) => idsOcultos.has(m.id));
+}
+
+/** Estado de la fila de coincidencias de la cartera: sin estrategia, cargando, error o lista. */
+export function estadoCoincidencias(
+  estrategiaId: string | null | undefined,
+  hayDatos: boolean,
+  error: boolean,
+): "sin" | "cargando" | "error" | "listo" {
+  if (!estrategiaId) return "sin";
+  if (hayDatos) return "listo";
+  return error ? "error" : "cargando";
+}
+
+/** True si la venta no tiene nada que vender: ticker sin posición abierta en la cartera. */
+export function ventaSinTener(args: {
+  tipo: TipoMovimiento;
+  ticker: string | null;
+  disponiblesProp: number | null | undefined;
+  posiciones: readonly PosicionCompat[] | null | undefined;
+  posicionElegida: PosicionCompat | null;
+}): boolean {
+  return args.tipo === "venta"
+    && Boolean(args.ticker)
+    && args.disponiblesProp == null
+    && args.posiciones != null
+    && (args.posicionElegida == null || Boolean(args.posicionElegida.cerrada));
+}
+
 /** Hoy en Nueva York retrocediendo el fin de semana: el defecto de una compra tiene que caber. */
 export function ultimoDiaLaborableNY(ahora = new Date()): string {
   let dia = hoyNY(ahora);
@@ -477,9 +670,11 @@ export function esFicheroImportable(nombre: string): boolean {
 }
 
 /** Multipart de la vista previa: el fetch de la app solo convierte partes Blob, no objetos uri. */
-export function cuerpoImportacion(fichero: FicheroImportacion): FormData {
+export function cuerpoImportacion(fichero: FicheroImportacion, carteraId?: string | null): FormData {
   const cuerpo = new FormData();
   cuerpo.append("fichero", fichero.contenido, fichero.name);
+  // Con destino existente, la vista previa contrasta las ventas con lo que la cartera ya tenia.
+  if (carteraId) cuerpo.append("cartera_id", carteraId);
   return cuerpo;
 }
 
@@ -519,6 +714,10 @@ export function claveMotivoImportacion(motivo: string): string {
       return "seguimiento_motivo_fecha_invalida";
     case "fecha_futura":
       return "seguimiento_motivo_fecha_futura";
+    case "venta_supera":
+      return "seguimiento_motivo_venta_supera";
+    case "split_omitido":
+      return "seguimiento_motivo_split_omitido";
     case "venta_no_soportada":
       return "seguimiento_motivo_venta_no_soportada";
     case "dividendo_no_soportado":
