@@ -149,7 +149,8 @@ def hacer_preparacion(s: Session, ej: Ejecucion, hoy: date,
     except Exception as exc:  # noqa: BLE001 - el universo nunca tumba la preparación
         logger.exception("No se pudo refrescar el universo")
         estado_universo = {"estado": "error", "error": f"{type(exc).__name__}: {exc}"[:200]}
-    if estado_universo.get("estado") in ("refrescado", "error"):
+    # Sin lectura hay que dejar rastro: si no, un universo viejo pasa inadvertido.
+    if estado_universo.get("estado") in ("refrescado", "error", "sin_lectura"):
         evento(s, "sistema", "universo_foto", datos=estado_universo, ejecucion_id=ej.id)
     tickers = tickers_vigilados(s)
     if not tickers:

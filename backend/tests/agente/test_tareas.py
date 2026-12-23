@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.agente import avisos, base, libro, servicio, tareas
+from app.agente import avisos, base, libro, servicio, tareas, universo_foto
 from app.agente.config import ajustes
 from app.agente.datos import Barra, Extendido, Franja
 from app.agente.models import (
@@ -299,6 +299,24 @@ def test_preparacion_sin_fundamentales_de_la_mayoria_falla(sesion_agente: Sessio
 
     with pytest.raises(RuntimeError, match="sin fundamentales"):
         tareas.hacer_preparacion(s, _ej(s, Tarea.PREPARACION, D2), D2, _falso(barras), roto)
+
+
+def test_preparacion_sin_lectura_deja_evento_universo(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+
+    def preparar(respuesta: dict, dia: date) -> None:
+        monkeypatch.setattr(universo_foto, "refrescar_si_hay_foto_nueva",
+                            lambda sesion: respuesta)
+        tareas.hacer_preparacion(s, _ej(s, Tarea.PREPARACION, dia), dia, _no_debe_llamarse)
+
+    preparar({"estado": "al_dia", "fecha": D1.isoformat()}, D1)
+    preparar({"estado": "sin_foto"}, D2)
+    assert not [e for e in _eventos(s) if e.tipo == "universo_foto"]
+    preparar({"estado": "sin_lectura"}, D2 + timedelta(days=1))
+    ev = [e for e in _eventos(s) if e.tipo == "universo_foto"]
+    # Sin lectura no hay refresco posible: el evento es la única señal de aviso.
+    assert [(e.origen, e.datos) for e in ev] == [("sistema", {"estado": "sin_lectura"})]
 
 
 def test_ejecucion_sin_apertura_de_hoy_deja_la_orden_pendiente(sesion_agente: Session) -> None:

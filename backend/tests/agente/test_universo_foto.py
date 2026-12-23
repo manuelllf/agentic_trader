@@ -193,7 +193,7 @@ def test_refrescar_si_hay_foto_nueva_error_conserva_la_copia(sesion_agente):
     assert s.execute(text("select 1")).scalar_one() == 1
 
 
-def test_preparacion_emite_evento_universo_solo_si_refresca_o_falla(sesion_agente, monkeypatch):
+def test_preparacion_emite_evento_universo_si_refresca_o_falla(sesion_agente, monkeypatch):
     s = sesion_agente
     ej = Ejecucion(tarea="preparacion", fecha_ny=HOY)
     s.add(ej)
