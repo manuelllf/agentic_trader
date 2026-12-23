@@ -1373,6 +1373,47 @@ def test_el_aviso_sale_tambien_por_correo_a_la_direccion_propia_o_a_la_de_la_cue
         assert enviados[1:] == [("otra@ejemplo.com", "Compitió sin su pregunta")]
 
 
+def test_el_resumen_solo_llega_a_quien_tenia_estrategia_en_la_jornada(
+        fabrica, mercado, mundo) -> None:  # noqa: ANN001
+    from app.liga import resumenes
+
+    _formar_mes(fabrica, mercado, mundo["enero"], ENERO)
+    jugador = _dueno(fabrica, mundo["reglas"])
+    with comun.sesion(fabrica) as db:
+        nueva = str(_usuario(db))
+        db.execute(text("update liga.perfiles_privados set correo_avisos = 'c@ejemplo.com' "
+                        "where id in (cast(:a as uuid), cast(:b as uuid))"),
+                   {"a": jugador, "b": nueva})
+        ids = {c["usuario_id"] for c in resumenes.candidatos(db, mundo["enero"])}
+    assert jugador in ids
+    assert nueva not in ids
+
+
+def test_los_reintentos_del_resumen_son_solo_de_la_ultima_jornada_reciente(
+        fabrica, monkeypatch) -> None:  # noqa: ANN001
+    from app.liga import resumenes
+
+    lotes: list[int] = []
+    monkeypatch.setattr(resumenes, "enviar_lote", lambda db, tipo, jid: lotes.append(jid))
+
+    def lanzar(jid: int, dias: int) -> None:
+        with comun.sesion(fabrica) as db:
+            db.execute(text(
+                "insert into liga.auditoria (accion, objeto, detalle, creada) values "
+                "('resumen.mensual.lanzado', :o, '{}', now() - make_interval(days => :d))"),
+                       {"o": f"jornada:{jid}", "d": dias})
+            db.commit()
+
+    lanzar(991, 30)
+    lanzar(992, 9)
+    resumenes.job_pendientes(fabrica)
+    assert lotes == []
+    lanzar(993, 8)
+    lanzar(994, 1)
+    resumenes.job_pendientes(fabrica)
+    assert lotes == [994]
+
+
 def test_al_formar_se_avisa_de_la_cartera_y_de_lo_que_jugo_sin_su_pregunta(
         fabrica, mercado, mundo, empujes) -> None:  # noqa: ANN001
     uid = _dueno(fabrica, mundo["reglas"])

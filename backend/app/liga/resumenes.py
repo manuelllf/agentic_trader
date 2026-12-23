@@ -27,6 +27,8 @@ _BLOQUEO_MENSUAL = "select pg_advisory_xact_lock(hashtextextended('liga.resumen.
 TIPOS_HITO = ("primer_resultado", "bajo_sp", "informe_tres_meses")
 JORNADAS_TRES_MESES = 13
 DIAS_ENTRE_HITOS = 28
+# Pasado este plazo desde el lanzamiento, lo que no salió ya no se reintenta.
+DIAS_REINTENTO = 5
 
 
 class _PerfilResumen:
@@ -52,14 +54,19 @@ class _PerfilResumen:
         return self.db.execute(consulta, parametros)
 
 
-def candidatos(db) -> list[dict]:
+def candidatos(db, jornada_id) -> list[dict]:
+    """Solo quien tenía una estrategia propia en esa jornada."""
     ids = db.execute(text("""
         select p.id::text from liga.perfiles_privados p
         where p.resumen_correo and p.baja_solicitada is null
           and exists (select 1 from liga.roles_usuario r
                       where r.usuario_id = p.id and r.rol = 'usuario')
+          and exists (select 1 from liga.inscripciones i
+                      join liga.estrategias e on e.id = i.estrategia_id
+                      where i.jornada_id = :j and e.tipo = 'usuario' and e.dueno_id = p.id
+                        and i.estado in ('formada', 'cerrada'))
         order by p.id
-    """)).scalars().all()
+    """), {"j": jornada_id}).scalars().all()
     salida = []
     for uid in ids:
         idioma, destino = avisos._perfil(_PerfilResumen(db), uid)
@@ -378,7 +385,7 @@ def _lote(db, tipo, jornada_id, limite, cuentas, prueba=False):
 
 def enviar_lote(db, tipo, jornada_id, limite=80) -> dict:
     try:
-        return _lote(db, tipo, jornada_id, limite, candidatos(db))
+        return _lote(db, tipo, jornada_id, limite, candidatos(db, jornada_id))
     except Exception:
         logger.exception("No se pudieron obtener los destinatarios")
         return {"enviados": 0, "pendientes": 0, "omitidos": 0}
@@ -387,11 +394,13 @@ def enviar_lote(db, tipo, jornada_id, limite=80) -> dict:
 def job_pendientes(fabrica=fabrica_sistema):
     try:
         with sesion(fabrica) as db:
-            mensuales = db.execute(text("""
-                select distinct objeto from liga.auditoria
+            objeto = db.execute(text("""
+                select objeto from liga.auditoria
                 where accion = 'resumen.mensual.lanzado'
-            """)).scalars().all()
-            for objeto in mensuales:
+                  and creada > now() - make_interval(days => :d)
+                order by creada desc, objeto desc limit 1
+            """), {"d": DIAS_REINTENTO}).scalar()
+            if objeto is not None:
                 enviar_lote(db, "mensual", int(objeto.split(":")[1]))
     except Exception:
         logger.exception("Fallo en los resúmenes pendientes")

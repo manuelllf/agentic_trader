@@ -60,6 +60,7 @@ class _Db:
         if 'select p.id::text' in consulta:
             assert "r.rol = 'usuario'" in consulta
             assert 'p.baja_solicitada is null' in consulta
+            assert 'i.jornada_id = :j' in consulta
             return _Resultado([c['usuario_id'] for c in self.cuentas if c['activo']])
         if 'u.email' in consulta:
             c = next(c for c in self.cuentas if c['usuario_id'] == params['u'])
