@@ -29,10 +29,22 @@ export interface PantallaCatalogo {
   relacionadas: readonly string[];
 }
 
-export const FAMILIAS: readonly { clave: FamiliaPantalla; claveTitulo: string }[] = [
-  { clave: "sector", claveTitulo: "pantalla_familia_sector" },
-  { clave: "combinada", claveTitulo: "pantalla_familia_combinada" },
-  { clave: "ranking", claveTitulo: "pantalla_familia_ranking" },
+export const FAMILIAS: readonly {
+  clave: FamiliaPantalla; claveTitulo: string; claveSub: string; sufijosHd: readonly string[];
+}[] = [
+  {
+    clave: "sector", claveTitulo: "pantalla_familia_sector", claveSub: "pantalla_familia_sector_sub",
+    sufijosHd: ["lista", "pasan", "medgrupo", "masbarata"],
+  },
+  {
+    clave: "combinada", claveTitulo: "pantalla_familia_combinada",
+    claveSub: "pantalla_familia_combinada_sub",
+    sufijosHd: ["lista", "pasan", "permed", "primera"],
+  },
+  {
+    clave: "ranking", claveTitulo: "pantalla_familia_ranking", claveSub: "pantalla_familia_ranking_sub",
+    sufijosHd: ["lista", "universo", "dato", "lider"],
+  },
 ];
 
 export const PANTALLAS: readonly PantallaCatalogo[] = [
@@ -128,6 +140,13 @@ export const PANTALLAS: readonly PantallaCatalogo[] = [
   },
 ];
 
+// Orden del directorio en el índice; el catálogo conserva su orden de registro.
+export const ORDEN_INDICE: readonly PantallaId[] = [
+  "semi", "software", "salud", "industriales", "energia", "financieras",
+  "medianas", "roe", "crecimiento", "pequenas", "margen", "caja", "per_bajo",
+  "top500", "low500", "subidas", "bajadas", "mas_usadas",
+];
+
 export function pantallaPorSlug(slug: string): PantallaCatalogo | undefined {
   return PANTALLAS.find((p) => p.slug === slug || p.slugEn === slug);
 }
@@ -138,4 +157,12 @@ export function pantallaPorSlugEs(slug: string): PantallaCatalogo | undefined {
 
 export function claveTexto(id: PantallaId, campo: "titulo" | "descripcion"): string {
   return `pantalla_${id}_${campo}`;
+}
+
+export function claveCorto(id: PantallaId): string {
+  return `pantalla_${id}_corto`;
+}
+
+export function claveReglaCorta(id: PantallaId): string {
+  return `pantalla_${id}_regla_corta`;
 }

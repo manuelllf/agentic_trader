@@ -5208,6 +5208,7 @@ export interface components {
             orden_en: string;
             /** Orden Es */
             orden_es: string;
+            primera_fila?: components["schemas"]["FilaPantallaOut"] | null;
             /** Regla En */
             regla_en: string;
             /** Regla Es */
@@ -5217,8 +5218,10 @@ export interface components {
              * @default []
              */
             relacionadas: string[];
+            resumen?: components["schemas"]["ResumenPantallaOut"] | null;
             /** Scan Fecha */
             scan_fecha?: string | null;
+            segunda_fila?: components["schemas"]["FilaPantallaOut"] | null;
             /** Slug En */
             slug_en: string;
             /** Slug Es */
@@ -6127,6 +6130,8 @@ export interface components {
             mayor_movimiento?: {
                 [key: string]: unknown;
             } | null;
+            /** Per Grupo Mediana */
+            per_grupo_mediana?: number | null;
             /** Per Mediana */
             per_mediana?: number | null;
             /** Per Mercado Mediana */

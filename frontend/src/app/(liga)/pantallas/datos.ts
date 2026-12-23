@@ -36,6 +36,7 @@ export interface ResumenPantalla {
   total_pasan: number;
   per_mediana: number | null;
   per_mercado_mediana: number | null;
+  per_grupo_mediana: number | null;
   per_vs_mercado_pct: number | null;
   total_entradas: number;
   total_salidas: number;
@@ -67,6 +68,9 @@ export interface DetallePantalla {
 export interface PantallaIndexItem extends PantallaMeta {
   tiene_snapshot: boolean;
   scan_fecha: string | null;
+  resumen: ResumenPantalla | null;
+  primera_fila: FilaPantalla | null;
+  segunda_fila: FilaPantalla | null;
 }
 
 export interface IndicePantallas {

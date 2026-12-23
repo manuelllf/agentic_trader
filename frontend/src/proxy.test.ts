@@ -42,6 +42,9 @@ describe("proxy: redirecciones permanentes 308", () => {
     ["/en/screens?utm_source=test", "https://vennett.app/en/screener?utm_source=test"],
     ["/en/screens/low-pe-us-stocks", "https://vennett.app/en/screener/low-pe-us-stocks"],
     ["/en/pantallas", "https://vennett.app/en/screener"],
+    ["/screener/low-pe-us-stocks", "https://vennett.app/screener/acciones-per-bajo-eeuu"],
+    ["/screener/top-rated-sp500-stocks", "https://vennett.app/screener/mejores-sp500"],
+    ["/screener/low-pe-us-stocks?utm_source=test", "https://vennett.app/screener/acciones-per-bajo-eeuu?utm_source=test"],
   ])("%s redirige con 308 a %s", (origen, destino) => {
     const r = pedir(origen);
     expect(r.status).toBe(308);

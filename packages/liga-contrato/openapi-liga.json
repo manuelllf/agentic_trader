@@ -6818,6 +6818,16 @@
             "title": "Orden Es",
             "type": "string"
           },
+          "primera_fila": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilaPantallaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "regla_en": {
             "title": "Regla En",
             "type": "string"
@@ -6834,6 +6844,16 @@
             "title": "Relacionadas",
             "type": "array"
           },
+          "resumen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResumenPantallaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scan_fecha": {
             "anyOf": [
               {
@@ -6845,6 +6865,16 @@
               }
             ],
             "title": "Scan Fecha"
+          },
+          "segunda_fila": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilaPantallaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "slug_en": {
             "title": "Slug En",
@@ -9591,6 +9621,17 @@
               }
             ],
             "title": "Mayor Movimiento"
+          },
+          "per_grupo_mediana": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Grupo Mediana"
           },
           "per_mediana": {
             "anyOf": [

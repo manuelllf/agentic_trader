@@ -272,6 +272,19 @@ def test_nombre_completo_no_toca_un_nombre_legitimo_ni_otra_empresa():
     assert nombre_completo("TSMX", None, {"TSMX": ["Taiwan Semiconductor Manufacturing"]}) is None
 
 
+def test_nombre_completo_sin_letras_no_usa_la_referencia():
+    # Producción: la referencia del mismo ticker de otro mercado es otra empresa
+    # (AEF guardado como «27762» recibía «AE Fuels Corporation»): sin letras, None.
+    assert nombre_completo("AEF", "27762", {"AEF": ["AE Fuels Corporation"]}) is None
+    assert nombre_completo("UTG", "53270", {"UTG": ["Unite Group PLC"]}) is None
+    assert nombre_completo("NXG", "733085", {"NXG": ["NexgenRX Inc."]}) is None
+    assert nombre_completo("AEF", "", {"AEF": ["AE Fuels Corporation"]}) is None
+    assert nombre_completo("AEF", "   ", {"AEF": ["AE Fuels Corporation"]}) is None
+    assert nombre_completo("AEF", "27762", {}) is None
+    assert corto("AEF", "27762") == "AEF"
+    assert corto("AEF", "") == "AEF"
+
+
 def test_la_ruta_usa_siempre_el_conversor_que_no_redacta(monkeypatch):
     from types import SimpleNamespace
 

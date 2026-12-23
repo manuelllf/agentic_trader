@@ -69,23 +69,29 @@ _COLAS = re.compile(
     r"common stock|adr|ads)\.?)+$", re.IGNORECASE)
 
 
+def _tiene_letras(texto: str | None) -> bool:
+    # Un nombre sin letras («27762» en producción) es un código, no un nombre: no se enseña.
+    return bool(texto) and any(c.isalpha() for c in texto)
+
+
 def corto(ticker: str, nombre: str | None) -> str:
     """El nombre de andar por casa: el de la tabla o el oficial sin la forma jurídica."""
     if ticker in CORTOS:
         return CORTOS[ticker]
     limpio = (nombre or "").strip()
-    if not limpio:
+    if not _tiene_letras(limpio):
         return ticker
     recortado = _COLAS.sub("", re.sub(r"^the\s+", "", limpio, flags=re.I)).strip(" ,&")
-    return recortado if len(recortado) > 1 else limpio
+    return recortado if len(recortado) > 1 and _tiene_letras(recortado) else limpio
 
 
 def nombre_completo(ticker: str, nombre: str | None,
                     referencias: dict[str, list[str]]) -> str | None:
-    """El nombre guardado, completo si Yahoo lo cortó a mitad de palabra («…Manufactur»+«i»)
-    y una referencia del mismo ticker empieza por él y sigue la misma palabra."""
-    if not nombre:
-        return nombre
+    """El nombre guardado, completo si Yahoo lo cortó a mitad de palabra y una referencia
+    del mismo ticker lo completa. Sin letras no hay nombre: None, nunca la referencia."""
+    if not _tiene_letras(nombre):
+        return None
+    assert nombre is not None
     candidatas = [r for r in referencias.get(ticker, [])
                   if len(r) > len(nombre) and r.startswith(nombre)
                   and nombre[-1].isalnum() and r[len(nombre)].isalnum()]

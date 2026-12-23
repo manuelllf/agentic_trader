@@ -4,10 +4,11 @@ import { normalizeLocale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
-import { FAMILIAS, PANTALLAS, claveTexto } from "./catalogo";
+import { FAMILIAS, ORDEN_INDICE, PANTALLAS, claveReglaCorta, claveTexto, type PantallaCatalogo } from "./catalogo";
 import { leerIndicePantallas } from "./datos";
-import { formatearMesAnio } from "./_ui/formato";
-import { IconoPantalla } from "./_ui/Icono";
+import { formatearFecha, formatearNumero } from "./_ui/formato";
+import { IndiceCliente } from "./_ui/IndiceCliente";
+import type { ItemDirectorio } from "./_ui/DirectorioFila";
 
 export async function generateMetadata() {
   const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
@@ -50,43 +51,77 @@ export default async function IndicePantallas() {
       })),
     },
   ];
-  const avisoDatos = datos?.ultimo_escaneo
-    ? t("pantallas_indice_aviso_datos", { fecha: formatearMesAnio(datos.ultimo_escaneo, idioma) })
+
+  const items: ItemDirectorio[] = ORDEN_INDICE.map((id) => {
+    const p: PantallaCatalogo = PANTALLAS.find((x) => x.id === id)!;
+    const api = datos?.pantallas.find((x) => x.clave === p.slug);
+    const familia = FAMILIAS.find((f) => f.clave === p.familia)!;
+    const titulo = t(claveTexto(p.id, "titulo"));
+    const reglaCorta = t(claveReglaCorta(p.id));
+    const regla = api ? (idioma === "en" ? api.regla_en : api.regla_es) : "";
+    const buscar = `${titulo} ${reglaCorta} ${regla} ${t(familia.claveTitulo)}`;
+    return {
+      id: p.id,
+      slug: p.slug,
+      familia: p.familia,
+      disponible: api?.disponible ?? p.disponible,
+      resumen: api?.resumen ?? null,
+      primera: api?.primera_fila ?? null,
+      segunda: api?.segunda_fila ?? null,
+      buscar,
+    };
+  });
+  const totalPuntuadas = items.find((x) => x.resumen)?.resumen?.total_puntuadas ?? null;
+  const fechaIso = datos?.ultimo_escaneo ?? null;
+  const lead = totalPuntuadas !== null
+    ? t.rich("pantallas_indice_lead", {
+      n: String(PANTALLAS.length),
+      total: formatearNumero(totalPuntuadas, idioma, 0),
+      b: (chunks) => <b>{chunks}</b>,
+    })
+    : t("pantallas_indice_lead_sin_datos");
+  const metaLine = fechaIso
+    ? t("pantallas_indice_meta_line", { fecha: formatearFecha(fechaIso, idioma) })
     : t("pantallas_indice_aviso_sin_datos");
 
   return (
     <div className="bloque-pub pant-pagina">
-      <main className="calc-pagina">
-        <div className="calc-contenedor sg-datos">
+      <main className="calc-pagina sg-main">
+        <div className="sg-wrap">
           <script type="application/ld+json">{escaparJsonLd(datosJson)}</script>
-          <h1>{t("pantallas_indice_titulo")}</h1>
-          <p className="calc-bajada">{t("pantallas_indice_bajada")}</p>
-          <p className="calc-aviso-datos">{avisoDatos}</p>
+          <nav className="calc-migas" aria-label={t("pantallas_migas_aria")}>
+            <Link href="/">{t("pantallas_migas_inicio")}</Link>
+            <span aria-hidden="true">{"/"}</span>
+            <span>{t("pantallas_indice_titulo")}</span>
+          </nav>
+          <h1 className="sg-h1">{t("pantallas_indice_titulo")}</h1>
+          <p className="sg-lead">{lead}</p>
+          <p className="sg-meta-line">{metaLine}</p>
           {!datos && <p className="calc-nota">{t("pantallas_indice_sin_conexion")}</p>}
-          {FAMILIAS.map((familia) => (
-            <section key={familia.clave} className="calc-relacionadas" aria-labelledby={`fam-${familia.clave}`}>
-              <h2 id={`fam-${familia.clave}`}>{t(familia.claveTitulo)}</h2>
-              <div className="calc-grid-tarjetas">
-                {PANTALLAS.filter((p) => p.familia === familia.clave).map((p) => {
-                  const item = datos?.pantallas.find((x) => x.clave === p.slug);
-                  const disponible = item?.disponible ?? p.disponible;
-                  return (
-                    <Link key={p.slug} className={`calc-tarjeta${disponible ? "" : " pant-pendiente"}`}
-                      href={`/screener/${p.slug}`}>
-                      <div className="pant-tarjeta-cab">
-                        <IconoPantalla id={p.id} />
-                        <h3>{t(claveTexto(p.id, "titulo"))}</h3>
-                      </div>
-                      <p>{t(claveTexto(p.id, "descripcion"))}</p>
-                      {!disponible ? <span className="pant-estado">{t("pantallas_pendiente")}</span> : null}
-                      <span className="calc-enlace-texto">{t("pantallas_ver_pantalla")}</span>
-                    </Link>
-                  );
-                })}
+          <IndiceCliente items={items} />
+          <section className="sg-guia" aria-labelledby="sg-como-tit">
+            <h2 className="sg-h2" id="sg-como-tit">{t("pantallas_como_titulo")}</h2>
+            <dl className="sg-guia-dl">
+              <div>
+                <dt>{t("pantalla_como_per_titulo")}</dt>
+                <dd>{t("pantalla_como_per_texto")}</dd>
               </div>
-            </section>
-          ))}
-          <p className="calc-nota">{t("pantallas_aviso_legal")}</p>
+              <div>
+                <dt>{t("pantalla_como_nota_titulo")}</dt>
+                <dd>{t("pantalla_como_nota_texto")}</dd>
+              </div>
+            </dl>
+            <Link className="sg-guia-link" href="/aprender">{t("pantalla_como_enlace")}</Link>
+          </section>
+          <div className="sg-indice-cta">
+            <div>
+              <p>{t("pantalla_indice_cta_titulo")}<span>{t("pantalla_indice_cta_texto")}</span></p>
+            </div>
+            <Link className="btn pri sg-cta-btn" href="/registrar?next=/crear">
+              {t("pantalla_cta_estrategia")}
+            </Link>
+          </div>
+          <p className="sg-legal">{t("pantallas_aviso_legal")}</p>
         </div>
       </main>
     </div>

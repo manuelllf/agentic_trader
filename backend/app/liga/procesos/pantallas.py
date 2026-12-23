@@ -7,6 +7,8 @@ sin copias ni escrituras al cerrar el escaneo. La API pública cachea el resulta
 
 from __future__ import annotations
 
+import json
+import re
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -39,6 +41,17 @@ CAP_PEQUENA_MAX = Decimal("2000000000")
 CAP_MEDIANA_MIN = Decimal("2000000000")
 CAP_MEDIANA_MAX = Decimal("10000000000")
 CLAVES_JEV = ("fundamentals", "valuation", "financing", "catalyst")
+MARGEN_NETO_MAX = Decimal("1")       # sobre el 100 % el margen es dato roto, no dato
+CRECIMIENTO_MAX = Decimal("10")      # sobre el 1.000 % el crecimiento es dato roto
+# Sin comparación de pertenencia: en subidas y bajadas el conjunto es el cambio de nota,
+# y en más usadas no hay foto anterior de posiciones que comparar.
+SIN_MOVIMIENTO = frozenset({
+    "mayores-subidas-nota-mes", "mayores-bajadas-nota-mes", "mas-usadas-estrategias-vennett",
+})
+_FUERA_ES = ("Quedan fuera los fondos, los trusts inversores y las sociedades pantalla; "
+             "los REIT operativos se quedan.")
+_FUERA_EN = ("Funds, investment trusts and shell companies are excluded; "
+             "operating REITs stay.")
 
 
 def _dec(valor: object, exp: str | None = None) -> Decimal | None:
@@ -118,7 +131,8 @@ def _p(slug_es: str, slug_en: str, familia: str, titulo_es: str, titulo_en: str,
        disponible: bool = True, motivo_es: str | None = None, motivo_en: str | None = None,
        relacionadas: tuple[str, ...]) -> Pantalla:
     return Pantalla(slug_es=slug_es, slug_en=slug_en, familia=familia, titulo_es=titulo_es,
-                    titulo_en=titulo_en, regla_es=regla_es, regla_en=regla_en,
+                    titulo_en=titulo_en, regla_es=f"{regla_es} {_FUERA_ES}",
+                    regla_en=f"{regla_en} {_FUERA_EN}",
                     orden_es=orden_es, orden_en=orden_en, disponible=disponible,
                     motivo_es=motivo_es, motivo_en=motivo_en, relacionadas=relacionadas)
 
@@ -167,8 +181,8 @@ REGISTRO: tuple[Pantalla, ...] = (
         "Industriales infravaloradas", "Undervalued industrial stocks",
         "Empresas del sector Industrials de la foto. Pasa si su PER es al menos 1, como mucho "
         "200 y queda por debajo de la mediana de PER del sector Industrials en la misma foto.",
-        "Companies in the Industrials sector of the photo. Passes if its P/E is at least 1, at "
-        "200 and below the median P/E of the Industrials sector in the same photo.",
+        "Companies in the Industrials sector of the photo. Passes if its P/E is at least 1, "
+        "at most 200 and below the median P/E of the Industrials sector in the same photo.",
         "PER ascendente; a igualdad, ticker.", "Ascending P/E; ticker breaks ties.",
         relacionadas=("energia-infravalorada", "financieras-infravaloradas",
                       "alta-rentabilidad-baja-deuda"),
@@ -191,7 +205,7 @@ REGISTRO: tuple[Pantalla, ...] = (
         "mucho 200 y queda por debajo de la mediana de PER del sector Financial Services en la "
         "misma foto.",
         "Companies in the Financial Services sector of the photo. Passes if its P/E is at least 1, "
-        "most 200 and below the median P/E of the Financial Services sector in the same photo.",
+        "at most 200 and below the median P/E of the Financial Services sector in the same photo.",
         "PER ascendente; a igualdad, ticker.", "Ascending P/E; ticker breaks ties.",
         relacionadas=("salud-infravalorada", "industriales-infravaloradas",
                       "acciones-per-bajo-eeuu"),
@@ -236,9 +250,10 @@ REGISTRO: tuple[Pantalla, ...] = (
         "medianas-de-calidad", "high-quality-mid-cap-stocks", "combinada",
         "Medianas de calidad", "Quality mid caps",
         "Empresas con capitalización superior a 2.000 y hasta 10.000 millones de dólares, nota "
-        "de valoración y nota de financiación de Jev por encima de la mediana de la foto cada una.",
-        "Companies with market cap above $2 billion and up to $10 billion, with Jev valuation "
-        "and financing scores above their photo medians.",
+        "de valoración y nota de financiación del sistema por encima de la mediana de la foto "
+        "cada una.",
+        "Companies with market cap above $2 billion and up to $10 billion, with the system "
+        "valuation and financing scores above their photo medians.",
         "Nota combinada descendente; capitalización y ticker desempatan.",
         "Descending Vennett score; market cap and ticker break ties.",
         relacionadas=("alta-rentabilidad-baja-deuda", "per-bajo-margen-alto",
@@ -264,9 +279,10 @@ REGISTRO: tuple[Pantalla, ...] = (
         "(percentil 75 o más) y beneficio neto positivo.",
         "Companies with year-over-year revenue growth in the top quarter of the photo (75th "
         "percentile or above) and positive net income.",
-        "Nota de fundamentales de Jev descendente; nota combinada, capitalización y ticker "
+        "Nota de fundamentales del sistema descendente; nota combinada, capitalización y ticker "
         "desempatan.",
-        "Descending Jev fundamentals score; Vennett score, market cap and ticker break ties.",
+        "Descending fundamentals score from the system; Vennett score, market cap and ticker "
+        "break ties.",
         relacionadas=("pequenas-rentables", "per-bajo-margen-alto",
                       "medianas-de-calidad"),
     ),
@@ -362,7 +378,8 @@ def calcular_nota(notas: Mapping[str, Decimal], pesos: Mapping[str, Any]) -> Dec
     pesos_dec = {k: Decimal(str(pesos[k])) for k in CLAVES_JEV}
     total = sum((p for p in pesos_dec.values() if p > 0), Decimal(0))
     if total <= 0:
-        raise ErrorProceso("Los pesos de Jev no suman; no se puede calcular la nota combinada.")
+        raise ErrorProceso("Los pesos del sistema no suman; "
+                           "no se puede calcular la nota combinada.")
     nivel = sum((pesos_dec[k] * Decimal(notas[k]) for k in CLAVES_JEV
                  if pesos_dec[k] > 0), Decimal(0)) / total
     return (Decimal(1) + nivel / Decimal(9) * Decimal(99)).quantize(
@@ -387,6 +404,57 @@ def _metrica_decimal(metricas: Mapping[str, Any], clave: str, exp: str) -> Decim
     return _dec(metricas.get(clave), exp)
 
 
+def _metricas_dict(metricas: object) -> Mapping[str, Any]:
+    # Las rutas guardan las métricas como dict o como JSON en cadena; ahí se leen.
+    if isinstance(metricas, Mapping):
+        return metricas
+    if isinstance(metricas, str) and metricas.strip():
+        try:
+            bruto = json.loads(metricas)
+        except ValueError:
+            return {}
+        return bruto if isinstance(bruto, Mapping) else {}
+    return {}
+
+
+def _clave_con_dato(datos: Mapping[str, Any], clave: str) -> bool:
+    valor = datos.get(clave)
+    return valor is not None and valor != ""
+
+
+def _fuera_del_screener(nombre: str | None, sector: str | None, industria: str | None,
+                        metricas: object) -> bool:
+    """Fondos y sociedades pantalla fuera: primero Asset Management sin floatShares ni
+    ebitda, luego la industria guardada y el nombre. Los REIT se quedan."""
+    ind = (industria or "").strip().casefold()
+    datos = _metricas_dict(metricas)
+    if (ind == "asset management" and not _clave_con_dato(datos, "floatShares")
+            and not _clave_con_dato(datos, "ebitda")):
+        return True
+    if "closed-end" in ind or "exchange-traded fund" in ind or "shell compan" in ind:
+        return True
+    nom = (nombre or "").casefold()
+    if "royalty trust" in nom or "closed-end" in nom or "closed end fund" in nom:
+        return True
+    # Un REIT se queda aunque el nombre lleve Trust.
+    if ind.startswith("reit") or " reit" in ind or (sector or "").casefold() == "real estate":
+        return False
+    # El nombre completo manda sobre la industria: hay fondos cerrados guardados como
+    # Asset Management y solo el nombre dice Term Trust o Fund.
+    if re.search(r"\bterm trust\b", nom) or re.search(r"\bfund\b", nom):
+        return True
+    if "blank check" in nom:
+        return True
+    patron_spac = (r"\bacquisition\b[^.;]{0,40}\b"
+                   r"(corp|corporation|company|co|inc|holdings|partners)\b")
+    if re.search(patron_spac, nom):
+        return True
+    if re.search(r"\b(capital|equity) partners\b", nom):
+        return True
+    # Una gestora o un banco se queda aunque el nombre lleve Trust a secas.
+    return False
+
+
 def construir_foto(escaneadas: Sequence[Mapping[str, Any]],
                    fundamentales: Mapping[str, Mapping[str, Any]],
                    pesos: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -407,11 +475,26 @@ def construir_foto(escaneadas: Sequence[Mapping[str, Any]],
         derivadas = procesos_datos._derivadas(
             metricas, precio, float(capitalizacion) if capitalizacion else None)
         datos = {**base, **derivadas}
+        nombre_crudo = (f.get("nombre") or "").strip()
+        # Sin letras no hay nombre enseñable: la fila sale con el ticker una sola vez.
+        nombre = nombre_crudo if any(c.isalpha() for c in nombre_crudo) else None
+        sector = ((f.get("sector") or e.get("sector") or "").strip() or None)
+        industria = ((f.get("industria") or "").strip() or None)
+        if _fuera_del_screener(nombre_crudo or None, sector, industria, metricas):
+            continue
+        beneficio = _metrica_decimal(datos, "beneficio_neto", "0.01")
+        margen = _metrica_decimal(datos, "margen_neto", "0.000001")
+        if margen is not None and (margen > MARGEN_NETO_MAX
+                                   or (margen > 0 and beneficio is not None and beneficio < 0)):
+            margen = None
+        crecimiento = _metrica_decimal(datos, "crecimiento_ventas", "0.000001")
+        if crecimiento is not None and crecimiento > CRECIMIENTO_MAX:
+            crecimiento = None
         fila = {
             "ticker": ticker,
-            "nombre": (f.get("nombre") or "").strip() or None,
-            "sector": ((f.get("sector") or e.get("sector") or "").strip() or None),
-            "industria": ((f.get("industria") or "").strip() or None),
+            "nombre": nombre,
+            "sector": sector,
+            "industria": industria,
             "jev_fundamentals": notas["fundamentals"],
             "jev_fundamentals_conf": _conf_bd(e.get("jev_fundamentals_conf")),
             "jev_valuation": notas["valuation"],
@@ -425,17 +508,17 @@ def construir_foto(escaneadas: Sequence[Mapping[str, Any]],
             "per": (float(f["per"])
                     if isinstance(f.get("per"), int | float)
                     and not isinstance(f.get("per"), bool)
-                    and f["per"] >= PER_MINIMO else None),
+                    and PER_MINIMO <= f["per"] <= PER_MAXIMO else None),
             "per_percentil": None,
             "capitalizacion_usd": capitalizacion,
             "rango_cap": None,
             "roe": _metrica_decimal(datos, "roe", "0.000001"),
             "deuda_pn_pct": _metrica_decimal(datos, "deuda_pn_pct", "0.0001"),
-            "margen_neto": _metrica_decimal(datos, "margen_neto", "0.000001"),
-            "crecimiento_ventas": _metrica_decimal(datos, "crecimiento_ventas", "0.000001"),
+            "margen_neto": margen,
+            "crecimiento_ventas": crecimiento,
             "caja_total": _metrica_decimal(datos, "caja_total", "0.01"),
             "deuda_total": _metrica_decimal(datos, "deuda_total", "0.01"),
-            "beneficio_neto": _metrica_decimal(datos, "beneficio_neto", "0.01"),
+            "beneficio_neto": beneficio,
         }
         filas.append(fila)
     _asignar_percentiles_y_rango(filas)
@@ -506,9 +589,15 @@ def _grupo_sector(pantalla: Pantalla, fila: Mapping[str, Any]) -> bool:
     return False
 
 
+def _mediana_grupo_sector(pantalla: Pantalla, filas: list[dict[str, Any]]) -> float | None:
+    # La mediana exacta del grupo que usa la regla de sector, sin redondeos de maqueta.
+    return _mediana([float(f["per"]) for f in filas
+                     if _grupo_sector(pantalla, f) and _per_valido(f)])
+
+
 def _evaluar_sector(pantalla: Pantalla, filas: list[dict[str, Any]]) -> list[dict[str, Any]]:
     grupo = [f for f in filas if _grupo_sector(pantalla, f)]
-    mediana = _mediana([float(f["per"]) for f in grupo if _per_valido(f)])
+    mediana = _mediana_grupo_sector(pantalla, filas)
     if mediana is None:
         return []
     pasan = [f for f in grupo if _per_valido(f) and float(f["per"]) < mediana]
@@ -526,7 +615,7 @@ def _evaluar_roe(filas: list[dict[str, Any]]) -> list[dict[str, Any]]:
         roe, deuda = f.get("roe"), f.get("deuda_pn_pct")
         if roe is None or deuda is None:
             continue
-        if roe > ROE_MIN and (deuda / Decimal(100)) < DEUDA_PN_MAX:
+        if roe > ROE_MIN and deuda >= 0 and (deuda / Decimal(100)) < DEUDA_PN_MAX:
             pasan.append(f)
     return sorted(pasan, key=_orden_nota)
 
@@ -690,6 +779,8 @@ def _metricas_fila(fila: Mapping[str, Any], ctx: Contexto) -> dict[str, Any]:
         salida["nota_financiacion"] = float(fila["jev_financing"])
     if fila.get("jev_fundamentals") is not None:
         salida["nota_fundamentales"] = float(fila["jev_fundamentals"])
+    if fila.get("jev_catalyst") is not None:
+        salida["nota_catalizador"] = float(fila["jev_catalyst"])
     veces = ctx.posiciones.get(str(fila["ticker"]))
     if veces is not None:
         salida["veces"], salida["estrategias"] = veces
@@ -739,15 +830,18 @@ def _metricas_resumen(pantalla: Pantalla, filas: list[dict[str, Any]],
     med_foto = _mediana(per_foto)
     variacion = (round((med_pasan - med_foto) / med_foto * 100, 1)
                  if med_pasan is not None and med_foto not in (None, 0) else None)
+    med_grupo = (_mediana_grupo_sector(pantalla, filas)
+                 if pantalla.familia == "sector" else None)
     salida: dict[str, Any] = {
         "total_puntuadas": len(filas),
         "total_pasan": len(pasan),
         "per_mediana": round(med_pasan, 2) if med_pasan is not None else None,
         "per_mercado_mediana": round(med_foto, 2) if med_foto is not None else None,
+        "per_grupo_mediana": round(med_grupo, 2) if med_grupo is not None else None,
         "per_vs_mercado_pct": variacion,
         "total_entradas": entradas,
         "total_salidas": salidas,
-        "con_anterior": ctx.prev_miembros is not None,
+        "con_anterior": ctx.prev_miembros is not None and pantalla.clave not in SIN_MOVIMIENTO,
     }
     if pantalla.clave in ("mejores-sp500", "peores-sp500"):
         salida.update({
@@ -792,7 +886,7 @@ def evaluar_pantalla(pantalla: Pantalla, ctx: Contexto) -> dict[str, Any]:
         raise ErrorProceso(f"Falta el evaluador de la pantalla «{pantalla.clave}».")
     pasan = evaluador(ctx.filas, ctx)
     current_members = {str(f["ticker"]) for f in pasan}
-    prev_members = (None if ctx.prev_miembros is None
+    prev_members = (None if ctx.prev_miembros is None or pantalla.clave in SIN_MOVIMIENTO
                     else ctx.prev_miembros.get(pantalla.clave, set()))
     filas_top = [_fila_publica(f, ctx, pantalla, prev_members) for f in pasan[:TOPE_FILAS]]
     if prev_members is not None:
@@ -912,21 +1006,15 @@ def _cargar_previo(db: Session, previo: Mapping[str, Any],
     if not filas_prev:
         return {}, None
     por_ticker = {str(f["ticker"]): f for f in filas_prev}
-    prevprev = _escaneo_anterior(db, previo["scan_at"], int(previo["id"]))
-    prevprev_por_ticker: dict[str, dict[str, Any]] = {}
-    if prevprev is not None:
-        prevprev_por_ticker = {
-            str(f["ticker"]): f
-            for f in _filas_de_escaneo(db, int(prevprev["id"]), prevprev["foto_id"])
-        }
+    # Sin escaneo previo al anterior: subidas y bajadas ya no comparan pertenencia.
     ctx_prev = Contexto(
         filas=filas_prev, pesos=dict(settings.jev_pesos),
-        prev_por_ticker=prevprev_por_ticker, prev_miembros=None,
+        prev_por_ticker={}, prev_miembros=None,
         posiciones=posiciones, posiciones_resumen=posiciones_resumen,
         componentes_sp500=componentes or None, componentes_fecha=componentes_fecha)
     miembros: dict[str, set[str]] = {}
     for pantalla in REGISTRO:
-        if not pantalla.disponible:
+        if not pantalla.disponible or pantalla.clave in SIN_MOVIMIENTO:
             continue
         miembros[pantalla.clave] = {
             str(t) for t in evaluar_pantalla(pantalla, ctx_prev)["miembros"]}

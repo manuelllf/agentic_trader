@@ -524,16 +524,6 @@ class PantallaMetaOut(BaseModel):
     relacionadas: list[str] = []
 
 
-class PantallaIndexItemOut(PantallaMetaOut):
-    tiene_snapshot: bool = False
-    scan_fecha: date | None = None
-
-
-class PantallasIndexOut(BaseModel):
-    ultimo_escaneo: date | None = None
-    pantallas: list[PantallaIndexItemOut]
-
-
 class FilaPantallaOut(BaseModel):
     ticker: str
     nombre: str | None = None
@@ -552,6 +542,7 @@ class ResumenPantallaOut(BaseModel):
     total_pasan: int
     per_mediana: float | None = None
     per_mercado_mediana: float | None = None
+    per_grupo_mediana: float | None = None
     per_vs_mercado_pct: float | None = None
     total_entradas: int = 0
     total_salidas: int = 0
@@ -564,6 +555,20 @@ class ResumenPantallaOut(BaseModel):
     posiciones_filas: int | None = None
     posiciones_empresas: int | None = None
     posiciones_inscripciones: int | None = None
+
+
+class PantallaIndexItemOut(PantallaMetaOut):
+    tiene_snapshot: bool = False
+    scan_fecha: date | None = None
+    # Resumen y primera fila para el directorio público; null si aún no hay snapshot.
+    resumen: ResumenPantallaOut | None = None
+    primera_fila: FilaPantallaOut | None = None
+    segunda_fila: FilaPantallaOut | None = None
+
+
+class PantallasIndexOut(BaseModel):
+    ultimo_escaneo: date | None = None
+    pantallas: list[PantallaIndexItemOut]
 
 
 class PantallaSnapshotOut(BaseModel):
@@ -595,9 +600,22 @@ def pantallas_indice(db: Session = Depends(db_anon)) -> PantallasIndexOut:
                  if vigente is not None else {})
     pantallas = []
     for meta in procesos_pantallas.registro_publico():
-        tiene = meta["clave"] in por_clave
+        snap = por_clave.get(meta["clave"])
+        tiene = snap is not None
+        resumen = None
+        primera = None
+        segunda = None
+        if snap is not None:
+            resumen = {k: v for k, v in snap["resumen"].items()
+                       if k in ResumenPantallaOut.model_fields}
+            if snap.get("filas_top"):
+                primera = snap["filas_top"][0]
+            if len(snap.get("filas_top") or []) > 1:
+                segunda = snap["filas_top"][1]
         pantallas.append({**meta, "tiene_snapshot": tiene,
-                          "scan_fecha": fecha if tiene else None})
+                          "scan_fecha": fecha if tiene else None,
+                          "resumen": resumen, "primera_fila": primera,
+                          "segunda_fila": segunda})
     return PantallasIndexOut(ultimo_escaneo=fecha, pantallas=pantallas)
 
 

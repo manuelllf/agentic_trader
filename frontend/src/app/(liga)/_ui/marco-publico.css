@@ -110,16 +110,18 @@ body.cp-sin-scroll { overflow: hidden; }
   .lg .cp-acceso { display: inline-flex; }
   .lg .cp-menu-btn { display: none; }
   .lg .cp-hoja { display: none !important; }
-  /* Con la letra del sistema las siete entradas no caben a 1180 con el aire de la maqueta: más prieto hasta 1280. */
-  .lg .cp-dentro { gap: 12px; padding-inline: max(24px, env(safe-area-inset-left, 0px)) max(24px, env(safe-area-inset-right, 0px)); }
-  .lg .cp-nav { margin-left: 0; }
-  .lg .cp-nav a { padding: 8px; }
-  /* La octava entrada solo cabe en escritorio ancho; en la hoja móvil sigue siempre. */
-  .lg .cp-nav a.cp-nav-pantallas { display: none; }
+  /* Screener visible desde 1180 px: ocho entradas prietas hasta 1280, como en la maqueta v6. */
+  .lg .cp-dentro { gap: 10px; padding-inline: max(24px, env(safe-area-inset-left, 0px)) max(24px, env(safe-area-inset-right, 0px)); }
+  .lg .cp-nav { margin-left: 0; gap: 1px; }
+  .lg .cp-nav a { padding: 8px 7px; font-size: 14.5px; }
+  .lg .cp-nav a.cp-nav-pantallas { display: inline-block; }
 }
-@media (min-width: 1400px) { .lg .cp-nav a.cp-nav-pantallas { display: inline-block; } }
 @media (min-width: 1280px) {
   .lg .cp-dentro, .lg .pp-dentro { padding-inline: max(32px, env(safe-area-inset-left, 0px)) max(32px, env(safe-area-inset-right, 0px)); }
+  .lg .cp-dentro { gap: 12px; }
+  .lg .cp-nav a { padding: 8px; font-size: 15px; }
+}
+@media (min-width: 1400px) {
   .lg .cp-dentro { gap: 16px; }
   .lg .cp-nav { margin-left: 8px; }
   .lg .cp-nav a { padding: 8px 10px; }

@@ -21,7 +21,7 @@ def _crudo(ticker: str, *, notes: tuple[int, int, int, int] = (600, 600, 600, 60
            sector: str = "Technology", industria: str = "Software - Application",
            per: float | None = 20.0, cap: float | None = 1_000_000_000,
            price: float | None = 100.0, metricas: dict | None = None,
-           scan_sector: str | None = None) -> tuple[dict, dict]:
+           scan_sector: str | None = None, nombre: str | None = None) -> tuple[dict, dict]:
     bosquejo = {
         "ticker": ticker, "sector": scan_sector if scan_sector is not None else sector,
         "jev_fundamentals": notes[0], "jev_valuation": notes[1],
@@ -30,7 +30,8 @@ def _crudo(ticker: str, *, notes: tuple[int, int, int, int] = (600, 600, 600, 60
         "jev_financing_conf": 700, "jev_catalyst_conf": 600,
     }
     fondo = {
-        "nombre": f"Empresa {ticker}", "sector": sector, "industria": industria,
+        "nombre": nombre if nombre is not None else f"Empresa {ticker}",
+        "sector": sector, "industria": industria,
         "per": per, "price": price, "capitalizacion_usd": cap, "metricas": metricas or {},
     }
     return bosquejo, fondo
@@ -112,6 +113,21 @@ def test_pantallas_de_sector_comparan_per_con_la_mediana_del_grupo(
         _crudo("AJENO", sector="Utilities", industria="Utilities - Regulated", per=1),
     )
     assert _tickers(snapshot) == [ticker]
+
+
+def test_resumen_sector_expone_la_mediana_exacta_del_grupo_y_las_subnotas() -> None:
+    # La mediana del grupo es la que usa la regla (10 y 30 dan 20), no la de las que pasan.
+    snapshot = _snapshot(
+        "salud-infravalorada",
+        _crudo("BARATA", sector="Healthcare", industria="Biotechnology", per=10,
+               notes=(800, 700, 600, 500)),
+        _crudo("CARA", sector="Healthcare", industria="Biotechnology", per=30),
+        _crudo("AJENO", sector="Utilities", industria="Utilities - Regulated", per=1),
+    )
+    assert snapshot["resumen"]["per_grupo_mediana"] == 20.0
+    assert snapshot["filas_top"][0]["metricas"]["nota_catalizador"] == 5.0
+    combinada = _snapshot("acciones-per-bajo-eeuu", _crudo("AAA", per=10))
+    assert combinada["resumen"]["per_grupo_mediana"] is None
 
 
 def test_per_menor_que_1_es_dato_invalido_en_listas_medianas_y_percentiles() -> None:
@@ -272,8 +288,9 @@ def test_subidas_bajadas_y_diff_altas_bajas() -> None:
     assert subidas["resumen"]["subieron"] == 1 and subidas["resumen"]["bajaron"] == 1
     assert subidas["resumen"]["mayor_movimiento"]["ticker"] == "SUB"
     assert subidas["filas_top"][0]["delta"] == 33.0
-    assert subidas["filas_top"][0]["nueva"] is False
-    assert [f["ticker"] for f in subidas["salidas"]] == ["BAJ", "SALE"]
+    assert subidas["filas_top"][0]["nueva"] is None
+    assert subidas["entradas"] == [] and subidas["salidas"] == []
+    assert subidas["resumen"]["con_anterior"] is False
 
     bajadas = _snapshot("mayores-bajadas-nota-mes", *actuales,
                         prev_por_ticker=previas,
@@ -349,6 +366,216 @@ def test_mapeo_componentes_formato_y_clases_dobles() -> None:
     assert mapear_ticker("FOX") == "FOXA"
     assert mapear_ticker("NWS") == "NWSA"
     assert mapear_ticker("aapl") == "AAPL"
+
+
+def test_screener_deja_fuera_fondos_spac_y_trusts_patrimoniales() -> None:
+    fuera = [
+        ("TWN", "Taiwan Fund, Inc.", "Closed-End Fund - Foreign"),
+        ("BSTZ", "BlackRock Science and Technology Term Trust, Inc.", "Closed-End Fund - Equity"),
+        ("STK", "Columbia Seligman Premium Technology Growth Fund, Inc.",
+         "Closed-End Fund - Equity"),
+        ("RMT", "Royce Micro-Cap Trust, Inc.", "Closed-End Fund - Equity"),
+        ("CAF", "Morgan Stanley China A Share Fund, Inc.", "Closed-End Fund - Foreign"),
+        ("SWZ", "Total Return Securities Fund", "Closed-End Fund - Equity"),
+        ("EMF", "Templeton Emerging Markets Fund, Inc.", "Closed-End Fund - Foreign"),
+        ("BTX", "BlackRock Technology and Private Equity Term Trust", "Closed-End Fund - Equity"),
+        ("GLQ", "Clough Global Equity Fund", "Closed-End Fund - Equity"),
+        ("CGO", "Calamos Global Total Return Fund", "Closed-End Fund - Equity"),
+        ("CHW", "Calamos Global Dynamic Income Fund", "Closed-End Fund - Equity"),
+        ("AEF", "27762", "Closed-End Fund - Bond"),
+        ("UTG", "53270", "Closed-End Fund - Equity"),
+        ("NXG", "733085", "Closed-End Fund - Equity"),
+        ("PCF", "High Income Securities Fund", "Closed-End Fund - Bond"),
+        ("NAZ", "Nuveen Arizona Quality Municipal Income Fund", "Closed-End Fund - Bond"),
+        ("NCO", "Southern Cross Acquisition I Corp.", "Shell Companies"),
+        ("CEPO", "Cantor Equity Partners I", "Shell Companies"),
+        ("TBCV", "Thunder Bridge Capital Partners IV Corp.", "Shell Companies"),
+        ("AAC", "Ares Acquisition Corporation", "Shell Companies"),
+        ("AESP", "Empresa pantalla AESP", "Shell Companies"),
+        ("ALIS", "Empresa pantalla ALIS", "Shell Companies"),
+        ("AMAC", "Empresa pantalla AMAC", "Shell Companies"),
+        ("PBT", "Permian Basin Royalty Trust", "Oil & Gas E&P"),
+    ]
+    dentro = [
+        ("BLK", "BlackRock, Inc.", "Asset Management"),
+        ("BX", "Blackstone Inc.", "Asset Management"),
+        ("KKR", "KKR & Co. Inc.", "Asset Management"),
+        ("TROW", "T. Rowe Price Group, Inc.", "Asset Management"),
+        ("BEN", "Franklin Resources, Inc.", "Asset Management"),
+        ("DLR", "Digital Realty Trust, Inc.", "REIT - Industrial"),
+        ("O", "Realty Income Corporation", "REIT - Retail"),
+        ("FRT", "Federal Realty Investment Trust", "REIT - Retail"),
+        ("NTRS", "Northern Trust Corporation", "Banks - Diversified"),
+        ("WT", "WisdomTree, Inc.", "Asset Management"),
+    ]
+    crudos = [_crudo(t, nombre=n, sector="Financial Services", industria=i)
+              for t, n, i in fuera]
+    crudos += [_crudo(t, nombre=n,
+                      sector=("Real Estate" if i.startswith("REIT") else "Financial Services"),
+                      industria=i, metricas={"floatShares": 1000}) for t, n, i in dentro]
+    # Respaldo por nombre cuando la industria no dice nada.
+    crudos.append(_crudo("BSTZAM", nombre="BlackRock Science and Technology Term Trust, Inc.",
+                         industria="Asset Management"))
+    crudos.append(_crudo("FONDOGEST", nombre="DNP Select Income Fund, Inc.",
+                         industria="Asset Management"))
+    crudos.append(_crudo("SOLONOMBREF", nombre="High Income Securities Fund", industria=""))
+    crudos.append(_crudo("SOLONOMBRES", nombre="Southern Cross Acquisition I Corp.", industria=""))
+    tickers = {f["ticker"] for f in _filas(*crudos)}
+    for ticker, _n, _i in fuera:
+        assert ticker not in tickers, ticker
+    assert "SOLONOMBREF" not in tickers and "SOLONOMBRES" not in tickers
+    assert "BSTZAM" not in tickers and "FONDOGEST" not in tickers
+    for ticker, _n, _i in dentro:
+        assert ticker in tickers, ticker
+
+
+def test_asset_management_sin_float_ni_ebitda_queda_fuera() -> None:
+    # Señal verificada en producción: la mayoría de los fondos cerrados guardados son
+    # Asset Management sin floatShares ni ebitda; las gestoras operativas sí tienen float.
+    crudos = [
+        _crudo("BBN", nombre="BlackRock Taxable Municipal Bond Trust",
+               sector="Financial Services", industria="Asset Management", metricas={}),
+        _crudo("BDJ", nombre="BlackRock Enhanced Equity Dividend Trust",
+               sector="Financial Services", industria="Asset Management",
+               metricas={"floatShares": "", "ebitda": None}),
+        _crudo("GAB", nombre="Gabelli Equity Trust Inc.", sector="Financial Services",
+               industria="Asset Management", metricas={}),
+        _crudo("ARCC", nombre="Ares Capital Corporation", sector="Financial Services",
+               industria="Asset Management", metricas={}),
+        _crudo("BLK", nombre="BlackRock, Inc.", sector="Financial Services",
+               industria="Asset Management", metricas={"floatShares": 150_000_000}),
+        _crudo("NTRS", nombre="Northern Trust Corporation", sector="Financial Services",
+               industria="Banks - Diversified", metricas={"floatShares": 200_000_000}),
+        _crudo("AMCONEBITDA", nombre="Gestora Con EBITDA", sector="Financial Services",
+               industria="Asset Management", metricas={"ebitda": 10}),
+        _crudo("SINFLOTANTE", nombre="Empresa Sin Flotante", industria="Software - Application",
+               metricas={}),
+        _crudo("CONFLOATSTR", nombre="Gestora En Cadena", sector="Financial Services",
+               industria="Asset Management", metricas='{"floatShares": 100}'),
+        _crudo("CONEBITDASTR", nombre="Gestora En Cadena Dos", sector="Financial Services",
+               industria="Asset Management", metricas='{"ebitda": 100}'),
+    ]
+    tickers = {f["ticker"] for f in _filas(*crudos)}
+    for fuera in ("BBN", "BDJ", "GAB", "ARCC"):
+        assert fuera not in tickers, fuera
+    for dentro in ("BLK", "NTRS", "AMCONEBITDA", "SINFLOTANTE", "CONFLOATSTR", "CONEBITDASTR"):
+        assert dentro in tickers, dentro
+
+
+def test_la_exclusion_saca_fondos_de_filas_recuentos_y_mediana() -> None:
+    snapshot = _snapshot(
+        "financieras-infravaloradas",
+        _crudo("FINBARATA", sector="Financial Services", industria="Banks - Regional", per=10),
+        _crudo("FINCARA", sector="Financial Services", industria="Banks - Regional", per=30),
+        _crudo("FONDOX", sector="Financial Services", industria="Closed-End Fund - Equity",
+               nombre="Fondo Cerrado X", per=2),
+    )
+    assert _tickers(snapshot) == ["FINBARATA"]
+    assert snapshot["resumen"]["total_puntuadas"] == 2
+    assert snapshot["resumen"]["total_pasan"] == 1
+
+
+def test_margen_y_crecimiento_no_fiables_cuentan_como_ausentes() -> None:
+    filas = _filas(
+        _crudo("MARGENLOCURA", metricas={"profitMargins": 60.4691, "netIncomeToCommon": -1}),
+        _crudo("MARGENINCOHERENTE", metricas={"profitMargins": 0.30, "netIncomeToCommon": -1}),
+        _crudo("MARGENOK", metricas={"profitMargins": 0.30, "netIncomeToCommon": 1}),
+        _crudo("MARGEN100", metricas={"profitMargins": 1.0, "netIncomeToCommon": 1}),
+        _crudo("CRECLOCURA", metricas={"revenueGrowth": 57.236, "netIncomeToCommon": 1}),
+        _crudo("CRECOK", metricas={"revenueGrowth": 0.50, "netIncomeToCommon": 1}),
+        _crudo("CREC1000", metricas={"revenueGrowth": 10.0, "netIncomeToCommon": 1}),
+    )
+    por = {f["ticker"]: f for f in filas}
+    assert por["MARGENLOCURA"]["margen_neto"] is None
+    assert por["MARGENINCOHERENTE"]["margen_neto"] is None
+    assert por["MARGENOK"]["margen_neto"] == Decimal("0.300000")
+    assert por["MARGEN100"]["margen_neto"] == Decimal("1.000000")
+    assert por["CRECLOCURA"]["crecimiento_ventas"] is None
+    assert por["CRECOK"]["crecimiento_ventas"] == Decimal("0.500000")
+    assert por["CREC1000"]["crecimiento_ventas"] == Decimal("10.000000")
+    # El margen loco no alimenta la mediana ni pasa el filtro de margen alto.
+    snapshot = _snapshot(
+        "per-bajo-margen-alto",
+        _crudo("PASA", per=10, metricas={"profitMargins": 0.30, "netIncomeToCommon": 1}),
+        _crudo("PAR", per=30, metricas={"profitMargins": 0.10, "netIncomeToCommon": 1}),
+        _crudo("LOCURA", per=12, metricas={"profitMargins": 60.0, "netIncomeToCommon": -1}),
+    )
+    assert _tickers(snapshot) == ["PASA"]
+
+
+def test_per_mayor_de_200_no_se_ensena_en_filas_ni_salidas() -> None:
+    filas = _filas(_crudo("CARISIMO", per=250), _crudo("NORMAL", per=20))
+    por = {f["ticker"]: f for f in filas}
+    assert por["CARISIMO"]["per"] is None
+    assert por["NORMAL"]["per"] == 20.0
+    previas = {f["ticker"]: f for f in _filas(_crudo("SALE", per=300))}
+    diff = _snapshot("acciones-per-bajo-eeuu", _crudo("OK", per=20),
+                     prev_por_ticker=previas,
+                     prev_miembros={"acciones-per-bajo-eeuu": {"SALE"}})
+    assert diff["salidas"][0]["per"] is None
+
+
+def test_deuda_negativa_no_pasa_como_poca_deuda() -> None:
+    metricas = lambda roe, deuda: {"returnOnEquity": roe, "debtToEquity": deuda}  # noqa: E731
+    snapshot = _snapshot(
+        "alta-rentabilidad-baja-deuda",
+        _crudo("PASA", metricas=metricas(0.30, 49.9)),
+        _crudo("SINDEUDA", metricas=metricas(0.30, 0)),
+        _crudo("DEUDANEG", metricas=metricas(0.30, -50)),
+    )
+    assert _tickers(snapshot) == ["PASA", "SINDEUDA"]
+
+
+def test_subidas_bajadas_y_mas_usadas_sin_entradas_salidas_ni_nueva() -> None:
+    previas = {f["ticker"]: f for f in _filas(
+        _crudo("SUB", notes=(600, 600, 600, 600)),
+        _crudo("BAJ", notes=(800, 800, 800, 800)),
+    )}
+    actuales = (
+        _crudo("SUB", notes=(900, 900, 900, 900)),
+        _crudo("BAJ", notes=(300, 300, 300, 300)),
+    )
+    for clave in ("mayores-subidas-nota-mes", "mayores-bajadas-nota-mes"):
+        snap = _snapshot(clave, *actuales, prev_por_ticker=previas,
+                         prev_miembros={clave: {"SUB", "BAJ", "SALE"}})
+        assert snap["entradas"] == [] and snap["salidas"] == []
+        assert snap["resumen"]["total_entradas"] == 0
+        assert snap["resumen"]["total_salidas"] == 0
+        assert snap["resumen"]["con_anterior"] is False
+        assert all(f["nueva"] is None for f in snap["filas_top"])
+        assert snap["resumen"]["comparadas"] == 2
+    usadas = _snapshot(
+        "mas-usadas-estrategias-vennett", _crudo("AAA"),
+        posiciones={"AAA": (5, 2)}, prev_por_ticker=previas,
+        prev_miembros={"mas-usadas-estrategias-vennett": {"AAA", "OTRA"}})
+    assert usadas["entradas"] == [] and usadas["salidas"] == []
+    assert usadas["resumen"]["con_anterior"] is False
+    assert all(f["nueva"] is None for f in usadas["filas_top"])
+
+
+def test_nombre_numerico_o_vacio_no_llega_a_la_fila() -> None:
+    filas = _filas(_crudo("AEF", nombre="27762"), _crudo("NCDL", nombre=""),
+                   _crudo("OKNOM", nombre="Empresa Real SA"))
+    por = {f["ticker"]: f for f in filas}
+    assert por["AEF"]["nombre"] is None
+    assert por["NCDL"]["nombre"] is None
+    assert por["OKNOM"]["nombre"] == "Empresa Real SA"
+
+
+def test_las_reglas_declaran_la_exclusion_sin_jev_y_sin_erratas_en() -> None:
+    for pantalla in p.REGISTRO:
+        assert "fondos" in pantalla.regla_es.casefold()
+        assert "trusts" in pantalla.regla_es.casefold()
+        assert "pantalla" in pantalla.regla_es.casefold()
+        assert "funds" in pantalla.regla_en.casefold()
+        assert "trusts" in pantalla.regla_en.casefold()
+        assert "shell companies" in pantalla.regla_en.casefold()
+        textos = " ".join([pantalla.regla_es, pantalla.regla_en,
+                           pantalla.orden_es, pantalla.orden_en]).casefold()
+        assert "jev" not in textos
+    assert "at most 200" in p.REGISTRO_POR_CLAVE["industriales-infravaloradas"].regla_en
+    assert "at most 200" in p.REGISTRO_POR_CLAVE["financieras-infravaloradas"].regla_en
+    assert "at 200" not in p.REGISTRO_POR_CLAVE["industriales-infravaloradas"].regla_en
 
 
 # ---- API pública de solo lectura ----------------------------------------------------------------
@@ -428,7 +655,7 @@ def test_indice_y_detalle_usan_calculo_y_cortan_filas_publicas(monkeypatch) -> N
     }
     filas = [{**fila, "ticker": f"T{i:02d}"} for i in range(30)]
     resumen = {"total_puntuadas": 100, "total_pasan": 30, "per_mediana": 14.0,
-               "per_mercado_mediana": 16.3, "per_vs_mercado_pct": -14.1,
+               "per_mercado_mediana": 16.3, "per_vs_mercado_pct": -14.1, "per_grupo_mediana": 21.5,
                "total_entradas": 2, "total_salidas": 1, "componentes_sp500": 500}
     snap = {
         "clave": "acciones-per-bajo-eeuu", "slug_es": "acciones-per-bajo-eeuu",
@@ -448,6 +675,10 @@ def test_indice_y_detalle_usan_calculo_y_cortan_filas_publicas(monkeypatch) -> N
     otro = next(x for x in indice["pantallas"] if x["clave"] == "mejores-sp500")
     assert otro["tiene_snapshot"] is False and otro["scan_fecha"] is None
     assert item["regla_es"] and item["regla_en"]
+    assert item["resumen"]["total_pasan"] == 30 and item["resumen"]["per_grupo_mediana"] == 21.5
+    assert item["primera_fila"]["ticker"] == "T00"
+    assert item["segunda_fila"]["ticker"] == "T01"
+    assert otro["resumen"] is None and otro["primera_fila"] is None and otro["segunda_fila"] is None
 
     detalle = cliente.get("/liga/publico/pantallas/acciones-per-bajo-eeuu")
     assert detalle.status_code == 200
@@ -457,6 +688,7 @@ def test_indice_y_detalle_usan_calculo_y_cortan_filas_publicas(monkeypatch) -> N
     assert snap_out["scan_fecha"] == "2026-11-30"
     assert len(snap_out["filas"]) == 25
     assert snap_out["resumen"]["total_puntuadas"] == 100
+    assert snap_out["resumen"]["per_grupo_mediana"] == 21.5
     assert "componentes_sp500" not in snap_out["resumen"]
     assert snap_out["entradas"][0]["ticker"] == "AAA" and len(snap_out["salidas"]) == 1
 

@@ -1,6 +1,4 @@
 import { localeTag, type Locale } from "@/i18n/locale";
-import type { PantallaId } from "../catalogo";
-import type { FilaPantalla } from "../datos";
 
 export type Traductor = (clave: string, valores?: Record<string, string | number>) => string;
 
@@ -18,6 +16,12 @@ const SECTORES: Record<string, string> = {
   Utilities: "utilities",
 };
 
+// Nombre enseñable: con letras y distinto del ticker; si no, la fila va solo con el ticker.
+export function nombreVisible(ticker: string, nombre: string | null): string | null {
+  if (!nombre || nombre === ticker || !/\p{L}/u.test(nombre)) return null;
+  return nombre;
+}
+
 export function formatearNumero(valor: number, idioma: Locale, decimales = 1): string {
   return new Intl.NumberFormat(localeTag(idioma), {
     minimumFractionDigits: decimales,
@@ -26,10 +30,10 @@ export function formatearNumero(valor: number, idioma: Locale, decimales = 1): s
   }).format(valor);
 }
 
-export function formatearDelta(valor: number, idioma: Locale): string {
+export function formatearDelta(valor: number, idioma: Locale, decimales = 1): string {
   return new Intl.NumberFormat(localeTag(idioma), {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
+    minimumFractionDigits: decimales,
+    maximumFractionDigits: decimales,
     signDisplay: "exceptZero",
   }).format(valor);
 }
@@ -56,7 +60,8 @@ export function etiquetaSector(sector: string | null, t: Traductor): string {
   return clave ? t(`pantalla_sector_${clave}`) : sector;
 }
 
-function numero(valor: unknown): number | null {
+export function metricaNumero(metricas: Record<string, number | string>, clave: string): number | null {
+  const valor = metricas[clave];
   if (typeof valor === "number" && Number.isFinite(valor)) return valor;
   if (typeof valor === "string" && valor.trim() !== "") {
     const n = Number(valor);
@@ -65,83 +70,42 @@ function numero(valor: unknown): number | null {
   return null;
 }
 
-// Un PER positivo menor de 1 es un valor absurdo de la fuente: no sabemos el PER.
+// Solo un PER entre 1 y 200 es enseñable; fuera de ahí la fuente no dice el PER.
 export function perVisible(valor: unknown): number | null {
-  const n = numero(valor);
-  return n !== null && n > 0 && n < 1 ? null : n;
+  const n = typeof valor === "number" ? valor : metricaNumero({ v: String(valor ?? "") }, "v");
+  return n !== null && n >= 1 && n <= 200 ? n : null;
 }
 
-function millonesLocal(valor: unknown, idioma: Locale): string | null {
-  const n = numero(valor);
-  return n === null ? null : formatearNumero(n / 1_000_000, idioma, 0);
+export function formatearPerTxt(valor: number | null, idioma: Locale, decimales = 1): string | null {
+  const per = perVisible(valor);
+  return per === null ? null : `${formatearNumero(per, idioma, decimales)}x`;
 }
 
-export function formatearMetrica(
-  pantallaId: PantallaId,
-  fila: FilaPantalla,
-  idioma: Locale,
-  t: Traductor,
-): string {
-  const m = fila.metricas;
-  if (["semi", "software", "salud", "industriales", "energia", "financieras", "per_bajo"].includes(pantallaId)) {
-    const per = perVisible(fila.per) ?? perVisible(m.per);
-    return per === null ? t("pantalla_per_sin_dato") : t("pantalla_metrica_per", { valor: formatearNumero(per, idioma, 1) });
+export function formatearPct(valor: number | null, idioma: Locale, decimales = 1): string | null {
+  if (valor === null) return null;
+  const numero = formatearNumero(valor, idioma, decimales);
+  return idioma === "en" ? `${numero}%` : `${numero} %`;
+}
+
+// Cifra en dólares a millones con la abreviatura de la maqueta: M$ y MM$ en español, $M y $B en inglés.
+// En corto redondea antes (filas); en largo conserva un decimal en millones pequeños (desplegable).
+export function formatearCap(valorUsd: number | null, idioma: Locale, corto: boolean): string | null {
+  if (valorUsd === null) return null;
+  const millones = valorUsd / 1_000_000;
+  const grande = Math.abs(millones) >= 1000;
+  const decimales = corto
+    ? grande ? (millones >= 10000 ? 0 : 1) : 0
+    : grande ? (millones >= 100000 ? 0 : 1) : (millones < 10 ? 1 : 0);
+  if (idioma === "en") {
+    const signo = millones < 0 ? "-" : "";
+    const cifra = formatearNumero(Math.abs(millones) / (grande ? 1000 : 1), idioma, decimales);
+    return `${signo}$${cifra}${grande ? "B" : "M"}`;
   }
-  if (pantallaId === "margen") {
-    const per = perVisible(fila.per) ?? perVisible(m.per);
-    const margen = numero(m.margen_neto_pct);
-    if (per === null) return t("pantalla_per_sin_dato");
-    if (margen === null) return t("pantalla_sin_dato");
-    return t("pantalla_metrica_per_margen", {
-      per: formatearNumero(per, idioma, 1),
-      margen: formatearNumero(margen, idioma, 1),
-    });
-  }
-  if (pantallaId === "roe") {
-    const roe = numero(m.roe_pct);
-    const deuda = numero(m.deuda_pn);
-    if (roe === null || deuda === null) return t("pantalla_sin_dato");
-    return t("pantalla_metrica_roe", {
-      roe: formatearNumero(roe, idioma, 1),
-      deuda: formatearNumero(deuda, idioma, 2),
-    });
-  }
-  if (pantallaId === "pequenas") {
-    const cap = millonesLocal(m.capitalizacion_usd, idioma);
-    return cap === null ? t("pantalla_sin_dato") : t("pantalla_metrica_pequenas", { cap });
-  }
-  if (pantallaId === "medianas") {
-    const val = numero(m.nota_valuacion);
-    const fin = numero(m.nota_financiacion);
-    if (val === null || fin === null) return t("pantalla_sin_dato");
-    return t("pantalla_metrica_medianas", {
-      val: formatearNumero(val, idioma, 1),
-      fin: formatearNumero(fin, idioma, 1),
-    });
-  }
-  if (pantallaId === "crecimiento") {
-    const crecimiento = numero(m.crecimiento_ventas_pct);
-    return crecimiento === null ? t("pantalla_sin_dato")
-      : t("pantalla_metrica_crecimiento", { crecimiento: formatearNumero(crecimiento, idioma, 1) });
-  }
-  if (pantallaId === "caja") {
-    const caja = millonesLocal(m.caja_total, idioma);
-    const deuda = millonesLocal(m.deuda_total, idioma);
-    if (caja === null || deuda === null) return t("pantalla_sin_dato");
-    return t("pantalla_metrica_caja", { caja, deuda });
-  }
-  if (pantallaId === "subidas" || pantallaId === "bajadas") {
-    return fila.nota_previa === null ? t("pantalla_sin_dato")
-      : t("pantalla_metrica_previa", { nota: formatearNumero(fila.nota_previa, idioma, 1) });
-  }
-  if (pantallaId === "mas_usadas") {
-    const veces = numero(m.veces);
-    const estrategias = numero(m.estrategias);
-    if (veces === null || estrategias === null) return t("pantalla_sin_dato");
-    return t("pantalla_metrica_mas_usadas", {
-      veces: formatearNumero(veces, idioma, 0),
-      estrategias: formatearNumero(estrategias, idioma, 0),
-    });
-  }
-  return t("pantalla_sin_dato");
+  const cifra = formatearNumero(millones / (grande ? 1000 : 1), idioma, decimales);
+  return `${cifra} ${grande ? "MM$" : "M$"}`;
+}
+
+export function clampPct(valor: number | null, maximo: number): number {
+  if (valor === null || !maximo) return 0;
+  return Math.max(0, Math.min(100, (valor / maximo) * 100));
 }

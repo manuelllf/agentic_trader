@@ -224,6 +224,14 @@ export function rutaCanonicaEnIngles(ruta: string): string | null {
   return esMd ? `${canonica}.md` : canonica;
 }
 
+/** La forma canónica española si un slug en inglés se pide bajo `/screener/`; null si ya es canónica o no aplica. */
+export function rutaCanonicaScreener(ruta: string): string | null {
+  const coincidencia = /^\/screener\/([a-z0-9-]+)$/.exec(ruta);
+  if (!coincidencia) return null;
+  const slugEs = PANTALLAS_EN_ES[coincidencia[1]];
+  return slugEs ? `/screener/${slugEs}` : null;
+}
+
 /** Separa la ruta de su query o fragmento: las tablas de traducción solo entienden la ruta. */
 export function partir(href: string): [string, string] {
   const corte = href.search(/[?#]/);

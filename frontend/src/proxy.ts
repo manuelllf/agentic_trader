@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { acceptLanguage, CABECERA_IDIOMA_RUTA, idiomaDeRuta, LOCALE_COOKIE, normalizeLocale, paginaPublicaIdioma } from "./i18n/locale";
-import { esRutaTraducible, quitarIdioma, rutaCanonicaEnIngles } from "./i18n/rutas";
+import { esRutaTraducible, quitarIdioma, rutaCanonicaEnIngles, rutaCanonicaScreener } from "./i18n/rutas";
 import { clasificarBotIA } from "./lib/botsIA";
 import { destinoMarkdown } from "./lib/markdown/rutas";
 
@@ -92,6 +92,12 @@ export function proxy(request: NextRequest) {
   const rutaCanonica = rutaCanonicaEnIngles(sinBarra);
   if (rutaCanonica) {
     const url = new URL(rutaCanonica, request.url);
+    url.search = request.nextUrl.search;
+    return NextResponse.redirect(url, 308);
+  }
+  const rutaScreener = rutaCanonicaScreener(sinBarra);
+  if (rutaScreener) {
+    const url = new URL(rutaScreener, request.url);
     url.search = request.nextUrl.search;
     return NextResponse.redirect(url, 308);
   }

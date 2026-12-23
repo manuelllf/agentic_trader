@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esRutaTraducible, quitarIdioma, rutaCanonicaEnIngles, rutaEnIdioma, rutaEnIngles, urlsDeIdiomas } from "./rutas";
+import { esRutaTraducible, quitarIdioma, rutaCanonicaEnIngles, rutaCanonicaScreener, rutaEnIdioma, rutaEnIngles, urlsDeIdiomas } from "./rutas";
 
 describe("quitarIdioma", () => {
   it.each([
@@ -103,6 +103,21 @@ describe("rutaCanonicaEnIngles", () => {
     "/en/blog/newsletter/unsubscribe", "/en/mcp",
   ])("%s ya es canónica o no se toca", (ruta) => {
     expect(rutaCanonicaEnIngles(ruta)).toBeNull();
+  });
+});
+
+describe("rutaCanonicaScreener", () => {
+  it("un slug en inglés bajo /screener/ se canoniza al español", () => {
+    expect(rutaCanonicaScreener("/screener/low-pe-us-stocks")).toBe("/screener/acciones-per-bajo-eeuu");
+    expect(rutaCanonicaScreener("/screener/top-rated-sp500-stocks")).toBe("/screener/mejores-sp500");
+  });
+
+  it("un slug español, el índice y otras rutas no se tocan", () => {
+    expect(rutaCanonicaScreener("/screener/acciones-per-bajo-eeuu")).toBeNull();
+    expect(rutaCanonicaScreener("/screener")).toBeNull();
+    expect(rutaCanonicaScreener("/screener/no-existe")).toBeNull();
+    expect(rutaCanonicaScreener("/en/screener/low-pe-us-stocks")).toBeNull();
+    expect(rutaCanonicaScreener("/liga")).toBeNull();
   });
 });
 
