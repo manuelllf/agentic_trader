@@ -7,4 +7,5 @@ create role authenticator noinherit login;
 create role dashboard_user nologin;
 create role supabase_auth_admin noinherit createrole nologin;
 create role supabase_admin superuser nologin;
+create role vennett_lectura_agente login noinherit;
 grant anon, authenticated, service_role to authenticator;

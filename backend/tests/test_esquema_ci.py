@@ -91,7 +91,7 @@ def test_esquema_ci_refleja_091_procedencia() -> None:
 
 def test_esquema_ci_refleja_093_seguimiento_movimientos() -> None:
     texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8").lower()
-    assert _marca("migraciones-liga") == "093"
+    assert int(_marca("migraciones-liga")) >= 93
     assert "tipo text not null default 'compra'" in texto
     assert "constraint compras_tipo_datos check" in texto
 
@@ -105,3 +105,10 @@ def test_esquema_ci_refleja_092_nombres_referencia() -> None:
 def test_el_esquema_de_ci_incluye_la_ultima_migracion_de_saneamiento() -> None:
     assert int(_marca("migraciones-saneamiento")) >= int(_ultima("saneamiento")), (
         "Hay una migración nueva en sql/saneamiento: ejecuta `bash scripts/generar_esquema_ci.sh`.")
+
+
+def test_esquema_ci_refleja_094_lectura_del_agente() -> None:
+    texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
+    for tabla in ("scan_runs", "fundamentals_snapshot"):
+        assert f"GRANT SELECT ON TABLE public.{tabla} TO vennett_lectura_agente;" in texto
+        assert f"CREATE POLICY lectura_agente ON public.{tabla} FOR SELECT" in texto

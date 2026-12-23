@@ -1,4 +1,4 @@
--- migraciones-liga: 093
+-- migraciones-liga: 094
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -12132,6 +12132,7 @@ GRANT USAGE ON SCHEMA public TO postgres;
 GRANT USAGE ON SCHEMA public TO anon;
 GRANT USAGE ON SCHEMA public TO authenticated;
 GRANT USAGE ON SCHEMA public TO service_role;
+GRANT USAGE ON SCHEMA public TO vennett_lectura_agente;
 
 
 --
@@ -13893,6 +13894,8 @@ GRANT ALL ON SEQUENCE public.foto_id_seq TO service_role;
 
 GRANT ALL ON TABLE public.fundamentals_snapshot TO authenticated;
 GRANT ALL ON TABLE public.fundamentals_snapshot TO service_role;
+GRANT SELECT ON TABLE public.fundamentals_snapshot TO vennett_lectura_agente;
+CREATE POLICY lectura_agente ON public.fundamentals_snapshot FOR SELECT TO vennett_lectura_agente USING (true);
 
 
 --
@@ -14429,6 +14432,8 @@ GRANT ALL ON SEQUENCE public.scan_run_timing_id_seq TO service_role;
 
 GRANT ALL ON TABLE public.scan_runs TO authenticated;
 GRANT ALL ON TABLE public.scan_runs TO service_role;
+GRANT SELECT ON TABLE public.scan_runs TO vennett_lectura_agente;
+CREATE POLICY lectura_agente ON public.scan_runs FOR SELECT TO vennett_lectura_agente USING (true);
 
 
 --
