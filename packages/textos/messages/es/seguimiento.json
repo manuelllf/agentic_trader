@@ -247,6 +247,6 @@
   "seguimiento_importar_ayuda_v3": "Columnas: tipo (Buy, Sell, Dividend), empresa, acciones, precio o importe y fecha. Los splits se omiten porque se aplican solos.",
   "seguimiento_importar_frase_v3": "Sube un CSV o Excel de tu bróker con compras, ventas y dividendos. Sin conectar ningún banco.",
   "seguimiento_importar_fila_ok_sub_div": "{fecha} · importe neto",
-  "seguimiento_importar_fila_ok_titulo_venta": "Venta · {ticker} · {texto} acc.",
+  "seguimiento_importar_fila_ok_titulo_venta": "Venta: {ticker}, {texto} acc.",
   "seguimiento_importar_fila_ok_titulo_dividendo": "Dividendo · {ticker}"
 }

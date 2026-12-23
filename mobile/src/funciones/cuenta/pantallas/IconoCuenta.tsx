@@ -48,16 +48,10 @@ function Dibujo({ nombre, color }: { nombre: NombreIcono; color: string }) {
   }
 }
 
-/** Baldosa tintada de 30 px (`.bal`), con SF Symbols en iOS y color semántico por bloque. */
+/** Baldosa de 30 px (`.bal`), con SF Symbols en iOS y una sola tinta; roja en peligro. */
 export function IconoCuenta({ nombre, peligro = false }: { nombre: NombreIcono; peligro?: boolean }) {
   const { color } = useTema();
-  const [fondo, tinta] = peligro
-    ? [color.badBg, color.bad]
-    : nombre === "dosPasos"
-      ? [color.goodBg, color.good]
-      : nombre === "clave"
-        ? [color.brassBg, color.brass]
-        : [color.accentBg, color.accent];
+  const [fondo, tinta] = peligro ? [color.badBg, color.bad] : [color.accentBg, color.accent];
 
   const svg = (
     <Svg width={17} height={17} viewBox="0 0 24 24">

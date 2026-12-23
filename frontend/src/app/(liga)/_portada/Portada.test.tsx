@@ -458,8 +458,7 @@ describe("Portada", () => {
     expect(el.querySelector("#liga-semana a")?.getAttribute("href")).toBe(idioma === "en" ? "/en/how-it-works" : "/como-funciona");
     expect(el.querySelectorAll("#faq details")).toHaveLength(6);
     expect(el.querySelector("#confianza")?.classList.contains("sand")).toBe(false);
-    expect(el.querySelectorAll("main section.seccion:not(#tu-idea) .ceja")).toHaveLength(0);
-    expect(el.querySelectorAll("#tu-idea .ceja")).toHaveLength(1);
+    expect(el.querySelectorAll("main .ceja")).toHaveLength(0);
   });
 
   it.each(["es", "en"] as const)("enlaza boletín y crucigrama en %s", (idioma) => {

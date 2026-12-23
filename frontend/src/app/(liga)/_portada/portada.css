@@ -121,7 +121,6 @@ html:not([data-theme="light"]) .lg :is(.portada, .bloque-pub) .seccion.sand { ba
 .lg :is(.portada, .bloque-pub) .punto { color: var(--p-petroleo-500); }
 .lg :is(.portada, .bloque-pub) .cifra,
 .lg :is(.portada, .bloque-pub) .num-d { font-variant-numeric: tabular-nums; }
-.lg :is(.portada, .bloque-pub) .num-d { color: var(--accent); font-weight: 700; }
 .lg :is(.portada, .bloque-pub) .bajada { font-size: 18px; line-height: 28px; color: var(--ink2); }
 .lg :is(.portada, .bloque-pub) .nota { font-size: 14px; line-height: 20px; color: var(--muted); }
 .lg :is(.portada, .bloque-pub) .nota a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
@@ -155,10 +154,6 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) main .btn.pri:hover { bac
 .lg :is(.portada, .bloque-pub) .cab-seccion {
   display: grid; justify-items: start; gap: 12px;
   max-width: 760px; margin-bottom: 36px; text-align: left;
-}
-.lg :is(.portada, .bloque-pub) .cab-seccion .ceja {
-  font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
-  color: var(--accent);
 }
 .lg :is(.portada, .bloque-pub) .cab-seccion h2 { font-size: 32px; line-height: 38px; letter-spacing: -0.02em; }
 
@@ -555,7 +550,6 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .criba-num span { color: 
   }
   .lg :is(.portada, .bloque-pub) #crucigrama .cruci-grid > * { max-width: none; }
   .lg :is(.portada, .bloque-pub) #crucigrama .cab-seccion { margin-bottom: 16px; }
-  .lg :is(.portada, .bloque-pub) #crucigrama .cab-seccion .ceja { font-size: 14px; }
   .lg :is(.portada, .bloque-pub) #crucigrama .bajada { margin-top: 0; }
   .lg :is(.portada, .bloque-pub) #crucigrama .pista {
     font-size: 30px; line-height: 38px; margin-top: 24px; max-width: 24ch;

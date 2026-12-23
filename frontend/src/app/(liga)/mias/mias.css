@@ -505,6 +505,7 @@ html[data-theme="dark"] .lg .mi .mi-halo {
   color: var(--ink); font: inherit; font-size: 17px; text-align: right;
   font-variant-numeric: tabular-nums; appearance: none;
 }
+.lg .mi .sg-form .cu-celda:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .lg .mi .sg-in::placeholder { color: var(--muted); opacity: 1; }
 .lg .mi .sg-in.sg-in-izq { text-align: left; }
 .lg .mi .sg-in:disabled { opacity: 0.55; }

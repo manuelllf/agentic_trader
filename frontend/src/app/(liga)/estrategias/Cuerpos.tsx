@@ -46,7 +46,7 @@ export function CuerpoEstrategia({ clave, t }: { clave: ClaveCasa; t: Traduccion
 
   if (clave === "omega") return <>
     <h2 className="pg-sec">{t("estr_omega_entra")}</h2>
-    <Pasos t={t} claves={["estr_omega_e1", "estr_omega_e2", "estr_omega_e3"]} />
+    <Celdas items={[1, 2, 3].map(i => ({ titulo: t(`estr_omega_e${i}_t`), texto: t(`estr_omega_e${i}_d`) }))} />
     <h2 className="pg-sec">{t("estr_omega_sale")}</h2>
     <Celdas items={[1, 2, 3].map(i => ({ titulo: t(`estr_omega_s${i}`), texto: t(`estr_omega_s${i}_v`) }))} />
     <p className="pg-txt">{t("estr_omega_sale_d")}</p>

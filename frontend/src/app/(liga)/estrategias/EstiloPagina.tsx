@@ -82,7 +82,6 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
               </dl>
             </div>
             <div className="est-cta-caja">
-              <span className="ceja est-solo-desk">{t("estr_sig_ceja")}</span>
               <h2 className="est-solo-desk">{t("estr_sig_titulo")}</h2>
               <div className="acciones est-acciones-estilo">
                 <Link className="btn pri" href="/#tu-idea">{t("estr_estilo_crear")}</Link>

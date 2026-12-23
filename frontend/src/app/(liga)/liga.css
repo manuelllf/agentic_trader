@@ -1169,7 +1169,7 @@ html[data-theme="dark"] .lg {
    delante para ganar a `.lg .sencilla-cuerpo p`. */
 .lg .sencilla-cuerpo.arriba > #plan { width: 100%; max-width: 28rem; }
 .lg .cuenta-plan { padding-top: 18px; border-top: 1px solid var(--line); }
-.lg .cuenta-plan .cuenta-plan-etiqueta { margin: 0; font-size: 12px; font-weight: var(--w-strong); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.lg .cuenta-plan .cuenta-plan-etiqueta { margin: 0; font-size: 15px; line-height: 20px; color: var(--muted); }
 .lg .cuenta-plan .cuenta-plan-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .lg .cuenta-plan .cuenta-plan-titulo { margin: 0; font-size: 20px; font-weight: var(--w-num); letter-spacing: -.01em; color: var(--ink); }
 .lg .cuenta-plan .cuenta-plan-subtitulo { margin: 0; font-size: 16px; font-weight: var(--w-strong); color: var(--ink); }

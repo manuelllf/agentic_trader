@@ -154,7 +154,7 @@ export function ReferenciasCasa({ casas, idioma }: { casas: CasaAcumulada[]; idi
                 <span className="tile"><Icono nombre={ICONO_CASA[e.clave]} /></span>
                 <span className="fc-texto">
                   <b>{CASA[e.clave].nombre}</b>
-                  <small className="fc-ver">{t("portada_casa_ver")} →</small>
+                  <small className="fc-ver">{t("portada_casa_ver")}</small>
                 </span>
                 <span className="fc-cifras">
                   <b className="cifra">
@@ -281,7 +281,7 @@ export function LigaSemana({ idioma }: { idioma: Idioma }) {
           ))}
         </ol>
         <Link className="linea-semana-mas" href={hrefPublico("/como-funciona", idioma)}>
-          {t("portada_liga_como")} →
+          {t("portada_liga_como")}
         </Link>
       </div>
     </section>

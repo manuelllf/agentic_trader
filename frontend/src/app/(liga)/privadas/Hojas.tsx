@@ -105,7 +105,7 @@ export function HojaMetodo({ abierta, onCerrar, consultado }: {
         {consultado && <p>{t("private_leagues_market_checked", {
           time: new Date(consultado).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }),
         })}</p>}
-        <p><Link className="pv-enlace" href="/como-funciona">{t("private_leagues_view_rules")} →</Link></p>
+        <p><Link className="pv-enlace" href="/como-funciona">{t("private_leagues_view_rules")}</Link></p>
       </div>
     </Hoja>
   );

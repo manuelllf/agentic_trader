@@ -118,7 +118,7 @@
   "app_crear_ayuda_1_t": "Write it naturally",
   "app_crear_ayuda_1_d": "Your prompt turns into rules.",
   "app_crear_ayuda_2_t": "See who gets in at the top",
-  "app_crear_ayuda_2_d": "The first ones form your portfolio. Behind them are well-known companies: dimmed ones do not pass. Tap one to see why.",
+  "app_crear_ayuda_2_d": "Dimmed ones fail your rules; tap one to see which.",
   "app_crear_ayuda_3_t": "Tap a rule to change it",
   "app_crear_ayuda_3_d": "You can move its threshold or remove it.",
   "app_crear_ayuda_4_t": "Weight",

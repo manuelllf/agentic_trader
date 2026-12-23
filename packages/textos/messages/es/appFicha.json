@@ -96,7 +96,7 @@
   "app_porque_en_cartera": "{ticker} · en tu cartera",
   "app_porque_entraria": "{ticker} · entraría ahora",
   "app_porque_puesto": "{puesto}.ª · nota {nota}",
-  "app_porque_corte": "corte",
+  "app_porque_corte": "Corte",
   "app_porque_cumple": "{count, plural, one {Cumple tu regla} other {Cumple tus # reglas}}",
   "app_porque_no_este_mes": "No está en la cartera de este mes",
   "app_porque_y_mas": "{motivo} (y {count} más)",

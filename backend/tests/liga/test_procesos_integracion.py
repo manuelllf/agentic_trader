@@ -1365,12 +1365,12 @@ def test_el_aviso_sale_tambien_por_correo_a_la_direccion_propia_o_a_la_de_la_cue
                         "values (:u, true) on conflict (id) do update set avisos_correo = true"),
                    {"u": uid})
         avisos.avisar(db, uid, "sin_pregunta", name="Con pregunta")
-        assert enviados == [(cuenta, "Jugó sin su pregunta")]
+        assert enviados == [(cuenta, "Compitió sin su pregunta")]
 
         db.execute(text("update liga.perfiles_privados set correo_avisos = 'otra@ejemplo.com' "
                         "where id = cast(:u as uuid)"), {"u": uid})
         avisos.avisar(db, uid, "sin_pregunta", name="Con pregunta")
-        assert enviados[1:] == [("otra@ejemplo.com", "Jugó sin su pregunta")]
+        assert enviados[1:] == [("otra@ejemplo.com", "Compitió sin su pregunta")]
 
 
 def test_al_formar_se_avisa_de_la_cartera_y_de_lo_que_jugo_sin_su_pregunta(
@@ -1381,8 +1381,8 @@ def test_al_formar_se_avisa_de_la_cartera_y_de_lo_que_jugo_sin_su_pregunta(
 
     titulos = [c["title"] for e, c in empujes if e == suya]
     assert "Cartera lista" in titulos
-    assert "Jugó sin su pregunta" in titulos
-    sin = next(c for _, c in empujes if c["title"] == "Jugó sin su pregunta")
+    assert "Compitió sin su pregunta" in titulos
+    sin = next(c for _, c in empujes if c["title"] == "Compitió sin su pregunta")
     assert "Con pregunta" in sin["body"]
 
 

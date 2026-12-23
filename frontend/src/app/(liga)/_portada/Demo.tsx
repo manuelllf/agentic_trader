@@ -107,7 +107,6 @@ export function Demo({ datos, idioma }: Props) {
     <section className="seccion sand" id="tu-idea" aria-labelledby="titular">
       <div className="contenedor">
         <div className="cab-seccion">
-          <span className="ceja">{t("portada_tu_idea_ceja")}</span>
           <h2 id="titular">
             {datos
               ? t.rich("portada_titular", { pasan: miles(cuenta, idioma), n: nMostradas, num: (c) => <span className="num-d">{c}</span> })

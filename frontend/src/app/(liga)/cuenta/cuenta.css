@@ -82,16 +82,10 @@ html[data-theme="dark"] .lg main.cu-pagina {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* Baldosas tintadas por bloque, igual que IconoCuenta en la app. */
+/* Baldosa única en petróleo, como en la app; roja solo en peligro. */
 .lg .cu .cu-ico { width: 30px; height: 30px; border-radius: 8px; background: var(--accent-bg); color: var(--accent); }
 .lg .cu .cu-ico svg { width: 17px; height: 17px; }
-.lg .cu .cu-ico[data-glifo="dosPasos"] { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
-.lg .cu .cu-ico[data-glifo="clave"] { background: rgba(154, 107, 22, .14); color: #9A6B16; }
 .lg .cu .cu-ico.peligro { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .lg .cu .cu-ico[data-glifo="clave"] { background: rgba(218, 174, 84, .18); color: #DAAE54; }
-}
-html[data-theme="dark"] .lg .cu .cu-ico[data-glifo="clave"] { background: rgba(218, 174, 84, .18); color: #DAAE54; }
 
 /* Bloques de subpantallas (Nombre, Clave, Verificación, Avisos, Borrar). */
 .lg .cu-secciones { display: flex; flex-direction: column; gap: 22px; }

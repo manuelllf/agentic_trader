@@ -100,8 +100,8 @@ def test_con_el_correo_activado_el_aviso_sale_tambien_por_correo(buzon) -> None:
     assert avisos.avisar(_Db(perfil()), "u1", "sin_pregunta", name="Mi estrategia") == 0
     ((destino, asunto, texto, html),) = buzon
     assert destino == "ana@ejemplo.com"
-    assert asunto == "Jugó sin su pregunta"
-    assert "Mi estrategia juega este mes sin su pregunta. Tienes el motivo en Mías." in texto
+    assert asunto == "Compitió sin su pregunta"
+    assert "Mi estrategia compite este mes sin su pregunta. Tienes el motivo en Mías." in texto
     assert f"Ver en Vennett: {settings.url_publica}/mias" in texto
     assert f'href="{settings.url_publica}/mias"' in html
 
@@ -109,8 +109,8 @@ def test_con_el_correo_activado_el_aviso_sale_tambien_por_correo(buzon) -> None:
 def test_el_correo_sale_en_el_idioma_de_la_cuenta(buzon) -> None:  # noqa: ANN001
     avisos.avisar(_Db(perfil(idioma="en")), "u1", "sin_pregunta", name="Mi estrategia")
     ((_, asunto, texto, _),) = buzon
-    assert asunto == "Played without its question"
-    assert "Mi estrategia plays this month without its question. The reason is in My strategies." in texto
+    assert asunto == "It competed without its question"
+    assert "Mi estrategia competes this month without its question. The reason is in My strategies." in texto
     assert f"See it in Vennett: {settings.url_publica}/mias" in texto
 
 

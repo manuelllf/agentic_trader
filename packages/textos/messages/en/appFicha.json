@@ -96,7 +96,7 @@
   "app_porque_en_cartera": "{ticker} · in your portfolio",
   "app_porque_entraria": "{ticker} · would get in now",
   "app_porque_puesto": "#{puesto} · score {nota}",
-  "app_porque_corte": "cutoff",
+  "app_porque_corte": "Cutoff",
   "app_porque_cumple": "{count, plural, one {Meets your rule} other {Meets your # rules}}",
   "app_porque_no_este_mes": "Not in this month's portfolio",
   "app_porque_y_mas": "{motivo} (and {count} more)",

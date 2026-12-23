@@ -109,9 +109,9 @@ export function PorQueFicha({ id, locale, pesos, nombres }: Props) {
               {fila(nombres.get(u.ticker) ?? u.nombre, frase(subPuesto(u.puesto, u.nota, locale)), peso(Number(u.peso)), false)}
             </View>
             <View style={styles.corte}>
-              <View style={[styles.raya, { borderColor: color.accent }]} />
-              <Text style={[styles.corteTexto, { color: color.accent }]}>{t("app_porque_corte")}</Text>
-              <View style={[styles.raya, { borderColor: color.accent }]} />
+              <View style={[styles.raya, { borderColor: color.muted }]} />
+              <Text style={[styles.corteTexto, { color: color.muted }]}>{t("app_porque_corte")}</Text>
+              <View style={[styles.raya, { borderColor: color.muted }]} />
             </View>
           </>
         )}
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   ultima: { opacity: 0.55 },
   corte: { flexDirection: "row", alignItems: "center", gap: 8 },
   raya: { flex: 1, borderTopWidth: 1.5, borderStyle: "dashed" },
-  corteTexto: { fontSize: 11, fontWeight: "700", letterSpacing: 0.9, textTransform: "uppercase" },
+  corteTexto: { fontSize: 13, lineHeight: 18 },
   barra: { flexDirection: "row", gap: 4, paddingVertical: 10 },
   tramo: { flex: 1, height: 5, borderRadius: 3 },
   linea: { flexDirection: "row", justifyContent: "space-between", gap: 12 },

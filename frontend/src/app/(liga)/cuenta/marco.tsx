@@ -302,7 +302,7 @@ const GLIFOS = {
 };
 export type Glifo = keyof typeof GLIFOS;
 
-/** Baldosa de icono de 30 px como en la app: tintada por bloque; roja solo en lo que borra. */
+/** Baldosa de icono de 30 px como en la app: una tinta; roja solo en lo que borra. */
 export function Icono({ glifo, peligro = false }: { glifo: Glifo; peligro?: boolean }) {
   return (
     <span className={`cu-ico${peligro ? " peligro" : ""}`} data-glifo={glifo} aria-hidden="true">
