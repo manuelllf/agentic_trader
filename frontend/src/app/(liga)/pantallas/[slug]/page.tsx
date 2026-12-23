@@ -5,13 +5,13 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale, type Locale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { migasJsonLd, JsonLd } from "@/lib/jsonLd";
-import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
+import { URL_PUBLICA, metadataCompartir, tituloSeo } from "@/lib/sitio";
 import {
-  PANTALLAS, claveCorto, claveTexto, pantallaPorSlug, pantallaPorSlugEs, type PantallaCatalogo,
+  PANTALLAS, claveCorto, claveMetaTitulo, claveTexto, pantallaPorSlug, pantallaPorSlugEs, type PantallaCatalogo,
 } from "../catalogo";
 import { leerDetallePantalla, leerIndicePantallas, type FilaPantalla, type ResumenPantalla } from "../datos";
 import {
-  etiquetaSector, formatearDelta, formatearFecha, formatearNumero, formatearPerTxt, metricaNumero,
+  etiquetaSector, formatearDelta, formatearFecha, formatearMesAnio, formatearNumero, formatearPerTxt, metricaNumero,
   nombreVisible, perVisible, type Traductor,
 } from "../_ui/formato";
 import { DirectorioFila, type ItemDirectorio } from "../_ui/DirectorioFila";
@@ -28,10 +28,15 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const p = pantallaPorSlug(slug);
   if (!p) notFound();
-  const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
+  const [t, idioma, detalle] = await Promise.all([
+    getTranslations(), getLocale(), leerDetallePantalla(p.slug).catch(() => null),
+  ]);
+  const loc = normalizeLocale(idioma) ?? "es";
+  const iso = detalle?.snapshot?.scan_fecha ?? null;
+  const mesAnio = iso ? formatearMesAnio(iso, loc) : null;
   return metadataCompartir({
-    titulo: t(claveTexto(p.id, "titulo")),
-    descripcion: t(claveTexto(p.id, "descripcion")),
+    titulo: tituloSeo(t(claveMetaTitulo(p.id), { mes: loc === "en" && mesAnio ? `, ${mesAnio}` : "" })),
+    descripcion: t(claveTexto(p.id, "descripcion"), { fecha: mesAnio ? ` (${mesAnio})` : "" }),
     idioma,
     ruta: `/screener/${p.slug}`,
   });
@@ -253,8 +258,10 @@ export default async function DetallePantalla({ params }: Props) {
       "@context": "https://schema.org",
       "@type": "ItemList",
       name: titulo,
+      description: t(claveTexto(p.id, "descripcion"), { fecha: ` (${formatearMesAnio(snapshot.scan_fecha, idioma)})` }),
       inLanguage: idioma,
       url,
+      dateModified: snapshot.scan_at || snapshot.scan_fecha,
       numberOfItems: snapshot.resumen.total_pasan,
       itemListElement: snapshot.filas.map((fila, idx) => {
         const nombre = nombreVisible(fila.ticker, fila.nombre);
@@ -269,6 +276,16 @@ export default async function DetallePantalla({ params }: Props) {
           },
         };
       }),
+    }, {
+      "@context": "https://schema.org",
+      "@type": "Dataset",
+      name: titulo,
+      description: t(claveTexto(p.id, "descripcion"), { fecha: ` (${formatearMesAnio(snapshot.scan_fecha, idioma)})` }),
+      url,
+      inLanguage: idioma,
+      creator: { "@type": "Organization", name: "Vennett", url: URL_PUBLICA },
+      dateModified: snapshot.scan_at || snapshot.scan_fecha,
+      temporalCoverage: snapshot.scan_fecha,
     }] : []),
   ];
 

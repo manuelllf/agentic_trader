@@ -4,7 +4,6 @@ import { listarPublicados } from "@/lib/blog/publico";
 import { leerCiclo } from "@/lib/aprender";
 import { activosDisponibles } from "@/lib/liga/activos";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
-import { PANTALLAS } from "@/app/(liga)/pantallas/catalogo";
 import { RUTAS_CALCULADORAS, rutaEnIngles } from "@/i18n/rutas";
 import { FECHA_SITIO } from "@/lib/sitio";
 
@@ -29,7 +28,6 @@ const FIJAS = [
   "/estrategias/estrategia-calidad", "/estrategias/estrategia-maduros", "/estrategias/estrategia-dividendo",
   "/estrategias/estrategia-crecimiento", "/estrategias/estrategia-balance", "/estrategias/estrategia-castigadas",
   "/estrategias/estrategia-pequenas", ...RUTAS_CALCULADORAS,
-  "/screener", ...PANTALLAS.filter(p => p.disponible).map(p => `/screener/${p.slug}`),
   "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/legal/borrar-cuenta", "/liga",
   "/quienes-somos", "/politica-editorial",
 ];
@@ -57,14 +55,15 @@ it("anuncia los slugs ingleses nuevos en guías, estrategias, calculadoras y leg
     "https://vennett.app/en/calculators/compound-interest", "https://vennett.app/en/calculators/fund-fees",
     "https://vennett.app/en/legal/notice", "https://vennett.app/en/legal/privacy", "https://vennett.app/en/legal/terms",
     "https://vennett.app/legal/borrar-cuenta", "https://vennett.app/en/legal/delete-account",
-    "https://vennett.app/screener/acciones-per-bajo-eeuu",
   ]) expect(locs).toContain(url);
+  // El screener vive solo en sitemap-screens.xml, sin duplicar en este sitemap.
   for (const url of [
     "https://vennett.app/screener", "https://vennett.app/en/screener",
+    "https://vennett.app/screener/acciones-per-bajo-eeuu",
     "https://vennett.app/en/screener/low-pe-us-stocks",
     "https://vennett.app/screener/mejores-sp500", "https://vennett.app/en/screener/top-rated-sp500-stocks",
     "https://vennett.app/screener/peores-sp500", "https://vennett.app/en/screener/lowest-rated-sp500-stocks",
-  ]) expect(locs).toContain(url);
+  ]) expect(locs).not.toContain(url);
 });
 
 it("incluye las 7 rutas de calculadoras en español e inglés con lastModified y alternates", async () => {

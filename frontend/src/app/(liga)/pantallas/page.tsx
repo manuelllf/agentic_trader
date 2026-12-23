@@ -3,18 +3,23 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
 import { escaparJsonLd } from "@/lib/blog/publico";
-import { URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
+import { URL_PUBLICA, metadataCompartir, tituloSeo } from "@/lib/sitio";
 import { FAMILIAS, ORDEN_INDICE, PANTALLAS, claveReglaCorta, claveTexto, type PantallaCatalogo } from "./catalogo";
 import { leerIndicePantallas } from "./datos";
-import { formatearFecha, formatearNumero } from "./_ui/formato";
+import { formatearFecha, formatearMesAnio, formatearNumero } from "./_ui/formato";
 import { IndiceCliente } from "./_ui/IndiceCliente";
 import type { ItemDirectorio } from "./_ui/DirectorioFila";
 
 export async function generateMetadata() {
-  const [t, idioma] = await Promise.all([getTranslations(), getLocale()]);
+  const [t, idioma, datos] = await Promise.all([
+    getTranslations(), getLocale(), leerIndicePantallas().catch(() => null),
+  ]);
+  const loc = normalizeLocale(idioma) ?? "es";
+  const iso = datos?.ultimo_escaneo ?? null;
+  const mesAnio = iso ? formatearMesAnio(iso, loc) : null;
   return metadataCompartir({
-    titulo: t("pantallas_indice_meta_titulo"),
-    descripcion: t("pantallas_indice_meta_descripcion"),
+    titulo: tituloSeo(t("pantallas_indice_meta_titulo", { mes: loc === "en" && mesAnio ? `, ${mesAnio}` : "" })),
+    descripcion: t("pantallas_indice_meta_descripcion", { fecha: mesAnio ? ` (${mesAnio})` : "" }),
     idioma,
     ruta: "/screener",
   });
@@ -42,7 +47,9 @@ export default async function IndicePantallas() {
       "@context": "https://schema.org",
       "@type": "ItemList",
       name: t("pantallas_indice_titulo"),
+      description: t("pantallas_indice_meta_descripcion", { fecha: datos?.ultimo_escaneo ? ` (${formatearMesAnio(datos.ultimo_escaneo, idioma)})` : "" }),
       inLanguage: idioma,
+      ...(datos?.ultimo_escaneo ? { dateModified: datos.ultimo_escaneo } : {}),
       itemListElement: disponibles.map((p, idx) => ({
         "@type": "ListItem",
         position: idx + 1,

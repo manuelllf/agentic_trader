@@ -16,6 +16,6 @@ export default function robots(): MetadataRoute.Robots {
       { userAgent: "*", ...REGLAS_PUBLICAS },
       ...BOTS_IA.map((bot) => ({ userAgent: bot.nombre, ...REGLAS_PUBLICAS })),
     ],
-    sitemap: `${URL_PUBLICA}/sitemap.xml`,
+    sitemap: [`${URL_PUBLICA}/sitemap.xml`, `${URL_PUBLICA}/sitemap-screens.xml`],
   };
 }

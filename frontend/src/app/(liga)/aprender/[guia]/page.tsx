@@ -9,7 +9,8 @@ import { JsonLd, migasJsonLd } from "@/lib/jsonLd";
 import { enlacesFirma } from "@/components/FirmaAutor";
 import { AUTOR_PUBLICO, PERFILES_PUBLICOS, URL_PUBLICA, metadataCompartir } from "@/lib/sitio";
 import { Contacto } from "../../legal/datos";
-import { GUIAS, GUIAS_GENERALES, guiasVisibles, todasLasGuias } from "../guias";
+import { GUIAS, GUIAS_GENERALES, SCREENER_GUIA, guiasVisibles, todasLasGuias } from "../guias";
+import { PANTALLAS, claveCorto } from "../../pantallas/catalogo";
 import { Chevron, CuerpoGuia } from "../_ui/Guias";
 import "../../liga/ranking.css";
 import "../../_ui/grupos.css";
@@ -67,6 +68,12 @@ export default async function PaginaGuia({ params }: Props) {
       <h1>{t(`learn_${g.clave}_t`)}</h1>
       <p className="pg-lead">{t(`learn_${g.clave}_lead`)}</p>
       <CuerpoGuia clave={g.clave} ciclo={ciclo} mercado={mercado} t={t} locale={locale} conActivos={conActivos} />
+      {(SCREENER_GUIA[g.clave]?.length ?? 0) > 0 && <>
+        <h2 className="pg-sec">{t("learn_screener_titulo")}</h2>
+        <ul className="cu-grupo">{(SCREENER_GUIA[g.clave] ?? []).map(id => PANTALLAS.find(p => p.id === id)).filter(Boolean).map(p => <li key={p!.id}>
+          <Link className="cu-celda alta" href={`/screener/${p!.slug}`}><span className="t"><b>{t(claveCorto(p!.id))}</b></span><span /><Chevron /></Link>
+        </li>)}</ul>
+      </>}
       <p className="pg-firma">{t.rich("firma_articulo", { autor: AUTOR_PUBLICO, ...enlacesFirma(normalizeLocale(locale) ?? "es") })}</p>
       {general && <>
         <p className="cu-cab">{t("learn_gen_leer_mas")}</p>

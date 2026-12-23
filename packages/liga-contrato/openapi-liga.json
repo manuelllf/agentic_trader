@@ -572,6 +572,44 @@
         "title": "AppConfigOut",
         "type": "object"
       },
+      "AtribucionMcpOut": {
+        "properties": {
+          "empresas": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EmpresaAtribucionMcp"
+            },
+            "title": "Empresas",
+            "type": "array"
+          },
+          "estrategia_id": {
+            "title": "Estrategia Id",
+            "type": "string"
+          },
+          "estrategia_nombre": {
+            "title": "Estrategia Nombre",
+            "type": "string"
+          },
+          "jornada": {
+            "$ref": "#/components/schemas/ResumenJornadaMcp"
+          },
+          "sectores": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SectorAtribucionMcp"
+            },
+            "title": "Sectores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "estrategia_id",
+          "estrategia_nombre",
+          "jornada"
+        ],
+        "title": "AtribucionMcpOut",
+        "type": "object"
+      },
       "AuditoriaOut": {
         "properties": {
           "accion": {
@@ -1429,6 +1467,36 @@
           "serie"
         ],
         "title": "CasaAcumulada",
+        "type": "object"
+      },
+      "CasaHistorialOut": {
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "diferencia": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Diferencia",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "rentabilidad": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Rentabilidad",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "nombre",
+          "rentabilidad",
+          "diferencia"
+        ],
+        "title": "CasaHistorialOut",
         "type": "object"
       },
       "CasaSemana": {
@@ -2865,6 +2933,53 @@
           "jugaron"
         ],
         "title": "EmbudoOut",
+        "type": "object"
+      },
+      "EmpresaAtribucionMcp": {
+        "properties": {
+          "aporte": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Aporte",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "peso": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Peso",
+            "type": "string"
+          },
+          "rentabilidad": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Rentabilidad",
+            "type": "string"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "nombre",
+          "peso",
+          "rentabilidad",
+          "aporte"
+        ],
+        "title": "EmpresaAtribucionMcp",
         "type": "object"
       },
       "EmpresaBusquedaOut": {
@@ -4820,6 +4935,26 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HistorialCasaOut": {
+        "properties": {
+          "jornadas": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/JornadaHistorialOut"
+            },
+            "title": "Jornadas",
+            "type": "array"
+          },
+          "temporada": {
+            "$ref": "#/components/schemas/TemporadaOut"
+          }
+        },
+        "required": [
+          "temporada"
+        ],
+        "title": "HistorialCasaOut",
+        "type": "object"
+      },
       "HistorialVisitas": {
         "properties": {
           "filas": {
@@ -5323,6 +5458,45 @@
           "rentabilidad"
         ],
         "title": "JornadaFichaOut",
+        "type": "object"
+      },
+      "JornadaHistorialOut": {
+        "properties": {
+          "dia_base": {
+            "format": "date",
+            "title": "Dia Base",
+            "type": "string"
+          },
+          "dia_fin": {
+            "format": "date",
+            "title": "Dia Fin",
+            "type": "string"
+          },
+          "estrategias": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CasaHistorialOut"
+            },
+            "title": "Estrategias",
+            "type": "array"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "integer"
+          },
+          "sp500": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sp500",
+            "type": "string"
+          }
+        },
+        "required": [
+          "numero",
+          "dia_base",
+          "dia_fin",
+          "sp500"
+        ],
+        "title": "JornadaHistorialOut",
         "type": "object"
       },
       "JornadaIn": {
@@ -9915,6 +10089,31 @@
           "conceder"
         ],
         "title": "RolIn",
+        "type": "object"
+      },
+      "SectorAtribucionMcp": {
+        "properties": {
+          "aporte": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Aporte",
+            "type": "string"
+          },
+          "peso": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Peso",
+            "type": "string"
+          },
+          "sector": {
+            "title": "Sector",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sector",
+          "peso",
+          "aporte"
+        ],
+        "title": "SectorAtribucionMcp",
         "type": "object"
       },
       "SemanaDemo": {
@@ -18426,6 +18625,76 @@
         ]
       }
     },
+    "/liga/mcp/estrategias/{id}/atribucion": {
+      "get": {
+        "operationId": "atribucion_estrategia_liga_mcp_estrategias__id__atribucion_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "jornada",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jornada"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtribucionMcpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Atribucion Estrategia",
+        "tags": [
+          "liga-mcp"
+        ]
+      }
+    },
     "/liga/mcp/posicion": {
       "get": {
         "operationId": "posicion_propia_liga_mcp_posicion_get",
@@ -19276,6 +19545,52 @@
           }
         },
         "summary": "Clasificacion",
+        "tags": [
+          "liga"
+        ]
+      }
+    },
+    "/liga/publico/historial-casa": {
+      "get": {
+        "description": "Historial por jornada cerrada de la casa frente al S&P: solo resultados, nunca carteras.",
+        "operationId": "historial_casa_liga_publico_historial_casa_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "default": 12,
+              "maximum": 52,
+              "minimum": 1,
+              "title": "Limite",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistorialCasaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Historial Casa",
         "tags": [
           "liga"
         ]

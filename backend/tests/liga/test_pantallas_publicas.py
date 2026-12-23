@@ -462,6 +462,35 @@ def test_asset_management_sin_float_ni_ebitda_queda_fuera() -> None:
         assert dentro in tickers, dentro
 
 
+def test_asset_management_sin_nombre_legible_queda_fuera_aunque_tenga_float_y_ebitda() -> None:
+    # CET en producción: nombre guardado "11017", industria Asset Management y con
+    # floatShares y ebitda; sin nombre legible no hay gestora enseñable, es un fondo.
+    con_datos = {"floatShares": 1000, "ebitda": 10}
+    crudos = [
+        _crudo("CET", nombre="11017", sector="Financial Services",
+               industria="Asset Management", metricas=con_datos),
+        _crudo("AEF", nombre="27762", sector="Financial Services",
+               industria="Asset Management", metricas=con_datos),
+        _crudo("SINNOMBRE", nombre="", sector="Financial Services",
+               industria="Asset Management", metricas=con_datos),
+        _crudo("BLK", nombre="BlackRock, Inc.", sector="Financial Services",
+               industria="Asset Management", metricas=con_datos),
+        _crudo("NUMSOFTWARE", nombre="11017", industria="Software - Application",
+               metricas=con_datos),
+    ]
+    tickers = {f["ticker"] for f in _filas(*crudos)}
+    for fuera in ("CET", "AEF", "SINNOMBRE"):
+        assert fuera not in tickers, fuera
+    for dentro in ("BLK", "NUMSOFTWARE"):
+        assert dentro in tickers, dentro
+    assert p._fuera_del_screener(
+        None, "Financial Services", "Asset Management", con_datos) is True
+    assert p._fuera_del_screener(
+        "11017", "Financial Services", "Asset Management", con_datos) is True
+    assert p._fuera_del_screener(
+        "BlackRock, Inc.", "Financial Services", "Asset Management", con_datos) is False
+
+
 def test_la_exclusion_saca_fondos_de_filas_recuentos_y_mediana() -> None:
     snapshot = _snapshot(
         "financieras-infravaloradas",

@@ -37,6 +37,11 @@ export const CALCULADORA_GUIA: Partial<Record<Guia["clave"], string>> = {
 // Guía hermana que se enlaza tras el cuerpo; su texto va en learn_<clave>_rel_d.
 export const GUIA_RELACIONADA: Partial<Record<Guia["clave"], Guia["clave"]>> = { g16: "g17", g17: "g16" };
 
+// Listas del screener que aplican a cada guía; los ids son los del catálogo de pantallas.
+export const SCREENER_GUIA: Partial<Record<Guia["clave"], readonly string[]>> = {
+  g2: ["roe"], g8: ["top500"], g13: ["pequenas", "medianas"], g16: ["per_bajo", "margen"], g17: ["per_bajo"],
+};
+
 export type Guia = (typeof GUIAS)[number] | (typeof GUIAS_GENERALES)[number];
 
 export function guiasVisibles(): Guia[] {

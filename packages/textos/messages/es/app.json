@@ -1,14 +1,4 @@
 {
-  "app_bienvenida_titulo": "Invierte en papel.\nMídete al mercado.",
-  "app_bienvenida_subtitulo": "Crea una cartera con reglas claras y compite cada semana.",
-  "app_bienvenida_paso1_t": "Tus reglas, tu cartera",
-  "app_bienvenida_paso1_d": "Eliges qué empresas entran y qué peso tiene cada una.",
-  "app_bienvenida_paso2_t": "Cierres reales frente al índice",
-  "app_bienvenida_paso2_d": "Medimos tu cartera con precios reales de mercado, jornada a jornada.",
-  "app_bienvenida_paso3_t": "Liga pública y ligas privadas",
-  "app_bienvenida_paso3_d": "Compite contra las estrategias de referencia de Vennett o crea una liga con tu grupo.",
-  "app_bienvenida_confianza": "Sin dinero real · Sin conectar tu bróker",
-  "app_bienvenida_ver_liga": "Ver la Liga",
   "app_bienvenida_empezar": "Empezar",
   "app_bienvenida_ya_tengo": "Ya tengo cuenta",
   "app_mias_sin_sesion_t": "Entra para ver tus estrategias",
@@ -233,8 +223,5 @@
   "app_ficha_sub_autor": "De {autor}",
   "app_ficha_sub_retirada": "Estrategia retirada",
   "app_ficha_semana": "Esta semana · jornada {numero} de {total}",
-  "app_ficha_escudo": "Escudo de {nombre}",
-  "app_bienvenida_omitir": "Omitir",
-  "app_bienvenida_sin_cuenta": "Mirar la liga sin cuenta",
-  "app_bienvenida_etiqueta_tuya": "Tu estrategia"
+  "app_ficha_escudo": "Escudo de {nombre}"
 }

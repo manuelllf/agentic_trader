@@ -77,6 +77,8 @@
   "api_error_escribiste_una_pregunta_pero_no_le_has_dado_peso_subele_el_peso_o_quitala": "Escribiste una pregunta pero no le has dado peso. Súbele el peso o quítala.",
   "api_error_le_has_dado_peso_a_tu_pregunta_pero_no_la_has_escrito_escribela_o_pon_su_peso_a_0": "Le has dado peso a tu pregunta pero no la has escrito. Escríbela o pon su peso a 0.",
   "api_error_no_existe_esa_estrategia": "No existe esa estrategia.",
+  "api_error_jornada_no_cerrada_mcp": "Esa jornada no está cerrada para esta estrategia.",
+  "api_error_atribucion_sin_precios": "Faltan precios para calcular la atribución de esa jornada.",
   "api_error_todavia_no_has_guardado_ninguna_receta": "Todavía no has guardado ninguna receta.",
   "api_error_no_existe_esa_receta": "No existe esa receta.",
   "api_error_los_pagos_todavia_no_estan_activos": "Esta opción todavía no está disponible.",

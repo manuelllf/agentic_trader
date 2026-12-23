@@ -24,6 +24,7 @@ from app.liga.comparativa import (
     RentabilidadAcumulada,
     clasificacion_viva,
     movimientos_rentabilidad,
+    periodos_cerrados,
     rentabilidad_sp_temporada,
     retornos_acumulados,
     series_acumuladas,
@@ -459,6 +460,59 @@ def jornadas_recientes(cuantas: int = Query(10, ge=1, le=20),
                       sp=f.sp)
         for f in reversed(filas)
     ])
+
+
+class CasaHistorialOut(BaseModel):
+    clave: str
+    nombre: str
+    rentabilidad: Decimal
+    diferencia: Decimal
+
+
+class JornadaHistorialOut(BaseModel):
+    numero: int
+    dia_base: date
+    dia_fin: date
+    sp500: Decimal
+    estrategias: list[CasaHistorialOut] = []
+
+
+class HistorialCasaOut(BaseModel):
+    temporada: TemporadaOut
+    jornadas: list[JornadaHistorialOut] = []
+
+
+@router.get("/historial-casa", response_model=HistorialCasaOut,
+            dependencies=[Depends(db_anon)])
+def historial_casa(limite: int = Query(12, ge=1, le=52),
+                   db: Session = Depends(db_anon)) -> HistorialCasaOut:
+    """Historial por jornada cerrada de la casa frente al S&P: solo resultados, nunca carteras."""
+    t = _temporada(db, None)
+    if t is None:
+        raise HTTPException(404, "Esa temporada no existe.")
+    casa = db.execute(text("""
+        select id::text as id, casa_clave, nombre from liga.estrategias
+        where tipo = 'casa' and casa_clave is not null
+    """)).all()
+    orden = {"alpha": 0, "omega": 1, "lambda": 2}
+    casa.sort(key=lambda f: orden.get(f.casa_clave, 99))
+    por_id = {f.id: f for f in casa}
+    por_jornada: dict[int, JornadaHistorialOut] = {}
+    for eid, periodos in periodos_cerrados(db, list(por_id)).items():
+        f = por_id[eid]
+        for p in periodos:
+            if p["temporada_id"] != t.id:
+                continue
+            j = por_jornada.get(p["jornada_id"])
+            if j is None:
+                j = JornadaHistorialOut(numero=p["numero"], dia_base=p["dia_base"],
+                                        dia_fin=p["dia_fin"], sp500=p["sp500"])
+                por_jornada[p["jornada_id"]] = j
+            j.estrategias.append(CasaHistorialOut(
+                clave=f.casa_clave, nombre=f.nombre,
+                rentabilidad=p["rentabilidad"], diferencia=p["rentabilidad"] - p["sp500"]))
+    jornadas = sorted(por_jornada.values(), key=lambda j: (j.dia_base, j.numero))[-limite:]
+    return HistorialCasaOut(temporada=t, jornadas=jornadas)
 
 
 @router.get("/premio", response_model=PremioOut, dependencies=[Depends(db_anon)])

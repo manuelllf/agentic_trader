@@ -77,6 +77,8 @@
   "api_error_escribiste_una_pregunta_pero_no_le_has_dado_peso_subele_el_peso_o_quitala": "You wrote a question without assigning a weight. Increase its weight or remove it.",
   "api_error_le_has_dado_peso_a_tu_pregunta_pero_no_la_has_escrito_escribela_o_pon_su_peso_a_0": "You assigned a weight to your question but have not written it. Write it or set its weight to 0.",
   "api_error_no_existe_esa_estrategia": "This strategy does not exist.",
+  "api_error_jornada_no_cerrada_mcp": "That round is not closed for this strategy.",
+  "api_error_atribucion_sin_precios": "Missing prices to calculate the attribution for that round.",
   "api_error_todavia_no_has_guardado_ninguna_receta": "You have not saved a recipe yet.",
   "api_error_no_existe_esa_receta": "This recipe does not exist.",
   "api_error_los_pagos_todavia_no_estan_activos": "This option is not available yet.",

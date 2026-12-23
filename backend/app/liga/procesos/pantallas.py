@@ -424,12 +424,15 @@ def _clave_con_dato(datos: Mapping[str, Any], clave: str) -> bool:
 
 def _fuera_del_screener(nombre: str | None, sector: str | None, industria: str | None,
                         metricas: object) -> bool:
-    """Fondos y sociedades pantalla fuera: primero Asset Management sin floatShares ni
-    ebitda, luego la industria guardada y el nombre. Los REIT se quedan."""
+    """Fondos fuera: Asset Management sin floatShares ni ebitda o sin nombre legible,
+    luego la industria guardada y el nombre. Los REIT se quedan."""
     ind = (industria or "").strip().casefold()
     datos = _metricas_dict(metricas)
-    if (ind == "asset management" and not _clave_con_dato(datos, "floatShares")
-            and not _clave_con_dato(datos, "ebitda")):
+    sin_nombre_legible = not any(c.isalpha() for c in (nombre or ""))
+    if ind == "asset management" and (
+            sin_nombre_legible
+            or (not _clave_con_dato(datos, "floatShares")
+                and not _clave_con_dato(datos, "ebitda"))):
         return True
     if "closed-end" in ind or "exchange-traded fund" in ind or "shell compan" in ind:
         return True

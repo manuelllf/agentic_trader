@@ -17,7 +17,7 @@ describe("robots", () => {
         { userAgent: "*", ...REGLAS_ESPERADAS },
         ...BOTS_IA.map((bot) => ({ userAgent: bot.nombre, ...REGLAS_ESPERADAS })),
       ],
-      sitemap: "https://vennett.app/sitemap.xml",
+      sitemap: ["https://vennett.app/sitemap.xml", "https://vennett.app/sitemap-screens.xml"],
     });
   });
 

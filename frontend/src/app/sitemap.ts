@@ -5,12 +5,12 @@ import { listarPublicados } from "@/lib/blog/publico";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
 import { ESTRATEGIAS_CASA } from "@/app/(liga)/estrategias/casas";
 import { ESTILOS, slugDeEstilo } from "@/app/(liga)/estrategias/estilos";
-import { PANTALLAS } from "@/app/(liga)/pantallas/catalogo";
 import { listarPublicados as listarCripticos } from "@/lib/criptico/publico";
 import { activosDisponibles } from "@/lib/liga/activos";
 import { asistentesMcpHabilitado } from "@/app/(liga)/cuenta/asistentes/habilitado";
 
 // Se genera por petición: la compilación no tiene API. La caché de las llamadas dura cinco minutos.
+// El screener va solo en sitemap-screens.xml, con la fecha real del escaneo.
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -26,7 +26,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/estrategias", ...ESTRATEGIAS_CASA.map(e => `/estrategias/${e.slug}`),
     ...ESTILOS.map(e => `/estrategias/${slugDeEstilo(e.clave)}`),
     ...rutasCalculadoras,
-    "/screener", ...PANTALLAS.filter(p => p.disponible).map(p => `/screener/${p.slug}`),
     "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/legal/borrar-cuenta", "/liga",
     "/quienes-somos", "/politica-editorial",
     ...(asistentesMcpHabilitado() ? ["/mcp"] : [])]

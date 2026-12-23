@@ -19,10 +19,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.liga import acceso, comparativa, estrategias, rutas_publicas
+from app.liga import acceso, comparativa, estrategias, rendimiento, rutas_publicas
 from app.liga.auth import Identidad, require_usuario
 from app.liga.comparativa import RentabilidadAcumulada
 from app.liga.db import db_usuario
+from app.liga.motor.rentabilidad import aportes
 from app.liga.nombres_empresas import corto
 from app.liga.procesos import diario
 from app.liga.rutas_estrategias import RecetaIn
@@ -113,6 +114,29 @@ class ResultadoJornadaMcp(BaseModel):
     rentabilidad: Decimal
     sp500: Decimal
     diferencia: Decimal
+
+
+class EmpresaAtribucionMcp(BaseModel):
+    ticker: str
+    nombre: str
+    sector: str | None = None
+    peso: Decimal
+    rentabilidad: Decimal
+    aporte: Decimal
+
+
+class SectorAtribucionMcp(BaseModel):
+    sector: str
+    peso: Decimal
+    aporte: Decimal
+
+
+class AtribucionMcpOut(BaseModel):
+    estrategia_id: str
+    estrategia_nombre: str
+    jornada: ResumenJornadaMcp
+    empresas: list[EmpresaAtribucionMcp] = []
+    sectores: list[SectorAtribucionMcp] = []
 
 
 class PosicionEstrategiaMcp(BaseModel):
@@ -367,6 +391,84 @@ def resultados_propios(
         )
         for eid, p in todos[:limite]
     ]
+
+
+@router.get("/estrategias/{id}/atribucion", response_model=AtribucionMcpOut)
+def atribucion_estrategia(
+    id: uuid.UUID,  # noqa: A002
+    jornada: int | None = Query(None, ge=1),
+    _ident: Identidad = Depends(require_usuario),
+    db: Session = Depends(db_usuario),
+) -> AtribucionMcpOut:
+    # Solo del titular y solo de una jornada cerrada: lo que la ficha ya enseña a su dueño.
+    f = db.execute(text("""
+        select id::text as id, nombre
+        from liga.estrategias
+        where id = :i and dueno_id = (select auth.uid()) and tipo = 'usuario'
+    """), {"i": id}).one_or_none()
+    if f is None:
+        raise HTTPException(404, _NO_ENCONTRADA)
+
+    periodos = comparativa.periodos_cerrados(db, [f.id]).get(f.id, [])
+    elegido = next((p for p in periodos if jornada is not None and p["numero"] == jornada),
+                   periodos[-1] if jornada is None and periodos else None)
+    if elegido is None:
+        raise HTTPException(422, "Esa jornada no está cerrada para esta estrategia.")
+
+    ins = db.execute(text("""
+        select i.id as inscripcion_id, j.foto_id
+        from liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id
+        where i.estrategia_id = :e and i.jornada_id = :j limit 1
+    """), {"e": id, "j": elegido["jornada_id"]}).one_or_none()
+    if ins is None:
+        raise HTTPException(422, "Esa jornada no está cerrada para esta estrategia.")
+
+    posiciones = db.execute(text(
+        "select ticker, peso from liga.posiciones where inscripcion_id = :i order by ticker"
+    ), {"i": ins.inscripcion_id}).all()
+    holdings = [(p.ticker, Decimal(str(p.peso))) for p in posiciones]
+    tickers = [t for t, _ in holdings]
+
+    foto = {}
+    if ins.foto_id is not None and tickers:
+        foto = {r.ticker: r for r in db.execute(text("""
+            select distinct on (ticker) ticker, name, sector from fundamentals_snapshot
+            where foto_id = :f and ticker = any(cast(:t as text[]))
+            order by ticker, id desc
+        """), {"f": ins.foto_id, "t": tickers}).all()}
+
+    empresas: list[EmpresaAtribucionMcp] = []
+    if holdings:
+        series = rendimiento._cierres(tickers, elegido["dia_base"])
+        try:
+            filas = aportes(holdings, series, elegido["dia_base"], elegido["dia_fin"])
+        except ValueError:
+            raise HTTPException(
+                422, "Faltan precios para calcular la atribución de esa jornada.") from None
+        for ticker, peso, rent, aporte in filas:
+            ref = foto.get(ticker)
+            empresas.append(EmpresaAtribucionMcp(
+                ticker=ticker,
+                nombre=corto(ticker, ref.name if ref else None),
+                sector=ref.sector if ref else None,
+                peso=peso, rentabilidad=rent, aporte=aporte))
+
+    por_sector: dict[str, SectorAtribucionMcp] = {}
+    for e in empresas:
+        if e.sector is None:
+            continue
+        grupo = por_sector.get(e.sector)
+        if grupo is None:
+            por_sector[e.sector] = SectorAtribucionMcp(
+                sector=e.sector, peso=e.peso, aporte=e.aporte)
+        else:
+            grupo.peso += e.peso
+            grupo.aporte += e.aporte
+    sectores = sorted(por_sector.values(), key=lambda s: (-s.aporte, s.sector))
+
+    return AtribucionMcpOut(
+        estrategia_id=f.id, estrategia_nombre=f.nombre,
+        jornada=_resumen_jornada(elegido), empresas=empresas, sectores=sectores)
 
 
 @router.get("/posicion", response_model=PosicionMcpOut)

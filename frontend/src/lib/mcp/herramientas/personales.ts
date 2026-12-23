@@ -168,6 +168,62 @@ const resultadosPropios: DefinicionHerramienta<typeof esquemaResultados, Context
   },
 };
 
+const esquemaAtribucion = z.strictObject({
+  strategy_id: z.uuid().describe("UUID of one of the signed-in user's own strategies."),
+  round: z.number().int().min(1).max(52).optional().describe("Optional. Closed round number to explain. Omit for the latest closed round."),
+  lang: idiomaSchema,
+});
+
+type AtribucionApi = {
+  estrategia_id: string; estrategia_nombre: string;
+  jornada: JornadaApi;
+  empresas: { ticker: string; nombre: string; sector: string | null; peso: Decimal; rentabilidad: Decimal; aporte: Decimal }[];
+  sectores: { sector: string; peso: Decimal; aporte: Decimal }[];
+};
+
+// Solo una jornada cerrada y solo estrategias del titular: es lo que la ficha ya enseña a su dueño.
+const atribucionJornada: DefinicionHerramienta<typeof esquemaAtribucion, ContextoPersonal> = {
+  nombre: "get_my_round_attribution",
+  titulo: "My round attribution",
+  descripcion:
+    "Explains one CLOSED round of ONE strategy owned by the signed-in user: which companies and sectors added or subtracted points (weight, company return and contribution in percentage points, dividends included), versus the S&P 500 round result. Omit round for the latest closed round. Returns not found for strategies of other users.",
+  esquema: esquemaAtribucion,
+  async ejecutar({ strategy_id, round, lang }, { token }) {
+    const url = urlPublica("/mias", lang);
+    const r = await leerPropio<AtribucionApi>(`/estrategias/${strategy_id}/atribucion`, token, { jornada: round });
+    if (!r.ok) return sinDatos(r, lang, url);
+    const d = r.datos;
+    return {
+      datos: conAviso(
+        {
+          strategy_id: d.estrategia_id,
+          strategy: d.estrategia_nombre,
+          round: jornada(d.jornada),
+          companies: d.empresas.map((e) => ({
+            ticker: e.ticker,
+            name: e.nombre,
+            sector: e.sector,
+            weight_pct: pct(e.peso),
+            return_pct: pct(e.rentabilidad),
+            contribution_pp: pct(e.aporte),
+          })),
+          sectors: d.sectores.map((s) => ({
+            sector: s.sector,
+            weight_pct: pct(s.peso),
+            contribution_pp: pct(s.aporte),
+          })),
+          note: lang === "en"
+            ? "Contributions sum to the round return; cash yields 0%. Returns include dividends."
+            : "Las contribuciones suman la rentabilidad de la jornada; la caja rinde 0 %. Las rentabilidades incluyen dividendos.",
+        },
+        lang,
+        url,
+        d.jornada.dia_fin,
+      ),
+    };
+  },
+};
+
 const esquemaPosicion = z.strictObject({ lang: idiomaSchema });
 
 type PosicionApi = {
@@ -268,6 +324,7 @@ export const HERRAMIENTAS_PERSONALES: HerramientaAny<ContextoPersonal>[] = [
   misEstrategias,
   detalleEstrategia,
   resultadosPropios,
+  atribucionJornada,
   posicionEnLiga,
   catalogoPersonal,
   comprobarPersonal,

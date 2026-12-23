@@ -60,13 +60,14 @@ describe("MCP público", () => {
     expect(texto).toContain("vennett-public");
   });
 
-  it("lista las ocho herramientas, todas de solo lectura", async () => {
+  it("lista las once herramientas, todas de solo lectura", async () => {
     const cuerpo = await (await moderna("tools/list")).json();
     const tools = cuerpo.result.tools as { name: string; annotations: unknown }[];
     expect(tools.map((t) => t.name)).toEqual([
       "get_league_standings", "get_house_strategies", "run_financial_calculator",
       "search_blog_articles", "get_blog_article", "get_glossary_guide",
       "get_strategy_catalog", "check_strategy_draft",
+      "list_stock_screens", "get_stock_screen", "get_house_round_history",
     ]);
     for (const t of tools) {
       expect(t.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
@@ -191,6 +192,98 @@ describe("MCP público", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain("/liga/catalogo");
     expect((init.headers as Record<string, string>)["Accept-Language"]).toBe("en");
+  });
+
+  it("lista el screener y devuelve una lista por slug en español o inglés", async () => {
+    const meta = {
+      clave: "acciones-per-bajo-eeuu", slug_es: "acciones-per-bajo-eeuu", slug_en: "low-pe-us-stocks",
+      familia: "combinada", titulo_es: "PER bajo", titulo_en: "Low P/E",
+      regla_es: "PER entre 1 y 70", regla_en: "P/E between 1 and 70",
+      orden_es: "PER ascendente", orden_en: "Ascending P/E", disponible: true, relacionadas: [],
+    };
+    const fila = {
+      ticker: "AAA", nombre: "Alfa Inc.", sector: "Technology", nota: 70.125, nota_previa: 60,
+      delta: 10.125, nueva: true, per: 12.5, per_percentil: 10, metricas: { beneficio_neto: "43434000000", nota_rara: "x" },
+    };
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/liga/publico/pantallas")) {
+        return new Response(JSON.stringify({ ultimo_escaneo: "2026-11-30", pantallas: [{ ...meta, resumen: { total_pasan: 25 } }] }));
+      }
+      return new Response(JSON.stringify({
+        pantalla: meta,
+        snapshot: {
+          scan_fecha: "2026-11-30", scan_at: "2026-11-30T23:00:00Z",
+          resumen: { total_puntuadas: 100, total_pasan: 25, per_mediana: 14, total_entradas: 1, total_salidas: 2 },
+          filas: [fila], entradas: [fila], salidas: [],
+        },
+      }));
+    });
+    const lista = await llamar("list_stock_screens", { lang: "en" });
+    const datosLista = lista.cuerpo.result?.structuredContent as { screens: { slug: string; passing: number; url: string }[]; as_of: string; source_url: string };
+    expect(lista.cuerpo.result?.isError).toBe(false);
+    expect(datosLista.screens).toHaveLength(1);
+    expect(datosLista.screens[0].slug).toBe("low-pe-us-stocks");
+    expect(datosLista.screens[0].passing).toBe(25);
+    expect(datosLista.screens[0].url).toBe("https://vennett.app/en/screener/low-pe-us-stocks");
+    expect(datosLista.as_of).toBe("2026-11-30");
+
+    const una = await llamar("get_stock_screen", { slug: "acciones-per-bajo-eeuu", limit: 5 });
+    const datosUna = una.cuerpo.result?.structuredContent as {
+      found: boolean; title: string; scan_date: string;
+      rows: { ticker: string; score: number; metrics: Record<string, unknown> }[];
+      entries: { ticker: string }[]; summary: { total_passing: number };
+    };
+    expect(una.cuerpo.result?.isError).toBe(false);
+    expect(datosUna.found).toBe(true);
+    expect(datosUna.title).toBe("PER bajo");
+    expect(datosUna.scan_date).toBe("2026-11-30");
+    expect(datosUna.summary.total_passing).toBe(25);
+    expect(datosUna.rows[0].ticker).toBe("AAA");
+    expect(datosUna.rows[0].score).toBe(70.13);
+    expect(datosUna.rows[0].metrics.beneficio_neto).toBe(43434000000);
+    expect(datosUna.rows[0].metrics.nota_rara).toBe("x");
+    expect(datosUna.entries[0].ticker).toBe("AAA");
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/liga/publico/pantallas/acciones-per-bajo-eeuu"))).toBe(true);
+
+    const enIngles = await llamar("get_stock_screen", { slug: "low-pe-us-stocks", lang: "en" });
+    expect(enIngles.cuerpo.result?.structuredContent.title).toBe("Low P/E");
+    expect(enIngles.cuerpo.result?.structuredContent.source_url).toBe("https://vennett.app/en/screener/low-pe-us-stocks");
+
+    const desconocida = await llamar("get_stock_screen", { slug: "no-existe" });
+    expect(desconocida.cuerpo.result?.isError).toBe(true);
+    expect(desconocida.cuerpo.result?.structuredContent.found).toBe(false);
+  });
+
+  it("devuelve el historial de la casa jornada a jornada, sin alias ni carteras", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({
+        temporada: { nombre: "Temporada 1" },
+        jornadas: [{
+          numero: 4, dia_base: "2026-11-02", dia_fin: "2026-11-30", sp500: "2.0000",
+          estrategias: [
+            { clave: "alpha", nombre: "Alpha", rentabilidad: "4.5000", diferencia: "2.5000", autor: "alias-privado" },
+            { clave: "omega", nombre: "Omega", rentabilidad: "-1.2500", diferencia: "-3.2500" },
+          ],
+        }],
+      })),
+    );
+    const { cuerpo } = await llamar("get_house_round_history", { limit: 1, lang: "en" });
+    expect(cuerpo.result?.isError).toBe(false);
+    expect(JSON.stringify(cuerpo)).not.toContain("alias-privado");
+    const datos = cuerpo.result?.structuredContent as {
+      season: string; as_of: string; source_url: string;
+      rounds: { round: number; sp500_return_pct: number; house_strategies: { strategy: string; return_pct: number; difference_vs_sp500_pp: number }[] }[];
+    };
+    expect(datos.season).toBe("Temporada 1");
+    expect(datos.source_url).toBe("https://vennett.app/en/liga");
+    expect(datos.as_of).toBe("2026-11-30");
+    expect(datos.rounds).toHaveLength(1);
+    expect(datos.rounds[0].round).toBe(4);
+    expect(datos.rounds[0].sp500_return_pct).toBe(2);
+    expect(datos.rounds[0].house_strategies[0]).toMatchObject({ strategy: "alpha", return_pct: 4.5, difference_vs_sp500_pp: 2.5 });
+    expect(datos.rounds[0].house_strategies[1].return_pct).toBe(-1.25);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/liga/publico/historial-casa?limite=1");
   });
 
   it("comprueba un borrador sin guardar nada y da el enlace solo si vale", async () => {

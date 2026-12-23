@@ -1928,6 +1928,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/mcp/estrategias/{id}/atribucion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Atribucion Estrategia */
+        get: operations["atribucion_estrategia_liga_mcp_estrategias__id__atribucion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/mcp/posicion": {
         parameters: {
             query?: never;
@@ -2190,6 +2207,26 @@ export interface paths {
          * @description Rentabilidad acumulada de la temporada; empates por diferencia con el S&P y alta.
          */
         get: operations["clasificacion_liga_publico_clasificacion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/publico/historial-casa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Historial Casa
+         * @description Historial por jornada cerrada de la casa frente al S&P: solo resultados, nunca carteras.
+         */
+        get: operations["historial_casa_liga_publico_historial_casa_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3216,6 +3253,24 @@ export interface components {
             /** Version Minima */
             version_minima: string;
         };
+        /** AtribucionMcpOut */
+        AtribucionMcpOut: {
+            /**
+             * Empresas
+             * @default []
+             */
+            empresas: components["schemas"]["EmpresaAtribucionMcp"][];
+            /** Estrategia Id */
+            estrategia_id: string;
+            /** Estrategia Nombre */
+            estrategia_nombre: string;
+            jornada: components["schemas"]["ResumenJornadaMcp"];
+            /**
+             * Sectores
+             * @default []
+             */
+            sectores: components["schemas"]["SectorAtribucionMcp"][];
+        };
         /** AuditoriaOut */
         AuditoriaOut: {
             /** Accion */
@@ -3487,6 +3542,17 @@ export interface components {
             serie: components["schemas"]["PuntoAcumulado"][];
             /** Sp Acumulado */
             sp_acumulado: string | null;
+        };
+        /** CasaHistorialOut */
+        CasaHistorialOut: {
+            /** Clave */
+            clave: string;
+            /** Diferencia */
+            diferencia: string;
+            /** Nombre */
+            nombre: string;
+            /** Rentabilidad */
+            rentabilidad: string;
         };
         /** CasaSemana */
         CasaSemana: {
@@ -3973,6 +4039,21 @@ export interface components {
             con_estrategia: number;
             /** Jugaron */
             jugaron: number;
+        };
+        /** EmpresaAtribucionMcp */
+        EmpresaAtribucionMcp: {
+            /** Aporte */
+            aporte: string;
+            /** Nombre */
+            nombre: string;
+            /** Peso */
+            peso: string;
+            /** Rentabilidad */
+            rentabilidad: string;
+            /** Sector */
+            sector?: string | null;
+            /** Ticker */
+            ticker: string;
         };
         /** EmpresaBusquedaOut */
         EmpresaBusquedaOut: {
@@ -4527,6 +4608,15 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HistorialCasaOut */
+        HistorialCasaOut: {
+            /**
+             * Jornadas
+             * @default []
+             */
+            jornadas: components["schemas"]["JornadaHistorialOut"][];
+            temporada: components["schemas"]["TemporadaOut"];
+        };
         /** HistorialVisitas */
         HistorialVisitas: {
             /** Filas */
@@ -4712,6 +4802,28 @@ export interface components {
             rentabilidad: string | null;
             /** Sp500 */
             sp500?: string | null;
+        };
+        /** JornadaHistorialOut */
+        JornadaHistorialOut: {
+            /**
+             * Dia Base
+             * Format: date
+             */
+            dia_base: string;
+            /**
+             * Dia Fin
+             * Format: date
+             */
+            dia_fin: string;
+            /**
+             * Estrategias
+             * @default []
+             */
+            estrategias: components["schemas"]["CasaHistorialOut"][];
+            /** Numero */
+            numero: number;
+            /** Sp500 */
+            sp500: string;
         };
         /** JornadaIn */
         JornadaIn: {
@@ -6222,6 +6334,15 @@ export interface components {
              * @enum {string}
              */
             rol: "usuario" | "moderador" | "admin";
+        };
+        /** SectorAtribucionMcp */
+        SectorAtribucionMcp: {
+            /** Aporte */
+            aporte: string;
+            /** Peso */
+            peso: string;
+            /** Sector */
+            sector: string;
         };
         /** SemanaDemo */
         SemanaDemo: {
@@ -10953,6 +11074,41 @@ export interface operations {
             };
         };
     };
+    atribucion_estrategia_liga_mcp_estrategias__id__atribucion_get: {
+        parameters: {
+            query?: {
+                jornada?: number | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AtribucionMcpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     posicion_propia_liga_mcp_posicion_get: {
         parameters: {
             query?: never;
@@ -11409,6 +11565,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Clasificacion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    historial_casa_liga_publico_historial_casa_get: {
+        parameters: {
+            query?: {
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistorialCasaOut"];
                 };
             };
             /** @description Validation Error */

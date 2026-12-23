@@ -10,6 +10,13 @@ import "../_portada/portada.css";
 import { Criba, type DatosCriba } from "./Criba";
 import { Migas } from "./Migas";
 import { CLAVES_PESO, ESTILOS, PESO_MAXIMO, type Estilo, slugDeEstilo, valorRegla } from "./estilos";
+import { PANTALLAS, claveCorto } from "../pantallas/catalogo";
+
+// Listas del screener con la misma idea que las reglas del estilo; ids del catálogo de pantallas.
+const SCREENER_ESTILO: Partial<Record<string, readonly string[]>> = {
+  calidad: ["margen", "roe"], crecimiento: ["crecimiento"], balance: ["caja", "roe"],
+  castigadas: ["per_bajo"], pequenas: ["pequenas"],
+};
 
 /** Página pública de un estilo: lo que mira, lo que cuesta, sus reglas con los valores de la hoja de Crear. */
 export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
@@ -70,6 +77,13 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
             <p className="pg-txt">{t(`estr_estilo_${estilo.clave}_tesis_texto`)}</p>
 
             <Criba estilo={estilo} datos={datosCriba} idioma={idioma} />
+
+            {(SCREENER_ESTILO[estilo.clave]?.length ?? 0) > 0 && <>
+              <h2 className="pg-sec">{t("learn_screener_titulo")}</h2>
+              <ul className="cu-grupo">{(SCREENER_ESTILO[estilo.clave] ?? []).map(id => PANTALLAS.find(p => p.id === id)).filter(Boolean).map(p => <li key={p!.id}>
+                <Link className="cu-celda alta" href={`/screener/${p!.slug}`}><span className="t"><b>{t(claveCorto(p!.id))}</b></span><span /></Link>
+              </li>)}</ul>
+            </>}
           </div>
 
           <aside className="est-lado">

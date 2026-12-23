@@ -26,12 +26,16 @@ const HERRAMIENTAS_PUBLICO = [
   ["asistentes_h_guias_titulo", "asistentes_h_guias_texto", ["get_glossary_guide"]],
   ["asistentes_h_catalogo_titulo", "asistentes_h_catalogo_texto", ["get_strategy_catalog"]],
   ["asistentes_h_comprobar_titulo", "asistentes_h_comprobar_texto", ["check_strategy_draft"]],
+  ["asistentes_h_pantallas_titulo", "asistentes_h_pantallas_texto", ["list_stock_screens"]],
+  ["asistentes_h_pantalla_titulo", "asistentes_h_pantalla_texto", ["get_stock_screen"]],
+  ["asistentes_h_historial_titulo", "asistentes_h_historial_texto", ["get_house_round_history"]],
 ] as const;
 
 const HERRAMIENTAS_PERSONAL = [
   ["asistentes_h_mias_titulo", "asistentes_h_mias_texto", ["get_my_strategies"]],
   ["asistentes_h_detalle_titulo", "asistentes_h_detalle_texto", ["get_my_strategy_detail"]],
   ["asistentes_h_resultados_titulo", "asistentes_h_resultados_texto", ["get_my_jornada_results"]],
+  ["asistentes_h_atrib_titulo", "asistentes_h_atrib_texto", ["get_my_round_attribution"]],
   ["asistentes_h_puesto_titulo", "asistentes_h_puesto_texto", ["get_my_league_position"]],
   ["asistentes_h_borrador_titulo", "asistentes_h_borrador_texto", ["create_strategy_draft"]],
   ["asistentes_h_todo_titulo", "asistentes_h_todo_texto", HERRAMIENTAS_PUBLICO.flatMap(([, , nombres]) => nombres)],

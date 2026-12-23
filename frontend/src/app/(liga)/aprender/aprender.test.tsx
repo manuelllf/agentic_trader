@@ -203,7 +203,8 @@ it("el índice enlaza las guías generales fuera de la lista numerada", async ()
 it("una guía general no tiene índice lateral ni siguiente, y vuelve a la lista", async () => {
   await pintarGuia("comparar-cartera-con-el-sp-500");
   expect(container.querySelector("nav.pg-indice")).toBeNull();
-  expect(container.querySelectorAll(".pg-sec")).toHaveLength(4);
+  expect(container.querySelectorAll(".pg-sec")).toHaveLength(5);
+  expect(container.querySelector('a.cu-celda.alta[href="/screener/mejores-sp500"]')).not.toBeNull();
   expect(container.querySelector('a.cu-celda.alta[href="/aprender"]')?.textContent).toBe("Todas las guías");
   expect(container.querySelector('a[href="/crear"]')).toBeNull();
   const relacionadas = [...container.querySelectorAll(".cu-cab + ul.cu-grupo a.cu-celda")].map(a => a.getAttribute("href"));

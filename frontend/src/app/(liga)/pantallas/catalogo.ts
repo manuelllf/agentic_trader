@@ -159,6 +159,10 @@ export function claveTexto(id: PantallaId, campo: "titulo" | "descripcion"): str
   return `pantalla_${id}_${campo}`;
 }
 
+export function claveMetaTitulo(id: PantallaId): string {
+  return `pantalla_${id}_meta_titulo`;
+}
+
 export function claveCorto(id: PantallaId): string {
   return `pantalla_${id}_corto`;
 }

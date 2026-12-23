@@ -1,14 +1,4 @@
 {
-  "app_bienvenida_titulo": "Invest on paper.\nBeat the market.",
-  "app_bienvenida_subtitulo": "Build a portfolio with clear rules and compete every week.",
-  "app_bienvenida_paso1_t": "Your rules, your portfolio",
-  "app_bienvenida_paso1_d": "You choose which companies enter and how much weight each one gets.",
-  "app_bienvenida_paso2_t": "Real closes vs. the index",
-  "app_bienvenida_paso2_d": "We track your portfolio with real market prices, round by round.",
-  "app_bienvenida_paso3_t": "Public and private leagues",
-  "app_bienvenida_paso3_d": "Compete against Vennett's house strategies or start a league with friends.",
-  "app_bienvenida_confianza": "No real money · No broker connection",
-  "app_bienvenida_ver_liga": "Explore the League",
   "app_bienvenida_empezar": "Get started",
   "app_bienvenida_ya_tengo": "I already have an account",
   "app_mias_sin_sesion_t": "Sign in to see your strategies",
@@ -233,8 +223,5 @@
   "app_ficha_sub_autor": "By {autor}",
   "app_ficha_sub_retirada": "Retired strategy",
   "app_ficha_semana": "This week · round {numero} of {total}",
-  "app_ficha_escudo": "{nombre} crest",
-  "app_bienvenida_omitir": "Skip",
-  "app_bienvenida_sin_cuenta": "Look at the league without an account",
-  "app_bienvenida_etiqueta_tuya": "Your strategy"
+  "app_ficha_escudo": "{nombre} crest"
 }

@@ -106,6 +106,63 @@ const esquemaCasa = z.strictObject({
   lang: idiomaSchema,
 });
 
+type HistorialCasa = {
+  temporada: { nombre: string };
+  jornadas: {
+    numero: number; dia_base: string; dia_fin: string; sp500: Decimal;
+    estrategias: { clave: string; nombre: string; rentabilidad: Decimal; diferencia: Decimal }[];
+  }[];
+};
+
+async function leerHistorialCasa(limite: number): Promise<HistorialCasa | null> {
+  try {
+    const r = await fetch(`${API_URL}/liga/publico/historial-casa?limite=${limite}`, { next: { revalidate: 600 } });
+    return r.ok ? ((await r.json()) as HistorialCasa) : null;
+  } catch {
+    return null;
+  }
+}
+
+const esquemaHistorial = z.strictObject({
+  limit: z.number().int().min(1).max(52).default(12).describe("Maximum number of closed rounds to return, the most recent ones. Integer from 1 to 52. Default: 12."),
+  lang: idiomaSchema,
+});
+
+export const historialDeLaCasa: DefinicionHerramienta<typeof esquemaHistorial> = {
+  nombre: "get_house_round_history",
+  titulo: "House strategies round by round",
+  descripcion:
+    "Round-by-round history of Vennett's three house strategies (Alpha, Omega, Lambda) in closed rounds: return of each house strategy and of the S&P 500, and the difference. Public results only: never holdings, and no user strategies or aliases. Paper trading (simulated money).",
+  esquema: esquemaHistorial,
+  async ejecutar({ limit, lang }) {
+    const datos = await leerHistorialCasa(limit);
+    if (!datos) return sinLiga(lang);
+    const rounds = datos.jornadas;
+    return {
+      datos: conAviso(
+        {
+          season: datos.temporada.nombre,
+          rounds: rounds.map((j) => ({
+            round: j.numero,
+            from: j.dia_base,
+            to: j.dia_fin,
+            sp500_return_pct: redondear(Number(j.sp500)),
+            house_strategies: j.estrategias.map((e) => ({
+              strategy: e.clave,
+              name: e.nombre,
+              return_pct: redondear(Number(e.rentabilidad)),
+              difference_vs_sp500_pp: redondear(Number(e.diferencia)),
+            })),
+          })),
+        },
+        lang,
+        urlPublica("/liga", lang),
+        rounds.at(-1)?.dia_fin ?? null,
+      ),
+    };
+  },
+};
+
 export const estrategiasDeLaCasa: DefinicionHerramienta<typeof esquemaCasa> = {
   nombre: "get_house_strategies",
   titulo: "House strategies (Alpha, Omega, Lambda)",

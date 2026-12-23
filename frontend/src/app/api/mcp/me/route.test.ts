@@ -77,10 +77,11 @@ describe("MCP personal", () => {
   it("lista las herramientas personales: todo lectura salvo la de borradores", async () => {
     const cuerpo = (await (await pedir("tools/list", {}, "token-bueno")).json()) as { result: { tools: { name: string; annotations: unknown }[] } };
     expect(cuerpo.result.tools.map((t) => t.name)).toEqual([
-      "get_my_strategies", "get_my_strategy_detail", "get_my_jornada_results", "get_my_league_position",
+      "get_my_strategies", "get_my_strategy_detail", "get_my_jornada_results", "get_my_round_attribution", "get_my_league_position",
       "get_strategy_catalog", "check_strategy_draft", "create_strategy_draft",
       "get_league_standings", "get_house_strategies", "run_financial_calculator",
       "search_blog_articles", "get_blog_article", "get_glossary_guide",
+      "list_stock_screens", "get_stock_screen", "get_house_round_history",
     ]);
     for (const t of cuerpo.result.tools) {
       const escribe = t.name === "create_strategy_draft";
@@ -103,6 +104,39 @@ describe("MCP personal", () => {
     expect(e.last_round.return_pct).toBe(2.5);
     expect(e.last_round.difference_vs_sp500_pp).toBe(1.5);
     expect(result?.structuredContent.disclaimer).toBeTruthy();
+  });
+
+  it("explica una jornada cerrada propia: empresas y sectores con su aporte", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({
+        estrategia_id: ID, estrategia_nombre: "Mi estrategia",
+        jornada: { numero: 4, dia_base: "2026-11-02", dia_fin: "2026-11-30", rentabilidad: "4.0000", sp500: "2.0000", diferencia: "2.0000" },
+        empresas: [
+          { ticker: "AAA", nombre: "Alfa", sector: "Technology", peso: "50.0000", rentabilidad: "20.0000", aporte: "10.0000" },
+          { ticker: "BBB", nombre: "Beta", sector: "Energy", peso: "30.0000", rentabilidad: "-20.0000", aporte: "-6.0000" },
+        ],
+        sectores: [
+          { sector: "Technology", peso: "50.0000", aporte: "10.0000" },
+          { sector: "Energy", peso: "30.0000", aporte: "-6.0000" },
+        ],
+      })),
+    );
+    const { result } = await llamar("get_my_round_attribution", { strategy_id: ID, round: 4 });
+    const [url, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
+    expect(String(url)).toContain(`/liga/mcp/estrategias/${ID}/atribucion?jornada=4`);
+    expect(String((init.headers as Record<string, string>).Authorization).startsWith("Bearer ")).toBe(true);
+    const datos = result?.structuredContent as {
+      round: { round: number; return_pct: number; difference_vs_sp500_pp: number };
+      companies: { ticker: string; contribution_pp: number; sector: string }[];
+      sectors: { sector: string; contribution_pp: number }[];
+      as_of: string;
+    };
+    expect(result?.isError).toBe(false);
+    expect(datos.round).toMatchObject({ round: 4, return_pct: 4, difference_vs_sp500_pp: 2 });
+    expect(datos.companies[0]).toMatchObject({ ticker: "AAA", contribution_pp: 10, sector: "Technology" });
+    expect(datos.companies[1].contribution_pp).toBe(-6);
+    expect(datos.sectors[0]).toMatchObject({ sector: "Technology", contribution_pp: 10 });
+    expect(datos.as_of).toBe("2026-11-30");
   });
 
   it("no confirma si existe una estrategia ajena: da el mismo error que si no existiera", async () => {

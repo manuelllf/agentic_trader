@@ -20,11 +20,12 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app import supabase_auth
+from app import precios, supabase_auth
 from app.liga import acceso, comparativa, estrategias, rutas_mcp, rutas_mcp_permisos, rutas_publicas
 from app.liga.db import db_usuario
 from app.liga.motor.catalogo import regla_por_defecto
 from app.liga.procesos import diario
+from app.precios import Cierre
 
 EMISOR = "https://proyecto.supabase.co"
 CLAVE = ec.generate_private_key(ec.SECP256R1())
@@ -156,6 +157,7 @@ def test_rutas_mcp_registradas_en_app_solo_lectura() -> None:
     assert set(rutas) == {
         "/liga/mcp/estrategias",
         "/liga/mcp/estrategias/{id}",
+        "/liga/mcp/estrategias/{id}/atribucion",
         "/liga/mcp/resultados",
         "/liga/mcp/posicion",
         "/liga/mcp/borradores",
@@ -765,3 +767,104 @@ def test_mcp_permisos_y_borradores_con_rls_real(api_mcp, monkeypatch) -> None:  
     assert api_mcp.cliente.post(
         "/liga/mcp/borradores", json=BORRADOR_VALIDO, headers=cab_a_oauth,
     ).status_code == 403
+
+
+def test_mcp_atribucion_solo_propietario_y_jornada_cerrada(monkeypatch) -> None:  # noqa: ANN001
+    from app.liga import rendimiento
+
+    monkeypatch.setattr(supabase_auth.settings, "supabase_url", EMISOR)
+    monkeypatch.setattr(supabase_auth, "_cliente_jwks", lambda: _JWKS())
+
+    uid = str(uuid.uuid4())
+    eid = str(uuid.uuid4())
+    base, fin = date(2026, 11, 2), date(2026, 11, 30)
+    periodo = {
+        "numero": 4, "dia_base": base, "dia_fin": fin,
+        "rentabilidad": Decimal("4.0000"), "sp500": Decimal("2.0000"),
+        "temporada_id": 1, "jornada_id": 10,
+    }
+    monkeypatch.setattr(comparativa, "periodos_cerrados", lambda _db, _ids: {eid: [periodo]})
+    series = {
+        precios.REFERENCIA: [Cierre(base, 100.0), Cierre(fin, 102.0)],
+        "AAA": [Cierre(base, 10.0), Cierre(fin, 12.0)],
+        "BBB": [Cierre(base, 10.0), Cierre(fin, 8.0)],
+    }
+    monkeypatch.setattr(rendimiento, "_cierres", lambda _t, _d: series)
+
+    app = FastAPI()
+    app.include_router(rutas_mcp.router)
+    cliente = TestClient(app)
+
+    fila_e = SimpleNamespace(id=eid, nombre="Calidad")
+    fila_ins = SimpleNamespace(inscripcion_id=77, foto_id=5)
+    filas_pos = [SimpleNamespace(ticker="AAA", peso=Decimal("50.0000")),
+                 SimpleNamespace(ticker="BBB", peso=Decimal("30.0000"))]
+    filas_foto = [SimpleNamespace(ticker="AAA", name="Alfa Inc.", sector="Technology"),
+                  SimpleNamespace(ticker="BBB", name="Beta SA", sector="Energy")]
+    app.dependency_overrides[db_usuario] = lambda: _SesionFalsa(
+        [[fila_e], [fila_ins], filas_pos, filas_foto])
+    r = cliente.get(f"/liga/mcp/estrategias/{eid}/atribucion", headers=_cab(uid))
+    assert r.status_code == 200
+    datos = r.json()
+    assert datos["jornada"]["numero"] == 4
+    assert datos["jornada"]["diferencia"] == "2.0000"
+    assert datos["empresas"][0] == {
+        "ticker": "AAA", "nombre": "Alfa", "sector": "Technology",
+        "peso": "50.0000", "rentabilidad": "20.0000", "aporte": "10.0000"}
+    assert datos["empresas"][1]["aporte"] == "-6.0000"
+    assert datos["sectores"] == [
+        {"sector": "Technology", "peso": "50.0000", "aporte": "10.0000"},
+        {"sector": "Energy", "peso": "30.0000", "aporte": "-6.0000"},
+    ]
+    assert not (_claves_recursivas(datos) & CAMPOS_PROHIBIDOS)
+
+    # Jornada no cerrada (o inexistente) -> 422; ajena -> 404; sin precios -> 422 sin inventar.
+    app.dependency_overrides[db_usuario] = lambda: _SesionFalsa([[fila_e]])
+    assert cliente.get(
+        f"/liga/mcp/estrategias/{eid}/atribucion?jornada=5", headers=_cab(uid)).status_code == 422
+    app.dependency_overrides[db_usuario] = lambda: _SesionFalsa([[]])
+    assert cliente.get(
+        f"/liga/mcp/estrategias/{eid}/atribucion", headers=_cab(uid)).status_code == 404
+    monkeypatch.setattr(rendimiento, "_cierres", lambda _t, _d: {})
+    app.dependency_overrides[db_usuario] = lambda: _SesionFalsa(
+        [[fila_e], [fila_ins], filas_pos, filas_foto])
+    assert cliente.get(
+        f"/liga/mcp/estrategias/{eid}/atribucion", headers=_cab(uid)).status_code == 422
+
+
+def test_publico_historial_casa_solo_resultados(monkeypatch) -> None:  # noqa: ANN001
+    temp = rutas_publicas.TemporadaOut(
+        id=1, nombre="Temporada 1", cuenta=True, estado="en_juego", n_jornadas=12)
+    monkeypatch.setattr(rutas_publicas, "_temporada", lambda _db, _tid: temp)
+    alpha_id, lambda_id = str(uuid.uuid4()), str(uuid.uuid4())
+
+    def _periodo(numero, rent, temp_id=1):
+        return {"numero": numero, "dia_base": date(2026, 11, 2), "dia_fin": date(2026, 11, 30),
+                "rentabilidad": Decimal(rent), "sp500": Decimal("2.0000"),
+                "temporada_id": temp_id, "jornada_id": 10 + numero}
+
+    monkeypatch.setattr(rutas_publicas, "periodos_cerrados", lambda _db, _ids: {
+        alpha_id: [_periodo(3, "-1.0000"), _periodo(4, "4.5000"), _periodo(9, "9.0000", 2)],
+        lambda_id: [_periodo(4, "1.0000")],
+    })
+    from app.liga.db import db_anon
+
+    app = FastAPI()
+    app.include_router(rutas_publicas.router)
+    app.dependency_overrides[rutas_publicas.exigir_visible] = lambda: None
+    cliente = TestClient(app)
+    filas_casa = [SimpleNamespace(id=lambda_id, casa_clave="lambda", nombre="Lambda"),
+                  SimpleNamespace(id=alpha_id, casa_clave="alpha", nombre="Alpha")]
+    app.dependency_overrides[db_anon] = lambda: _SesionFalsa([filas_casa])
+    r = cliente.get("/publico/historial-casa?limite=12")
+    assert r.status_code == 200
+    jornadas = r.json()["jornadas"]
+    assert [j["numero"] for j in jornadas] == [3, 4]
+    assert [e["clave"] for e in jornadas[1]["estrategias"]] == ["alpha", "lambda"]
+    assert jornadas[1]["estrategias"][0]["diferencia"] == "2.5000"
+    assert jornadas[1]["sp500"] == "2.0000"
+    assert "autor" not in str(r.json()) and "alias" not in str(r.json())
+
+    app.dependency_overrides[db_anon] = lambda: _SesionFalsa([filas_casa])
+    r1 = cliente.get("/publico/historial-casa?limite=1").json()
+    assert [j["numero"] for j in r1["jornadas"]] == [4]

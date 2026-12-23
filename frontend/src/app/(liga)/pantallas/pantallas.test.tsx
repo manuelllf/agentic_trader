@@ -165,8 +165,35 @@ describe("metadatos canónicos y hreflang", () => {
     }
     expect(es.alternates?.canonical).toBe("https://vennett.app/screener");
     expect(en.alternates?.canonical).toBe("https://vennett.app/en/screener");
-    expect(es.title).toBe(pantEs.pantallas_indice_meta_titulo);
-    expect(en.title).toBe(pantEn.pantallas_indice_meta_titulo);
+    expect(es.title).toBe(pantEs.pantallas_indice_meta_titulo.replace("{mes}", ""));
+    expect(en.title).toBe(pantEn.pantallas_indice_meta_titulo.replace("{mes}", ", November 2026"));
+    expect(String(es.title).length).toBeLessThanOrEqual(60);
+    expect(String(en.title).length).toBeLessThanOrEqual(60);
+    expect(String(es.description).length).toBeGreaterThanOrEqual(120);
+    expect(String(es.description).length).toBeLessThanOrEqual(155);
+    expect(String(en.description).length).toBeGreaterThanOrEqual(120);
+    expect(String(en.description).length).toBeLessThanOrEqual(155);
+  });
+
+  it("cada detalle trae título SEO con marca y sustantivo y descripción de 120 a 155", async () => {
+    for (const loc of ["es", "en"] as const) {
+      idioma.valor = loc;
+      for (const p of PANTALLAS) {
+        mocks.detalle = detalleConSnapshot(p);
+        const meta = await metaDetalle({ params: Promise.resolve({ slug: p.slug }) });
+        const titulo = String(meta.title);
+        const descripcion = String(meta.description);
+        expect(titulo.length, `${loc} ${p.id} título`).toBeLessThanOrEqual(60);
+        expect(titulo).toContain("Vennett");
+        expect(titulo.toLowerCase()).toContain(loc === "es" ? "acciones" : "stocks");
+        expect(descripcion.length, `${loc} ${p.id} descripción`).toBeGreaterThanOrEqual(120);
+        expect(descripcion.length, `${loc} ${p.id} descripción`).toBeLessThanOrEqual(155);
+        expect(descripcion).not.toContain("{fecha}");
+        expect(descripcion).not.toContain("{mes}");
+        expect(titulo).not.toContain("{mes}");
+      }
+    }
+    idioma.valor = "es";
   });
 
   it("detalle en es y en con canonical propio y pareja exacta", async () => {
@@ -251,6 +278,9 @@ describe("render de servidor", () => {
     expect(html).toContain(`Regla ES ${pPerBajo.slug}`);
     expect(html).toContain(pantEs.pantalla_regla_acceso);
     expect(html).toContain('"@type":"ItemList"');
+    expect(html).toContain('"@type":"Dataset"');
+    expect(html).toContain('"dateModified":"2026-11-30T23:00:00Z"');
+    expect(html).toContain('"temporalCoverage":"2026-11-30"');
     expect(html.match(/class="sg-dir-row"/g) ?? []).toHaveLength(3);
     expect(html).toContain('href="/screener/alta-rentabilidad-baja-deuda"');
     expect(html).toContain(pantEs.pantalla_cta_estrategia);
@@ -407,6 +437,7 @@ describe("sitemap-screens.xml", () => {
     expect(xml).toContain("<loc>https://vennett.app/screener/acciones-per-bajo-eeuu</loc>");
     expect(xml).toContain("<loc>https://vennett.app/en/screener/low-pe-us-stocks</loc>");
     expect(xml).toContain('hreflang="x-default" href="https://vennett.app/en/screener/low-pe-us-stocks"');
+    expect(xml).toContain("<lastmod>2026-11-30</lastmod>");
     expect(xml).toContain("top-rated-sp500-stocks");
     expect((xml.match(/<url>/g) ?? [])).toHaveLength(2 + 18 * 2);
   });

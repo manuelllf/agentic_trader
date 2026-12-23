@@ -20,7 +20,7 @@ export async function leerPropio<T>(ruta: string, token: string, consulta: Recor
   for (const [k, v] of Object.entries(consulta)) if (v !== undefined) url.searchParams.set(k, String(v));
   try {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(PLAZO_MS) });
-    if (!r.ok) return { ok: false, estado: r.status };
+    if (!r.ok) return { ok: false, estado: r.status, detalle: await detalleDe(r) };
     return { ok: true, datos: (await r.json()) as T };
   } catch {
     return { ok: false, estado: 503 };
