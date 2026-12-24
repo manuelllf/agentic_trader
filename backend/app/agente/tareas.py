@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from copy import deepcopy
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, cast
@@ -255,7 +256,8 @@ def _niveles_de_seg(s: Session, seg: Seguimiento, hoy: date) -> list[vigia.Nivel
 def hacer_despertar(s: Session, ej: Ejecucion, hoy: date,
                     descargar: Descargar = datos.descargar,
                     extendido: DescargarExtendido | None = None,
-                    sec_recientes: Callable[[str], list[dict[str, Any]]] | None = None
+                    sec_recientes: Callable[[str], list[dict[str, Any]]] | None = None,
+                    memoria: dict[str, Any] | None = None
                     ) -> None:
     libro.abrir_libro(s, hoy)
     tickers = tickers_vigilados(s)
@@ -263,7 +265,7 @@ def hacer_despertar(s: Session, ej: Ejecucion, hoy: date,
     if not tickers:
         libro.guardar_valor_diario(s, hoy)
         _ciclo_del_cierre(s, ej, hoy, hay_alertas=False, tickers=[],
-                          sec_recientes=sec_recientes)
+                          sec_recientes=sec_recientes, memoria=memoria)
         return
     _cargar_precios(s, ej, hoy, tickers, descargar)
     tesis.puntuar(s, hoy, ej.id)
@@ -301,14 +303,15 @@ def hacer_despertar(s: Session, ej: Ejecucion, hoy: date,
                       hay_alertas=vigia.hay_que_despertar(alertas) or bool(movimientos),
                       alertas=alertas, movimientos=movimientos,
                       posiciones={p.ticker for p in cartera.posiciones},
-                      tickers=tickers, sec_recientes=sec_recientes)
+                      tickers=tickers, sec_recientes=sec_recientes, memoria=memoria)
 
 
 def _ciclo_del_cierre(s: Session, ej: Ejecucion, hoy: date, hay_alertas: bool, *,
                       alertas: list[vigia.Alerta] | None = None,
                       movimientos: list[vigia.Movimiento] | None = None,
                       posiciones: set[str] | None = None, tickers: list[str] | None = None,
-                      sec_recientes: Callable[[str], list[dict[str, Any]]] | None = None
+                      sec_recientes: Callable[[str], list[dict[str, Any]]] | None = None,
+                      memoria: dict[str, Any] | None = None
                       ) -> None:
     """Revisión diaria del cierre en código; al modelo solo si hay motivo, y se le dice cuál."""
     sec_nuevos = despertares.presentaciones_nuevas(s, hoy, tickers or [],
@@ -317,6 +320,9 @@ def _ciclo_del_cierre(s: Session, ej: Ejecucion, hoy: date, hay_alertas: bool, *
                                   movimientos=movimientos, posiciones=posiciones,
                                   sec_nuevos=sec_nuevos)
     evento(s, "vigia", "ciclo_pendiente", datos=razones, ejecucion_id=ej.id)
+    if memoria is not None:
+        # En memoria desde el nacimiento, sin releer la base tras un error.
+        memoria["ciclo"] = deepcopy(razones)
     if not razones["despertar"]:
         evento(s, "vigia", "sin_novedad", ejecucion_id=ej.id, datos={
             "ultima_sesion": razones["ultima_sesion"],
@@ -363,7 +369,8 @@ def _lanzar_ciclo(s: Session, ej: Ejecucion, hoy: date,
     d = ciclo.despertar(s, hoy, llm=llm, revisor_llm=revisor_llm, ctx=ctx,
                         sombra=ajustes.sombra)
     if d is not None:
-        despertares.cerrar(s, programados or [], ej.id)
+        # La decisión cierra también los vencidos gastados fuera de `scheduled`.
+        despertares.cerrar_vencidos(s, hoy, ej.id)
     # Sin órdenes el informe sale ahora; con órdenes, tras ejecutarlas.
     if d is not None and d.id is not None and not s.execute(text(
             "select 1 from agente.ordenes where decision_id = :d limit 1"),
@@ -479,11 +486,16 @@ def _juicios_de_la_noche(s: Session, ej: Ejecucion, hoy: date,
         return {"juicios_aplazados": f"{type(exc).__name__}: {str(exc)[:200]}"}
 
 
-def _marcar_fallida(ej_id: int, tarea: Tarea, error: str) -> None:
+def _marcar_fallida(ej_id: int, tarea: Tarea, error: str,
+                    ciclo: dict[str, Any] | None = None) -> None:
     with base.sesion() as s:
         ej = s.get(Ejecucion, ej_id)
         if ej is not None:
             terminar(s, ej, error)
+            if ciclo is not None:
+                # Sobrevive al rollback en esta sesión propia; la lectura toma el último.
+                s.add(Evento(origen="vigia", tipo="ciclo_pendiente", datos=ciclo,
+                             ejecucion_id=ej_id))
             avisos.avisar(s, "agente_tarea_fallida",
                           {"tarea": tarea.value, "error": error[:200]}, ej_id)
 
@@ -522,6 +534,7 @@ def _hacer(tarea: Tarea, fecha: date, ahora: datetime, descargar: Descargar,
         logger.info("Tarea exploracion de %s no es viernes: se omite", fecha)
         return False
     error = ""
+    memoria: dict[str, Any] = {}
     with base.con_actor("agente"):
         with base.sesion() as s:
             ej = reclamar(s, tarea, fecha)
@@ -534,7 +547,7 @@ def _hacer(tarea: Tarea, fecha: date, ahora: datetime, descargar: Descargar,
             try:
                 if tarea is Tarea.DESPERTAR:
                     hacer_despertar(s, ej, fecha, descargar, extendido,
-                                    sec_recientes=sec_recientes)
+                                    sec_recientes=sec_recientes, memoria=memoria)
                 elif tarea is Tarea.EXPLORACION:
                     hacer_exploracion(s, ej, fecha, ahora)
                 elif tarea is Tarea.EJECUCION:
@@ -550,7 +563,9 @@ def _hacer(tarea: Tarea, fecha: date, ahora: datetime, descargar: Descargar,
                 return True
             except Exception as exc:
                 logger.exception("Tarea %s de %s fallida", tarea.value, fecha)
+                # Sin releer la base: la transaccion puede estar abortada.
+                rescatado: dict[str, Any] | None = memoria.get("ciclo")
                 s.rollback()
                 error = f"{type(exc).__name__}: {exc}"
-        _marcar_fallida(ej_id, tarea, error)
+        _marcar_fallida(ej_id, tarea, error, rescatado)
     return False

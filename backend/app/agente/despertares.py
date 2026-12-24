@@ -5,7 +5,6 @@ Los topes viven aquí, en código: el modelo elige el día y el motivo, nunca lo
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable
 from datetime import date, timedelta
@@ -136,6 +135,16 @@ def cerrar(s: Session, ids: list[int], ejecucion_id: int) -> None:
     s.flush()
 
 
+def cerrar_vencidos(s: Session, hoy: date, ejecucion_id: int) -> None:
+    """Al guardar una decisión quedan hechos todos los vencidos pendientes."""
+    s.flush()
+    for d in s.execute(select(Despertar).where(
+            Despertar.estado == "pendiente", Despertar.fecha_ny <= hoy)).scalars():
+        d.estado = "hecho"
+        d.cerrado_en_ejecucion = ejecucion_id
+    s.flush()
+
+
 def ultima_sesion(s: Session, hoy: date) -> date | None:
     """Fecha de la última sesión diaria hasta hoy. La exploración del viernes también guarda
     decisión, pero no es una revisión diaria y no mueve el plazo de siete días."""
@@ -147,11 +156,8 @@ def ultima_sesion(s: Session, hoy: date) -> date | None:
         {"h": hoy}).scalar()
 
 
-def _estado_cartera_previo(s: Session, hoy: date) -> set[tuple[str, str | None]]:
-    """Alertas de cartera de la última revisión diaria anterior: el estado en que ya estaba.
-
-    Solo cuenta la última sesión que dejó decisión: si falló sin decisión, sus alertas
-    no quedan vistas y vuelven a contar como novedad al día siguiente."""
+def _previas_en_la_ultima_decision(s: Session, hoy: date) -> set[tuple[str, str | None]]:
+    """Alertas de la última sesión con decisión: respaldo sin ciclos guardados."""
     s.flush()
     filas = s.execute(text(
         "select e.tipo, e.ticker from agente.eventos e "
@@ -165,25 +171,148 @@ def _estado_cartera_previo(s: Session, hoy: date) -> set[tuple[str, str | None]]
     return {(f.tipo, f.ticker) for f in filas}
 
 
-def _reintento_pendiente(s: Session, hoy: date) -> tuple[date, dict[str, Any]] | None:
-    """Razones de la última sesión con motivos que no dejó decisión, tras la última con
-    decisión. Esa sesión se repite al día siguiente dentro de la revisión diaria
-    normal: nunca hay más de un reintento por día."""
+_Hist = tuple[date, int, dict[str, Any], bool]
+_CLAVES_INTENTOS: dict[str, tuple[str, ...]] = {
+    "nivel_cruzado": ("ticker", "valor"),
+    "movimiento_fuerte": ("ticker", "valor"),
+    "resultados": ("ticker", "valor"),
+    "movimientos_extendidos": ("ticker", "valor"),
+    "cartera": ("codigo", "ticker")}
+
+
+def _historial(s: Session, hoy: date) -> list[_Hist]:
+    """Ciclos antes de hoy (el último por ejecución) y si esa ejecución dejó decisión."""
     s.flush()
-    fila = s.execute(text(
-        "select e.fecha_ny as fecha, ev.datos as datos from agente.ejecuciones e "
+    filas = s.execute(text(
+        "select e.fecha_ny as fecha, e.id as ejecucion_id, ev.datos as datos "
+        "from agente.ejecuciones e "
         "join agente.eventos ev on ev.ejecucion_id = e.id and ev.tipo = 'ciclo_pendiente' "
         "where e.tarea = 'despertar' and e.fecha_ny < :h "
-        "and cast(ev.datos->>'despertar' as boolean) "
-        "and not exists (select 1 from agente.decisiones d where d.ejecucion_id = e.id) "
-        "and e.fecha_ny > coalesce((select max(d.fecha_ny) from agente.decisiones d "
-        "join agente.ejecuciones x on x.id = d.ejecucion_id "
-        "where x.tarea = 'despertar' and d.fecha_ny < :h), cast('1900-01-01' as date)) "
-        "order by e.fecha_ny desc, e.id desc limit 1"),
-        {"h": hoy}).first()
-    if fila is None or not isinstance(fila.datos, dict):
+        "order by e.fecha_ny asc, e.id asc, ev.id asc"),
+        {"h": hoy}).all()
+    por_ejecucion: dict[int, tuple[date, dict[str, Any]]] = {}
+    for fila in filas:
+        if isinstance(fila.datos, dict):
+            por_ejecucion[fila.ejecucion_id] = (fila.fecha, fila.datos)
+    items = sorted(por_ejecucion.items(), key=lambda kv: (kv[1][0], kv[0]))
+    if not items:
+        return []
+    con_decision = set(s.execute(text(
+        "select ejecucion_id from agente.decisiones "
+        "where ejecucion_id = any(:ids)"),
+        {"ids": [eid for eid, _v in items]}).scalars())
+    return [(fecha, eid, datos, eid in con_decision)
+            for eid, (fecha, datos) in items]
+
+
+def _clave_de(tipo: str, item: dict[str, Any]) -> tuple[Any, ...]:
+    if tipo == "presentaciones_sec":
+        return _clave_sec(item)
+    if tipo == "scheduled":
+        return (item.get("id"),)
+    return tuple(item.get(c) for c in _CLAVES_INTENTOS[tipo])
+
+
+def _presentes_de(datos: dict[str, Any], tipo: str) -> list[dict[str, Any]]:
+    """Presencia cruda del día; en eventos viejos sin guardar, lo que quedó vigente."""
+    guardados = datos.get("presentes")
+    lista = guardados.get(tipo) if isinstance(guardados, dict) else None
+    if not isinstance(lista, list):
+        lista = datos.get(tipo) or []
+    return [x for x in lista if isinstance(x, dict)]
+
+
+def _mapa_historia(hist: list[_Hist], tipo: str) -> tuple[
+        dict[tuple[Any, ...], list[date]], dict[tuple[Any, ...], list[date]],
+        dict[tuple[Any, ...], dict[str, Any]]]:
+    """Días crudos, días fallidos vigentes y último detalle por asunto de un tipo."""
+    crudos: dict[tuple[Any, ...], set[date]] = {}
+    fallos: dict[tuple[Any, ...], list[date]] = {}
+    ultimos: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for fecha, _eid, datos, con_decision in hist:
+        for item in _presentes_de(datos, tipo):
+            crudos.setdefault(_clave_de(tipo, item), set()).add(fecha)
+        if con_decision:
+            continue
+        vistas: set[tuple[Any, ...]] = set()
+        for item in datos.get(tipo) or []:
+            if not isinstance(item, dict):
+                continue
+            clave = _clave_de(tipo, item)
+            ultimos[clave] = item
+            if clave not in vistas:
+                fallos.setdefault(clave, []).append(fecha)
+                vistas.add(clave)
+    return ({k: sorted(v) for k, v in crudos.items()}, fallos, ultimos)
+
+
+def _inicio_ocurrencia(fechas: list[date], revisiones: list[date]) -> date | None:
+    """Primer día de la presencia continua que termina en el último día crudo."""
+    if not fechas:
         return None
-    return fila.fecha, fila.datos
+    crudas = set(fechas)
+    ultimo = fechas[-1]
+    inicio = ultimo
+    for fecha in reversed(revisiones):
+        if fecha > ultimo:
+            continue
+        if fecha not in crudas:
+            break
+        inicio = fecha
+    return inicio
+
+
+def _inicio_para_hoy(clave: tuple[Any, ...], crudos: dict[tuple[Any, ...], list[date]],
+                     revisiones: list[date]) -> date | None:
+    """Inicio si hoy sigue la ocurrencia de ayer; None si hoy empieza una nueva."""
+    if not revisiones or revisiones[-1] not in set(crudos.get(clave, [])):
+        return None
+    return _inicio_ocurrencia(crudos.get(clave, []), revisiones)
+
+
+def _intentos_en(inicio: date | None, fallos: list[date], ancla: date,
+                 ) -> tuple[int, date | None]:
+    """Intentos fallidos de esta ocurrencia tras la última decisión; sin inicio, cero."""
+    if inicio is None:
+        return 0, None
+    fechas = [f for f in fallos if f >= inicio and f > ancla]
+    return len(fechas), (fechas[-1] if fechas else None)
+
+
+def _clave_sec(item: dict[str, Any]) -> tuple[Any, ...]:
+    accesion = item.get("accesion")
+    if accesion:
+        return ("accesion", str(accesion).strip())
+    return ("sin_accesion", item.get("ticker"), item.get("fecha"), item.get("formulario"))
+
+
+def _periodo_de(hoy: date, hist: list[_Hist], ancla: date, ultima: date | None,
+                cfg: AgenteSettings) -> tuple[bool, date | None]:
+    """Este ciclo de siete días: su intento, su reintento o el siguiente ciclo."""
+    fallos = sorted({fecha for fecha, _eid, datos, con_decision in hist
+                     if not con_decision and fecha > ancla
+                     and "periodo" in (datos.get("motivos") or [])})
+    segmentos: list[list[date]] = []
+    for fecha in fallos:
+        if segmentos and (fecha - segmentos[-1][-1]).days < cfg.sesion_minima_dias:
+            segmentos[-1].append(fecha)
+        else:
+            segmentos.append([fecha])
+    if segmentos and len(segmentos[-1]) == 1:
+        return True, segmentos[-1][-1]
+    if segmentos and (hoy - segmentos[-1][-1]).days < cfg.sesion_minima_dias:
+        return False, None
+    debido = ultima is None or (hoy - ultima).days >= cfg.sesion_minima_dias
+    return debido, None
+
+
+def _previas_cartera(s: Session, hoy: date, hist: list[_Hist]) -> set[tuple[str, str | None]]:
+    """Estados de cartera en la revisión anterior; sin historial, los de la última decisión."""
+    # Los eventos anteriores a este registro no traen "presentes": no sirven de estado previo.
+    if hist and isinstance(hist[-1][2].get("presentes"), dict):
+        return {(x.get("codigo"), x.get("ticker"))
+                for x in _presentes_de(hist[-1][2], "cartera")}
+    return _previas_en_la_ultima_decision(s, hoy)
 
 
 # Ventana de presentaciones que pueden avisarse: una indexada tarde llega en días, no en meses.
@@ -202,8 +331,8 @@ def presentaciones_nuevas(s: Session, hoy: date, tickers: list[str],
     """Presentaciones SEC nuevas de las seguidas, deduplicadas por accesión en la base.
 
     Una con fecha anterior a la última sesión también cuenta si EDGAR la indexó tarde y
-    aún no se avisó. Avisada un día, no se repite ese día; si la sesión falló y no hubo
-    decisión que la maneje, vuelve al día siguiente, y solo una vez por día."""
+    aún no se avisó. Avisada un día, no se repite ese día; si la sesión falló sin decisión,
+    vuelve al día siguiente una sola vez y después queda gastada, sin volver a avisar."""
     from app.agente import sec
 
     if not sec.configurada():
@@ -224,6 +353,8 @@ def presentaciones_nuevas(s: Session, hoy: date, tickers: list[str],
             "select accesion, ultimo_dia, manejada from agente.presentaciones_sec")).all()}
     desde = ultima if ultima is not None else hoy - timedelta(days=cfg.sesion_minima_dias)
     limite = hoy - timedelta(days=_VENTANA_SEC_DIAS)
+    _crudos_sec, fallos_sec, _ultimos_sec = _mapa_historia(_historial(s, hoy),
+                                                           "presentaciones_sec")
     out: list[dict[str, Any]] = []
     vistas: set[str] = set()
     for ticker in sorted(set(tickers)):
@@ -253,6 +384,25 @@ def presentaciones_nuevas(s: Session, hoy: date, tickers: list[str],
                     continue
             elif not desde < fecha <= hoy:
                 continue
+            candidata = {"ticker": str(fila.get("ticker") or ticker),
+                         "formulario": str(fila.get("formulario") or ""),
+                         "fecha": fecha.isoformat(), "accesion": fila.get("accesion")}
+            n_intentos = len(fallos_sec.get(_clave_sec(candidata), []))
+            if n_intentos >= 2:
+                if accesion:
+                    vistas.add(accesion)
+                if con_registro and accesion:
+                    # Sin fila si ambos intentos rodaron atrás: se crea ya manejada.
+                    s.execute(text(
+                        "insert into agente.presentaciones_sec "
+                        "(accesion, ticker, fecha, ultimo_dia, manejada) "
+                        "values (:a, :t, :f, :h, true) "
+                        "on conflict (accesion) do update set "
+                        "ticker = excluded.ticker, fecha = excluded.fecha, "
+                        "ultimo_dia = excluded.ultimo_dia, manejada = true"),
+                        {"a": accesion, "t": candidata["ticker"], "f": fecha, "h": hoy})
+                    s.flush()
+                continue
             if accesion:
                 vistas.add(accesion)
             out.append({"ticker": str(fila.get("ticker") or ticker),
@@ -279,61 +429,145 @@ def razones(s: Session, hoy: date, ejecucion_id: int, hay_alertas: bool,
             posiciones: set[str] | None = None, sec_nuevos: list[dict[str, Any]] | None = None,
             cfg: AgenteSettings = ajustes) -> dict[str, Any]:
     """Motivos para llamar hoy al modelo; los despertares propios vencidos se listan aquí
-    y se cierran en `cerrar`, solo tras guardar la decisión."""
+    y se cierran al gastar su reintento o al guardar una decisión."""
     programados = vencer(s, hoy, ejecucion_id)
-    grupos = vigia.novedades(alertas or [], movimientos or [], posiciones or set(),
-                             previas=_estado_cartera_previo(s, hoy))
     ultima = ultima_sesion(s, hoy)
     dias = (hoy - ultima).days if ultima is not None else None
+    ancla = ultima or date(1900, 1, 1)
+    hist = _historial(s, hoy)
+    revisiones = sorted({fecha for fecha, _eid, _datos, _con in hist})
+    grupos = vigia.novedades(alertas or [], movimientos or [], posiciones or set(),
+                             previas=_previas_cartera(s, hoy, hist))
+    cruda_cartera: list[dict[str, Any]] = []
+    vistas_cartera: set[tuple[Any, ...]] = set()
+    for a in alertas or []:
+        codigo, ticker = getattr(a, "codigo", None), getattr(a, "ticker", None)
+        if codigo in vigia.CODIGOS_CARTERA and (codigo, ticker) not in vistas_cartera:
+            vistas_cartera.add((codigo, ticker))
+            cruda_cartera.append({"codigo": codigo, "ticker": ticker,
+                                  "valor": str(getattr(a, "valor", ""))})
+    frescos: dict[str, list[dict[str, Any]]] = {
+        "nivel_cruzado": grupos["nivel_cruzado"],
+        "movimiento_fuerte": grupos["movimiento_fuerte"],
+        "resultados": grupos["resultados"],
+        "movimientos_extendidos": grupos["movimientos_extendidos"],
+        "cartera": grupos["cartera"],
+        "presentaciones_sec": list(sec_nuevos or []),
+        "scheduled": programados}
+    # Cada ocurrencia admite su intento y uno de reintento; una ausencia la cierra.
+    # Lo crudo de hoy se guarda en `presentes` para ver mañana si hubo ausencia.
+    presentes: dict[str, list[dict[str, Any]]] = {**frescos, "cartera": cruda_cartera}
+    reintento_fechas: list[date] = []
+    detalles: dict[str, list[dict[str, Any]]] = {}
+    mapas: dict[str, tuple[dict[tuple[Any, ...], list[date]],
+                           dict[tuple[Any, ...], list[date]]]] = {}
+    for tipo in ("nivel_cruzado", "movimiento_fuerte", "resultados",
+                 "movimientos_extendidos", "cartera"):
+        crudos, fallos, ultimos = _mapa_historia(hist, tipo)
+        mapas[tipo] = (crudos, fallos)
+        vigentes: list[dict[str, Any]] = []
+        vistos: set[tuple[Any, ...]] = set()
+        for item in frescos[tipo]:
+            clave = _clave_de(tipo, item)
+            if clave in vistos:
+                continue
+            vistos.add(clave)
+            n_intentos, ultimo = _intentos_en(
+                _inicio_para_hoy(clave, crudos, revisiones), fallos.get(clave, []), ancla)
+            if n_intentos >= 2:
+                continue
+            vigentes.append(item)
+            if n_intentos == 1 and ultimo is not None:
+                reintento_fechas.append(ultimo)
+        for clave, fechas_fallo in fallos.items():
+            if clave in vistos:
+                continue
+            inicio = _inicio_ocurrencia(crudos.get(clave, []), revisiones) or fechas_fallo[0]
+            n_intentos, ultimo = _intentos_en(inicio, fechas_fallo, ancla)
+            if n_intentos == 1 and ultimo is not None:
+                vigentes.append(ultimos[clave])
+                vistos.add(clave)
+                reintento_fechas.append(ultimo)
+        detalles[tipo] = vigentes
+    crudos_c, fallos_c = mapas["cartera"]
+    gastada_cartera: list[dict[str, Any]] = []
+    for item in cruda_cartera:
+        clave = _clave_de("cartera", item)
+        n_intentos, _ultimo = _intentos_en(
+            _inicio_para_hoy(clave, crudos_c, revisiones), fallos_c.get(clave, []), ancla)
+        if n_intentos >= 2:
+            gastada_cartera.append(item)
+    _crudos, fallos_sec, ultimos_sec = _mapa_historia(hist, "presentaciones_sec")
+    sec_vigentes: list[dict[str, Any]] = []
+    vistos_sec: set[tuple[Any, ...]] = set()
+    for item in frescos["presentaciones_sec"]:
+        clave = _clave_sec(item)
+        if clave in vistos_sec:
+            continue
+        vistos_sec.add(clave)
+        fechas = fallos_sec.get(clave, [])
+        if len(fechas) >= 2:
+            continue
+        sec_vigentes.append(item)
+        if len(fechas) == 1:
+            reintento_fechas.append(fechas[-1])
+    for clave, fechas in fallos_sec.items():
+        if len(fechas) == 1 and fechas[-1] > ancla and clave not in vistos_sec:
+            sec_vigentes.append(ultimos_sec[clave])
+            reintento_fechas.append(fechas[-1])
+    detalles["presentaciones_sec"] = sec_vigentes
+    _crudos, fallos_sch, _ultimos = _mapa_historia(hist, "scheduled")
+    scheduled: list[dict[str, Any]] = []
+    gastados: list[int] = []
+    for item in programados:
+        fechas = fallos_sch.get(_clave_de("scheduled", item), [])
+        if len(fechas) >= 2:
+            gastados.append(int(item["id"]))
+            continue
+        scheduled.append(item)
+        if len(fechas) == 1:
+            reintento_fechas.append(fechas[-1])
+    if gastados:
+        # Gastado no vuelve: se cierra aunque hoy no haya decisión que lo cierre.
+        cerrar(s, gastados, ejecucion_id)
+    periodo, periodo_reintento = _periodo_de(hoy, hist, ancla, ultima, cfg)
+    if periodo and periodo_reintento is not None:
+        reintento_fechas.append(periodo_reintento)
     motivos: list[str] = []
-    if grupos["nivel_cruzado"]:
+    if detalles["nivel_cruzado"]:
         motivos.append("nivel_cruzado")
-    if grupos["movimiento_fuerte"] or grupos["movimientos_extendidos"]:
+    if detalles["movimiento_fuerte"] or detalles["movimientos_extendidos"]:
         motivos.append("movimiento_fuerte")
-    if grupos["resultados"]:
+    if detalles["resultados"]:
         motivos.append("resultados")
-    if sec_nuevos:
+    if detalles["presentaciones_sec"]:
         motivos.append("presentacion_sec")
-    if grupos["cartera"]:
+    if detalles["cartera"]:
         motivos.append("cartera")
-    if programados:
+    if scheduled:
         motivos.append("despertar_programado")
-    if ultima is None or dias >= cfg.sesion_minima_dias:
+    if periodo:
         motivos.append("periodo")
-    detalles = {"nivel_cruzado": grupos["nivel_cruzado"],
-                "movimiento_fuerte": grupos["movimiento_fuerte"],
-                "resultados": grupos["resultados"],
-                "movimientos_extendidos": grupos["movimientos_extendidos"],
-                "cartera": grupos["cartera"],
-                "presentaciones_sec": sec_nuevos or []}
-    # La sesión de ayer con motivos que falló sin decisión se repite hoy, una sola vez.
-    reintento = _reintento_pendiente(s, hoy)
-    if reintento is not None:
-        _, previos_datos = reintento
-        for m in previos_datos.get("motivos") or []:
-            if isinstance(m, str) and m not in motivos:
-                motivos.append(m)
-        for clave, lista in detalles.items():
-            vistas = {json.dumps(x, sort_keys=True, default=str) for x in lista}
-            for x in previos_datos.get(clave) or []:
-                huella = json.dumps(x, sort_keys=True, default=str)
-                if huella not in vistas:
-                    lista.append(x)
-                    vistas.add(huella)
+    if periodo and gastada_cartera:
+        # La cartera gastada no despierta por si sola, pero se ensena en el periodo.
+        presentes_cartera = {(x.get("codigo"), x.get("ticker")) for x in detalles["cartera"]}
+        detalles["cartera"] += [x for x in gastada_cartera
+                                if (x.get("codigo"), x.get("ticker")) not in presentes_cartera]
     despertar = bool(motivos)
     return {"daily_review": True,
             "alerts": bool(hay_alertas or alertas or movimientos),
-            "scheduled": programados, "despertar": despertar, "motivos": motivos,
+            "scheduled": scheduled, "despertar": despertar, "motivos": motivos,
             "sin_novedad": not despertar,
             "ultima_sesion": ultima.isoformat() if ultima is not None else None,
             "dias_desde_ultima_sesion": dias,
-            "reintento_de": reintento[0].isoformat() if reintento is not None else None,
+            "reintento_de": max(reintento_fechas).isoformat() if reintento_fechas else None,
             "nivel_cruzado": detalles["nivel_cruzado"],
             "movimiento_fuerte": detalles["movimiento_fuerte"],
             "resultados": detalles["resultados"],
             "movimientos_extendidos": detalles["movimientos_extendidos"],
             "cartera": detalles["cartera"],
-            "presentaciones_sec": detalles["presentaciones_sec"]}
+            "presentaciones_sec": detalles["presentaciones_sec"],
+            "presentes": presentes}
 
 
 def razones_de(s: Session, ejecucion_id: int | None) -> dict[str, Any] | None:
@@ -344,4 +578,7 @@ def razones_de(s: Session, ejecucion_id: int | None) -> dict[str, Any] | None:
     datos = s.execute(text(
         "select datos from agente.eventos where ejecucion_id = :e and tipo = 'ciclo_pendiente' "
         "order by id desc limit 1"), {"e": ejecucion_id}).scalar()
-    return datos or None
+    if not isinstance(datos, dict) or not datos:
+        return None
+    # `presentes` es el libro de ocurrencias, no texto para el modelo.
+    return {k: v for k, v in datos.items() if k != "presentes"} or None

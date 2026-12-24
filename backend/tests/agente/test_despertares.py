@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agente import despertares, herramientas, prompts, sec, tareas
+from app.agente import despertares, herramientas, prompts, sec, tareas, vigia
 from app.agente.config import ajustes
 from app.agente.models import Decision, Despertar, Ejecucion, Evento
 from app.agente.reloj import Tarea
+from app.mercado.calendario import dias_de_bolsa
 
 LUNES = date(2026, 11, 16)
 MARTES = date(2026, 11, 17)
@@ -135,7 +136,8 @@ def test_revision_de_cierre_despierta_por_un_despertar_propio(
                         .order_by(Evento.id)).scalars())
     assert [e.tipo for e in ev] == ["ciclo_pendiente", "ia_apagada"]
     assert ev[0].datos["scheduled"][0]["reason"] == "ver si el precio aguanta"
-    assert despertares.razones_de(s, ej.id) == ev[0].datos
+    assert despertares.razones_de(s, ej.id) == {
+        k: v for k, v in ev[0].datos.items() if k != "presentes"}
     # Sin IA no hubo decisión: el despertar sigue pendiente para el día siguiente.
     assert d.estado == "pendiente"
 
@@ -292,14 +294,25 @@ def test_el_estado_previo_solo_cuenta_la_ultima_ejecucion_hecha(
     assert "cartera" in r["motivos"]
 
 
-def _sesion_fallida(s: Session, dia: date, motivos: list[str]) -> Ejecucion:
+def _sesion_fallida(s: Session, dia: date, motivos: list[str],
+                    reintento_de: date | None = None,
+                    nivel: list[dict] | None = None, cartera: list[dict] | None = None,
+                    sec: list[dict] | None = None,
+                    programados: list[dict] | None = None) -> Ejecucion:
     ej = _ej(s, dia)
     ej.estado = "hecha"
-    s.add(Evento(origen="vigia", tipo="ciclo_pendiente", ejecucion_id=ej.id, datos={
+    datos: dict[str, object] = {
         "despertar": True, "motivos": motivos,
-        "nivel_cruzado": [{"ticker": "AAA", "valor": "100"}] if "nivel_cruzado" in motivos else [],
-        "cartera": [{"codigo": "revision_caida_posicion", "ticker": "AAA", "valor": "-0.35"}]
-        if "cartera" in motivos else []}))
+        "nivel_cruzado": nivel if nivel is not None else (
+            [{"ticker": "AAA", "valor": "100"}] if "nivel_cruzado" in motivos else []),
+        "movimiento_fuerte": [], "resultados": [], "movimientos_extendidos": [],
+        "cartera": cartera if cartera is not None else (
+            [{"codigo": "revision_caida_posicion", "ticker": "AAA", "valor": "-0.35"}]
+            if "cartera" in motivos else []),
+        "presentaciones_sec": sec or [], "scheduled": programados or []}
+    if reintento_de is not None:
+        datos["reintento_de"] = reintento_de.isoformat()
+    s.add(Evento(origen="vigia", tipo="ciclo_pendiente", ejecucion_id=ej.id, datos=datos))
     s.flush()
     return ej
 
@@ -326,6 +339,162 @@ def test_el_reintento_no_se_carga_tras_una_decision(sesion_agente: Session) -> N
     assert r["reintento_de"] is None and r["despertar"] is False and r["motivos"] == []
 
 
+def _cadena_reintento_agotado(s: Session) -> None:
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    _sesion_fallida(s, MARTES, ["nivel_cruzado"])
+    _sesion_fallida(s, date(2026, 11, 18), ["nivel_cruzado"], reintento_de=MARTES)
+
+
+def test_el_reintento_agotado_no_se_vuelve_a_cargar(sesion_agente: Session) -> None:
+    s = sesion_agente
+    _cadena_reintento_agotado(s)
+    ej = _ej(s, date(2026, 11, 19))
+    r = despertares.razones(s, date(2026, 11, 19), ej.id, False)
+    assert r["reintento_de"] is None and r["despertar"] is False and r["motivos"] == []
+
+
+def test_una_novedad_nueva_despierta_tras_agotar_el_reintento(
+        sesion_agente: Session) -> None:
+    from decimal import Decimal
+
+    from app.agente.limites import Alerta
+
+    s = sesion_agente
+    _cadena_reintento_agotado(s)
+    alerta = Alerta("nivel_cruzado", "BBB", Decimal("200"))
+    ej = _ej(s, date(2026, 11, 19))
+    r = despertares.razones(s, date(2026, 11, 19), ej.id, True, alertas=[alerta],
+                            posiciones={"BBB"})
+    assert r["reintento_de"] is None and r["despertar"] is True
+    assert r["motivos"] == ["nivel_cruzado"]
+    assert r["nivel_cruzado"] == [{"ticker": "BBB", "valor": "200"}]
+
+
+def test_el_periodo_sigue_tras_agotar_el_reintento(sesion_agente: Session) -> None:
+    s = sesion_agente
+    _cadena_reintento_agotado(s)
+    ej = _ej(s, date(2026, 11, 23))
+    r = despertares.razones(s, date(2026, 11, 23), ej.id, False)
+    assert "periodo" in r["motivos"] and r["despertar"] is True
+    assert r["reintento_de"] is None
+
+
+def test_la_cartera_persistente_no_repite_a_diario_y_se_ve_en_el_periodo(
+        sesion_agente: Session) -> None:
+    from decimal import Decimal
+
+    from app.agente.limites import Alerta
+
+    s = sesion_agente
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    _sesion_fallida(s, MARTES, ["cartera"])
+    _sesion_fallida(s, date(2026, 11, 18), ["cartera"], reintento_de=MARTES)
+    alerta = Alerta("revision_caida_posicion", "AAA", Decimal("-0.35"))
+    ej = _ej(s, date(2026, 11, 19))
+    r = despertares.razones(s, date(2026, 11, 19), ej.id, True, alertas=[alerta],
+                            posiciones={"AAA"})
+    assert r["despertar"] is False and r["motivos"] == [] and r["cartera"] == []
+    ej2 = _ej(s, date(2026, 11, 23))
+    r2 = despertares.razones(s, date(2026, 11, 23), ej2.id, True, alertas=[alerta],
+                             posiciones={"AAA"})
+    assert "periodo" in r2["motivos"] and r2["reintento_de"] is None
+    assert r2["cartera"] == [{"codigo": "revision_caida_posicion", "ticker": "AAA",
+                              "valor": "-0.35"}]
+
+
+def test_el_despertar_programado_gastado_no_despierta_a_diario(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    monkeypatch.setattr(ajustes, "ia_activa", False)
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    d = _programar(s, MARTES)
+    for dia in (MARTES, date(2026, 11, 18), date(2026, 11, 19), date(2026, 11, 20)):
+        ej = _ej(s, dia)
+        tareas.hacer_despertar(s, ej, dia, lambda t, desde: {})
+        r = despertares.razones_de(s, ej.id)
+        esperado = dia in (MARTES, date(2026, 11, 18))
+        assert r["despertar"] is esperado, dia
+        if esperado:
+            assert "despertar_programado" in r["motivos"]
+        else:
+            assert r["motivos"] == []
+    assert d.estado == "hecho"
+
+
+def test_el_periodo_gastado_espera_siete_dias_desde_el_ultimo_intento(
+        sesion_agente: Session) -> None:
+    s = sesion_agente
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    _sesion_fallida(s, date(2026, 11, 23), ["periodo"])
+    _sesion_fallida(s, date(2026, 11, 24), ["periodo"], reintento_de=date(2026, 11, 23))
+    for dia in (date(2026, 11, 25), date(2026, 11, 26), date(2026, 11, 27),
+                date(2026, 11, 30)):
+        ej = _ej(s, dia)
+        r = despertares.razones(s, dia, ej.id, False)
+        assert r["despertar"] is False and r["motivos"] == [], dia
+    ej = _ej(s, date(2026, 12, 1))
+    r = despertares.razones(s, date(2026, 12, 1), ej.id, False)
+    assert r["motivos"] == ["periodo"] and r["despertar"] is True
+    assert r["reintento_de"] is None
+
+
+def test_la_presentacion_sec_gastada_no_despierta_a_diario(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    url = "https://www.sec.gov/Archives/edgar/data/1/x/a.htm"
+    fila = {"ticker": "AAA", "formulario": "8-K", "fecha": MARTES.isoformat(),
+            "accesion": "SEC-1", "url": url}
+    item = {"ticker": "AAA", "formulario": "8-K", "fecha": MARTES.isoformat(),
+            "accesion": "SEC-1", "url": url}
+    recientes = _recientes(fila)
+    assert [f["accesion"] for f in despertares.presentaciones_nuevas(
+        s, MARTES, ["AAA"], recientes=recientes)] == ["SEC-1"]
+    _sesion_fallida(s, MARTES, ["presentacion_sec"], sec=[item])
+    miercoles = date(2026, 11, 18)
+    assert [f["accesion"] for f in despertares.presentaciones_nuevas(
+        s, miercoles, ["AAA"], recientes=recientes)] == ["SEC-1"]
+    _sesion_fallida(s, miercoles, ["presentacion_sec"], reintento_de=MARTES, sec=[item])
+    jueves = date(2026, 11, 19)
+    assert despertares.presentaciones_nuevas(s, jueves, ["AAA"], recientes=recientes) == []
+    ej = _ej(s, jueves)
+    r = despertares.razones(s, jueves, ej.id, False, sec_nuevos=[item])
+    assert r["despertar"] is False and r["motivos"] == [] and r["presentaciones_sec"] == []
+    viernes = date(2026, 11, 20)
+    ej2 = _ej(s, viernes)
+    r2 = despertares.razones(s, viernes, ej2.id, False, sec_nuevos=[item])
+    assert r2["despertar"] is False and r2["motivos"] == []
+
+
+def test_la_novedad_del_dia_del_reintento_conserva_su_propio_reintento(
+        sesion_agente: Session) -> None:
+    from decimal import Decimal
+
+    from app.agente.limites import Alerta
+
+    s = sesion_agente
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    _sesion_fallida(s, MARTES, ["nivel_cruzado"], nivel=[{"ticker": "AAA", "valor": "105"}])
+    _sesion_fallida(s, date(2026, 11, 18), ["nivel_cruzado"], reintento_de=MARTES,
+                    nivel=[{"ticker": "AAA", "valor": "105"},
+                           {"ticker": "BBB", "valor": "105"}])
+    alerta_a = Alerta("nivel_cruzado", "AAA", Decimal("105"))
+    alerta_b = Alerta("nivel_cruzado", "BBB", Decimal("105"))
+    ej = _ej(s, date(2026, 11, 19))
+    r = despertares.razones(s, date(2026, 11, 19), ej.id, True,
+                            alertas=[alerta_a, alerta_b], posiciones={"AAA", "BBB"})
+    assert r["despertar"] is True and r["reintento_de"] == date(2026, 11, 18).isoformat()
+    assert r["motivos"] == ["nivel_cruzado"]
+    assert r["nivel_cruzado"] == [{"ticker": "BBB", "valor": "105"}]
+    s.add(Evento(origen="vigia", tipo="ciclo_pendiente", ejecucion_id=ej.id, datos=r))
+    s.flush()
+    ej2 = _ej(s, date(2026, 11, 20))
+    r2 = despertares.razones(s, date(2026, 11, 20), ej2.id, True,
+                             alertas=[alerta_a, alerta_b], posiciones={"AAA", "BBB"})
+    assert r2["despertar"] is False and r2["motivos"] == [] and r2["nivel_cruzado"] == []
+
+
 def test_la_alerta_de_una_sesion_sin_decision_no_queda_vista(sesion_agente: Session) -> None:
     from decimal import Decimal
 
@@ -342,3 +511,251 @@ def test_la_alerta_de_una_sesion_sin_decision_no_queda_vista(sesion_agente: Sess
     r = despertares.razones(s, date(2026, 11, 18), ej2.id, True, alertas=[alerta],
                             posiciones={"AAA"})
     assert "cartera" in r["motivos"]
+
+
+def _dia(s: Session, dia: date, alertas=None, movimientos=None, sec_nuevos=None,
+         posiciones=None):
+    ej = _ej(s, dia)
+    ej.estado = "hecha"
+    r = despertares.razones(s, dia, ej.id, bool(alertas or movimientos), alertas=alertas,
+                            movimientos=movimientos,
+                            posiciones=posiciones or {"AAA", "BBB", "CCC", "DDD"},
+                            sec_nuevos=sec_nuevos)
+    s.add(Evento(origen="vigia", tipo="ciclo_pendiente", ejecucion_id=ej.id, datos=r))
+    s.flush()
+    return r
+
+
+def test_nivel_que_vuelve_a_cruzar_tras_agotarse_despierta_de_nuevo(
+        sesion_agente: Session) -> None:
+    from decimal import Decimal
+
+    from app.agente.limites import Alerta
+
+    s = sesion_agente
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    alerta = Alerta("nivel_cruzado", "AAA", Decimal("105"))
+    r1 = _dia(s, MARTES, alertas=[alerta])
+    assert r1["despertar"] is True and r1["motivos"] == ["nivel_cruzado"]
+    r2 = _dia(s, date(2026, 11, 18))
+    assert r2["despertar"] is True and r2["reintento_de"] == MARTES.isoformat()
+    r3 = _dia(s, date(2026, 11, 19))
+    assert r3["despertar"] is False and r3["motivos"] == []
+    r4 = _dia(s, date(2026, 11, 20), alertas=[alerta])
+    assert r4["despertar"] is True and r4["motivos"] == ["nivel_cruzado"]
+    assert r4["reintento_de"] is None
+    assert r4["nivel_cruzado"] == [{"ticker": "AAA", "valor": "105"}]
+
+
+def test_cartera_que_sale_y_vuelve_a_entrar_despierta_de_nuevo(
+        sesion_agente: Session) -> None:
+    from decimal import Decimal
+
+    from app.agente.limites import Alerta
+
+    s = sesion_agente
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    alerta = Alerta("revision_caida_posicion", "AAA", Decimal("-0.35"))
+    r1 = _dia(s, MARTES, alertas=[alerta])
+    assert r1["despertar"] is True and "cartera" in r1["motivos"]
+    r2 = _dia(s, date(2026, 11, 18), alertas=[alerta])
+    assert r2["despertar"] is True and "cartera" in r2["motivos"]
+    assert r2["reintento_de"] == MARTES.isoformat()
+    r3 = _dia(s, date(2026, 11, 19))
+    assert r3["despertar"] is False and r3["motivos"] == []
+    r4 = _dia(s, date(2026, 11, 20), alertas=[alerta])
+    assert r4["despertar"] is True and r4["motivos"] == ["cartera"]
+    assert r4["reintento_de"] is None
+
+
+def test_el_segundo_periodo_tiene_su_reintento(sesion_agente: Session) -> None:
+    s = sesion_agente
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    r1 = _dia(s, date(2026, 11, 23))
+    assert r1["motivos"] == ["periodo"]
+    r2 = _dia(s, date(2026, 11, 24))
+    assert r2["motivos"] == ["periodo"] and r2["reintento_de"] == "2026-11-23"
+    r3 = _dia(s, date(2026, 11, 25))
+    assert r3["despertar"] is False
+    r4 = _dia(s, date(2026, 12, 1))
+    assert r4["motivos"] == ["periodo"] and r4["reintento_de"] is None
+    r5 = _dia(s, date(2026, 12, 2))
+    assert r5["motivos"] == ["periodo"] and r5["reintento_de"] == "2026-12-01"
+    r6 = _dia(s, date(2026, 12, 3))
+    assert r6["despertar"] is False and r6["motivos"] == []
+
+
+def test_el_despertar_gastado_se_cierra_y_no_revive_tras_una_decision(
+        sesion_agente: Session) -> None:
+    s = sesion_agente
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    d = _programar(s, MARTES)
+    r1 = _dia(s, MARTES)
+    assert "despertar_programado" in r1["motivos"]
+    r2 = _dia(s, date(2026, 11, 18))
+    assert "despertar_programado" in r2["motivos"]
+    r3 = _dia(s, date(2026, 11, 19))
+    assert r3["despertar"] is False and r3["motivos"] == []
+    assert d.estado == "hecho"
+    _decision(s, date(2026, 11, 23), Tarea.DESPERTAR)
+    r4 = _dia(s, date(2026, 11, 24))
+    assert r4["despertar"] is False and r4["motivos"] == []
+    assert d.estado == "hecho"
+
+
+def test_cada_motivo_gastado_vuelve_a_despertar_al_reaparecer(
+        sesion_agente: Session) -> None:
+    from decimal import Decimal
+
+    from app.agente.limites import Alerta
+
+    s = sesion_agente
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    nivel = Alerta("nivel_cruzado", "AAA", Decimal("105"))
+    cartera = Alerta("revision_caida_posicion", "AAA", Decimal("-0.35"))
+    url = "https://www.sec.gov/Archives/edgar/data/1/x/a.htm"
+    sec1 = {"ticker": "AAA", "formulario": "8-K", "fecha": "2026-12-02",
+            "accesion": "SEC-1", "url": url}
+    sec2 = {"ticker": "AAA", "formulario": "10-Q", "fecha": "2026-12-07",
+            "accesion": "SEC-2", "url": url}
+    assert _dia(s, date(2026, 11, 17), alertas=[nivel])["motivos"] == ["nivel_cruzado"]
+    _dia(s, date(2026, 11, 18))
+    assert _dia(s, date(2026, 11, 19))["despertar"] is False
+    r = _dia(s, date(2026, 11, 20), alertas=[nivel])
+    assert r["motivos"] == ["nivel_cruzado"] and r["reintento_de"] is None
+    r = _dia(s, date(2026, 11, 23))
+    assert "nivel_cruzado" in r["motivos"]
+    r = _dia(s, date(2026, 11, 24), alertas=[cartera])
+    assert "cartera" in r["motivos"]
+    r = _dia(s, date(2026, 11, 25), alertas=[cartera])
+    assert "cartera" in r["motivos"] and r["reintento_de"] == "2026-11-24"
+    assert _dia(s, date(2026, 11, 27), alertas=[cartera])["despertar"] is False
+    assert _dia(s, date(2026, 11, 30))["despertar"] is False
+    r = _dia(s, date(2026, 12, 1), alertas=[cartera])
+    assert "cartera" in r["motivos"] and r["reintento_de"] is None
+    r = _dia(s, date(2026, 12, 2), sec_nuevos=[sec1])
+    assert "presentacion_sec" in r["motivos"]
+    r = _dia(s, date(2026, 12, 3), sec_nuevos=[sec1])
+    assert "presentacion_sec" in r["motivos"] and r["reintento_de"] == "2026-12-02"
+    assert _dia(s, date(2026, 12, 4), sec_nuevos=[sec1])["despertar"] is False
+    r = _dia(s, date(2026, 12, 7), sec_nuevos=[sec2])
+    assert r["presentaciones_sec"][0]["accesion"] == "SEC-2"
+    d1 = _programar(s, date(2026, 12, 8), hoy=date(2026, 12, 7))
+    r = _dia(s, date(2026, 12, 8))
+    assert "despertar_programado" in r["motivos"]
+    r = _dia(s, date(2026, 12, 9))
+    assert "despertar_programado" in r["motivos"]
+    r = _dia(s, date(2026, 12, 10))
+    assert "despertar_programado" not in r["motivos"] and d1.estado == "hecho"
+    _programar(s, date(2026, 12, 14), hoy=date(2026, 12, 10), motivo="otra")
+    r = _dia(s, date(2026, 12, 14))
+    assert r["motivos"] == ["despertar_programado"]
+    mov1 = Alerta("movimiento_fuerte", "BBB", Decimal("0.09"))
+    mov2 = Alerta("movimiento_fuerte", "BBB", Decimal("0.10"))
+    r = _dia(s, date(2026, 12, 15), alertas=[mov1])
+    assert r["movimiento_fuerte"] == [{"ticker": "BBB", "valor": "0.09"}]
+    r = _dia(s, date(2026, 12, 16))
+    assert r["movimiento_fuerte"] == [{"ticker": "BBB", "valor": "0.09"}]
+    r = _dia(s, date(2026, 12, 17), alertas=[mov2])
+    assert {"ticker": "BBB", "valor": "0.10"} in r["movimiento_fuerte"]
+    r = _dia(s, date(2026, 12, 18))
+    assert {"ticker": "BBB", "valor": "0.10"} in r["movimiento_fuerte"]
+    res = Alerta("evento_proximo", "CCC", Decimal("0"))
+    r = _dia(s, date(2026, 12, 21), alertas=[res])
+    assert "resultados" in r["motivos"]
+    r = _dia(s, date(2026, 12, 22))
+    assert "resultados" in r["motivos"] and r["reintento_de"] == "2026-12-21"
+    assert _dia(s, date(2026, 12, 23))["despertar"] is False
+    r = _dia(s, date(2026, 12, 28), alertas=[res])
+    assert "resultados" in r["motivos"]
+    ext1 = vigia.Movimiento("DDD", "postmarket", Decimal("0.10"), Decimal("110"),
+                            Decimal("100"), 50_000, datetime(2026, 12, 29, 17, 29), False)
+    ext2 = vigia.Movimiento("DDD", "postmarket", Decimal("-0.12"), Decimal("88"),
+                            Decimal("100"), 50_000, datetime(2027, 1, 4, 17, 29), False)
+    r = _dia(s, date(2026, 12, 29), movimientos=[ext1])
+    assert r["movimientos_extendidos"][0]["ticker"] == "DDD"
+    r = _dia(s, date(2026, 12, 30))
+    assert r["movimientos_extendidos"][0]["ticker"] == "DDD"
+    assert _dia(s, date(2026, 12, 31))["despertar"] is False
+    r = _dia(s, date(2027, 1, 4), movimientos=[ext2])
+    assert r["movimientos_extendidos"] == [
+        {"ticker": "DDD", "valor": "-0.1200", "resultados": False}]
+
+
+def test_treinta_dias_fallando_respetan_el_tope_exacto(sesion_agente: Session) -> None:
+    from decimal import Decimal
+
+    from app.agente.limites import Alerta
+
+    s = sesion_agente
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    d = _programar(s, date(2026, 11, 17), hoy=LUNES)
+    dias = dias_de_bolsa(date(2026, 11, 17), date(2027, 1, 31))[:30]
+    nivel = Alerta("nivel_cruzado", "AAA", Decimal("105"))
+    cartera = Alerta("revision_caida_posicion", "AAA", Decimal("-0.35"))
+    mov = Alerta("movimiento_fuerte", "BBB", Decimal("0.09"))
+    res = Alerta("evento_proximo", "CCC", Decimal("0"))
+    ext = vigia.Movimiento("DDD", "postmarket", Decimal("0.10"), Decimal("110"),
+                           Decimal("100"), 50_000, datetime(2026, 11, 24, 17, 29), False)
+    sec_item = {"ticker": "AAA", "formulario": "8-K", "fecha": "2026-11-17",
+                "accesion": "SEC-30", "url": "https://www.sec.gov/x.htm"}
+    por_dia = {
+        1: {"alertas": [nivel, cartera], "sec": [sec_item]},
+        2: {"alertas": [cartera], "sec": [sec_item]},
+        3: {"alertas": [cartera, mov], "sec": [sec_item]},
+        4: {"alertas": [cartera, res]},
+        6: {"movimientos": [ext]},
+        7: {"alertas": [cartera]},
+        8: {"alertas": [cartera]},
+        9: {"alertas": [nivel, cartera]},
+        10: {"alertas": [cartera]}}
+    sesiones: list[int] = []
+    for i, dia in enumerate(dias, start=1):
+        datos = por_dia.get(i, {})
+        r = _dia(s, dia, alertas=datos.get("alertas"), movimientos=datos.get("movimientos"),
+                 sec_nuevos=datos.get("sec"))
+        if r["despertar"]:
+            sesiones.append(i)
+    assert sesiones == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 22, 23, 28, 29]
+    assert len(sesiones) == 17
+    assert d.estado == "hecho"
+
+
+def test_sec_que_falla_una_vez_y_se_decide_no_vuelve_a_despertar(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    item = {"ticker": "AAA", "formulario": "8-K", "fecha": MARTES.isoformat(), "accesion": "SEC-1",
+            "url": "https://www.sec.gov/Archives/edgar/data/1/x/a.htm"}
+    r1 = _dia(s, MARTES, sec_nuevos=[item])
+    assert r1["motivos"] == ["presentacion_sec"]
+    miercoles = date(2026, 11, 18)
+    r2 = _dia(s, miercoles)
+    assert r2["motivos"] == ["presentacion_sec"]
+    ej = s.scalars(select(Ejecucion).where(Ejecucion.fecha_ny == miercoles)).one()
+    s.add(Decision(fecha_ny=miercoles, tipo="nada", propuesta={}, razonamiento="r",
+                   modelo="m", ejecucion_id=ej.id))
+    s.flush()
+    r3 = _dia(s, date(2026, 11, 19))
+    assert r3["despertar"] is False and r3["motivos"] == []
+
+
+def test_alerta_de_cartera_ya_vista_sin_presentes_no_despierta_otra_vez(
+        sesion_agente: Session) -> None:
+    from decimal import Decimal
+
+    from app.agente.limites import Alerta
+
+    s = sesion_agente
+    ej = _ej(s, LUNES)
+    ej.estado = "hecha"
+    s.add(Evento(origen="vigia", tipo="revision_caida_posicion", ticker="AAA",
+                 datos={"valor": "-0.35"}, ejecucion_id=ej.id))
+    s.add(Evento(origen="vigia", tipo="ciclo_pendiente", ejecucion_id=ej.id,
+                 datos={"motivos": ["cartera"]}))
+    s.add(Decision(fecha_ny=LUNES, tipo="nada", propuesta={}, razonamiento="r",
+                   modelo="m", ejecucion_id=ej.id))
+    s.flush()
+    r = _dia(s, MARTES, alertas=[Alerta("revision_caida_posicion", "AAA", Decimal("-0.35"))])
+    assert r["despertar"] is False and r["motivos"] == []

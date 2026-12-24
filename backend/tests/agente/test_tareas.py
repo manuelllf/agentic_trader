@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.agente import (
     avisos,
     base,
+    ciclo,
     despertares,
     informes,
     libro,
@@ -42,7 +43,8 @@ from app.config import settings
 NY = ZoneInfo("America/New_York")
 D1, D2 = date(2026, 11, 17), date(2026, 11, 18)
 _TABLAS = ("ejecuciones, eventos, seguimiento, decisiones, ordenes, ejecutadas, "
-           "movimientos_caja, splits, precios, valor_diario, noticias, informes, gasto")
+           "movimientos_caja, splits, precios, valor_diario, noticias, informes, gasto, "
+           "playbook_versiones")
 
 
 @pytest.fixture(autouse=True)
@@ -538,6 +540,198 @@ def test_correr_fallida_no_deja_nada_a_medias(base_real: None) -> None:
     assert tareas.correr(Tarea.DESPERTAR, D2, _ahora(D2), _no_debe_llamarse) is False
     with base.sesion() as s:
         assert s.execute(text("select estado from agente.ejecuciones")).scalar_one() == "fallida"
+
+
+def _con_nivel_y_posicion(s: Session) -> None:
+    _con_posicion(s)
+    s.add(Seguimiento(ticker="AAA", motivo="m", niveles=[
+        {"precio": "105", "direccion": "arriba", "motivo": "ruptura"}]))
+    s.flush()
+
+
+def test_ciclo_pendiente_sobrevive_al_rollback_tras_dos_fallos_tecnicos(
+        base_real: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    with base.sesion() as s:
+        _con_nivel_y_posicion(s)
+
+    def modelos_rotos():  # noqa: ANN202 - fallo tecnico tras guardar el ciclo pendiente
+        raise RuntimeError("modelo roto")
+
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    monkeypatch.setattr(tareas, "_modelos", modelos_rotos)
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "106")]}
+    assert tareas.correr(Tarea.DESPERTAR, D2, _ahora(D2), _falso(barras)) is False
+    assert tareas.correr(Tarea.DESPERTAR, D2, _ahora(D2), _falso(barras)) is False
+    assert tareas.correr(Tarea.DESPERTAR, D2, _ahora(D2), _no_debe_llamarse) is False
+    with base.sesion() as s:
+        assert _cuenta(s, "ejecuciones") == 1
+        fila = s.execute(text(
+            "select estado, error from agente.ejecuciones")).one()
+        assert fila.estado == "fallida" and fila.error.startswith("reintento: ")
+        pendientes = s.execute(text(
+            "select datos from agente.eventos where tipo = 'ciclo_pendiente' "
+            "order by id desc")).all()
+        # Un rescate por intento tecnico; la lectura toma el ultimo.
+        assert len(pendientes) == 2
+        assert pendientes[0].datos["despertar"] is True
+        assert pendientes[0].datos["motivos"] == ["nivel_cruzado"]
+        # El resto de la tarea si se deshizo: ni precios, ni sesiones ni ordenes nuevas.
+        assert _cuenta(s, "precios") == 0 and _cuenta(s, "movimientos_caja") == 1
+        assert _cuenta(s, "decisiones") == 1 and _cuenta(s, "ordenes") == 1
+        dia3 = D2 + timedelta(days=1)
+        ej3 = Ejecucion(tarea=Tarea.DESPERTAR.value, fecha_ny=dia3)
+        s.add(ej3)
+        s.flush()
+        r = despertares.razones(s, dia3, ej3.id, False)
+        assert r["reintento_de"] == D2.isoformat()
+        assert "nivel_cruzado" in r["motivos"]
+
+
+def test_el_reintento_del_mismo_dia_no_duplica_la_sesion(
+        base_real: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    with base.sesion() as s:
+        _con_nivel_y_posicion(s)
+        _filosofia_vigente(s)
+    agente = _ModeloFalso([_NADA_JSON])
+    revisiones = _ModeloFalso([])
+    intentos = {"n": 0}
+
+    def modelos_con_un_fallo():  # noqa: ANN202 - el primer intento muere antes de decidir
+        intentos["n"] += 1
+        if intentos["n"] == 1:
+            raise RuntimeError("modelo roto")
+        return agente, revisiones
+
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    monkeypatch.setattr(tareas, "_modelos", modelos_con_un_fallo)
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "106")]}
+    assert tareas.correr(Tarea.DESPERTAR, D2, _ahora(D2), _falso(barras)) is False
+    assert tareas.correr(Tarea.DESPERTAR, D2, _ahora(D2), _falso(barras)) is True
+    assert intentos["n"] == 2 and len(agente.llamadas) == 1
+    with base.sesion() as s:
+        assert _cuenta(s, "decisiones") == 2 and _cuenta(s, "ordenes") == 1
+        assert s.execute(text(
+            "select count(*) from agente.eventos where tipo = 'ciclo_pendiente'"
+        )).scalar_one() == 2
+        dia3 = D2 + timedelta(days=1)
+        ej3 = Ejecucion(tarea=Tarea.DESPERTAR.value, fecha_ny=dia3)
+        s.add(ej3)
+        s.flush()
+        r = despertares.razones(s, dia3, ej3.id, False)
+        assert r["reintento_de"] is None and r["despertar"] is False
+
+
+def test_el_ciclo_pendiente_sobrevive_a_una_transaccion_abortada(
+        base_real: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    with base.sesion() as s:
+        _con_nivel_y_posicion(s)
+        _filosofia_vigente(s)
+    agente = _ModeloFalso([])
+    revisor = _ModeloFalso([])
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    monkeypatch.setattr(tareas, "_modelos", lambda: (agente, revisor))
+
+    def ciclo_con_error_de_base(s: Session, hoy: date, **_kw: object) -> None:
+        s.execute(text("select * from agente.tabla_que_no_existe"))
+
+    monkeypatch.setattr(ciclo, "despertar", ciclo_con_error_de_base)
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "106")]}
+    assert tareas.correr(Tarea.DESPERTAR, D2, _ahora(D2), _falso(barras)) is False
+    with base.sesion() as s:
+        fila = s.execute(text(
+            "select estado, error from agente.ejecuciones")).one()
+        assert fila.estado == "fallida" and "ProgrammingError" in fila.error
+        pendientes = s.execute(text(
+            "select datos from agente.eventos where tipo = 'ciclo_pendiente'")).all()
+        assert len(pendientes) == 1
+        assert pendientes[0].datos["despertar"] is True
+        assert pendientes[0].datos["motivos"] == ["nivel_cruzado"]
+        assert _cuenta(s, "precios") == 0
+        dia3 = D2 + timedelta(days=1)
+        ej3 = Ejecucion(tarea=Tarea.DESPERTAR.value, fecha_ny=dia3)
+        s.add(ej3)
+        s.flush()
+        r = despertares.razones(s, dia3, ej3.id, False)
+        assert r["reintento_de"] == D2.isoformat()
+        assert "nivel_cruzado" in r["motivos"]
+
+
+def test_la_presentacion_sec_gastada_tras_dos_rollbacks_no_revive(
+        base_real: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    f1, f2 = date(2026, 11, 18), date(2026, 11, 19)
+    f4, f5 = date(2026, 11, 24), date(2026, 11, 25)
+    with base.sesion() as s:
+        _con_posicion(s)
+        _filosofia_vigente(s)
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    filing = {"ticker": "AAA", "formulario": "8-K", "fecha": f1.isoformat(),
+              "accesion": "SEC-ROLL", "url": "https://www.sec.gov/x.htm"}
+
+    def recientes(_ticker: str) -> list[dict]:
+        return [filing]
+
+    def barras(dia: date):
+        return _falso({"AAA": [_barra(D1, "100"), _barra(dia, "100")]})
+
+    def modelos_rotos():  # noqa: ANN202 - cada intento muere tras guardar el ciclo
+        raise RuntimeError("modelo roto")
+
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    monkeypatch.setattr(tareas, "_modelos", modelos_rotos)
+    assert tareas.correr(Tarea.DESPERTAR, f1, _ahora(f1), barras(f1),
+                         sec_recientes=recientes) is False
+    assert tareas.correr(Tarea.DESPERTAR, f2, _ahora(f2), barras(f2),
+                         sec_recientes=recientes) is False
+    _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    assert tareas.correr(Tarea.DESPERTAR, f4, _ahora(f4), barras(f4),
+                         sec_recientes=recientes) is True
+    with base.sesion() as s:
+        assert _cuenta(s, "decisiones") == 2
+        assert s.execute(text(
+            "select manejada from agente.presentaciones_sec where accesion = 'SEC-ROLL'"
+        )).scalar_one() is True
+    monkeypatch.setattr(ajustes, "ia_activa", False)
+    assert tareas.correr(Tarea.DESPERTAR, f5, _ahora(f5), barras(f5),
+                         sec_recientes=recientes) is True
+    with base.sesion() as s:
+        ultimo = s.execute(text(
+            "select datos from agente.eventos where tipo = 'ciclo_pendiente' "
+            "order by id desc limit 1")).scalar_one()
+        assert ultimo["despertar"] is False and ultimo["motivos"] == []
+
+
+def test_la_decision_cierra_todos_los_vencidos_aunque_esten_gastados(
+        base_real: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    f1, f2 = date(2026, 11, 18), date(2026, 11, 19)
+    f4, f5 = date(2026, 11, 24), date(2026, 11, 25)
+    with base.sesion() as s:
+        _con_posicion(s)
+        _filosofia_vigente(s)
+        d_id = despertares.programar(s, D1, f1, "mirar", None).id
+
+    def barras(dia: date):
+        return _falso({"AAA": [_barra(D1, "100"), _barra(dia, "100")]})
+
+    def modelos_rotos():  # noqa: ANN202 - cada intento muere tras guardar el ciclo
+        raise RuntimeError("modelo roto")
+
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    monkeypatch.setattr(tareas, "_modelos", modelos_rotos)
+    assert tareas.correr(Tarea.DESPERTAR, f1, _ahora(f1), barras(f1)) is False
+    assert tareas.correr(Tarea.DESPERTAR, f2, _ahora(f2), barras(f2)) is False
+    _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    assert tareas.correr(Tarea.DESPERTAR, f4, _ahora(f4), barras(f4)) is True
+    with base.sesion() as s:
+        assert s.execute(text(
+            "select estado from agente.despertares where id = :i"), {"i": d_id}
+        ).scalar_one() == "hecho"
+    monkeypatch.setattr(ajustes, "ia_activa", False)
+    assert tareas.correr(Tarea.DESPERTAR, f5, _ahora(f5), barras(f5)) is True
+    with base.sesion() as s:
+        ultimo = s.execute(text(
+            "select datos from agente.eventos where tipo = 'ciclo_pendiente' "
+            "order by id desc limit 1")).scalar_one()
+        assert ultimo["despertar"] is False and ultimo["motivos"] == []
 
 
 def test_tarea_fallida_avisa_y_el_aviso_espera_a_que_vennett_responda(
