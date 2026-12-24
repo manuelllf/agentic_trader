@@ -68,6 +68,8 @@ class AgenteSettings(BaseSettings):
     despertares_pendientes_max: int = 10
     despertares_semana_max: int = 5
     despertares_horizonte_dias: int = 60
+    # Días naturales sin sesión del modelo como mucho; pasado el plazo se llama igual.
+    sesion_minima_dias: int = 7
 
     # Búsqueda de noticias con Brave. Sin clave la herramienta responde que no está configurada.
     brave_clave: str = ""

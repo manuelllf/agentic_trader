@@ -4,12 +4,22 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Celda, Grupo, Vacio } from "../_panel/ui";
 import { AgenteError } from "./api";
-import { Carga, Pagina, TextoAgente } from "./Comun";
+import { Carga, Pagina } from "./Comun";
 import { fecha } from "./formato";
 import type { EstadoInforme, InformeDetalle } from "./tipos";
 import { useCarga } from "./useCarga";
 
 const PASOS: EstadoInforme[] = ["borrador", "ejecutado", "publicado"];
+
+/** El cuerpo del informe, en primera persona: párrafos de texto tal cual, sin HTML ni markdown. */
+export function CuerpoInforme({ texto }: { texto: string }) {
+  const parrafos = String(texto ?? "").split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
+  return (
+    <div className="pa-prosa">
+      {parrafos.map((p, i) => <p key={i}>{p}</p>)}
+    </div>
+  );
+}
 
 /** Las cifras del informe son un objeto libre: solo se enseñan las que son texto o número. */
 export function cifrasLegibles(cifras: Record<string, unknown> | null | undefined): [string, string][] {
@@ -42,7 +52,7 @@ export default function Informe({ id }: { id: string }) {
                 <ol className="pa-pasos" aria-label={t("pnl_agente_inf_estado_aria")}>
                   {PASOS.map((p, i) => <li key={p} className={i <= hecho ? "hecho" : ""} aria-current={i === hecho ? "step" : undefined}>{t(`pnl_agente_inf_estado_${p}`)}</li>)}
                 </ol>
-                <TextoAgente texto={r.cuerpo} />
+                <CuerpoInforme texto={r.cuerpo} />
                 {cifras.length > 0 && (
                   <Grupo cabecera={t("pnl_agente_inf_cifras")}>
                     {cifras.map(([k, v]) => <Celda key={k} titulo={k} valor={v} />)}

@@ -27,12 +27,21 @@ def lecciones_aprobadas(s: Session) -> list[dict]:
     return [{"id": f.id, "lesson": f.texto} for f in filas]
 
 
-def _cierre_en(s: Session, ticker: str, fecha: date) -> float | None:
+def _cierre_en(s: Session, ticker: str, fecha: date) -> tuple[date, float] | None:
     fila = s.execute(text(
-        "select cierre from agente.precios "
+        "select fecha, cierre from agente.precios "
         "where ticker = :t and fecha <= :f order by fecha desc limit 1"),
         {"t": ticker, "f": fecha}).first()
-    return None if fila is None else float(fila.cierre)
+    return None if fila is None else (fila.fecha, float(fila.cierre))
+
+
+def _retorno(s: Session, ticker: str, antes: tuple[date, float] | None,
+             despues: tuple[date, float] | None) -> float | None:
+    """Retorno entre dos cierres en las unidades del primero: un split intermedio no cuenta."""
+    if antes is None or despues is None or antes[1] <= 0:
+        return None
+    factor = float(libro.factor_splits(s, ticker, antes[0], despues[0]))
+    return despues[1] * factor / antes[1] - 1.0
 
 
 def _ops_con_resultado(s: Session, propuesta: dict | None, fecha_dec: date,
@@ -43,17 +52,17 @@ def _ops_con_resultado(s: Session, propuesta: dict | None, fecha_dec: date,
     out: list[dict] = []
     spy_ent = _cierre_en(s, "SPY", fecha_dec) if hoy is not None else None
     spy_hoy = _cierre_en(s, "SPY", hoy) if hoy is not None else None
-    spy_ret = (spy_hoy / spy_ent - 1.0) if (spy_ent and spy_hoy and spy_ent > 0) else None
+    spy_ret = _retorno(s, "SPY", spy_ent, spy_hoy) if hoy is not None else None
     for op in ops:
         t = str(op.get("ticker") or "").upper()
         item: dict[str, Any] = {"ticker": t, "side": op.get("lado")}
         if hoy is not None and t:
             p_ent = _cierre_en(s, t, fecha_dec)
             p_hoy = _cierre_en(s, t, hoy)
-            if p_ent and p_hoy and p_ent > 0:
-                ret = p_hoy / p_ent - 1.0
-                item["price_then"] = round(p_ent, 2)
-                item["price_now"] = round(p_hoy, 2)
+            ret = _retorno(s, t, p_ent, p_hoy)
+            if p_ent and p_hoy and ret is not None:
+                item["price_then"] = round(p_ent[1], 2)
+                item["price_now"] = round(p_hoy[1], 2)
                 item["return_since_pct"] = round(ret * 100.0, 2)
                 if spy_ret is not None:
                     item["vs_spy_pct"] = round((ret - spy_ret) * 100.0, 2)
@@ -112,13 +121,29 @@ def indice_fichas(s: Session, posee: set[str]) -> list[dict]:
 def _operaciones_cerradas(s: Session) -> list[dict]:
     """Resumen de ventas ejecutadas frente al coste medio de compra de ese ticker."""
     filas = s.execute(text(
-        "select o.ticker, o.lado, e.ejecutada_en::date as dia, e.acciones, e.precio, e.comision "
+        "select o.ticker, o.lado, e.ejecutada_en::date as dia, e.ejecutada_en as momento, "
+        "e.acciones, e.precio, e.comision "
         "from agente.ejecutadas e join agente.ordenes o on o.id = e.orden_id "
         "order by e.ejecutada_en, e.id")).all()
+    # Los splits entre compra y venta ajustan las acciones tenidas, como en el libro.
+    splits_por: dict[str, list[tuple[date, float]]] = {}
+    for t_s, f_s, r_s in s.execute(text(
+            "select ticker, fecha, ratio from agente.splits order by ticker, fecha")).all():
+        splits_por.setdefault(t_s, []).append((f_s, float(r_s)))
+    siguiente: dict[str, int] = {}
     coste_acc: dict[str, tuple[float, float]] = {}
     cerradas: list[dict] = []
     for f in filas:
         t = f.ticker
+        dia_ny = libro.dia_de(f.momento) or f.dia
+        lista_s = splits_por.get(t, [])
+        i_s = siguiente.get(t, 0)
+        while i_s < len(lista_s) and lista_s[i_s][0] <= dia_ny:
+            acc_s, tot_s = coste_acc.get(t, (0.0, 0.0))
+            if acc_s > 0:
+                coste_acc[t] = (acc_s * lista_s[i_s][1], tot_s)
+            i_s += 1
+        siguiente[t] = i_s
         acc, px, com = float(f.acciones), float(f.precio), float(f.comision)
         if f.lado == "compra":
             prev_acc, prev_tot = coste_acc.get(t, (0.0, 0.0))
@@ -160,7 +185,7 @@ def rendimiento_resumen(s: Session, hoy: date) -> dict:
         "select version, coalesce(adoptada_en, creado)::date as desde "
         "from agente.playbook_versiones where estado = 'vigente' limit 1")).first()
     en_prueba = s.execute(text(
-        "select id, estado, sombra_hasta from agente.fichas_mejora "
+        "select id, estado from agente.fichas_mejora "
         "where estado in ('propuesta', 'en_sombra') limit 1")).first()
     fichas = s.execute(text(
         "select ticker, creado, coalesce(actualizado_en, creado) as act "
@@ -169,12 +194,11 @@ def rendimiento_resumen(s: Session, hoy: date) -> dict:
     for f in fichas:
         then = _cierre_en(s, f.ticker, f.creado.date())
         fila_now = s.execute(text(
-            "select cierre from agente.precios where ticker = :t "
+            "select fecha, cierre from agente.precios where ticker = :t "
             "order by fecha desc limit 1"), {"t": f.ticker}).first()
-        now = None if fila_now is None else float(fila_now.cierre)
-        ret = None
-        if then is not None and now is not None and then > 0:
-            ret = round((now / then - 1.0) * 100.0, 1)
+        now = None if fila_now is None else (fila_now.fecha, float(fila_now.cierre))
+        ret = _retorno(s, f.ticker, then, now)
+        ret = None if ret is None else round(ret * 100.0, 1)
         fichas_seguimiento.append({
             "ticker": f.ticker,
             "dias_desde_actualizacion": (hoy - f.act.date()).days,
@@ -198,8 +222,6 @@ def rendimiento_resumen(s: Session, hoy: date) -> dict:
             "dias_vigente": None if (pb is None or pb.desde is None) else (hoy - pb.desde).days,
             "active_proposal": None if en_prueba is None else {
                 "id": en_prueba.id, "status": en_prueba.estado,
-                "shadow_until": (en_prueba.sombra_hasta.isoformat()
-                                 if en_prueba.sombra_hasta else None),
             },
         },
     }

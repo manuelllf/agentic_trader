@@ -12,7 +12,17 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.agente import avisos, base, libro, servicio, tareas, universo_foto
+from app.agente import (
+    avisos,
+    base,
+    despertares,
+    informes,
+    libro,
+    sec,
+    servicio,
+    tareas,
+    universo_foto,
+)
 from app.agente.config import ajustes
 from app.agente.datos import Barra, Extendido, Franja
 from app.agente.models import (
@@ -20,8 +30,10 @@ from app.agente.models import (
     Ejecucion,
     Ejecutada,
     Fundamentales,
+    Gasto,
     Leccion,
     Noticia,
+    PlaybookVersion,
     Seguimiento,
 )
 from app.agente.reloj import Tarea
@@ -179,7 +191,8 @@ def test_despertar_con_nivel_cruzado_avisa(sesion_agente: Session) -> None:
     barras = {"AAA": [_barra(D1, "100"), _barra(D2, "106")]}
     tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras, llamadas))
 
-    assert llamadas == [(["AAA"], D2 - timedelta(days=400))]
+    assert llamadas == [(["SPY"], D2 - timedelta(days=400)),
+                          (["AAA"], D2 - timedelta(days=400))]
     assert _cuenta(s, "precios") == 2
     ev = _eventos(s)
     cruce = next(e for e in ev if e.tipo == "nivel_cruzado")
@@ -364,7 +377,7 @@ def test_consolidacion_con_ia_juzga_las_lecciones_pendientes(sesion_agente: Sess
     tareas.hacer_consolidacion(s, _ej(s, Tarea.CONSOLIDACION, D2), D2, revisor_llm=Revisor())
     datos_ev = [e.datos for e in _eventos(s) if e.tipo == "consolidacion"][0]
     assert datos_ev["lecciones_aprobadas"] == 1
-    assert (datos_ev["propuestas_en_sombra"], datos_ev["filosofias_adoptadas"]) == (0, 0)
+    assert datos_ev["filosofias_adoptadas"] == 0 and "propuestas_en_sombra" not in datos_ev
 
 
 def _extendido(ticker: str, ultimo: str, hora: int = 8, minuto: int = 44,
@@ -670,3 +683,367 @@ def test_salud_sin_base_da_503(monkeypatch: pytest.MonkeyPatch) -> None:
         base.motor.cache_clear()
     assert r.status_code == 503
     assert r.json() == {"ok": False}
+
+
+# Sesión diaria del modelo solo con novedad
+
+_NADA_JSON = '{"decision": {"tipo": "nada", "razonamiento": "sin novedades"}}'
+
+
+class _ModeloFalso:
+    def __init__(self, respuestas: list[str]) -> None:
+        self.respuestas = list(respuestas)
+        self.llamadas: list = []
+        self._acumulado = 0.0
+
+    @property
+    def usage(self) -> dict:
+        return {"cost_usd": self._acumulado}
+
+    def chat(self, system: str, user: str, **_: object) -> str:
+        self.llamadas.append((system, user))
+        self._acumulado += 0.01
+        return self.respuestas.pop(0)
+
+    def chat_con_herramientas(self, mensajes: list, *_a: object, **_k: object) -> dict:
+        self.llamadas.append(("", str(mensajes)))
+        self._acumulado += 0.01
+        texto = self.respuestas.pop(0)
+        return {"content": texto, "tool_calls": [],
+                "mensaje": {"role": "assistant", "content": texto}}
+
+
+def _filosofia_vigente(s: Session) -> None:
+    s.add(PlaybookVersion(version=1, contenido="Filosofia de prueba", motivo="prueba",
+                          estado="vigente"))
+    s.flush()
+
+
+def _con_posicion_y_ultima(s: Session, hace_dias: int) -> None:
+    libro.abrir_libro(s, D1)
+    d = Decision(fecha_ny=D2 - timedelta(days=hace_dias), tipo="operar", propuesta={},
+                 razonamiento="r", modelo="m")
+    s.add(d)
+    s.flush()
+    o = libro.crear_orden(s, d.id, "AAA", "compra", D1, acciones=Decimal("10"))
+    s.add(Ejecutada(orden_id=o.id, ejecutada_en=_ahora(D1, 9, 35), acciones=Decimal("10"),
+                    precio=Decimal("100"), comision=Decimal("1")))
+    o.estado = "ejecutada"
+    s.flush()
+
+
+def _modelo_en_tareas(monkeypatch: pytest.MonkeyPatch, respuestas: list[str]):
+    agente = _ModeloFalso(respuestas)
+    revisor = _ModeloFalso([])
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    monkeypatch.setattr(tareas, "_modelos", lambda: (agente, revisor))
+    return agente, revisor
+
+
+def _pendiente(s: Session):
+    return next(e for e in _eventos(s) if e.tipo == "ciclo_pendiente")
+
+
+def test_sin_novedad_no_llama_al_modelo_y_deja_constancia(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _filosofia_vigente(s)
+    _con_posicion_y_ultima(s, 3)
+    agente, revisor = _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    llamadas_sec: list[str] = []
+
+    def sec_recientes(ticker: str) -> list[dict]:
+        llamadas_sec.append(ticker)
+        return []
+
+    monkeypatch.setattr(sec, "configurada", lambda: False)
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "100")]}
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras),
+                           sec_recientes=sec_recientes)
+    assert agente.llamadas == [] and revisor.llamadas == []
+    assert llamadas_sec == []
+    assert _cuenta(s, "decisiones") == 1 and _cuenta(s, "precios") == 2
+    assert _cuenta(s, "valor_diario") == 1
+    sin = next(e for e in _eventos(s) if e.tipo == "sin_novedad")
+    assert sin.origen == "vigia"
+    pend = _pendiente(s)
+    assert pend.datos["despertar"] is False and pend.datos["sin_novedad"] is True
+    assert pend.datos["motivos"] == [] and pend.datos["dias_desde_ultima_sesion"] == 3
+    assert pend.datos["ultima_sesion"] == (D2 - timedelta(days=3)).isoformat()
+    assert not [e for e in _eventos(s) if e.tipo == "ia_apagada"]
+
+
+def test_nivel_cruzado_abre_una_sesion_con_ese_motivo(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _filosofia_vigente(s)
+    _con_posicion_y_ultima(s, 3)
+    s.add(Seguimiento(ticker="AAA", motivo="m", niveles=[
+        {"precio": "105", "direccion": "arriba", "motivo": "ruptura"}]))
+    s.flush()
+    agente, _ = _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "106")]}
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras))
+    assert len(agente.llamadas) == 1 and _cuenta(s, "decisiones") == 2
+    pend = _pendiente(s)
+    assert pend.datos["despertar"] is True
+    assert pend.datos["motivos"] == ["nivel_cruzado"]
+    assert pend.datos["nivel_cruzado"] == [{"ticker": "AAA", "valor": "105"}]
+    assert "nivel_cruzado" in agente.llamadas[0][1]
+    assert not [e for e in _eventos(s) if e.tipo == "sin_novedad"]
+
+
+def test_siete_dias_sin_sesion_abre_sesion_aunque_no_haya_novedad(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _filosofia_vigente(s)
+    _con_posicion_y_ultima(s, 7)
+    agente, _ = _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "100")]}
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras))
+    assert len(agente.llamadas) == 1 and _cuenta(s, "decisiones") == 2
+    pend = _pendiente(s)
+    assert pend.datos["motivos"] == ["periodo"]
+    assert pend.datos["dias_desde_ultima_sesion"] == 7
+
+
+def test_movimiento_fuerte_abre_sesion(sesion_agente: Session,
+                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _filosofia_vigente(s)
+    _con_posicion_y_ultima(s, 3)
+    agente, _ = _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "108")]}
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras))
+    assert len(agente.llamadas) == 1
+    pend = _pendiente(s)
+    assert pend.datos["motivos"] == ["movimiento_fuerte"]
+    assert pend.datos["movimiento_fuerte"] == [{"ticker": "AAA", "valor": "0.08"}]
+
+
+def test_resultados_de_hoy_en_cartera_abren_sesion(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _filosofia_vigente(s)
+    _con_posicion_y_ultima(s, 3)
+    s.add(Fundamentales(ticker="AAA", fecha_ny=D1,
+                        datos={"next_earnings_date": D2.isoformat()}))
+    s.flush()
+    agente, _ = _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "100")]}
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras))
+    assert len(agente.llamadas) == 1
+    pend = _pendiente(s)
+    assert pend.datos["motivos"] == ["resultados"]
+    assert pend.datos["resultados"] == [{"ticker": "AAA", "valor": "0"}]
+
+
+def test_presentacion_sec_nueva_abre_sesion(sesion_agente: Session,
+                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _filosofia_vigente(s)
+    _con_posicion_y_ultima(s, 3)
+    agente, _ = _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+
+    def sec_recientes(ticker: str) -> list[dict]:
+        return [{"ticker": ticker, "formulario": "10-K", "fecha": D2.isoformat(),
+                 "accesion": "0001", "documento": "a.htm",
+                 "url": "https://www.sec.gov/Archives/edgar/data/1/0001/a.htm"}]
+
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "100")]}
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras),
+                           sec_recientes=sec_recientes)
+    assert len(agente.llamadas) == 1
+    pend = _pendiente(s)
+    assert pend.datos["motivos"] == ["presentacion_sec"]
+    assert pend.datos["presentaciones_sec"][0]["ticker"] == "AAA"
+    assert pend.datos["presentaciones_sec"][0]["formulario"] == "10-K"
+
+
+def test_despertar_programado_abre_sesion(sesion_agente: Session,
+                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _filosofia_vigente(s)
+    _con_posicion_y_ultima(s, 3)
+    d = despertares.programar(s, D1, D2, "mirar resultados", None)
+    agente, _ = _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "100")]}
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras))
+    assert len(agente.llamadas) == 1
+    pend = _pendiente(s)
+    assert pend.datos["motivos"] == ["despertar_programado"]
+    assert pend.datos["scheduled"][0]["reason"] == "mirar resultados"
+    assert d.estado == "hecho" and d.cerrado_en_ejecucion is not None
+
+
+def test_despertar_programado_no_se_cierra_si_la_sesion_falla(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _filosofia_vigente(s)
+    _con_posicion_y_ultima(s, 3)
+    d = despertares.programar(s, D1, D2, "mirar resultados", None)
+    _modelo_en_tareas(monkeypatch, ["no json", "no json"])
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "100")]}
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras))
+    assert _cuenta(s, "decisiones") == 1
+    assert d.estado == "pendiente" and d.cerrado_en_ejecucion is None
+
+
+def test_tope_diario_bloquea_la_sesion_aunque_haya_nivel(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _filosofia_vigente(s)
+    _con_posicion_y_ultima(s, 3)
+    s.add(Seguimiento(ticker="AAA", motivo="m", niveles=[
+        {"precio": "105", "direccion": "arriba", "motivo": "ruptura"}]))
+    s.add(Gasto(fecha_ny=D2, tipo="ia", proveedor="deepseek", modelo="m",
+                coste_usd=Decimal("0.49")))
+    s.flush()
+    monkeypatch.setattr(ajustes, "coste_estimado_llamada_usd", Decimal("0.02"))
+    agente, _ = _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "106")]}
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras))
+    assert agente.llamadas == []
+    assert _cuenta(s, "decisiones") == 1 and _cuenta(s, "precios") == 2
+    assert "presupuesto_agotado" in [e.tipo for e in _eventos(s)]
+
+
+def test_ejecucion_no_se_bloquea_con_el_tope_diario_agotado(
+        sesion_agente: Session) -> None:
+    s = sesion_agente
+    orden_id = _orden_pendiente(s)
+    s.add(Gasto(fecha_ny=D2, tipo="ia", proveedor="deepseek", modelo="m",
+                coste_usd=Decimal("0.49")))
+    s.flush()
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "101", apertura="100")]}
+    tareas.hacer_ejecucion(s, _ej(s, Tarea.EJECUCION, D2), D2, _ahora(D2, 9, 35),
+                           _falso(barras))
+    estado = s.execute(text("select estado from agente.ordenes where id = :i"),
+                       {"i": orden_id}).scalar_one()
+    assert estado == "ejecutada"
+
+
+class _ModeloInforme:
+    """Modelo falso del informe: anota la llamada y suma un coste fijo o falla."""
+
+    def __init__(self, texto: str = "", *, falla: bool = False) -> None:
+        self.texto = texto
+        self.falla = falla
+        self.llamadas: list[tuple[str, str]] = []
+        self._acumulado = 0.0
+
+    @property
+    def usage(self) -> dict:
+        return {"cost_usd": self._acumulado}
+
+    def chat(self, system: str, user: str, **_: object) -> str:
+        self.llamadas.append((system, user))
+        if self.falla:
+            raise RuntimeError("proveedor caído")
+        self._acumulado += 0.02
+        return self.texto
+
+    def chat_con_herramientas(self, mensajes: list, *_a: object, **_k: object) -> dict:
+        self.llamadas.append((mensajes[0]["content"], mensajes[1]["content"]))
+        if self.falla:
+            raise RuntimeError("proveedor caído")
+        self._acumulado += 0.02
+        return {"content": self.texto, "tool_calls": [], "mensaje": {}}
+
+
+def _modelo_informe(monkeypatch: pytest.MonkeyPatch, modelo: _ModeloInforme) -> _ModeloInforme:
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    monkeypatch.setattr(tareas, "_modelos", lambda: (modelo, modelo))
+    return modelo
+
+
+def _precios_aaa(s: Session) -> None:
+    libro.guardar_precios(s, "AAA", [(D1, None, None, None, Decimal("100"), 1000),
+                                     (D2, None, None, None, Decimal("101"), 1000)])
+    libro.guardar_precios(s, "SPY", [(D1, None, None, None, Decimal("500"), 1000),
+                                     (D2, None, None, None, Decimal("500"), 1000)])
+
+
+def test_sesion_sin_ordenes_genera_el_informe_sin_llamar_al_modelo(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _filosofia_vigente(s)
+    _con_posicion_y_ultima(s, 3)
+    agente, _ = _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "108")]}
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras))
+    assert _cuenta(s, "decisiones") == 2
+    inf = s.execute(text("select estado, modelo, cuerpo from agente.informes")).one()
+    assert (inf.estado, inf.modelo) == ("publicado", None)
+    assert "no ejecuté ninguna operación" in inf.cuerpo
+    # Una sola llamada: la del ciclo. La nota sin operaciones no llama al modelo.
+    assert len(agente.llamadas) == 1
+    assert s.execute(text("select count(*) from agente.llamadas_modelo "
+                          "where etapa = 'informe'")).scalar_one() == 0
+
+
+def test_sin_sesion_de_modelo_no_hay_informe(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _filosofia_vigente(s)
+    _con_posicion_y_ultima(s, 3)
+    _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "100")]}
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras))
+    assert _cuenta(s, "informes") == 0
+
+
+def test_ejecucion_genera_el_informe_tras_ejecutar_la_orden(
+        base_real: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    with base.sesion() as s:
+        _orden_pendiente(s)
+        _precios_aaa(s)
+    modelo = _modelo_informe(monkeypatch, _ModeloInforme(
+        "Compré 10 acciones de AAA a 100,00 $ por un importe de 1.000,00 $."))
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "101", apertura="100")]}
+    assert tareas.correr(Tarea.EJECUCION, D2, _ahora(D2, 9, 35), _falso(barras)) is True
+    with base.sesion() as s:
+        assert s.execute(text("select estado from agente.ordenes")).scalar_one() == "ejecutada"
+        inf = s.execute(text("select estado, cuerpo, modelo from agente.informes")).one()
+        assert (inf.estado, inf.modelo) == ("publicado", ajustes.modelo)
+        assert "Compré 10 acciones de AAA" in inf.cuerpo
+        llamada = s.execute(text("select etapa, coste_usd from agente.llamadas_modelo "
+                                 "where etapa = 'informe'")).one()
+        gasto = s.execute(text("select coste_usd from agente.gasto where tipo = 'ia'")).one()
+    assert len(modelo.llamadas) == 1 and modelo.llamadas[0][0] == informes.SYSTEM_INFORME
+    assert (llamada.etapa, llamada.coste_usd) == ("informe", Decimal("0.02"))
+    assert gasto.coste_usd == Decimal("0.02")
+
+
+def test_ejecucion_con_el_tope_agotado_ejecuta_sin_llamar_al_modelo(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _orden_pendiente(s)
+    _precios_aaa(s)
+    modelo = _modelo_informe(monkeypatch, _ModeloInforme("no se debe llamar"))
+    s.add(Gasto(fecha_ny=D2, tipo="ia", proveedor="deepseek", modelo="m",
+                coste_usd=Decimal("0.49")))
+    s.flush()
+    monkeypatch.setattr(ajustes, "coste_estimado_llamada_usd", Decimal("0.02"))
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "101", apertura="100")]}
+    tareas.hacer_ejecucion(s, _ej(s, Tarea.EJECUCION, D2), D2, _ahora(D2, 9, 35),
+                           _falso(barras))
+    assert s.execute(text("select estado from agente.ordenes")).scalar_one() == "ejecutada"
+    assert modelo.llamadas == [] and _cuenta(s, "informes") == 0
+
+
+def test_si_el_modelo_del_informe_falla_la_orden_queda_ejecutada(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    _orden_pendiente(s)
+    _precios_aaa(s)
+    modelo = _modelo_informe(monkeypatch, _ModeloInforme(falla=True))
+    barras = {"AAA": [_barra(D1, "100"), _barra(D2, "101", apertura="100")]}
+    tareas.hacer_ejecucion(s, _ej(s, Tarea.EJECUCION, D2), D2, _ahora(D2, 9, 35),
+                           _falso(barras))
+    assert s.execute(text("select estado from agente.ordenes")).scalar_one() == "ejecutada"
+    assert len(modelo.llamadas) == 1
+    # Sin redacción del modelo queda la nota de código en borrador, nunca sin informe.
+    inf = s.execute(text("select estado, cuerpo from agente.informes")).one()
+    assert inf.estado == "borrador" and "acciones de AAA" in inf.cuerpo

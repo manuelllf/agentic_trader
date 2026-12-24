@@ -26,6 +26,8 @@ class Nivel:
     precio: Decimal
     direccion: Literal["arriba", "abajo"]
     motivo: str
+    # Día en que se fijó el precio, en las unidades de ese día; None en los viejos.
+    fecha: date | None = None
 
 
 @dataclass(frozen=True)
@@ -57,8 +59,21 @@ def niveles_desde_json(ticker: str, datos: list[dict]) -> list[Nivel]:
             direccion = "abajo"
         else:
             continue
-        out.append(Nivel(ticker, precio, direccion, str(item.get("motivo") or "")))
+        fecha_raw = item.get("fecha")
+        try:
+            fecha_nivel = date.fromisoformat(str(fecha_raw)[:10]) if fecha_raw else None
+        except ValueError:
+            fecha_nivel = None
+        out.append(Nivel(ticker, precio, direccion, str(item.get("motivo") or ""), fecha_nivel))
     return out
+
+
+def ajustar_nivel(nivel: Nivel, factor: Decimal) -> Nivel:
+    """El mismo nivel en las unidades posteriores a un split (factor 1 lo deja igual)."""
+    if factor == UNO:
+        return nivel
+    return Nivel(nivel.ticker, nivel.precio / factor, nivel.direccion, nivel.motivo,
+                 nivel.fecha)
 
 
 def _cruza(nivel: Nivel, previo: Decimal, hoy: Decimal) -> bool:
@@ -125,6 +140,54 @@ def revisar(cartera: Cartera, cierres: dict[str, Decimal], cierres_previos: dict
 
 def hay_que_despertar(alertas: list[Alerta]) -> bool:
     return len(alertas) > 0
+
+
+# Alertas de cartera: entrar en el estado despierta una vez; repetirlo ya no es novedad.
+CODIGOS_CARTERA = ("revision_caida_posicion", "revision_peso",
+                   "cartera_defensiva", "cartera_pausa")
+
+
+def novedades(alertas: list[Alerta], movimientos: list[Movimiento],
+              posiciones: set[str],
+              previas: set[tuple[str, str | None]] | None = None,
+              ) -> dict[str, list[dict[str, Any]]]:
+    """Lo que cuenta como novedad para llamar al modelo, con los umbrales de `revisar` y de
+    `movimientos_extendidos` ya aplicados. De cartera solo cuenta entrar en el estado:
+    lo que ya estaba en la revisión anterior (`previas`) no vuelve a despertar."""
+    out: dict[str, list[dict[str, Any]]] = {
+        "nivel_cruzado": [], "movimiento_fuerte": [], "resultados": [],
+        "movimientos_extendidos": [], "cartera": []}
+    vistos_resultados: set[str] = set()
+    vistos_cartera: set[tuple[str, str | None]] = set()
+    for a in alertas:
+        if a.codigo in CODIGOS_CARTERA:
+            clave = (a.codigo, a.ticker)
+            if clave in vistos_cartera or (previas is not None and clave in previas):
+                continue
+            vistos_cartera.add(clave)
+            out["cartera"].append({"codigo": a.codigo, "ticker": a.ticker,
+                                   "valor": str(a.valor)})
+            continue
+        if a.ticker is None:
+            continue
+        if a.codigo == "nivel_cruzado":
+            out["nivel_cruzado"].append({"ticker": a.ticker, "valor": str(a.valor)})
+        elif a.codigo == "movimiento_fuerte":
+            out["movimiento_fuerte"].append({"ticker": a.ticker, "valor": str(a.valor)})
+        elif (a.codigo == "evento_proximo" and a.valor == ZERO and a.ticker in posiciones
+                and a.ticker not in vistos_resultados):
+            out["resultados"].append({"ticker": a.ticker, "valor": str(a.valor)})
+            vistos_resultados.add(a.ticker)
+    for m in movimientos:
+        valor = str(m.variacion.quantize(CUATRO))
+        out["movimientos_extendidos"].append(
+            {"ticker": m.ticker, "valor": valor, "resultados": m.por_resultados})
+        if (m.por_resultados and m.ticker in posiciones
+                and m.ticker not in vistos_resultados):
+            out["resultados"].append({"ticker": m.ticker, "valor": valor})
+            vistos_resultados.add(m.ticker)
+    out["cartera"].sort(key=lambda c: (c["codigo"], c["ticker"] or ""))
+    return out
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,7 @@
 import AgenteRaiz from "./AgenteRaiz";
-import { vistaDe } from "./vistas";
+import { seccionDe, subDiarioDe } from "./vistas";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
-  const { v } = await searchParams;
-  return <AgenteRaiz inicial={vistaDe(v)} />;
+export default async function Page({ searchParams }: { searchParams: Promise<{ s?: string; v?: string }> }) {
+  const { s, v } = await searchParams;
+  return <AgenteRaiz inicial={seccionDe(s ?? v)} subInicial={subDiarioDe(s ? undefined : v)} />;
 }

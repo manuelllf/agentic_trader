@@ -38,8 +38,8 @@ function Contenido({ d, llamadas, fallo, t, locale }: {
   const total = ll.reduce((a, l) => a + Number(l.coste_usd ?? 0), 0);
   const o = ops[0] as OperacionPropuesta | undefined;
   const precio = o && !o.importe && o.acciones ? precioEnCribado(ll, o.ticker) : null;
-  const cantidad = !o ? "—" : o.importe ? dinero(o.importe, locale) : o.acciones ? t("pnl_agente_dec_acciones", { n: Number(o.acciones) }) : "—";
-  const importe = !o ? "—" : o.importe ? dinero(o.importe, locale) : o.acciones && precio ? `≈ ${dinero(Number(o.acciones) * precio, locale)}` : "—";
+  const cantidad = !o ? t("pantalla_sin_dato") : o.importe ? dinero(o.importe, locale) : o.acciones ? t("pnl_agente_dec_acciones", { n: Number(o.acciones) }) : t("pantalla_sin_dato");
+  const importe = !o ? t("pantalla_sin_dato") : o.importe ? dinero(o.importe, locale) : o.acciones && precio ? `≈ ${dinero(Number(o.acciones) * precio, locale)}` : t("pantalla_sin_dato");
   // Con varias operaciones, el detalle de cada una va en su grupo; arriba solo cuántas son.
   const cifras = ops.length > 1 ? [{ etiqueta: t("pnl_agente_dec_operaciones"), valor: String(ops.length) }]
     : ops.length ? [{ etiqueta: t("pnl_agente_dec_cantidad"), valor: cantidad }, { etiqueta: t("pnl_agente_dec_importe"), valor: importe }] : [];
@@ -88,6 +88,22 @@ function Contenido({ d, llamadas, fallo, t, locale }: {
           <Grupo cabecera={t("pnl_agente_dec_previsiones")}>
             {d.previsiones.map((p, i) => (
               <Celda key={i} titulo={p.ticker ?? ""} subtitulo={p.texto} onClick={abrir(`${t("pnl_agente_dec_prevision_de")} ${p.ticker ?? ""}`.trim(), p.texto)} />
+            ))}
+          </Grupo>
+        </div>
+      )}
+      {(d.tesis ?? []).length > 0 && (
+        <div className="pa-dos">
+          <Grupo cabecera={t("pnl_agente_tesis_tab_tesis")}>
+            {(d.tesis ?? []).map(x => (
+              <Celda key={x.id} titulo={x.ticker}
+                subtitulo={[
+                  `${t("pnl_agente_tesis_objetivo")} ${dinero(x.objetivo, locale)}`,
+                  `${t("pnl_agente_tesis_invalidacion")} ${dinero(x.invalidacion, locale)}`,
+                  `${t("pnl_agente_tesis_plazo")} ${fecha(x.fecha_limite, locale)}`,
+                  t(`pnl_agente_tesis_estado_${x.estado}`),
+                ].join(" · ")}
+                onClick={abrir(`${t("pnl_agente_tesis_tab_tesis")} · ${x.ticker}`, x.texto)} />
             ))}
           </Grupo>
         </div>

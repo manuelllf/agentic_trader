@@ -198,6 +198,34 @@ def test_watch_con_niveles_legibles_por_el_vigia(sesion_agente, monkeypatch):
     assert all(x["ticker"] != "EEE" for x in lista)
 
 
+def test_watch_acepta_el_precio_en_espanol(sesion_agente, monkeypatch):
+    _con_precios(monkeypatch, {"EEE"})
+    ctx = Contexto(hoy=HOY)
+    niveles = [{"precio": 95.5, "direccion": "abajo", "motivo": "rompe soporte"}]
+    r = ejecutar(sesion_agente, "watch",
+                 {"ticker": "EEE", "reason": "vigilar", "levels": niveles}, ctx)
+    assert r["watching"] is True
+    lista = ejecutar(sesion_agente, "watchlist", {}, ctx)["watching"]
+    guardado = next(x for x in lista if x["ticker"] == "EEE")
+    leidos = vigia.niveles_desde_json("EEE", guardado["levels"])
+    assert [(n.precio, n.direccion, n.motivo) for n in leidos] == [
+        (Decimal("95.5"), "abajo", "rompe soporte")]
+
+
+def test_watch_acepta_la_direccion_en_espanol_con_precio_en_ingles(
+        sesion_agente, monkeypatch):
+    _con_precios(monkeypatch, {"EEE"})
+    ctx = Contexto(hoy=HOY)
+    niveles = [{"price": 130, "direccion": "arriba", "motivo": "objetivo"}]
+    r = ejecutar(sesion_agente, "watch",
+                 {"ticker": "EEE", "reason": "vigilar", "levels": niveles}, ctx)
+    assert r["watching"] is True
+    lista = ejecutar(sesion_agente, "watchlist", {}, ctx)["watching"]
+    guardado = next(x for x in lista if x["ticker"] == "EEE")
+    leidos = vigia.niveles_desde_json("EEE", guardado["levels"])
+    assert [(n.precio, n.direccion) for n in leidos] == [(Decimal("130"), "arriba")]
+
+
 def test_unwatch_rechaza_una_posicion_abierta(sesion_agente, monkeypatch):
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -274,6 +302,18 @@ def test_salida_se_recorta_a_4000(sesion_agente):
     assert len(json.dumps(r)) < 4100
     assert "card_write" in herramientas.describir()
     assert "[WRITES]" in herramientas.describir()
+
+
+def test_salida_no_pierde_el_aviso_al_recortar_el_texto(sesion_agente):
+    ctx = Contexto(hoy=HOY, leer_pagina=lambda u: {
+        "url": u, "texto": "x" * 20000, "recortado": True,
+        "no_confiable": True, "aviso": "AVISO VISIBLE"})
+    r = ejecutar(sesion_agente, "read_page", {"url": "https://www.ejemplo.com/larga"}, ctx)
+    assert r["notice"] == "AVISO VISIBLE"
+    assert r["untrusted"] is True and r["external_data"] is True
+    assert list(r)[:3] == ["external_data", "untrusted", "notice"]
+    assert len(json.dumps(r)) <= herramientas._TOPES_SALIDA["read_page"]
+    assert r["truncated"] is True and 0 < len(r["text"]) < 20000
 
 
 def test_screen_mira_solo_la_lista_de_seguimiento(sesion_agente):
@@ -449,7 +489,7 @@ def _universo_screen(s) -> None:
 
 def test_screen_universe_ordena_por_pe_y_formatea_lineas(sesion_agente):
     _universo_screen(sesion_agente)
-    r = ejecutar(sesion_agente, "screen_universe", {}, Contexto(hoy=HOY))
+    r = ejecutar(sesion_agente, "screen_universe", {"sort": "pe_bajo"}, Contexto(hoy=HOY))
     assert r["photo_date"] == (HOY - timedelta(days=2)).isoformat()
     assert (r["universe"], r["matched"], r["shown"]) == (5, 5, 5)
     assert len(r["columns"].split()) == 8
@@ -469,6 +509,7 @@ def test_screen_universe_filtra_sector_industria_cap_y_metricas(sesion_agente):
     ctx = Contexto(hoy=HOY)
 
     def tickers(**a):
+        a.setdefault("sort", "pe_bajo")
         r = ejecutar(sesion_agente, "screen_universe", a, ctx)
         return sorted(x.split()[0] for x in r["rows"])
 
@@ -492,19 +533,20 @@ def test_screen_universe_ordena_por_crecimiento_margen_tamano_y_limita(sesion_ag
     assert tickers(sort="crecimiento") == ["CCC", "AAA", "BBB", "EEE", "DDD"]
     assert tickers(sort="margen") == ["AAA", "BBB", "EEE", "CCC", "DDD"]
     assert tickers(sort="tamano") == ["AAA", "BBB", "CCC", "DDD", "EEE"]
-    r = ejecutar(sesion_agente, "screen_universe", {"limit": 2}, ctx)
+    r = ejecutar(sesion_agente, "screen_universe", {"limit": 2, "sort": "pe_bajo"}, ctx)
     assert (r["matched"], r["shown"], len(r["rows"])) == (5, 2, 2)
 
 
 def test_screen_universe_copia_vacia_avisa_y_errores_de_parametros(sesion_agente):
     ctx = Contexto(hoy=HOY)
-    r = ejecutar(sesion_agente, "screen_universe", {}, ctx)
+    r = ejecutar(sesion_agente, "screen_universe", {"sort": "pe_bajo"}, ctx)
     assert (r["photo_date"], r["universe"], r["matched"], r["shown"], r["rows"]) == (
         None, 0, 0, 0, [])
     assert "empty" in r["note"].lower()
     mal = ejecutar(sesion_agente, "screen_universe", {"sort": "precio"}, ctx)
     assert mal["error"].startswith("ValueError") and "sort must be one of" in mal["error"]
-    mal_num = ejecutar(sesion_agente, "screen_universe", {"min_market_cap_bn": "mucho"}, ctx)
+    mal_num = ejecutar(sesion_agente, "screen_universe",
+                         {"sort": "pe_bajo", "min_market_cap_bn": "mucho"}, ctx)
     assert mal_num["error"].startswith("ValueError")
     assert "min_market_cap_bn must be a number" in mal_num["error"]
 
@@ -517,7 +559,7 @@ def test_screen_universe_avisa_si_la_foto_es_vieja(sesion_agente):
         fuente_fecha=HOY - timedelta(days=20), per_trailing=Decimal("10"),
         capitalizacion_usd=1_000_000_000))
     sesion_agente.flush()
-    r = ejecutar(sesion_agente, "screen_universe", {}, Contexto(hoy=HOY))
+    r = ejecutar(sesion_agente, "screen_universe", {"sort": "pe_bajo"}, Contexto(hoy=HOY))
     assert r["photo_date"] == (HOY - timedelta(days=20)).isoformat()
     assert "20 days old" in r["note"] and "stale" in r["note"]
 
@@ -525,4 +567,201 @@ def test_screen_universe_avisa_si_la_foto_es_vieja(sesion_agente):
 def test_screen_universe_parametros_son_opcionales_en_esquema():
     esq = next(e["function"] for e in herramientas.esquemas_nativos()
                if e["function"]["name"] == "screen_universe")
-    assert esq["parameters"]["required"] == []
+    assert esq["parameters"]["required"] == ["sort"]
+
+
+def test_descripciones_sin_ejemplos_de_sector_ni_de_empresa():
+    cat = herramientas.CATALOGO
+    sector = ("string, optional, partial match; call search_universe with no arguments "
+              "to see the names")
+    assert cat["search_universe"].parametros["sector"] == sector
+    assert cat["search_universe"].parametros["industry"] == sector
+    assert cat["screen_universe"].parametros["sector"] == sector
+    assert cat["screen_universe"].parametros["industry"] == sector
+    for h in cat.values():
+        texto = h.descripcion + " " + " ".join(h.parametros.values())
+        assert "Technology" not in texto and "Semiconductors" not in texto
+        assert "ASML" not in texto
+    assert "(company name or ticker plus the topic)" in cat["news"].descripcion
+    assert cat["screen_universe"].parametros["sort"] == (
+        "string, choose the order that fits your search: pe_bajo (lowest P/E first) | "
+        "crecimiento (highest revenue growth first) | margen (highest operating margin first) | "
+        "tamano (biggest market cap first)")
+
+
+def test_screen_universe_exige_sort_con_error_claro(sesion_agente):
+    _universo_screen(sesion_agente)
+    r = ejecutar(sesion_agente, "screen_universe", {"sector": "tech"}, Contexto(hoy=HOY))
+    assert r == {"error": "missing parameters: sort"}
+
+
+def test_card_write_en_exploracion_rechaza_una_posicion(sesion_agente):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from app.agente.models import Decision, Ejecutada
+
+    s = sesion_agente
+    libro.abrir_libro(s, HOY)
+    d = Decision(fecha_ny=HOY, tipo="operar", propuesta={}, razonamiento="r", modelo="m")
+    s.add(d)
+    s.flush()
+    o = libro.crear_orden(s, d.id, "AAA", "compra", HOY, acciones=Decimal("10"))
+    s.add(Ejecutada(orden_id=o.id,
+                    ejecutada_en=datetime(2026, 6, 30, 9, 35, tzinfo=ZoneInfo("America/New_York")),
+                    acciones=Decimal("10"), precio=Decimal("100"), comision=Decimal("1")))
+    o.estado = "ejecutada"
+    s.flush()
+    contenido = {"tesis": "t", "ruptura": RUPTURA}
+    r = ejecutar(s, "card_write", {"ticker": "AAA", "content": contenido,
+                                   "certainty": "conjetura"},
+                 Contexto(hoy=HOY, exploracion=True))
+    assert r["error"].startswith("ValueError")
+    assert "exploration" in r["error"] and "daily review" in r["error"]
+    assert ejecutar(s, "card_read", {"ticker": "AAA"}, Contexto(hoy=HOY))["exists"] is False
+    # En la revision diaria si vale.
+    ok = ejecutar(s, "card_write", {"ticker": "AAA", "content": contenido,
+                                    "certainty": "conjetura"}, Contexto(hoy=HOY))
+    assert ok["version"] == 1
+
+
+def test_web_search_almacena_fuente_y_etiqueta_no_confiable(sesion_agente):
+    resultados = [{"title": "Informe anual", "url": "https://www.ejemplo.com/web",
+                   "description": "d" * 700, "published": "2026-06-01"}]
+    ctx = Contexto(hoy=HOY, buscar_web=lambda q, f: resultados)
+    r = ejecutar(sesion_agente, "web_search", {"query": "AAA annual report", "ticker": "aaa"}, ctx)
+    assert r["external_data"] is True and r["untrusted"] is True
+    assert r["results"][0]["source"] == "www.ejemplo.com"
+    assert r["results"][0]["summary"] == "d" * 240
+    fila = sesion_agente.execute(text(
+        "select titulo, tipo, ticker, length(extracto) as n, decision_id "
+        "from agente.fuentes where url = 'https://www.ejemplo.com/web'")).one()
+    assert (fila.titulo, fila.tipo, fila.ticker, fila.n, fila.decision_id) == (
+        "Informe anual", "web", "AAA", 500, None)
+    sin = ejecutar(sesion_agente, "web_search", {"query": "x"}, Contexto(hoy=HOY))
+    assert sin == {"error": "web search not configured"}
+
+
+def test_read_page_almacena_y_respeta_el_tope_de_sesion(sesion_agente):
+    llamadas = []
+
+    def leer(url):
+        llamadas.append(url)
+        return {"url": url, "texto": "texto de la pagina " * 10, "recortado": False,
+                "no_confiable": True, "aviso": "aviso"}
+
+    ctx = Contexto(hoy=HOY, leer_pagina=leer)
+    r = ejecutar(sesion_agente, "read_page",
+                 {"url": "https://www.ejemplo.com/a", "ticker": "AAA"}, ctx)
+    assert r["external_data"] is True and r["untrusted"] is True
+    assert r["text"].startswith("texto de la pagina") and r["notice"] == "aviso"
+    fila = sesion_agente.execute(text(
+        "select tipo, ticker, titulo from agente.fuentes "
+        "where url = 'https://www.ejemplo.com/a'")).one()
+    assert (fila.tipo, fila.ticker) == ("web", "AAA")
+    assert fila.titulo == "https://www.ejemplo.com/a"
+    for _ in range(herramientas.MAX_PAGINAS_SESION - 1):
+        ejecutar(sesion_agente, "read_page", {"url": "https://www.ejemplo.com/a"}, ctx)
+    de_mas = ejecutar(sesion_agente, "read_page", {"url": "https://www.ejemplo.com/a"}, ctx)
+    assert "per-session limit" in de_mas["error"]
+    assert len(llamadas) == herramientas.MAX_PAGINAS_SESION
+    total = sesion_agente.execute(text("select count(*) from agente.fuentes")).scalar_one()
+    assert total == herramientas.MAX_PAGINAS_SESION
+
+
+def test_sec_solo_se_ofrece_si_esta_configurada_y_almacena(sesion_agente, monkeypatch):
+    monkeypatch.delenv("AGENTE_SEC_CONTACTO", raising=False)
+    nombres = {e["function"]["name"] for e in herramientas.esquemas_nativos()}
+    assert "sec_list" not in nombres and "sec_read" not in nombres
+    r = ejecutar(sesion_agente, "sec_list", {"ticker": "AAA"}, Contexto(hoy=HOY))
+    assert r == {"error": "SEC filings not configured"}
+    monkeypatch.setenv("AGENTE_SEC_CONTACTO", "Prueba prueba@test.invalid")
+    nombres = {e["function"]["name"] for e in herramientas.esquemas_nativos()}
+    assert {"sec_list", "sec_read"} <= nombres
+    listado = [{"ticker": "AAA", "formulario": "10-K", "fecha": "2026-02-01",
+                "accesion": "0001-26-000001", "documento": "a.htm",
+                "url": "https://www.sec.gov/Archives/edgar/data/1/x/a.htm"},
+               {"ticker": "AAA", "formulario": "8-K", "fecha": "2026-03-01",
+                "accesion": "0001-26-000002", "documento": None, "url": None}]
+    texto = {"url": "https://www.sec.gov/Archives/edgar/data/1/x/a.htm",
+             "texto": "filing text " * 100, "recortado": True, "no_confiable": True,
+             "aviso": "aviso sec"}
+    ctx = Contexto(hoy=HOY, sec_listar=lambda t, n: listado,
+                   sec_leer=lambda u: texto)
+    r = ejecutar(sesion_agente, "sec_list", {"ticker": "aaa"}, ctx)
+    assert r["untrusted"] is True and r["filings"][0]["form"] == "10-K"
+    assert r["filings"][0]["accession_number"] == "0001-26-000001"
+    r = ejecutar(sesion_agente, "sec_read", {"url": texto["url"], "ticker": "AAA"}, ctx)
+    assert r["external_data"] is True and r["untrusted"] is True
+    assert r["notice"] == "aviso sec"
+    filas = sesion_agente.execute(text(
+        "select tipo, ticker, titulo from agente.fuentes order by id")).all()
+    assert [(f.tipo, f.ticker) for f in filas] == [("sec", "AAA"), ("sec", "AAA")]
+    assert filas[0].titulo == "10-K 2026-02-01"
+
+
+def test_agenda_herramientas_anade_reprioriza_cierra_y_descarta(sesion_agente):
+    from app.agente import agenda
+
+    ctx = Contexto(hoy=HOY)
+    alta = ejecutar(sesion_agente, "agenda_add",
+                    {"question": "¿Sube el margen?", "reason": "margen en mínimos",
+                     "closing_criterion": "resultados del trimestre", "priority": 4,
+                     "ticker": "aaa"}, ctx)
+    assert alta["status"] == "open" and alta["priority"] == 4 and alta["ticker"] == "AAA"
+    qid = alta["question_id"]
+    dup = ejecutar(sesion_agente, "agenda_add",
+                   {"question": "¿Sube el margen?", "reason": "otra vez",
+                    "closing_criterion": "resultados", "ticker": "AAA"}, ctx)
+    assert "duplicada" in dup["error"]
+    rep = ejecutar(sesion_agente, "agenda_reprioritise",
+                   {"question_id": qid, "priority": 1}, ctx)
+    assert rep["priority"] == 1 and rep["status"] == "open"
+    sin_resp = ejecutar(sesion_agente, "agenda_close",
+                        {"question_id": qid, "answer": "   "}, ctx)
+    assert "respuesta" in sin_resp["error"]
+    cerrada = ejecutar(sesion_agente, "agenda_close",
+                       {"question_id": qid, "answer": "margin 42%"}, ctx)
+    assert cerrada["status"] == "closed"
+    otra = ejecutar(sesion_agente, "agenda_add",
+                    {"question": "¿Baja la deuda?", "reason": "deuda alta",
+                     "closing_criterion": "balance anual"}, ctx)
+    otra_id = otra["question_id"]
+    desc = ejecutar(sesion_agente, "agenda_drop",
+                    {"question_id": otra_id, "reason": "ya no aplica"}, ctx)
+    assert desc["status"] == "dropped"
+    vista = agenda.listar(sesion_agente)
+    assert vista["abiertas"] == []
+    estados = {x["id"]: x["estado"] for x in vista["cerradas"]}
+    assert estados == {qid: "cerrada", otra_id: "descartada"}
+    solo = Contexto(hoy=HOY, solo_lectura=True)
+    bloqueada = ejecutar(sesion_agente, "agenda_add",
+                         {"question": "Otra", "reason": "r", "closing_criterion": "c"}, solo)
+    assert "read-only" in bloqueada["error"]
+
+
+def test_news_almacena_fuente_de_tipo_noticia_una_sola_vez(sesion_agente):
+    resultados = [{"title": "Sube", "url": "https://www.ejemplo.com/n", "description": "d" * 700}]
+    ctx = Contexto(hoy=HOY, buscar=lambda q, f: resultados)
+    ejecutar(sesion_agente, "news", {"query": "x"}, ctx)
+    ejecutar(sesion_agente, "news", {"query": "x"}, ctx)  # en caché: no repite la fuente
+    filas = sesion_agente.execute(text(
+        "select tipo, titulo, ticker, length(extracto) as n from agente.fuentes "
+        "where url = 'https://www.ejemplo.com/n'")).all()
+    assert len(filas) == 1
+    assert (filas[0].tipo, filas[0].titulo, filas[0].ticker, filas[0].n) == (
+        "noticia", "Sube", None, 500)
+
+
+def test_propose_philosophy_change_sin_sombra_y_activa_al_aprobarse(sesion_agente, monkeypatch):
+    desc = herramientas.CATALOGO["propose_philosophy_change"].descripcion
+    assert "2 weeks" not in desc and "shadow" not in desc
+    assert "becomes your philosophy at once" in desc
+    criterio = herramientas.CATALOGO["propose_philosophy_change"].parametros["success_criterion"]
+    assert "2 weeks" not in criterio
+    monkeypatch.setattr(herramientas.puerta, "proponer", lambda s, h, a: 7)
+    r = ejecutar(sesion_agente, "propose_philosophy_change",
+                 {"hypothesis": "h", "change": "c", "success_criterion": "s",
+                  "stop_rule": "r", "new_philosophy": "p"}, Contexto(hoy=HOY))
+    assert r["status"] == ("waiting for the reviewer tonight; if approved, it becomes your "
+                           "philosophy at once")

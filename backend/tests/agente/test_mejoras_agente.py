@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.agente import ciclo, herramientas, libro, limites, memoria, puerta, revisor
+from app.agente import ciclo, herramientas, libro, limites, memoria, revisor
 from app.agente.config import ajustes
 from app.agente.models import Decision as DecisionFila
 from app.agente.models import Ficha, LlamadaModelo, Precio, Universo
@@ -165,12 +165,6 @@ def test_memoria_resultados_reales_y_indice_fichas(sesion_agente: Session) -> No
     res = memoria.rendimiento_resumen(s, HOY)
     assert res["coverage"]["universe_companies"] == 1
     assert res["coverage"]["days_since_universe_search"] is None
-
-    sim = puerta._simular_tramo(
-        s, [{"date": d0.isoformat(), "type": "operar", "review": "aprobada",
-             "operations": [{"ticker": "AAA", "lado": "compra"}]}], HOY,
-    )
-    assert sim["approved_trades"] == 1 and sim["avg_return_pct"] == 20.0
 
 
 def test_migracion_009_columnas_tokens_en_llamadas_modelo(sesion_agente: Session) -> None:

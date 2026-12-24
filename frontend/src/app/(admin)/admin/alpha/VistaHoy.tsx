@@ -1,22 +1,28 @@
 "use client";
 
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useMemo, useState } from "react";
-import { Celda, Datos, Esqueleto, Grupo, Segmentado, Vacio } from "../_panel/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAhora } from "@/lib/reloj";
+import { Esqueleto, Vacio } from "../_panel/ui";
 import { CarteraIbkr } from "./CarteraIbkr";
-import { Carga, NoDisponible } from "./Comun";
-import { HojaCompartir, imagenPasos } from "./Compartir";
-import { useTareasDelDia } from "./Dia";
-import { CabeceraCompartir, Flujo } from "./Flujo";
+import { Carga } from "./Comun";
+import { ContenidoVivo } from "./EnVivo";
+import { Grafica, serieComun, ventaja } from "./Grafica";
+import { aNumero, dinero, fecha, horaES, horaNY, peso, razon, tonoDe } from "./formato";
 import { useCarteraEnHoy } from "./preferencias";
-import { Grafica } from "./Grafica";
-import { aNumero, dinero, fecha, peso, razon, tonoDe } from "./formato";
-import { capitalizar, diaCorto, diaLargo, enFrase, subDecision, tituloDecision, type Traducir } from "./textos";
-import type { CarteraAgente, CicloActual, Dia, Hoy } from "./tipos";
+import { subDecision, tituloDecision, type Traducir } from "./textos";
+import type { CarteraAgente, CicloActual, Despertar, Hoy, InformeDetalle, ResumenInforme } from "./tipos";
 import { useCarga } from "./useCarga";
 
 // Lo que está en curso se ve avanzar sin recargar la pantalla.
 const REFRESCO_MS = 30_000;
+
+const ICO_AMPLIAR = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5l-6 6M4.5 19.5l6-6" />
+  </svg>
+);
 
 /** Qué está haciendo el agente, en una palabra y lo que implica. La parada manda sobre todo lo demás. */
 export function estadoDelAgente(e: Hoy["estado"]): { titulo: string; sub: string; parado: boolean } {
@@ -26,124 +32,237 @@ export function estadoDelAgente(e: Hoy["estado"]): { titulo: string; sub: string
   return { titulo: e.modo === "defensivo" ? "defensivo" : "activo", sub: "", parado: false };
 }
 
-function Estado({ hoy, t }: { hoy: Hoy; t: Traducir }) {
+/** Fecha del máximo solo si la serie lo vio nacer: si ya venía en su primer punto, la fecha es anterior y se omite. */
+export function fechaMaximoConocida(serie: Hoy["serie"], valorMaximo: string | number): string | null {
+  const objetivo = aNumero(valorMaximo);
+  if (!serie.length || !(objetivo > aNumero(serie[0].valor_maximo))) return null;
+  return serie.find(p => aNumero(p.valor_maximo) >= objetivo)?.fecha ?? null;
+}
+
+/** El próximo despertar en el futuro, si el programa trae alguno. */
+export function proximoDespertar(despertares: Despertar[], ahoraMs: number): Despertar | null {
+  const futuros = despertares
+    .filter(d => Date.parse(d.hora) > ahoraMs)
+    .sort((a, b) => Date.parse(a.hora) - Date.parse(b.hora));
+  return futuros[0] ?? null;
+}
+
+function EstadoAhora({ hoy, pensando, ahora, locale, t }: { hoy: Hoy; pensando: boolean; ahora: number; locale: string; t: Traducir }) {
   const e = hoy.estado;
   const { titulo, sub } = estadoDelAgente(e);
-  const subtitulo = titulo === "parado" ? (sub || t("pnl_agente_hoy_estado_parado_sub")) : t(`pnl_agente_hoy_estado_${titulo}_sub`);
+  const proximo = proximoDespertar(hoy.despertares, ahora);
+  const tituloTxt = pensando && !e.parada ? t("pnl_agente_ahora_pensando") : t(`pnl_agente_hoy_estado_${titulo}`);
+  const pie = titulo === "parado"
+    ? (sub || t("pnl_agente_hoy_estado_parado_sub"))
+    : pensando ? t("pnl_agente_ahora_en_directo")
+    : !e.ia_activa ? t("pnl_agente_hoy_ia_apagada_sub")
+    : titulo === "pausa" ? t("pnl_agente_hoy_estado_pausa_sub")
+    : proximo ? t("pnl_agente_ahora_proximo", { fecha: fecha(proximo.fecha, locale), hora: horaNY(proximo.hora, locale), horaEs: horaES(proximo.hora, locale) })
+    : t(`pnl_agente_hoy_estado_${titulo}_sub`);
   return (
-    <Grupo className="pa-estado">
-      <Celda titulo={t(`pnl_agente_hoy_estado_${titulo}`)} subtitulo={subtitulo} tono={titulo === "parado" ? "peligro" : "normal"} />
-      <Celda titulo={t("pnl_agente_hoy_ia")} subtitulo={e.ia_activa ? undefined : t("pnl_agente_hoy_ia_apagada_sub")}
-        valor={t(e.ia_activa ? "pnl_agente_hoy_ia_activa" : "pnl_agente_hoy_ia_apagada")} />
-    </Grupo>
+    <p className={["pa-estado", titulo === "parado" ? "parado" : ""].filter(Boolean).join(" ")}>
+      <b>{tituloTxt}</b>
+      <span className="pa-pie-line">{pie}</span>
+    </p>
   );
 }
 
-function Cartera({ c, locale, t }: { c: CarteraAgente; locale: string; t: Traducir }) {
+function CarteraLista({ c, hoy, locale, t }: { c: CarteraAgente; hoy: Hoy; locale: string; t: Traducir }) {
   const total = aNumero(c.valor_total);
   const pesoCaja = total > 0 ? aNumero(c.caja) / total : 0;
   const lista = [...c.posiciones].sort((a, b) => aNumero(b.peso) - aNumero(a.peso));
+  const formatoNum = useMemo(
+    () => new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }),
+    [locale],
+  );
+  const fechaMaximo = fechaMaximoConocida(hoy.serie, c.valor_maximo);
+  const pieMaximo = fechaMaximo && aNumero(c.valor_maximo) > 0
+    ? t("pnl_agente_ahora_maximo", {
+        caida: peso(Math.abs(aNumero(c.caida_desde_maximo)), locale),
+        valor: dinero(c.valor_maximo, locale), fecha: fecha(fechaMaximo, locale),
+      })
+    : t("pnl_agente_ahora_maximo_sin", {
+        caida: peso(Math.abs(aNumero(c.caida_desde_maximo)), locale), valor: dinero(c.valor_maximo, locale),
+      });
   return (
-    <Grupo cabecera={lista.length ? t("pnl_agente_hoy_cartera_cab", { n: lista.length }) : t("pnl_agente_hoy_cartera_vacia_cab")}
-      pie={lista.length === 0 ? t("pnl_agente_hoy_sin_posiciones") : undefined}>
-      {lista.map(p => (
-        <Celda key={p.ticker} titulo={p.ticker} href={`/admin/alpha/fichas/${encodeURIComponent(p.ticker)}`}
-          subtitulo={t("pnl_agente_hoy_pos_sub", { peso: peso(p.peso, locale), acciones: aNumero(p.acciones) })}
-          valor={<span className={tonoDe(p.rentabilidad)}>{razon(p.rentabilidad, locale)}</span>} />
-      ))}
-      <Celda titulo={t("pnl_agente_hoy_caja")} subtitulo={t("pnl_agente_hoy_caja_sub", { peso: peso(pesoCaja, locale) })}
-        valor={dinero(c.caja, locale)} />
-    </Grupo>
+    <section className="pa-cartera">
+      <div className="pa-h"><h2>{lista.length ? t("pnl_agente_hoy_cartera_cab", { n: lista.length }) : t("pnl_agente_hoy_cartera_vacia_cab")}</h2></div>
+      {lista.length > 0 && (
+        <div className="pa-reparto" aria-hidden="true">
+          {lista.map((p, k) => (
+            <i key={p.ticker} style={{ flex: `${Math.max(0.5, aNumero(p.peso) * 100)} 1 0%`, opacity: 1 - k * 0.24 }} />
+          ))}
+          <i className="caja" style={{ flex: `${Math.max(0.5, pesoCaja * 100)} 1 0%` }} />
+        </div>
+      )}
+      <ul className="pa-filas">
+        {lista.map(p => (
+          <li key={p.ticker}>
+            <Link className="pa-fila" href={`/admin/alpha/fichas/${encodeURIComponent(p.ticker)}`}>
+              <span className="c">
+                <b>{p.ticker}<i>{formatoNum.format(aNumero(p.acciones))}</i></b>
+                <small>{dinero(p.valor, locale)}, {peso(p.peso, locale)}</small>
+              </span>
+              <span className={["d", tonoDe(p.rentabilidad)].filter(Boolean).join(" ")}>{razon(p.rentabilidad, locale)}</span>
+            </Link>
+          </li>
+        ))}
+        <li>
+          <div className="pa-fila">
+            <span className="c">
+              <b>{t("pnl_agente_hoy_caja")}</b>
+              <small>{dinero(c.caja, locale)}, {peso(pesoCaja, locale)}</small>
+            </span>
+          </div>
+        </li>
+      </ul>
+      {lista.length === 0
+        ? <p className="pa-pie-line">{t("pnl_agente_hoy_sin_posiciones")}</p>
+        : <p className="pa-pie-line">{pieMaximo}</p>}
+    </section>
   );
 }
 
-/** El día del agente en hora de Nueva York: sus tareas con pista, En vivo y el registro. */
-function ElDia({ hoy, locale, t }: { hoy: Hoy; locale: string; t: Traducir }) {
-  const dias = [hoy.dia_anterior, hoy.dia].filter((d): d is string => Boolean(d));
-  const [diaSel, setDiaSel] = useState(hoy.dia);
-  const esHoy = diaSel === hoy.dia;
-  const carga = useCarga<Dia>(`/v1/dia/${diaSel}`, esHoy ? REFRESCO_MS : undefined);
-  const ciclo = useCarga<CicloActual>("/v1/ciclo/actual", REFRESCO_MS);
-  const { pasos, hoja } = useTareasDelDia(carga.datos);
-  const [compartir, setCompartir] = useState(false);
-  const crear = useCallback(() => imagenPasos(
-    t("pnl_agente_dia_imagen_titulo", { dia: enFrase(diaLargo(diaSel, locale), locale) }), t("pnl_agente_dia_imagen_sub"),
-    pasos.map(p => ({ titulo: p.titulo, sub: typeof p.sub === "string" ? p.sub : undefined, valor: p.valorTexto ?? (typeof p.valor === "string" ? p.valor : undefined), estado: p.estado, subMal: p.subMal })),
-    t("pnl_agente_imagen_pie")), [pasos, diaSel, locale, t]);
-  const nEventos = carga.datos?.eventos.length ?? 0;
-  const pensando = Boolean(ciclo.datos?.en_curso);
-
+function Ultima({ hoy, locale, t }: { hoy: Hoy; locale: string; t: Traducir }) {
+  const u = hoy.ultima_decision;
+  const tituloU = useMemo(() => (u ? tituloDecision(u.operaciones, u.tipo, t, locale) : ""), [u, t, locale]);
   return (
-    <>
-      <CabeceraCompartir titulo={t("pnl_agente_dia_cab")} onCompartir={() => setCompartir(true)} />
-      {dias.length > 1 && (
-        <Segmentado etiquetaGrupo={t("pnl_agente_dia_aria")} valor={diaSel} onChange={setDiaSel}
-          opciones={dias.map(d => ({ valor: d, etiqueta: d === hoy.dia ? t("pnl_agente_dia_hoy", { dia: diaCorto(d, locale) }) : capitalizar(diaCorto(d, locale), locale) }))} />
+    <section className="pa-ultima">
+      <div className="pa-h"><h2>{t("pnl_agente_hoy_ultima_cab")}</h2></div>
+      <ul className="pa-filas">
+        <li>
+          {u ? (
+            <Link className="pa-fila linea" href={`/admin/alpha/decisiones/${u.id}`}>
+              <span className="c">
+                <b>{tituloU}<i>{fecha(u.fecha, locale)}</i></b>
+                <small>{subDecision(u, t, fecha(u.fecha, locale))}</small>
+              </span>
+            </Link>
+          ) : (
+            <div className="pa-fila linea">
+              <span className="c">
+                <b>{t("pnl_agente_hoy_ultima_vacio")}</b>
+                <small>{t("pnl_agente_hoy_ultima_vacio_texto")}</small>
+              </span>
+            </div>
+          )}
+        </li>
+        <li>
+          <Link className="pa-fila" href="/admin/alpha/decisiones">
+            <span className="c"><b>{t("pnl_agente_hoy_todas")}</b></span>
+            <span className="d">{String(hoy.decisiones_total)}</span>
+          </Link>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+/** El último informe de sesión, en primera persona: título y su primer párrafo tal cual. */
+function UltimoInforme({ resumen, locale, t }: { resumen: ResumenInforme; locale: string; t: Traducir }) {
+  const detalle = useCarga<InformeDetalle>(`/v1/informes/${resumen.id}`);
+  const primero = (detalle.datos?.cuerpo ?? "").split(/\n{2,}/).map(s => s.trim()).filter(Boolean)[0] ?? "";
+  const extracto = primero.length > 170 ? `${primero.slice(0, 170).trimEnd()}…` : primero;
+  return (
+    <section className="pa-ultima">
+      <div className="pa-h"><h2>{t("pnl_agente_inf_ultimo_cab")}</h2></div>
+      <ul className="pa-filas">
+        <li>
+          <Link className="pa-fila linea" href={`/admin/alpha/informes/${resumen.id}`}>
+            <span className="c">
+              <b>{resumen.titulo}<i>{fecha(resumen.fecha_ny, locale)}</i></b>
+              <small>{extracto || t(`pnl_agente_inf_tipo_${resumen.tipo}`)}</small>
+            </span>
+          </Link>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+function Dinero({ hoy, c, locale, t }: { hoy: Hoy; c: CarteraAgente; locale: string; t: Traducir }) {
+  const serie = hoy.serie;
+  const primero = serie[0] ? aNumero(serie[0].valor_total) : 0;
+  const ultimoP = serie[serie.length - 1];
+  const cambio = primero !== 0 && ultimoP ? aNumero(ultimoP.valor_total) / primero - 1 : null;
+  const comun = serieComun(serie, hoy.serie_spy);
+  const puntos = ventaja(comun);
+  return (
+    <section className="pa-dinero">
+      <div className="pa-cifra2">{dinero(c.valor_total, locale)}</div>
+      {cambio !== null && serie[0] && ultimoP && (
+        <p className="pa-pie-line">
+          <span className={tonoDe(cambio)}>{razon(cambio, locale)}</span>{" "}
+          {t("pnl_agente_hoy_desde", { fecha: fecha(serie[0].fecha, locale) })}
+          {" · "}{t("pnl_agente_ahora_cierre", { fecha: fecha(ultimoP.fecha, locale) })}
+        </p>
       )}
-      <div className="pa-dia">
-        {carga.estado === "cargando" ? <Esqueleto filas={5} etiqueta={t("pnl_agente_cargando")} />
-          : carga.estado === "error" ? <NoDisponible error={carga.error} onReintentar={carga.recargar} />
-          : pasos.length ? <div className="pnl-llega"><Flujo pasos={pasos} /></div>
-          : <Vacio titulo={t("pnl_agente_dia_sin_tareas")} texto={t("pnl_agente_dia_sin_tareas_texto")} />}
-      </div>
-      <div className="pa-bloque">
-        <Grupo>
-          <Celda titulo={t("pnl_agente_envivo")} href="/admin/alpha/en-vivo"
-            subtitulo={pensando ? t("pnl_agente_envivo_pensando") : t("pnl_agente_envivo_repite")} />
-          <Celda titulo={t("pnl_agente_dia_registro")} valor={carga.datos ? String(nEventos) : undefined}
-            href={nEventos ? `/admin/alpha/registro/${diaSel}` : undefined} />
-        </Grupo>
-      </div>
-      {hoja}
-      <HojaCompartir abierta={compartir} crear={crear} nombre={`alpha-${diaSel}`} alt={t("pnl_agente_dia_cab")} onCerrar={() => setCompartir(false)} />
-    </>
+      <Grafica serie={serie} serieSpy={hoy.serie_spy} />
+      {puntos !== null && comun.length > 0 && (
+        <p className="pa-pie-line">{t("pnl_agente_ahora_ventaja", {
+          puntos: razon(puntos / 100, locale), fecha: fecha(comun[comun.length - 1].fecha, locale),
+        })}</p>
+      )}
+    </section>
   );
 }
 
 function Contenido({ hoy, locale, t }: { hoy: Hoy; locale: string; t: Traducir }) {
   const [carteraEnHoy] = useCarteraEnHoy();
   const c = "error" in hoy.cartera ? null : hoy.cartera;
-  const u = hoy.ultima_decision;
-  const tituloU = useMemo(() => (u ? tituloDecision(u.operaciones, u.tipo, t, locale) : ""), [u, t, locale]);
+  const ahora = useAhora();
+  const [vivoAbierto, setVivoAbierto] = useState(false);
+  const botonVivo = useRef<HTMLButtonElement>(null);
+  const ciclo = useCarga<CicloActual>(vivoAbierto ? null : "/v1/ciclo/actual", REFRESCO_MS);
+  const informes = useCarga<{ items: ResumenInforme[] }>("/v1/informes", REFRESCO_MS);
+  const ultimoInf = informes.datos?.items?.[0] ?? null;
+  const cerrarVivo = useCallback(() => {
+    setVivoAbierto(false);
+    botonVivo.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!vivoAbierto) return;
+    const previo = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const alTecla = (e: KeyboardEvent) => { if (e.key === "Escape") cerrarVivo(); };
+    window.addEventListener("keydown", alTecla);
+    return () => {
+      document.body.style.overflow = previo;
+      window.removeEventListener("keydown", alTecla);
+    };
+  }, [vivoAbierto, cerrarVivo]);
 
   return (
-    <div className="pa-hoy">
-      <div>
-        <Estado hoy={hoy} t={t} />
-        {c ? (
-          <div className="pa-cifra">
-            <small>{t("pnl_agente_hoy_valor")}</small>
-            <b>{dinero(c.valor_total, locale)}</b>
+    <>
+      <div className="pa-ahora">
+        <div className="pa-ahora-izq">
+          <EstadoAhora hoy={hoy} pensando={Boolean(ciclo.datos?.en_curso)} ahora={ahora} locale={locale} t={t} />
+          <div className="pa-abrir">
+            <button ref={botonVivo} type="button" className="pa-btn" onClick={() => setVivoAbierto(true)}
+              aria-haspopup="dialog" aria-expanded={vivoAbierto}>
+              {ICO_AMPLIAR}{t("pnl_agente_ver_vivo")}
+            </button>
           </div>
-        ) : (
-          <Vacio titulo={t("pnl_agente_hoy_cartera_error")} texto={"error" in hoy.cartera ? hoy.cartera.error : undefined} />
-        )}
-        <Grafica serie={hoy.serie} />
-        <Grupo cabecera={t("pnl_agente_hoy_ultima_cab")}>
-          {u ? (
-            <Celda titulo={tituloU} href={`/admin/alpha/decisiones/${u.id}`} subtitulo={subDecision(u, t, fecha(u.fecha, locale))} />
-          ) : (
-            <Celda titulo={t("pnl_agente_hoy_ultima_vacio")} subtitulo={t("pnl_agente_hoy_ultima_vacio_texto")} />
+          {c ? <Dinero hoy={hoy} c={c} locale={locale} t={t} /> : (
+            <Vacio titulo={t("pnl_agente_hoy_cartera_error")} texto={"error" in hoy.cartera ? hoy.cartera.error : undefined} />
           )}
-          <Celda titulo={t("pnl_agente_hoy_todas")} valor={String(hoy.decisiones_total)} href="/admin/alpha/decisiones" />
-        </Grupo>
-        {c && <Cartera c={c} locale={locale} t={t} />}
+        </div>
+        <div className="pa-ahora-der">
+          <Ultima hoy={hoy} locale={locale} t={t} />
+          {informes.estado === "cargando" && <Esqueleto filas={2} etiqueta={t("pnl_agente_cargando")} />}
+          {ultimoInf && <UltimoInforme resumen={ultimoInf} locale={locale} t={t} />}
+          {c && <CarteraLista c={c} hoy={hoy} locale={locale} t={t} />}
+          {carteraEnHoy === true && <CarteraIbkr />}
+        </div>
+        <p className="pnl-pie-grupo pa-pie">{t("pnl_agente_pie_papel")}</p>
       </div>
-      <div>
-        <ElDia hoy={hoy} locale={locale} t={t} />
-        {c && (
-          <>
-            <h2 className="pnl-cab-grupo">{t("pnl_agente_hoy_riesgo_cab")}</h2>
-            <Datos items={[
-              { etiqueta: t("pnl_agente_hoy_modo"), valor: hoy.estado.modo ? t(`pnl_agente_modo_${hoy.estado.modo}`) : "—" },
-              { etiqueta: t("pnl_agente_hoy_caida"), valor: razon(c.caida_desde_maximo, locale) },
-            ]} />
-          </>
-        )}
-        {carteraEnHoy === true && <CarteraIbkr />}
-      </div>
-      <p className="pnl-pie-grupo pa-pie">{t("pnl_agente_pie_papel")}</p>
-    </div>
+      {vivoAbierto && (
+        <section className="pa-vivo-lleno" role="dialog" aria-modal="true" aria-label={t("pnl_agente_envivo")}>
+          <ContenidoVivo alCerrar={cerrarVivo} />
+        </section>
+      )}
+    </>
   );
 }
 

@@ -23,15 +23,26 @@ class Base(DeclarativeBase):
     metadata = MetaData(schema="agente")
 
 
-@cache
-def motor() -> Engine:
-    """Motor perezoso: no se conecta ni se crea hasta el primer uso."""
+def _url() -> str:
     url = ajustes.database_url
     if not url:
         raise ValueError("Falta AGENTE_DATABASE_URL: la base del agente no está configurada")
     if url.startswith("postgresql://"):
         url = "postgresql+psycopg://" + url.removeprefix("postgresql://")
-    return create_engine(url, pool_pre_ping=True, pool_size=3, max_overflow=2)
+    return url
+
+
+@cache
+def motor() -> Engine:
+    """Motor perezoso: no se conecta ni se crea hasta el primer uso."""
+    return create_engine(_url(), pool_pre_ping=True, pool_size=3, max_overflow=2)
+
+
+@cache
+def motor_contable() -> Engine:
+    """Pool propio para la contabilidad del presupuesto: nunca espera a las sesiones
+    abiertas durante una llamada larga al modelo. Total con motor(): 5 + 3 = 8."""
+    return create_engine(_url(), pool_pre_ping=True, pool_size=2, max_overflow=1)
 
 
 @contextmanager
@@ -44,9 +55,9 @@ def con_actor(nombre: str) -> Iterator[None]:
 
 
 @contextmanager
-def sesion() -> Iterator[Session]:
+def _sesion_con(motor_: Engine) -> Iterator[Session]:
     """Sesión con commit al salir, o rollback si algo falla."""
-    s = Session(motor(), autoflush=False, expire_on_commit=False, info={"agente": True})
+    s = Session(motor_, autoflush=False, expire_on_commit=False, info={"agente": True})
     try:
         yield s
         s.commit()
@@ -55,6 +66,20 @@ def sesion() -> Iterator[Session]:
         raise
     finally:
         s.close()
+
+
+@contextmanager
+def sesion() -> Iterator[Session]:
+    """Sesión del pool principal, con commit al salir."""
+    with _sesion_con(motor()) as s:
+        yield s
+
+
+@contextmanager
+def sesion_contable() -> Iterator[Session]:
+    """Sesión del pool contable, con commit al salir."""
+    with _sesion_con(motor_contable()) as s:
+        yield s
 
 
 @event.listens_for(Session, "after_begin")

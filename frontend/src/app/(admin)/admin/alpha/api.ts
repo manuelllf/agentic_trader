@@ -2,6 +2,8 @@
 import { tokenSesion } from "@/lib/liga/supabase";
 
 const TIMEOUT_MS = 15_000;
+/** El mensaje del chat espera la respuesta del modelo: timeout largo, sin reintento automático. */
+export const TIMEOUT_CHAT_MS = 240_000;
 
 export type TipoFallo = "sin_url" | "red" | "sesion" | "http";
 
@@ -16,11 +18,11 @@ export class AgenteError extends Error {
 // Se lee en cada llamada: Next sustituye el literal al compilar y las pruebas pueden cambiarlo.
 const base = () => (process.env.NEXT_PUBLIC_AGENTE_API_URL ?? "").trim().replace(/\/+$/, "");
 
-async function pedir(ruta: string, init?: RequestInit): Promise<unknown> {
+async function pedir(ruta: string, init?: RequestInit, timeoutMs = TIMEOUT_MS): Promise<unknown> {
   const url = base();
   if (!url) throw new AgenteError("sin_url");
   const ctrl = new AbortController();
-  const temporizador = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const temporizador = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const sesion = await tokenSesion();
     const token = sesion?.aal === "aal2" ? sesion.token : null;
@@ -51,5 +53,5 @@ async function pedir(ruta: string, init?: RequestInit): Promise<unknown> {
 
 export const getAgente = <T>(ruta: string) => pedir(ruta) as Promise<T>;
 
-export const postAgente = <T>(ruta: string, cuerpo: unknown) =>
-  pedir(ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) }) as Promise<T>;
+export const postAgente = <T>(ruta: string, cuerpo: unknown, opciones?: { timeoutMs?: number }) =>
+  pedir(ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) }, opciones?.timeoutMs) as Promise<T>;

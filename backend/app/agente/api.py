@@ -14,8 +14,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.agente import base, herramientas, libro, limites, puerta, reloj
+from app.agente import agenda, base, chat, ciclo, herramientas, libro, limites, puerta, reloj, tesis
 from app.agente.config import ajustes
+from app.agente.interruptor import EnPausa, Interruptor
 from app.agente.models import Estado, Evento
 from app.mercado.calendario import TZ_NUEVA_YORK, es_dia_de_bolsa
 from app.supabase_auth import Identidad, rechazar_token_de_cliente, verificar
@@ -29,6 +30,9 @@ MAX_PAGINA = 100
 EVENTOS_HOY = 50
 MAX_EVENTOS_DIA = 500
 MINUTOS_CICLO = 30  # un ciclo dura minutos; más allá ya no es «ahora»
+TOPE_GASTO_DIA = limites.LIMITES.presupuesto_ia_dia_usd
+# Cortacircuitos propio del chat: un fallo aquí nunca pausa la sesión de trading.
+_CORTE_CHAT = Interruptor(ajustes.interruptor_fallos, ajustes.interruptor_pausa_min * 60.0)
 
 
 def admin_agente(authorization: str = Header(default="")) -> Identidad:
@@ -107,6 +111,44 @@ def _despertares(hoy: date) -> list[dict[str, str]]:
     return salida
 
 
+def _serie_spy(s: Session, serie: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """El capital inicial en SPY a precio de cierre: solo días con cierre guardado ese día."""
+    fechas = [date.fromisoformat(f["fecha"]) for f in serie]
+    if not fechas:
+        return []
+    cierres = {f: Decimal(str(c)) for f, c in s.execute(text(
+        "select fecha, cierre from agente.precios where ticker = 'SPY' "
+        "and fecha = any(:f) order by fecha"), {"f": fechas})}
+    filas = [(f, cierres[f]) for f in fechas if f in cierres]
+    if not filas:
+        return []
+    ajustadas = libro.ajustar_serie(s, "SPY", filas)
+    base = ajustadas[0][1]
+    salida: list[dict[str, Any]] = []
+    maximo: Decimal | None = None
+    for fecha, precio in ajustadas:
+        valor = libro.CAPITAL_INICIAL * precio / base
+        maximo = valor if maximo is None else max(maximo, valor)
+        salida.append(_json({"fecha": fecha, "valor_total": valor, "valor_maximo": maximo}))
+    return salida
+
+
+def _gasto_hoy(s: Session, dia: date) -> dict[str, Any]:
+    # `agente.gasto.fecha_ny` ya es la fecha de Nueva York del gasto.
+    inicio_mes = dia.replace(day=1)
+    hoy_usd = Decimal(str(s.execute(text(
+        "select coalesce(sum(coste_usd), 0) from agente.gasto where fecha_ny = :d"),
+        {"d": dia}).scalar_one()))
+    mes_usd = Decimal(str(s.execute(text(
+        "select coalesce(sum(coste_usd), 0) from agente.gasto where fecha_ny >= :d"),
+        {"d": inicio_mes}).scalar_one()))
+    por_tipo = [{"tipo": f["tipo"], "usd": f["coste_usd"]} for f in _filas(
+        s, "select tipo, sum(coste_usd) as coste_usd from agente.gasto "
+           "where fecha_ny >= :d group by tipo order by tipo", d=inicio_mes)]
+    return {"hoy": str(hoy_usd), "mes": str(mes_usd), "tope_dia": str(TOPE_GASTO_DIA),
+            "tope_mes": str(limites.LIMITES.presupuesto_ia_mes_usd), "por_tipo": por_tipo}
+
+
 @router.get("/hoy")
 def hoy(_: Identidad = Depends(admin_agente)) -> dict[str, Any]:
     dia = datetime.now(TZ_NUEVA_YORK).date()
@@ -132,10 +174,12 @@ def hoy(_: Identidad = Depends(admin_agente)) -> dict[str, Any]:
         total = s.execute(text("select count(*) from agente.decisiones")).scalar_one()
         anterior = s.execute(text("select max(fecha_ny) from agente.ejecuciones "
                                   "where fecha_ny < :d"), {"d": dia}).scalar()
+        serie_spy = _serie_spy(s, serie)
+        gasto = _gasto_hoy(s, dia)
         return {
             "estado": {"parada": estado.parada, "parada_motivo": estado.parada_motivo,
                        "modo": modo, "ia_activa": ajustes.ia_activa, "sombra": ajustes.sombra},
-            "cartera": cartera, "serie": serie,
+            "cartera": cartera, "serie": serie, "serie_spy": serie_spy, "gasto": gasto,
             "ultima_decision": _resumen(ultima[0]) if ultima else None,
             "decisiones_total": total, "dia": dia.isoformat(),
             "dia_anterior": anterior.isoformat() if anterior else None,
@@ -198,10 +242,30 @@ def ciclo_actual(_: Identidad = Depends(admin_agente)) -> dict[str, Any]:
             return {"ciclo": None, "en_curso": False, "decision_id": None, "items": []}
         decision_id = s.execute(text("select id from agente.decisiones where ciclo = :c"),
                                 {"c": fila.ciclo}).scalar()
-        items = _filas(s, f"select {_COLUMNAS_LLAMADA} from agente.llamadas_modelo "
-                          "where ciclo = :c order by id", c=fila.ciclo)
+        items = _con_tickers(_filas(s, f"select {_COLUMNAS_LLAMADA} from "
+                                      "agente.llamadas_modelo where ciclo = :c order by id",
+                                      c=fila.ciclo))
     return {"ciclo": str(fila.ciclo), "en_curso": bool(fila.en_curso) and decision_id is None,
             "decision_id": decision_id, "items": items}
+
+
+@router.get("/ciclo/ultimo")
+def ciclo_ultimo(_: Identidad = Depends(admin_agente)) -> dict[str, Any]:
+    """El ciclo terminado más reciente: el último que ya dejó una decisión."""
+    with base.sesion() as s:
+        fila = s.execute(text(
+            "select l.ciclo, max(l.id) as ultimo from agente.llamadas_modelo l "
+            "where l.ciclo is not null and exists (select 1 from agente.decisiones d "
+            "where d.ciclo = l.ciclo) group by l.ciclo order by ultimo desc limit 1")).first()
+        if fila is None:
+            return {"ciclo": None, "en_curso": False, "decision_id": None, "items": []}
+        decision_id = s.execute(text("select id from agente.decisiones where ciclo = :c"),
+                                {"c": fila.ciclo}).scalar()
+        items = _con_tickers(_filas(s, f"select {_COLUMNAS_LLAMADA} from "
+                                      "agente.llamadas_modelo where ciclo = :c order by id",
+                                      c=fila.ciclo))
+    return {"ciclo": str(fila.ciclo), "en_curso": False, "decision_id": decision_id,
+            "items": items}
 
 
 @router.get("/decisiones")
@@ -232,11 +296,100 @@ def decision(decision_id: int, _: Identidad = Depends(admin_agente)) -> dict[str
                "e.precio, e.comision from agente.ordenes o "
                "left join agente.ejecutadas e on e.orden_id = o.id "
                "where o.decision_id = :i order by o.id", i=decision_id)
-    return {**filas[0], "ordenes": ordenes}
+        tesis_items = _filas(s, f"select {_COLUMNAS_TESIS} from agente.tesis "
+                                "where decision_id = :i order by id",
+                             i=decision_id) if tesis.existe(s) else []
+    return {**filas[0], "ordenes": ordenes, "tesis": tesis_items}
+
+
+_COLUMNAS_TESIS = ("id, decision_id, ticker, texto, precio_referencia, fecha_referencia, "
+                   "objetivo, invalidacion, fecha_limite, confianza, estado, "
+                   "fecha_resolucion, precio_resolucion, retorno_ticker, retorno_spy, creado")
+
+
+@router.get("/tesis")
+def lista_tesis(estado: str | None = None,
+                limite: int = Query(MAX_PAGINA, ge=1, le=MAX_PAGINA),
+                _: Identidad = Depends(admin_agente)) -> dict[str, Any]:
+    """Tesis medibles (abiertas y ya puntuadas) con el registro de aciertos por estado."""
+    with base.sesion() as s:
+        if tesis.existe(s):
+            items = _filas(
+                s, f"select {_COLUMNAS_TESIS} from agente.tesis "
+                   "where (cast(:e as text) is null or estado = :e) order by id desc limit :n",
+                e=estado, n=limite)
+            registro = _json(tesis.resumen(s)["registro"])
+        else:
+            items, registro = [], _json(tesis.resumen(s)["registro"])
+    return {"items": items, "registro": registro}
+
+
+@router.get("/agenda")
+def lista_agenda(_: Identidad = Depends(admin_agente)) -> dict[str, Any]:
+    """La agenda del agente: abiertas por prioridad y las últimas cerradas o descartadas."""
+    with base.sesion() as s:
+        if not agenda.existe(s):
+            return {"abiertas": [], "cerradas": []}
+        vista = agenda.listar(s)
+    abiertas = [{"id": p["id"], "ticker": p["ticker"], "pregunta": p["pregunta"],
+                 "motivo": p["motivo"], "criterio_cierre": p["criterio_cierre"],
+                 "prioridad": p["prioridad"], "creada": p["creado"]}
+                for p in vista["abiertas"]]
+    cerradas = [{"id": p["id"], "ticker": p["ticker"], "pregunta": p["pregunta"],
+                 "estado": p["estado"], "respuesta": p["respuesta"],
+                 "motivo_descarte": p["motivo_descarte"], "cerrada": p["cerrada_en"]}
+                for p in vista["cerradas"]]
+    return {"abiertas": abiertas, "cerradas": cerradas}
+
+
+@router.get("/fuentes")
+def lista_fuentes(limite: int = Query(50, ge=1, le=MAX_PAGINA),
+                  _: Identidad = Depends(admin_agente)) -> dict[str, Any]:
+    """Las últimas fuentes leídas por el agente, con su extracto y la decisión de su sesión."""
+    with base.sesion() as s:
+        if s.execute(text("select to_regclass('agente.fuentes')")).scalar_one() is None:
+            return {"items": []}
+        items = _filas(
+            s, "select id, url, titulo, tipo, ticker, leida, extracto, decision_id "
+               "from agente.fuentes order by leida desc, id desc limit :n", n=limite)
+    return {"items": items}
+
+
+def _tickers(pedidas: Any) -> list[str]:  # noqa: ANN401
+    """Tickers pedidos por las herramientas de la llamada, en orden y sin repetir."""
+    out: list[str] = []
+    if not isinstance(pedidas, list):
+        return out
+    for p in pedidas:
+        if not isinstance(p, dict):
+            continue
+        funcion = p.get("function") if isinstance(p.get("function"), dict) else p
+        args = funcion.get("arguments", funcion.get("args"))
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except ValueError:
+                continue
+        if not isinstance(args, dict):
+            continue
+        valores = [args["ticker"]] if isinstance(args.get("ticker"), str) else []
+        if isinstance(args.get("tickers"), list):
+            valores += [t for t in args["tickers"] if isinstance(t, str)]
+        for t in valores:
+            if t and t not in out:
+                out.append(t)
+    return out
+
+
+def _con_tickers(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    for i in items:
+        i["tickers"] = _tickers(i.get("herramientas_pedidas"))
+    return items
 
 
 _COLUMNAS_LLAMADA = ("id, etapa, paso, modelo, enviado, respuesta, razonamiento, "
-                     "herramientas_pedidas, coste_usd, latencia_ms, ok, error, creado")
+                     "herramientas_pedidas, coste_usd, prompt_tokens, completion_tokens, "
+                     "cache_hit_tokens, latencia_ms, ok, error, creado")
 
 
 @router.get("/decisiones/{decision_id}/llamadas")
@@ -261,7 +414,7 @@ def llamadas(decision_id: int, _: Identidad = Depends(admin_agente)) -> dict[str
                    "and creado < coalesce((select min(creado) from agente.decisiones "
                    "  where ejecucion_id = :e and id > :i), 'infinity') order by id",
                 e=fila.ejecucion_id, desde=fila.creado, i=decision_id)
-    return {"items": items}
+    return {"items": _con_tickers(items)}
 
 
 @router.get("/informes")
@@ -283,6 +436,111 @@ def informe(informe_id: int, _: Identidad = Depends(admin_agente)) -> dict[str, 
     if not filas:
         raise HTTPException(404, "Not Found")
     return filas[0]
+
+
+def _llm_chat() -> Any:  # noqa: ANN401
+    """El mismo cliente del ciclo, construido solo cuando el chat va a llamar."""
+    from app.llm import get_llm
+
+    return get_llm(model=ajustes.modelo, reasoning_effort=ajustes.razonamiento,
+                   stage="agente_chat", timeout=ajustes.timeout_llm_s)
+
+
+def _responder(presupuesto: ciclo.Presupuesto) -> Any:  # noqa: ANN401
+    """Respuesta medida con el presupuesto del día; el cliente nace al primer uso."""
+    cliente: dict[str, Any] = {}
+
+    def responder(system: str, user: str) -> str:
+        # Con la IA apagada no se crea el cliente ni se llama al modelo.
+        if not ajustes.ia_activa:
+            raise ciclo.Fallo("la IA está apagada")
+        if "llm" not in cliente:
+            cliente["llm"] = _llm_chat()
+        return presupuesto.llamar_prosa(cliente["llm"], ajustes.modelo, system, user,
+                                        etapa=chat.ETAPA)
+
+    return responder
+
+
+class NuevaConversacion(BaseModel):
+    titulo: str = Field(default="", max_length=chat.MAX_TITULO)
+
+
+class MensajeDueno(BaseModel):
+    texto: str = Field(min_length=1, max_length=chat.MAX_MENSAJE)
+
+
+@router.get("/chat")
+def lista_chat(_: Identidad = Depends(admin_agente)) -> dict[str, Any]:
+    with base.sesion() as s:
+        if not chat.existe(s):
+            return {"items": []}
+        return {"items": chat.listar(s)}
+
+
+@router.get("/chat/{conversacion_id}")
+def leer_chat(conversacion_id: int, _: Identidad = Depends(admin_agente)) -> dict[str, Any]:
+    with base.sesion() as s:
+        if not chat.existe(s):
+            raise HTTPException(404, "Not Found")
+        try:
+            return chat.leer(s, conversacion_id)
+        except ValueError:
+            raise HTTPException(404, "Not Found") from None
+
+
+@router.post("/chat")
+def abrir_chat(datos: NuevaConversacion | None = None,
+               ident: Identidad = Depends(admin_agente)) -> dict[str, Any]:
+    with base.con_actor(f"admin:{ident.uid}"), base.sesion() as s:
+        if not chat.existe(s):
+            raise HTTPException(503, "El chat no está disponible todavía.")
+        creada = chat.abrir(s, titulo=datos.titulo if datos else "")
+        return chat.leer(s, creada.id)
+
+
+def _error_chat(exc: ValueError) -> HTTPException:
+    if "no existe" in str(exc):
+        return HTTPException(404, "Not Found")
+    return HTTPException(422, str(exc))
+
+
+@router.post("/chat/{conversacion_id}/mensajes")
+def enviar_chat(conversacion_id: int, mensaje: MensajeDueno,
+                ident: Identidad = Depends(admin_agente)) -> dict[str, Any]:
+    """La respuesta del agente; con el tope alcanzado, 429 sin llamar al modelo.
+
+    Tres fases: leer y cerrar, llamar sin sesión alguna abierta, reabrir para guardar."""
+    hoy = datetime.now(TZ_NUEVA_YORK).date()
+    with base.con_actor(f"admin:{ident.uid}"), base.sesion() as s:
+        if not chat.existe(s):
+            raise HTTPException(503, "El chat no está disponible todavía.")
+        try:
+            preparacion = chat.preparar(s, conversacion_id, mensaje.texto, hoy=hoy)
+        except ciclo.SinPresupuesto:
+            raise HTTPException(
+                429, "El presupuesto de IA está agotado: el mensaje no se envió "
+                     "ni se llamó al modelo.") from None
+        except ValueError as exc:
+            raise _error_chat(exc) from None
+    presupuesto = ciclo.presupuesto(None, hoy, None, _CORTE_CHAT)
+    try:
+        cruda = _responder(presupuesto)(chat.SYSTEM_CHAT, preparacion["usuario"])
+    except ciclo.SinPresupuesto:
+        raise HTTPException(
+            429, "El presupuesto de IA está agotado: el mensaje no se envió "
+                 "ni se llamó al modelo.") from None
+    except (ciclo.Fallo, EnPausa):
+        raise HTTPException(
+            503, "El agente no está disponible ahora mismo: el mensaje no se envió.") from None
+    ciclo._persistir_gastos(presupuesto, hoy, None)
+    with base.con_actor(f"admin:{ident.uid}"), base.sesion() as s:
+        try:
+            respuesta = chat.guardar(s, preparacion, cruda)
+        except ValueError as exc:
+            raise _error_chat(exc) from None
+        return {"id": respuesta.id, "papel": respuesta.papel,
+                "contenido": respuesta.contenido, "creado": _json(respuesta.creado)}
 
 
 @router.get("/agente")

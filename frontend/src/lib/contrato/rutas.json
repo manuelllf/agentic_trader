@@ -1,8 +1,12 @@
 {
  "agente": [
   "GET /salud",
+  "GET /v1/agenda",
   "GET /v1/agente",
+  "GET /v1/chat",
+  "GET /v1/chat/{conversacion_id}",
   "GET /v1/ciclo/actual",
+  "GET /v1/ciclo/ultimo",
   "GET /v1/control",
   "GET /v1/decisiones",
   "GET /v1/decisiones/{decision_id}",
@@ -10,10 +14,14 @@
   "GET /v1/dia/{fecha}",
   "GET /v1/diario",
   "GET /v1/fichas/{ticker}",
+  "GET /v1/fuentes",
   "GET /v1/hoy",
   "GET /v1/informes",
   "GET /v1/informes/{informe_id}",
   "GET /v1/seguimiento",
+  "GET /v1/tesis",
+  "POST /v1/chat",
+  "POST /v1/chat/{conversacion_id}/mensajes",
   "POST /v1/control/filosofia/revertir",
   "POST /v1/control/parada"
  ],

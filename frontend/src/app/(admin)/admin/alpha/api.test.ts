@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/liga/supabase", () => ({ tokenSesion: vi.fn() }));
 import { tokenSesion } from "@/lib/liga/supabase";
-import { AgenteError, getAgente, postAgente } from "./api";
+import { AgenteError, getAgente, postAgente, TIMEOUT_CHAT_MS } from "./api";
 
 const respuesta = (cuerpo: unknown, estado = 200) =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { "Content-Type": "application/json" } });
@@ -54,6 +54,26 @@ describe("api del agente", () => {
     const e = await getAgente("/v1/informes/9").catch(x => x);
     expect(e).toBeInstanceOf(AgenteError);
     expect(e).toMatchObject({ tipo: "http", estado: 404 });
+  });
+
+  it("postAgente con timeout largo programa el suyo, no el de 15 s, y no reintenta", async () => {
+    const programados: { cb: () => void; ms?: number }[] = [];
+    vi.stubGlobal("setTimeout", (cb: () => void, ms?: number) => { programados.push({ cb, ms }); return 1; });
+    vi.stubGlobal("clearTimeout", () => {});
+    let senal: AbortSignal | undefined;
+    const f = vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_ok, rej) => {
+      senal = init?.signal ?? undefined;
+      senal?.addEventListener("abort", () => rej(new Error("abortado")));
+    }));
+    vi.stubGlobal("fetch", f);
+    const atrapada = postAgente("/v1/chat/1/mensajes", { texto: "hola" }, { timeoutMs: TIMEOUT_CHAT_MS }).catch(x => x);
+    for (let i = 0; i < 20 && !senal; i++) await Promise.resolve();
+    expect(senal).toBeDefined();
+    expect(programados.map(p => p.ms)).toContain(TIMEOUT_CHAT_MS);
+    expect(programados.map(p => p.ms)).not.toContain(15_000);
+    programados.find(p => p.ms === TIMEOUT_CHAT_MS)?.cb();
+    expect(await atrapada).toMatchObject({ tipo: "red" });
+    expect(f).toHaveBeenCalledTimes(1);
   });
 
   it("postAgente envía el cuerpo como JSON", async () => {

@@ -90,7 +90,6 @@ export default function ComoTrabaja() {
       <Grupo>
         <Celda titulo={t("pnl_agente_cmt_precio")} subtitulo={t("pnl_agente_cmt_precio_sub", { n: LIMITES.aperturaSobreCierre })} />
         <Celda titulo={t("pnl_agente_cmt_cuando")} valor={horas("ordenes")} />
-        <Celda titulo={t("pnl_agente_dec_en_sombra")} subtitulo={t("pnl_agente_cmt_sombra_sub")} />
       </Grupo>
     ),
     memoria: () => (

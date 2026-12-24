@@ -22,11 +22,19 @@ export interface EventoAgente {
 }
 export interface PuntoSerie { fecha: string; valor_total: string; valor_maximo: string }
 export interface Despertar { fecha: string; tarea: string; hora: string }
+/** Gasto del agente: puede no venir todavía; la pantalla lo degrada en silencio. */
+export interface GastoHoy {
+  hoy: string; mes: string; tope_dia: string; tope_mes: string;
+  por_tipo: { tipo: string; usd: string }[];
+}
 
 export interface Hoy {
   estado: { parada: boolean; parada_motivo: string | null; modo: ModoCartera | null; ia_activa: boolean; sombra: boolean };
   cartera: CarteraAgente | { error: string };
   serie: PuntoSerie[];
+  /** Mismo dinero en el S&P 500, por fecha; puede faltar en versiones anteriores del servicio. */
+  serie_spy?: PuntoSerie[];
+  gasto?: GastoHoy | null;
   ultima_decision: ResumenDecision | null;
   decisiones_total: number;
   /** Hoy en Nueva York y el último día anterior con tareas. */
@@ -71,7 +79,36 @@ export interface DecisionDetalle {
   id: number; ejecucion_id: number | null; fecha_ny: string; tipo: TipoDecision; sombra: boolean; playbook_version_id: number | null;
   propuesta: Propuesta; razonamiento: string; previsiones: { ticker?: string; texto?: string }[];
   revisor_veredicto: Veredicto | null; revisor_motivo: string | null; modelo: string; creado: string; ordenes: OrdenAgente[];
+  /** Tesis medibles que nacieron de esta decisión; pueden no venir en servicios anteriores. */
+  tesis?: TesisItem[];
 }
+
+export type EstadoTesis = "abierta" | "acertada" | "fallida" | "caducada";
+/** Una tesis medible de `GET /tesis`: el dinero llega como texto decimal. */
+export interface TesisItem {
+  id: number; decision_id: number; ticker: string; texto: string;
+  precio_referencia: string; fecha_referencia: string; objetivo: string; invalidacion: string;
+  fecha_limite: string; confianza: string; estado: string;
+  fecha_resolucion: string | null; precio_resolucion: string | null;
+  retorno_ticker: string | null; retorno_spy: string | null; creado: string;
+}
+export interface ListaTesis {
+  items: TesisItem[];
+  registro: { abiertas: number; acertadas: number; fallidas: number; caducadas: number; acierto: string | null };
+}
+/** La agenda propia del agente de `GET /agenda`. */
+export interface PreguntaAbierta {
+  id: number; ticker: string | null; pregunta: string; motivo: string; criterio_cierre: string; prioridad: number; creada: string;
+}
+export interface PreguntaCerrada {
+  id: number; ticker: string | null; pregunta: string; estado: string; respuesta: string | null; motivo_descarte: string | null; cerrada: string | null;
+}
+export interface AgendaVista { abiertas: PreguntaAbierta[]; cerradas: PreguntaCerrada[] }
+/** Una fuente leída de `GET /fuentes`. */
+export interface FuenteItem {
+  id: number; url: string; titulo: string; tipo: string; ticker: string | null; leida: string; extracto: string; decision_id: number | null;
+}
+export interface ListaFuentes { items: FuenteItem[] }
 export interface ListaDecisiones { items: ResumenDecision[]; siguiente: number | null }
 
 /** Mensaje enviado al modelo, en el formato de la API de chat. */
@@ -82,12 +119,28 @@ export interface LlamadaModelo {
   id: number; etapa: string; paso: number; modelo: string; enviado: MensajeModelo[]; respuesta: string | null;
   razonamiento: string | null; herramientas_pedidas: HerramientaPedida[]; coste_usd: string | null;
   latencia_ms: number | null; ok: boolean; error: string | null; creado: string;
+  /** Tokens y empresas de la llamada; pueden faltar en llamadas anteriores. */
+  prompt_tokens?: number | null; completion_tokens?: number | null; cache_hit_tokens?: number | null;
+  tickers?: string[];
 }
 
 export interface ResumenInforme {
   id: number; tipo: TipoInforme; fecha_ny: string; decision_id: number | null; estado: EstadoInforme; titulo: string; modelo: string | null; creado: string;
 }
 export interface InformeDetalle extends ResumenInforme { cuerpo: string; cifras: Record<string, unknown> }
+
+/** Resumen de una conversación del chat con Alpha (`GET /v1/chat`). */
+export interface ResumenConversacion {
+  id: number; titulo: string; creado: string; actualizado_en: string; n_mensajes: number;
+}
+export interface ListaConversaciones { items: ResumenConversacion[] }
+/** Un mensaje del chat: `papel` es "agente" o el del dueño; el texto se pinta tal cual, sin HTML. */
+export interface MensajeChat { id: number; papel: string; contenido: string; creado: string }
+export interface ConversacionChat {
+  id: number; titulo: string; creado: string; actualizado_en: string; mensajes: MensajeChat[];
+}
+/** Una presentación ante la SEC citada en los datos de un despertar (`ciclo_pendiente`). */
+export interface PresentacionSec { ticker: string; formulario: string; fecha: string; url: string | null }
 
 export interface VersionFilosofia { version: number; estado: string; motivo: string | null; adoptada_en: string | null; creado: string }
 export interface AgenteVista {

@@ -72,3 +72,46 @@ def test_brave_manda_la_clave_y_lee_los_resultados(monkeypatch: pytest.MonkeyPat
     assert visto["url"] == busqueda.URL
     assert visto["headers"]["X-Subscription-Token"] == "secreta"
     assert visto["timeout"] == ajustes.timeout_busqueda_s
+
+
+def test_brave_web_usa_el_endpoint_web(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ajustes, "brave_clave", "secreta")
+    visto: dict = {}
+
+    def get(url: str, **kw: object) -> httpx.Response:
+        visto.update(url=url, **kw)
+        return httpx.Response(200, request=httpx.Request("GET", url), json={"web": {
+            "results": [
+                {"title": "Web", "url": "https://a.test/w", "description": "dw",
+                 "page_age": "2026-11-10"}]}})
+    monkeypatch.setattr(httpx, "get", get)
+    assert busqueda.brave_web("ASML annual report") == [
+        {"title": "Web", "url": "https://a.test/w", "description": "dw",
+         "published": "2026-11-10"}]
+    assert visto["url"] == busqueda.URL_WEB
+    assert visto["params"] == {"q": "ASML annual report", "count": 6, "freshness": "pm"}
+
+
+def test_buscador_web_sin_clave_no_hay_y_comparte_tope_y_gasto(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ajustes, "brave_clave", "")
+    assert busqueda.buscador_web(sesion_agente, HOY, None) is None
+    monkeypatch.setattr(ajustes, "brave_clave", "clave")
+    monkeypatch.setattr(ajustes, "busquedas_dia_max", 2)
+    monkeypatch.setattr(ajustes, "coste_busqueda_usd", Decimal("0.003"))
+    pedidas: list[str] = []
+
+    def falso(q: str, frescura: str) -> list[dict]:
+        pedidas.append(q)
+        return [{"title": "t", "url": f"https://x.test/{q}", "description": "d"}]
+    buscar_web = busqueda.buscador_web(sesion_agente, HOY, None, pedir=falso)
+    assert buscar_web is not None
+    buscar_web("a")
+    buscar_web("b")
+    with pytest.raises(busqueda.TopeDiario, match="daily search limit"):
+        buscar_web("c")
+    assert pedidas == ["a", "b"]
+    sesion_agente.flush()
+    fila = sesion_agente.execute(text("select count(*), sum(coste_usd) from agente.gasto "
+                                      "where tipo = 'busqueda'")).one()
+    assert (fila[0], fila[1]) == (2, Decimal("0.006"))

@@ -45,9 +45,9 @@ export function useFormato() {
     const num = (v: number, dec: number) => new Intl.NumberFormat(locale, {
       minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: "always",
     } as Intl.NumberFormatOptions).format(v).replace("-", "−");
-    const coste = (v: string | number | null) => (v === null ? "—" : dolares(Number(v), locale, Number(v) < 0.01 ? 4 : 3));
+    const coste = (v: string | number | null) => (v === null ? t("pantalla_sin_dato") : dolares(Number(v), locale, Number(v) < 0.01 ? 4 : 3));
     const segundos = (ms: number | null) => {
-      if (ms === null) return "—";
+      if (ms === null) return t("pantalla_sin_dato");
       const s = ms / 1000;
       return s < 60 ? `${num(s, 1)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
     };
@@ -56,7 +56,7 @@ export function useFormato() {
     const clave = (k: string) => (t.has(`pnl_agente_clave_${k}`) ? t(`pnl_agente_clave_${k}`) : (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, " "));
     const veredicto = (v: unknown) => { const c = typeof v === "string" ? VEREDICTO[v] : undefined; return c ? t(`pnl_agente_ver_${c}`) : ""; };
     const valor = (v: unknown, k = ""): string => {
-      if (v === null || v === undefined) return "—";
+      if (v === null || v === undefined) return t("pantalla_sin_dato");
       if (typeof v === "boolean") return v ? t("pnl_agente_pasos_si") : t("pnl_agente_pasos_no");
       if (k === "sort") return orden(v) ?? String(v);
       if (typeof v === "number" && ES_PORCENTAJE.test(k)) return CON_SIGNO.test(k) || v < 0 ? porcentajeConSigno(v * 100, locale, 1) : porcentajeSimple(v * 100, locale, 1);
@@ -65,7 +65,7 @@ export function useFormato() {
       if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return fecha(v, locale);
       return typeof v === "object" ? JSON.stringify(v) : String(v);
     };
-    const pct = (x: string) => (x === "n/a" ? "—" : porcentajeConSigno(Number(x), locale, 1));
+    const pct = (x: string) => (x === "n/a" ? t("pantalla_sin_dato") : porcentajeConSigno(Number(x), locale, 1));
     return { t, locale, num, coste, segundos, lista, orden, clave, veredicto, valor, pct };
   }, [t, locale]);
 }

@@ -45,12 +45,14 @@ function Estructura({ children }: { children: ReactNode }) {
   }, [ruta]);
 
   const titulo = seccion ? t(`admin_pnl_sec_${seccion}`) : ruta.replace(/\/+$/, "") === "/admin/liga" ? t("admin_pnl_sec_resumen") : t(`admin_pnl_sala_${sala}`);
+  // La raíz de Alpha trae su propia navegación (abajo en móvil, raíl en escritorio): la barra de salas chocaría.
+  const raizAlpha = ruta.replace(/\/+$/, "") === "/admin/alpha";
 
   return (
-    <div className="pnl-raiz">
+    <div className={raizAlpha ? "pnl-raiz pnl-raiz-alpha" : "pnl-raiz"}>
       <div className="lg pnl-lg">
         <div className="pnl">
-          <nav className="pnl-barra" aria-label={t("admin_pnl_salas")} style={{ "--n": SALAS.length } as CSSProperties}>
+          {!raizAlpha && <nav className="pnl-barra" aria-label={t("admin_pnl_salas")} style={{ "--n": SALAS.length } as CSSProperties}>
             <Link href="/admin" className="pnl-marca" aria-label={t("admin_pnl_sala_vennett")}><Marca /></Link>
             {SALAS.map(s => (
               <div key={s.clave} style={{ display: "contents" }}>
@@ -78,10 +80,10 @@ function Estructura({ children }: { children: ReactNode }) {
                 )}
               </div>
             ))}
-          </nav>
+          </nav>}
           <header className={`pnl-cab${superado ? " superado" : ""}`}>
             <div className="pnl-cab-in">
-              {tienePadre(ruta) ? (
+              {tienePadre(ruta) || raizAlpha ? (
                 <Link href="/admin" className="pnl-atras" aria-label={t("admin_pnl_atras", { destino: t("admin_pnl_sala_vennett") })}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
                   <span>{t("admin_pnl_sala_vennett")}</span>

@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from app.agente import api, base, libro, servicio
+from app.agente import api, base, chat, interruptor, libro, servicio
 from app.agente.config import ajustes
 from app.agente.models import (
     Decision,
@@ -26,7 +28,7 @@ ADMIN = "11111111-1111-1111-1111-111111111111"
 AJENO = "22222222-2222-2222-2222-222222222222"
 _TABLAS = ("eventos, decisiones, ordenes, ejecutadas, movimientos_caja, precios, "
            "valor_diario, informes, fichas_mejora, lecciones, playbook_versiones, "
-           "llamadas_modelo, ejecuciones")
+           "llamadas_modelo, ejecuciones, conversaciones, mensajes")
 
 
 def _vaciar() -> None:
@@ -155,13 +157,49 @@ def test_decision_inexistente_404_y_existente_completa(cliente: TestClient,
     d = cliente.get("/v1/decisiones/1", headers=cab).json()
     assert len(d["razonamiento"]) == 400
     assert d["ordenes"] == []
+    assert d["tesis"] == []
+
+
+def test_decision_trae_sus_tesis_y_listado_con_registro(
+        cliente: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from decimal import Decimal
+
+    from app.agente.models import Tesis
+
+    _decisiones(1)
+    with base.sesion() as s:
+        s.add_all([
+            Tesis(decision_id=1, ticker="AAA", texto="subirá", precio_referencia=Decimal("100"),
+                  fecha_referencia=date(2026, 11, 17), objetivo=Decimal("120"),
+                  invalidacion=Decimal("90"), fecha_limite=date(2027, 3, 31),
+                  confianza="media", estado="acertada",
+                  fecha_resolucion=date(2026, 11, 19), precio_resolucion=Decimal("121"),
+                  retorno_ticker=Decimal("0.21"), retorno_spy=Decimal("0.1")),
+            Tesis(decision_id=1, ticker="BBB", texto="espero", precio_referencia=Decimal("50"),
+                  fecha_referencia=date(2026, 11, 17), objetivo=Decimal("60"),
+                  invalidacion=Decimal("40"), fecha_limite=date(2027, 3, 31),
+                  confianza="baja", estado="abierta"),
+        ])
+    cab = _como(monkeypatch, ADMIN)
+    d = cliente.get("/v1/decisiones/1", headers=cab).json()
+    assert [t["ticker"] for t in d["tesis"]] == ["AAA", "BBB"]
+    assert d["tesis"][0]["retorno_ticker"] == "0.21"
+    assert d["tesis"][1]["fecha_resolucion"] is None
+    lista = cliente.get("/v1/tesis", headers=cab).json()
+    assert [t["ticker"] for t in lista["items"]] == ["BBB", "AAA"]
+    assert lista["registro"]["abiertas"] == 1
+    assert lista["registro"]["acertadas"] == 1
+    assert lista["registro"]["acierto"] == "1"
+    abiertas = cliente.get("/v1/tesis?estado=abierta", headers=cab).json()
+    assert [t["ticker"] for t in abiertas["items"]] == ["BBB"]
 
 
 def _llamada(ej: int | None, ciclo: uuid.UUID | None, creado: datetime, paso: int,
-             etapa: str = "agente") -> LlamadaModelo:
+             etapa: str = "agente", pedidas: list | None = None,
+             uso: dict | None = None) -> LlamadaModelo:
     return LlamadaModelo(ejecucion_id=ej, etapa=etapa, paso=paso, modelo="m", ciclo=ciclo,
                          enviado=[{"role": "user", "content": "c"}], respuesta=f"r{paso}",
-                         creado=creado)
+                         herramientas_pedidas=pedidas or [], **(uso or {}), creado=creado)
 
 
 def test_llamadas_de_una_decision_por_su_ciclo(cliente: TestClient,
@@ -341,3 +379,435 @@ def test_ficha_con_contenido_texto_lo_devuelve_igual(
     finally:
         with base.sesion() as s:
             s.execute(text("delete from agente.fichas where ticker = 'TXT'"))
+
+
+def test_hoy_serie_spy_alineada_sin_inventar_fechas(cliente: TestClient,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    from zoneinfo import ZoneInfo
+
+    dia = datetime.now(ZoneInfo("America/New_York")).date()
+    d1, d2 = dia - timedelta(days=2), dia - timedelta(days=1)
+    with base.sesion() as s:
+        libro.abrir_libro(s, d1)
+        for f in (d1, d2, dia):
+            libro.guardar_valor_diario(s, f)
+        # d2 no tiene cierre de SPY guardado: ese día no puede tener punto en la serie.
+        libro.guardar_precios(s, "SPY", [(d1, None, None, None, Decimal("500"), 1),
+                                         (dia, None, None, None, Decimal("490"), 1)])
+    hoy = cliente.get("/v1/hoy", headers=_como(monkeypatch, ADMIN)).json()
+    assert [x["fecha"] for x in hoy["serie"]] == [d1.isoformat(), d2.isoformat(), dia.isoformat()]
+    assert hoy["serie_spy"] == [
+        {"fecha": d1.isoformat(), "valor_total": "5000", "valor_maximo": "5000"},
+        {"fecha": dia.isoformat(), "valor_total": "4900", "valor_maximo": "5000"}]
+
+
+def test_hoy_serie_spy_aplica_los_splits(cliente: TestClient,
+                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    from zoneinfo import ZoneInfo
+
+    dia = datetime.now(ZoneInfo("America/New_York")).date()
+    d1 = dia - timedelta(days=1)
+    try:
+        with base.sesion() as s:
+            libro.abrir_libro(s, d1)
+            for f in (d1, dia):
+                libro.guardar_valor_diario(s, f)
+            # Split 2x1 en d2: 250 tras el split es el mismo precio que 500 antes.
+            libro.guardar_precios(s, "SPY", [(d1, None, None, None, Decimal("500"), 1),
+                                             (dia, None, None, None, Decimal("250"), 1)])
+            s.execute(text("insert into agente.splits (ticker, fecha, ratio) "
+                           "values ('SPY', :f, 2)"), {"f": dia})
+        hoy = cliente.get("/v1/hoy", headers=_como(monkeypatch, ADMIN)).json()
+        assert [(x["fecha"], x["valor_total"]) for x in hoy["serie_spy"]] == [
+            (d1.isoformat(), "5000"), (dia.isoformat(), "5000")]
+    finally:
+        with base.sesion() as s:
+            s.execute(text("delete from agente.splits where ticker = 'SPY'"))
+
+
+def test_llamadas_traen_tokens_y_tickers_pedidos(cliente: TestClient,
+                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    mio = uuid.uuid4()
+    ahora = datetime.now(UTC)
+    pedidas = [
+        {"id": "1", "type": "function", "function": {"name": "price", "arguments": json.dumps(
+            {"tickers": ["AAA", "BBB"]})}},
+        {"id": "2", "type": "function", "function": {"name": "history", "arguments": json.dumps(
+            {"ticker": "AAA"})}},
+        {"id": "3", "type": "function", "function": {"name": "news", "arguments": json.dumps(
+            {"query": "AAA"})}},
+        {"id": "4", "type": "function", "function": {"name": "price", "arguments": "no-json"}},
+    ]
+    uso = {"prompt_tokens": 100, "completion_tokens": 20, "cache_hit_tokens": 30,
+           "latencia_ms": 123, "coste_usd": Decimal("0.01")}
+    with base.sesion() as s:
+        s.add(Decision(fecha_ny=date(2026, 11, 17), tipo="nada", propuesta={}, razonamiento="r",
+                       modelo="m", ciclo=mio))
+        s.add_all([_llamada(None, mio, ahora, 1, pedidas=pedidas, uso=uso),
+                   _llamada(None, mio, ahora, 2)])
+    cab = _como(monkeypatch, ADMIN)
+    items = cliente.get("/v1/decisiones/1/llamadas", headers=cab).json()["items"]
+    assert (items[0]["prompt_tokens"], items[0]["completion_tokens"],
+            items[0]["cache_hit_tokens"], items[0]["latencia_ms"]) == (100, 20, 30, 123)
+    assert items[0]["coste_usd"] == "0.01"
+    assert items[0]["tickers"] == ["AAA", "BBB"]
+    assert items[1]["tickers"] == [] and items[1]["prompt_tokens"] is None
+    actual = cliente.get("/v1/ciclo/actual", headers=cab).json()
+    assert actual["items"][0]["tickers"] == ["AAA", "BBB"]
+    assert actual["items"][0]["cache_hit_tokens"] == 30
+
+
+def test_ciclo_ultimo_es_el_terminado_mas_reciente(cliente: TestClient,
+                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    cab = _como(monkeypatch, ADMIN)
+    assert cliente.get("/v1/ciclo/ultimo").status_code == 401
+    assert cliente.get("/v1/ciclo/ultimo", headers=_como(monkeypatch, AJENO)).status_code == 404
+    cab = _como(monkeypatch, ADMIN)
+    assert cliente.get("/v1/ciclo/ultimo", headers=cab).json() == {
+        "ciclo": None, "en_curso": False, "decision_id": None, "items": []}
+    viejo, vivo = uuid.uuid4(), uuid.uuid4()
+    ahora = datetime.now(UTC)
+    antes = ahora - timedelta(hours=3)
+    with base.sesion() as s:
+        ej_hecha = Ejecucion(tarea="despertar", fecha_ny=date(2026, 11, 17), estado="hecha")
+        ej_viva = Ejecucion(tarea="despertar", fecha_ny=date(2026, 11, 18))
+        s.add_all([ej_hecha, ej_viva])
+        s.flush()
+        s.add_all([_llamada(ej_hecha.id, viejo, antes, 1), _llamada(ej_viva.id, vivo, ahora, 1)])
+        s.add(Decision(fecha_ny=date(2026, 11, 17), tipo="nada", propuesta={}, razonamiento="r",
+                       modelo="m", ciclo=viejo))
+    ultimo = cliente.get("/v1/ciclo/ultimo", headers=cab).json()
+    assert (ultimo["ciclo"], ultimo["en_curso"], ultimo["decision_id"],
+            len(ultimo["items"])) == (str(viejo), False, 1, 1)
+    assert cliente.get("/v1/ciclo/actual", headers=cab).json()["ciclo"] == str(vivo)
+
+
+def test_hoy_gasto_del_dia_y_del_mes_en_nueva_york(cliente: TestClient,
+                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    from zoneinfo import ZoneInfo
+
+    dia = datetime.now(ZoneInfo("America/New_York")).date()
+    ayer = dia - timedelta(days=1)
+    filas = [(dia, "ia", Decimal("0.30")), (dia, "busqueda", Decimal("0.00")),
+             (ayer, "ia", Decimal("0.10")),
+             (dia.replace(day=1) - timedelta(days=1), "ia", Decimal("9.99"))]
+    with base.sesion() as s:
+        libro.abrir_libro(s, dia)
+        for fecha, tipo, coste in filas:
+            s.execute(text("insert into agente.gasto (fecha_ny, tipo, proveedor, modelo, "
+                           "unidades, coste_usd) values (:f, :t, 'deepseek', 'm', 1, :c)"),
+                      {"f": fecha, "t": tipo, "c": coste})
+    gasto = cliente.get("/v1/hoy", headers=_como(monkeypatch, ADMIN)).json()["gasto"]
+    esperado_mes = Decimal("0.30") + (Decimal("0.10") if ayer.month == dia.month
+                                       else Decimal("0"))
+    assert gasto["hoy"] == "0.30"
+    assert gasto["mes"] == str(esperado_mes)
+    assert (gasto["tope_dia"], gasto["tope_mes"]) == ("0.50", "10")
+    por_tipo = {x["tipo"]: x["usd"] for x in gasto["por_tipo"]}
+    assert Decimal(por_tipo["ia"]) == esperado_mes
+    assert Decimal(por_tipo["busqueda"]) == Decimal("0")
+
+
+def test_agenda_y_fuentes_solo_lectura_con_misma_auth(
+        cliente: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.agente import agenda
+
+    marca = "Prueba MB2 agenda"
+    url_fuente = "https://www.ejemplo.com/fuente-mb2"
+    try:
+        with base.sesion() as s:
+            abierta = agenda.anadir(s, marca + " abierta", "motivo", "criterio", 2, "AAA")
+            cerrada = agenda.anadir(s, marca + " cerrada", "motivo", "criterio", 1)
+            agenda.cerrar(s, cerrada.id, "respuesta escrita")
+            descartada = agenda.anadir(s, marca + " descartada", "motivo", "criterio", 4)
+            agenda.descartar(s, descartada.id, "sin interes")
+            dec = Decision(fecha_ny=date(2026, 11, 17), tipo="nada", propuesta={},
+                           razonamiento="r", modelo="m")
+            s.add(dec)
+            s.flush()
+            s.execute(text(
+                "insert into agente.fuentes (url, titulo, tipo, ticker, extracto, decision_id) "
+                "values (:u, 'Titulo MB2', 'web', 'AAA', 'extracto', :d)"),
+                {"u": url_fuente, "d": dec.id})
+        assert cliente.get("/v1/agenda").status_code == 401
+        assert cliente.get("/v1/fuentes").status_code == 401
+        assert cliente.get("/v1/agenda", headers=_como(monkeypatch, AJENO)).status_code == 404
+        cab = _como(monkeypatch, ADMIN)
+        cuerpo = cliente.get("/v1/agenda", headers=cab).json()
+        assert set(cuerpo) == {"abiertas", "cerradas"}
+        assert set(cuerpo["abiertas"][0]) == {
+            "id", "ticker", "pregunta", "motivo", "criterio_cierre", "prioridad", "creada"}
+        assert cuerpo["abiertas"][0]["id"] == abierta.id
+        assert cuerpo["abiertas"][0]["ticker"] == "AAA"
+        assert cuerpo["abiertas"][0]["prioridad"] == 2
+        assert set(cuerpo["cerradas"][0]) == {
+            "id", "ticker", "pregunta", "estado", "respuesta", "motivo_descarte", "cerrada"}
+        assert {c["estado"] for c in cuerpo["cerradas"]} == {"cerrada", "descartada"}
+        la_cerrada = next(c for c in cuerpo["cerradas"] if c["id"] == cerrada.id)
+        assert la_cerrada["respuesta"] == "respuesta escrita"
+        assert la_cerrada["cerrada"]
+        la_desc = next(c for c in cuerpo["cerradas"] if c["id"] == descartada.id)
+        assert la_desc["motivo_descarte"] == "sin interes"
+        assert la_desc["respuesta"] is None
+        uno = cliente.get("/v1/fuentes?limite=1", headers=cab).json()
+        assert len(uno["items"]) == 1
+        item = uno["items"][0]
+        assert set(item) == {"id", "url", "titulo", "tipo", "ticker", "leida",
+                             "extracto", "decision_id"}
+        assert (item["url"], item["titulo"], item["tipo"], item["ticker"]) == (
+            url_fuente, "Titulo MB2", "web", "AAA")
+        assert item["extracto"] == "extracto" and item["decision_id"] is not None
+        assert item["leida"]
+    finally:
+        with base.sesion() as s:
+            s.execute(text("delete from agente.fuentes where url = :u"), {"u": url_fuente})
+            s.execute(text("delete from agente.preguntas where pregunta like :p"),
+                      {"p": marca + "%"})
+
+
+class _LlmChatFalso:
+    """Cliente falso del chat: anota la llamada y suma un coste fijo."""
+
+    def __init__(self, texto: str = "Estoy en papel y no puedo mover nada desde aquí.") -> None:
+        self.texto = texto
+        self.llamadas: list[tuple[str, str]] = []
+        self._acumulado = 0.0
+
+    @property
+    def usage(self) -> dict:
+        return {"cost_usd": self._acumulado}
+
+    def chat(self, system: str, user: str, **_: object) -> str:
+        self.llamadas.append((system, user))
+        self._acumulado += 0.02
+        return self.texto
+
+    def chat_con_herramientas(self, mensajes: list, *_a: object, **_k: object) -> dict:
+        self.llamadas.append((mensajes[0]["content"], mensajes[1]["content"]))
+        self._acumulado += 0.02
+        return {"content": self.texto, "tool_calls": [], "mensaje": {}}
+
+
+def _hoy_ny() -> date:
+    from zoneinfo import ZoneInfo
+
+    return datetime.now(ZoneInfo("America/New_York")).date()
+
+
+def test_informes_expone_el_informe_generado(cliente: TestClient,
+                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.agente.models import Informe
+
+    with base.sesion() as s:
+        inf = Informe(tipo="decision", fecha_ny=date(2026, 12, 17), estado="publicado",
+                      titulo="Sesión del 2026-12-17: sin operaciones",
+                      cuerpo="Hoy no ejecuté ninguna operación.", cifras={}, modelo=None)
+        s.add(inf)
+        s.flush()
+        iid = inf.id
+    cab = _como(monkeypatch, ADMIN)
+    lista = cliente.get("/v1/informes?tipo=decision", headers=cab).json()
+    assert [i["id"] for i in lista["items"]] == [iid]
+    detalle = cliente.get(f"/v1/informes/{iid}", headers=cab).json()
+    assert detalle["cuerpo"] == "Hoy no ejecuté ninguna operación."
+    assert detalle["cifras"] == {} and detalle["estado"] == "publicado"
+
+
+def test_chat_flujo_completo_y_gasto_apuntado(cliente: TestClient,
+                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    hoy = _hoy_ny()
+    with base.sesion() as s:
+        libro.abrir_libro(s, hoy)
+    assert cliente.get("/v1/chat").status_code == 401
+    assert cliente.get("/v1/chat", headers=_como(monkeypatch, ADMIN, "aal1")).status_code == 403
+    assert cliente.get("/v1/chat", headers=_como(monkeypatch, AJENO)).status_code == 404
+    cab = _como(monkeypatch, ADMIN)
+    r = cliente.post("/v1/chat", json={"titulo": "  Cartera  "}, headers=cab)
+    assert r.status_code == 200
+    creada = r.json()
+    assert set(creada) == {"id", "titulo", "creado", "actualizado_en", "mensajes"}
+    assert creada["titulo"] == "Cartera" and creada["mensajes"] == []
+    segunda = cliente.post("/v1/chat", json={}, headers=cab).json()
+    assert segunda["titulo"] == ""
+    lista = cliente.get("/v1/chat", headers=cab).json()
+    assert set(lista) == {"items"}
+    assert [c["id"] for c in lista["items"]] == [segunda["id"], creada["id"]]
+    assert set(lista["items"][0]) == {"id", "titulo", "creado", "actualizado_en", "n_mensajes"}
+    falso = _LlmChatFalso()
+    monkeypatch.setattr(api, "_llm_chat", lambda: falso)
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    r3 = cliente.post(f"/v1/chat/{creada['id']}/mensajes",
+                      json={"texto": "¿Cómo va la cartera?"}, headers=cab)
+    assert r3.status_code == 200
+    respuesta = r3.json()
+    assert set(respuesta) == {"id", "papel", "contenido", "creado"}
+    assert respuesta["papel"] == "agente" and respuesta["contenido"] == falso.texto
+    assert len(falso.llamadas) == 1
+    detalle = cliente.get(f"/v1/chat/{creada['id']}", headers=cab).json()
+    assert [m["papel"] for m in detalle["mensajes"]] == ["dueno", "agente"]
+    assert detalle["mensajes"][0]["contenido"] == "¿Cómo va la cartera?"
+    assert detalle["mensajes"][1]["id"] == respuesta["id"]
+    with base.sesion() as s:
+        llamada = s.execute(text(
+            "select etapa, modelo, coste_usd, ok from agente.llamadas_modelo "
+            "where etapa = 'chat'")).one()
+        gasto = s.execute(text(
+            "select coste_usd from agente.gasto where tipo = 'ia' and modelo = :m "
+            "and fecha_ny = :f and coste_usd = 0.02"),
+            {"m": ajustes.modelo, "f": hoy}).all()
+    assert (llamada.etapa, llamada.modelo, llamada.coste_usd, llamada.ok) == (
+        "chat", ajustes.modelo, Decimal("0.02"), True)
+    assert len(gasto) == 1
+
+
+def test_chat_404_texto_vacio_y_titulo_largo(cliente: TestClient,
+                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    cab = _como(monkeypatch, ADMIN)
+    assert cliente.get("/v1/chat/999999", headers=cab).status_code == 404
+    assert cliente.post("/v1/chat/999999/mensajes", json={"texto": "hola"},
+                        headers=cab).status_code == 404
+    conv = cliente.post("/v1/chat", json={}, headers=cab).json()
+    assert cliente.post(f"/v1/chat/{conv['id']}/mensajes", json={"texto": ""},
+                        headers=cab).status_code == 422
+    assert cliente.post(f"/v1/chat/{conv['id']}/mensajes", json={"texto": "   "},
+                        headers=cab).status_code == 422
+    assert cliente.post("/v1/chat", json={"titulo": "x" * 201},
+                        headers=cab).status_code == 422
+    with base.sesion() as s:
+        assert s.execute(text("select count(*) from agente.mensajes")).scalar_one() == 0
+
+
+def test_chat_con_el_presupuesto_agotado_da_429_sin_llamar(
+        cliente: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    hoy = _hoy_ny()
+    with base.sesion() as s:
+        libro.abrir_libro(s, hoy)
+        s.execute(text("insert into agente.gasto (fecha_ny, tipo, proveedor, modelo, "
+                       "unidades, coste_usd) values (:f, 'ia', 'deepseek', 'm', 1, 10)"),
+                  {"f": hoy})
+    cab = _como(monkeypatch, ADMIN)
+    conv = cliente.post("/v1/chat", json={}, headers=cab).json()
+    falso = _LlmChatFalso()
+    monkeypatch.setattr(api, "_llm_chat", lambda: falso)
+    r = cliente.post(f"/v1/chat/{conv['id']}/mensajes", json={"texto": "hola"}, headers=cab)
+    assert r.status_code == 429
+    assert "presupuesto" in r.json()["detail"].lower()
+    assert falso.llamadas == []
+    with base.sesion() as s:
+        assert s.execute(text("select count(*) from agente.mensajes")).scalar_one() == 0
+
+
+def test_chat_con_la_ia_apagada_da_503_sin_llamar(cliente: TestClient,
+                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    hoy = _hoy_ny()
+    with base.sesion() as s:
+        libro.abrir_libro(s, hoy)
+    cab = _como(monkeypatch, ADMIN)
+    conv = cliente.post("/v1/chat", json={}, headers=cab).json()
+    falso = _LlmChatFalso()
+    monkeypatch.setattr(api, "_llm_chat", lambda: falso)
+    monkeypatch.setattr(ajustes, "ia_activa", False)
+    r = cliente.post(f"/v1/chat/{conv['id']}/mensajes", json={"texto": "hola"}, headers=cab)
+    assert r.status_code == 503
+    assert falso.llamadas == []
+    with base.sesion() as s:
+        assert s.execute(text("select count(*) from agente.mensajes")).scalar_one() == 0
+
+
+def test_chat_con_fallo_del_proveedor_da_503(cliente: TestClient,
+                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    hoy = _hoy_ny()
+    with base.sesion() as s:
+        libro.abrir_libro(s, hoy)
+
+    class Roto(_LlmChatFalso):
+        def chat_con_herramientas(self, mensajes: list, *_a: object, **_k: object) -> dict:
+            self.llamadas.append((mensajes[0]["content"], mensajes[1]["content"]))
+            raise RuntimeError("proveedor caído")
+
+    cab = _como(monkeypatch, ADMIN)
+    conv = cliente.post("/v1/chat", json={}, headers=cab).json()
+    roto = Roto()
+    monkeypatch.setattr(api, "_llm_chat", lambda: roto)
+    # Con umbral 1 el fallo abriría el cortacircuitos del chat, nunca el de trading.
+    monkeypatch.setattr(api, "_CORTE_CHAT", interruptor.Interruptor(1, 60.0))
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    r = cliente.post(f"/v1/chat/{conv['id']}/mensajes", json={"texto": "hola"}, headers=cab)
+    assert r.status_code == 503
+    assert len(roto.llamadas) == 1
+    assert interruptor.deepseek.estado is interruptor.EstadoInterruptor.CERRADO
+
+
+def test_chat_con_el_proveedor_en_pausa_da_503_sin_llamar(cliente: TestClient,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    hoy = _hoy_ny()
+    with base.sesion() as s:
+        libro.abrir_libro(s, hoy)
+    corte = interruptor.Interruptor(1, 60.0)
+    assert corte.fallo() is True
+    monkeypatch.setattr(api, "_CORTE_CHAT", corte)
+    cab = _como(monkeypatch, ADMIN)
+    conv = cliente.post("/v1/chat", json={}, headers=cab).json()
+    falso = _LlmChatFalso()
+    monkeypatch.setattr(api, "_llm_chat", lambda: falso)
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    r = cliente.post(f"/v1/chat/{conv['id']}/mensajes", json={"texto": "hola"}, headers=cab)
+    assert r.status_code == 503
+    assert falso.llamadas == []
+
+
+def test_chat_sin_la_migracion_016_responde_limpio(cliente: TestClient,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    cab = _como(monkeypatch, ADMIN)
+    conv = cliente.post("/v1/chat", json={}, headers=cab).json()
+    monkeypatch.setattr(chat, "existe", lambda s: False)
+    assert cliente.get("/v1/chat", headers=cab).json() == {"items": []}
+    assert cliente.get(f"/v1/chat/{conv['id']}", headers=cab).status_code == 404
+    assert cliente.post("/v1/chat", json={}, headers=cab).status_code == 503
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    assert cliente.post(f"/v1/chat/{conv['id']}/mensajes",
+                        json={"texto": "hola"}, headers=cab).status_code == 503
+
+
+def test_chat_no_retiene_la_sesion_durante_la_llamada(cliente: TestClient,
+                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    hoy = _hoy_ny()
+    with base.sesion() as s:
+        libro.abrir_libro(s, hoy)
+
+    class Vigilante(_LlmChatFalso):
+        def __init__(self) -> None:
+            super().__init__()
+            self.vistas: list[int] = []
+
+        def chat_con_herramientas(self, mensajes: list, *_a: object, **_k: object) -> dict:
+            self.vistas.append(base.motor().pool.checkedout())
+            with base.sesion() as t:
+                t.execute(text("select 1"))
+            return super().chat_con_herramientas(mensajes)
+
+    falso = Vigilante()
+    monkeypatch.setattr(api, "_llm_chat", lambda: falso)
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    cab = _como(monkeypatch, ADMIN)
+    conv = cliente.post("/v1/chat", json={}, headers=cab).json()
+    r = cliente.post(f"/v1/chat/{conv['id']}/mensajes", json={"texto": "hola"}, headers=cab)
+    assert r.status_code == 200
+    assert falso.vistas == [0]
+
+
+def test_chat_respuesta_larga_se_trunca_sin_422(cliente: TestClient,
+                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    hoy = _hoy_ny()
+    with base.sesion() as s:
+        libro.abrir_libro(s, hoy)
+    falso = _LlmChatFalso(texto="x" * 5000)
+    monkeypatch.setattr(api, "_llm_chat", lambda: falso)
+    monkeypatch.setattr(ajustes, "ia_activa", True)
+    cab = _como(monkeypatch, ADMIN)
+    conv = cliente.post("/v1/chat", json={}, headers=cab).json()
+    r = cliente.post(f"/v1/chat/{conv['id']}/mensajes", json={"texto": "hola"}, headers=cab)
+    assert r.status_code == 200
+    assert r.json()["contenido"] == "x" * chat.MAX_RESPUESTA
+    detalle = cliente.get(f"/v1/chat/{conv['id']}", headers=cab).json()
+    assert len(detalle["mensajes"][1]["contenido"]) == chat.MAX_RESPUESTA

@@ -153,39 +153,17 @@ def test_revisor_rechaza_y_la_candidata_queda_rechazada(sesion_agente: Session) 
     assert s.get_one(PlaybookVersion, ficha.playbook_candidata_id).estado == "rechazada"
 
 
-def _en_sombra(s: Session) -> tuple[FichaMejora, PlaybookVersion, PlaybookVersion]:
+def test_aprobada_se_adopta_al_momento_y_se_puede_revertir(sesion_agente: Session) -> None:
+    s = sesion_agente
     v = _vigente(s)
     ficha = s.get_one(FichaMejora, puerta.proponer(s, HOY, _propuesta()))
-    assert puerta.revisar_propuestas(s, HOY, Revisor("approve")) == 1
     cand = s.get_one(PlaybookVersion, ficha.playbook_candidata_id)
-    return ficha, v, cand
-
-
-def test_aprobada_pasa_catorce_dias_en_sombra(sesion_agente: Session) -> None:
-    s = sesion_agente
-    ficha, _, cand = _en_sombra(s)
-    assert (ficha.estado, ficha.sombra_desde, ficha.sombra_hasta) == (
-        "en_sombra", HOY, HOY + timedelta(days=14))
-    hallada = puerta.en_sombra(s)
-    assert hallada is not None and hallada[1].id == cand.id
-
-
-def test_la_sombra_no_se_cierra_antes_de_tiempo(sesion_agente: Session) -> None:
-    s = sesion_agente
-    _en_sombra(s)
-    assert puerta.cerrar_sombras(s, HOY + timedelta(days=13), Revisor()) == 0
-
-
-def test_al_acabar_se_adopta_y_se_puede_revertir(sesion_agente: Session) -> None:
-    s = sesion_agente
-    ficha, v, cand = _en_sombra(s)
-    _decision(s, v.id, HOY + timedelta(days=1))
-    _decision(s, cand.id, HOY + timedelta(days=1))
     revisor = Revisor("approve")
-    assert puerta.cerrar_sombras(s, HOY + timedelta(days=14), revisor) == 1
+    assert puerta.revisar_propuestas(s, HOY, revisor) == 1
     assert (v.estado, cand.estado, ficha.estado) == ("retirada", "vigente", "adoptada")
-    assert ficha.resultado["decisiones_candidata"] == 1
-    assert "Decisions of the candidate" in revisor.llamadas[0]
+    assert ficha.resultado["vigente_previa_id"] == v.id
+    assert (ficha.sombra_desde, ficha.sombra_hasta) == (None, None)
+    assert "Hard limits enforced in code" in revisor.llamadas[0]
     assert puerta.revertible(s)
     assert puerta.revertir(s) == 1
     assert (v.estado, cand.estado, ficha.estado) == ("vigente", "retirada", "revertida")
@@ -194,8 +172,27 @@ def test_al_acabar_se_adopta_y_se_puede_revertir(sesion_agente: Session) -> None
         puerta.revertir(s)
 
 
-def test_al_acabar_sin_aprobar_se_descarta(sesion_agente: Session) -> None:
+def _en_sombra_heredada(s: Session) -> tuple[FichaMejora, PlaybookVersion, PlaybookVersion]:
+    v = _vigente(s)
+    ficha = s.get_one(FichaMejora, puerta.proponer(s, HOY, _propuesta()))
+    ficha.estado = "en_sombra"
+    ficha.sombra_desde, ficha.sombra_hasta = HOY, HOY + timedelta(days=14)
+    s.flush()
+    return ficha, v, s.get_one(PlaybookVersion, ficha.playbook_candidata_id)
+
+
+def test_la_que_esta_en_sombra_se_adopta_en_la_siguiente_revision(
+        sesion_agente: Session) -> None:
     s = sesion_agente
-    ficha, v, cand = _en_sombra(s)
-    assert puerta.cerrar_sombras(s, HOY + timedelta(days=14), Revisor("reject")) == 0
-    assert (v.estado, cand.estado, ficha.estado) == ("vigente", "rechazada", "descartada")
+    ficha, v, cand = _en_sombra_heredada(s)
+    assert puerta.revisar_propuestas(s, HOY, Revisor("approve")) == 1
+    assert (v.estado, cand.estado, ficha.estado) == ("retirada", "vigente", "adoptada")
+
+
+def test_la_que_esta_en_sombra_se_rechaza_en_la_siguiente_revision(
+        sesion_agente: Session) -> None:
+    s = sesion_agente
+    ficha, v, cand = _en_sombra_heredada(s)
+    assert puerta.revisar_propuestas(s, HOY, Revisor("reject")) == 0
+    assert (v.estado, cand.estado, ficha.estado) == ("vigente", "rechazada", "rechazada")
+    assert ficha.revisor_motivo == "motivo"

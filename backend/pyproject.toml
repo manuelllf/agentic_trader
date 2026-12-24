@@ -28,6 +28,7 @@ dependencies = [
     "exchange-calendars>=4.13.2",
     "pyjwt[crypto]>=2.15",
     "openpyxl>=3.1.5",
+    "trafilatura>=2.0",
 ]
 
 [project.optional-dependencies]

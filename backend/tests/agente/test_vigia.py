@@ -14,6 +14,7 @@ from app.agente.vigia import (
     hay_que_despertar,
     movimientos_extendidos,
     niveles_desde_json,
+    novedades,
     revisar,
 )
 from app.ledger.money import D
@@ -302,3 +303,53 @@ def test_sin_referencia_o_referencia_cero_se_ignora() -> None:
 def test_movimientos_salen_ordenados_por_ticker() -> None:
     ext = {"ZZZ": _ext("ZZZ", "80"), "AAA": _ext("AAA", "120")}
     assert [m.ticker for m in _mov(ext)] == ["AAA", "ZZZ"]
+
+
+# Novedades que despiertan al modelo
+
+def test_novedades_agrupan_nivel_movimiento_y_resultados_de_hoy() -> None:
+    alertas = [
+        Alerta("nivel_cruzado", "BBB", D("100")),
+        Alerta("movimiento_fuerte", "AAA", D("0.08")),
+        Alerta("evento_proximo", "AAA", D("0")),
+        Alerta("evento_proximo", "AAA", D("3")),
+        Alerta("evento_proximo", "BBB", D("0")),
+        Alerta("revision_peso", "AAA", D("0.5")),
+        Alerta("cartera_pausa", None, D("-0.5")),
+    ]
+    movs = movimientos_extendidos("postmarket", {"AAA": D("100")},
+                                  {"AAA": _ext("AAA", "104")}, {"AAA": HOY}, HOY)
+    grupos = novedades(alertas, movs, {"AAA"})
+    assert grupos["nivel_cruzado"] == [{"ticker": "BBB", "valor": "100"}]
+    assert grupos["movimiento_fuerte"] == [{"ticker": "AAA", "valor": "0.08"}]
+    assert grupos["resultados"] == [{"ticker": "AAA", "valor": "0"}]
+    assert grupos["movimientos_extendidos"] == [
+        {"ticker": "AAA", "valor": "0.0400", "resultados": True}]
+
+
+def test_novedades_de_cartera_avisan_al_entrar_en_el_estado() -> None:
+    alertas = [
+        Alerta("revision_caida_posicion", "AAA", D("-0.35")),
+        Alerta("revision_peso", "BBB", D("0.5")),
+        Alerta("cartera_defensiva", None, D("-0.35")),
+    ]
+    grupos = novedades(alertas, [], {"AAA", "BBB"})
+    assert grupos["cartera"] == [
+        {"codigo": "cartera_defensiva", "ticker": None, "valor": "-0.35"},
+        {"codigo": "revision_caida_posicion", "ticker": "AAA", "valor": "-0.35"},
+        {"codigo": "revision_peso", "ticker": "BBB", "valor": "0.5"},
+    ]
+
+
+def test_novedades_de_cartera_no_repite_lo_que_ya_estaba() -> None:
+    alertas = [
+        Alerta("revision_caida_posicion", "AAA", D("-0.35")),
+        Alerta("cartera_pausa", None, D("-0.5")),
+    ]
+    previas = {("revision_caida_posicion", "AAA")}
+    grupos = novedades(alertas, [], {"AAA"}, previas=previas)
+    assert grupos["cartera"] == [
+        {"codigo": "cartera_pausa", "ticker": None, "valor": "-0.5"}]
+    repetidas = novedades(alertas, [], {"AAA"},
+                          previas=previas | {("cartera_pausa", None)})
+    assert repetidas["cartera"] == []

@@ -28,9 +28,13 @@ def _dsn(url: str) -> str:
 @pytest.fixture(autouse=True)
 def _interruptor_cerrado() -> Iterator[None]:
     """El interruptor es uno por proceso: cada prueba empieza y acaba con él cerrado."""
+    from app.agente import api as api_agente
+
     interruptor.deepseek.exito()
+    api_agente._CORTE_CHAT.exito()
     yield
     interruptor.deepseek.exito()
+    api_agente._CORTE_CHAT.exito()
 
 
 @pytest.fixture(autouse=True)
@@ -64,6 +68,8 @@ def sesion_agente(url_base_agente: str, monkeypatch: pytest.MonkeyPatch) -> Iter
     no admiten DELETE)."""
     monkeypatch.setattr(ajustes, "database_url", url_base_agente)
     base.motor.cache_clear()
+    if hasattr(base, "motor_contable"):
+        base.motor_contable.cache_clear()
     s = Session(base.motor(), autoflush=False, info={"agente": True})
     try:
         yield s
@@ -72,3 +78,6 @@ def sesion_agente(url_base_agente: str, monkeypatch: pytest.MonkeyPatch) -> Iter
         s.close()
         base.motor().dispose()
         base.motor.cache_clear()
+        if hasattr(base, "motor_contable"):
+            base.motor_contable().dispose()
+            base.motor_contable.cache_clear()

@@ -599,5 +599,8 @@
   "api_error_seg_cabecera": "The first row must be a header with company, shares and price.",
   "api_error_seg_separador": "We could not detect the file separator.",
   "api_error_seg_separador_ambiguo": "The file separator is ambiguous. Export it again from the spreadsheet.",
-  "api_error_pantalla_no_encontrada": "That screen does not exist."
+  "api_error_pantalla_no_encontrada": "That screen does not exist.",
+  "api_error_el_chat_no_esta_disponible_todavia": "Chat is not available yet.",
+  "api_error_presupuesto_ia_agotado_mensaje_no_enviado": "The AI budget is exhausted: the message was not sent and the model was not called.",
+  "api_error_agente_no_disponible_ahora_mensaje_no_enviado": "The agent is not available right now: the message was not sent."
 }

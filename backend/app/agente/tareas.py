@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, cast
@@ -14,7 +13,7 @@ from sqlalchemy import CursorResult, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.agente import avisos, base, datos, despertares, libro, vigia
+from app.agente import avisos, base, datos, despertares, informes, libro, tesis, vigia
 from app.agente.config import ajustes
 from app.agente.datos import Barra, Extendido, Franja
 from app.agente.models import Ejecucion, Estado, Evento, Fundamentales, Orden, Seguimiento
@@ -32,6 +31,8 @@ MINUTOS_HUERFANA = 90
 ERROR_HUERFANA = "interrumpida: el proceso murió antes de terminar"
 DIAS_HISTORIA = 400
 DIAS_EJECUCION = 10
+# SPY solo es referencia de comparación: se guardan sus cierres, nunca se vigila.
+TICKER_REFERENCIA = "SPY"
 
 
 def reclamar(s: Session, tarea: Tarea, fecha: date) -> Ejecucion | None:
@@ -86,7 +87,8 @@ def tickers_vigilados(s: Session) -> list[str]:
     posiciones = set(libro.estado_posiciones(s))
     seguidos = set(s.execute(
         select(Seguimiento.ticker).where(Seguimiento.hasta.is_(None))).scalars())
-    return sorted(posiciones | seguidos)
+    # Con una tesis abierta su precio tiene que llegar también: si no, nunca se puntúa.
+    return sorted(posiciones | seguidos | set(tesis.tickers_abiertos(s)))
 
 
 def _guardar_barras(s: Session, barras: dict[str, list[Barra]], hoy: date) -> None:
@@ -106,22 +108,25 @@ def _cierres(s: Session, tickers: list[str], hoy: date) -> tuple[dict[str, Decim
     de_hoy = {t: D(c) for t, c in s.execute(text(
         "select ticker, cierre from agente.precios where fecha = :h and ticker = any(:t)"),
         {"h": hoy, "t": tickers}).all()}
-    previos = {t: D(c) for t, c in s.execute(text(
-        "select distinct on (ticker) ticker, cierre from agente.precios "
-        "where fecha < :h and ticker = any(:t) order by ticker, fecha desc"),
-        {"h": hoy, "t": tickers}).all()}
+    previos: dict[str, Decimal] = {}
+    # El previo va en las unidades de hoy: si hoy hubo split, ayer cotizaba multiplicado.
+    for t, f, c in s.execute(text(
+            "select distinct on (ticker) ticker, fecha, cierre from agente.precios "
+            "where fecha < :h and ticker = any(:t) order by ticker, fecha desc"),
+            {"h": hoy, "t": tickers}).all():
+        previos[t] = D(c) / libro.factor_splits(s, t, f, hoy)
     return de_hoy, previos
 
 
 def _cargar_precios(s: Session, ej: Ejecucion, hoy: date, tickers: list[str],
                     descargar: Descargar) -> None:
-    """Descarga desde el último cierre guardado de cada empresa; si la preparación ya lo hizo,
-    el despertar solo trae lo que falte."""
-    ultimos: dict[str, date] = {t: f for t, f in s.execute(text(
-        "select ticker, max(fecha) from agente.precios where ticker = any(:t) group by ticker"),
+    """Descarga desde el primer cierre guardado de cada empresa, para volver a ver los splits
+    ya pasados; si la preparación ya lo hizo, el despertar repite sin daño (upsert)."""
+    primeras: dict[str, date] = {t: f for t, f in s.execute(text(
+        "select ticker, min(fecha) from agente.precios where ticker = any(:t) group by ticker"),
         {"t": tickers}).all()}
     por_defecto = hoy - timedelta(days=DIAS_HISTORIA)
-    desde = min(ultimos.get(t, por_defecto) for t in tickers)
+    desde = min(primeras.get(t, por_defecto) for t in tickers)
     barras = descargar(tickers, desde)
     sin_datos = sorted(set(tickers) - set(barras))
     # Con la mayoría sin precios no hay revisión fiable: la tarea falla y se reintenta, en vez de
@@ -131,6 +136,40 @@ def _cargar_precios(s: Session, ej: Ejecucion, hoy: date, tickers: list[str],
     if sin_datos:
         evento(s, "sistema", "sin_datos", datos={"tickers": sin_datos}, ejecucion_id=ej.id)
     _guardar_barras(s, barras, hoy)
+
+
+def _desde_referencia(s: Session, hoy: date) -> date:
+    # Desde el primer cierre guardado, como en `_cargar_precios`: un split pasado se vuelve a ver.
+    primera = s.execute(text(
+        "select min(fecha) from agente.precios where ticker = :t"),
+        {"t": TICKER_REFERENCIA}).scalar()
+    if primera is not None:
+        return primera
+    candidatas = [hoy - timedelta(days=DIAS_HISTORIA)]
+    primera_decision = s.execute(text(
+        "select min(fecha_ny) from agente.decisiones")).scalar()
+    if primera_decision is not None:
+        candidatas.append(primera_decision)
+    if tesis.existe(s):
+        primera_tesis = s.execute(text(
+            "select min(fecha_referencia) from agente.tesis")).scalar()
+        if primera_tesis is not None:
+            candidatas.append(primera_tesis)
+    return min(candidatas)
+
+
+def _cargar_referencia(s: Session, hoy: date, descargar: Descargar) -> None:
+    """Trae los cierres de SPY para comparar; si Yahoo no los trae, el resto sigue."""
+    try:
+        barras = descargar([TICKER_REFERENCIA], _desde_referencia(s, hoy))
+    except Exception:  # noqa: BLE001 - sin SPY no se tumba la carga de lo vigilado
+        logger.warning("Sin cierres de SPY para la referencia", exc_info=True)
+        return
+    lista = barras.get(TICKER_REFERENCIA) if barras else None
+    if not lista:
+        logger.warning("Yahoo no devolvió cierres de SPY para la referencia")
+        return
+    _guardar_barras(s, {TICKER_REFERENCIA: lista}, hoy)
 
 
 LeerFundamentales = Callable[[str], dict]
@@ -153,6 +192,7 @@ def hacer_preparacion(s: Session, ej: Ejecucion, hoy: date,
     if estado_universo.get("estado") in ("refrescado", "error", "sin_lectura"):
         evento(s, "sistema", "universo_foto", datos=estado_universo, ejecucion_id=ej.id)
     tickers = tickers_vigilados(s)
+    _cargar_referencia(s, hoy, descargar)
     if not tickers:
         evento(s, "sistema", "preparacion", datos={"empresas": 0}, ejecucion_id=ej.id)
         return
@@ -201,16 +241,32 @@ def _mirar_extendido(s: Session, ej: Ejecucion, franja: Franja, tickers: list[st
     return movimientos
 
 
+def _niveles_de_seg(s: Session, seg: Seguimiento, hoy: date) -> list[vigia.Nivel]:
+    """Niveles en las unidades de hoy: el precio se fijó en las de su fecha de cada nivel."""
+    defecto = libro.dia_de(seg.actualizado_en or seg.creado) or seg.desde
+    out: list[vigia.Nivel] = []
+    for nivel in vigia.niveles_desde_json(seg.ticker, seg.niveles):
+        desde_nivel = nivel.fecha or defecto
+        factor = libro.factor_splits(s, seg.ticker, desde_nivel, hoy)
+        out.append(vigia.ajustar_nivel(nivel, factor))
+    return out
+
+
 def hacer_despertar(s: Session, ej: Ejecucion, hoy: date,
                     descargar: Descargar = datos.descargar,
-                    extendido: DescargarExtendido | None = None) -> None:
+                    extendido: DescargarExtendido | None = None,
+                    sec_recientes: Callable[[str], list[dict[str, Any]]] | None = None
+                    ) -> None:
     libro.abrir_libro(s, hoy)
     tickers = tickers_vigilados(s)
+    _cargar_referencia(s, hoy, descargar)
     if not tickers:
         libro.guardar_valor_diario(s, hoy)
-        _ciclo_del_cierre(s, ej, hoy, hay_alertas=False)
+        _ciclo_del_cierre(s, ej, hoy, hay_alertas=False, tickers=[],
+                          sec_recientes=sec_recientes)
         return
     _cargar_precios(s, ej, hoy, tickers, descargar)
+    tesis.puntuar(s, hoy, ej.id)
 
     cierres, previos = _cierres(s, tickers, hoy)
     faltan = sorted(t for t in libro.estado_posiciones(s) if t not in cierres)
@@ -223,10 +279,11 @@ def hacer_despertar(s: Session, ej: Ejecucion, hoy: date,
 
     niveles: list[vigia.Nivel] = []
     for seg in s.execute(select(Seguimiento).where(Seguimiento.hasta.is_(None))).scalars():
-        niveles += vigia.niveles_desde_json(seg.ticker, seg.niveles)
+        niveles += _niveles_de_seg(s, seg, hoy)
     resultados = _fechas_de_resultados(s, tickers)
     eventos = [vigia.Evento(t, f, "resultados") for t, f in resultados.items()]
-    alertas = vigia.revisar(libro.cartera(s, hoy), cierres, previos, niveles, eventos, hoy)
+    cartera = libro.cartera(s, hoy)
+    alertas = vigia.revisar(cartera, cierres, previos, niveles, eventos, hoy)
     for a in alertas:
         evento(s, "vigia", a.codigo, ticker=a.ticker, datos={"valor": str(a.valor)},
                ejecucion_id=ej.id)
@@ -241,35 +298,77 @@ def hacer_despertar(s: Session, ej: Ejecucion, hoy: date,
         error = f"{type(exc).__name__}: {exc}"[:200]
         evento(s, "sistema", "sin_postmarket", datos={"error": error}, ejecucion_id=ej.id)
     _ciclo_del_cierre(s, ej, hoy,
-                      hay_alertas=vigia.hay_que_despertar(alertas) or bool(movimientos))
+                      hay_alertas=vigia.hay_que_despertar(alertas) or bool(movimientos),
+                      alertas=alertas, movimientos=movimientos,
+                      posiciones={p.ticker for p in cartera.posiciones},
+                      tickers=tickers, sec_recientes=sec_recientes)
 
 
-def _ciclo_del_cierre(s: Session, ej: Ejecucion, hoy: date, hay_alertas: bool) -> None:
-    """Revisión diaria del cierre, con las alertas y los despertares propios del día."""
-    razones = despertares.razones(s, hoy, ej.id, hay_alertas)
+def _ciclo_del_cierre(s: Session, ej: Ejecucion, hoy: date, hay_alertas: bool, *,
+                      alertas: list[vigia.Alerta] | None = None,
+                      movimientos: list[vigia.Movimiento] | None = None,
+                      posiciones: set[str] | None = None, tickers: list[str] | None = None,
+                      sec_recientes: Callable[[str], list[dict[str, Any]]] | None = None
+                      ) -> None:
+    """Revisión diaria del cierre en código; al modelo solo si hay motivo, y se le dice cuál."""
+    sec_nuevos = despertares.presentaciones_nuevas(s, hoy, tickers or [],
+                                                   recientes=sec_recientes)
+    razones = despertares.razones(s, hoy, ej.id, hay_alertas, alertas=alertas,
+                                  movimientos=movimientos, posiciones=posiciones,
+                                  sec_nuevos=sec_nuevos)
     evento(s, "vigia", "ciclo_pendiente", datos=razones, ejecucion_id=ej.id)
-    _lanzar_ciclo(s, ej, hoy)
+    if not razones["despertar"]:
+        evento(s, "vigia", "sin_novedad", ejecucion_id=ej.id, datos={
+            "ultima_sesion": razones["ultima_sesion"],
+            "dias_desde_ultima_sesion": razones["dias_desde_ultima_sesion"]})
+        return
+    _lanzar_ciclo(s, ej, hoy, [int(x["id"]) for x in razones["scheduled"]])
 
 
-def _lanzar_ciclo(s: Session, ej: Ejecucion, hoy: date) -> None:
-    """El ciclo con IA solo corre si está activada; si no, queda constancia."""
+def _generar_informe(s: Session, ej: Ejecucion, hoy: date, decision_id: int) -> None:
+    """El informe de la sesión, una vez; si falla o no hay presupuesto, las órdenes quedan."""
+    if not ajustes.ia_activa:
+        return
+    from app.agente import ciclo
+
+    cache: dict[str, Any] = {}
+
+    def redactar(system: str, user: str) -> str:
+        # Cliente y presupuesto perezosos: la nota sin operaciones no llama al modelo.
+        if "llm" not in cache:
+            cache["llm"] = _modelos()[0]
+        return ciclo.presupuesto(s, hoy, ej.id).llamar_prosa(
+            cache["llm"], ajustes.modelo, system, user, etapa="informe")
+
+    try:
+        with s.begin_nested():
+            informes.generar(s, hoy, decision_id, redactar, modelo=ajustes.modelo,
+                             ejecucion_id=ej.id)
+    except Exception:  # noqa: BLE001 - el informe nunca tumba la tarea ni deshace órdenes
+        logger.exception("No se pudo generar el informe de la sesión %s", decision_id)
+
+
+def _lanzar_ciclo(s: Session, ej: Ejecucion, hoy: date,
+                  programados: list[int] | None = None) -> None:
+    """El ciclo con IA solo corre si está activada; si no, queda constancia. Los despertares
+    programados vencidos se cierran solo si el ciclo guardó una decisión."""
     if not ajustes.ia_activa:
         evento(s, "sistema", "ia_apagada", ejecucion_id=ej.id)
         return
-    from app.agente import busqueda, ciclo, herramientas, puerta
+    from app.agente import busqueda, ciclo, herramientas
 
     llm, revisor_llm = _modelos()
     ctx = herramientas.Contexto(hoy=hoy, ejecucion_id=ej.id,
                                 buscar=busqueda.buscador(s, hoy, ej.id))
-    ciclo.despertar(s, hoy, llm=llm, revisor_llm=revisor_llm, ctx=ctx, sombra=ajustes.sombra)
-    prueba = puerta.en_sombra(s)
-    if prueba is not None:
-        # La candidata decide sobre el mismo día, sin escribir ni crear órdenes.
-        evento(s, "sistema", "ciclo_candidata", datos={"version": prueba[1].version},
-               ejecucion_id=ej.id)
-        ciclo.despertar(s, hoy, llm=llm, revisor_llm=revisor_llm,
-                        ctx=replace(ctx, solo_lectura=True, fichas_temporales={}),
-                        candidata=prueba[1])
+    d = ciclo.despertar(s, hoy, llm=llm, revisor_llm=revisor_llm, ctx=ctx,
+                        sombra=ajustes.sombra)
+    if d is not None:
+        despertares.cerrar(s, programados or [], ej.id)
+    # Sin órdenes el informe sale ahora; con órdenes, tras ejecutarlas.
+    if d is not None and d.id is not None and not s.execute(text(
+            "select 1 from agente.ordenes where decision_id = :d limit 1"),
+            {"d": d.id}).first():
+        _generar_informe(s, ej, hoy, d.id)
 
 
 def hacer_exploracion(s: Session, ej: Ejecucion, hoy: date,
@@ -307,6 +406,13 @@ def hacer_ejecucion(s: Session, ej: Ejecucion, hoy: date, ahora: datetime,
     if not tickers:
         return
     barras = descargar(tickers, hoy - timedelta(days=DIAS_EJECUCION))
+    # Los splits de la ventana se registran antes de ejecutar: la posición previa ya va en
+    # las unidades de hoy, como la apertura.
+    acciones_ej = [libro.Accion(t, b.dia, b.dividendo, b.split)
+                   for t, lista in barras.items() for b in lista if b.dia <= hoy
+                   if b.dividendo > 0 or b.split != 1]
+    if acciones_ej:
+        libro.registrar_acciones(s, acciones_ej)
     precios: dict[str, libro.PrecioApertura] = {}
     for ticker, lista in barras.items():
         de_hoy = next((b for b in lista if b.dia == hoy), None)
@@ -315,7 +421,11 @@ def hacer_ejecucion(s: Session, ej: Ejecucion, hoy: date, ahora: datetime,
         if de_hoy is None or de_hoy.apertura is None or not previas:
             continue
         previo = max(previas, key=lambda b: b.dia)
-        precios[ticker] = libro.PrecioApertura(ticker, previo.cierre, de_hoy.apertura)
+        factor = Decimal("1")
+        for b in lista:
+            if previo.dia < b.dia <= hoy and b.split > 0:
+                factor *= b.split
+        precios[ticker] = libro.PrecioApertura(ticker, previo.cierre / factor, de_hoy.apertura)
 
     parada = bool(s.execute(select(Estado.parada).where(Estado.id == 1)).scalar())
     resultado = libro.ejecutar_pendientes(s, hoy, precios, ahora, parada)
@@ -324,6 +434,11 @@ def hacer_ejecucion(s: Session, ej: Ejecucion, hoy: date, ahora: datetime,
     for orden_id, estado in resultado:
         evento(s, "ejecutor", f"orden_{estado}", ticker=por_id.get(orden_id),
                datos={"orden_id": orden_id}, ejecucion_id=ej.id)
+    # Ya resueltas sus órdenes, toca el informe de cada sesión afectada.
+    if resultado:
+        for decision_id in sorted({int(x) for x in s.execute(select(Orden.decision_id).where(
+                Orden.id.in_([i for i, _ in resultado]))).scalars()}):
+            _generar_informe(s, ej, hoy, decision_id)
 
 
 def hacer_vigia_previo(s: Session, ej: Ejecucion, hoy: date,
@@ -349,7 +464,7 @@ def hacer_consolidacion(s: Session, ej: Ejecucion, hoy: date,
 
 def _juicios_de_la_noche(s: Session, ej: Ejecucion, hoy: date,
                          revisor_llm: Any) -> dict[str, Any]:  # noqa: ANN401
-    """Lecciones propuestas, cambios de filosofía y sombras vencidas, con el revisor."""
+    """Lecciones propuestas y cambios de filosofía, con el revisor."""
     from app.agente import ciclo, interruptor, memoria, puerta
 
     if revisor_llm is None:
@@ -358,8 +473,7 @@ def _juicios_de_la_noche(s: Session, ej: Ejecucion, hoy: date,
                           "juicios")
     try:
         return {"lecciones_aprobadas": memoria.revisar_lecciones(s, medido),
-                "propuestas_en_sombra": puerta.revisar_propuestas(s, hoy, medido),
-                "filosofias_adoptadas": puerta.cerrar_sombras(s, hoy, medido)}
+                "filosofias_adoptadas": puerta.revisar_propuestas(s, hoy, medido)}
     except (ciclo.SinPresupuesto, ciclo.Fallo, interruptor.EnPausa) as exc:
         # Lo que quede pendiente se juzga la noche siguiente.
         return {"juicios_aplazados": f"{type(exc).__name__}: {str(exc)[:200]}"}
@@ -387,15 +501,17 @@ def _entregar_avisos() -> None:
 
 def correr(tarea: Tarea, fecha: date, ahora: datetime,
            descargar: Descargar = datos.descargar,
-           extendido: DescargarExtendido | None = None) -> bool:
+           extendido: DescargarExtendido | None = None,
+           sec_recientes: Callable[[str], list[dict[str, Any]]] | None = None) -> bool:
     """Hace la tarea y, ya confirmada, entrega los avisos pendientes."""
-    hecha = _hacer(tarea, fecha, ahora, descargar, extendido)
+    hecha = _hacer(tarea, fecha, ahora, descargar, extendido, sec_recientes)
     _entregar_avisos()
     return hecha
 
 
 def _hacer(tarea: Tarea, fecha: date, ahora: datetime, descargar: Descargar,
-           extendido: DescargarExtendido | None) -> bool:
+           extendido: DescargarExtendido | None,
+           sec_recientes: Callable[[str], list[dict[str, Any]]] | None = None) -> bool:
     """Reclama y hace la tarea; si falla, deshace lo hecho y la deja `fallida`."""
     if tarea in (Tarea.DESPERTAR, Tarea.EXPLORACION, Tarea.CONSOLIDACION) \
             and en_hora_punta_deepseek(ahora):
@@ -417,7 +533,8 @@ def _hacer(tarea: Tarea, fecha: date, ahora: datetime, descargar: Descargar,
             s.commit()
             try:
                 if tarea is Tarea.DESPERTAR:
-                    hacer_despertar(s, ej, fecha, descargar, extendido)
+                    hacer_despertar(s, ej, fecha, descargar, extendido,
+                                    sec_recientes=sec_recientes)
                 elif tarea is Tarea.EXPLORACION:
                     hacer_exploracion(s, ej, fecha, ahora)
                 elif tarea is Tarea.EJECUCION:

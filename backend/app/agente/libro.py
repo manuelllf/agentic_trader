@@ -110,11 +110,59 @@ def caja(s: Session) -> Decimal:
     return D(s.execute(text("select caja from agente.v_caja")).scalar_one())
 
 
+def factor_splits(s: Session, ticker: str, desde: date, hasta: date) -> Decimal:
+    """Producto de los ratios con fecha en (desde, hasta]: lo que separa dos unidades."""
+    if hasta <= desde:
+        return _UNO
+    s.flush()
+    filas = s.execute(text(
+        "select ratio from agente.splits where ticker = :t and fecha > :d and fecha <= :h "
+        "order by fecha"), {"t": ticker, "d": desde, "h": hasta}).all()
+    factor = _UNO
+    for f in filas:
+        factor *= D(f.ratio)
+    return factor
+
+
+def ajustar_serie(s: Session, ticker: str,
+                  filas: list[tuple[date, Decimal]], hasta: date | None = None,
+                  ) -> list[tuple[date, Decimal]]:
+    """Cierres tal como se negociaron llevados a las unidades de `hasta` (la última fila)."""
+    if not filas:
+        return []
+    limite = hasta or max(f for f, _ in filas)
+    s.flush()
+    splits = [(f, D(r)) for f, r in s.execute(text(
+        "select fecha, ratio from agente.splits where ticker = :t and fecha > :d "
+        "and fecha <= :h order by fecha"),
+        {"t": ticker, "d": min(f for f, _ in filas), "h": limite}).all()]
+    out: list[tuple[date, Decimal]] = []
+    # El split de la fecha F no toca la barra de F: solo divide las anteriores.
+    for fecha, precio in filas:
+        factor = _UNO
+        for fecha_s, ratio in splits:
+            if fecha_s > fecha:
+                factor *= ratio
+        out.append((fecha, precio / factor))
+    return out
+
+
+def dia_de(marca: datetime | None) -> date | None:
+    if marca is None:
+        return None
+    if marca.tzinfo is None:
+        marca = marca.replace(tzinfo=NY)
+    return marca.astimezone(NY).date()
+
+
 def _ultimo_cierre(s: Session, ticker: str, dia: date) -> Decimal | None:
-    v = s.execute(
-        text("select cierre from agente.precios where ticker = :t and fecha <= :d "
-             "order by fecha desc limit 1"), {"t": ticker, "d": dia}).scalar()
-    return None if v is None else D(v)
+    fila = s.execute(
+        text("select fecha, cierre from agente.precios where ticker = :t and fecha <= :d "
+             "order by fecha desc limit 1"), {"t": ticker, "d": dia}).first()
+    if fila is None:
+        return None
+    # A las unidades de `dia`: si hubo split entre la barra y ese día, las acciones ya lo llevan.
+    return D(fila.cierre) / factor_splits(s, ticker, fila.fecha, dia)
 
 
 def _armar_cartera(s: Session, dia: date, estado: dict[str, tuple[Decimal, Decimal]],
@@ -156,18 +204,13 @@ def guardar_precios(
         set_={k: ins.excluded[k] for k in ("apertura", "maximo", "minimo", "cierre", "volumen")}))
 
 
-def _tuvo_posicion(s: Session, ticker: str) -> bool:
-    return s.execute(text(
-        "select 1 from agente.ejecutadas e join agente.ordenes o on o.id = e.orden_id "
-        "where o.ticker = :t limit 1"), {"t": ticker}).first() is not None
-
-
 def registrar_acciones(s: Session, acciones: list[Accion]) -> int:
-    """Splits y dividendos de lo que se tiene o se tuvo; devuelve las filas nuevas."""
+    """Splits de todo lo descargado y dividendos de lo que se tenía; devuelve las filas nuevas."""
     s.flush()
     nuevas = 0
     for a in acciones:
-        if a.split > _CERO and a.split != _UNO and _tuvo_posicion(s, a.ticker):
+        # El split se guarda siempre: sin posición también hace falta para comparar la serie.
+        if a.split > _CERO and a.split != _UNO:
             r = s.execute(insert(Split).values(ticker=a.ticker, fecha=a.dia, ratio=a.split)
                           .on_conflict_do_nothing(index_elements=["ticker", "fecha"])
                           .returning(Split.id))

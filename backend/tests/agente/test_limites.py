@@ -18,6 +18,7 @@ from app.agente.limites import (
     comprobar_venta,
     modo,
     puede_gastar_ia,
+    puede_gastar_ia_dia,
 )
 from app.config import settings
 from app.ledger.money import D
@@ -270,6 +271,24 @@ def test_apertura_permite_compra(cierre, apertura, esperado):
 ])
 def test_puede_gastar_ia(gastado, estimado, esperado):
     assert puede_gastar_ia(D(gastado), D(estimado)) is esperado
+
+
+@pytest.mark.parametrize("gastado,estimado,esperado", [
+    ("0.49", "0.01", True),    # justo el tope diario de 0,50
+    ("0.49", "0.02", False),
+    ("0.48", "0.02", True),
+    ("0.50", "0", True),
+    ("0.50", "0.01", False),
+])
+def test_puede_gastar_ia_dia(gastado, estimado, esperado):
+    assert puede_gastar_ia_dia(D(gastado), D(estimado)) is esperado
+
+
+def test_puede_gastar_ia_mira_el_dia_si_se_le_da():
+    assert puede_gastar_ia(D("0"), D("0.02"), gastado_dia_usd=D("0.49")) is False
+    assert puede_gastar_ia(D("0"), D("0.02"), gastado_dia_usd=D("0.48")) is True
+    assert puede_gastar_ia(D("9.99"), D("0.02"), gastado_dia_usd=D("0")) is False
+    assert puede_gastar_ia(D("0"), D("0.02")) is True
 
 
 # --- alertas -------------------------------------------------------------

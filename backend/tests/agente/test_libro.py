@@ -202,7 +202,8 @@ def test_split_duplica_acciones_y_divide_coste(sesion_agente: Session) -> None:
     assert libro.registrar_acciones(s, [Accion("AAA", D2, Decimal("0"), Decimal("2"))]) == 0
     assert libro.estado_posiciones(s)["AAA"] == (Decimal("20"), Decimal("50.05"))
     assert libro.estado_posiciones(s, D1)["AAA"] == (Decimal("10"), Decimal("100.1"))
-    # Un ticker que nunca se tuvo no guarda splits.
+    # Un ticker que nunca se tuvo también guarda el split: hace falta para comparar su serie.
+    assert libro.registrar_acciones(s, [Accion("ZZZ", D2, Decimal("0"), Decimal("3"))]) == 1
     assert libro.registrar_acciones(s, [Accion("ZZZ", D2, Decimal("0"), Decimal("3"))]) == 0
 
 

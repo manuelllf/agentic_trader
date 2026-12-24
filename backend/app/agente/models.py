@@ -29,6 +29,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import UserDefinedType
 
+from app.agente.agenda import Pregunta  # noqa: F401 - registra el modelo de la agenda
 from app.agente.base import Base
 
 try:
@@ -194,6 +195,29 @@ class Decision(Base):
     creado_por: Mapped[str] = _creado_por()
 
 
+class Tesis(Base):
+    __tablename__ = "tesis"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    decision_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("agente.decisiones.id"))
+    ticker: Mapped[str] = mapped_column(Text)
+    texto: Mapped[str] = mapped_column(Text, server_default=text("''"))
+    precio_referencia: Mapped[Decimal] = mapped_column(Numeric(asdecimal=True))
+    fecha_referencia: Mapped[date] = mapped_column(Date)
+    objetivo: Mapped[Decimal] = mapped_column(Numeric(asdecimal=True))
+    invalidacion: Mapped[Decimal] = mapped_column(Numeric(asdecimal=True))
+    fecha_limite: Mapped[date] = mapped_column(Date)
+    confianza: Mapped[str] = mapped_column(Text, server_default=text("'media'"))
+    estado: Mapped[str] = mapped_column(Text, server_default=text("'abierta'"))
+    fecha_resolucion: Mapped[date | None] = mapped_column(Date)
+    precio_resolucion: Mapped[Decimal | None] = mapped_column(Numeric(asdecimal=True))
+    retorno_ticker: Mapped[Decimal | None] = mapped_column(Numeric(asdecimal=True))
+    retorno_spy: Mapped[Decimal | None] = mapped_column(Numeric(asdecimal=True))
+    creado: Mapped[datetime] = _creado()
+    creado_por: Mapped[str] = _creado_por()
+    actualizado_en: Mapped[datetime | None] = _act_en()
+    actualizado_por: Mapped[str | None] = _act_por()
+
+
 class Leccion(Base):
     __tablename__ = "lecciones"
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -219,6 +243,25 @@ class Noticia(Base):
     caduca: Mapped[datetime] = mapped_column(_TS, server_default=text("now() + interval '30 days'"))
     creado: Mapped[datetime] = _creado()
     creado_por: Mapped[str] = _creado_por()
+
+
+class Fuente(Base):
+    __tablename__ = "fuentes"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    url: Mapped[str] = mapped_column(Text)
+    titulo: Mapped[str] = mapped_column(Text, server_default=text("''"))
+    tipo: Mapped[str] = mapped_column(Text)
+    ticker: Mapped[str | None] = mapped_column(Text)
+    leida: Mapped[datetime] = mapped_column(_TS, server_default=func.now())
+    extracto: Mapped[str] = mapped_column(Text, server_default=text("''"))
+    decision_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("agente.decisiones.id"))
+    ejecucion_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("agente.ejecuciones.id"))
+    creado: Mapped[datetime] = _creado()
+    creado_por: Mapped[str] = _creado_por()
+    actualizado_en: Mapped[datetime | None] = _act_en()
+    actualizado_por: Mapped[str | None] = _act_por()
 
 
 class Orden(Base):
@@ -351,6 +394,32 @@ class Gasto(Base):
     creado_por: Mapped[str] = _creado_por()
 
 
+class ReservaPresupuesto(Base):
+    __tablename__ = "reservas_presupuesto"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    fecha_ny: Mapped[date] = mapped_column(Date)
+    modelo: Mapped[str] = mapped_column(Text)
+    coste_usd: Mapped[Decimal] = mapped_column(Numeric(asdecimal=True))
+    ejecucion_id: Mapped[int | None] = mapped_column(BigInteger)
+    creado: Mapped[datetime] = _creado()
+    creado_por: Mapped[str] = _creado_por()
+    actualizado_en: Mapped[datetime | None] = _act_en()
+    actualizado_por: Mapped[str | None] = _act_por()
+
+
+class PresentacionSec(Base):
+    __tablename__ = "presentaciones_sec"
+    accesion: Mapped[str] = mapped_column(Text, primary_key=True)
+    ticker: Mapped[str] = mapped_column(Text)
+    fecha: Mapped[date] = mapped_column(Date)
+    ultimo_dia: Mapped[date] = mapped_column(Date)
+    manejada: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    creado: Mapped[datetime] = _creado()
+    creado_por: Mapped[str] = _creado_por()
+    actualizado_en: Mapped[datetime | None] = _act_en()
+    actualizado_por: Mapped[str | None] = _act_por()
+
+
 class Fundamentales(Base):
     __tablename__ = "fundamentales"
     ticker: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -402,3 +471,28 @@ class LlamadaModelo(Base):
     ciclo: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     creado: Mapped[datetime] = _creado()
     creado_por: Mapped[str] = _creado_por()
+
+
+class Conversacion(Base):
+    __tablename__ = "conversaciones"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    titulo: Mapped[str] = mapped_column(Text, server_default=text("''"))
+    creado: Mapped[datetime] = mapped_column(_TS, server_default=func.now())
+    creado_por: Mapped[str] = mapped_column(Text, server_default=text("agente.actor()"))
+    actualizado_en: Mapped[datetime | None] = mapped_column(_TS)
+    actualizado_por: Mapped[str | None] = mapped_column(Text)
+
+
+class Mensaje(Base):
+    __tablename__ = "mensajes"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    conversacion_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("agente.conversaciones.id"))
+    papel: Mapped[str] = mapped_column(Text)
+    contenido: Mapped[str] = mapped_column(Text)
+    creado: Mapped[datetime] = mapped_column(_TS, server_default=func.now())
+    creado_por: Mapped[str] = mapped_column(Text, server_default=text("agente.actor()"))
+    actualizado_en: Mapped[datetime | None] = mapped_column(_TS)
+    actualizado_por: Mapped[str | None] = mapped_column(Text)

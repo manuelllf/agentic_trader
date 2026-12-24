@@ -77,6 +77,18 @@ describe("Marco", () => {
     expect(vista.querySelectorAll(".pnl-barra .pnl-sala")).toHaveLength(3);
   });
 
+  it("en la raíz de Alpha no enseña la barra de salas, sí la vuelta a Vennett y la campana", async () => {
+    vi.mocked(get).mockResolvedValue(RESUMEN);
+    estado.ruta = "/admin/alpha";
+    const vista = await pintar(<Marco><div>raíz de Alpha</div></Marco>);
+    expect(vista.querySelector(".pnl-barra")).toBeNull();
+    const atras = vista.querySelector<HTMLAnchorElement>(".pnl-atras");
+    expect(atras?.getAttribute("href")).toBe("/admin");
+    expect(vista.querySelector(".pnl-campana")).not.toBeNull();
+    expect(vista.querySelector(".pnl-raiz")?.className).toContain("pnl-raiz-alpha");
+    expect(vista.querySelector(".pnl-cab-titulo")?.textContent).toBe("Alpha");
+  });
+
   it("suma los pendientes por sección en el raíl y marca la sección activa", async () => {
     vi.mocked(get).mockResolvedValue(RESUMEN);
     const vista = await pintar(<Marco><div /></Marco>);

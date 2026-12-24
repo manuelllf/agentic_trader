@@ -21,6 +21,19 @@ export const tonoDe = (v: string | number): "pa-bien" | "pa-mal" | "" => {
 
 export const fecha = (iso: string, locale: string) => fechaCorta(iso, locale);
 
+/** URL de fuera solo si es http o https; cualquier otro esquema queda en texto plano. */
+export function urlSegura(url: unknown): string | null {
+  if (typeof url !== "string") return null;
+  const limpia = url.trim();
+  if (!limpia) return null;
+  try {
+    const u = new URL(limpia);
+    return u.protocol === "http:" || u.protocol === "https:" ? limpia : null;
+  } catch {
+    return null;
+  }
+}
+
 const formatoHora = (zona: string, locale: string, segundos: boolean) =>
   new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", ...(segundos ? { second: "2-digit" } : {}), timeZone: zona });
 

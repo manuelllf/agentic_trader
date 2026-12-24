@@ -34,6 +34,7 @@ class Limites:
     caida_defensiva: Decimal = D("-0.30")          # cartera frente a su máximo histórico
     caida_pausa: Decimal = D("-0.50")
     presupuesto_ia_mes_usd: Decimal = D("10")
+    presupuesto_ia_dia_usd: Decimal = D("0.50")     # de todas las etapas del modelo en el día
     apertura_max_sobre_cierre: Decimal = D("0.03")
     dias_sin_abrir_antes_de_evento: int = 7        # resultados o evento binario
     dias_maximos_sin_cierre: int = 5               # un precio más viejo no sirve para decidir
@@ -266,9 +267,18 @@ def apertura_permite_compra(cierre_previo: Decimal, apertura: Decimal,
     return apertura <= cierre_previo * (UNO + limites.apertura_max_sobre_cierre)
 
 
+def puede_gastar_ia_dia(gastado_dia_usd: Decimal, coste_estimado_usd: Decimal,
+                        limites: Limites = LIMITES) -> bool:
+    return gastado_dia_usd + coste_estimado_usd <= limites.presupuesto_ia_dia_usd
+
+
 def puede_gastar_ia(gastado_mes_usd: Decimal, coste_estimado_usd: Decimal,
-                    limites: Limites = LIMITES) -> bool:
-    return gastado_mes_usd + coste_estimado_usd <= limites.presupuesto_ia_mes_usd
+                    limites: Limites = LIMITES, *,
+                    gastado_dia_usd: Decimal | None = None) -> bool:
+    if gastado_mes_usd + coste_estimado_usd > limites.presupuesto_ia_mes_usd:
+        return False
+    return gastado_dia_usd is None or puede_gastar_ia_dia(
+        gastado_dia_usd, coste_estimado_usd, limites)
 
 
 def alertas_de_cartera(cartera: Cartera, limites: Limites = LIMITES) -> list[Alerta]:
