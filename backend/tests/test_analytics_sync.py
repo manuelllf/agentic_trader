@@ -184,11 +184,9 @@ def test_reemplazo_diario_deja_fuera_metricas_y_titulares(con) -> None:
 
 # ---- sync() real contra un Postgres desechable (prelude_ci.sql + esquema_ci.sql) -----------------
 
-_URL_REAL = (os.environ.get("ANALYTICS_TEST_DATABASE_URL")
-             or os.environ.get("LIGA_TEST_DATABASE_URL"))
+_URL_REAL = os.environ.get("LIGA_TEST_DATABASE_URL")
 real_pg = pytest.mark.skipif(
-    not _URL_REAL,
-    reason="sin ANALYTICS_TEST_DATABASE_URL ni LIGA_TEST_DATABASE_URL no hay Postgres desechable")
+    not _URL_REAL, reason="sin LIGA_TEST_DATABASE_URL no hay Postgres desechable")
 
 
 @real_pg
