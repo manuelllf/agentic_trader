@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import os
+import re
+import threading
+import time
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -733,6 +736,239 @@ def test_detalle_sin_snapshot_y_slug_desconocido_404() -> None:
     assert r.status_code == 404
 
 
+# ---- Egreso: una descarga por escaneo, SQL recortado y un solo vuelo -----------------------------
+
+CLAVES_METRICAS_ESPERADAS = {
+    "returnOnEquity", "debtToEquity", "totalCash", "totalDebt", "netIncomeToCommon",
+    "profitMargins", "revenueGrowth", "floatShares", "ebitda",
+}
+
+
+def _limpiar_caches() -> None:
+    for nombre in ("_CACHE", "_CACHE_FOTOS"):
+        cache = getattr(p, nombre, None)
+        if cache is not None:
+            cache.clear()
+
+
+class _RespCont:
+    def __init__(self, filas: list, escalar=None) -> None:  # noqa: ANN001
+        self.filas = filas
+        self._escalar = escalar
+
+    def all(self) -> list:  # noqa: ANN201
+        return list(self.filas)
+
+    def mappings(self):  # noqa: ANN201
+        return self
+
+    def scalars(self):  # noqa: ANN201
+        return self
+
+    def one_or_none(self):  # noqa: ANN201
+        return self.filas[0] if self.filas else None
+
+    def scalar(self):  # noqa: ANN201
+        return self._escalar
+
+
+def _metricas_completas() -> dict:
+    return {
+        "returnOnEquity": 0.2, "debtToEquity": 10, "totalCash": 300, "totalDebt": 100,
+        "netIncomeToCommon": 1000, "profitMargins": 0.3, "revenueGrowth": 0.2,
+        "floatShares": 1000, "ebitda": 10, "textoLargo": "x" * 500, "otraClaveNoUsada": 42,
+    }
+
+
+class _DbContador:
+    """BD falsa que cuenta las descargas pesadas y recorta `metricas` como haría Postgres."""
+
+    def __init__(self, *, dormir: float = 0.0) -> None:
+        self.scan_at = datetime(2026, 12, 20, 22, 0, tzinfo=UTC)
+        self.vigente = {"id": 10, "scan_at": self.scan_at, "foto_id": 1}
+        self.previo = {"id": 9, "scan_at": datetime(2026, 12, 13, 22, 0, tzinfo=UTC),
+                       "foto_id": 2}
+        self.escaneadas = [
+            {"ticker": t, "sector": "Technology", "jev_fundamentals": 600,
+             "jev_fundamentals_conf": 900, "jev_valuation": 600, "jev_valuation_conf": 800,
+             "jev_financing": 600, "jev_financing_conf": 700, "jev_catalyst": 600,
+             "jev_catalyst_conf": 600}
+            for t in ("AAA", "BBB")
+        ]
+        self.consultas: list[str] = []
+        self.n_escaneadas = 0
+        self.n_crudas = 0
+        self.dormir = dormir
+        self._lock = threading.Lock()
+
+    def execute(self, sql, params=None):  # noqa: ANN001, ANN201
+        texto = str(sql)
+        norm = " ".join(texto.split()).lower()
+        es_escaneada = "from liga.v_pantallas_escaneadas" in norm
+        with self._lock:
+            self.consultas.append(norm)
+            if es_escaneada:
+                self.n_escaneadas += 1
+            if "from liga.v_pantallas_fundamentales" in norm and "jsonb_build_object" in norm:
+                self.n_crudas += 1
+        if es_escaneada:
+            if self.dormir:
+                time.sleep(self.dormir)
+            return _RespCont([dict(f) for f in self.escaneadas])
+        if "from liga.v_pantallas_fundamentales" in norm:
+            es_cruda = "jsonb_build_object" in norm
+            if es_cruda:
+                pedidas = re.findall(r"metricas->'([^']+)'", texto)
+                filas = []
+                for ticker, per in (("AAA", 10), ("BBB", 30)):
+                    completas = _metricas_completas()
+                    filas.append({
+                        "ticker": ticker, "name": f"Empresa {ticker}", "sector": "Technology",
+                        "industry": "Software - Application", "pe_trailing": per, "price": 100,
+                        "metricas": ({k: v for k, v in completas.items() if k in pedidas}
+                                     if pedidas else completas),
+                    })
+                return _RespCont(filas)
+            return _RespCont([{"ticker": t, "name": f"Empresa {t}", "sector": "Technology",
+                               "industry": "Software - Application", "pe_trailing": 10,
+                               "price": 100, "market_cap_usd": 1_000_000_000,
+                               "metricas": _metricas_completas()}
+                              for t in ("AAA", "BBB")])
+        if "from liga.v_pantallas_escaneos" in norm:
+            if "scan_at < :t" in norm:
+                return _RespCont([self.previo])
+            return _RespCont([self.vigente])
+        if "liga.v_pantallas_nombres_referencia" in norm:
+            return _RespCont([])
+        if "from liga.jornadas" in norm or "from liga.componentes_sp500" in norm:
+            return _RespCont([], escalar=None)
+        raise AssertionError(f"SQL inesperado: {norm}")
+
+
+def test_solo_se_descargan_las_claves_de_metricas_que_usa_la_foto() -> None:
+    db = _DbContador()
+    fondos = p._cargar_fundamentales(db, 1)
+    assert set(fondos["AAA"]["metricas"]) <= CLAVES_METRICAS_ESPERADAS
+    assert fondos["AAA"]["metricas"]["returnOnEquity"] == 0.2
+    assert fondos["AAA"]["capitalizacion_usd"] == 1_000_000_000
+
+
+def test_las_claves_seleccionadas_bastan_para_la_foto_y_todas_sus_reglas() -> None:
+    from app.liga.procesos import datos as procesos_datos
+
+    assert set(p.CLAVES_METRICAS) == CLAVES_METRICAS_ESPERADAS
+    candidatas = set(procesos_datos._METRICAS) | {
+        "dividendRate", "freeCashflow", "averageVolume", "52WeekChange", "SandP52WeekChange",
+        "payoutRatio", "heldPercentInsiders", "shortPercentOfFloat", "totalRevenue",
+        "forwardEps", "pegRatio", "fiveYearAvgDividendYield", "earningsGrowth",
+        "heldPercentInstitutions", "grossMargins", "floatShares", "ebitda", "textoLargo",
+    }
+    completas = {clave: 0.37 for clave in candidatas}
+    crudos = [
+        _crudo("AAA", metricas=dict(completas)),
+        _crudo("GEST", nombre="Gestora SA", sector="Financial Services",
+               industria="Asset Management", metricas={"floatShares": 1000}),
+        _crudo("FONDOAM", nombre="Fondo SA", sector="Financial Services",
+               industria="Asset Management", metricas={}),
+    ]
+    escaneadas = [c[0] for c in crudos]
+
+    def foto(metricas_por_ticker: dict) -> list[dict]:
+        fondos = {t: {**c[1], "metricas": metricas_por_ticker[t]}
+                  for c, t in zip(crudos, ("AAA", "GEST", "FONDOAM"), strict=True)}
+        return p.construir_foto(escaneadas, fondos, PESOS)
+
+    con_todo = foto({t: dict(completas) if t == "AAA" else
+                     ({"floatShares": 1000} if t == "GEST" else {})
+                     for t in ("AAA", "GEST", "FONDOAM")})
+    recortado = foto({t: {k: v for k, v in m.items() if k in CLAVES_METRICAS_ESPERADAS}
+                      for t, m in (("AAA", completas), ("GEST", {"floatShares": 1000}),
+                                   ("FONDOAM", {}))})
+    assert recortado == con_todo
+    assert {f["ticker"] for f in con_todo} == {"AAA", "GEST"}
+
+
+def test_cada_escaneo_se_descarga_una_sola_vez_aunque_caduque_el_resultado() -> None:
+    db = _DbContador()
+    _limpiar_caches()
+    try:
+        primero = p.calcular_pantallas(db)
+        p._CACHE.clear()  # caduca solo el resultado, como el TTL: los datos del escaneo quedan
+        segundo = p.calcular_pantallas(db)
+        assert primero["scan_run_id"] == segundo["scan_run_id"] == 10
+        assert primero["por_clave"] == segundo["por_clave"]
+        assert db.n_escaneadas == 2
+        assert db.n_crudas == 2
+    finally:
+        _limpiar_caches()
+
+
+def test_el_calculo_concurrente_comparte_un_solo_vuelo() -> None:
+    db = _DbContador(dormir=0.05)
+    _limpiar_caches()
+    resultados: list[dict] = []
+    errores: list[Exception] = []
+    barrera = threading.Barrier(8)
+
+    def trabajar() -> None:
+        try:
+            barrera.wait(timeout=10)
+            resultados.append(p.calcular_pantallas(db))
+        except Exception as exc:  # noqa: BLE001
+            errores.append(exc)
+
+    hilos = [threading.Thread(target=trabajar) for _ in range(8)]
+    try:
+        for hilo in hilos:
+            hilo.start()
+        for hilo in hilos:
+            hilo.join(timeout=30)
+        assert errores == []
+        assert len(resultados) == 8
+        assert all(r["scan_run_id"] == 10 for r in resultados)
+        assert db.n_escaneadas == 2
+    finally:
+        _limpiar_caches()
+
+
+def test_la_espera_por_el_vuelo_esta_acotada_y_sirve_la_copia_anterior(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.liga.procesos.comun import ProcesoOcupado
+
+    monkeypatch.setattr(p, "_CACHE_ESPERA", 0.2, raising=False)
+    db = _DbContador()
+    _limpiar_caches()
+    try:
+        primero = p.calcular_pantallas(db)
+        clave = (10, 9)
+        p._CACHE[clave] = (0.0, p._CACHE[clave][1])  # caducada: solo vale como copia anterior
+
+        def retener() -> None:
+            with p._CACHE_LOCK:
+                time.sleep(1.5)
+
+        hilo = threading.Thread(target=retener)
+        hilo.start()
+        time.sleep(0.1)  # el candado ya lo tiene el otro hilo
+        inicio = time.monotonic()
+        servido = p.calcular_pantallas(db)
+        assert time.monotonic() - inicio < 1.0
+        assert servido["por_clave"] == primero["por_clave"]
+        hilo.join(timeout=10)
+        # Sin copia anterior, el error de servicio existente en vez de esperar sin fin.
+        _limpiar_caches()
+        hilo = threading.Thread(target=retener)
+        hilo.start()
+        time.sleep(0.1)
+        inicio = time.monotonic()
+        with pytest.raises(ProcesoOcupado):
+            p.calcular_pantallas(db)
+        assert time.monotonic() - inicio < 1.0
+        hilo.join(timeout=10)
+    finally:
+        _limpiar_caches()
+
+
 # ---- Integración contra Postgres (se salta sin LIGA_TEST_DATABASE_URL) ---------------------------
 
 URL = os.environ.get("LIGA_TEST_DATABASE_URL")
@@ -872,6 +1108,66 @@ def test_cargar_fundamentales_como_anon_no_toca_las_tablas_del_universo() -> Non
                 "Taiwan Semiconductor Manufacturing")
     finally:
         cx.execute("delete from universe_ticker where source = 'prueba-nombres-anon'")
+        cx.execute("delete from fundamentals_snapshot where foto_id = %s", (fid,))
+        cx.execute("delete from foto where id = %s", (fid,))
+        cx.close()
+        motor.dispose()
+
+
+@pytestmark_db
+def test_el_segundo_calculo_no_relee_las_filas_del_escaneo() -> None:
+    psycopg = pytest.importorskip("psycopg")
+    from sqlalchemy import create_engine, event
+    from sqlalchemy.orm import sessionmaker
+
+    cx = psycopg.connect(URL, autocommit=True)
+    motor = create_engine(URL.replace("postgresql://", "postgresql+psycopg://", 1))
+    fabrica = sessionmaker(bind=motor)
+    fin = datetime.now(UTC)
+    fid = cx.execute(
+        "insert into foto (alcance, inicio, fin, estado) values "
+        "('nasdaq', %s, %s, 'completa') returning id", (fin, fin)).fetchone()[0]
+    metricas = ('{"returnOnEquity": 0.2, "debtToEquity": 10, "netIncomeToCommon": 1000, '
+                '"textoLargo": "' + "x" * 500 + '"}')
+    cx.execute(
+        "insert into fundamentals_snapshot (ticker, captured_at, sector, industry, name, "
+        "price, market_cap_usd, pe_trailing, high_52w, foto_id, metricas) values "
+        "('ZEG1', %s, 'Technology', 'Software - Application', 'Empresa ZEG1', 100, 2000000000, "
+        "10, 120, %s, %s)", (fin, fid, metricas))
+    rid = cx.execute(
+        "insert into scan_runs (scan_at, cadence, decide, foto_id) values "
+        "(%s, 'jev/full', true, %s) returning id", (fin, fid)).fetchone()[0]
+    cx.execute(
+        "insert into scan_audit (scan_at, ticker, scan_run_id, decide, jev_fundamentals, "
+        "jev_valuation, jev_financing, jev_catalyst) values (%s, 'ZEG1', %s, true, 600, 500, "
+        "700, 400)", (fin, rid))
+    lecturas: list[str] = []
+
+    @event.listens_for(motor, "before_cursor_execute")
+    def contar(conn, cursor, statement, parameters, context, executemany) -> None:  # noqa: ANN001
+        if "v_pantallas_escaneadas" in statement or "v_pantallas_fundamentales" in statement:
+            lecturas.append(statement)
+
+    try:
+        _limpiar_caches()
+        with fabrica() as db:
+            fondos = p._cargar_fundamentales(db, fid)
+        assert set(fondos["ZEG1"]["metricas"]) <= CLAVES_METRICAS_ESPERADAS
+        lecturas.clear()
+        with fabrica() as db:
+            primero = p.calcular_pantallas(db)
+        assert lecturas
+        lecturas.clear()
+        p._CACHE.clear()
+        with fabrica() as db:
+            segundo = p.calcular_pantallas(db)
+        assert primero["por_clave"] == segundo["por_clave"]
+        # Solo puede salir la capitalización (una columna); las filas del escaneo, no.
+        assert lecturas and all("market_cap_usd" in s for s in lecturas)
+    finally:
+        _limpiar_caches()
+        cx.execute("delete from scan_audit where scan_run_id = %s", (rid,))
+        cx.execute("delete from scan_runs where id = %s", (rid,))
         cx.execute("delete from fundamentals_snapshot where foto_id = %s", (fid,))
         cx.execute("delete from foto where id = %s", (fid,))
         cx.close()

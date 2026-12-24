@@ -11,6 +11,7 @@ import json
 import re
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -25,7 +26,7 @@ from app.config import settings
 from app.liga.nombres_empresas import nombre_completo, nombres_referencia
 from app.liga.procesos import datos as procesos_datos
 from app.liga.procesos.componentes import tickers_componentes_sp500
-from app.liga.procesos.comun import TZ_BOLSA, ErrorProceso
+from app.liga.procesos.comun import TZ_BOLSA, ErrorProceso, ProcesoOcupado
 from app.per import PER_MINIMO_CONOCIDO
 
 FILAS_PUBLICAS = 25          # filas que sirve la API pública (el snapshot guarda hasta 50)
@@ -41,6 +42,10 @@ CAP_PEQUENA_MAX = Decimal("2000000000")
 CAP_MEDIANA_MIN = Decimal("2000000000")
 CAP_MEDIANA_MAX = Decimal("10000000000")
 CLAVES_JEV = ("fundamentals", "valuation", "financing", "catalyst")
+# Únicas claves del jsonb que leen la foto y la exclusión de fondos: el resto no sale nunca.
+CLAVES_METRICAS = ("returnOnEquity", "debtToEquity", "totalCash", "totalDebt",
+                   "netIncomeToCommon", "profitMargins", "revenueGrowth", "floatShares",
+                   "ebitda")
 MARGEN_NETO_MAX = Decimal("1")       # sobre el 100 % el margen es dato roto, no dato
 CRECIMIENTO_MAX = Decimal("10")      # sobre el 1.000 % el crecimiento es dato roto
 # Sin comparación de pertenencia: en subidas y bajadas el conjunto es el cambio de nota,
@@ -930,23 +935,59 @@ def _cargar_escaneadas(db: Session, scan_run_id: int) -> list[dict[str, Any]]:
     return [dict(f) for f in filas]
 
 
-def _cargar_fundamentales(db: Session, foto_id: int) -> dict[str, dict[str, Any]]:
-    filas = db.execute(text("""
+def _expresion_metricas() -> str:
+    claves = ", ".join(f"'{c}', metricas->'{c}'" for c in CLAVES_METRICAS)
+    return f"jsonb_build_object({claves})"
+
+
+def _cargar_cruda(db: Session, foto_id: int,
+                  tickers: Sequence[str] | None = None) -> list[dict[str, Any]]:
+    """Filas de la foto sin nombre resuelto ni capitalización: solo baja una vez por escaneo."""
+    if tickers is not None and not tickers:
+        return []
+    filtro = "and ticker = any(:t)" if tickers is not None else ""
+    params: dict[str, Any] = {"f": foto_id}
+    if tickers is not None:
+        params["t"] = list(tickers)
+    filas = db.execute(text(f"""
         select distinct on (ticker) ticker, name, sector, industry, pe_trailing, price,
-               market_cap_usd, metricas
+               {_expresion_metricas()} as metricas
         from liga.v_pantallas_fundamentales
-        where foto_id = :f
+        where foto_id = :f {filtro}
         order by ticker, id desc
-    """), {"f": foto_id}).mappings().all()
-    refs = nombres_referencia(db, [f["ticker"] for f in filas])
+    """), params).mappings().all()
+    return [dict(f) for f in filas]
+
+
+def _cargar_capitalizaciones(db: Session, foto_id: int,
+                             tickers: Sequence[str]) -> dict[str, Any]:
+    # `market_cap_usd` se recalcula a diario por divisa (fx), así que no entra en la caché.
+    if not tickers:
+        return {}
+    filas = db.execute(text("""
+        select distinct on (ticker) ticker, market_cap_usd
+        from liga.v_pantallas_fundamentales
+        where foto_id = :f and ticker = any(:t)
+        order by ticker, id desc
+    """), {"f": foto_id, "t": list(tickers)}).mappings().all()
+    return {f["ticker"]: f["market_cap_usd"] for f in filas}
+
+
+def _cargar_fundamentales(db: Session, foto_id: int,
+                          tickers: Sequence[str] | None = None) -> dict[str, dict[str, Any]]:
+    crudas = _cargar_cruda(db, foto_id, tickers)
+    if not crudas:
+        return {}
+    capitales = _cargar_capitalizaciones(db, foto_id, [f["ticker"] for f in crudas])
+    refs = nombres_referencia(db, [f["ticker"] for f in crudas])
     return {
         f["ticker"]: {
             "nombre": nombre_completo(f["ticker"], f["name"], refs),
             "sector": f["sector"], "industria": f["industry"],
             "per": f["pe_trailing"], "price": f["price"],
-            "capitalizacion_usd": f["market_cap_usd"], "metricas": f["metricas"],
+            "capitalizacion_usd": capitales.get(f["ticker"]), "metricas": f["metricas"],
         }
-        for f in filas
+        for f in crudas
     }
 
 
@@ -992,11 +1033,47 @@ def _escaneo_anterior(db: Session, scan_at: datetime,
     """), {"t": scan_at, "s": scan_run_id}).mappings().one_or_none()
 
 
+def _cargar_foto_cacheada(db: Session, scan_run_id: int,
+                          foto_id: int) -> dict[str, Any] | None:
+    # El escaneo no se reescribe (notas y foto cerradas al enlazar): la cruda baja una vez.
+    # Sin filas enlazadas aún no se cachea nada, para no congelar un escaneo a medias.
+    clave = (scan_run_id, foto_id)
+    with _CACHE_LOCK:
+        hit = _CACHE_FOTOS.get(clave)
+        if hit is not None:
+            _CACHE_FOTOS.move_to_end(clave)
+            return hit
+        escaneadas = _cargar_escaneadas(db, scan_run_id)
+        if not escaneadas:
+            return None
+        tickers = [str(f["ticker"]) for f in escaneadas]
+        refs = nombres_referencia(db, tickers)
+        crudas = [{**f, "nombre": nombre_completo(f["ticker"], f["name"], refs)}
+                  for f in _cargar_cruda(db, foto_id, tickers)]
+        entrada = {"escaneadas": escaneadas, "crudas": crudas}
+        _CACHE_FOTOS[clave] = entrada
+        while len(_CACHE_FOTOS) > _CACHE_FOTOS_MAX:
+            _CACHE_FOTOS.popitem(last=False)
+        return entrada
+
+
 def _filas_de_escaneo(db: Session, scan_run_id: int, foto_id: int | None) -> list[dict[str, Any]]:
     if foto_id is None:
         return []
-    return construir_foto(_cargar_escaneadas(db, scan_run_id),
-                          _cargar_fundamentales(db, int(foto_id)), dict(settings.jev_pesos))
+    entrada = _cargar_foto_cacheada(db, scan_run_id, int(foto_id))
+    if entrada is None:
+        return []
+    capitales = _cargar_capitalizaciones(db, int(foto_id),
+                                         [f["ticker"] for f in entrada["crudas"]])
+    fundamentales = {
+        f["ticker"]: {
+            "nombre": f["nombre"], "sector": f["sector"], "industria": f["industry"],
+            "per": f["pe_trailing"], "price": f["price"],
+            "capitalizacion_usd": capitales.get(f["ticker"]), "metricas": f["metricas"],
+        }
+        for f in entrada["crudas"]
+    }
+    return construir_foto(entrada["escaneadas"], fundamentales, dict(settings.jev_pesos))
 
 
 def _cargar_previo(db: Session, previo: Mapping[str, Any],
@@ -1025,8 +1102,27 @@ def _cargar_previo(db: Session, previo: Mapping[str, Any],
 
 
 _CACHE: dict[tuple[int, int], tuple[float, dict[str, Any]]] = {}
-_CACHE_LOCK = threading.Lock()
+_CACHE_FOTOS: OrderedDict[tuple[int, int], dict[str, Any]] = OrderedDict()
+_CACHE_FOTOS_MAX = 4
+_CACHE_LOCK = threading.RLock()
 _CACHE_TTL = 3600.0
+_CACHE_ESPERA = 10.0  # nadie espera el vuelo sin tope sosteniendo su conexión de la BD
+
+
+def _copia_resultado(guardado: dict[str, Any]) -> dict[str, Any]:
+    return {**guardado, "por_clave": dict(guardado["por_clave"])}
+
+
+def _copia_anterior(clave_cache: tuple[int, int]) -> dict[str, Any] | None:
+    """La copia caducada de esta clave o, si no hay, la más reciente de cualquier clave."""
+    try:
+        entradas = list(_CACHE.items())
+    except RuntimeError:  # el hilo que calcula la está escribiendo ahora mismo
+        return None
+    entrada = dict(entradas).get(clave_cache)
+    if entrada is None and entradas:
+        entrada = max((e for _, e in entradas), key=lambda e: e[0])
+    return None if entrada is None else _copia_resultado(entrada[1])
 
 
 def calcular_pantallas(db: Session) -> dict[str, Any]:
@@ -1040,36 +1136,45 @@ def calcular_pantallas(db: Session) -> dict[str, Any]:
         return {"scan_run_id": scan_run_id, "scan_at": scan_at, "por_clave": {}}
     previo = _escaneo_anterior(db, scan_at, scan_run_id)
     clave_cache = (scan_run_id, int(previo["id"]) if previo is not None else 0)
-    ahora = time.monotonic()
-    with _CACHE_LOCK:
+    # Un solo vuelo con espera acotada: sin el candado, cada petición simultánea recomputaba
+    # el escaneo entero; esperándolo sin tope, una consulta colgada agotaría el pool (20).
+    if not _CACHE_LOCK.acquire(timeout=_CACHE_ESPERA):
+        anterior = _copia_anterior(clave_cache)
+        if anterior is not None:
+            return anterior
+        raise ProcesoOcupado(
+            "Las pantallas se están calculando ahora mismo; vuelve en un momento.")
+    try:
         entrada = _CACHE.get(clave_cache)
-        if entrada is not None and ahora - entrada[0] < _CACHE_TTL:
-            guardado = entrada[1]
-            return {**guardado, "por_clave": dict(guardado["por_clave"])}
-    filas = _filas_de_escaneo(db, scan_run_id, vigente["foto_id"])
-    if not filas:
-        return {"scan_run_id": scan_run_id, "scan_at": scan_at, "por_clave": {}}
-    posiciones, posiciones_resumen = _cargar_posiciones(db)
-    componentes, componentes_fecha = tickers_componentes_sp500(db)
-    if previo is None:
-        prev_por_ticker, prev_miembros = {}, None
-    else:
-        prev_por_ticker, prev_miembros = _cargar_previo(
-            db, previo, posiciones, posiciones_resumen, componentes, componentes_fecha)
-    ctx = Contexto(
-        filas=filas, pesos=dict(settings.jev_pesos), prev_por_ticker=prev_por_ticker,
-        prev_miembros=prev_miembros, posiciones=posiciones,
-        posiciones_resumen=posiciones_resumen, componentes_sp500=componentes or None,
-        componentes_fecha=componentes_fecha)
-    por_clave: dict[str, dict[str, Any]] = {}
-    for pantalla in REGISTRO:
-        if not pantalla.disponible:
-            continue
-        por_clave[pantalla.clave] = evaluar_pantalla(pantalla, ctx)
-    resultado = {"scan_run_id": scan_run_id, "scan_at": scan_at, "por_clave": por_clave}
-    with _CACHE_LOCK:
+        if entrada is not None and time.monotonic() - entrada[0] < _CACHE_TTL:
+            return _copia_resultado(entrada[1])
+        filas = _filas_de_escaneo(db, scan_run_id, vigente["foto_id"])
+        if not filas:
+            return {"scan_run_id": scan_run_id, "scan_at": scan_at, "por_clave": {}}
+        posiciones, posiciones_resumen = _cargar_posiciones(db)
+        componentes, componentes_fecha = tickers_componentes_sp500(db)
+        if previo is None:
+            prev_por_ticker, prev_miembros = {}, None
+        else:
+            prev_por_ticker, prev_miembros = _cargar_previo(
+                db, previo, posiciones, posiciones_resumen, componentes, componentes_fecha)
+        ctx = Contexto(
+            filas=filas, pesos=dict(settings.jev_pesos), prev_por_ticker=prev_por_ticker,
+            prev_miembros=prev_miembros, posiciones=posiciones,
+            posiciones_resumen=posiciones_resumen, componentes_sp500=componentes or None,
+            componentes_fecha=componentes_fecha)
+        por_clave: dict[str, dict[str, Any]] = {}
+        for pantalla in REGISTRO:
+            if not pantalla.disponible:
+                continue
+            por_clave[pantalla.clave] = evaluar_pantalla(pantalla, ctx)
+        resultado = {"scan_run_id": scan_run_id, "scan_at": scan_at, "por_clave": por_clave}
         _CACHE[clave_cache] = (time.monotonic(), resultado)
-    return resultado
+        while len(_CACHE) > _CACHE_FOTOS_MAX:
+            _CACHE.pop(next(iter(_CACHE)))
+        return resultado
+    finally:
+        _CACHE_LOCK.release()
 
 
 def detalle_pantalla(db: Session, clave: str) -> dict[str, Any] | None:

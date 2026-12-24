@@ -135,6 +135,112 @@ def _alinear_columnas(con, tabla: str, fuente: str) -> list[str]:  # noqa: ANN00
     return [f'"{nombre}"' for nombre, *_ in fuente_cols]
 
 
+# Marcas de auditoría que delatan un cambio en sitio (preferidas en este orden para la huella).
+_MARCAS_HUELLA = ("actualizado_en", "actualizado_at", "updated_at", "modificado_en")
+
+# `fundamentals_snapshot.market_cap_usd` la reescribe cada noche el trabajo fx sin filas nuevas:
+# su huella no mira el contenido (eso recopiaría la tabla entera a diario) y la columna se
+# refresca aparte solo para los últimos 35 días, la misma ventana que recalcula fx.
+_TABLA_CAPITALIZACION = "fundamentals_snapshot"
+_VENTANA_CAPITALIZACION_DIAS = 35
+
+
+def _expresion_huella(columnas, tabla: str = "", *, servidor: bool = True) -> str:  # noqa: ANN001
+    """Huella SQL de una sola fila: conteo, altas, marca y, en el servidor, el ctid."""
+    partes = ["count(*)::varchar"]
+    if "id" in columnas:
+        partes.append("coalesce(max(id), 0)::varchar")
+    marca = next((c for c in _MARCAS_HUELLA if c in columnas), None)
+    if marca:
+        partes.append(f"coalesce(max({marca})::varchar, '')")
+    if servidor and tabla != _TABLA_CAPITALIZACION:
+        # El ctid solo existe dentro de Postgres (DuckDB no lo ve en tablas adjuntas): por eso
+        # la huella corre allí, vía postgres_query, y viaja una fila en vez de una columna.
+        # Delata cualquier UPDATE en sitio aunque el escritor olvide la marca de auditoría.
+        partes.append("coalesce(min(ctid)::text, '')")
+        partes.append("coalesce(max(ctid)::text, '')")
+        if tabla and "id" not in columnas and marca is None:
+            # Sin id ni marca el delete+insert puede dejar conteo y ctid iguales: al contenido.
+            partes.append(
+                f"(select coalesce(md5(string_agg(t::text, ',' order by t::text)), '') "
+                f'from public."{tabla}" t)')
+    return " || '/' || ".join(partes)
+
+
+def _columnas_postgres(con, tabla: str) -> list[str] | None:  # noqa: ANN001
+    """Columnas según Postgres, en el servidor. None si el alias pg no es Postgres."""
+    segura = tabla.replace("'", "''")
+    try:
+        filas = con.execute(
+            "select * from postgres_query('pg', 'select column_name from "
+            "information_schema.columns where table_schema = ''public'' "
+            f"and table_name = ''{segura}'' order by ordinal_position')").fetchall()
+    except Exception:  # noqa: BLE001 -- el alias de las pruebas locales no es Postgres
+        return None
+    return [f[0] for f in filas] or None
+
+
+def _huella(con, tabla: str) -> str:  # noqa: ANN001
+    """Huella calculada en Postgres; con un DuckDB local como pg (pruebas), en local sin ctid."""
+    columnas = _columnas_postgres(con, tabla)
+    if columnas is not None:
+        expr = _expresion_huella(set(columnas), tabla)
+        consulta = f'select {expr} from public."{tabla}"'
+        segura = consulta.replace("'", "''")
+        valor = con.execute(f"select * from postgres_query('pg', '{segura}')").fetchone()[0]
+        return f"{valor}|{','.join(columnas)}"
+    columnas = [c[0] for c in con.execute(f"describe select * from pg.{tabla}").fetchall()]
+    expr = _expresion_huella(set(columnas), tabla, servidor=False)
+    valor = con.execute(f"select {expr} from pg.{tabla}").fetchone()[0]
+    return f"{valor}|{','.join(columnas)}"
+
+
+def _refrescar_capitalizacion(con, tabla: str = _TABLA_CAPITALIZACION) -> None:  # noqa: ANN001
+    """Solo (id, market_cap_usd) de los últimos 35 días: la columna que fx reescribe a diario."""
+    try:
+        con.execute(
+            f"create or replace table _cap_refresh as select id, market_cap_usd from pg.{tabla} "
+            f"where captured_at >= current_timestamp - interval "
+            f"{_VENTANA_CAPITALIZACION_DIAS} days")
+        con.execute(
+            f"update {tabla} f set market_cap_usd = r.market_cap_usd from _cap_refresh r "
+            "where f.id = r.id and f.market_cap_usd is distinct from r.market_cap_usd")
+    finally:
+        con.execute("drop table if exists _cap_refresh")
+
+
+def _sync_reemplazo(con, tablas: list[str]) -> dict[str, int]:  # noqa: ANN001
+    """Reemplazo diario saltando las tablas cuya huella no cambió desde la última copia.
+
+    Una tabla cuya huella no se puede calcular se copia entera y no tumba al resto."""
+    con.execute(
+        "create table if not exists _sync_huella (tabla varchar primary key, huella varchar)")
+    existentes = _tablas_existentes_duckdb(con)
+    guardadas = {t: h for t, h in con.execute("select tabla, huella from _sync_huella").fetchall()}
+    counts: dict[str, int] = {}
+    for tabla in tablas:
+        try:
+            huella = _huella(con, tabla)
+        except Exception:  # noqa: BLE001 -- sin huella se copia la tabla, no se aborta el sync
+            logger.warning("Huella de %s falló: se copia la tabla entera", tabla, exc_info=True)
+            huella = None
+        if huella is not None and tabla in existentes and guardadas.get(tabla) == huella:
+            counts[tabla] = con.execute(f"select count(*) from {tabla}").fetchone()[0]
+            if tabla == _TABLA_CAPITALIZACION:
+                _refrescar_capitalizacion(con)
+            continue
+        columnas = _SELECT_REEMPLAZO.get(tabla, "*")
+        con.execute(f"create or replace table {tabla} as select {columnas} from pg.{tabla}")
+        counts[tabla] = con.execute(f"select count(*) from {tabla}").fetchone()[0]
+        if huella is None:
+            con.execute("delete from _sync_huella where tabla = ?", [tabla])
+        else:
+            con.execute(
+                "insert into _sync_huella (tabla, huella) values (?, ?) "
+                "on conflict (tabla) do update set huella = excluded.huella", [tabla, huella])
+    return counts
+
+
 def _sync_incremental(con, existentes: set[str]) -> dict[str, int]:  # noqa: ANN001
     """Archiva por delta las tablas de `_INCREMENTALES`. Ver docstring del diccionario."""
     con.execute(
@@ -167,7 +273,7 @@ def _sync_incremental(con, existentes: set[str]) -> dict[str, int]:  # noqa: ANN
 
 
 def sync(path: str | None = None) -> dict[str, int]:
-    """Reconstruye por completo las tablas normales y sincroniza por delta las de
+    """Reconstruye las tablas normales que cambiaron (huella) y sincroniza por delta las de
     `_INCREMENTALES`. Devuelve nº de filas por tabla (en las incrementales, el total
     acumulado, no el delta)."""
     import duckdb
@@ -185,11 +291,7 @@ def sync(path: str | None = None) -> dict[str, int]:
         con.execute("install postgres; load postgres;")
         tablas = _tablas_publicas(con, url)
         con.execute(f"attach '{_pg_dsn(url)}' as pg (type postgres, read_only)")
-        counts: dict[str, int] = {}
-        for tabla in tablas:
-            columnas = _SELECT_REEMPLAZO.get(tabla, "*")
-            con.execute(f"create or replace table {tabla} as select {columnas} from pg.{tabla}")
-            counts[tabla] = con.execute(f"select count(*) from {tabla}").fetchone()[0]
+        counts = _sync_reemplazo(con, tablas)
         existentes = _tablas_existentes_duckdb(con)
         counts.update(_sync_incremental(con, existentes))
         con.execute("detach pg")
