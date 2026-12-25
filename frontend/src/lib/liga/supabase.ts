@@ -77,11 +77,20 @@ export async function sesionCaducada(): Promise<void> {
 /** Solo rutas propias, para que `?next=` no pueda mandar a otra web. */
 export function destinoSeguro(next: string | null, porDefecto = "/liga"): string {
   if (!next || !next.startsWith("/")) return porDefecto;
-  // `/\evil.com` o `/%09/evil.com` se leen como otra web: solo vale lo que sigue en este origen.
+  // Solo vale lo que sigue en este origen también al resolver el resultado otra vez:
+  // `/.//evil.com` sale como `//evil.com`, que el navegador abriría como otra web.
   try {
     const url = new globalThis.URL(next, "https://origen.invalido");
     if (url.origin !== "https://origen.invalido") return porDefecto;
-    return url.pathname + url.search + url.hash;
+    const candidato = url.pathname + url.search + url.hash;
+    const otraVez = new globalThis.URL(candidato, "https://origen.invalido");
+    if (otraVez.origin !== "https://origen.invalido" || otraVez.pathname.startsWith("//")) return porDefecto;
+    // `%2f%2f`, `%5c` o `%09` delante volverían a formar una salida a otra web al decodificar.
+    const decodificado = decodeURIComponent(url.pathname);
+    if (/[\s\\]/.test(decodificado[1] ?? "") || decodificado.startsWith("//") || decodificado.startsWith("/\\")) {
+      return porDefecto;
+    }
+    return candidato;
   } catch {
     return porDefecto;
   }
