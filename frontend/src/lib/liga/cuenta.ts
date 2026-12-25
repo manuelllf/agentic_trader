@@ -47,8 +47,10 @@ export async function borrarMiCuenta(confirmacion: string): Promise<string | nul
 }
 
 export function debeCompletarCuenta(pendiente: boolean, ruta: string): boolean {
-  return pendiente && !["/cuenta/borrar", "/cuenta/datos", "/completar", "/auth/callback", "/legal", "/entrar", "/registrar", "/cambiar-clave"]
-    .some(prefijo => ruta.startsWith(prefijo));
+  // De las exentas, solo legal, entrar y registrar tienen versión en inglés; el resto no lleva prefijo /en.
+  const exentas = ["/cuenta/borrar", "/cuenta/datos", "/completar", "/auth/callback", "/legal", "/entrar", "/registrar", "/cambiar-clave", "/en/legal", "/en/sign-in", "/en/sign-up"];
+  return pendiente && !exentas.some(prefijo =>
+    ruta === prefijo || ruta.startsWith(`${prefijo}/`) || ruta.startsWith(`${prefijo}?`) || ruta.startsWith(`${prefijo}#`));
 }
 
 export function correoOculto(email: string): string {
