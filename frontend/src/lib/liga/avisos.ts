@@ -1,3 +1,4 @@
+import { quitarIdioma } from "@/i18n/rutas";
 import { llamar } from "./api";
 import { fijar, invalidar, obtener } from "./cache";
 
@@ -126,10 +127,10 @@ type ContextoAvisosAlta = {
 export type PantallaAvisos = "avisos" | "ios" | "correo";
 
 export function pantallaAvisosAlta(c: ContextoAvisosAlta): PantallaAvisos | null {
-  if (c.origen === "confirmar" && c.destino !== "/liga") return null;
+  if (c.origen === "confirmar" && quitarIdioma(c.destino) !== "/liga") return null;
   if (c.preguntado || c.suscrito) return null;
-  // Tras apuntar la primera estrategia solo vuelve quien dijo «ahora no»; en el alta, quien no.
-  if (c.origen === "estrategia" ? !c.pospuesto : c.pospuesto) return null;
+  // Tras la primera estrategia se ofrece una vez aunque no se pospusiera; en el alta, quien pospuso espera a ese momento.
+  if (c.origen !== "estrategia" && c.pospuesto) return null;
   if (!c.soportado) return c.iphoneFuera ? "ios" : "correo";
   if (c.permiso === "denied") return "correo";
   return "avisos";
