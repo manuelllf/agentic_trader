@@ -11,6 +11,7 @@ import { Criba, type DatosCriba } from "./Criba";
 import { Migas } from "./Migas";
 import { CLAVES_PESO, ESTILOS, PESO_MAXIMO, type Estilo, slugDeEstilo, valorRegla } from "./estilos";
 import { PANTALLAS, claveCorto } from "../pantallas/catalogo";
+import { hrefCrearConEstilo } from "../_ui/enlacesPublicos";
 
 // Listas del screener con la misma idea que las reglas del estilo; ids del catálogo de pantallas.
 const SCREENER_ESTILO: Partial<Record<string, readonly string[]>> = {
@@ -98,7 +99,7 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
             <div className="est-cta-caja">
               <h2 className="est-solo-desk">{t("estr_sig_titulo")}</h2>
               <div className="acciones est-acciones-estilo">
-                <Link className="btn pri" href="/#tu-idea">{t("estr_estilo_crear")}</Link>
+                <Link className="btn pri" href={hrefCrearConEstilo(estilo.clave, idioma)}>{t("estr_estilo_crear")}</Link>
                 <Link className="btn" href="/liga">{t("estr_sig_clasificacion")}</Link>
               </div>
             </div>

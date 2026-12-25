@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENLACES_LEGALES, GRUPOS_PIE, MENU_PUBLICO, conMarcoPublico, gruposPie, hrefPublico, seccionActiva } from "./enlacesPublicos";
+import { ENLACES_LEGALES, GRUPOS_PIE, MENU_PUBLICO, conMarcoPublico, gruposPie, hrefCrear, hrefCrearConEstilo, hrefPublico, seccionActiva } from "./enlacesPublicos";
 
 describe("menú público", () => {
   it("tiene las ocho entradas de la maqueta, en su orden, y el Boletín sigue en /blog", () => {
@@ -31,6 +31,13 @@ describe("menú público", () => {
     expect(hrefPublico("/en/sign-up?next=%2Fcrear", "es")).toBe("/registrar?next=%2Fcrear");
     expect(hrefPublico("/estrategias#casa", "en")).toBe("/en/strategies#casa");
     expect(hrefPublico("/crear?idea=a", "en")).toBe("/crear?idea=a");
+  });
+
+  it("el enlace de crear y el de crear con estilo conservan el destino en los dos idiomas", () => {
+    expect(hrefCrear("es")).toBe("/registrar?next=/crear");
+    expect(hrefCrear("en")).toBe("/en/sign-up?next=/crear");
+    expect(hrefCrearConEstilo("dividendo", "es")).toBe("/registrar?next=%2Fcrear%3Festilo%3Ddividendo");
+    expect(hrefCrearConEstilo("dividendo", "en")).toBe("/en/sign-up?next=%2Fcrear%3Festilo%3Ddividendo");
   });
 
   it("marca la sección de la página, con o sin idioma, y ninguna en las demás", () => {

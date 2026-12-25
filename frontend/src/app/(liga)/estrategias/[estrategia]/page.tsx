@@ -101,7 +101,7 @@ export default async function PaginaEstrategia({ params }: Props) {
               </div>
               <p>{t(`estr_hub_${e.clave}`)}</p>
             </div>
-            <SiguientePaso t={t} />
+            <SiguientePaso t={t} idioma={idioma} />
           </aside>
         </div>
         <div className="est-relacionado">

@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ORDEN_ESTILOS, type PortadaDemo } from "@/lib/liga/portada";
 import { CLAVES_PESO, ESTILOS, slugDeEstilo, valorRegla } from "../estrategias/estilos";
-import { hrefPublico } from "../_ui/enlacesPublicos";
+import { hrefCrearConEstilo, hrefPublico } from "../_ui/enlacesPublicos";
 import { Globo, decodificarMapa } from "./globo/motor";
 import { decimal, diaMes, miles, type Idioma } from "./formato";
 
@@ -283,7 +283,7 @@ export function Demo({ datos, idioma }: Props) {
               </div>
             </div>
             <p className="demo-acciones">
-              <Link className="btn pri" href={hrefPublico(`/registrar?next=${encodeURIComponent(`/crear?estilo=${claveActual}`)}`, idioma)}>
+              <Link className="btn pri" href={hrefCrearConEstilo(claveActual, idioma)}>
                 {t("portada_criba_crear_estilo")}
               </Link>
               <Link className="btn" href={hrefPublico(`/estrategias/${slugDeEstilo(claveActual)}`, idioma)}>

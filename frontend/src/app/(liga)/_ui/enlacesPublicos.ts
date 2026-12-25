@@ -30,6 +30,15 @@ export function hrefPublico(ruta: string, idioma: Locale): string {
   return rutaEnIdioma(ruta, idioma);
 }
 
+/** Enlace a Crear pasando por el registro, igual para la portada y las páginas públicas. */
+export function hrefCrear(idioma: Locale): string {
+  return hrefPublico("/registrar?next=/crear", idioma);
+}
+
+export function hrefCrearConEstilo(claveEstilo: string, idioma: Locale): string {
+  return hrefPublico(`/registrar?next=${encodeURIComponent(`/crear?estilo=${claveEstilo}`)}`, idioma);
+}
+
 /** La sección del menú a la que pertenece la ruta, o null si no es de ninguna (Quiénes somos, Legal...). */
 export function seccionActiva(pathname: string): SeccionPublica | null {
   const base = quitarIdioma(pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname);

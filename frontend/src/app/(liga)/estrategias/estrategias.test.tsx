@@ -39,7 +39,10 @@ vi.mock("next-intl/server", () => ({
   getLocale: async () => idioma.valor,
 }));
 
-vi.mock("@/lib/liga/portada", () => ({ leerPortadaDemo: async () => portada.valor }));
+vi.mock("@/lib/liga/portada", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/liga/portada")>();
+  return { ...real, leerPortadaDemo: async () => portada.valor };
+});
 
 const traducir = () => createTranslator({ locale: "es", messages: catalogos.es });
 
@@ -107,6 +110,9 @@ describe("páginas de estrategia", () => {
     const html = renderToStaticMarkup(await PaginaEstrategia({ params: Promise.resolve({ estrategia: slug }) }));
     expect(html).toContain(`<h1>${estrategiasEs[`estr_${clave}_h1`]}</h1>`);
     expect(html).toContain('href="/liga"');
+    expect(html).toContain('href="/estrategias"');
+    expect(html).toContain('href="/registrar?next=/crear"');
+    expect(html).toContain(">Crea la tuya</a>");
     expect(html).toContain('href="/aprender/comparar-cartera-con-el-sp-500"');
     expect(html).toContain('application/ld+json');
   });
@@ -115,6 +121,8 @@ describe("páginas de estrategia", () => {
     idioma.valor = "en";
     const html = renderToStaticMarkup(await PaginaEstrategia({ params: Promise.resolve({ estrategia: "lambda-puntuacion" }) }));
     expect(html).toMatch(/<h1>Lambda: /);
+    expect(html).toContain('href="/en/sign-up?next=/crear"');
+    expect(html).toContain(">Build your own</a>");
     expect(html).not.toMatch(/estr_|learn_/);
   });
 
@@ -175,7 +183,9 @@ describe("estilos", () => {
     portada.valor = null;
     const html = await pintarEstilo(clave);
     expect(html).toContain(`<h1>${catalogos.es[`builder_style_${clave}_titulo`]}</h1>`);
-    expect(html).toContain('href="/#tu-idea"');
+    expect(html).toContain(`href="/registrar?next=%2Fcrear%3Festilo%3D${clave}"`);
+    expect(html).not.toContain('href="/#tu-idea"');
+    expect(html).toContain(`>${catalogos.es.estr_estilo_crear}</a>`);
     expect(html).toContain(catalogos.es[`estr_estilo_${clave}_tesis_titulo`]);
     expect(html).toContain(catalogos.es[`estr_estilo_${clave}_tesis_texto`]);
     expect(html).toContain('class="autor-bloque"');
@@ -207,6 +217,14 @@ describe("estilos", () => {
     expect(html).toContain("<h1>Small with margins</h1>");
     expect(html).toContain(estrategiasEn.estr_criba_sin_datos_titulo);
     expect(html).not.toMatch(/estr_|builder_|app_crear_|portada_criba/);
+  });
+
+  it("en inglés el botón de crear lleva al registro con el estilo en el destino", async () => {
+    portada.valor = null;
+    const html = await pintarEstilo("dividendo", "en");
+    expect(html).toContain('href="/en/sign-up?next=%2Fcrear%3Festilo%3Ddividendo"');
+    expect(html).toContain(">Create with this style</a>");
+    expect(html).not.toContain("#tu-idea");
   });
 
   it("en inglés con datos reales muestra la frescura y filas limpias sin texto repetido", async () => {
