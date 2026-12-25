@@ -348,7 +348,7 @@ describe("Portada", () => {
     expect(filas[0].querySelector(".fc-cifras small")?.textContent).toContain(idioma === "en"
       ? "vs S&P 500 +6.5" : "frente al S&P 500 +6,5");
     expect(filas[0].querySelector(".fc-periodo")?.textContent).toBe(idioma === "en"
-      ? "since October 2, 3 sessions · S&P 500 +4.0%" : "desde 2 de octubre, 3 jornadas · S&P 500 +4,0\u00a0%");
+      ? "since October 2, 3 rounds · S&P 500 +4.0%" : "desde 2 de octubre, 3 jornadas · S&P 500 +4,0\u00a0%");
     expect(filas[0].querySelector(".fc-periodo")?.parentElement).toBe(filas[0]);
     expect(el.querySelectorAll(".fila-casa .horquilla-mini")).toHaveLength(3);
     expect(el.querySelector(".nota-casa a")?.getAttribute("href")).toBe(`${prefijo}/liga`);

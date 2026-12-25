@@ -53,8 +53,8 @@ export function valorRegla(regla: ReglaEstilo, t: Traducir, locale: Locale): str
     case "deuda": return maximo(n(p.anios));
     case "caja_neta": return t("builder_yes");
     case "tamano":
-      // Sin techo, como en la app: «mín.»; con techo, rango en M$.
-      if (p.hasta >= 5_000_000) return minimo(`${n(p.desde)}${MILLONES}`);
+      // Sin techo, como en la app: «mín.»; con techo, rango.
+      if (p.hasta >= 5_000_000) return minimo(locale === "en" ? `$${n(p.desde)}M` : `${n(p.desde)}${MILLONES}`);
       return t("builder_regla_rango", { desde: n(p.desde), hasta: n(p.hasta) });
     default: return "";
   }

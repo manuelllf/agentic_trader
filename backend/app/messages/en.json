@@ -502,7 +502,7 @@
   "push_informe_tres_meses_title": "Three months with {nombre}",
   "push_informe_tres_meses_body": "{rentabilidad} vs the S&P 500's {sp}. See what moved it.",
   "correo_resumen_intro": "These are your strategy's numbers. They describe, they are not a recommendation.",
-  "correo_resumen_baja": "To stop receiving these, go to Account › Alerts and turn off the email summary.",
+  "correo_resumen_baja": "To stop receiving these, go to Account › Notifications and turn off the email summary.",
   "correo_resumen_rentabilidad": "Round return",
   "correo_resumen_sp": "S&P 500",
   "correo_resumen_puesto_general": "Overall position",

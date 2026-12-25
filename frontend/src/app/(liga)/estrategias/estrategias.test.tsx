@@ -169,6 +169,9 @@ describe("estilos", () => {
     expect(valorRegla(regla("caja_neta"), t, "es")).toBe("Sí");
     expect(valorRegla(ESTILOS[1].reglas[0], t, "es")).toBe("mín. 10000 M$");
     expect(valorRegla(ESTILOS[6].reglas[0], t, "es")).toBe("300 a 2000 M$");
+    const tEn = createTranslator({ locale: "en", messages: catalogos.en }) as never;
+    expect(valorRegla(ESTILOS[1].reglas[0], tEn, "en")).toBe("min. $10000M");
+    expect(valorRegla(ESTILOS[6].reglas[0], tEn, "en")).toBe("$300M to $2000M");
   });
 
   it.each(ESTILOS.map(e => [e.clave] as const))("%s tiene título y descripción propios en la metadata", async (clave) => {

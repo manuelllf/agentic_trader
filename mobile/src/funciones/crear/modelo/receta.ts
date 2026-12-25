@@ -65,8 +65,9 @@ export function valorRegla(def: ReglaCatalogo, regla: ReglaElegida, sectores: Re
     const hasta = Number(valor("hasta"));
     const tope = p?.valores?.at(-1) ?? p?.maximo ?? Infinity;
     const suelo = def.parametros.find((x) => x.nombre === "desde")?.valores?.[0] ?? 0;
-    if (hasta >= tope) return t("builder_regla_minimo", { valor: `${cifra(desde, idioma)} M$` });
-    if (desde <= suelo) return t("builder_regla_maximo", { valor: `${cifra(hasta, idioma)} M$` });
+    const enMillones = (x: number) => (idioma === "en" ? `$${cifra(x, idioma)}M` : `${cifra(x, idioma)} M$`);
+    if (hasta >= tope) return t("builder_regla_minimo", { valor: enMillones(desde) });
+    if (desde <= suelo) return t("builder_regla_maximo", { valor: enMillones(hasta) });
     return t("builder_regla_rango", { desde: cifra(desde, idioma), hasta: cifra(hasta, idioma) });
   }
   if (def.forma === "lista" || def.forma === "empresas" || Array.isArray(regla.params.empresas)) {

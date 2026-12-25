@@ -41,8 +41,9 @@ function valorReglaTexto(
     const hasta = Number(leer("hasta"));
     const tope = p?.valores?.at(-1) ?? p?.maximo ?? Infinity;
     const suelo = def.parametros.find((x) => x.nombre === "desde")?.valores?.[0] ?? 0;
-    if (hasta >= tope) return t("builder_regla_minimo", { valor: `${cifra(desde, locale)} M$` });
-    if (desde <= suelo) return t("builder_regla_maximo", { valor: `${cifra(hasta, locale)} M$` });
+    const enMillones = (x: number) => (locale === "en" ? `$${cifra(x, locale)}M` : `${cifra(x, locale)} M$`);
+    if (hasta >= tope) return t("builder_regla_minimo", { valor: enMillones(desde) });
+    if (desde <= suelo) return t("builder_regla_maximo", { valor: enMillones(hasta) });
     return t("builder_regla_rango", { desde: cifra(desde, locale), hasta: cifra(hasta, locale) });
   }
   const partes = def.parametros
