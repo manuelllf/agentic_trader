@@ -12,8 +12,8 @@ export function textoAviso(aviso: Aviso, t: T, locale: Locale, zona?: string): T
   const mes = (iso: string) => new Intl.DateTimeFormat(locale, { month: "long", timeZone: zona }).format(new Date(iso));
   const cifra = (v: unknown) => v == null || v === "" ? null : porcentaje(Number(v), 1, locale);
   const texto = (v: unknown) => typeof v === "string" ? v : "";
-  const cierra = texto(aviso.datos.cierra);
-  const nombre = texto(aviso.datos.nombre);
+  const cierra = texto(aviso.datos.cierra) || texto(aviso.caduca);
+  const nombre = texto(aviso.datos.nombre) || texto(aviso.datos.estrategia);
   const numero = typeof aviso.datos.numero === "number" ? aviso.datos.numero : texto(aviso.datos.numero);
   const puesto = typeof aviso.datos.puesto_general === "number" ? aviso.datos.puesto_general : "-";
   const rent = cifra(aviso.datos.rentabilidad);
@@ -28,7 +28,7 @@ export function textoAviso(aviso: Aviso, t: T, locale: Locale, zona?: string): T
       }
       return cierra ? { titulo: t("aviso_cartera_lista_t", { mes: mes(cierra) }), texto: t("aviso_cartera_lista_d", { fecha: fecha(cierra), hora: hora(cierra) }), destino: cartera } : null;
     case "cambios_cierran":
-      return cierra ? { titulo: t("aviso_cambios_cierran_t", { hora: hora(cierra) }), texto: t("aviso_cambios_cierran_d"), destino: cartera } : null;
+      return cierra ? { titulo: t("aviso_cambios_cierran_t", { hora: hora(cierra) }), texto: t("aviso_cambios_cierran_d", { hora: hora(cierra) }), destino: cartera } : null;
     case "empieza":
       return { titulo: t("aviso_empieza_t"), texto: t("aviso_empieza_d"), destino: cartera };
     case "quitadas_vaciadas":

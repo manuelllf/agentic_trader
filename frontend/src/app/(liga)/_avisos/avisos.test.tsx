@@ -6,6 +6,9 @@ import { createTranslator, NextIntlClientProvider } from "next-intl";
 import leagueEs from "@vennett/textos/messages/es/league.json";
 import appEs from "@vennett/textos/messages/es/app.json";
 import appLigaEs from "@vennett/textos/messages/es/appLiga.json";
+import leagueEn from "@vennett/textos/messages/en/league.json";
+import appEn from "@vennett/textos/messages/en/app.json";
+import appLigaEn from "@vennett/textos/messages/en/appLiga.json";
 import type { Aviso } from "@/lib/liga/api";
 import { cuando, textoAviso } from "./textoAviso";
 import { HojaAvisos } from "./HojaAvisos";
@@ -18,6 +21,8 @@ const sesion = vi.hoisted(() => ({ estado: "fuera" as string, yo: null as null |
 vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => sesion }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const t = createTranslator({ locale: "es", messages }) as unknown as Parameters<typeof textoAviso>[1];
+const mensajesEn = { ...leagueEn, ...appEn, ...appLigaEn };
+const tEn = createTranslator({ locale: "en", messages: mensajesEn }) as unknown as Parameters<typeof textoAviso>[1];
 const aviso = (tipo: string, datos: Record<string, unknown> = {}): Aviso => ({
   id: 1,
   tipo,
@@ -70,8 +75,49 @@ describe("textoAviso", () => {
   });
   it("omite tipos desconocidos y cierres ausentes", () => {
     expect(textoAviso(aviso("desconocido"), t, "es")).toBeNull();
-    expect(textoAviso(aviso("cartera_lista"), t, "es")).toBeNull();
-    expect(textoAviso(aviso("cambios_cierran"), t, "es")).toBeNull();
+    const sinCierre = (tipo: string) => ({ ...aviso(tipo), caduca: "" });
+    expect(textoAviso(sinCierre("cartera_lista"), t, "es")).toBeNull();
+    expect(textoAviso(sinCierre("cambios_cierran"), t, "es")).toBeNull();
+  });
+  it("con solo caduca (filas antiguas sin cierra) muestra la cartera lista en es y en", () => {
+    const solo = { ...aviso("cartera_lista", { jornada_id: 14 }), caduca: "2026-12-28T14:00:00Z" };
+    const es = textoAviso(solo, t, "es", "Europe/Madrid");
+    expect(es?.titulo).toBe("Cartera lista");
+    expect(es?.texto).toBe("Puedes cambiarla hasta el 28 de diciembre a las 15:00.");
+    const en = textoAviso(solo, tEn, "en", "Europe/Madrid");
+    expect(en?.titulo).toBe("Portfolio ready");
+    expect(en?.texto).toBe("You can change it until December 28 at 15:00.");
+  });
+  it("con solo caduca y cambios muestra entra y sale en es y en", () => {
+    const con = { ...aviso("cartera_lista", { jornada_id: 14, entran: ["XOM"], salen: ["AAPL"] }), caduca: "2026-12-28T14:00:00Z" };
+    expect(textoAviso(con, t, "es", "Europe/Madrid")?.titulo).toBe("Tu cartera cambia este mes");
+    expect(textoAviso(con, t, "es", "Europe/Madrid")?.texto).toBe("Entra XOM y sale AAPL. Puedes cambiarla hasta el 28 de diciembre a las 15:00.");
+    expect(textoAviso(con, tEn, "en", "Europe/Madrid")?.texto).toBe("XOM comes in and AAPL goes out. You can change it until December 28 at 15:00.");
+  });
+  it("cambios que cierran usa caduca y pasa la hora sin dejar {hora} literal", () => {
+    const solo = { ...aviso("cambios_cierran", { jornada_id: 14 }), caduca: "2026-12-28T14:00:00Z" };
+    const es = textoAviso(solo, t, "es", "Europe/Madrid");
+    expect(es?.titulo).toBe("Quedan 60 minutos");
+    expect(es?.texto).toBe("Para cambiar tu cartera antes de las 15:00.");
+    const en = textoAviso(solo, tEn, "en", "Europe/Madrid");
+    expect(en?.titulo).toBe("60 minutes left");
+    expect(en?.texto).toBe("Change your portfolio before 15:00.");
+    const conCierra = aviso("cambios_cierran", { jornada_id: 14, cierra: "2026-12-28T14:00:00Z" });
+    expect(textoAviso(conCierra, t, "es", "Europe/Madrid")?.texto).not.toContain("{hora}");
+  });
+  it("primer resultado e informe usan estrategia cuando falta nombre", () => {
+    const datos = { numero: 1, estrategia: "Foso de calidad", rentabilidad: "1.50", sp: "0.90" };
+    const primero = textoAviso(aviso("primer_resultado", datos), t, "es");
+    expect(primero?.texto).toBe("Foso de calidad: +1,5\u00A0% frente al +0,9\u00A0% del S&P 500.");
+    expect(textoAviso(aviso("primer_resultado", datos), tEn, "en")?.texto).toBe("Foso de calidad: +1.5\u00A0% vs the S&P 500's +0.9\u00A0%.");
+    expect(textoAviso(aviso("informe_tres_meses", datos), t, "es")?.titulo).toBe("Tres meses con Foso de calidad");
+    expect(textoAviso(aviso("informe_tres_meses", datos), tEn, "en")?.titulo).toBe("Three months with Foso de calidad");
+  });
+  it("con estrategia nula no rompe", () => {
+    const datos = { numero: 1, estrategia: null, nombre: null, rentabilidad: "1.50", sp: "0.90" };
+    expect(() => textoAviso(aviso("primer_resultado", datos), t, "es")).not.toThrow();
+    expect(textoAviso(aviso("primer_resultado", datos), t, "es")?.texto).toContain("+1,5");
+    expect(textoAviso(aviso("informe_tres_meses", datos), t, "es")?.titulo).toContain("Tres meses con");
   });
 });
 

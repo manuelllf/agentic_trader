@@ -97,6 +97,145 @@ def test_el_resumen_de_cierre_se_guarda_una_vez_por_cuenta_y_jornada(request, mo
 
 
 @pytest.mark.skipif(not URL, reason="Sin BD de pruebas (LIGA_TEST_DATABASE_URL)")
+def test_cartera_lista_guarda_cierra_en_datos(request, monkeypatch):
+    _, _, usuario, _, _ = request.getfixturevalue("api")
+    crear_fabrica = request.getfixturevalue("fabrica")
+    monkeypatch.setattr(push, "enviar", lambda *a: "error")
+    cierra = datetime(2026, 12, 28, 14, 0, tzinfo=UTC)
+    uid = usuario()
+    datos = {"jornada_id": 14}
+    with crear_fabrica() as db:
+        avisos.avisar(db, uid, "cartera_lista", cierra=cierra, caduca=cierra, datos=datos)
+    assert datos == {"jornada_id": 14}
+    with crear_fabrica() as db:
+        fila = db.execute(text("""
+            select datos from liga.avisos where usuario_id = cast(:u as uuid)
+        """), {"u": uid}).one()
+    assert fila[0]["cierra"] == cierra.isoformat()
+    assert fila[0]["jornada_id"] == 14
+
+
+@pytest.mark.skipif(not URL, reason="Sin BD de pruebas (LIGA_TEST_DATABASE_URL)")
+def test_cartera_lista_con_cambios_guarda_cierra_sin_tocar_el_dict(request, monkeypatch):
+    _, _, usuario, _, _ = request.getfixturevalue("api")
+    crear_fabrica = request.getfixturevalue("fabrica")
+    monkeypatch.setattr(push, "enviar", lambda *a: "error")
+    cierra = datetime(2026, 12, 28, 14, 0, tzinfo=UTC)
+    uid = usuario()
+    datos = {"jornada_id": 14, "entran": ["XOM"], "salen": ["AAPL"]}
+    with crear_fabrica() as db:
+        avisos.avisar(db, uid, "cartera_lista", cierra=cierra, caduca=cierra, datos=datos,
+                      clave="cartera_lista_cambios", entran="XOM", salen="AAPL")
+    assert datos == {"jornada_id": 14, "entran": ["XOM"], "salen": ["AAPL"]}
+    with crear_fabrica() as db:
+        fila = db.execute(text("""
+            select datos from liga.avisos where usuario_id = cast(:u as uuid)
+        """), {"u": uid}).one()
+    assert fila[0]["cierra"] == cierra.isoformat()
+    assert fila[0]["entran"] == ["XOM"]
+    assert fila[0]["salen"] == ["AAPL"]
+
+
+@pytest.mark.skipif(not URL, reason="Sin BD de pruebas (LIGA_TEST_DATABASE_URL)")
+def test_cambios_cierran_no_guarda_cierra_para_apps_instaladas(request, monkeypatch):
+    _, _, usuario, _, _ = request.getfixturevalue("api")
+    crear_fabrica = request.getfixturevalue("fabrica")
+    monkeypatch.setattr(push, "enviar", lambda *a: "error")
+    cierra = datetime(2026, 12, 28, 14, 0, tzinfo=UTC)
+    uid = usuario()
+    with crear_fabrica() as db:
+        avisos.avisar(db, uid, "cambios_cierran", cierra=cierra, caduca=cierra,
+                      datos={"jornada_id": 14})
+    with crear_fabrica() as db:
+        fila = db.execute(text("""
+            select datos, caduca from liga.avisos where usuario_id = cast(:u as uuid)
+        """), {"u": uid}).one()
+    assert fila[0] == {"jornada_id": 14}
+    assert fila[1] == cierra
+
+
+@pytest.mark.skipif(not URL, reason="Sin BD de pruebas (LIGA_TEST_DATABASE_URL)")
+def test_avisar_no_sobrescribe_un_cierra_ya_presente(request, monkeypatch):
+    _, _, usuario, _, _ = request.getfixturevalue("api")
+    crear_fabrica = request.getfixturevalue("fabrica")
+    monkeypatch.setattr(push, "enviar", lambda *a: "error")
+    cierra = datetime(2026, 12, 28, 14, 0, tzinfo=UTC)
+    uid = usuario()
+    with crear_fabrica() as db:
+        avisos.avisar(db, uid, "cartera_lista", cierra=cierra, caduca=cierra,
+                      datos={"jornada_id": 14, "cierra": "2030-01-01T00:00:00+00:00"})
+    with crear_fabrica() as db:
+        fila = db.execute(text("""
+            select datos from liga.avisos where usuario_id = cast(:u as uuid)
+        """), {"u": uid}).one()
+    assert fila[0]["cierra"] == "2030-01-01T00:00:00+00:00"
+
+
+def _guardar_con_contenido(request, monkeypatch, contenido):
+    _, _, usuario, _, _ = request.getfixturevalue("api")
+    uid = usuario()
+    crear_fabrica = request.getfixturevalue("fabrica")
+    monkeypatch.setattr(push, "enviar", lambda *a: "error")
+    with crear_fabrica() as db:
+        temporada = db.execute(text("insert into liga.temporadas (nombre, n_jornadas, cuenta) "
+                                    "values ('Hitos', 12, false) returning id")).scalar_one()
+        jornada = db.execute(text("""
+            insert into liga.jornadas (temporada_id, numero, dia_base, dia_inicio, dia_fin,
+                                       cierre_inscripcion)
+            values (:t, 1, '2030-01-31', '2030-02-01', '2030-02-28', '2030-01-31')
+            returning id
+        """), {"t": temporada}).scalar_one()
+        estrategia = _estrategia(db, uid, "Hitos")
+        receta = db.execute(text("select receta_id from liga.estrategias where id = :e"),
+                            {"e": estrategia}).scalar_one()
+        db.execute(text("""
+            insert into liga.inscripciones (jornada_id, estrategia_id, receta_id, estado)
+            values (:j, :e, :r, 'formada')
+        """), {"j": jornada, "e": estrategia, "r": receta})
+        monkeypatch.setattr(resumenes, "contenido", lambda db_, u, tipo, j: contenido)
+        assert resumenes.guardar_avisos(db, "mensual", jornada) == 1
+    with crear_fabrica() as db:
+        return db.execute(text("""
+            select tipo, datos from liga.avisos where usuario_id = cast(:u as uuid)
+        """), {"u": uid}).one()
+
+
+@pytest.mark.skipif(not URL, reason="Sin BD de pruebas (LIGA_TEST_DATABASE_URL)")
+def test_primer_resultado_guarda_nombre_y_conserva_estrategia(request, monkeypatch):
+    fila = _guardar_con_contenido(request, monkeypatch, {
+        "numero": 1, "total": 12, "estrategia": "Foso de calidad",
+        "rentabilidad": Decimal("1.50"), "sp": Decimal("0.90"), "puesto_general": 3,
+        "provisional": False, "hito": "primer_resultado", "hito_datos": {}})
+    assert fila.tipo == "primer_resultado"
+    assert fila.datos["estrategia"] == "Foso de calidad"
+    assert fila.datos["nombre"] == "Foso de calidad"
+
+
+@pytest.mark.skipif(not URL, reason="Sin BD de pruebas (LIGA_TEST_DATABASE_URL)")
+def test_informe_guarda_nombre(request, monkeypatch):
+    fila = _guardar_con_contenido(request, monkeypatch, {
+        "numero": 13, "total": 52, "estrategia": "Foso de calidad",
+        "rentabilidad": Decimal("1.50"), "sp": Decimal("0.90"), "puesto_general": 3,
+        "provisional": False, "hito": "informe_tres_meses",
+        "hito_datos": {"total": 5.0, "total_sp": 1.0, "jornadas": 13,
+                       "por_encima": 8, "mejor": 1.0, "peor": -1.0}})
+    assert fila.tipo == "informe_tres_meses"
+    assert fila.datos["nombre"] == "Foso de calidad"
+    assert fila.datos["estrategia"] == "Foso de calidad"
+
+
+@pytest.mark.skipif(not URL, reason="Sin BD de pruebas (LIGA_TEST_DATABASE_URL)")
+def test_hito_sin_estrategia_no_falla_ni_inventa_nombre(request, monkeypatch):
+    fila = _guardar_con_contenido(request, monkeypatch, {
+        "numero": 1, "total": 12, "estrategia": None,
+        "rentabilidad": Decimal("1.50"), "sp": Decimal("0.90"), "puesto_general": 3,
+        "provisional": False, "hito": "primer_resultado", "hito_datos": {}})
+    assert fila.tipo == "primer_resultado"
+    assert fila.datos["estrategia"] is None
+    assert "nombre" not in fila.datos
+
+
+@pytest.mark.skipif(not URL, reason="Sin BD de pruebas (LIGA_TEST_DATABASE_URL)")
 def test_avisar_guarda_aunque_el_push_falle(request, monkeypatch):
     _, _, usuario, _, _ = request.getfixturevalue("api")
     uid = usuario()

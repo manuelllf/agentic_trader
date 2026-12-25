@@ -179,7 +179,7 @@ def test_con_caducidad_el_aviso_se_guarda_antes_del_push(buzon, empujes) -> None
                   datos={"jornada_id": 3})
     assert len(db.guardados) == 1
     assert db.guardados[0]["t"] == "cartera_lista"
-    assert json.loads(db.guardados[0]["d"]) == {"jornada_id": 3}
+    assert json.loads(db.guardados[0]["d"]) == {"jornada_id": 3, "cierra": CIERRA.isoformat()}
     assert db.guardados[0]["c"] == CIERRA
 
 

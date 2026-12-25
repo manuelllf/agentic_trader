@@ -152,7 +152,11 @@ def avisar(db: Session, usuario_id: str, tipo: str, url: str = "/mias",
     """Manda push y correo opcional; devuelve el total de push y poda las suscripciones de baja.
     Con `caduca`, primero lo guarda para el panel."""
     if caduca is not None:
-        guardar(db, usuario_id, tipo, datos or {}, caduca)
+        guardados = dict(datos or {})
+        # En cambios_cierran no: las apps instaladas mostrarían {hora} literal sin este dato.
+        if tipo == "cartera_lista" and cierra is not None and "cierra" not in guardados:
+            guardados["cierra"] = cierra.isoformat()
+        guardar(db, usuario_id, tipo, guardados, caduca)
     subs = db.execute(text("select id, endpoint, p256dh, auth from liga.suscripciones_push "
                            "where usuario_id = cast(:u as uuid)"), {"u": usuario_id}).all()
     idioma, destino = _perfil(db, usuario_id)

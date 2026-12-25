@@ -12,8 +12,8 @@ export function textoAviso(aviso: AvisoApp, t: T, locale: "es" | "en", zona?: st
   const cifra = (v: unknown) => v == null || v === "" ? null : porcentaje(Number(v), 1, locale);
   const texto = (v: unknown) => typeof v === "string" ? v : "";
   const datos = aviso.datos;
-  const cierra = texto(datos.cierra);
-  const nombre = texto(datos.nombre);
+  const cierra = texto(datos.cierra) || texto(aviso.caduca);
+  const nombre = texto(datos.nombre) || texto(datos.estrategia);
   const numero = typeof datos.numero === "number" ? datos.numero : texto(datos.numero);
   const puesto = typeof datos.puesto_general === "number" ? datos.puesto_general : "-";
   const rent = cifra(datos.rentabilidad);
@@ -27,7 +27,7 @@ export function textoAviso(aviso: AvisoApp, t: T, locale: "es" | "en", zona?: st
       }
       return cierra ? { titulo: t("aviso_cartera_lista_t", { mes: mes(cierra) }), texto: t("aviso_cartera_lista_d", { fecha: fecha(cierra), hora: hora(cierra) }), ir: "cartera" } : null;
     case "cambios_cierran":
-      return cierra ? { titulo: t("aviso_cambios_cierran_t", { hora: hora(cierra) }), texto: t("aviso_cambios_cierran_d"), ir: "cartera" } : null;
+      return cierra ? { titulo: t("aviso_cambios_cierran_t", { hora: hora(cierra) }), texto: t("aviso_cambios_cierran_d", { hora: hora(cierra) }), ir: "cartera" } : null;
     case "empieza":
       return { titulo: t("aviso_empieza_t"), texto: t("aviso_empieza_d"), ir: "cartera" };
     case "quitadas_vaciadas":

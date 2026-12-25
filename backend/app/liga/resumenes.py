@@ -240,6 +240,8 @@ def guardar_avisos(db, tipo, jornada_id) -> int:
             resumen = {k: datos[k] for k in ("numero", "total", "estrategia", "rentabilidad", "sp",
                                            "puesto_general", "provisional")}
             resumen["jornada_id"] = jornada_id
+            if datos.get("estrategia") is not None:
+                resumen["nombre"] = datos["estrategia"]
             if datos.get("hito"):
                 _avisar_hito(db, uid, datos, resumen, caduca)
             else:
