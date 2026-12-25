@@ -1,5 +1,5 @@
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
-import { conGuardas, conLimitePorUsuario } from "@/lib/mcp/guardas";
+import { conGuardas, conLimitePorUsuario, LIMITES_MINUTO } from "@/lib/mcp/guardas";
 import { registrarHerramientas } from "@/lib/mcp/herramienta";
 import { HERRAMIENTAS_PERSONALES, type ContextoPersonal } from "@/lib/mcp/herramientas/personales";
 import { verificarTokenOAuth } from "@/lib/mcp/sesion";
@@ -22,11 +22,11 @@ const mcp = createMcpHandler(
   },
 );
 
-const autenticado = withMcpAuth(conLimitePorUsuario(mcp, 20), (_req, token) => verificarTokenOAuth(token), {
+const autenticado = withMcpAuth(conLimitePorUsuario(mcp, LIMITES_MINUTO.personalPorCuenta), (_req, token) => verificarTokenOAuth(token), {
   required: true,
   resourceMetadataPath: "/.well-known/oauth-protected-resource/api/mcp/me",
 });
 
-const handler = conGuardas(autenticado, { habilitado: () => process.env.MCP_PERSONAL_ENABLED === "true", porMinutoIp: 60 });
+const handler = conGuardas(autenticado, { habilitado: () => process.env.MCP_PERSONAL_ENABLED === "true", porMinutoIp: LIMITES_MINUTO.personalPorIp });
 
 export { handler as GET, handler as POST };

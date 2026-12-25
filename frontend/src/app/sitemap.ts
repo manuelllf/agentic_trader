@@ -27,7 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...ESTILOS.map(e => `/estrategias/${slugDeEstilo(e.clave)}`),
     ...rutasCalculadoras,
     "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/legal/borrar-cuenta", "/liga",
-    "/quienes-somos", "/politica-editorial",
+    "/quienes-somos", "/politica-editorial", "/contacto",
     ...(asistentesMcpHabilitado() ? ["/mcp"] : [])]
     .flatMap(ruta => {
       // Cada página se lista en sus dos idiomas, y las dos entradas se anuncian entre sí.

@@ -1,5 +1,5 @@
 import { createMcpHandler } from "mcp-handler";
-import { conGuardas } from "@/lib/mcp/guardas";
+import { conGuardas, LIMITES_MINUTO } from "@/lib/mcp/guardas";
 import { registrarHerramientas } from "@/lib/mcp/herramienta";
 import { HERRAMIENTAS_PUBLICAS } from "@/lib/mcp/herramientas/publicas";
 
@@ -15,6 +15,6 @@ const mcp = createMcpHandler(
   },
 );
 
-const handler = conGuardas(mcp, { habilitado: () => process.env.MCP_PUBLIC_ENABLED === "true", porMinutoIp: 30 });
+const handler = conGuardas(mcp, { habilitado: () => process.env.MCP_PUBLIC_ENABLED === "true", porMinutoIp: LIMITES_MINUTO.publicoPorIp });
 
 export { handler as GET, handler as POST };

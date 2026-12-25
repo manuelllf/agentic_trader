@@ -31,7 +31,7 @@
 .lg .pg h2.pg-sec + .pg-txt, .lg .pg h2.pg-sec + .cu-cab { margin-top: 16px; }
 .lg .pg .pg-txt { margin-top: 8px; font-size: 17px; line-height: 24px; color: var(--ink2); }
 .lg .pg .pg-txt b, .lg .pg .pg-lead b { color: var(--ink); font-weight: 600; }
-.lg .pg .pg-a, .lg .pg .pg-lead a, .lg .pg .pg-txt a, .lg .pg-legal a, .lg .pg .cu-pie a { color: var(--accent); text-decoration: none; }
+.lg .pg .pg-a, .lg .pg .pg-lead a, .lg .pg .pg-txt a, .lg .pg .cu-celda.texto a, .lg .pg-legal a, .lg .pg .cu-pie a { color: var(--accent); text-decoration: none; }
 .lg .pg .pg-firma { margin-top: 28px; font-size: 13px; line-height: 18px; color: var(--muted); }
 .lg .pg .pg-firma a { color: var(--accent); text-decoration: none; }
 .lg .pg .pg-pie { margin-top: 28px; font-size: 13px; line-height: 18px; color: var(--muted); text-align: center; text-wrap: balance; }

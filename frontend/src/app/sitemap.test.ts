@@ -29,7 +29,7 @@ const FIJAS = [
   "/estrategias/estrategia-crecimiento", "/estrategias/estrategia-balance", "/estrategias/estrategia-castigadas",
   "/estrategias/estrategia-pequenas", ...RUTAS_CALCULADORAS,
   "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/legal/borrar-cuenta", "/liga",
-  "/quienes-somos", "/politica-editorial",
+  "/quienes-somos", "/politica-editorial", "/contacto",
 ];
 const TOTAL_FIJAS = FIJAS.length * 2;
 const TOTAL_BASE = TOTAL_FIJAS + 2;

@@ -60,6 +60,7 @@ export function gruposPie(conActivos = true, conMcp = asistentesMcpHabilitado())
       ...(conMcp ? [enlace("/mcp", "publico_pie_servidor_mcp")] : []),
       enlace("/quienes-somos", "publico_pie_quienes"),
       enlace("/politica-editorial", "publico_pie_politica"),
+      enlace("/contacto", "publico_pie_contacto"),
     ] },
     { clave: "publico_pie_grupo_estrategias", enlaces: [
       ...ESTRATEGIAS_CASA.map((e) => enlace(`/estrategias/${e.slug}`, CASA[e.clave].nombre, false)),
@@ -86,7 +87,7 @@ export const ENLACES_LEGALES: EnlacePublico[] = [
   enlace("/legal/aviso", "publico_legal_aviso"),
 ];
 
-const PAGINAS_CON_MARCO = /^\/(como-funciona|quienes-somos|politica-editorial|estrategias|aprender|legal|calculadoras|screener|mcp)(\/|$)/;
+const PAGINAS_CON_MARCO = /^\/(como-funciona|quienes-somos|politica-editorial|contacto|estrategias|aprender|legal|calculadoras|screener|mcp)(\/|$)/;
 
 /** Si la ruta es una página de la liga con la cabecera y el pie públicos (el resto de la liga es la app). */
 export function conMarcoPublico(pathname: string): boolean {

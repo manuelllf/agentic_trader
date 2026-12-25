@@ -28,6 +28,8 @@ describe("dejarPasar", () => {
     "/politica-editorial",
     "/en/about-us",
     "/en/editorial-policy",
+    "/contacto",
+    "/en/contact",
     "/en",
     "/en/liga",
     "/en/how-it-works",

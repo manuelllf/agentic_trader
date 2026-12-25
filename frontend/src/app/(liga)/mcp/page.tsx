@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "@/components/Enlace";
 import { normalizeLocale } from "@/i18n/locale";
 import { JsonLd, migasJsonLd } from "@/lib/jsonLd";
+import { LIMITES_MINUTO } from "@/lib/mcp/guardas";
 import { metadataCompartir } from "@/lib/sitio";
 import { asistentesMcpHabilitado } from "../cuenta/asistentes/habilitado";
 import { ORDEN_PROVEEDORES, PROVEEDORES, URL_MCP, URL_MCP_PUBLICO } from "../cuenta/asistentes/proveedores";
@@ -62,7 +63,15 @@ const FAQ = [
   ["asistentes_faq_4_titulo", "asistentes_faq_4_texto"],
   ["asistentes_faq_5_titulo", "asistentes_faq_5_texto"],
   ["asistentes_faq_6_titulo", "asistentes_faq_6_texto"],
+  ["asistentes_faq_7_titulo", "asistentes_faq_7_texto"],
 ] as const;
+
+// Las cifras de la página salen del código que las aplica, no de los textos.
+const contar = (filas: typeof HERRAMIENTAS_PUBLICO | typeof HERRAMIENTAS_PERSONAL) => filas.reduce((n, [, , nombres]) => n + nombres.length, 0);
+const CIFRAS = {
+  n: contar(HERRAMIENTAS_PUBLICO),
+  publico: LIMITES_MINUTO.publicoPorIp, cuenta: LIMITES_MINUTO.personalPorCuenta, ip: LIMITES_MINUTO.personalPorIp,
+};
 
 export async function generateMetadata() {
   if (!asistentesMcpHabilitado()) notFound();
@@ -88,7 +97,7 @@ export default async function McpPagina() {
       mainEntity: FAQ.map(([titulo, texto]) => ({
         "@type": "Question",
         name: t(titulo),
-        acceptedAnswer: { "@type": "Answer", text: t(texto) },
+        acceptedAnswer: { "@type": "Answer", text: t(texto, CIFRAS) },
       })),
     },
   ];
@@ -119,7 +128,7 @@ export default async function McpPagina() {
         <div key={titulo} className="asist-lim-fila">
           <dt>{t(titulo)}</dt>
           <dd>
-            {t(texto)}
+            {t(texto, CIFRAS)}
             <span className="asist-nombres">{nombres.map((nombre) => <code key={nombre}>{nombre}</code>)}</span>
           </dd>
         </div>
@@ -152,14 +161,14 @@ export default async function McpPagina() {
               <div className="asist-guia-card">
                 <div className="asist-guia-cab">
                   <h3>{t("asistentes_publico_nombre")}</h3>
-                  <p>{t("asistentes_publico_meta")}</p>
+                  <p>{t("asistentes_publico_meta", { n: contar(HERRAMIENTAS_PUBLICO) })}</p>
                 </div>
                 <FranjaDireccion url={URL_MCP_PUBLICO} {...copia} />
                 <p className="asist-txt">{t("asistentes_publico_texto")}</p>              </div>
               <div className="asist-guia-card">
                 <div className="asist-guia-cab">
                   <h3>{t("asistentes_personal_nombre")}</h3>
-                  <p>{t("asistentes_personal_meta")}</p>
+                  <p>{t("asistentes_personal_meta", { n: contar(HERRAMIENTAS_PERSONAL) })}</p>
                 </div>
                 <FranjaDireccion url={URL_MCP} {...copia} />
                 <p className="asist-txt">{t("asistentes_personal_texto")}</p>
@@ -270,7 +279,7 @@ export default async function McpPagina() {
               {FAQ.map(([titulo, texto]) => (
                 <div key={titulo} className="asist-lim-fila">
                   <dt>{t(titulo)}</dt>
-                  <dd>{t(texto)}</dd>
+                  <dd>{t(texto, CIFRAS)}</dd>
                 </div>
               ))}
             </dl>

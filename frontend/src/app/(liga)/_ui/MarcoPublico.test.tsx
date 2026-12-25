@@ -122,7 +122,7 @@ describe("PiePublico", () => {
     expect(textos(".pp-grupos .pp-titulo")).toEqual(["Vennett", "Estrategias", "Aprender", "Calculadoras"]);
     const grupo = (n: number) => [...contenedor.querySelectorAll(".pp-grupos nav")[n].querySelectorAll("a")];
     expect(grupo(0).map((a) => a.getAttribute("href"))).toEqual(
-      ["/", "/estrategias", "/liga", "/screener", "/privadas", "/quienes-somos", "/politica-editorial"]);
+      ["/", "/estrategias", "/liga", "/screener", "/privadas", "/quienes-somos", "/politica-editorial", "/contacto"]);
     expect(grupo(1).map((a) => a.textContent)).toEqual(["Alpha", "Omega", "Lambda", "Calidad a precio razonable",
       "Dividendo sostenible", "Crecimiento rentable", "Negocios maduros", "Balance sin deuda", "Castigadas y baratas",
       "Pequeñas con margen"]);

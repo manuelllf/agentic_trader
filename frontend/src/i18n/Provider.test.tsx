@@ -9,7 +9,7 @@ import { AmbitoMensajesCliente, LanguageProvider, useLanguage } from "./Provider
 import type { Locale } from "./locale";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => window.location.pathname }));
 vi.mock("@/lib/liga/cache", () => ({ refrescarPresentacion: vi.fn() }));
 vi.mock("./documento", () => ({ cargarDocumento: vi.fn() }));
 vi.mock("@/lib/liga/api", () => ({
@@ -186,11 +186,49 @@ describe("LanguageProvider al entrar en la cuenta", () => {
   it("sin elección en este dispositivo, manda el idioma guardado en la cuenta", async () => {
     document.cookie = "vennett_locale=en; Path=/";
     catalogoEs();
+    window.history.replaceState({}, "", "/mias");
     await montar("en");
     await act(async () => contexto?.setAccount({ id: "u3", locale: "es" }));
     await vi.waitFor(() => expect(contexto?.locale).toBe("es"));
     expect(guardarIdioma).not.toHaveBeenCalled();
     expect(cookie("vennett_locale")).toBe("es");
+  });
+
+  it.each([["/en/screener", "en", "es"], ["/screener", "es", "en"]] as const)(
+    "en %s la cuenta en otro idioma no mezcla los textos de la página", async (ruta, pagina, perfil) => {
+      catalogoEs();
+      window.history.replaceState({}, "", ruta);
+      await montar(pagina);
+      await act(async () => contexto?.setAccount({ id: "u8", locale: perfil }));
+      expect(contexto?.locale).toBe(pagina);
+      expect(document.documentElement.lang).toBe(pagina);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(cookie("vennett_locale")).toBe(perfil);
+    });
+
+  it("al pasar de una página pública a la app, manda el idioma de la cuenta", async () => {
+    catalogoEs();
+    window.history.replaceState({}, "", "/en/screener");
+    await montar("en");
+    await act(async () => contexto?.setAccount({ id: "u9", locale: "es" }));
+    window.history.replaceState({}, "", "/mias");
+    await act(async () => {
+      raiz?.render(<LanguageProvider locale="en" messages={{ common_idioma: "Language" }}><Captura /></LanguageProvider>);
+    });
+    await vi.waitFor(() => expect(contexto?.locale).toBe("es"));
+  });
+
+  it("un idioma elegido dentro de la app no se deshace al navegar", async () => {
+    catalogoEs();
+    window.history.replaceState({}, "", "/mias");
+    await montar("en");
+    await act(async () => contexto?.setAccount({ id: "u10", locale: "en" }));
+    await act(async () => { await contexto?.selectLocale("es"); });
+    window.history.replaceState({}, "", "/cuenta");
+    await act(async () => {
+      raiz?.render(<LanguageProvider locale="en" messages={{ common_idioma: "Language" }}><Captura /></LanguageProvider>);
+    });
+    expect(contexto?.locale).toBe("es");
   });
 
   it("al salir de la cuenta se queda el idioma, aunque el dispositivo esté en otro", async () => {

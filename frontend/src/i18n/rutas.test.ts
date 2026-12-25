@@ -29,7 +29,7 @@ describe("rutaEnIngles", () => {
   it.each([
     ["/", "/en"], ["/liga", "/en/liga"], ["/como-funciona", "/en/how-it-works"], ["/entrar", "/en/sign-in"],
     ["/registrar", "/en/sign-up"], ["/recuperar", "/en/recover"], ["/quienes-somos", "/en/about-us"],
-    ["/politica-editorial", "/en/editorial-policy"], ["/aprender", "/en/learn"],
+    ["/politica-editorial", "/en/editorial-policy"], ["/contacto", "/en/contact"], ["/aprender", "/en/learn"],
     ["/aprender/que-es-vennett", "/en/learn/what-is-vennett"],
     ["/estrategias/omega-caidas-fuertes", "/en/strategies/omega-sharp-drops"],
     ["/calculadoras/ahorro-mensual-objetivo", "/en/calculators/monthly-savings-goal"],
@@ -64,7 +64,7 @@ describe("esRutaTraducible", () => {
     "/calculadoras/rentabilidad-anualizada", "/en/calculators/annualized-return",
     "/calculadoras/activos", "/en/calculators/assets", "/en/calculadoras/activos",
     "/screener", "/en/screener", "/screener/acciones-per-bajo-eeuu", "/en/screener/low-pe-us-stocks",
-    "/mcp", "/en/mcp",
+    "/mcp", "/en/mcp", "/contacto", "/en/contact",
   ])("%s tiene versión en cada idioma", (ruta) => {
     expect(esRutaTraducible(ruta)).toBe(true);
   });

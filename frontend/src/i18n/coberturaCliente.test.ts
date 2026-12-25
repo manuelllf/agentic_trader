@@ -426,6 +426,7 @@ describe("Segmentación y cobertura estática de mensajes i18n en cliente", () =
       "app/(liga)/como-funciona/page.tsx",
       "app/(liga)/quienes-somos/page.tsx",
       "app/(liga)/politica-editorial/page.tsx",
+      "app/(liga)/contacto/page.tsx",
       "app/(liga)/legal/aviso/page.tsx",
       "app/(liga)/legal/privacidad/page.tsx",
       "app/(liga)/legal/terminos/page.tsx",

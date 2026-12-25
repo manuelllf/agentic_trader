@@ -20,6 +20,7 @@ const SEGMENTOS_ES_EN: Record<string, string> = {
   recuperar: "recover",
   "quienes-somos": "about-us",
   "politica-editorial": "editorial-policy",
+  contacto: "contact",
   aprender: "learn",
   estrategias: "strategies",
   calculadoras: "calculators",
@@ -111,7 +112,7 @@ const ESTRATEGIAS_EN_ES = invertir(ESTRATEGIAS_ES_EN);
 
 const TRADUCIBLES = [
   /^\/$/,
-  /^\/(liga|como-funciona|entrar|registrar|recuperar|quienes-somos|politica-editorial|mcp)$/,
+  /^\/(liga|como-funciona|entrar|registrar|recuperar|quienes-somos|politica-editorial|contacto|mcp)$/,
   /^\/aprender(?:\/[a-z0-9-]+)?$/,
   /^\/estrategias(?:\/[a-z0-9-]+)?$/,
   /^\/calculadoras(?:\/(?:interes-compuesto|ahorro-mensual-objetivo|fire|comisiones-fondos|rentabilidad-anualizada|activos))?$/,

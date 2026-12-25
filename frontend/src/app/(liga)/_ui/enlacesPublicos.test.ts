@@ -94,7 +94,7 @@ describe("páginas de la liga con cabecera y pie públicos", () => {
   it("incluye lo público y las calculadoras, en los dos idiomas, y deja fuera la app", () => {
     for (const ruta of ["/estrategias", "/en/strategies/alpha-ai-agent", "/aprender/crear-tu-estrategia", "/legal/terminos",
       "/como-funciona", "/quienes-somos", "/politica-editorial", "/calculadoras", "/en/calculators/fire",
-      "/mcp", "/en/mcp"]) {
+      "/mcp", "/en/mcp", "/contacto", "/en/contact"]) {
       expect(conMarcoPublico(ruta), ruta).toBe(true);
     }
     for (const ruta of ["/", "/liga", "/mias", "/cuenta", "/entrar", "/crear", "/privadas", "/asistentes"]) {

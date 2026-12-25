@@ -1,7 +1,7 @@
 "use client";
 
 import { NextIntlClientProvider, useMessages, type AbstractIntlMessages } from "next-intl";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { LOCALE_CHANGED, LOCALE_COOKIE, normalizeLocale, idiomaAlEntrar, idiomaDeRuta,
   deviceLocale, paginaPublicaIdioma, readCookie, VISITOR_COOKIE, type Locale } from "./locale";
@@ -36,10 +36,16 @@ function clearVisitorLocale() {
   document.cookie = `${VISITOR_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${security}`;
 }
 
+/** En estas páginas el idioma lo fija la URL: cambiarlo en cliente dejaría la mitad de los textos en el otro. */
+function idiomaFijadoPorUrl(ruta: string): boolean {
+  return idiomaDeRuta(ruta) !== null || paginaPublicaIdioma(ruta);
+}
+
 export function LanguageProvider({ locale: initialLocale, messages: initialMessages, children }: {
   locale: Locale; messages: AbstractIntlMessages; children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [locale, setLocale] = useState(initialLocale);
   const [messages, setMessages] = useState(initialMessages);
   const [localeServidor, setLocaleServidor] = useState(initialLocale);
@@ -47,6 +53,8 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
   const [pending, transition] = useTransition();
   const [failure, setFailure] = useState(false);
   const account = useRef<Account | null>(null);
+  // Idioma que quiere quien tiene la sesión: manda en la app, no en las páginas con idioma fijo.
+  const idiomaCuenta = useRef<Locale | null>(null);
   const defaultLocale = useRef(initialLocale);
   const visibleLocale = useRef(initialLocale);
   const revision = useRef(0);
@@ -116,6 +124,7 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
 
   const selectLocale = useCallback(async (next: Locale) => {
     const { pathname, search, hash } = window.location;
+    if (account.current) idiomaCuenta.current = next;
     if (!esRutaTraducible(pathname)) {
       await applyLocale(next, { visitor: account.current === null, persist: true });
       await saveInAccount(next);
@@ -136,14 +145,17 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
     const previous = account.current;
     if (previous?.id === next?.id) return;
     account.current = next;
+    idiomaCuenta.current = null;
     // Al salir de la cuenta, el idioma se queda: es la preferencia del usuario.
     if (!next) return;
-    const decision = idiomaAlEntrar({
-      elegido: normalizeLocale(readCookie(VISITOR_COOKIE, document.cookie)),
-      perfil: next.locale,
-      actual: visibleLocale.current,
-    });
-    if (decision.idioma !== visibleLocale.current) void applyLocale(decision.idioma, { visitor: false, persist: true });
+    const elegido = normalizeLocale(readCookie(VISITOR_COOKIE, document.cookie));
+    const decision = idiomaAlEntrar({ elegido, perfil: next.locale, actual: visibleLocale.current });
+    if (elegido ?? next.locale) idiomaCuenta.current = decision.idioma;
+    if (idiomaFijadoPorUrl(window.location.pathname)) {
+      if (idiomaCuenta.current) saveCookies(idiomaCuenta.current, false);
+    } else if (decision.idioma !== visibleLocale.current) {
+      void applyLocale(decision.idioma, { visitor: false, persist: true });
+    }
     if (!decision.guardar) {
       if (decision.limpiar) clearVisitorLocale();
       return;
@@ -169,11 +181,18 @@ export function LanguageProvider({ locale: initialLocale, messages: initialMessa
 
   // En las páginas públicas el idioma del dispositivo no cambia la página; cambiarlo aquí dejaría el texto en español con `lang="en"`.
   useEffect(() => {
-    if (idiomaDeRuta(window.location.pathname) || paginaPublicaIdioma(window.location.pathname)) return;
+    if (idiomaFijadoPorUrl(window.location.pathname)) return;
     if (account.current || normalizeLocale(readCookie(LOCALE_COOKIE, document.cookie))) return;
     const detected = deviceLocale(navigator.languages, navigator.language);
     if (detected !== defaultLocale.current) void applyLocale(detected, { visitor: false, persist: false });
   }, [applyLocale]);
+
+  // Al pasar de una página con idioma fijo a la app, vuelve el idioma de la cuenta.
+  useEffect(() => {
+    const deseado = idiomaCuenta.current;
+    if (!deseado || deseado === visibleLocale.current || idiomaFijadoPorUrl(window.location.pathname)) return;
+    void applyLocale(deseado, { visitor: false, persist: true });
+  }, [pathname, applyLocale]);
 
   useEffect(() => {
     document.documentElement.lang = locale;

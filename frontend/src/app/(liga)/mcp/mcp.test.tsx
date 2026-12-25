@@ -39,6 +39,7 @@ vi.mock("@/components/Enlace", () => ({
   ),
 }));
 
+import { LIMITES_MINUTO } from "@/lib/mcp/guardas";
 import { HERRAMIENTAS_PERSONALES } from "@/lib/mcp/herramientas/personales";
 import { HERRAMIENTAS_PUBLICAS } from "@/lib/mcp/herramientas/publicas";
 import AsistentesPagina, { generateMetadata } from "./page";
@@ -124,6 +125,18 @@ describe("página pública del servidor MCP", () => {
     expect(bloque("herramientas-personales").sort()).toEqual(HERRAMIENTAS_PERSONALES.map((h) => h.nombre).sort());
   });
 
+  it("cuenta las herramientas y publica los límites que aplica el servidor", async () => {
+    const es = await pintar("es");
+    expect(es).toContain(`Sin cuenta · ${HERRAMIENTAS_PUBLICAS.length} herramientas`);
+    expect(es).toContain(`Con tu cuenta · ${HERRAMIENTAS_PERSONALES.length} herramientas`);
+    expect(es).toContain(`Las ${HERRAMIENTAS_PUBLICAS.length} de arriba`);
+    expect(es).toContain(`${LIMITES_MINUTO.publicoPorIp} peticiones por minuto`);
+    const en = await pintar("en");
+    expect(en).toContain(`With your account · ${HERRAMIENTAS_PERSONALES.length} tools`);
+    expect(en).toContain(`${LIMITES_MINUTO.publicoPorIp} requests per minute`);
+    expect(en).toContain(`${LIMITES_MINUTO.personalPorCuenta} per minute for each account and ${LIMITES_MINUTO.personalPorIp} from`);
+  });
+
   it("enlaza la ficha de Glama en español y en inglés, sin imagen", async () => {
     const url = "https://glama.ai/mcp/connectors/app.vennett/vennett";
     const es = await pintar("es");
@@ -146,7 +159,7 @@ describe("página pública del servidor MCP", () => {
     expect(html).toContain('href="/registrar?next=/crear"');
   });
 
-  it("declara migas de pan y las seis preguntas frecuentes en datos estructurados", async () => {
+  it("declara migas de pan y las siete preguntas frecuentes en datos estructurados", async () => {
     const html = await pintar("es");
     const scripts = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)].flatMap((m) => {
       const parsed = JSON.parse(m[1].replaceAll("&quot;", '"').replaceAll("&amp;", "&")) as Record<string, unknown> | Record<string, unknown>[];
@@ -158,7 +171,8 @@ describe("página pública del servidor MCP", () => {
       { "@type": "ListItem", position: 2, name: asistentesEs.asistentes_titulo, item: "https://vennett.app/mcp" },
     ]);
     const faq = scripts.find((s) => s["@type"] === "FAQPage") as { mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }> };
-    expect(faq.mainEntity).toHaveLength(6);
+    expect(faq.mainEntity).toHaveLength(7);
+    for (const pregunta of faq.mainEntity) expect(pregunta.acceptedAnswer.text).not.toMatch(/[{}]/);
     expect(faq.mainEntity[5]).toEqual({
       "@type": "Question",
       name: asistentesEs.asistentes_faq_6_titulo,

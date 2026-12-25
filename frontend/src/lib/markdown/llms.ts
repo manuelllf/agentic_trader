@@ -107,6 +107,7 @@ export function generarLlmsTxt({ articulosEs, articulosEn, tEs, tEn, conActivos 
     `- [${tEn.t("blog_title")} (EN)](${URL_PUBLICA}/en/blog)`,
     `- [Quiénes somos](${urlEs("/quienes-somos")})`,
     `- [Política editorial](${urlEs("/politica-editorial")})`,
+    `- [Contacto](${urlEs("/contacto")})`,
     `- [Aviso legal](${urlEs("/legal/aviso")})`,
     `- [Privacidad](${urlEs("/legal/privacidad")})`,
     `- [Términos](${urlEs("/legal/terminos")})`,

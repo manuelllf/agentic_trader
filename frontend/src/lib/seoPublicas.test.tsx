@@ -31,6 +31,7 @@ import { generateMetadata as metaPantalla } from "@/app/(liga)/pantallas/[slug]/
 import { generateMetadata as metaLiga } from "@/app/(liga)/liga/layout";
 import { generateMetadata as metaQuienesSomos } from "@/app/(liga)/quienes-somos/page";
 import { generateMetadata as metaPoliticaEditorial } from "@/app/(liga)/politica-editorial/page";
+import { generateMetadata as metaContacto } from "@/app/(liga)/contacto/page";
 import { generateMetadata as metaMcp } from "@/app/(liga)/mcp/page";
 import { metadataBlog } from "@/app/(blog)/_blog/paginas";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
@@ -99,6 +100,7 @@ async function metadataDeRuta(rutaBase: string, idioma: Locale): Promise<Metadat
     "/liga": metaLiga,
     "/quienes-somos": metaQuienesSomos,
     "/politica-editorial": metaPoliticaEditorial,
+    "/contacto": metaContacto,
     "/mcp": metaMcp,
     "/blog": () => metadataBlog(idioma),
   };
