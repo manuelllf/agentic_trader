@@ -7,19 +7,22 @@ import { capturarProcedencia, decodificarProcedencia, reiniciarProcedencia } fro
 
 const mocks = vi.hoisted(() => ({
   acceso: null as null | { registro_abierto: boolean; correo_disponible: boolean },
+  idioma: "es",
   solicitarCorreo: vi.fn(),
   signInWithPassword: vi.fn(),
   signInWithOAuth: vi.fn(),
+  irAPagina: vi.fn(),
 }));
-vi.mock("@/lib/liga/supabase", () => ({
+vi.mock("@/lib/liga/supabase", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useSupabase: () => ({
     auth: {
       signInWithPassword: mocks.signInWithPassword,
       signInWithOAuth: mocks.signInWithOAuth,
     },
   }),
-  destinoSeguro: (next: string | null, porDefecto = "/liga") => (next?.startsWith("/") ? next : porDefecto),
 }));
+vi.mock("@/lib/navegar", () => ({ irAPagina: mocks.irAPagina }));
 vi.mock("@/lib/liga/registro", () => ({
   useAccesoCorreo: () => mocks.acceso,
   claveValida: () => true,
@@ -35,7 +38,7 @@ vi.mock("../_ui/AccesoProveedor", () => ({
 }));
 vi.mock("next-intl", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useLocale: () => "es",
+  useLocale: () => mocks.idioma,
   useTranslations: () => Object.assign(
     (key: string) => mensajes[key as keyof typeof mensajes] ?? key,
     { rich: (key: string) => mensajes[key as keyof typeof mensajes] ?? key },
@@ -47,6 +50,7 @@ import Registrar from "./page";
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(() => {
+  mocks.idioma = "es";
   reiniciarProcedencia();
   document.documentElement.lang = "es";
   Object.defineProperty(document, "referrer", { value: "", configurable: true });
@@ -144,4 +148,93 @@ it("el alta por correo envia la procedencia capturada en memoria", async () => {
     alias: "ana_1",
     procedencia: { plataforma: "web", idioma: "es", ruta: "/como-funciona", utm_source: "x" },
   }));
+});
+
+async function rellenarYEnviar() {
+  const inputs = [...host.querySelectorAll("input")];
+  const valores: [HTMLInputElement, string][] = [
+    [inputs.find(i => i.type === "email")!, "ana@example.com"],
+    [inputs.find(i => i.type === "text")!, "ana_1"],
+    [inputs.find(i => i.type === "password")!, "UnaClave!"],
+    [inputs.find(i => i.type === "number")!, "30"],
+  ];
+  await act(async () => {
+    for (const [input, valor] of valores) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, valor);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    inputs.find(i => i.type === "checkbox")!.click();
+  });
+  await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+}
+
+function altaPreparada() {
+  mocks.acceso = { registro_abierto: true, correo_disponible: true };
+  mocks.solicitarCorreo.mockResolvedValue(null);
+}
+
+it("el alta por correo con next interno va a ese destino al iniciar sesion", async () => {
+  window.history.replaceState(null, "", "/registrar?next=%2Fcrear%3Festilo%3Ddividendo");
+  altaPreparada();
+  mocks.signInWithPassword.mockResolvedValue({ error: null });
+  await montar();
+  await rellenarYEnviar();
+  expect(mocks.irAPagina).toHaveBeenCalledWith("/crear?estilo=dividendo");
+});
+
+it("el alta por correo con un next externo cae a /liga", async () => {
+  window.history.replaceState(null, "", "/registrar?next=https%3A%2F%2Fevil.example%2Fphish");
+  altaPreparada();
+  mocks.signInWithPassword.mockResolvedValue({ error: null });
+  await montar();
+  await rellenarYEnviar();
+  expect(mocks.irAPagina).toHaveBeenCalledWith("/liga");
+});
+
+it("el alta por correo con un next de protocolo relativo cae a /liga", async () => {
+  window.history.replaceState(null, "", "/registrar?next=%2F%2Fevil.example%2Fphish");
+  altaPreparada();
+  mocks.signInWithPassword.mockResolvedValue({ error: null });
+  await montar();
+  await rellenarYEnviar();
+  expect(mocks.irAPagina).toHaveBeenCalledWith("/liga");
+});
+
+it("el alta por correo con un next de segmentos de punto que sale a otra web cae a /liga", async () => {
+  window.history.replaceState(null, "", "/registrar?next=%2F.%2F%2Fevil.example");
+  altaPreparada();
+  mocks.signInWithPassword.mockResolvedValue({ error: null });
+  await montar();
+  await rellenarYEnviar();
+  expect(mocks.irAPagina).toHaveBeenCalledWith("/liga");
+});
+
+it("el alta por correo sin next mantiene /en/liga en ingles", async () => {
+  mocks.idioma = "en";
+  window.history.replaceState(null, "", "/en/sign-up");
+  altaPreparada();
+  mocks.signInWithPassword.mockResolvedValue({ error: null });
+  await montar();
+  await rellenarYEnviar();
+  expect(mocks.irAPagina).toHaveBeenCalledWith("/en/liga");
+});
+
+it("pendiente de confirmar, Volver a entrar conserva el next interno", async () => {
+  window.history.replaceState(null, "", "/registrar?next=%2Fcrear%3Festilo%3Ddividendo");
+  altaPreparada();
+  mocks.signInWithPassword.mockResolvedValue({ error: new Error("confirmar") });
+  await montar();
+  await rellenarYEnviar();
+  const enlace = [...host.querySelectorAll("a")].find(a => a.textContent === mensajes.auth_volver_entrar);
+  expect(enlace?.getAttribute("href")).toBe("/entrar?next=%2Fcrear%3Festilo%3Ddividendo");
+});
+
+it("pendiente de confirmar, un next externo no se conserva en Volver a entrar", async () => {
+  window.history.replaceState(null, "", "/registrar?next=https%3A%2F%2Fevil.example%2Fphish");
+  altaPreparada();
+  mocks.signInWithPassword.mockResolvedValue({ error: new Error("confirmar") });
+  await montar();
+  await rellenarYEnviar();
+  const enlace = [...host.querySelectorAll("a")].find(a => a.textContent === mensajes.auth_volver_entrar);
+  expect(enlace?.getAttribute("href")).toBe("/entrar");
 });

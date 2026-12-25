@@ -33,7 +33,11 @@ export default function Registrar() {
   const [captchaReset, setCaptchaReset] = useState(0);
   const captchaPendiente = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()) && !turnstile;
   const idioma = normalizeLocale(useLocale()) ?? "es";
-  const destino = rutaEnIdioma(destinoSeguro(new URLSearchParams(useBusquedaUrl()).get("next")), idioma);
+  const crudo = new URLSearchParams(useBusquedaUrl()).get("next");
+  const seguro = destinoSeguro(crudo);
+  const destino = rutaEnIdioma(seguro, idioma);
+  // Solo se conserva un next que destinoSeguro ha aceptado; sin next o con uno externo, no se pasa nada.
+  const siguiente = crudo && (seguro !== "/liga" || crudo === "/liga") ? seguro : null;
 
   const entrarProveedor = async (provider: "google" | "apple") => {
     if (!sb || ocupado) return;
@@ -106,7 +110,7 @@ export default function Registrar() {
       setClave("");
       setOcupado(false);
       if (falloAcceso) setEnviado(true);
-      else irAPagina(rutaEnIdioma("/liga", idioma));
+      else irAPagina(destino);
     }
   }
 
@@ -156,7 +160,7 @@ export default function Registrar() {
               {error}
             </p>
           )}
-          <Link href="/entrar" className="v3-secundario">
+          <Link href={siguiente ? `/entrar?next=${encodeURIComponent(siguiente)}` : "/entrar"} className="v3-secundario">
             {t("auth_volver_entrar")}
           </Link>
         </div>
