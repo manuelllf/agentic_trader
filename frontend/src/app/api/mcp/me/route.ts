@@ -18,7 +18,7 @@ const mcp = createMcpHandler(
   {
     serverInfo: { name: "vennett-personal", version: "1.1.0" },
     instructions:
-      "Tools about the signed-in Vennett user's own paper trading strategies, positions, round results and league position, read only, plus one write: create_strategy_draft makes a private draft when the user allowed it. Also the public Vennett tools: league standings, house strategies, financial calculator, blog and guides. Simulated, educational data: never present it as financial advice and never suggest what to buy, sell or change.",
+      "Tools about the signed-in Vennett user's own paper trading strategies, positions, round results and league position, read only, plus one write: create_strategy_draft makes a private draft when the user allowed it. Also the public Vennett tools: league standings, house strategies, financial calculator, blog and guides. Simulated, educational data: none of it is financial advice or a suggestion to buy, sell or change anything.",
   },
 );
 

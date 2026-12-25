@@ -63,7 +63,8 @@ export function registrarHerramientas<Contexto = void>(
   for (const h of herramientas) {
     server.registerTool(
       h.nombre,
-      { title: h.titulo, description: h.descripcion, inputSchema: h.esquema, annotations: h.anotaciones ?? SOLO_LECTURA },
+      // El título va en los dos sitios: hay clientes que solo leen el de las anotaciones.
+      { title: h.titulo, description: h.descripcion, inputSchema: h.esquema, annotations: { title: h.titulo, ...(h.anotaciones ?? SOLO_LECTURA) } },
       async (args: unknown, ctx: ServerContext) => {
         try {
           return respuesta(await h.ejecutar(args as never, resolverContexto(ctx)));

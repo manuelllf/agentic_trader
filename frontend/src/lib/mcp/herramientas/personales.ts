@@ -270,7 +270,7 @@ const crearBorrador: DefinicionHerramienta<typeof esquemaCrear, ContextoPersonal
   nombre: "create_strategy_draft",
   titulo: "Create a private strategy draft",
   descripcion:
-    "Creates ONE private draft strategy in the signed-in user's Vennett account from a recipe (build it with get_strategy_catalog and validate it with check_strategy_draft first). It only works if the user allowed this assistant to create drafts when connecting or later in Your account. It cannot enrol the strategy in a round, publish it, or change or delete anything that already exists: the user reviews and saves it in the app.",
+    "Creates ONE private draft strategy in the signed-in user's Vennett account from a recipe, in the same format that check_strategy_draft accepts. It only works if the user allowed this assistant to create drafts when connecting or later in Your account. It cannot enrol the strategy in a round, publish it, or change or delete anything that already exists: the user reviews and saves it in the app.",
   esquema: esquemaCrear,
   anotaciones: ESCRITURA_BORRADOR,
   async ejecutar({ name, idea, rules, excluded_tickers, question, weights, company_count, allocation, max_per_sector, lang }, { token }) {
@@ -305,7 +305,7 @@ const catalogoPersonal: HerramientaAny<ContextoPersonal> = {
 const comprobarPersonal: HerramientaAny<ContextoPersonal> = {
   ...comprobarBorrador,
   descripcion:
-    "Checks a draft strategy recipe against Vennett's engine WITHOUT saving anything. Returns whether it is valid and, if not, what to fix in plain language. Run it before create_strategy_draft.",
+    "Checks a draft strategy recipe against Vennett's engine WITHOUT saving anything. Returns whether it is valid and, if not, what to fix in plain language. It takes the same recipe as create_strategy_draft.",
   async ejecutar(args: Parameters<typeof comprobarBorrador.ejecutar>[0]) {
     const r = await comprobarBorrador.ejecutar(args);
     if (r.datos.valid) {

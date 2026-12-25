@@ -21,7 +21,7 @@ export const catalogoDeEstrategias: DefinicionHerramienta<typeof esquemaCatalogo
   nombre: "get_strategy_catalog",
   titulo: "Strategy building blocks",
   descripcion:
-    "Vennett's catalog to build a strategy: the rules a user can combine (with parameters and limits), the weights, the number of companies, allocation, sector cap and example presets. Use it to turn a user's idea into a draft recipe, then validate it with check_strategy_draft. Rule keys and parameter names are used exactly as returned.",
+    "Vennett's catalog to build a strategy: the rules a user can combine (with parameters and limits), the weights, the number of companies, allocation, sector cap and example presets. Its rule keys and parameter names are the ones accepted by check_strategy_draft.",
   esquema: esquemaCatalogo,
   async ejecutar({ lang }) {
     const r = await consultarPublico<CatalogoApi>("/catalogo", { lang, revalidar: 3600 });

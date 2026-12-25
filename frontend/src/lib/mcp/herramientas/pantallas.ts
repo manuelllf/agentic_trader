@@ -125,7 +125,7 @@ export const detallePantalla: DefinicionHerramienta<typeof esquemaDetalle> = {
   nombre: "get_stock_screen",
   titulo: "One stock screen",
   descripcion:
-    "Get one Vennett stock screen by slug (Spanish or English): exact rule and sort order, scan date, summary counts and the first rows (ticker, company, sector, Vennett score, previous score, change, P/E and public metrics), plus entries and exits versus the previous scan. Use list_stock_screens first to discover slugs.",
+    "Get one Vennett stock screen by slug (Spanish or English): exact rule and sort order, scan date, summary counts and the first rows (ticker, company, sector, Vennett score, previous score, change, P/E and public metrics), plus entries and exits versus the previous scan. The available slugs are the ones returned by list_stock_screens.",
   esquema: esquemaDetalle,
   async ejecutar({ slug, limit, lang }) {
     const p = PANTALLAS.find((x) => x.slug === slug || x.slugEn === slug);

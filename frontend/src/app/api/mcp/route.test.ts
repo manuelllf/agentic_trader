@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { reiniciarLimites } from "@/lib/mcp/guardas";
+import { LIMITES_MINUTO, reiniciarLimites } from "@/lib/mcp/guardas";
 import { GET, POST } from "./route";
 
 const VERSION = "2026-07-28";
@@ -62,7 +62,9 @@ describe("MCP público", () => {
 
   it("lista las once herramientas, todas de solo lectura", async () => {
     const cuerpo = await (await moderna("tools/list")).json();
-    const tools = cuerpo.result.tools as { name: string; annotations: unknown }[];
+    const tools = cuerpo.result.tools as { name: string; title: string; annotations: { title?: string } }[];
+    // El directorio de Claude lee el título en las anotaciones, no solo en la herramienta.
+    expect(tools.filter((t) => !t.title || t.annotations.title !== t.title).map((t) => t.name)).toEqual([]);
     expect(tools.map((t) => t.name)).toEqual([
       "get_league_standings", "get_house_strategies", "run_financial_calculator",
       "search_blog_articles", "get_blog_article", "get_glossary_guide",
@@ -319,8 +321,15 @@ describe("MCP público", () => {
     expect((await moderna("server/discover", {}, { origin: "https://vennett.app" })).status).toBe(200);
     reiniciarLimites();
     let ultima = 200;
-    for (let i = 0; i < 35; i++) ultima = (await moderna("server/discover", {}, { "x-forwarded-for": "1.2.3.4" })).status;
+    for (let i = 0; i <= LIMITES_MINUTO.publicoPorIp; i++) ultima = (await moderna("server/discover", {}, { "x-forwarded-for": "1.2.3.4" })).status;
     expect(ultima).toBe(429);
+  });
+
+  it("deja trabajar a muchos usuarios de un asistente que comparten IP", async () => {
+    // Cincuenta usuarios con cuatro peticiones cada uno (inicio, aviso, lista y llamada) en el mismo minuto.
+    const estados = new Set<number>();
+    for (let i = 0; i < 200; i++) estados.add((await moderna("server/discover", {}, { "x-forwarded-for": "160.79.104.10" })).status);
+    expect([...estados]).toEqual([200]);
   });
 
   it("corta los cuerpos grandes", async () => {

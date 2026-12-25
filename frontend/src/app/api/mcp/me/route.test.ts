@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { reiniciarLimites } from "@/lib/mcp/guardas";
+import { LIMITES_MINUTO, reiniciarLimites } from "@/lib/mcp/guardas";
 import { HERRAMIENTAS_PUBLICAS } from "@/lib/mcp/herramientas/publicas";
 
 vi.mock("@/lib/mcp/sesion", async (original) => ({
@@ -75,7 +75,8 @@ describe("MCP personal", () => {
   });
 
   it("lista las herramientas personales: todo lectura salvo la de borradores", async () => {
-    const cuerpo = (await (await pedir("tools/list", {}, "token-bueno")).json()) as { result: { tools: { name: string; annotations: unknown }[] } };
+    const cuerpo = (await (await pedir("tools/list", {}, "token-bueno")).json()) as { result: { tools: { name: string; title: string; annotations: { title?: string } }[] } };
+    expect(cuerpo.result.tools.filter((t) => !t.title || t.annotations.title !== t.title).map((t) => t.name)).toEqual([]);
     expect(cuerpo.result.tools.map((t) => t.name)).toEqual([
       "get_my_strategies", "get_my_strategy_detail", "get_my_jornada_results", "get_my_round_attribution", "get_my_league_position",
       "get_strategy_catalog", "check_strategy_draft", "create_strategy_draft",
@@ -200,7 +201,7 @@ describe("MCP personal", () => {
   it("limita las peticiones por usuario", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("[]"));
     let ultima = 200;
-    for (let i = 0; i < 25; i++) ultima = (await pedir("tools/call", { name: "get_my_strategies", arguments: {} }, "token-bueno")).status;
+    for (let i = 0; i <= LIMITES_MINUTO.personalPorCuenta; i++) ultima = (await pedir("tools/call", { name: "get_my_strategies", arguments: {} }, "token-bueno")).status;
     expect(ultima).toBe(429);
   });
 });

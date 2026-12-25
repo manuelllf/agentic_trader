@@ -5,8 +5,11 @@ export const ORIGENES_PERMITIDOS = ["https://vennett.app", "https://www.vennett.
 const ORIGEN_LOCAL = /^https?:\/\/localhost(:\d+)?$/;
 export const MAX_BYTES = 16 * 1024;
 
-/** Peticiones por minuto que aplica cada servidor. La página `/mcp` publica estos mismos números. */
-export const LIMITES_MINUTO = { publicoPorIp: 30, personalPorIp: 60, personalPorCuenta: 20 } as const;
+/**
+ * Peticiones por minuto que aplica cada servidor; la página `/mcp` publica estos mismos números.
+ * El tope por IP es alto porque todos los usuarios de un asistente llegan desde unas pocas IP suyas.
+ */
+export const LIMITES_MINUTO = { publicoPorIp: 600, personalPorIp: 600, personalPorCuenta: 120 } as const;
 
 type Ventana = { inicio: number; n: number };
 const ventanas = new Map<string, Ventana>();

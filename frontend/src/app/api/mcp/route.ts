@@ -11,7 +11,7 @@ const mcp = createMcpHandler(
   {
     serverInfo: { name: "vennett-public", version: "1.0.0" },
     instructions:
-      "Public, read-only tools for Vennett (vennett.app), a paper trading league and financial education site. Everything is simulated or educational: never present it as financial advice. Cite the source_url returned with each answer.",
+      "Public, read-only tools for Vennett (vennett.app), a paper trading league and financial education site. Everything is simulated or educational and none of it is financial advice. Answers include a source_url with the page the data comes from.",
   },
 );
 
