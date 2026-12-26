@@ -18,6 +18,8 @@ export type PropsBoton = {
   compacto?: boolean;
   /** Marca opcional a la izquierda del texto, en fila. */
   icono?: ReactNode;
+  /** Nombre accesible cuando el texto solo no distingue este botón de otros iguales. */
+  accessibilityLabel?: string;
 };
 
 const ANDROID = Platform.OS === "android";
@@ -32,6 +34,7 @@ export function Boton({
   neutro = false,
   compacto = false,
   icono,
+  accessibilityLabel,
 }: PropsBoton) {
   const { color, esquema } = useTema();
   const alto = compacto ? 40 : 50;
@@ -73,6 +76,7 @@ export function Boton({
     <View style={[styles.marco, !compacto && styles.anchoCompleto, { borderRadius: radio, backgroundColor: fondo }]}>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled: deshabilitado }}
         disabled={deshabilitado}
         onPress={onPress}

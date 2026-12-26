@@ -2,6 +2,7 @@ import { StyleSheet } from "react-native";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Button, Host, Text as SwiftText } from "@expo/ui/swift-ui";
 import {
+  accessibilityLabel,
   buttonBorderShape,
   buttonStyle,
   controlSize,
@@ -31,6 +32,7 @@ export function Boton({
   peligro = false,
   neutro = false,
   compacto = false,
+  accessibilityLabel: etiqueta,
 }: PropsBoton) {
   const { color, esquema } = useTema();
   const alto = compacto ? 40 : 50;
@@ -62,6 +64,7 @@ export function Boton({
     buttonBorderShape("capsule"),
     controlSize(compacto ? "regular" : "large"),
     ...(colorTinte ? [tint(colorTinte)] : []),
+    ...(etiqueta ? [accessibilityLabel(etiqueta)] : []),
     disabled(deshabilitado),
   ];
 

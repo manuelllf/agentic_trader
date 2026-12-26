@@ -35,8 +35,10 @@ export interface Sesiones {
   niveles(): Promise<{ actual: NivelSesion | null; siguiente: NivelSesion | null }>;
   /** Los factores de código de la cuenta (la app 2FA). */
   factoresTotp(): Promise<FactorTotp[]>;
-  /** Empieza el alta de un factor: devuelve el QR y la clave a mano para la app de códigos. */
-  inscribirTotp(): Promise<InscripcionTotp>;
+  /** Empieza el alta de un factor con ese nombre visible: devuelve el QR y la clave a mano para la app de códigos. */
+  inscribirTotp(nombre: string): Promise<InscripcionTotp>;
+  /** Pide por correo la recuperación del segundo factor (sesión `aal1`). Nunca ejecuta: eso es solo web. */
+  solicitarRecuperacion(idioma: "es" | "en"): Promise<ResultadoSolicitarRecuperacion>;
   /** Comprueba un código de 6 cifras contra un factor (alta o acceso). */
   verificarTotp(factorId: string, codigo: string): Promise<void>;
   desinscribirTotp(factorId: string): Promise<void>;
@@ -68,7 +70,21 @@ export interface AsistenteConectado {
 }
 
 export type NivelSesion = "aal1" | "aal2";
-export type FactorTotp = { id: string; verificado: boolean };
+export type FactorTotp = {
+  id: string;
+  verificado: boolean;
+  /** Nombre visible en Supabase; `null` en factores de antes de poder nombrarlo. */
+  nombre: string | null;
+  /** Alta en Supabase (ISO); `null` si no viene. */
+  creadaEn: string | null;
+};
+
+/** Respuesta de pedir la recuperación, con el caso a la vista para enseñar su pantalla. */
+export type ResultadoSolicitarRecuperacion =
+  | { estado: "ok"; listaEn?: string }
+  | { estado: "pendiente"; listaEn: string }
+  | { estado: "admin" }
+  | { estado: "error"; mensaje: string };
 export type InscripcionTotp = { id: string; qr: string; secreto: string };
 
 export type PermisoAvisos = "concedido" | "denegado" | "pendiente";

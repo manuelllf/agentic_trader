@@ -21,7 +21,7 @@ import { PantallaError } from "@/funciones/errores";
 import { almacen } from "@/infra/almacen";
 import { entorno } from "@/infra/entorno";
 import { red } from "@/infra/red";
-import { sesiones } from "@/infra/sesion";
+import { fijarUrlApi, sesiones } from "@/infra/sesion";
 
 // La primera ruta es la de arranque (index), no las pestañas: así siempre se pide la configuración.
 export const unstable_settings = { initialRouteName: "index" };
@@ -42,6 +42,7 @@ SplashScreen.preventAutoHideAsync();
 
 // Aquí, y solo aquí, se eligen los adaptadores: el resto de la app recibe puertos.
 instalarNotificaciones(notificaciones);
+fijarUrlApi(entorno.apiUrl);
 
 export default function RaizLayout() {
   return (

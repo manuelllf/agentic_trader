@@ -128,14 +128,16 @@ export function useEntrarApple() {
   });
 }
 
-/** Completa el acceso con el código de dos pasos de la cuenta. */
-export function useVerificarAcceso() {
+/** Completa el acceso con el código del método elegido (el último usado no hace falta). */
+export function useVerificarAcceso(factorId: string | undefined) {
   const sesiones = useSesiones();
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: async (codigo: string) => {
-      const factores = await sesiones.factoresTotp();
-      const activo = factores.find((f) => f.verificado);
+      let activo = factorId
+        ? (await sesiones.factoresTotp()).find((f) => f.id === factorId && f.verificado)
+        : undefined;
+      activo ??= (await sesiones.factoresTotp()).find((f) => f.verificado);
       if (!activo) throw new ErrorApi(401);
       await sesiones.verificarTotp(activo.id, codigo);
       await sesiones.refrescar();
@@ -143,6 +145,14 @@ export function useVerificarAcceso() {
     onSuccess: () => {
       void cliente.invalidateQueries({ queryKey: ["sesion", "niveles"] });
     },
+  });
+}
+
+/** Pide la recuperación del segundo factor por correo desde el paso del código. */
+export function useSolicitarRecuperacion() {
+  const sesiones = useSesiones();
+  return useMutation({
+    mutationFn: (idioma: "es" | "en") => sesiones.solicitarRecuperacion(idioma),
   });
 }
 

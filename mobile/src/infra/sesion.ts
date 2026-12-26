@@ -1,7 +1,16 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as WebBrowser from "expo-web-browser";
-import type { FactorTotp, InscripcionTotp, NivelSesion, Sesiones } from "@/compartido/plataforma/puertos";
+import type {
+  FactorTotp, InscripcionTotp, NivelSesion, ResultadoSolicitarRecuperacion, Sesiones,
+} from "@/compartido/plataforma/puertos";
 import { supabase, almacenSesion, claveSesionSupabase } from "./supabase";
+
+// La raíz de la app fija la dirección de la API al montar el adaptador (sin leer el
+// entorno aquí, el módulo se puede probar sin cargar la configuración de la app).
+let urlApi = "";
+export function fijarUrlApi(url: string) {
+  urlApi = url.replace(/\/+$/, "");
+}
 
 // Adonde vuelve el enlace del correo y la ventana de Google. Debe estar en la lista de Supabase.
 const RETORNO = "vennett://acceso/callback";
@@ -176,17 +185,53 @@ export const sesiones: Sesiones = {
   factoresTotp: async (): Promise<FactorTotp[]> => {
     const { data, error } = await supabase.auth.mfa.listFactors();
     if (error) throw error;
-    return data.totp.map((f) => ({ id: f.id, verificado: f.status === "verified" }));
+    return data.all.map((f) => ({
+      id: f.id,
+      verificado: f.status === "verified",
+      nombre: f.friendly_name?.trim() ? f.friendly_name.trim() : null,
+      creadaEn: f.created_at ?? null,
+    }));
   },
-  inscribirTotp: async (): Promise<InscripcionTotp> => {
+  inscribirTotp: async (nombre: string): Promise<InscripcionTotp> => {
     // Un alta a medias bloquearía la nueva: se retira antes de empezar otra.
     const { data: lista } = await supabase.auth.mfa.listFactors();
     for (const f of lista?.all ?? []) {
       if (f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
     }
-    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Vennett ${Date.now().toString(36)}` });
+    const recortado = nombre.trim().slice(0, 30);
+    const { data, error } = await supabase.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: recortado || `Vennett ${Date.now().toString(36)}`,
+    });
     if (error || !data) throw error ?? new Error("mfa_enroll");
     return { id: data.id, qr: data.totp.qr_code, secreto: data.totp.secret };
+  },
+  solicitarRecuperacion: async (idioma): Promise<ResultadoSolicitarRecuperacion> => {
+    const sesion = (await supabase.auth.getSession()).data.session;
+    try {
+      const res = await fetch(`${urlApi}/liga/recuperacion/solicitar`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept-Language": idioma,
+          ...(sesion ? { Authorization: `Bearer ${sesion.access_token}` } : {}),
+        },
+        body: "{}",
+      });
+      const datos = (await res.json().catch(() => null)) as
+        { lista_en?: string; detail?: string | { lista_en?: string } } | null;
+      if (res.ok) return { estado: "ok", listaEn: datos?.lista_en };
+      if (res.status === 403) return { estado: "admin" };
+      if (res.status === 409 && typeof datos?.detail === "object" && datos.detail?.lista_en) {
+        return { estado: "pendiente", listaEn: datos.detail.lista_en };
+      }
+      return {
+        estado: "error",
+        mensaje: typeof datos?.detail === "string" ? datos.detail : "",
+      };
+    } catch {
+      return { estado: "error", mensaje: "" };
+    }
   },
   verificarTotp: async (factorId, codigo) => {
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: codigo });

@@ -29,3 +29,28 @@ describe("PantallaDosPasosAcceso: salida sin el código", () => {
     expect(codigo).toContain("setSaliendo(false)");
   });
 });
+
+describe("PantallaDosPasosAcceso: métodos y recuperación", () => {
+  it("ofrece elegir método solo con más de uno, y comprueba el elegido", () => {
+    expect(codigo).toContain("metodos.length > 1");
+    expect(codigo).toContain('accessibilityRole="radiogroup"');
+    expect(codigo).toContain('accessibilityRole="radio"');
+    expect(codigo).toContain("useVerificarAcceso(metodos[metodoElegido]?.id)");
+    expect(codigo).toContain("f.verificado");
+  });
+
+  it("«He perdido el móvil» pide la recuperación y enseña enviada, pendiente y admin", () => {
+    expect(codigo).toContain("auth_perdi_movil");
+    expect(codigo).toContain("solicitar.mutate(idioma");
+    expect(codigo).toContain("auth_recuperacion_en_curso");
+    expect(codigo).toContain("auth_recuperacion_pendiente");
+    expect(codigo).toContain("auth_recuperacion_admin");
+    expect(codigo).toContain("auth_entendido");
+    expect(codigo).not.toContain("ejecutarRecuperacion");
+  });
+
+  it("la doble pulsación no pide dos veces", () => {
+    expect(codigo).toContain("solicitar.isPending");
+    expect(codigo).toContain("if (verificar.isPending || solicitar.isPending) return;");
+  });
+});
