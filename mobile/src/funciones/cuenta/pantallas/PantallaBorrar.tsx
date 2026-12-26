@@ -31,7 +31,13 @@ export function PantallaBorrar() {
     setError(null);
     borrar.mutate(escrita.trim(), {
       onSuccess: async () => {
-        await sesiones.cerrar();
+        try {
+          await sesiones.cerrar();
+        } catch {
+          // La cuenta ya está borrada en el servidor, pero la sesión sigue aquí: se avisa y no se mueve.
+          setError(t("system_operation_failed"));
+          return;
+        }
         // Sin esto, la caché persistida mostraría datos de la cuenta borrada a la siguiente.
         cliente.clear();
         router.replace("/liga");

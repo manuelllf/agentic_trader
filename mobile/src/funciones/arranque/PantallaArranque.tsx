@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useIsRestoring, useQuery } from "@tanstack/react-query";
 import { pedirConfigApp } from "@/compartido/red/configApp";
@@ -21,6 +21,11 @@ export function PantallaArranque({ apiUrl, versionInstalada }: { apiUrl: string;
   const enLinea = useEnLinea();
   const [bienvenidaVista] = usePreferencia<"si" | "no">("bienvenida.vista", "no", ["si", "no"]);
   const restaurando = useIsRestoring();
+  const enfocada = useIsFocused();
+
+  useEffect(() => {
+    if (!enfocada) SplashScreen.hideAsync();
+  }, [enfocada]);
 
   useEffect(() => {
     const destino = destinoArranque({
@@ -34,10 +39,16 @@ export function PantallaArranque({ apiUrl, versionInstalada }: { apiUrl: string;
     });
     if (destino === "esperar") return;
     SplashScreen.hideAsync();
-    if (destino === "actualizar") router.replace("/actualizar");
-    else if (destino === "bienvenida") router.replace("/bienvenida");
+    // La versión mínima manda también bajo una ruta profunda: se sustituye la pila entera.
+    if (destino === "actualizar") {
+      router.dismissAll();
+      router.replace("/actualizar");
+      return;
+    }
+    if (!enfocada) return;
+    if (destino === "bienvenida") router.replace("/bienvenida");
     else router.replace("/liga");
-  }, [config.isFetchedAfterMount, config.data, router, versionInstalada, sesion.estado, bienvenidaVista, enLinea, restaurando]);
+  }, [enfocada, config.isFetchedAfterMount, config.data, router, versionInstalada, sesion.estado, bienvenidaVista, enLinea, restaurando]);
 
   return (
     <View style={[styles.caja, { backgroundColor: color.bg }]}>

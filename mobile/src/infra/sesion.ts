@@ -1,19 +1,99 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as WebBrowser from "expo-web-browser";
 import type { FactorTotp, InscripcionTotp, NivelSesion, Sesiones } from "@/compartido/plataforma/puertos";
-import { supabase } from "./supabase";
+import { supabase, almacenSesion, claveSesionSupabase } from "./supabase";
 
 // Adonde vuelve el enlace del correo y la ventana de Google. Debe estar en la lista de Supabase.
 const RETORNO = "vennett://acceso/callback";
 
+// En Android el mismo código llega a la vez por Google y por el router: de un solo uso, se canjea una sola vez.
+let canje: { codigo: string; promesa: Promise<void> } | null = null;
+
+// Al salir, de la sesión guardada se leen el token de acceso (para revocar en el servidor
+// al final) y el de refresco (que queda retirado en memoria: ningún refresco que ya iba en
+// marcha puede resucitarla después). Quien borra la sesión del llavero es la librería (ver
+// signOutLocalConRedControlada); nuestra parte es solo su red y ese retiro por token.
+async function sesionGuardada(): Promise<{ acceso: string | null; refresco: string | null }> {
+  try {
+    const guardada = await almacenSesion.getItem(claveSesionSupabase);
+    const sesion = JSON.parse(guardada ?? "null") as { access_token?: string; refresh_token?: string } | null;
+    return { acceso: sesion?.access_token ?? null, refresco: sesion?.refresh_token ?? null };
+  } catch {
+    return { acceso: null, refresco: null };
+  }
+}
+
+// Import junto al cierre (no en la cabecera) para que la fusión con las pantallas 2FA, que toca la cabecera, sea automática.
+// eslint-disable-next-line import/first
+import { empezarCierreRed, retirarTokenRefresco, retirarTokensVistos, terminarCierreRed } from "./redCierre";
+
+// El cierre es una sola promesa compartida: una segunda pulsación la reutiliza y todo
+// ingreso (contraseña, Google, Apple, enlace, setSession) la espera antes de empezar,
+// para que nada de la sesión vieja pueda correr después de guardada la nueva.
+let cierre: Promise<void> | null = null;
+
+async function esperarCierre(): Promise<void> {
+  if (cierre) await cierre;
+}
+
+// La librería hace el cierre entero (sesión, usuario, verificadores y su índice) con su
+// signOut local esperado; nuestra parte es solo su red (ver fetchSupabase en supabase.ts):
+// con ella controlada, ese signOut acaba al momento en cualquier estado de la red. Devuelve
+// true si el signOut lanzó (la librería quita la sesión y, si al quitarla algo falló, relanza
+// tras intentar el logout); el error que solo devuelve sin lanzar es el de una sesión ya
+// quitada por un refresco rechazado, y ahí manda la comprobación del almacén.
+async function signOutLocalConRedControlada(): Promise<boolean> {
+  empezarCierreRed();
+  let lanzo = false;
+  try {
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {
+      lanzo = true;
+    });
+  } finally {
+    terminarCierreRed();
+  }
+  return lanzo;
+}
+
+async function cerrarSesion(): Promise<void> {
+  // Sin olvidar el canje, repetir el enlace tras salir daría éxito sin sesión.
+  canje = null;
+  const guardada = await sesionGuardada();
+  // El refresco de esta sesión queda retirado antes de cerrar, y con él todos los que este
+  // proceso ha visto desde el último cierre (también uno anterior de la misma sesión, rotado
+  // justo antes): ningún refresco viejo en marcha (lectura lenta o tick del temporizador)
+  // puede guardar la sesión otra vez.
+  retirarTokenRefresco(guardada.refresco);
+  retirarTokensVistos();
+  const tokenViejo = guardada.acceso;
+  let fallo = await signOutLocalConRedControlada();
+  const sigueGuardada = async () => (await almacenSesion.getItem(claveSesionSupabase)) !== null;
+  // Al resolver, el almacén tiene que estar vacío y sin fallos al quitar: si la sesión sigue
+  // (p. ej. el llavero falló al borrar), se reintenta una vez y, si sigue o falló, se avisa
+  // en vez de fingir la salida.
+  if (fallo || (await sigueGuardada())) {
+    fallo = (await signOutLocalConRedControlada()) || fallo;
+  }
+  if (fallo || (await sigueGuardada())) {
+    throw new Error("cerrar_sesion_fallida");
+  }
+  // Revocar en el servidor con el token viejo, en segundo plano: con red se revoca
+  // como siempre; sin red o en silencio queda el intento hecho y nadie espera.
+  if (tokenViejo) {
+    void supabase.auth.admin.signOut(tokenViejo, "global").catch(() => undefined);
+  }
+}
+
 // Adaptador del puerto Sesiones: traduce las llamadas de Supabase al puerto de la app.
 export const sesiones: Sesiones = {
   entrarConCorreo: async (correo, clave) => {
+    await esperarCierre();
     const { error } = await supabase.auth.signInWithPassword({ email: correo, password: clave });
     if (!error) return "ok";
     return error.code === "email_not_confirmed" ? "sin_confirmar" : "fallo";
   },
   entrarConGoogle: async () => {
+    await esperarCierre();
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: RETORNO, skipBrowserRedirect: true },
@@ -26,6 +106,7 @@ export const sesiones: Sesiones = {
     await sesiones.canjearCodigo(codigo);
   },
   entrarConApple: async () => {
+    await esperarCierre();
     let credencial: AppleAuthentication.AppleAuthenticationCredential;
     try {
       credencial = await AppleAuthentication.signInAsync({
@@ -40,6 +121,7 @@ export const sesiones: Sesiones = {
     if (error) throw error;
   },
   enlaceAcceso: async (correo) => {
+    await esperarCierre();
     const { error } = await supabase.auth.signInWithOtp({
       email: correo,
       options: { shouldCreateUser: false, emailRedirectTo: RETORNO },
@@ -47,8 +129,19 @@ export const sesiones: Sesiones = {
     if (error) throw error;
   },
   canjearCodigo: async (codigo) => {
-    const { error } = await supabase.auth.exchangeCodeForSession(codigo);
-    if (error) throw error;
+    await esperarCierre();
+    if (canje?.codigo === codigo) return canje.promesa;
+    const promesa = (async () => {
+      const { error } = await supabase.auth.exchangeCodeForSession(codigo);
+      if (error) throw error;
+    })();
+    canje = { codigo, promesa };
+    try {
+      await promesa;
+    } catch (error) {
+      if (canje?.codigo === codigo) canje = null;
+      throw error;
+    }
   },
   obtener: async () => (await supabase.auth.getSession()).data.session,
   escuchar: (avisar) => {
@@ -56,11 +149,20 @@ export const sesiones: Sesiones = {
     return () => data.subscription.unsubscribe();
   },
   instalar: async ({ access_token, refresh_token }) => {
+    await esperarCierre();
     const { error } = await supabase.auth.setSession({ access_token, refresh_token });
     if (error) throw error;
   },
-  cerrar: async () => {
-    await supabase.auth.signOut();
+  cerrar: () => {
+    if (!cierre) {
+      cierre = cerrarSesion().finally(() => {
+        cierre = null;
+      });
+    }
+    return cierre;
+  },
+  olvidarCodigos: () => {
+    canje = null;
   },
   cambiarClave: async (clave) => {
     const { error } = await supabase.auth.updateUser({ password: clave });

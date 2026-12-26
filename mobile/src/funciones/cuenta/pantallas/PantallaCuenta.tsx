@@ -163,7 +163,13 @@ export function PantallaCuenta() {
   }
 
   const salir = async () => {
-    await sesiones.cerrar();
+    try {
+      await sesiones.cerrar();
+    } catch {
+      // La sesión sigue en el dispositivo: se avisa y no se mueve de aquí.
+      aviso.mostrar({ texto: t("system_operation_failed") });
+      return;
+    }
     // Sin esto, la caché persistida mostraría datos de la cuenta anterior a la siguiente.
     cliente.clear();
     router.replace("/liga");

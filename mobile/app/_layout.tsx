@@ -12,9 +12,10 @@ import "@/segundo-plano/tarea";
 import { instalarNotificaciones } from "@/compartido/avisos/puerto";
 import { notificaciones } from "@/infra/notificaciones";
 import { BandaSinRed } from "@/compartido/ui/BandaSinRed";
+import { useQuery } from "@tanstack/react-query";
 import { useYo } from "@/compartido/liga/datos";
-import { debeCompletarCuenta } from "@/compartido/liga/completar";
-import { useSesion } from "@/compartido/sesion/SesionProvider";
+import { debeCompletarCuenta, debeIrADosPasos } from "@/compartido/liga/completar";
+import { useSesion, useSesiones } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
 import { PantallaError } from "@/funciones/errores";
 import { almacen } from "@/infra/almacen";
@@ -63,14 +64,29 @@ function Contenido(): ReactNode {
   const router = useRouter();
   const ruta = usePathname();
   const sesion = useSesion();
+  const sesiones = useSesiones();
   const yo = useYo(sesion.estado === "dentro");
+  const niveles = useQuery({
+    queryKey: ["sesion", "niveles"],
+    queryFn: () => sesiones.niveles(),
+    enabled: sesion.estado === "dentro",
+    staleTime: 0,
+  });
   // Como la web: si la cuenta está pendiente, se pasa por completar salvo en las rutas exentas.
-  // Sin dato de yo no se redirige, para no entrar en bucle si la lectura falla.
+  // Y quien debe el segundo factor va a dos-pasos estés donde estés; sin dato no se redirige,
+  // para no entrar en bucle si la lectura falla ni pisar a quien justo lo acaba de pasar.
   useEffect(() => {
-    if (sesion.estado === "dentro" && yo.data && debeCompletarCuenta(yo.data.pendiente === true, ruta)) {
+    if (sesion.estado !== "dentro" || niveles.isFetching) return;
+    const nivel = niveles.data;
+    if (nivel && debeIrADosPasos(nivel.actual, nivel.siguiente, ruta)) {
+      router.dismissAll();
+      router.replace("/(acceso)/dos-pasos");
+      return;
+    }
+    if (yo.data && debeCompletarCuenta(yo.data.pendiente === true, ruta)) {
       router.replace("/(acceso)/completar");
     }
-  }, [sesion.estado, yo.data, ruta, router]);
+  }, [sesion.estado, niveles.data, niveles.isFetching, yo.data, ruta, router]);
   // Sin esto la navegación va siempre en claro y el cristal de las barras sale gris sobre negro.
   const base = esquema === "oscuro" ? DarkTheme : DefaultTheme;
   const tema = { ...base, colors: { ...base.colors, primary: color.accent, background: color.bg, text: color.ink } };

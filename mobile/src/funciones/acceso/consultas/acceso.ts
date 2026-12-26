@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Platform } from "react-native";
 import { useLocale } from "use-intl";
 import { useApi, ErrorApi } from "@/compartido/api/Api";
@@ -131,6 +131,7 @@ export function useEntrarApple() {
 /** Completa el acceso con el código de dos pasos de la cuenta. */
 export function useVerificarAcceso() {
   const sesiones = useSesiones();
+  const cliente = useQueryClient();
   return useMutation({
     mutationFn: async (codigo: string) => {
       const factores = await sesiones.factoresTotp();
@@ -138,6 +139,9 @@ export function useVerificarAcceso() {
       if (!activo) throw new ErrorApi(401);
       await sesiones.verificarTotp(activo.id, codigo);
       await sesiones.refrescar();
+    },
+    onSuccess: () => {
+      void cliente.invalidateQueries({ queryKey: ["sesion", "niveles"] });
     },
   });
 }

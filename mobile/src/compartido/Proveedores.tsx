@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import type { Almacen, Red, Sesiones } from "./plataforma/puertos";
 import { crearClienteConsultas, crearPersistidor } from "./consultas/cliente";
@@ -31,10 +31,18 @@ export function Proveedores({ almacen, red, sesiones, versionApp, apiUrl, webUrl
     [persistidor, versionApp],
   );
 
+  // Al cambiar de cuenta o desaparecer la sesión (también sin pasar por salir a mano),
+  // fuera el código ya canjeado y la caché entera, persistida incluida.
+  const alCambiarDeUsuario = useCallback(() => {
+    sesiones.olvidarCodigos();
+    cliente.clear();
+    persistidor.removeClient();
+  }, [sesiones, cliente, persistidor]);
+
   return (
     <LimiteErrores alFallar={alFallar}>
       <ProveedorRed red={red}>
-        <ProveedorSesion sesiones={sesiones}>
+        <ProveedorSesion sesiones={sesiones} alCambiarDeUsuario={alCambiarDeUsuario}>
           <PersistQueryClientProvider client={cliente} persistOptions={opcionesPersistencia}>
             <ProveedorPreferencias almacen={almacen}>
               <ProveedorIdioma>

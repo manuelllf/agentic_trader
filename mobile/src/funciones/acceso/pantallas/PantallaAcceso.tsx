@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
@@ -36,6 +36,11 @@ const CLAVE = /^(?=.*\p{Lu})(?=.*[^\p{L}\p{N}\s]).{8,200}$/u;
 export function PantallaAcceso({ modo: inicial }: { modo: ModoAcceso }) {
   const t = useTranslations();
   const router = useRouter();
+  const ruta = usePathname();
+  const rutaRef = useRef(ruta);
+  useEffect(() => {
+    rutaRef.current = ruta;
+  }, [ruta]);
   const { color } = useTema();
   const zona = useSafeAreaInsets();
   const [modo, setModo] = useState<ModoAcceso>(inicial);
@@ -82,6 +87,8 @@ export function PantallaAcceso({ modo: inicial }: { modo: ModoAcceso }) {
   };
 
   const irTrasEntrar = (resultado: "listo" | "dos-pasos" | "sin_confirmar") => {
+    // En Android, tras Google la pantalla de vuelta ya está encima y es la única que navega.
+    if (rutaRef.current.startsWith("/callback")) return;
     if (resultado === "sin_confirmar") {
       setSinConfirmar(true);
       setError(t("auth_correo_sin_confirmar"));

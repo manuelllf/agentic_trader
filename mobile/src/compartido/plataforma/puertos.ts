@@ -52,6 +52,8 @@ export interface Sesiones {
   enlaceAcceso(correo: string): Promise<void>;
   /** Cambia el código de un enlace que abrió la app por una sesión. */
   canjearCodigo(codigo: string): Promise<void>;
+  /** Olvida el código ya canjeado (la sesión cambió de cuenta o desapareció sin pasar por cerrar). */
+  olvidarCodigos(): void;
   /** Asistentes de IA con acceso concedido a la cuenta. Lanza si la lista no llega. */
   asistentesConectados(): Promise<AsistenteConectado[]>;
   /** Quita el acceso a un asistente. Lanza si Supabase no confirma la revocación. */

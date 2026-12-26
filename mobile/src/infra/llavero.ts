@@ -25,7 +25,21 @@ export const llavero: Llavero = {
   async borrar(clave) {
     const cuenta = await SecureStore.getItemAsync(claveCuenta(clave));
     if (cuenta === null) return;
-    await Promise.all(Array.from({ length: Number(cuenta) }, (_, n) => SecureStore.deleteItemAsync(claveTrozo(clave, n))));
-    await SecureStore.deleteItemAsync(claveCuenta(clave));
+    // Cada trozo y el contador se intentan aunque otro falle; al final se avisa con lo que falló.
+    const errores: unknown[] = [];
+    for (let n = 0; n < Number(cuenta); n++) {
+      try {
+        await SecureStore.deleteItemAsync(claveTrozo(clave, n));
+      } catch (error) {
+        errores.push(error);
+      }
+    }
+    try {
+      await SecureStore.deleteItemAsync(claveCuenta(clave));
+    } catch (error) {
+      errores.push(error);
+    }
+    if (errores.length === 1) throw errores[0];
+    if (errores.length > 1) throw new AggregateError(errores, "llavero_borrar");
   },
 };

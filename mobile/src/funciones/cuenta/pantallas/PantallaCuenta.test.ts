@@ -20,4 +20,13 @@ describe("salir de la cuenta en la app", () => {
     expect(codigo).toContain("cliente.clear()");
     expect(codigo.indexOf("cliente.clear()")).toBeGreaterThan(codigo.indexOf("sesiones.cerrar()"));
   });
+
+  it.each(["PantallaCuenta", "PantallaBorrar"])("%s: si cerrar() rechaza enseña el error existente y no navega", (pantalla) => {
+    const codigo = readFileSync(join(process.cwd(), `src/funciones/cuenta/pantallas/${pantalla}.tsx`), "utf8");
+    expect(codigo).toContain('t("system_operation_failed")');
+    // El aviso va en el catch del cierre, antes de limpiar la caché y de navegar.
+    const aviso = codigo.indexOf('t("system_operation_failed")');
+    expect(aviso).toBeGreaterThan(codigo.indexOf("sesiones.cerrar()"));
+    expect(aviso).toBeLessThan(codigo.indexOf("cliente.clear()"));
+  });
 });

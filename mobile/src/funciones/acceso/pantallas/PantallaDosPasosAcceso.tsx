@@ -7,6 +7,7 @@ import { Boton } from "@/compartido/ui/Boton";
 import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
 import { Mensaje } from "@/compartido/ui/Mensaje";
 import { ErrorApi } from "@/compartido/api/Api";
+import { useSesiones } from "@/compartido/sesion/SesionProvider";
 import { useDestinoTrasEntrar, useVerificarAcceso } from "../consultas/acceso";
 import { CampoAcceso } from "./PiezasAcceso";
 
@@ -19,8 +20,26 @@ export function PantallaDosPasosAcceso() {
   const { color } = useTema();
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const sesiones = useSesiones();
   const resolverDestino = useDestinoTrasEntrar();
   const verificar = useVerificarAcceso();
+  const [saliendo, setSaliendo] = useState(false);
+
+  // Sin el segundo factor no hay puerta a la cuenta, pero sí salida: cerrar la sesión
+  // (también tras reiniciar la app, con la sesión aal1 guardada) y volver a entrar.
+  const salir = async () => {
+    if (saliendo) return;
+    setSaliendo(true);
+    try {
+      await sesiones.cerrar();
+    } catch {
+      // La sesión sigue en el dispositivo: se avisa, no se navega y se puede reintentar.
+      setError(t("system_operation_failed"));
+      setSaliendo(false);
+      return;
+    }
+    router.replace("/(acceso)/entrar");
+  };
 
   const enviar = () => {
     if (codigo.length !== LONGITUD_CODIGO || verificar.isPending) return;
@@ -62,6 +81,12 @@ export function PantallaDosPasosAcceso() {
           texto={verificar.isPending ? t("account_comprobando") : t("account_verificar")}
           onPress={enviar}
           deshabilitado={codigo.length !== LONGITUD_CODIGO || verificar.isPending}
+        />
+        <Boton
+          secundario
+          texto={t("account_salir")}
+          onPress={salir}
+          deshabilitado={saliendo || verificar.isPending}
         />
       </View>
     </PaginaDetalle>
