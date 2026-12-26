@@ -61,7 +61,7 @@ def cargar_empresas(db: Session, foto_id: int,
         params["tickers"] = tickers
     filas = db.execute(text(f"""
         select distinct on (s.ticker) s.id, s.ticker, s.name, s.sector, s.industry,
-               s.market_cap_usd, s.price, s.high_52w, s.pe_trailing, s.metricas
+               s.market_cap_usd, s.price, s.high_52w, s.pe_trailing, s.metricas, s.currency
         from fundamentals_snapshot s
         where s.foto_id = :f
           {filtro_tickers}
@@ -74,7 +74,8 @@ def cargar_empresas(db: Session, foto_id: int,
                         industria=_texto(f.industry), market_cap_usd=f.market_cap_usd,
                         precio=f.price, max_52s=f.high_52w, per=per_conocido(f.pe_trailing),
                         caida_maximo_pct=_caida(f.price, f.high_52w),
-                        **_metricas_catalogo(f.metricas, f.price),
+                        **_metricas_catalogo(f.metricas, f.price, f.market_cap_usd,
+                                             moneda_cotizacion=f.currency),
                         **_derivadas(f.metricas, f.price, f.market_cap_usd))
             for f in filas]
 
@@ -88,13 +89,26 @@ def _caida(precio: float | None, maximo: float | None) -> float | None:
     return max(0.0, (1 - float(precio) / float(maximo)) * 100)
 
 
-def _metricas_catalogo(metricas: dict | str | None, precio: float | None) -> dict[str, float]:
+def _metricas_catalogo(metricas: dict | str | None, precio: float | None,
+                       capitalizacion: float | None = None,
+                       moneda_cotizacion: str | None = None) -> dict[str, float]:
     """Las métricas del catálogo que vengan como número real en el jsonb de la foto."""
     if isinstance(metricas, str):
         metricas = json.loads(metricas)
     datos = {destino: float(v) for clave, destino in _METRICAS.items()
              if isinstance(v := (metricas or {}).get(clave), (int, float))
              and not isinstance(v, bool)}
+    # Foto guardada mezclada: la misma correccion que al releerla en el escaneo (P/S, EV
+    # recompuesto y pb fuera), compartida en `screener.fundamentals`.
+    from app.screener.fundamentals import corregir_mezcla_divisas, mezcla_de_foto
+
+    if isinstance(metricas, dict):
+        metricas = corregir_mezcla_divisas(
+            metricas, capitalizacion,
+            mezcla_de_foto(metricas, capitalizacion, moneda_cotizacion))
+        datos = {destino: float(v) for clave, destino in _METRICAS.items()
+                 if isinstance(v := metricas.get(clave), (int, float))
+                 and not isinstance(v, bool)}
     # La escala de dividendYield cambia según la fuente; dividendRate no tiene esa ambigüedad.
     # Más de un 100 % al año es un dato roto de la fuente (un dividendo en otra moneda o escala).
     dividendo = (metricas or {}).get("dividendRate")

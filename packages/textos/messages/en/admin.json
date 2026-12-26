@@ -353,6 +353,7 @@
   "admin_pnl_aviso_agente_presupuesto_agotado": "The agent has used up this month's AI budget",
   "admin_pnl_aviso_agente_ciclo_fallido": "The agent could not decide today",
   "admin_pnl_aviso_agente_tarea_fallida": "An agent task failed",
+  "admin_pnl_aviso_fx_tasas_atrasadas": "Exchange rates have not updated for two days",
   "admin_pnl_aviso_otro": "Alert: {tipo}",
   "admin_pnl_aviso_nuevo": "new"
 }

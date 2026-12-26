@@ -127,6 +127,10 @@ def _fx_job() -> None:
     except Exception:
         logger.exception("No se pudo sincronizar las tasas de cambio")
     finally:
+        try:
+            fx_mod.avisar_tasas_atrasadas(db)
+        except Exception:
+            logger.exception("No se pudo avisar de las tasas de cambio atrasadas")
         db.close()
 
 

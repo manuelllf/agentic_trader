@@ -825,3 +825,97 @@ def test_screen_con_todos_los_fundamentales_de_hoy_no_marca_ninguno(sesion_agent
     assert r["fundamentals_date"] == HOY.isoformat()
     assert r["fundamentals_date_oldest"] == HOY.isoformat()
     assert r["stale_fundamentals_tickers"] == []
+
+
+def test_fcf_yield_se_omite_si_las_divisas_difieren():
+    base = {"ticker": "TSM", "last_close": 365.0, "change_1m": 0.01, "rsi14": 55.0,
+            "drawdown_from_1y_high": -0.05, "next_earnings_date": None}
+    # Misma divisa en ambos lados: el rendimiento sale como siempre (5,0%).
+    fila = herramientas._fila_screen(
+        base, {"freeCashflow": 50e9, "marketCap": 1_000e9,
+               "currency": "USD", "financialCurrency": "USD"})
+    assert fila.split()[-1] == "5.0"
+    # Divisas distintas: el FCF va en la financiera y la capitalizacion en la de
+    # cotizacion; el rendimiento se muestra ausente (n/a), nunca cero.
+    fila_mezclada = herramientas._fila_screen(
+        base, {"freeCashflow": 50e9, "marketCap": 1_000e9,
+               "currency": "USD", "financialCurrency": "TWD"})
+    assert fila_mezclada.split()[-1] == "n/a"
+
+
+def test_sin_mezclas_quita_los_ratios_mezclados_sin_tocar_la_bd():
+    # Sin tabla de divisas en esta base: la limpieza es pura, por los codigos de divisa.
+    datos = {"currency": "USD", "financialCurrency": "KRW", "marketCap": 899e9,
+             "freeCashflow": 60_000_000_000_000.0,
+             "priceToBook": 3.9, "priceToSalesTrailing12Months": 0.0033,
+             "enterpriseValue": 1.2e12, "enterpriseToRevenue": 6.0,
+             "bookValue": 32.67, "trailingPE": 6.6}
+    out = herramientas._sin_mezclas(dict(datos))
+    for campo in ("priceToBook", "priceToSalesTrailing12Months", "enterpriseValue",
+                  "enterpriseToRevenue", "enterpriseToEbitda", "bookValue",
+                  "revenuePerShare", "totalCashPerShare", "trailingAnnualDividendRate",
+                  "trailingAnnualDividendYield"):
+        assert campo not in out, campo
+    assert out["trailingPE"] == 6.6  # el P/E no mezcla: se queda
+    # Misma divisa en ambos lados: no se toca nada.
+    iguales = {**datos, "financialCurrency": "USD"}
+    assert herramientas._sin_mezclas(dict(iguales)) == iguales
+    # Cotizacion fuera de USD: fuera del alcance, como en main tampoco se toca.
+    fuera = {**datos, "currency": "KRW", "financialCurrency": "USD"}
+    assert herramientas._sin_mezclas(dict(fuera)) == fuera
+    # Y su FCF rinde en la pantalla: misma pareja de divisas a ambos lados de la division.
+    fila_local = herramientas._fila_screen(
+        {"ticker": "X", "last_close": 1.0, "change_1m": 0.0, "rsi14": 50.0,
+         "drawdown_from_1y_high": 0.0, "next_earnings_date": None},
+        {"freeCashflow": 50.0, "marketCap": 1_000.0,
+         "currency": "KRW", "financialCurrency": "KRW"})
+    assert fila_local.split()[-1] == "5.0"
+    # Sin codigos de divisa (dato viejo): como estaba.
+    viejos = {"priceToBook": 3.9, "freeCashflow": 5.0}
+    assert herramientas._sin_mezclas(dict(viejos)) == viejos
+
+
+def test_las_filas_guardadas_tambien_pierden_lo_mezclado(sesion_agente, monkeypatch):
+    # Lo que devuelve la preparación guardado no pasaba por `_sin_mezclas` al salir:
+    # una fila vieja mezclada llegaba viva a la respuesta.
+    mezclado = {"currency": "USD", "financialCurrency": "ARS", "priceToBook": 2.5,
+                "priceToSalesTrailing12Months": 0.4, "trailingPE": 9.0,
+                "freeCashflow": 100.0, "marketCap": 1_000.0}
+    monkeypatch.setattr(herramientas, "_guardados",
+                        lambda s, t, h: {"BSAC": (HOY, mezclado)})
+    r = ejecutar(sesion_agente, "fundamentals", {"ticker": "BSAC"}, Contexto(hoy=HOY))
+    empresa = r["companies"][0]
+    assert "priceToBook" not in empresa
+    assert "priceToSalesTrailing12Months" not in empresa
+    assert empresa["trailingPE"] == 9.0
+    # Los codigos de divisa son internos (deciden la mezcla): no salen en la respuesta.
+    assert "currency" not in empresa
+    assert "financialCurrency" not in empresa
+
+
+# Las claves que devolvía `main` (antes de que esta rama añadiera currency/financialCurrency
+# a `_CAMPOS_YAHOO`): la respuesta de una empresa de EE. UU. no debe crecer claves nuevas.
+_CLAVES_MAIN = {"shortName", "sector", "industry", "marketCap", "trailingPE", "forwardPE",
+                "priceToBook", "revenueGrowth", "earningsGrowth", "profitMargins",
+                "operatingMargins", "debtToEquity", "freeCashflow", "totalCash", "totalDebt",
+                "sharesOutstanding", "targetMeanPrice", "recommendationMean",
+                "dividendYield_pct", "next_earnings_date",
+                "ticker", "data_date", "fetched_live"}
+
+
+def test_campos_yahoo_son_los_de_main():
+    # La descripcion de la herramienta se construye desde `_CAMPOS_YAHOO`: si los codigos
+    # de divisa entraran ahi, Alpha leeria dos campos que la respuesta no devuelve.
+    assert herramientas._CAMPOS_YAHOO == (
+        "shortName", "sector", "industry", "marketCap", "trailingPE", "forwardPE",
+        "priceToBook", "revenueGrowth", "earningsGrowth", "profitMargins",
+        "operatingMargins", "debtToEquity", "freeCashflow", "totalCash", "totalDebt",
+        "sharesOutstanding", "targetMeanPrice", "recommendationMean")
+
+
+def test_fundamentals_en_vivo_devuelve_las_claves_de_main(sesion_agente):
+    datos = {clave: 1.0 for clave in _CLAVES_MAIN - {"ticker", "data_date", "fetched_live"}}
+    datos.update({"currency": "USD", "financialCurrency": "USD", "shortName": "AAA"})
+    ctx = Contexto(hoy=HOY, fundamentales=lambda t: dict(datos))
+    empresa = ejecutar(sesion_agente, "fundamentals", {"ticker": "AAA"}, ctx)["companies"][0]
+    assert set(empresa) == _CLAVES_MAIN

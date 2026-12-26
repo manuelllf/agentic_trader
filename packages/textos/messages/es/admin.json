@@ -353,6 +353,7 @@
   "admin_pnl_aviso_agente_presupuesto_agotado": "El agente ha agotado el presupuesto de IA del mes",
   "admin_pnl_aviso_agente_ciclo_fallido": "El agente no ha podido decidir hoy",
   "admin_pnl_aviso_agente_tarea_fallida": "Una tarea del agente ha fallado",
+  "admin_pnl_aviso_fx_tasas_atrasadas": "Las tasas de cambio llevan dos días sin actualizarse",
   "admin_pnl_aviso_otro": "Aviso: {tipo}",
   "admin_pnl_aviso_nuevo": "nuevo"
 }

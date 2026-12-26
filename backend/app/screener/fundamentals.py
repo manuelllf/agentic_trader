@@ -128,18 +128,20 @@ def foto_reciente(db, ticker: str, ttl_h: float = _FOTO_TTL_H,
 
 
 def _a_usd(db, valor: float | None, moneda: str | None) -> float | None:  # noqa: ANN001
-    """Cualquier cifra a USD con la tasa MÁS RECIENTE de `FxRate` -- USD/sin divisa es la unidad
-    (tasa 1.0), el resto sin tasa todavía se deja en `None` (no bloquea el gather ni el prompt)."""
-    from app.models import FxRate
-
+    """Cualquier cifra a USD con la tasa vigente de `FxRate` (como mucho 7 dias; ver
+    `fx.tasa_vigente`) -- USD/sin divisa es la unidad (tasa 1.0). Sin tasa vigente se pide
+    una vez por divisa y proceso (`fx.pedir_tasa`); si Yahoo no la da, `None` sin bloquear
+    el gather ni el prompt."""
     if valor is None:
         return None
     if not moneda or moneda == "USD":
         return valor
-    fila = (db.query(FxRate.usd_per_unit)
-           .filter(FxRate.currency_code == moneda)
-           .order_by(FxRate.synced_at.desc()).first())
-    return valor * fila[0] if fila else None
+    from app.screener import fx as fx_mod
+
+    tasa = fx_mod.tasa_vigente(db, moneda)
+    if tasa is None:
+        tasa = fx_mod.pedir_tasa(db, moneda)
+    return valor * tasa if tasa is not None else None
 
 
 def _market_cap_usd(db, market_cap: float | None, currency: str | None) -> float | None:  # noqa: ANN001
@@ -158,6 +160,102 @@ _CAMPOS_MONEDA_FINANCIERA = (
     "freeCashflow", "operatingCashflow", "netIncomeToCommon",
 )
 
+# Con divisas distintas Yahoo mezcla: el P/S sale dividido por la tasa entera (TSM 0,38 en
+# vez de 12,46, medido el 26-dic-2026) y los por-accion llegan en la divisa de los estados
+# con una base por accion que no se puede verificar (ADR y clases de acciones rompen el
+# P/B: el mismo factor corrige BABA y deja TSM en 2,2 en vez de ~11). Esos se omiten.
+_CAMPOS_DIVISAS_DISTINTAS = (
+    "priceToBook", "bookValue", "revenuePerShare", "totalCashPerShare",
+    "trailingAnnualDividendRate", "trailingAnnualDividendYield",
+)
+_TOLERANCIA_MEZCLA_PS = 0.05
+
+
+def _corregir_ev_mezclado(out: dict, mcap_usd: float | None) -> None:
+    """El EV de Yahoo suma la capitalizacion en una divisa con deuda y caja en otra: con
+    mezcla se recompone desde las piezas ya en USD (cap USD + deuda USD - caja USD) y los
+    ratios desde los totales en USD. Sin EV de Yahoo no se inventa ninguno (bancos)."""
+    if "enterpriseValue" not in out:
+        # Sin EV (Yahoo no lo dio, o la falta de tasa lo omitio arriba) sus ratios tampoco
+        # pueden quedar: se omiten juntos, nunca uno si y otro no.
+        out.pop("enterpriseToRevenue", None)
+        out.pop("enterpriseToEbitda", None)
+        return
+    deuda = numero_finito(out.get("totalDebt"))
+    caja = numero_finito(out.get("totalCash"))
+    if mcap_usd is None or deuda is None or caja is None:
+        for campo in ("enterpriseValue", "enterpriseToRevenue", "enterpriseToEbitda"):
+            out.pop(campo, None)
+        return
+    ev = mcap_usd + deuda - caja
+    if ev <= 0:
+        for campo in ("enterpriseValue", "enterpriseToRevenue", "enterpriseToEbitda"):
+            out.pop(campo, None)
+        return
+    out["enterpriseValue"] = ev
+    for campo, total in (("enterpriseToRevenue", numero_finito(out.get("totalRevenue"))),
+                         ("enterpriseToEbitda", numero_finito(out.get("ebitda")))):
+        if total is not None and total > 0:
+            out[campo] = ev / total
+        else:
+            out.pop(campo, None)
+
+
+def corregir_mezcla_divisas(metricas: dict, cap_usd: float | None, mezcla: bool) -> dict:
+    """La correccion unica: con mezcla probada, P/S desde los totales en USD (o fuera si
+    no se puede recalcular), EV recompuesto y fuera los campos sin base fiable. Sin
+    mezcla devuelve las metricas tal cual. No muta el diccionario recibido."""
+    if not mezcla:
+        return metricas
+    out = dict(metricas)
+    rev_usd = numero_finito(out.get("totalRevenue"))
+    ps_true = (cap_usd / rev_usd
+               if cap_usd is not None and cap_usd > 0 and rev_usd is not None and rev_usd > 0
+               else None)
+    ps_stored = numero_finito(out.get("priceToSalesTrailing12Months"))
+    if ps_true is not None and ps_stored is not None:
+        out["priceToSalesTrailing12Months"] = ps_true
+    elif ps_stored is not None:
+        out.pop("priceToSalesTrailing12Months", None)
+    for campo in _CAMPOS_DIVISAS_DISTINTAS:
+        out.pop(campo, None)
+    _corregir_ev_mezclado(out, cap_usd)
+    return out
+
+
+def mezcla_de_foto(metricas: dict, cap_usd: float | None, cotizacion: str | None) -> bool:
+    """¿Mezcla en una foto guardada? Solo si cotiza en USD y reporta en otra divisa: una
+    empresa que cotiza y reporta en la misma divisa local no mezcla nunca. Manda el
+    codigo original guardado (`metricas`); solo las fotos viejas sin el se juzgan por el
+    factor del P/S (`mezcla_por_factor`)."""
+    if cotizacion != "USD":
+        return False
+    original = metricas.get("financialCurrencyOriginal")
+    if original is not None:
+        return original != "USD"
+    return mezcla_por_factor(metricas, cap_usd)
+
+
+def mezcla_por_factor(metricas: dict, cap_usd: float | None) -> bool:
+    """Evidencia en lo guardado: el P/S almacenado frente al que sale de los totales en
+    USD (`cap_usd`/`totalRevenue`). Sin P/S o sin totales no hay prueba de mezcla."""
+    rev_usd = numero_finito(metricas.get("totalRevenue"))
+    ps_stored = numero_finito(metricas.get("priceToSalesTrailing12Months"))
+    if (cap_usd is None or cap_usd <= 0 or rev_usd is None or rev_usd <= 0
+            or ps_stored is None or ps_stored <= 0):
+        return False
+    return abs(cap_usd / rev_usd / ps_stored - 1) > _TOLERANCIA_MEZCLA_PS
+
+
+def _corregir_ratios_mezclados(out: dict, db, financ_original: str) -> dict:  # noqa: ANN001
+    """Captura: mezcla solo si la cotizacion es USD y los estados van en otra divisa
+    (los codigos mandan; otra cotizacion se comporta como en main). Debe llamarse con
+    `_FOTO_LOCK` tomado (lee `FxRate` por `db`)."""
+    if out.get("currency") != "USD" or not financ_original or financ_original == "USD":
+        return out
+    mcap_usd = _a_usd(db, numero_finito(out.get("marketCap")), "USD")
+    return corregir_mezcla_divisas(out, mcap_usd, mezcla=True)
+
 
 def _convertir_financieros_a_usd(info: dict, db) -> dict:  # noqa: ANN001
     """Copia de `info` con los 8 campos de `_CAMPOS_MONEDA_FINANCIERA` convertidos a USD desde
@@ -174,34 +272,54 @@ def _convertir_financieros_a_usd(info: dict, db) -> dict:  # noqa: ANN001
     sesión compartida queda expuesta al mismo fallo de concurrencia que ya protege el resto del
     módulo (visto en producción, 23-ago, y de nuevo el 01-sept por este hueco concreto)."""
     moneda = info.get("financialCurrency")
-    if db is None or not moneda or moneda == "USD":
+    if db is None or not moneda:
         return info
     out = dict(info)
+    financ_marcada = moneda
     with _FOTO_LOCK:
-        for campo in _CAMPOS_MONEDA_FINANCIERA:
-            v = numero_finito(out.get(campo))
-            if v is None:
-                continue
-            usd = _a_usd(db, v, moneda)
-            if usd is None:
-                out.pop(campo, None)
-            else:
-                out[campo] = usd
-    # Los 8 campos ya están en USD -- si `financialCurrency` se queda en "KRW", una relectura
-    # posterior (`foto_reciente`, que reconstruye desde lo YA convertido y persistido) volvería
-    # a aplicar la tasa una segunda vez sobre un valor que ya no la necesita. Marcar USD aquí
-    # hace que esa relectura vea `moneda == "USD"` y no toque nada -- doble conversión real,
-    # encontrada arreglando el guardarraíl de abajo, no solo hipotética.
-    out["financialCurrency"] = "USD"
+        if moneda != "USD":
+            # Tasas frescas antes de convertir (sincroniza si la mas reciente pasa de 24 h;
+            # si Yahoo falla, se sigue con lo que haya en `fx_rate`).
+            from app.screener import fx as fx_mod
+
+            fx_mod.asegurar_tasas(db)
+            for campo in _CAMPOS_MONEDA_FINANCIERA:
+                v = numero_finito(out.get(campo))
+                if v is None:
+                    continue
+                usd = _a_usd(db, v, moneda)
+                if usd is None:
+                    out.pop(campo, None)
+                else:
+                    out[campo] = usd
+            # Los 8 campos ya están en USD -- si `financialCurrency` se queda en "KRW", una
+            # relectura posterior (`foto_reciente`, que reconstruye desde lo YA convertido y
+            # persistido) volvería a aplicar la tasa una segunda vez sobre un valor que ya no
+            # la necesita. Marcar USD aquí hace que esa relectura vea `moneda == "USD"` y no
+            # toque nada -- doble conversión real, encontrada arreglando el guardarraíl de
+            # abajo, no solo hipotética.
+            out["financialCurrency"] = "USD"
+            # El hecho (estados en `moneda`) y la marca (ya en USD) son dos datos: la
+            # original se guarda aparte en `metricas` para que la lista diaria de divisas
+            # no dependa de la columna marcada (por eso paro el 19-oct-2026). No llega al
+            # prompt: `_fundamentals_text` solo lee `_FUNDAMENTAL_FIELDS`.
+            out["financialCurrencyOriginal"] = moneda
+        out = _corregir_ratios_mezclados(out, db, financ_marcada)
     # Guardarraíl: EV ya convertido que sigue sin cuadrar con market cap + deuda - caja (los
     # tres en USD) es dato roto AGUAS ARRIBA en yfinance, no un problema de escala de divisa --
     # verificado con SK hynix (17-sep-2026): con la tasa de cambio correcta el EV seguía
     # negativo y no cuadraba. Mejor omitirlo (y sus dos ratios derivados, que heredan el mismo
     # dato roto) que enseñar un número que ya no grita "divisa sin convertir" pero sigue mal.
     ev = out.get("enterpriseValue")
-    mcap = numero_finito(info.get("marketCap"))
-    if ev is not None and mcap is not None:
-        esperado = mcap + (out.get("totalDebt") or 0) - (out.get("totalCash") or 0)
+    # Contra la capitalizacion EN USD solo en cotizadas en USD (el alcance del arreglo);
+    # otra cotizacion compara como en main, contra su marketCap crudo.
+    if info.get("currency") == "USD":
+        with _FOTO_LOCK:
+            mcap_usd = _a_usd(db, numero_finito(info.get("marketCap")), "USD")
+    else:
+        mcap_usd = numero_finito(info.get("marketCap"))
+    if ev is not None and mcap_usd is not None:
+        esperado = mcap_usd + (out.get("totalDebt") or 0) - (out.get("totalCash") or 0)
         # Margen generoso (mitad/doble): esto no es para pillar diferencias normales de
         # metodología (minoritarios, preferentes...), es para el caso "signo o magnitud distintos".
         if esperado > 0 and (ev < 0 or ev > esperado * 1.5 or ev < esperado * 0.5):
@@ -253,7 +371,11 @@ def _reponer_claves_repetidas(crudas: dict, row) -> dict:  # noqa: ANN001
     ):
         if valor is not None:
             out[repetida] = valor
-    return out
+    # Foto guardada ANTES del arreglo de divisas: la mezcla se corrige al vuelo desde los
+    # totales ya en USD (market_cap_usd es columna), sin escribir nada.
+    cap_usd = numero_finito(getattr(row, "market_cap_usd", None))
+    cotizacion = getattr(row, "currency", None)
+    return corregir_mezcla_divisas(out, cap_usd, mezcla_de_foto(out, cap_usd, cotizacion))
 
 
 def foto_guardar(db, ticker: str, data: NameData, es_dataset: bool = False,  # noqa: ANN001
@@ -531,6 +653,10 @@ def _valores_crudos(info: dict, db=None) -> dict[str, float | str]:  # noqa: ANN
         f = numero_finito(v)
         if f is not None:
             out[key] = f
+    # Fuera de la lista blanca a proposito: no es dato para el prompt, es la divisa
+    # financiera original para la lista diaria de tasas (ver `_convertir...`).
+    if original := info.get("financialCurrencyOriginal"):
+        out["financialCurrencyOriginal"] = str(original)
     return out
 
 

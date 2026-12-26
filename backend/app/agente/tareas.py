@@ -204,6 +204,7 @@ def hacer_preparacion(s: Session, ej: Ejecucion, hoy: date,
         raise RuntimeError(
             f"Yahoo sin fundamentales para {len(fallidos)} de {len(tickers)} empresas")
     for ticker, datos_empresa in leidos.items():
+        datos_empresa = herramientas._sin_mezclas(datos_empresa)
         s.execute(insert(Fundamentales).values(ticker=ticker, fecha_ny=hoy, datos=datos_empresa)
                   .on_conflict_do_update(index_elements=["ticker"],
                                          set_={"fecha_ny": hoy, "datos": datos_empresa}))

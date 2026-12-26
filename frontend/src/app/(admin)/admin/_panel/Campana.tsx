@@ -11,7 +11,7 @@ interface ListaApi { sin_leer: number; avisos: AvisoApi[] }
 
 const TIPOS_CONOCIDOS = new Set(["ia_tope_80", "omega_prueba", "omega_nuevas", "omega_reactivadas",
   "omega_resueltas", "omega_candidatos", "agente_proveedor_pausado", "agente_presupuesto_agotado",
-  "agente_ciclo_fallido", "agente_tarea_fallida"]);
+  "agente_ciclo_fallido", "agente_tarea_fallida", "fx_tasas_atrasadas"]);
 const DESTINO: Record<string, string> = { omega: "/admin/omega", alpha: "/admin/alpha", vennett: "/admin" };
 // En la base, los avisos del agente siguen guardados con la sala `alphagentic`; en el panel es Alpha.
 const SALA_VISIBLE: Record<string, string> = { alphagentic: "alpha", beta: "alpha" };

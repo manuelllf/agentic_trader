@@ -1271,3 +1271,24 @@ def test_una_ficha_sin_posicion_ni_seguimiento_se_consulta_en_sec_y_despierta(
     assert llamadas == ["DDD"]
     pend = _pendiente(s)
     assert [f["accesion"] for f in pend.datos["presentaciones_sec"]] == ["DDD-8K"]
+
+
+def test_preparacion_con_divisas_distintas_no_toca_la_bd_de_divisas(
+        sesion_agente: Session) -> None:
+    """Esta base no tiene tabla de tipos de cambio: una empresa que cotiza en una divisa
+    y reporta en otra se prepara igual, sin los ratios mezclados y sin romperse."""
+    s = sesion_agente
+    s.add(Seguimiento(ticker="SKHY", motivo="m"))
+    barras = {"SKHY": [_barra(D2, "100")]}
+
+    def leer(t: str) -> dict:
+        return {"currency": "USD", "financialCurrency": "KRW", "marketCap": 899e9,
+                "freeCashflow": 60_000_000_000_000.0, "priceToBook": 3.9,
+                "trailingPE": 6.6, "next_earnings_date": date(2027, 1, 27)}
+
+    tareas.hacer_preparacion(s, _ej(s, Tarea.PREPARACION, D2), D2, _falso(barras), leer)
+    fila = s.execute(text(
+        "select datos from agente.fundamentales where ticker = 'SKHY'")).one()
+    assert "priceToBook" not in fila.datos
+    assert fila.datos["trailingPE"] == 6.6
+    assert fila.datos["currency"] == "USD"

@@ -308,6 +308,39 @@ _CAMPOS_YAHOO = ("shortName", "sector", "industry", "marketCap", "trailingPE", "
                  "operatingMargins", "debtToEquity", "freeCashflow", "totalCash", "totalDebt",
                  "sharesOutstanding", "targetMeanPrice", "recommendationMean")
 
+# Codigos de divisa: se leen de Yahoo solo para decidir la mezcla por dentro. No van en
+# `_CAMPOS_YAHOO` (la descripcion de la herramienta se construye desde ahi) ni salen en
+# la respuesta (`_sin_codigos_divisa`).
+_CAMPOS_DIVISA_YAHOO = ("currency", "financialCurrency")
+
+
+# Esta base no tiene tabla de tipos de cambio ni se le pide una: si la divisa de
+# cotizacion y la financiera difieren, los ratios que las mezclan se omiten tal cual
+# (ausentes, nunca a cero). Con la misma divisa -- o sin codigos, dato viejo -- no se toca nada.
+_CAMPOS_MEZCLADOS = ("priceToSalesTrailing12Months", "priceToBook", "enterpriseValue",
+                     "enterpriseToRevenue", "enterpriseToEbitda", "bookValue",
+                     "revenuePerShare", "totalCashPerShare", "trailingAnnualDividendRate",
+                     "trailingAnnualDividendYield")
+
+
+def _divisas_difieren(datos: dict) -> bool:
+    # Solo cotizadas en USD con estados en otra divisa (el alcance del arreglo).
+    return datos.get("currency") == "USD" and datos.get("financialCurrency") not in (None, "USD")
+
+
+def _sin_mezclas(datos: dict) -> dict:
+    """Fuera los campos que mezclan divisa de cotizacion y financiera. Puro, sin BD."""
+    if not _divisas_difieren(datos):
+        return datos
+    return {k: v for k, v in datos.items() if k not in _CAMPOS_MEZCLADOS}
+
+
+def _sin_codigos_divisa(datos: dict) -> dict:
+    """Fuera `currency`/`financialCurrency` de lo que la herramienta devuelve: son
+    internos (deciden la mezcla) y `main` no los enseñaba. La pantalla y la preparacion
+    los siguen leyendo antes de este corte."""
+    return {k: v for k, v in datos.items() if k not in ("currency", "financialCurrency")}
+
 
 def fundamentales_yahoo(ticker: str) -> dict:
     """Lee Yahoo; `dividendYield` ya viene en porcentaje, por eso se llama `_pct`."""
@@ -315,7 +348,7 @@ def fundamentales_yahoo(ticker: str) -> dict:
 
     papel = yf.Ticker(ticker)
     info = papel.info or {}
-    out: dict[str, Any] = {k: info.get(k) for k in _CAMPOS_YAHOO}
+    out: dict[str, Any] = {k: info.get(k) for k in (*_CAMPOS_YAHOO, *_CAMPOS_DIVISA_YAHOO)}
     out["dividendYield_pct"] = info.get("dividendYield")
     out["next_earnings_date"] = None
     try:
@@ -384,11 +417,14 @@ def _enriquecer_fundamentales(d: dict) -> dict:
 def _fundamentals_uno(s: Session, t: str, ctx: Contexto) -> dict:
     guardado = _guardados(s, [t], ctx.hoy).get(t)
     if guardado is not None:
-        return {"ticker": t, **_enriquecer_fundamentales(guardado[1]),
+        # Lo guardado tambien pasa el corte de mezclas: esa fila pudo guardarse antes
+        # de que la preparacion lo aplicara.
+        return {"ticker": t,
+                **_enriquecer_fundamentales(_sin_codigos_divisa(_sin_mezclas(guardado[1]))),
                 "data_date": guardado[0].isoformat()}
     leer = ctx.fundamentales or fundamentales_yahoo
     try:
-        datos = con_tiempo(leer, t, ajustes.timeout_yahoo_s)
+        datos = _sin_codigos_divisa(_sin_mezclas(con_tiempo(leer, t, ajustes.timeout_yahoo_s)))
         # En vivo no hay fecha de las cifras: data_date es el día de descarga.
         return {"ticker": t, **_enriquecer_fundamentales(datos),
                 "data_date": ctx.hoy.isoformat(), "fetched_live": True}
@@ -928,7 +964,10 @@ def _fila_screen(x: dict, f: dict) -> str:
             return "n/a"
         return f"{v * por:+.1f}" if signo else f"{v * por:.1f}"
     rsi = "n/a" if x["rsi14"] is None else f"{x['rsi14']:.0f}"
-    cap, fcf = f.get("marketCap"), f.get("freeCashflow")
+    # Con divisas distintas el FCF va en la financiera y la capitalizacion en la de
+    # cotizacion: el rendimiento se omite (n/a), nunca sale como cero.
+    cap = None if _divisas_difieren(f) else f.get("marketCap")
+    fcf = f.get("freeCashflow")
     fcf_rend = fcf / cap if isinstance(cap, int | float) and cap > 0 and isinstance(
         fcf, int | float) else None
     resultados = str(f.get("next_earnings_date") or "n/a")[:10]
