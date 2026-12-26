@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslations } from "use-intl";
 import { useYo } from "@/compartido/liga/datos";
@@ -29,6 +29,7 @@ export function PantallaAltaAvisos() {
   const [, setPreguntado] = usePreferencia<"si" | "no">("avisos.preguntado", "no", ["si", "no"]);
   const [, setDispositivo] = usePreferencia<"activo" | "apagado">("avisos.dispositivo", "apagado", ["activo", "apagado"]);
   const [error, setError] = useState<string | null>(null);
+  const [bloqueado, setBloqueado] = useState(false);
 
   const cerrar = () => {
     // El correo se guarda con cualquier salida, sin tocar la dirección que ya tuviera elegida.
@@ -41,10 +42,16 @@ export function PantallaAltaAvisos() {
 
   const permitir = () => {
     setError(null);
+    setBloqueado(false);
     activar.mutate(undefined, {
       onSuccess: (permiso) => {
-        if (permiso === "concedido") setDispositivo("activo");
-        cerrar();
+        if (permiso === "concedido") {
+          setDispositivo("activo");
+          cerrar();
+        } else if (permiso === "denegado") {
+          setBloqueado(true);
+          setError(t("app_cuenta_avisos_bloqueados"));
+        } else setError(t("account_avisos_error"));
       },
       onError: (e) => setError(e.message === SIN_TOKEN ? t("app_avisos_sin_configurar") : t("account_avisos_error")),
     });
@@ -62,6 +69,9 @@ export function PantallaAltaAvisos() {
           <Interruptor valor={correo} alCambiar={setCorreoElegido} etiqueta={t("account_avisos_alta_correo")} deshabilitado={activar.isPending} />
         </View>
         <Mensaje texto={error} />
+        {bloqueado ? (
+          <Boton neutro texto={t("app_cuenta_avisos_abrir_ajustes")} onPress={() => void Linking.openSettings()} />
+        ) : null}
         <View style={styles.botones}>
           <Boton texto={t("account_avisos_alta_activar")} onPress={permitir} deshabilitado={activar.isPending} />
           <Boton neutro texto={t("account_avisos_alta_ahora_no")} onPress={cerrar} />

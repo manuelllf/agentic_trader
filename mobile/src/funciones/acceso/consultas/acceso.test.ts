@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { anotarProcedenciaSilencioso, destinoTrasEntrar, procedenciaApp } from "./acceso";
+import { anotarProcedenciaSilencioso, destinoTrasEntrar, falloReintentable, procedenciaApp } from "./acceso";
 
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 
@@ -58,5 +58,25 @@ describe("procedencia de la app", () => {
     expect(codigo).not.toContain("referente");
     expect(codigo).not.toContain("utm_");
     expect(codigo).not.toContain("ruta:");
+  });
+});
+
+function errorCon(nombre: string, status: number, code?: string) {
+  return Object.assign(new Error("fallo"), { name: nombre, status, code });
+}
+
+describe("falloReintentable (enlace al correo)", () => {
+  it("la red caída y el 5xx del proveedor sí son reintentables", () => {
+    expect(falloReintentable(errorCon("AuthRetryableFetchError", 0))).toBe(true);
+    expect(falloReintentable(errorCon("AuthRetryableFetchError", 503))).toBe(true);
+    expect(falloReintentable(errorCon("AuthApiError", 500))).toBe(true);
+    expect(falloReintentable(new Error("sin red"))).toBe(true);
+    expect(falloReintentable(undefined)).toBe(true);
+  });
+
+  it("cuenta inexistente o límite de envíos responden igual que un éxito", () => {
+    expect(falloReintentable(errorCon("AuthApiError", 403, "signup_disabled"))).toBe(false);
+    expect(falloReintentable(errorCon("AuthApiError", 429, "over_email_send_rate_limit"))).toBe(false);
+    expect(falloReintentable(errorCon("AuthApiError", 422, "email_address_invalid"))).toBe(false);
   });
 });

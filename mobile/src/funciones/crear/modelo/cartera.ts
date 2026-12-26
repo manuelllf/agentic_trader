@@ -38,6 +38,24 @@ export function accionAlCerrarEstudio(entrada: { editando: boolean; numReglas: n
   return entrada.numReglas > 0 ? "guardar_lista" : "dejar_borrador";
 }
 
+export type VistaPreviaEstudio = "cargando" | "error" | "datos";
+
+/**
+ * Qué enseñar de la previa. Con cuerpo del servidor solo hay cifra si el servidor contó de
+ * verdad: «disponible»/«incompleto» traen `cumplen_reglas` (un 0 ahí sí es un cero) y
+ * «sin_datos» lo trae nulo, que es error con reintento, nunca un cero. Sin cuerpo: error o carga.
+ */
+export function vistaPreviaEstudio(entrada: {
+  hayDatos: boolean;
+  fallo: boolean;
+  estado?: string | null;
+  cumplen?: number | null;
+}): VistaPreviaEstudio {
+  if (!entrada.hayDatos) return entrada.fallo ? "error" : "cargando";
+  if (entrada.estado === "sin_datos" || entrada.cumplen == null) return "error";
+  return "datos";
+}
+
 /** Color de tinte ambiental para el halo a partir del escudo. */
 export function tinteEscudo(escudo: EscudoValor): string {
   if (escudo.color1 === "#FFFFFF" || escudo.color1 === "#141414") {

@@ -344,6 +344,8 @@ export function useEstadoEstudio(opciones: Opciones) {
     registrarNombres,
     previa: datos,
     cargandoPrevia: previa.isFetching,
+    falloPrevia: previa.isError,
+    reintentarPrevia: () => { void previa.refetch(); },
     recetaActual,
     errorGuardado,
     errorNombre,

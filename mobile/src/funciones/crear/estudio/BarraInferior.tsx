@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocale, useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
 import { Boton } from "@/compartido/ui/Boton";
+import { Esqueleto } from "@/compartido/ui/Esqueleto";
 import { cifra, type Idioma } from "../modelo/receta";
 
 const VIDRIO = Platform.OS === "ios" && isLiquidGlassAvailable();
@@ -11,6 +12,7 @@ const VIDRIO = Platform.OS === "ios" && isLiquidGlassAvailable();
 type Props = {
   entran: number;
   cumplen: number | null;
+  fallo?: boolean;
   textoBoton: string;
   deshabilitado: boolean;
   alAbrirCartera: () => void;
@@ -18,7 +20,7 @@ type Props = {
 };
 
 /** Barra inferior única del Estudio: «N de M, Tu cartera hoy» + acción principal (maqueta `.dock`). */
-export function BarraInferior({ entran, cumplen, textoBoton, deshabilitado, alAbrirCartera, alPulsarBoton }: Props) {
+export function BarraInferior({ entran, cumplen, fallo = false, textoBoton, deshabilitado, alAbrirCartera, alPulsarBoton }: Props) {
   const t = useTranslations();
   const idioma: Idioma = useLocale() === "en" ? "en" : "es";
   const { color } = useTema();
@@ -32,11 +34,15 @@ export function BarraInferior({ entran, cumplen, textoBoton, deshabilitado, alAb
         onPress={alAbrirCartera}
         style={({ pressed }) => [styles.resumen, pressed && { opacity: 0.7 }]}
       >
-        <Text style={[styles.cifra, { color: color.ink }]}>
-          {cumplen !== null
-            ? t("app_crear_dock_de", { entran, cumplen: cifra(cumplen, idioma) })
-            : String(entran)}
-        </Text>
+        {cumplen !== null ? (
+          <Text style={[styles.cifra, { color: color.ink }]}>
+            {t("app_crear_dock_de", { entran, cumplen: cifra(cumplen, idioma) })}
+          </Text>
+        ) : fallo ? (
+          <Text style={[styles.cifra, { color: color.bad }]}>{t("app_error_generico")}</Text>
+        ) : (
+          <Esqueleto alto={20} ancho={72} />
+        )}
         <Text style={[styles.sub, { color: color.muted }]}>{t("app_crear_dock_sub")}</Text>
       </Pressable>
       <View style={[styles.botonCaja, textoBoton.length > 11 && styles.botonAncho]}>

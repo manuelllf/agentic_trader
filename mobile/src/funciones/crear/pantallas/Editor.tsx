@@ -9,6 +9,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
 import { useToast } from "@/compartido/toast/ProveedorToast";
 import { BotonCabecera, colorIconoCabecera } from "@/compartido/ui/BotonCabecera";
+import { Esqueleto } from "@/compartido/ui/Esqueleto";
 import { HaloAmbiental } from "@/compartido/ui/HaloAmbiental";
 import { HojaAyudaEstudio } from "../componentes/HojaAyudaEstudio";
 import { usePropuesta } from "../componentes/usePropuesta";
@@ -28,7 +29,7 @@ import { HojaMuroEmpresa } from "../hojas/HojaMuroEmpresa";
 import { HojaPalabras } from "../hojas/HojaPalabras";
 import { HojaPrioridad } from "../hojas/HojaPrioridad";
 import { HojaRegla } from "../hojas/HojaRegla";
-import { tinteEscudo } from "../modelo/cartera";
+import { tinteEscudo, vistaPreviaEstudio } from "../modelo/cartera";
 import type { Estado } from "../modelo/estado";
 import {
   CLAVE_GUIA_CREAR,
@@ -107,6 +108,12 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion, guiaActiv
 
   const elegidas = est.previa?.elegidas ?? [];
   const cumplen = est.previa?.cumplen_reglas ?? (est.estado.reglas.length === 0 ? (mercado?.n ?? null) : null);
+  const vistaPrevia = vistaPreviaEstudio({
+    hayDatos: est.previa !== null,
+    fallo: est.falloPrevia,
+    estado: est.previa?.estado ?? null,
+    cumplen: est.previa?.cumplen_reglas ?? null,
+  });
   const tienePesos = catalogo.pesos.claves
     .filter((k) => k !== PESO_PREGUNTA)
     .some((k) => (est.estado.pesos[k] ?? 0) > 0);
@@ -219,14 +226,25 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion, guiaActiv
           <View style={[styles.fijo, { paddingTop: alturaCabecera + 4, backgroundColor: color.bg }]}>
             <HaloAmbiental />
             <View style={styles.cifraFila}>
-              <Text style={[styles.cifraGrande, { color: color.ink }]}>
-                {cumplen !== null ? cifra(cumplen, idioma) : "0"}
-              </Text>
-              <Text style={[styles.cifraTexto, { color: color.muted }]}>
-                {est.estado.reglas.length > 0
-                  ? t("app_crear_cumplen_estudio", { count: cumplen ?? 0 })
-                  : t("app_crear_en_mercado")}
-              </Text>
+              {vistaPrevia === "cargando" ? (
+                <>
+                  <Esqueleto alto={42} ancho={92} />
+                  <Esqueleto alto={15} ancho={130} />
+                </>
+              ) : vistaPrevia === "error" ? (
+                <Text accessibilityRole="alert" style={[styles.cifraTexto, { color: color.bad }]}>
+                  {t("app_error_generico")}
+                </Text>
+              ) : (
+                <>
+                  <Text style={[styles.cifraGrande, { color: color.ink }]}>{cifra(cumplen ?? 0, idioma)}</Text>
+                  <Text style={[styles.cifraTexto, { color: color.muted }]}>
+                    {est.estado.reglas.length > 0
+                      ? t("app_crear_cumplen_estudio", { count: cumplen ?? 0 })
+                      : t("app_crear_en_mercado")}
+                  </Text>
+                </>
+              )}
             </View>
             <MuroEmpresas conocidas={est.previa?.conocidas} elegidas={elegidas} alTocar={alTocarMuro} />
             <View pointerEvents="none" style={styles.veloFijo}>
@@ -347,16 +365,19 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion, guiaActiv
       <BarraInferior
         entran={elegidas.length}
         cumplen={cumplen}
+        fallo={vistaPrevia === "error"}
         textoBoton={
           est.fase === "texto"
-            ? t(puedeContinuar ? "app_crear_continuar" : "app_crear_anade_una_regla")
+            ? vistaPrevia === "error"
+              ? t("account_reintentar")
+              : t(puedeContinuar || est.estado.reglas.length > 0 ? "app_crear_continuar" : "app_crear_anade_una_regla")
             : est.ocupado
               ? t("builder_saving")
               : t(est.editando ? "app_crear_guardar" : "app_crear_apuntarla")
         }
         deshabilitado={
           est.fase === "texto"
-            ? !puedeContinuar
+            ? vistaPrevia !== "error" && !puedeContinuar
             : est.ocupado || faltaDeclarar
         }
         alAbrirCartera={() => {
@@ -364,6 +385,10 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion, guiaActiv
           setHojaViva(true);
         }}
         alPulsarBoton={() => {
+          if (est.fase === "texto" && vistaPrevia === "error") {
+            est.reintentarPrevia();
+            return;
+          }
           if (est.fase === "texto") {
             est.setFase("firmar");
             scrollRef.current?.scrollTo({ y: 0, animated: false });

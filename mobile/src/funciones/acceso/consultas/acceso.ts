@@ -39,6 +39,13 @@ export function claveDeError(error: unknown): "credenciales" | "muchos" | "cerra
   return "generico";
 }
 
+/** Fallo de red o del proveedor al pedir el enlace: se enseña para reintentar. El resto (cuenta inexistente, límites de envío) responde igual que un envío hecho, sin revelar correos. */
+export function falloReintentable(error: unknown): boolean {
+  if (!(error instanceof Error)) return true;
+  const estado = (error as { status?: unknown }).status;
+  return error.name === "AuthRetryableFetchError" || estado === 0 || typeof estado !== "number" || estado >= 500;
+}
+
 /** «listo»: sesión completa. «dos-pasos»: falta el código de la app. «sin_confirmar»: el correo aún no está confirmado. */
 export type ResultadoEntrar = "listo" | "dos-pasos" | "sin_confirmar";
 

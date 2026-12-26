@@ -14,6 +14,7 @@ import { ErrorApi } from "@/compartido/api/Api";
 import { esAliasValido } from "../modelo/proveedores";
 import {
   claveDeError,
+  falloReintentable,
   useDestinoTrasEntrar,
   useEnlaceAcceso,
   useEntrar,
@@ -171,11 +172,25 @@ export function PantallaAcceso({ modo: inicial }: { modo: ModoAcceso }) {
   const enviarCorreo = () => {
     if (!CORREO.test(correo.trim())) return;
     setError(null);
+    setEnviado(false);
     const hecho = () => setEnviado(true);
     if (modo === "recuperar") {
-      recuperar.mutate({ email: correo, turnstile: captcha }, { onSettled: () => { gastarCaptcha(); hecho(); } });
+      recuperar.mutate({ email: correo, turnstile: captcha }, {
+        onSuccess: () => { gastarCaptcha(); hecho(); },
+        onError: (fallo) => {
+          gastarCaptcha();
+          setError(fallo instanceof ErrorApi && fallo.estado === 403 && TURNSTILE_ACTIVO ? t("auth_captcha_fallo") : t("app_error_generico"));
+        },
+      });
     } else {
-      enlace.mutate(correo, { onSettled: hecho });
+      enlace.mutate(correo, {
+        onSuccess: hecho,
+        // Solo un fallo de red o del proveedor se enseña: lo demás responde igual que un envío hecho.
+        onError: (fallo) => {
+          if (falloReintentable(fallo)) setError(t("app_error_generico"));
+          else hecho();
+        },
+      });
     }
   };
 
