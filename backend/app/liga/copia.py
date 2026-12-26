@@ -30,11 +30,12 @@ TABLAS = (
     "intenciones_sin_regla", "actualizaciones", "avisos_admin", "dispositivos",
     "preferencias_avisos", "mcp_permisos", "componentes_sp500", "procedencias",
     "carteras_propias", "compras", "carteras_versiones", "listas_seguimiento", "listas_items",
+    "recuperaciones_2fa",
 )
 
 # El número más alto de `sql/liga/NNN_*.sql` aplicado (plan §6.3): se guarda en el manifiesto
 # para saber, al restaurar, qué migraciones hacen falta antes de cargar los datos.
-VERSION_ESQUEMA = 94
+VERSION_ESQUEMA = 95
 
 TABLAS_BLOG = ("articulos", "articulo_textos", "suscriptores", "envios", "entregas")
 

@@ -34,8 +34,13 @@ def _jobs_de(ruta: str) -> set[str]:
         jobs = {"frontend"}
         if ruta.startswith("frontend/src/app/(liga)/"):
             jobs.add("frontend_guard")
-        # test_estilos_web y test_indexnow leen estos ficheros de la web.
-        if ruta == "frontend/src/app/(liga)/estrategias/estilos.json" or ruta.startswith(
+        # test_estilos_web y test_indexnow leen estos ficheros de la web;
+        # test_recuperacion_2fa contrasta los enlaces de sus correos con estas rutas.
+        if ruta in ("frontend/src/app/(liga)/estrategias/estilos.json",
+                    "frontend/src/lib/enlaces/enlaces.ts",
+                    "frontend/src/i18n/rutas.ts",
+                    "frontend/src/app/(acceso)/recuperar-acceso/page.tsx",
+                    "frontend/src/app/(liga)/entrar/page.tsx") or ruta.startswith(
                 "frontend/public/"):
             jobs.add("backend_tests")
         return jobs

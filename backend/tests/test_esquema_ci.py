@@ -107,6 +107,16 @@ def test_el_esquema_de_ci_incluye_la_ultima_migracion_de_saneamiento() -> None:
         "Hay una migración nueva en sql/saneamiento: ejecuta `bash scripts/generar_esquema_ci.sh`.")
 
 
+def test_esquema_ci_refleja_095_recuperacion_2fa() -> None:
+    texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
+    bajo = texto.lower()
+    assert int(_marca("migraciones-liga")) >= 95
+    assert "create table liga.recuperaciones_2fa (" in bajo
+    assert "recuperaciones_2fa_una_pendiente" in bajo
+    assert "create policy propio_lee on liga.recuperaciones_2fa for select to authenticated" in bajo
+    assert "grant select on table liga.recuperaciones_2fa to authenticated" in bajo
+
+
 def test_esquema_ci_refleja_094_lectura_del_agente() -> None:
     texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
     for tabla in ("scan_runs", "fundamentals_snapshot"):

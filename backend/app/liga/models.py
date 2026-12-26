@@ -626,3 +626,24 @@ class Procedencia(LigaBase):
     creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
     actualizado_en: Mapped[datetime | None] = mapped_column(TSTZ)
     actualizado_por: Mapped[uuid.UUID | None] = mapped_column(UUID)
+
+
+class Recuperacion2fa(LigaBase):
+    """Solicitud de recuperación del segundo factor por correo, con espera de 3 días."""
+
+    __tablename__ = "recuperaciones_2fa"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=DB)
+    usuario_id: Mapped[uuid.UUID] = mapped_column(UUID)
+    estado: Mapped[str] = mapped_column(Text, server_default=DB)
+    creada_en: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
+    lista_en: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
+    token_cancel_hash: Mapped[str | None] = mapped_column(Text)
+    token_final_hash: Mapped[str | None] = mapped_column(Text)
+    token_final_caduca_en: Mapped[datetime | None] = mapped_column(TSTZ)
+    aviso_listo_en: Mapped[datetime | None] = mapped_column(TSTZ)
+    ejecutada_en: Mapped[datetime | None] = mapped_column(TSTZ)
+    creado_en: Mapped[datetime] = mapped_column(TSTZ, server_default=DB)
+    creado_por: Mapped[uuid.UUID | None] = mapped_column(UUID, server_default=DB)
+    actualizado_en: Mapped[datetime | None] = mapped_column(TSTZ)
+    actualizado_por: Mapped[uuid.UUID | None] = mapped_column(UUID)

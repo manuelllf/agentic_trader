@@ -2886,6 +2886,19 @@
         "title": "EdadDeclarada",
         "type": "object"
       },
+      "EjecutarIn": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "EjecutarIn",
+        "type": "object"
+      },
       "EjemploOut": {
         "properties": {
           "anios": {
@@ -10386,6 +10399,19 @@
         "title": "SignosJornada",
         "type": "object"
       },
+      "SolicitarOut": {
+        "properties": {
+          "lista_en": {
+            "title": "Lista En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lista_en"
+        ],
+        "title": "SolicitarOut",
+        "type": "object"
+      },
       "SolicitudIn": {
         "properties": {
           "texto": {
@@ -11841,6 +11867,23 @@
           "creado"
         ],
         "title": "ReporteOut",
+        "type": "object"
+      },
+      "app__liga__rutas_recuperacion__TokenIn": {
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "title": "TokenIn",
         "type": "object"
       },
       "app__liga__rutas_seguimiento__IdOut": {
@@ -19843,6 +19886,163 @@
         "summary": "Premio Anual",
         "tags": [
           "liga"
+        ]
+      }
+    },
+    "/liga/recuperacion/cancelar": {
+      "post": {
+        "description": "Siempre la misma respuesta, exista el token o no: no revela nada.",
+        "operationId": "cancelar_liga_recuperacion_cancelar_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__liga__rutas_recuperacion__TokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancelar Liga Recuperacion Cancelar Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancelar",
+        "tags": [
+          "liga",
+          "recuperacion"
+        ]
+      }
+    },
+    "/liga/recuperacion/ejecutar": {
+      "post": {
+        "operationId": "ejecutar_liga_recuperacion_ejecutar_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EjecutarIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Ejecutar Liga Recuperacion Ejecutar Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ejecutar",
+        "tags": [
+          "liga",
+          "recuperacion"
+        ]
+      }
+    },
+    "/liga/recuperacion/solicitar": {
+      "post": {
+        "operationId": "solicitar_liga_recuperacion_solicitar_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Solicitar",
+        "tags": [
+          "liga",
+          "recuperacion"
         ]
       }
     },

@@ -2349,6 +2349,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/recuperacion/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar
+         * @description Siempre la misma respuesta, exista el token o no: no revela nada.
+         */
+        post: operations["cancelar_liga_recuperacion_cancelar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/recuperacion/ejecutar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ejecutar */
+        post: operations["ejecutar_liga_recuperacion_ejecutar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/recuperacion/solicitar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Solicitar */
+        post: operations["solicitar_liga_recuperacion_solicitar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/registro": {
         parameters: {
             query?: never;
@@ -4016,6 +4070,11 @@ export interface components {
         EdadDeclarada: {
             /** Edad */
             edad: number;
+        };
+        /** EjecutarIn */
+        EjecutarIn: {
+            /** Token */
+            token: string;
         };
         /** EjemploOut */
         EjemploOut: {
@@ -6434,6 +6493,11 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** SolicitarOut */
+        SolicitarOut: {
+            /** Lista En */
+            lista_en: string;
+        };
         /** SolicitudIn */
         SolicitudIn: {
             /** Texto */
@@ -6975,6 +7039,11 @@ export interface components {
             objeto_id: string;
             /** Tipo */
             tipo: string;
+        };
+        /** TokenIn */
+        app__liga__rutas_recuperacion__TokenIn: {
+            /** Token */
+            token?: string | null;
         };
         /** IdOut */
         app__liga__rutas_seguimiento__IdOut: {
@@ -11775,6 +11844,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PremioOut"];
+                };
+            };
+        };
+    };
+    cancelar_liga_recuperacion_cancelar_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__liga__rutas_recuperacion__TokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ejecutar_liga_recuperacion_ejecutar_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EjecutarIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    solicitar_liga_recuperacion_solicitar_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolicitarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

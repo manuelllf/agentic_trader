@@ -1,4 +1,4 @@
--- migraciones-liga: 094
+-- migraciones-liga: 095
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -14763,6 +14763,41 @@ create policy propio_lee on liga.procedencias for select to authenticated
   using (usuario_id = (select auth.uid()));
 create policy admin_lee on liga.procedencias for select to authenticated
   using ((select liga.es_admin()));
+
+create table liga.recuperaciones_2fa (
+  id uuid primary key default gen_random_uuid(),
+  usuario_id uuid not null references auth.users (id) on delete cascade,
+  estado text not null default 'pendiente'
+    check (estado in ('pendiente', 'cancelada', 'ejecutada', 'caducada')),
+  creada_en timestamptz not null default now(),
+  lista_en timestamptz not null default (now() + interval '3 days'),
+  token_cancel_hash text,
+  token_final_hash text,
+  token_final_caduca_en timestamptz,
+  aviso_listo_en timestamptz,
+  ejecutada_en timestamptz,
+  creado_en timestamptz not null default now(),
+  creado_por uuid default auth.uid() references auth.users (id) on delete set null,
+  actualizado_en timestamptz,
+  actualizado_por uuid references auth.users (id) on delete set null
+);
+
+create unique index recuperaciones_2fa_una_pendiente
+  on liga.recuperaciones_2fa (usuario_id) where estado = 'pendiente';
+create index recuperaciones_2fa_pendientes_listas
+  on liga.recuperaciones_2fa (lista_en) where estado = 'pendiente' and aviso_listo_en is null;
+create index recuperaciones_2fa_usuario_creada
+  on liga.recuperaciones_2fa (usuario_id, creada_en);
+
+create trigger traza before update on liga.recuperaciones_2fa
+  for each row execute function liga.tocar_auditoria();
+
+alter table liga.recuperaciones_2fa enable row level security;
+revoke all on table liga.recuperaciones_2fa from public, anon, authenticated;
+grant select on table liga.recuperaciones_2fa to authenticated;
+
+create policy propio_lee on liga.recuperaciones_2fa for select to authenticated
+  using (usuario_id = (select auth.uid()));
 
 create function liga.anotar_procedencia_de(p_uid uuid, p jsonb) returns void
 language sql security definer set search_path = '' as $$

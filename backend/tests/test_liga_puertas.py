@@ -11,9 +11,10 @@ from app.liga.rutas import router
 from app.liga.rutas_admin import router as router_admin
 from app.liga.rutas_gestion import router_moderacion
 from app.liga.rutas_mcp import router as router_mcp
+from app.liga.rutas_recuperacion import require_aal1
 
 PUERTAS = {db.db_anon, db.db_usuario, auth.require_usuario, auth.require_admin,
-          auth.require_moderador}
+          auth.require_moderador, require_aal1}
 PROHIBIDAS = {db.db_sistema, get_db}
 # Públicas sin sesión de BD, cada una con su motivo. Nada entra aquí por comodidad.
 SIN_PUERTA = {
@@ -31,6 +32,9 @@ SIN_PUERTA = {
     "/liga/publico/activos/ejemplo",
     # Validación pública de borradores contra el catálogo en memoria: sin sesión y limitada por IP.
     "/liga/catalogo/validar",
+    # Cancelar una recuperación 2FA: con token de un solo uso o con sesión aal2 propia. La
+    # respuesta es siempre la misma, exista el token o no; sin token no toca nada.
+    "/liga/recuperacion/cancelar",
 }
 
 

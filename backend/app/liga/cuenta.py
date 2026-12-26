@@ -157,6 +157,13 @@ def exportar(db: Session) -> dict:
         order by inicio, ultima_actividad
     """)).all()
 
+    recuperaciones = db.execute(text("""
+        select estado, creada_en, lista_en, aviso_listo_en, ejecutada_en
+        from liga.recuperaciones_2fa
+        where usuario_id = (select auth.uid())
+        order by creada_en
+    """)).all()
+
     procedencia_fila = db.execute(text("""
         select plataforma, idioma, ruta, referente, utm_source, utm_medium, utm_campaign,
                creado_en
@@ -167,6 +174,8 @@ def exportar(db: Session) -> dict:
         "perfil": dict(perfil._mapping) if perfil else None,
         "perfil_privado": dict(privado._mapping) if privado else None,
         "procedencia": dict(procedencia_fila._mapping) if procedencia_fila else None,
+        # Sin los hashes de los tokens: no hacen falta para recordar la solicitud.
+        "recuperaciones_2fa": _filas(recuperaciones),
         "roles": _filas(roles),
         "planes": _filas(planes),
         "pases_liga": _filas(pases),

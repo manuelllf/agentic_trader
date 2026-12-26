@@ -515,7 +515,7 @@ def start_scheduler() -> None:
     #                   replace_existing=True, coalesce=True)
     from app import indexnow
     from app.criptico import envio
-    from app.liga import blog_procesos, resumenes
+    from app.liga import blog_procesos, recuperacion, resumenes
 
     scheduler.add_job(envio.job_enviar,
                       CronTrigger(hour=7, minute=0, timezone="Europe/Madrid"), args=["es"],
@@ -539,6 +539,9 @@ def start_scheduler() -> None:
                       CronTrigger(hour=4, minute=30, timezone="Europe/Madrid"),
                       id="blog_limpieza", replace_existing=True, coalesce=True)
 
+    # Correo de «listo» de la recuperación 2FA: cada 10 minutos mira las esperas cumplidas.
+    scheduler.add_job(recuperacion.job_listo, "interval", minutes=10,
+                      id="liga_recuperacion_listo", replace_existing=True, coalesce=True)
     scheduler.add_job(resumenes.job_pendientes,
                       CronTrigger(hour=9, minute=5, timezone="Europe/Madrid"),
                       id="liga_resumen_pendientes", replace_existing=True, coalesce=True)

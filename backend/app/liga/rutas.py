@@ -36,6 +36,7 @@ from app.liga import (
     rutas_mcp_permisos,
     rutas_novedades,
     rutas_publicas,
+    rutas_recuperacion,
     rutas_seguimiento,
     seguimiento,
     visitas,
@@ -58,6 +59,7 @@ router.include_router(widget.router)
 router.include_router(preview_seleccion.router)
 router.include_router(rutas_ligas.router)
 router.include_router(rutas_mcp_permisos.router)
+router.include_router(rutas_recuperacion.router)
 router.include_router(rutas_novedades.router)
 router.include_router(rutas_ia.router)
 router.include_router(borradores.router)
@@ -203,6 +205,10 @@ def yo(db: Session = Depends(db_usuario)) -> Yo:
     """)).one_or_none()
     if fila is None:
         raise HTTPException(404, "No encontramos tu perfil.")
+    # En `aal2` la persona probó que tiene su método: una recuperación pendiente se cancela sola.
+    from app.liga import recuperacion
+
+    recuperacion.cancelar_si_aal2(db)
     return Yo(alias=fila.alias, plan="pro" if fila.pro else "gratis",
               puede_crear_liga=fila.puede_crear_liga, pase_liga=fila.pase_liga,
               plan_pago=fila.plan_pago, plan_pago_hasta=fila.plan_pago_hasta,

@@ -45,6 +45,9 @@ def test_los_ficheros_de_la_web_que_lee_el_backend_lo_arrastran() -> None:
     assert _jobs("frontend/src/app/(liga)/estrategias/estilos.json") == {
         "frontend", "frontend_guard", "backend_tests"}
     assert _jobs("frontend/public/0123abcd.txt") == {"frontend", "backend_tests"}
+    assert _jobs("frontend/src/lib/enlaces/enlaces.ts") == {"frontend", "backend_tests"}
+    assert _jobs("frontend/src/app/(liga)/entrar/page.tsx") == {
+        "frontend", "frontend_guard", "backend_tests"}
 
 
 def test_ninguna_prueba_lee_de_la_web_sin_estar_en_el_mapa() -> None:
@@ -52,7 +55,8 @@ def test_ninguna_prueba_lee_de_la_web_sin_estar_en_el_mapa() -> None:
     lectoras = {f.name for f in (_RAIZ / "backend" / "tests").rglob("test_*.py")
                 if 'parents[' in (t := f.read_text(encoding="utf-8"))
                 and ('/ "frontend' in t or '"frontend/' in t) and not f.name.startswith("test_ci_")}
-    assert lectoras == {"test_contrato_rutas.py", "test_estilos_web.py", "test_indexnow.py"}
+    assert lectoras == {"test_contrato_rutas.py", "test_estilos_web.py", "test_indexnow.py",
+                        "test_recuperacion_2fa.py"}
 
 
 def test_solo_mobile_no_arrastra_al_resto() -> None:
