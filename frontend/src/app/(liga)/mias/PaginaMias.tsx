@@ -302,12 +302,14 @@ export function PaginaJugando({
   const locale = normalizeLocale(useLocale()) ?? "es";
   const [revisionAceptada, setRevisionAceptada] = useState(false);
 
-  const { datos: ficha } = useCache<Ficha | string>(
-    cercana ? `ficha:${elemento.id}` : null,
-    (senal) => getFicha(elemento.id, senal),
-    120_000,
-  );
+  const { datos: ficha, fallo: falloFicha, refrescar: refrescarFicha, cargando: cargandoFicha } =
+    useCache<Ficha | string>(
+      cercana ? `ficha:${elemento.id}` : null,
+      (senal) => getFicha(elemento.id, senal),
+      120_000,
+    );
   const fichaObj = typeof ficha === "object" && ficha ? ficha : null;
+  const fichaError = typeof ficha === "string" ? ficha : falloFicha ? t("mias_error_texto") : null;
   const conVentana = ventana?.fase === "cambios";
 
   const puntos = tramoSerie(fichaObj?.rendimiento?.serie, periodo);
@@ -349,14 +351,26 @@ export function PaginaJugando({
         escritorio={escritorio}
       />
 
+      {fichaError !== null ? (
+        <div className="mi-vacio-app" role="alert">
+          <h2>{t("mias_error_t")}</h2>
+          <p>{fichaError}</p>
+          <button type="button" className="mi-boton-pri" onClick={refrescarFicha}>
+            {t("mias_reintentar")}
+          </button>
+        </div>
+      ) : (
+        <>
       <div className="mi-cf">
         {diferencia != null ? (
           <>
             <span className="mi-cifra num">{signo(diferencia, 1, locale)}</span>
-            <span className="mi-cf-texto">{t(diferencia < 0 ? "mias_puntos_bajo" : "mias_puntos_sobre")}</span>
+            <span className="mi-cf-texto">{t(diferencia < 0 ? "mias_puntos_bajo" : diferencia > 0 ? "mias_puntos_sobre" : "mias_puntos_igual")}</span>
           </>
+        ) : cargandoFicha ? (
+          <span className="esqueleto-bloque" style={{ width: 70, height: 34 }} />
         ) : (
-          <span className="mi-cf-vacio" />
+          <span className="mi-cifra num">-</span>
         )}
         <button
           type="button"
@@ -368,7 +382,13 @@ export function PaginaJugando({
         </button>
       </div>
 
-      <CurvaMias puntos={puntos} colorEscudo={tinteEscudo(elemento.escudo)} className={escritorio ? "desk" : undefined} />
+      {cargandoFicha ? (
+        <div className="mi-curva vacia" aria-hidden="true">
+          <span className="esqueleto-bloque" style={{ display: "block", width: "100%", height: 160 }} />
+        </div>
+      ) : (
+        <CurvaMias puntos={puntos} colorEscudo={tinteEscudo(elemento.escudo)} className={escritorio ? "desk" : undefined} />
+      )}
 
       {revision ? (
         <div className="mi-mv">
@@ -409,7 +429,13 @@ export function PaginaJugando({
           </Link>
         </div>
       ) : (
-        <div className="mi-mv-vacio" />
+        <div className="mi-mv-vacio">
+          {cargandoFicha
+            ? <span className="esqueleto-bloque" style={{ display: "block", width: 120, height: 14 }} />
+            : "-"}
+        </div>
+      )}
+        </>
       )}
 
       {revision ? (

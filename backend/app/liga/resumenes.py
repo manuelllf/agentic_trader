@@ -96,6 +96,7 @@ def contenido(db, usuario_id, tipo, jornada_id) -> dict:
     """), {"u": usuario_id, "j": jornada_id}).one_or_none()
     salida = {"numero": j.numero, "total": j.total,
               "estrategia": fila.nombre if fila else None,
+        "estrategia_id": fila.eid if fila else None,
               "rentabilidad": fila.rentabilidad if fila else None,
               "sp": j.sp_rentabilidad, "puesto_general": None, "ligas": [],
               "entran": [], "salen": [], "provisional": False,
@@ -242,6 +243,8 @@ def guardar_avisos(db, tipo, jornada_id) -> int:
             resumen["jornada_id"] = jornada_id
             if datos.get("estrategia") is not None:
                 resumen["nombre"] = datos["estrategia"]
+            if datos.get("estrategia_id"):
+                resumen["estrategia_id"] = datos["estrategia_id"]
             if datos.get("hito"):
                 _avisar_hito(db, uid, datos, resumen, caduca)
             else:

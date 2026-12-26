@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useLocale, useTranslations } from "use-intl";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import Svg, { Path } from "react-native-svg";
 import { claseSigno, fecha, jornadaEmpezada, porcentaje, signo } from "@vennett/liga-dominio";
 import { useTema } from "@/compartido/tema/useTema";
@@ -44,7 +44,15 @@ export function PantallaLiga() {
   const router = useRouter();
   const locale = useLocale() === "en" ? "en" : "es";
   const { color, medidas } = useTema();
-  const [vista, setVista] = useState<Vista>("semana");
+  // La vista puede llegar por la URL (desde un aviso de clasificación): al montar y si cambia.
+  const { vista: vistaParam } = useLocalSearchParams<{ vista?: string }>();
+  const [vista, setVista] = useState<Vista>(() => (vistaParam === "tabla" ? "clasificacion" : "semana"));
+  const [vistaParamPrevio, setVistaParamPrevio] = useState(vistaParam);
+  if (vistaParam !== vistaParamPrevio) {
+    setVistaParamPrevio(vistaParam);
+    if (vistaParam === "tabla") setVista("clasificacion");
+    else if (vistaParam === "semana") setVista("semana");
+  }
   const [datoSemana, setDatoSemana] = usePreferencia<DatoSemana>("ranking.semana", "rent", DATOS_SEMANA);
   const [datoTabla, setDatoTabla] = usePreferencia<DatoTabla>("ranking.tabla", "rent", DATOS_TABLA);
   const [refrescando, setRefrescando] = useState(false);

@@ -9,6 +9,7 @@ import { signo } from "@vennett/liga-dominio";
 import { useTema } from "@/compartido/tema/useTema";
 import { useToast } from "@/compartido/toast/ProveedorToast";
 import { Boton } from "@/compartido/ui/Boton";
+import { Esqueleto } from "@/compartido/ui/Esqueleto";
 import { hapticaSeleccion } from "@/compartido/ui/haptica";
 import { useFichaMia } from "../consultas/ficha";
 import { cambioRevisionDe, extremosCartera } from "../modelo/clasificar";
@@ -129,6 +130,15 @@ export function PaginaJugando({
         acciones={acciones}
       />
 
+      {ficha.isError ? (
+        <View style={{ gap: 12 }}>
+          <Text accessibilityRole="alert" style={{ color: color.bad }}>
+            {t("app_error_generico")}
+          </Text>
+          <Boton texto={t("account_reintentar")} onPress={() => ficha.refetch()} />
+        </View>
+      ) : (
+        <>
       <View style={[styles.cf, muyBajo && styles.cfMuyBajo]}>
         {diferencia != null ? (
           <>
@@ -141,11 +151,13 @@ export function PaginaJugando({
               {signo(diferencia, 1, locale)}
             </Text>
             <Text style={[styles.cfTexto, { color: color.ink2 }]}>
-              {t(diferencia < 0 ? "mias_puntos_bajo" : "mias_puntos_sobre")}
+              {t(diferencia < 0 ? "mias_puntos_bajo" : diferencia > 0 ? "mias_puntos_sobre" : "mias_puntos_igual")}
             </Text>
           </>
+        ) : ficha.isPending ? (
+          <Esqueleto alto={34} ancho={70} />
         ) : (
-          <View style={styles.flex1} />
+          <Text style={[styles.cifra, { color: color.ink }]}>-</Text>
         )}
         <Pressable
           accessibilityRole="button"
@@ -165,7 +177,11 @@ export function PaginaJugando({
         </Pressable>
       </View>
 
-      <CurvaMias puntos={puntos} colorEscudo={tinteEscudo(elemento.escudo)} muyBajo={muyBajo} />
+      {ficha.isPending ? (
+        <Esqueleto alto={160} ancho="100%" />
+      ) : (
+        <CurvaMias puntos={puntos} colorEscudo={tinteEscudo(elemento.escudo)} muyBajo={muyBajo} />
+      )}
 
       {revision ? (
         <View style={[styles.mv, muyBajo && styles.mvMuyBajo]}>
@@ -243,7 +259,13 @@ export function PaginaJugando({
           </Pressable>
         </View>
       ) : (
-        <View style={styles.mvVacio} />
+        <View style={styles.mvVacio}>
+          {ficha.isPending
+            ? <Esqueleto alto={14} ancho={120} />
+            : <Text style={[styles.mvSub, { color: color.muted }]}>-</Text>}
+        </View>
+      )}
+        </>
       )}
 
       {revision ? (
@@ -359,7 +381,7 @@ const styles = StyleSheet.create({
   periodoTexto: { fontSize: 14, fontWeight: "600" },
   mv: { flexDirection: "row", gap: 16, marginTop: 12, marginBottom: 14 },
   mvMuyBajo: { marginTop: 6, marginBottom: 10 },
-  mvVacio: { height: 14 },
+  mvVacio: { minHeight: 14 },
   col: { flex: 1, gap: 1 },
   mvSub: { fontSize: 15, lineHeight: 20 },
   mvNom: { fontSize: 18, lineHeight: 23, fontWeight: "600" },

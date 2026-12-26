@@ -37,6 +37,7 @@
   "seguimiento_cartera_sub_nueva": "Portfolio · new",
   "seguimiento_puntos_sobre": "points above\n{ref}",
   "seguimiento_puntos_bajo": "points below\n{ref}",
+  "seguimiento_puntos_igual": "points level\nwith {ref}",
   "seguimiento_sp500": "S&P 500",
   "seguimiento_tu_cartera": "Your portfolio",
   "seguimiento_elegir_estrategia": "Choose strategy",

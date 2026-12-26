@@ -18,7 +18,13 @@ export function textoAviso(aviso: Aviso, t: T, locale: Locale, zona?: string): T
   const puesto = typeof aviso.datos.puesto_general === "number" ? aviso.datos.puesto_general : "-";
   const rent = cifra(aviso.datos.rentabilidad);
   const sp = cifra(aviso.datos.sp);
-  const cartera: Destino = { ir: "cartera", href: "/mias" };
+  // El servidor manda el id de la estrategia en los avisos nuevos y el nombre en los
+  // viejos: manda el id; sin ninguno no hay sitio exacto y se cae a la página general.
+  const idEstrategia = texto(aviso.datos.estrategia_id);
+  const paginaDe = idEstrategia
+    ? `/mias?estrategia=${encodeURIComponent(idEstrategia)}`
+    : nombre ? `/mias?estrategia=${encodeURIComponent(nombre)}` : "/mias";
+  const cartera: Destino = { ir: "cartera", href: paginaDe };
   const lista = (v: unknown): string[] => Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
   const nombradas = (l: string[]) => l.length === 0 ? "-" : l.length <= 3 ? l.join(", ") : `${l.slice(0, 3).join(", ")} ${locale === "es" ? "y" : "and"} ${l.length - 3} ${locale === "es" ? "más" : "more"}`;
   switch (aviso.tipo) {
@@ -42,9 +48,9 @@ export function textoAviso(aviso: Aviso, t: T, locale: Locale, zona?: string): T
     case "informe_tres_meses":
       return { titulo: t("aviso_informe_tres_meses_t", { nombre }), texto: t("aviso_informe_tres_meses_d"), destino: cartera };
     case "resumen_semanal":
-      return { titulo: t("aviso_resumen_semanal_t", { numero }), texto: rent && sp ? t("aviso_resumen_semanal_d", { rent, sp, puesto }) : t("aviso_resumen_sin_datos"), destino: { ir: "resumen", href: null } };
+      return { titulo: t("aviso_resumen_semanal_t", { numero }), texto: rent && sp ? t("aviso_resumen_semanal_d", { rent, sp, puesto }) : t("aviso_resumen_sin_datos"), destino: { ir: "resumen", href: paginaDe } };
     case "resumen_cierre":
-      return { titulo: t(aviso.datos.total == null ? "aviso_resumen_cierre_t_sin_total" : "aviso_resumen_cierre_t", { numero, puesto, total: Number(aviso.datos.total) }), texto: rent && sp ? t("aviso_resumen_cierre_d", { rent, sp }) : t("aviso_resumen_sin_datos"), destino: { ir: "clasificacion", href: "/liga" } };
+      return { titulo: t(aviso.datos.total == null ? "aviso_resumen_cierre_t_sin_total" : "aviso_resumen_cierre_t", { numero, puesto, total: Number(aviso.datos.total) }), texto: rent && sp ? t("aviso_resumen_cierre_d", { rent, sp }) : t("aviso_resumen_sin_datos"), destino: { ir: "clasificacion", href: "/liga?vista=tabla" } };
     default: return null;
   }
 }

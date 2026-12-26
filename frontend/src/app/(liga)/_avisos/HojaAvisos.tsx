@@ -3,8 +3,8 @@
 import Link from "@/components/Enlace";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Aviso, ListaAvisos } from "@/lib/liga/api";
-import { porcentaje } from "@vennett/liga-dominio";
+import { marcarAvisosLeidos, type Aviso, type ListaAvisos } from "@/lib/liga/api";
+import { fijar } from "@/lib/liga/cache";
 import type { Locale } from "@/i18n/locale";
 import { cuando, textoAviso } from "./textoAviso";
 
@@ -58,6 +58,31 @@ export function HojaAvisos({
   const escritorio = useSyncExternalStore(suscribirEscritorio, esEscritorioActual, () => false);
   const [abierto, setAbierto] = useState(false);
   const [detalle, setDetalle] = useState<Aviso | null>(null);
+  const marcadoRef = useRef(false);
+  const [falloMarca, setFalloMarca] = useState(false);
+  // Un aviso se lee al abrirlo: se marcan todos una vez por hoja (es el único endpoint).
+  // Si marcar falla no se miente: el aviso sigue sin leer, se avisa sin bloquear y la
+  // próxima apertura lo reintenta.
+  const abrirAviso = (a: Aviso) => {
+    setDetalle(a);
+    if (!a.leido && !marcadoRef.current) {
+      marcadoRef.current = true;
+      void marcarAvisosLeidos()
+        .then((r) => {
+          if (typeof r === "string") {
+            marcadoRef.current = false;
+            setFalloMarca(true);
+            return;
+          }
+          fijar("avisos", r);
+          setFalloMarca(false);
+        })
+        .catch(() => {
+          marcadoRef.current = false;
+          setFalloMarca(true);
+        });
+    }
+  };
   const botonCerrar = useRef<HTMLButtonElement>(null);
   const hoja = useRef<HTMLElement>(null);
   // Guardo la última versión de onCerrar para no rehacer el foco en cada pintado.
@@ -108,15 +133,6 @@ export function HojaAvisos({
     };
   }, []);
 
-  const datos = detalle?.datos ?? {};
-  const estrategia = typeof datos.estrategia === "string" ? datos.estrategia : "";
-  const rent = datos.rentabilidad == null ? null : porcentaje(Number(datos.rentabilidad), 1, locale);
-  const sp = datos.sp == null ? null : porcentaje(Number(datos.sp), 1, locale);
-  const puesto = typeof datos.puesto_general === "number" ? datos.puesto_general : null;
-  const provisional = datos.provisional === true;
-  const mostrarResumen =
-    detalle?.tipo === "resumen_semanal" && (Boolean(estrategia) || rent !== null || sp !== null || puesto !== null);
-
   const ahora = new Date();
 
   const cabecera =
@@ -145,9 +161,9 @@ export function HojaAvisos({
 
   const ctaDestino =
     textoDetalle?.destino.ir === "clasificacion"
-      ? { href: "/liga", texto: t("app_avisos_ver_clasificacion") }
+      ? { href: textoDetalle.destino.href ?? "/liga?vista=tabla", texto: t("app_avisos_ver_clasificacion") }
       : textoDetalle?.destino.ir === "cartera" || textoDetalle?.destino.ir === "resumen"
-        ? { href: "/mias", texto: t("app_avisos_ver_cartera") }
+        ? { href: textoDetalle.destino.href ?? "/mias", texto: t("app_avisos_ver_cartera") }
         : null;
 
   const vistaDetalle =
@@ -156,28 +172,8 @@ export function HojaAvisos({
         {dividida && <h2 className="avisos-detalle-titulo">{textoDetalle.titulo}</h2>}
         <p className="avisos-detalle-frase">{textoDetalle.texto}</p>
         <time className="avisos-detalle-cuando">{cuando(detalle.creado, ahora, locale)}</time>
-        {mostrarResumen && (
-          <>
-            <dl className="hoja-res">
-              <div>
-                <dt>{t("avisos_hoja_estrategia")}</dt>
-                <dd>{estrategia || "-"}</dd>
-              </div>
-              <div>
-                <dt>{t("avisos_hoja_rentabilidad")}</dt>
-                <dd className="num">{rent ?? "-"}</dd>
-              </div>
-              <div>
-                <dt>{t("avisos_hoja_sp")}</dt>
-                <dd className="num">{sp ?? "-"}</dd>
-              </div>
-              <div>
-                <dt>{t("avisos_hoja_puesto")}</dt>
-                <dd className="num">{puesto ?? "-"}</dd>
-              </div>
-            </dl>
-            {provisional && <p className="hoja-res-nota">{t("avisos_hoja_provisional")}</p>}
-          </>
+        {falloMarca && (
+          <p className="hoja-res-nota" role="status">{t("avisos_marcar_fallo")}</p>
         )}
         {ctaDestino && (
           <Link href={ctaDestino.href} className="avisos-cta" onClick={() => cerrarRef.current()}>
@@ -210,7 +206,7 @@ export function HojaAvisos({
               type="button"
               className={`aviso${a.leido ? "" : " nuevo"}`}
               aria-current={dividida && detalle?.id === a.id ? "true" : undefined}
-              onClick={() => setDetalle(a)}
+              onClick={() => abrirAviso(a)}
             >
               <span className="aviso-cuerpo">
                 <span className="t">{txt.titulo}</span>

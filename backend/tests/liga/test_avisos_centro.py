@@ -80,11 +80,13 @@ def test_el_resumen_de_cierre_se_guarda_una_vez_por_cuenta_y_jornada(request, mo
         """), {"j": jornada, "e": estrategia, "r": receta})
         monkeypatch.setattr(resumenes, "contenido", lambda db, u, tipo, j: {
             "numero": 1, "total": 52, "estrategia": "Resumen", "rentabilidad": Decimal("1.5"),
-            "sp": Decimal("0.9"), "puesto_general": 2, "provisional": False})
+            "sp": Decimal("0.9"), "puesto_general": 2, "provisional": False,
+            "estrategia_id": str(estrategia)})
         assert resumenes.guardar_avisos(db, "mensual", jornada) == 1
         assert resumenes.guardar_avisos(db, "mensual", jornada) == 0
         filas = db.execute(text("""
             select tipo, datos->>'puesto_general' as puesto, datos->>'total' as total,
+                   datos->>'estrategia_id' as estrategia_id,
                    caduca from liga.avisos where usuario_id = cast(:u as uuid)
         """), {"u": uid}).all()
         assert len(filas) == 1
@@ -92,6 +94,7 @@ def test_el_resumen_de_cierre_se_guarda_una_vez_por_cuenta_y_jornada(request, mo
         assert fila.tipo == "resumen_cierre"
         assert fila.puesto == "2"
         assert fila.total == "52"
+        assert fila.estrategia_id == str(estrategia)
         assert fila.caduca == datetime(2030, 3, 1, 17, 30,
                                       tzinfo=ZoneInfo("America/New_York"))
 
@@ -192,11 +195,16 @@ def _guardar_con_contenido(request, monkeypatch, contenido):
             insert into liga.inscripciones (jornada_id, estrategia_id, receta_id, estado)
             values (:j, :e, :r, 'formada')
         """), {"j": jornada, "e": estrategia, "r": receta})
+        contenido = {**contenido, "estrategia_id": str(estrategia)}
         monkeypatch.setattr(resumenes, "contenido", lambda db_, u, tipo, j: contenido)
         assert resumenes.guardar_avisos(db, "mensual", jornada) == 1
     with crear_fabrica() as db:
         return db.execute(text("""
-            select tipo, datos from liga.avisos where usuario_id = cast(:u as uuid)
+            select tipo, datos,
+                   (select e.id::text from liga.estrategias e
+                     where e.dueno_id = cast(:u as uuid) order by e.creada desc limit 1)
+                     as estrategia_semilla
+            from liga.avisos where usuario_id = cast(:u as uuid)
         """), {"u": uid}).one()
 
 
@@ -209,6 +217,7 @@ def test_primer_resultado_guarda_nombre_y_conserva_estrategia(request, monkeypat
     assert fila.tipo == "primer_resultado"
     assert fila.datos["estrategia"] == "Foso de calidad"
     assert fila.datos["nombre"] == "Foso de calidad"
+    assert fila.datos["estrategia_id"] == fila.estrategia_semilla
 
 
 @pytest.mark.skipif(not URL, reason="Sin BD de pruebas (LIGA_TEST_DATABASE_URL)")
@@ -220,6 +229,7 @@ def test_informe_guarda_nombre(request, monkeypatch):
         "hito_datos": {"total": 5.0, "total_sp": 1.0, "jornadas": 13,
                        "por_encima": 8, "mejor": 1.0, "peor": -1.0}})
     assert fila.tipo == "informe_tres_meses"
+    assert fila.datos["estrategia_id"] == fila.estrategia_semilla
     assert fila.datos["nombre"] == "Foso de calidad"
     assert fila.datos["estrategia"] == "Foso de calidad"
 

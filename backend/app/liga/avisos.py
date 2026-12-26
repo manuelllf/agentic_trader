@@ -276,7 +276,7 @@ def avisar_formacion(jornada_id: int, fabrica: Fabrica = fabrica_sistema) -> int
                                     {"j": jornada_id}).scalar()
             cierra = _cierre_de_cambios(dia_inicio)
             degradadas = db.execute(text("""
-                select e.dueno_id::text as dueno, e.nombre, d.motivo
+                select e.dueno_id::text as dueno, e.nombre, e.id::text as eid, d.motivo
                 from liga.formaciones_degradadas d
                 join liga.inscripciones i on i.id = d.inscripcion_id
                 join liga.estrategias e on e.id = i.estrategia_id
@@ -286,7 +286,8 @@ def avisar_formacion(jornada_id: int, fabrica: Fabrica = fabrica_sistema) -> int
             for d in degradadas:
                 tipo = "quitadas_vaciadas" if d.motivo == "quitadas_vaciadas" else "sin_pregunta"
                 enviados += avisar(db, d.dueno, tipo, name=d.nombre, caduca=cierra,
-                                   datos={"jornada_id": jornada_id, "nombre": d.nombre})
+                                   datos={"jornada_id": jornada_id, "nombre": d.nombre,
+                       "estrategia_id": d.eid})
             # «Tu cartera está lista»: una vez por cuenta, aunque tenga varias estrategias formadas.
             for dueno in _duenos(db, jornada_id):
                 entran, salen = _cambios_de_cartera(db, dueno, jornada_id)

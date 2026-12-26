@@ -25,7 +25,7 @@ export function useListaAvisos(activa: boolean) {
   });
 }
 
-/** Abrir la lista marca los avisos como leídos, como en la web. */
+/** Abrir un aviso lo marca como leído (la lista sola no marca nada), como en la web. */
 export function useMarcarLeidos() {
   const api = useApi();
   const cliente = useQueryClient();

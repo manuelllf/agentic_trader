@@ -37,6 +37,7 @@
   "seguimiento_cartera_sub_nueva": "Cartera · nueva",
   "seguimiento_puntos_sobre": "puntos sobre\n{ref}",
   "seguimiento_puntos_bajo": "puntos bajo\n{ref}",
+  "seguimiento_puntos_igual": "puntos en empate\ncon {ref}",
   "seguimiento_sp500": "S&P 500",
   "seguimiento_tu_cartera": "Tu cartera",
   "seguimiento_elegir_estrategia": "Elegir estrategia",

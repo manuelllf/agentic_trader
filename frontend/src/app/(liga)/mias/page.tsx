@@ -172,6 +172,36 @@ function MiasInterna() {
   const filtradas = filtrarEstrategias(todas, filtro);
   const paginaSegura = Math.max(0, Math.min(pagina, Math.max(0, filtradas.length - 1)));
 
+  // La estrategia de la URL manda igual que `vista`: se resuelve durante el render
+  // cuando cambia por fuera (id primero, nombre para avisos viejos), y al paginar a mano
+  // se escribe en la dirección, para que página, dirección e historial coincidan siempre.
+  // Si el filtro activo la esconde, el destino manda: se limpia el filtro.
+  const estrategiaParam = searchParams.get("estrategia");
+  const [estrategiaParamPrevia, setEstrategiaParamPrevia] = useState<string | null | undefined>(undefined);
+  if (estrategiaParam !== estrategiaParamPrevia) {
+    const esDestino = (e: ElementoMias) =>
+      estrategiaParam !== null && (e.id === estrategiaParam || e.nombre === estrategiaParam);
+    const idxFiltrada = estrategiaParam ? filtradas.findIndex(esDestino) : -1;
+    const idxTodas = estrategiaParam ? todas.findIndex(esDestino) : -1;
+    if (estrategiaParam === null || idxFiltrada >= 0 || todas.length > 0) {
+      setEstrategiaParamPrevia(estrategiaParam);
+      if (idxFiltrada >= 0) {
+        setPagina(idxFiltrada);
+      } else if (idxTodas >= 0) {
+        setFiltro("todas");
+        setPagina(idxTodas);
+      } else {
+        setPagina(0);
+      }
+    }
+  }
+  const escribirEstrategia = (id: string | null) => {
+    const q = new URLSearchParams(searchParams.toString());
+    if (id) q.set("estrategia", id); else q.delete("estrategia");
+    const qs = q.toString();
+    router.replace(qs ? `/mias?${qs}` : "/mias", { scroll: false });
+  };
+
   const porSeguimiento = Array.isArray(seguimiento) ? new Map(seguimiento.map((r) => [r.estrategia_id, r])) : null;
   const porVentana = Array.isArray(ventanas) ? new Map(ventanas.map((v) => [v.estrategia_id, v])) : null;
   const porClasificacion = clasifObj
@@ -186,11 +216,13 @@ function MiasInterna() {
   const cambiarFiltro = (nuevo: FiltroMias) => {
     setFiltro(nuevo);
     setPagina(0);
+    escribirEstrategia(null);
   };
 
   const irAPagina = (idx: number) => {
     const el = paginadorRef.current;
     setPagina(idx);
+    escribirEstrategia(filtradas[idx]?.id ?? null);
     if (el && el.clientWidth > 0) {
       el.scrollTo({ left: idx * el.clientWidth, behavior: "smooth" });
     }
@@ -200,7 +232,9 @@ function MiasInterna() {
     const el = paginadorRef.current;
     if (!el || el.clientWidth <= 0 || filtradas.length === 0) return;
     const idx = Math.max(0, Math.min(filtradas.length - 1, Math.round(el.scrollLeft / el.clientWidth)));
+    if (idx === paginaSegura) return;
     setPagina(idx);
+    escribirEstrategia(filtradas[idx]?.id ?? null);
   };
 
   const alternarPeriodo = () => setPeriodo((p) => (p === "T" ? "J" : "T"));
@@ -424,7 +458,7 @@ function MiasInterna() {
                         className="mi-maestro-btn"
                         aria-current={activa ? "true" : undefined}
                         onPointerEnter={() => { if (el.estado !== "borr") precargarFicha(el.id); }}
-                        onClick={() => setPagina(idx)}
+                        onClick={() => irAPagina(idx)}
                       >
                         <span className="mi-maestro-izq">
                           <Escudo valor={el.escudo} baldosa tamano={38} etiqueta={t("strategies_crest", { name: el.nombre })} />

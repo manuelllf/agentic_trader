@@ -19,6 +19,13 @@ const messages = { ...leagueEs, ...appEs, ...appLigaEs };
 
 const sesion = vi.hoisted(() => ({ estado: "fuera" as string, yo: null as null | { alias: string } }));
 vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => sesion }));
+const api = vi.hoisted(() => ({
+  marcar: vi.fn(async (): Promise<{ sin_leer: number; avisos: never[] } | string> => ({ sin_leer: 0, avisos: [] })),
+}));
+vi.mock("@/lib/liga/api", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/liga/api")>();
+  return { ...real, marcarAvisosLeidos: api.marcar };
+});
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const t = createTranslator({ locale: "es", messages }) as unknown as Parameters<typeof textoAviso>[1];
 const mensajesEn = { ...leagueEn, ...appEn, ...appLigaEn };
@@ -47,7 +54,7 @@ describe("textoAviso", () => {
     const primero = textoAviso(aviso("primer_resultado", datos), t, "es");
     expect(primero?.titulo).toBe("Tu primera jornada ha cerrado");
     expect(primero?.texto).toBe("Foso: −2,1\u00A0% frente al −0,4\u00A0% del S&P 500.");
-    expect(primero?.destino.href).toBe("/mias");
+    expect(primero?.destino.href).toBe("/mias?estrategia=Foso");
     expect(textoAviso(aviso("bajo_sp", datos), t, "es")?.titulo).toBe("Jornada 3 por debajo del S&P");
     expect(textoAviso(aviso("informe_tres_meses", datos), t, "es")?.titulo).toBe("Tres meses con Foso");
     expect(textoAviso(aviso("primer_resultado", { nombre: "Foso" }), t, "es")?.texto).toBe(t("aviso_resumen_sin_datos"));
@@ -147,6 +154,7 @@ let container: HTMLDivElement;
 beforeEach(() => {
   sesion.estado = "fuera";
   sesion.yo = null;
+  api.marcar.mockClear();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -291,6 +299,123 @@ it("la campana de cabecera pinta el punto, anuncia los sin leer y abre la hoja",
   } finally {
     invalidar("avisos");
   }
+});
+
+it("abrir la campana no marca: quedan sin leer hasta abrir un aviso", () => {
+  sesion.estado = "dentro";
+  sesion.yo = { alias: "mia" };
+  invalidar("avisos");
+  fijar("avisos", { sin_leer: 2, avisos: [aviso("empieza")] });
+  try {
+    act(() =>
+      root.render(
+        <NextIntlClientProvider locale="es" messages={messages}>
+          <Campana variante="cabecera" />
+        </NextIntlClientProvider>,
+      ),
+    );
+    act(() => container.querySelector<HTMLButtonElement>("button.campana")!.click());
+    expect(document.querySelector(".avisos-hoja")).not.toBeNull();
+    expect(api.marcar).not.toHaveBeenCalled();
+  } finally {
+    invalidar("avisos");
+  }
+});
+
+it("abrir un aviso lo marca una sola vez por hoja", () => {
+  const avisos = [aviso("resumen_semanal", { numero: 2, rentabilidad: "1.2", sp: "0.9", puesto_general: 5 })];
+  act(() =>
+    root.render(
+      <NextIntlClientProvider locale="es" messages={messages}>
+        <HojaAvisos lista={{ sin_leer: 1, avisos }} fallo={false} onCerrar={vi.fn()} />
+      </NextIntlClientProvider>,
+    ),
+  );
+  act(() => container.querySelector<HTMLButtonElement>("button.aviso")!.click());
+  expect(api.marcar).toHaveBeenCalledTimes(1);
+  act(() => container.querySelector<HTMLButtonElement>(".izq")!.click());
+  act(() => container.querySelector<HTMLButtonElement>("button.aviso")!.click());
+  expect(api.marcar).toHaveBeenCalledTimes(1);
+});
+
+it("el detalle del cierre lleva a la clasificación en su vista de tabla", () => {
+  const cierre = [aviso("resumen_cierre", { numero: 2, total: 52, puesto_general: 5, rentabilidad: "1.2", sp: "0.9" })];
+  act(() =>
+    root.render(
+      <NextIntlClientProvider locale="es" messages={messages}>
+        <HojaAvisos lista={{ sin_leer: 1, avisos: cierre }} fallo={false} onCerrar={vi.fn()} />
+      </NextIntlClientProvider>,
+    ),
+  );
+  act(() => container.querySelector<HTMLButtonElement>("button.aviso")!.click());
+  expect(container.querySelector<HTMLAnchorElement>(".avisos-cta")?.getAttribute("href")).toBe("/liga?vista=tabla");
+});
+
+it("el detalle semanal lleva a la página de su estrategia", () => {
+  const semanal = [aviso("resumen_semanal", { numero: 2, nombre: "Beta", rentabilidad: "1.2", sp: "0.9", puesto_general: 5 })];
+  act(() =>
+    root.render(
+      <NextIntlClientProvider locale="es" messages={messages}>
+        <HojaAvisos lista={{ sin_leer: 1, avisos: semanal }} fallo={false} onCerrar={vi.fn()} />
+      </NextIntlClientProvider>,
+    ),
+  );
+  act(() => container.querySelector<HTMLButtonElement>("button.aviso")!.click());
+  expect(container.querySelector<HTMLAnchorElement>(".avisos-cta")?.getAttribute("href")).toBe("/mias?estrategia=Beta");
+  expect(container.querySelector(".hoja-res")).toBeNull();
+});
+
+it("con id de estrategia manda el id, aunque el nombre se repita en otra estrategia", () => {
+  const semanal = textoAviso(
+    aviso("resumen_semanal", { numero: 2, nombre: "Foso", estrategia_id: "11111111-2222-3333-4444-555555555555", rentabilidad: "1.2", sp: "0.9", puesto_general: 5 }),
+    t, "es",
+  );
+  expect(semanal?.destino.href).toBe("/mias?estrategia=11111111-2222-3333-4444-555555555555");
+});
+
+it("sin nombre de estrategia el destino es la página general de Mías", () => {
+  const semanal = textoAviso(aviso("resumen_semanal", { numero: 2, rentabilidad: "1.2", sp: "0.9", puesto_general: 5 }), t, "es");
+  expect(semanal?.destino.href).toBe("/mias");
+});
+
+it("si marcar como leído falla, avisa sin bloquear y reintenta al abrir otro aviso", async () => {
+  api.marcar.mockReset();
+  api.marcar
+    .mockResolvedValueOnce("Error de red")
+    .mockResolvedValue({ sin_leer: 0, avisos: [] });
+  const avisos = [
+    { ...aviso("empieza"), id: 11 },
+    { ...aviso("empieza"), id: 12 },
+  ];
+  act(() =>
+    root.render(
+      <NextIntlClientProvider locale="es" messages={messages}>
+        <HojaAvisos lista={{ sin_leer: 2, avisos }} fallo={false} onCerrar={vi.fn()} />
+      </NextIntlClientProvider>,
+    ),
+  );
+  await act(async () => {
+    container.querySelectorAll<HTMLButtonElement>("button.aviso")[0]!.click();
+  });
+  await act(async () => {});
+  expect(api.marcar).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toContain("Aún no se ha podido marcar como leído");
+  await act(async () => {
+    container.querySelector<HTMLButtonElement>(".izq")!.click();
+  });
+  await act(async () => {
+    container.querySelectorAll<HTMLButtonElement>("button.aviso")[1]!.click();
+  });
+  await act(async () => {});
+  expect(api.marcar).toHaveBeenCalledTimes(2);
+  expect(container.textContent).not.toContain("Aún no se ha podido marcar como leído");
+});
+
+it("en inglés dice notices y round como la app", () => {
+  const cierre = textoAviso(aviso("resumen_cierre", { numero: 2, total: 52, puesto_general: 5, rentabilidad: "1.2", sp: "0.9" }), tEn, "en");
+  expect(cierre?.titulo).toBe("Round 2 of 52 closed: position 5");
+  const semanal = textoAviso(aviso("resumen_semanal", { numero: 2, rentabilidad: "1.2", sp: "0.9", puesto_general: 5 }), tEn, "en");
+  expect(semanal?.titulo).toBe("Round 2, halfway");
 });
 
 it("la campana no pinta nada sin sesión", () => {

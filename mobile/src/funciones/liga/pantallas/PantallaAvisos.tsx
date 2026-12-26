@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useLocale, useTranslations } from "use-intl";
@@ -9,7 +9,7 @@ import { Esqueleto } from "@/compartido/ui/Esqueleto";
 import { Chevron } from "@/compartido/ui/Fila";
 import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
 import { Vacio } from "@/compartido/ui/Vacio";
-import { useListaAvisos, useMarcarLeidos, type AvisoApp } from "../consultas/avisos";
+import { useListaAvisos, type AvisoApp } from "../consultas/avisos";
 import { cuando, textoAviso } from "../avisos/textoAviso";
 
 const ANDROID = Platform.OS === "android";
@@ -23,16 +23,7 @@ export function PantallaAvisos() {
   const sesion = useSesion();
   const dentro = sesion.estado === "dentro";
   const lista = useListaAvisos(dentro);
-  const marcar = useMarcarLeidos();
-  const marcado = useRef(false);
   const [todos, setTodos] = useState(false);
-
-  useEffect(() => {
-    if (!marcado.current && lista.data && lista.data.sin_leer > 0) {
-      marcado.current = true;
-      marcar.mutate();
-    }
-  }, [lista.data, marcar]);
 
   if (sesion.estado === "cargando" || (dentro && lista.isPending)) {
     return (

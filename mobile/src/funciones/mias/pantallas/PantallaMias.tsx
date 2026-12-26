@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Platform,
   ScrollView,
@@ -9,7 +9,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslations } from "use-intl";
 import { useAvisosSinLeer, usePortada, useResultadosYo } from "@/compartido/liga/datos";
@@ -37,7 +37,7 @@ import { useMisEstrategias } from "../consultas/estrategias";
 import { useVentanas } from "../consultas/ventana";
 import { clasificarEstrategias, filtrarEstrategias } from "../modelo/clasificar";
 import { tinteEscudo } from "../modelo/colores";
-import type { FiltroMias, PeriodoMias, VentanaApi } from "../modelo/tipos";
+import type { ElementoMias, FiltroMias, PeriodoMias, VentanaApi } from "../modelo/tipos";
 import { SEGUIMIENTO_VISIBLE } from "../modelo/plataformaSeguimiento";
 import type { VistaMias } from "../modelo/seguimiento";
 
@@ -83,6 +83,37 @@ export function PantallaMias() {
   const colores = useMemo(() => filtradas.map((e) => tinteEscudo(e.escudo)), [filtradas]);
 
   const paginaSegura = Math.max(0, Math.min(pagina, Math.max(0, filtradas.length - 1)));
+
+  // La estrategia llega en la URL desde un aviso (id en los nuevos, nombre en los viejos):
+  // se abre esa página al montar y si el parámetro cambia. Si el filtro activo la esconde,
+  // el destino manda y el filtro se limpia; sin coincidencia, la página actual se queda.
+  const { estrategia } = useLocalSearchParams<{ estrategia?: string }>();
+  const [estrategiaPrevia, setEstrategiaPrevia] = useState<string | undefined>(undefined);
+  const [aplicadaIdx, setAplicadaIdx] = useState<number | null>(null);
+  if (estrategia !== estrategiaPrevia) {
+    const esDestino = (e: ElementoMias) =>
+      estrategia !== undefined && (e.id === estrategia || e.nombre === estrategia);
+    const idxFiltrada = estrategia ? filtradas.findIndex(esDestino) : -1;
+    const idxTodas = estrategia ? todas.findIndex(esDestino) : -1;
+    if (estrategia === undefined || idxFiltrada >= 0 || todas.length > 0) {
+      setEstrategiaPrevia(estrategia);
+      if (idxFiltrada >= 0) {
+        setPagina(idxFiltrada);
+        setAplicadaIdx(idxFiltrada);
+      } else if (idxTodas >= 0) {
+        setFiltro("todas");
+        setPagina(idxTodas);
+        setAplicadaIdx(idxTodas);
+      }
+    }
+  }
+  useEffect(() => {
+    if (aplicadaIdx !== null) {
+      requestAnimationFrame(() => {
+        paginadorRef.current?.scrollTo({ x: aplicadaIdx * width, animated: false });
+      });
+    }
+  }, [aplicadaIdx, width]);
   const densidad = height <= 690 ? "muyBaja" : height <= 780 ? "baja" : "normal";
   const letraGrande = fontScale > 1.25;
 

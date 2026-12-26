@@ -215,7 +215,7 @@
   "app_avisos_canal_cartera": "Your portfolio",
   "app_avisos_canal_resultados": "Results",
   "app_avisos_canal_incidencias": "Issues",
-  "app_avisos_sin_configurar": "Alerts on this device are not set up in this version of the app yet.",
+  "app_avisos_sin_configurar": "Notices on this device are not set up in this version of the app yet.",
   "app_avisos_dispositivo_activo": "On for this device",
   "app_avisos_probar_ok": "Sent to {ok} of {total} devices.",
   "app_acceso_ayuda_registro": "Username: 3 to 20 characters. Age is only used to check the minimum age.",

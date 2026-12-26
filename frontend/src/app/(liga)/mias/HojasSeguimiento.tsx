@@ -973,7 +973,7 @@ export function HojaMovimiento({
                     className="sg-in"
                     type="text"
                     inputMode="decimal"
-                    placeholder="0,00"
+                    placeholder={t("seguimiento_ph_precio")}
                     autoComplete="off"
                     value={importe}
                     disabled={enviando}

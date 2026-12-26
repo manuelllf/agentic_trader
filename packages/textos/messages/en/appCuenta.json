@@ -1,6 +1,6 @@
 {
   "app_cuenta_sin_sesion_t": "Sign in to Vennett",
-  "app_cuenta_sin_sesion_d": "Your name, notifications and data.",
+  "app_cuenta_sin_sesion_d": "Your name, notices and data.",
   "app_cuenta_pie_yo": "The league sees your name. Nobody sees your email.",
   "app_cuenta_como_funciona": "How it works",
   "app_cuenta_aprender": "Learn",
@@ -17,7 +17,7 @@
   "app_cuenta_avisos_correo_desc": "To your account email.",
   "app_cuenta_avisos_resumen_desc": "How your strategy performed against the S&P.",
   "app_cuenta_avisos_correo_ph": "Your account email",
-  "app_cuenta_avisos_bloqueados": "Vennett alerts are off on this device. Turn them on in the app settings, then turn them on here again.",
+  "app_cuenta_avisos_bloqueados": "Vennett notices are off on this device. Turn them on in your device settings and come back here.",
   "app_cuenta_avisos_abrir_ajustes": "Open settings",
   "app_cuenta_borrar_que": "Your profile, your name and your personal data.",
   "app_cuenta_borrar_queda": "Your strategies in the standings, without your name.",

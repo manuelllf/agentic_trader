@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { getAvisos, guardarZonaHoraria, marcarAvisosLeidos, type ListaAvisos } from "@/lib/liga/api";
-import { fijar, useCache } from "@/lib/liga/cache";
+import { getAvisos, guardarZonaHoraria, type ListaAvisos } from "@/lib/liga/api";
+import { useCache } from "@/lib/liga/cache";
 import { useSesion } from "../_sesion/SesionContext";
 import { HojaAvisos } from "./HojaAvisos";
 import "./avisos.css";
@@ -38,12 +38,8 @@ export function Campana({ variante }: { variante: "cabecera" | "lateral" }) {
   }, [estado, yo]);
 
   const cerrar = () => setAbierto(false);
-  const abrir = () => {
-    setAbierto(true);
-    if (datos && datos.sin_leer > 0) void marcarAvisosLeidos().then(r => {
-      if (typeof r !== "string") fijar("avisos", r);
-    }).catch(() => {});
-  };
+  // Abrir la hoja no marca nada: se marca al abrir un aviso (como en la app al leerlo).
+  const abrir = () => setAbierto(true);
   if (estado !== "dentro") return null;
   const sinLeer = datos?.sin_leer ?? 0;
   const lateral = variante === "lateral";

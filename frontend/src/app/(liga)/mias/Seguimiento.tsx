@@ -408,10 +408,10 @@ function DetalleCartera({
               <>
                 <span className="mi-cifra num">{signo(dif, 1, locale)}</span>
                 <span className="mi-cf-texto">
-                  {t(dif < 0 ? "seguimiento_puntos_bajo" : "seguimiento_puntos_sobre", { ref: nombreRef })}
+                  {t(dif < 0 ? "seguimiento_puntos_bajo" : dif > 0 ? "seguimiento_puntos_sobre" : "seguimiento_puntos_igual", { ref: nombreRef })}
                 </span>
               </>
-            ) : <span className="mi-cf-vacio" />}
+            ) : <span className="mi-cifra num">-</span>}
             <button
               type="button"
               className="mi-periodo sg-periodo-btn"
@@ -699,7 +699,7 @@ function DetallePosicion({
       <div className="mi-cf">
         {totalPct !== null ? (
           <span className="mi-cifra num">{porcentaje(totalPct, 1, locale)}</span>
-        ) : <span className="mi-cf-vacio" />}
+        ) : <span className="mi-cifra num">-</span>}
         <span className="mi-cf-texto num" style={{ whiteSpace: "pre-line" }}>{heroSub}</span>
       </div>
 
