@@ -314,6 +314,43 @@ def _json(x: Any) -> str:  # noqa: ANN401
     return json.dumps(x, ensure_ascii=False, default=str)
 
 
+MAX_SEC_PROMPT_BYTES = 4096
+_ENCABEZADO_DESPERTAR = "## Why you were woken today\n"
+
+
+def _acotar_sec(razones: dict[str, Any] | None) -> dict[str, Any] | None:
+    """El bloque SEC entero (cabecera y contador de omitidas incluidos) no pasa de
+    `MAX_SEC_PROMPT_BYTES` bytes UTF-8. Entran las más nuevas primero; las que quedan
+    fuera se dicen con su número exacto (`presentaciones_sec_omitidas`). No se cambia
+    ninguna otra palabra del mensaje."""
+    if not razones or not razones.get("presentaciones_sec"):
+        return razones
+    copiadas = dict(razones)
+    total = len(razones["presentaciones_sec"])
+    ordenadas = sorted(razones["presentaciones_sec"],
+                       key=lambda f: str(f.get("ticker") or ""))
+    ordenadas.sort(key=lambda f: str(f.get("fecha") or ""), reverse=True)
+
+    def mide(n_incluidas: int) -> int:
+        trial = dict(copiadas)
+        trial["presentaciones_sec"] = ordenadas[:n_incluidas]
+        if n_incluidas < total:
+            trial["presentaciones_sec_omitidas"] = total - n_incluidas
+        else:
+            trial.pop("presentaciones_sec_omitidas", None)
+        return len((_ENCABEZADO_DESPERTAR + _json(trial)).encode("utf-8"))
+
+    incluidas = 0
+    while incluidas < total and mide(incluidas + 1) <= MAX_SEC_PROMPT_BYTES:
+        incluidas += 1
+    copiadas["presentaciones_sec"] = ordenadas[:incluidas]
+    if incluidas < total:
+        copiadas["presentaciones_sec_omitidas"] = total - incluidas
+    else:
+        copiadas.pop("presentaciones_sec_omitidas", None)
+    return copiadas
+
+
 def usuario_exploracion(s: Any, hoy: date, filosofia: str, lecciones: list[dict],
                         sectores: list[str], sesiones_previas: int,
                         rendimiento: dict | None = None,
@@ -353,7 +390,8 @@ def usuario_ciclo(hoy: date, filosofia: str, cartera: dict, alertas: list[dict],
     _ = herramientas
     return (
         f"Date (New York): {hoy.isoformat()}\n\n"
-        f"## Why you were woken today\n{_json(razones) if razones else 'not recorded'}\n\n"
+        f"{_ENCABEZADO_DESPERTAR}"
+        f"{_json(_acotar_sec(razones)) if razones else 'not recorded'}\n\n"
         f"## Your scheduled wake-ups\n{_json(despertares) if despertares else 'none'}\n"
         f"Limits: {_json(topes) if topes else 'not recorded'}\n\n"
         f"## Your written philosophy\n{filosofia}\n\n"

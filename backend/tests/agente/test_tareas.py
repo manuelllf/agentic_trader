@@ -30,6 +30,7 @@ from app.agente.models import (
     Decision,
     Ejecucion,
     Ejecutada,
+    Ficha,
     Fundamentales,
     Gasto,
     Leccion,
@@ -1241,3 +1242,32 @@ def test_si_el_modelo_del_informe_falla_la_orden_queda_ejecutada(
     # Sin redacción del modelo queda la nota de código en borrador, nunca sin informe.
     inf = s.execute(text("select estado, cuerpo from agente.informes")).one()
     assert inf.estado == "borrador" and "acciones de AAA" in inf.cuerpo
+
+
+def test_una_ficha_sin_posicion_ni_seguimiento_se_consulta_en_sec_y_despierta(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Con la cartera vacía y sin vigilados, una empresa con ficha se pregunta en EDGAR en
+    el cierre y su presentación nueva entra en las razones del ciclo."""
+    s = sesion_agente
+    _filosofia_vigente(s)
+    ej = _ej(s, Tarea.DESPERTAR, D1)
+    s.add(Decision(fecha_ny=D1, tipo="nada", propuesta={}, razonamiento="r", modelo="m",
+                   ejecucion_id=ej.id))
+    s.add(Ficha(ticker="DDD", contenido={"tesis": "t"}))
+    s.flush()
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    llamadas: list[str] = []
+
+    def sec_recientes(ticker: str) -> list[dict]:
+        llamadas.append(ticker)
+        if ticker != "DDD":
+            return []
+        return [{"ticker": "DDD", "formulario": "8-K", "fecha": D2.isoformat(),
+                 "accesion": "DDD-8K", "url": "https://www.sec.gov/x.htm"}]
+
+    tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso({}),
+                           sec_recientes=sec_recientes)
+    assert llamadas == ["DDD"]
+    pend = _pendiente(s)
+    assert [f["accesion"] for f in pend.datos["presentaciones_sec"]] == ["DDD-8K"]

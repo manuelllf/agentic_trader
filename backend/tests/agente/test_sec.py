@@ -461,3 +461,56 @@ def test_cliente_real_sec_es_https_estricto() -> None:
         assert cliente._transport._pool._ssl_context.verify_mode == ssl.CERT_REQUIRED
     finally:
         cliente.close()
+
+
+def test_recientes_con_plazo_corta_el_mapa_lento(monkeypatch: pytest.MonkeyPatch) -> None:
+    """El plazo por llamada incluye el mapa de tickers: si EDGAR tarda en darlo, la llamada
+    se corta en su plazo y no en el general."""
+    monkeypatch.setenv("AGENTE_SEC_CONTACTO", CONTACTO)
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        time.sleep(3.0)
+        return httpx.Response(200, request=req, json={"0": {"cik_str": 774376, "ticker": "PEP"}})
+
+    _mock_http(monkeypatch, handler)
+    inicio = time.monotonic()
+    with pytest.raises(sec.ErrorRespuesta, match="timed out"):
+        sec.recientes("PEP", plazo_s=0.3)
+    assert time.monotonic() - inicio < 2.0
+
+
+def test_recientes_con_plazo_reparte_mapa_y_submissions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Mapa rápido y submissions lentas: el mismo plazo cubre las dos peticiones."""
+    monkeypatch.setenv("AGENTE_SEC_CONTACTO", CONTACTO)
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if str(req.url) == sec.URL_TICKERS:
+            return httpx.Response(200, request=req,
+                                  json={"0": {"cik_str": 774376, "ticker": "PEP"}})
+        time.sleep(3.0)
+        return httpx.Response(200, request=req, json={"filings": {"recent": {}}})
+
+    _mock_http(monkeypatch, handler)
+    inicio = time.monotonic()
+    with pytest.raises(sec.ErrorRespuesta, match="timed out"):
+        sec.recientes("PEP", plazo_s=0.3)
+    assert time.monotonic() - inicio < 2.0
+
+
+def test_recientes_sin_plazo_conserva_el_general(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Los demás usos de `recientes` no pasan plazo: sigue mandando PLAZO_S."""
+    monkeypatch.setenv("AGENTE_SEC_CONTACTO", CONTACTO)
+    monkeypatch.setattr(sec, "PLAZO_S", 0.3)
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if str(req.url) == sec.URL_TICKERS:
+            return httpx.Response(200, request=req,
+                                  json={"0": {"cik_str": 774376, "ticker": "PEP"}})
+        time.sleep(3.0)
+        return httpx.Response(200, request=req, json={"filings": {"recent": {}}})
+
+    _mock_http(monkeypatch, handler)
+    inicio = time.monotonic()
+    with pytest.raises(sec.ErrorRespuesta, match="timed out"):
+        sec.recientes("PEP")
+    assert time.monotonic() - inicio < 2.0

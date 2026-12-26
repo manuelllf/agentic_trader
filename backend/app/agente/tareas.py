@@ -314,8 +314,9 @@ def _ciclo_del_cierre(s: Session, ej: Ejecucion, hoy: date, hay_alertas: bool, *
                       memoria: dict[str, Any] | None = None
                       ) -> None:
     """Revisión diaria del cierre en código; al modelo solo si hay motivo, y se le dice cuál."""
-    sec_nuevos = despertares.presentaciones_nuevas(s, hoy, tickers or [],
-                                                   recientes=sec_recientes)
+    # El alcance SEC sale de `despertares.alcance_elegible` (cartera o ficha): una sola
+    # lista manda para preguntar en EDGAR y para enseñar al modelo.
+    sec_nuevos = despertares.presentaciones_nuevas(s, hoy, recientes=sec_recientes)
     razones = despertares.razones(s, hoy, ej.id, hay_alertas, alertas=alertas,
                                   movimientos=movimientos, posiciones=posiciones,
                                   sec_nuevos=sec_nuevos)

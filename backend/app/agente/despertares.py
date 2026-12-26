@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app.agente import vigia
+from app.agente import libro, vigia
 from app.agente.config import AgenteSettings, ajustes
 from app.agente.models import Despertar
 from app.mercado.calendario import dias_de_bolsa, es_dia_de_bolsa
@@ -23,6 +23,14 @@ logger = logging.getLogger(__name__)
 MAX_MOTIVO = 500
 # Días naturales de sobra para contener el horizonte en días de bolsa (festivos incluidos).
 _MARGEN_NATURAL = 2
+# Lista blanca estricta de formularios que despiertan (sin Form 3/4/144 ni posesiones
+# internas rutinarias, ni siquiera en cartera). El resto sigue consultable con sec_list.
+FORMULARIOS_MATERIALES = frozenset({
+    "10-K", "10-K/A", "10-Q", "10-Q/A", "8-K", "8-K/A", "6-K", "6-K/A",
+    "SC 13D", "SC 13D/A", "SC 13G", "SC 13G/A",
+    "SCHEDULE 13D", "SCHEDULE 13D/A", "SCHEDULE 13G", "SCHEDULE 13G/A",
+    "S-3ASR", "S-4", "S-4/A", "425",
+})
 
 
 def horizonte(hoy: date, cfg: AgenteSettings = ajustes) -> date:
@@ -317,6 +325,8 @@ def _previas_cartera(s: Session, hoy: date, hist: list[_Hist]) -> set[tuple[str,
 
 # Ventana de presentaciones que pueden avisarse: una indexada tarde llega en días, no en meses.
 _VENTANA_SEC_DIAS = 30
+_PASO_SEC_SEGUNDOS = 60.0  # objetivo del paso SEC entero, repartido por petición
+_PLAZO_MAX_EMPRESA_S = 5.0  # ninguna petición del paso pasa de aquí
 
 
 def _sec_existe(s: Session) -> bool:
@@ -325,14 +335,39 @@ def _sec_existe(s: Session) -> bool:
         "select to_regclass('agente.presentaciones_sec')")).scalar_one() is not None
 
 
-def presentaciones_nuevas(s: Session, hoy: date, tickers: list[str],
-                          recientes: Callable[[str], list[dict[str, Any]]] | None = None,
-                          cfg: AgenteSettings = ajustes) -> list[dict[str, Any]]:
-    """Presentaciones SEC nuevas de las seguidas, deduplicadas por accesión en la base.
+def alcance_elegible(s: Session) -> set[str]:
+    """El único alcance que despierta por SEC: posiciones abiertas o empresa con ficha.
 
-    Una con fecha anterior a la última sesión también cuenta si EDGAR la indexó tarde y
-    aún no se avisó. Avisada un día, no se repite ese día; si la sesión falló sin decisión,
-    vuelve al día siguiente una sola vez y después queda gastada, sin volver a avisar."""
+    Lo consultan EDGAR y lo muestra el prompt: nadie más entra. Sin tabla de fichas
+    (SQLite de pruebas) manda solo la cartera."""
+    elegibles = set(libro.estado_posiciones(s))
+    try:
+        with s.begin_nested():
+            elegibles |= {str(t) for t in s.execute(
+                text("select ticker from agente.fichas")).scalars()}
+    except Exception:  # noqa: BLE001 — sin tabla de fichas no hay fichas que añadir
+        logger.warning("Sin agente.fichas al calcular el alcance SEC; solo la cartera.")
+    return elegibles
+
+
+def presentaciones_nuevas(s: Session, hoy: date,
+                          recientes: Callable[..., list[dict[str, Any]]] | None = None,
+                          cfg: AgenteSettings = ajustes,
+                          alcance: set[str] | None = None,
+                          presupuesto_s: float = _PASO_SEC_SEGUNDOS,
+                          plazo_max_s: float = _PLAZO_MAX_EMPRESA_S) -> list[dict[str, Any]]:
+    """Presentaciones SEC nuevas del alcance (cartera más fichas), deduplicadas por accesión.
+
+    Solo despiertan los formularios de `FORMULARIOS_MATERIALES` de empresas en el alcance
+    (`alcance_elegible` si no se pasa otro): ni se consultan las demás en EDGAR ese día, y
+    las suyas quedan al alcance de `sec_list` sin despertar. Una con fecha anterior a la
+    última sesión también cuenta si EDGAR la indexó tarde y aún no se avisó. Para una
+    empresa sin nada registrado manda una ventana deslizante: solo cuentan las
+    presentaciones de los últimos `sesion_minima_dias` días, sin marca de «ya consultada»,
+    así que un fallo o un índice tardío de EDGAR se recupera al día siguiente mientras
+    siga dentro de la ventana, y la deduplicación por accesión evita repetir. Avisada un día, no se
+    repite ese día; si la sesión falló sin decisión, vuelve al día siguiente una sola vez y
+    después queda gastada, sin volver a avisar."""
     from app.agente import sec
 
     if not sec.configurada():
@@ -341,7 +376,7 @@ def presentaciones_nuevas(s: Session, hoy: date, tickers: list[str],
         recientes = sec.recientes
     ultima = ultima_sesion(s, hoy)
     con_registro = _sec_existe(s)
-    registradas: dict[str, tuple[date, bool]] = {}
+    registradas: dict[str, tuple[str, date, bool]] = {}
     if con_registro:
         # Lo avisado antes de la última decisión diaria ya quedó manejado por esa sesión.
         if ultima is not None:
@@ -349,18 +384,35 @@ def presentaciones_nuevas(s: Session, hoy: date, tickers: list[str],
                 "update agente.presentaciones_sec set manejada = true "
                 "where not manejada and ultimo_dia <= :u"), {"u": ultima})
             s.flush()
-        registradas = {f.accesion: (f.ultimo_dia, bool(f.manejada)) for f in s.execute(text(
-            "select accesion, ultimo_dia, manejada from agente.presentaciones_sec")).all()}
+        registradas = {f.accesion: (str(f.ticker), f.ultimo_dia, bool(f.manejada))
+                       for f in s.execute(text(
+            "select accesion, ticker, ultimo_dia, manejada from agente.presentaciones_sec")).all()}
     desde = ultima if ultima is not None else hoy - timedelta(days=cfg.sesion_minima_dias)
     limite = hoy - timedelta(days=_VENTANA_SEC_DIAS)
     _crudos_sec, fallos_sec, _ultimos_sec = _mapa_historia(_historial(s, hoy),
                                                            "presentaciones_sec")
     out: list[dict[str, Any]] = []
     vistas: set[str] = set()
-    for ticker in sorted(set(tickers)):
+    tickers_registrados = {v[0] for v in registradas.values()}
+    # Un solo alcance para consultar y para mostrar: el de `alcance_elegible`. Se pide a
+    # TODAS cada cierre, sin rotación ni corte por presupuesto total: cartera primero solo
+    # como orden. Cada petición lleva su propio plazo, min(plazo_max_s, presupuesto/n),
+    # que corta la petición en curso (mapa de tickers incluido en la primera); con eso el
+    # paso entero queda en ~presupuesto_s aunque EDGAR vaya lento, y la que falle se
+    # reintenta en el próximo cierre (su ventana de 7 días la cubre).
+    elegibles = alcance_elegible(s) if alcance is None else set(alcance)
+    en_cartera = set(libro.estado_posiciones(s))
+    espacio = sorted(elegibles & en_cartera) + sorted(elegibles - en_cartera)
+    plazo = min(plazo_max_s, presupuesto_s / len(espacio)) if espacio else plazo_max_s
+    fallos = 0
+    for ticker in espacio:
         try:
-            filas = recientes(ticker)
+            try:
+                filas = recientes(ticker, plazo_s=plazo)
+            except TypeError:
+                filas = recientes(ticker)  # callable sin plazo por petición (tests)
         except Exception:  # noqa: BLE001 - sin EDGAR la revisión sigue con el resto
+            fallos += 1
             logger.exception("Presentaciones SEC no disponibles para %s", ticker)
             continue
         for fila in filas or []:
@@ -371,14 +423,19 @@ def presentaciones_nuevas(s: Session, hoy: date, tickers: list[str],
             except ValueError:
                 continue
             accesion = str(fila.get("accesion") or "").strip() or None
+            if str(fila.get("formulario") or "").strip().upper() not in FORMULARIOS_MATERIALES:
+                continue
             if con_registro:
                 if not limite < fecha <= hoy:
                     continue
+                if (ticker not in tickers_registrados
+                        and fecha <= hoy - timedelta(days=cfg.sesion_minima_dias)):
+                    continue  # sin registrar: ventana deslizante de sesion_minima_dias
                 if accesion:
                     if accesion in vistas:
                         continue
                     registro = registradas.get(accesion)
-                    if registro is not None and (registro[1] or registro[0] >= hoy):
+                    if registro is not None and (registro[2] or registro[1] >= hoy):
                         continue
                 elif ultima is not None and fecha <= ultima:
                     continue
@@ -421,6 +478,11 @@ def presentaciones_nuevas(s: Session, hoy: date, tickers: list[str],
                 {"a": str(f["accesion"]).strip(), "t": f["ticker"],
                  "f": date.fromisoformat(f["fecha"]), "h": hoy})
         s.flush()
+    if fallos:
+        logger.warning(
+            "Presentaciones SEC sin consultar hoy: %d de %d empresas "
+            "(plazo por petición %.2f s); se reintentan en el próximo cierre",
+            fallos, len(espacio), plazo)
     return out
 
 
@@ -455,8 +517,12 @@ def razones(s: Session, hoy: date, ejecucion_id: int, hay_alertas: bool,
         "presentaciones_sec": list(sec_nuevos or []),
         "scheduled": programados}
     # Cada ocurrencia admite su intento y uno de reintento; una ausencia la cierra.
-    # Lo crudo de hoy se guarda en `presentes` para ver mañana si hubo ausencia.
+    # Lo crudo de hoy se guarda en `presentes` para ver mañana si hubo ausencia. De las
+    # presentaciones SEC solo va la clave (sin la URL, que ya viaja en el detalle del prompt).
     presentes: dict[str, list[dict[str, Any]]] = {**frescos, "cartera": cruda_cartera}
+    presentes["presentaciones_sec"] = [
+        {clave: item.get(clave) for clave in ("accesion", "ticker", "formulario", "fecha")}
+        for item in frescos["presentaciones_sec"]]
     reintento_fechas: list[date] = []
     detalles: dict[str, list[dict[str, Any]]] = {}
     mapas: dict[str, tuple[dict[tuple[Any, ...], list[date]],
@@ -511,8 +577,15 @@ def razones(s: Session, hoy: date, ejecucion_id: int, hay_alertas: bool,
         sec_vigentes.append(item)
         if len(fechas) == 1:
             reintento_fechas.append(fechas[-1])
+    elegibles_reintento: set[str] | None = None
     for clave, fechas in fallos_sec.items():
         if len(fechas) == 1 and fechas[-1] > ancla and clave not in vistos_sec:
+            # El reintento enseña solo lo que hoy sigue en el alcance: una empresa que
+            # vendió su posición y perdió su ficha no despierta hoy por ayer.
+            if elegibles_reintento is None:
+                elegibles_reintento = alcance_elegible(s)
+            if str(ultimos_sec[clave].get("ticker") or "") not in elegibles_reintento:
+                continue
             sec_vigentes.append(ultimos_sec[clave])
             reintento_fechas.append(fechas[-1])
     detalles["presentaciones_sec"] = sec_vigentes

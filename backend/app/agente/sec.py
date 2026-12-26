@@ -289,7 +289,8 @@ def _pedir_en_hilo(actual: str, cabeceras: dict[str, str], limite: float,
     raise ErrorRespuesta("too many redirects")
 
 
-def _pedir(url: str, accept: str, archivo: bool = False) -> httpx.Response:
+def _pedir(url: str, accept: str, archivo: bool = False,
+           plazo_s: float | None = None) -> httpx.Response:
     contacto = _contacto()
     if not contacto:
         raise SinContacto(f"{CONTACTO_ENV} is not set")
@@ -297,7 +298,7 @@ def _pedir(url: str, accept: str, archivo: bool = False) -> httpx.Response:
     actual = validar(url)
     cabeceras = {"User-Agent": f"{_USUARIO} {contacto}", "Accept": accept,
                  "Accept-Encoding": "gzip, deflate"}
-    limite = time.monotonic() + PLAZO_S
+    limite = time.monotonic() + (PLAZO_S if plazo_s is None else plazo_s)
     ref: dict[str, Any] = {}
     plazo = limite - time.monotonic()
     if plazo <= 0:
@@ -307,10 +308,10 @@ def _pedir(url: str, accept: str, archivo: bool = False) -> httpx.Response:
         plazo, ref)
 
 
-def _mapa_tickers() -> dict[str, int]:
+def _mapa_tickers(plazo_s: float | None = None) -> dict[str, int]:
     global _TICKERS
     if _TICKERS is None:
-        resp = _pedir(URL_TICKERS, "application/json")
+        resp = _pedir(URL_TICKERS, "application/json", plazo_s=plazo_s)
         try:
             datos = resp.json()
         except ValueError as e:
@@ -333,17 +334,35 @@ def _mapa_tickers() -> dict[str, int]:
     return _TICKERS
 
 
-def recientes(ticker: str, limite: int = 10) -> list[dict[str, Any]]:
-    """Lista hasta `limite` presentaciones recientes del ticker con su documento principal."""
+def recientes(ticker: str, limite: int = 10,
+              plazo_s: float | None = None) -> list[dict[str, Any]]:
+    """Lista hasta `limite` presentaciones recientes del ticker con su documento principal.
+
+    `plazo_s` acota la llamada entera (mapa de tickers incluido si tocaba traerlo y
+    submissions después): pasado ese plazo la petición en curso se corta y salta
+    `ErrorRespuesta`. Sin `plazo_s` manda el `PLAZO_S` general de cada petición, como
+    hasta ahora."""
     if isinstance(limite, bool) or not isinstance(limite, int) or not 1 <= limite <= MAX_LOTE:
         raise ValueError(f"limite must be between 1 and {MAX_LOTE}")
+    if plazo_s is not None and (isinstance(plazo_s, bool)
+                                 or not isinstance(plazo_s, (int, float))
+                                 or plazo_s <= 0 or plazo_s != plazo_s
+                                 or plazo_s == float("inf")):
+        raise ValueError("plazo_s must be a positive finite number")
     cod = str(ticker or "").strip().upper()
     if not _TICKER.match(cod):
         raise TickerDesconocido(f"invalid ticker: {ticker!r}")
-    cik = _mapa_tickers().get(cod)
+    hasta = time.monotonic() + float(plazo_s) if plazo_s is not None else None
+    cik = _mapa_tickers(plazo_s).get(cod)
     if cik is None:
         raise TickerDesconocido(f"ticker not found in SEC map: {cod}")
-    resp = _pedir(URL_SUBMISSIONS.format(cik=cik), "application/json")
+    if hasta is not None:
+        restante = hasta - time.monotonic()
+        if restante <= 0:
+            raise ErrorRespuesta("SEC request timed out")
+        resp = _pedir(URL_SUBMISSIONS.format(cik=cik), "application/json", plazo_s=restante)
+    else:
+        resp = _pedir(URL_SUBMISSIONS.format(cik=cik), "application/json")
     try:
         datos = resp.json()
     except ValueError as e:

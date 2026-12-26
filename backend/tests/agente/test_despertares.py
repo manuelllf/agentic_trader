@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import json
+import time
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.agente import despertares, herramientas, prompts, sec, tareas, vigia
+from app.agente import despertares, herramientas, libro, prompts, sec, tareas, vigia
 from app.agente.config import ajustes
-from app.agente.models import Decision, Despertar, Ejecucion, Evento
+from app.agente.models import Decision, Despertar, Ejecucion, Ejecutada, Evento, Ficha, Seguimiento
 from app.agente.reloj import Tarea
 from app.mercado.calendario import dias_de_bolsa
 
@@ -188,7 +191,7 @@ def test_la_ultima_sesion_no_cuenta_la_exploracion_del_viernes(sesion_agente: Se
 
 
 def _recientes(fila: dict):
-    return lambda ticker: [fila]
+    return lambda ticker, **_k: [fila]
 
 
 def test_presentacion_indexada_tarde_no_se_pierde(sesion_agente: Session,
@@ -196,9 +199,15 @@ def test_presentacion_indexada_tarde_no_se_pierde(sesion_agente: Session,
     s = sesion_agente
     monkeypatch.setattr(sec, "configurada", lambda: True)
     _decision(s, LUNES, Tarea.DESPERTAR)
+    # AAA ya se consultaba antes (hay una accesión suya registrada): lo indexado tarde
+    # despierta aunque la fecha sea anterior a la última sesión.
+    s.execute(text(
+        "insert into agente.presentaciones_sec (accesion, ticker, fecha, ultimo_dia) "
+        "values ('OTRA-0', 'AAA', date '2026-11-10', date '2026-11-16')"))
+    s.flush()
     fila = {"ticker": "AAA", "formulario": "10-K", "fecha": "2026-11-13",
             "accesion": "TARDE-1", "url": "https://www.sec.gov/Archives/edgar/data/1/x/a.htm"}
-    out = despertares.presentaciones_nuevas(s, date(2026, 11, 18), ["AAA"],
+    out = despertares.presentaciones_nuevas(s, date(2026, 11, 18), alcance={"AAA"},
                                             recientes=_recientes(fila))
     assert [f["accesion"] for f in out] == ["TARDE-1"]
 
@@ -211,10 +220,10 @@ def test_presentacion_manejada_no_vuelve_a_despertar(sesion_agente: Session,
             "accesion": "0001", "url": "https://www.sec.gov/Archives/edgar/data/1/x/a.htm"}
     hoy = MARTES
     recientes = _recientes(fila)
-    assert len(despertares.presentaciones_nuevas(s, hoy, ["AAA"], recientes=recientes)) == 1
+    assert len(despertares.presentaciones_nuevas(s, hoy, alcance={"AAA"}, recientes=recientes)) == 1
     _decision(s, hoy, Tarea.DESPERTAR)
     manana = date(2026, 11, 18)
-    assert despertares.presentaciones_nuevas(s, manana, ["AAA"], recientes=recientes) == []
+    assert despertares.presentaciones_nuevas(s, manana, alcance={"AAA"}, recientes=recientes) == []
 
 
 def test_presentacion_tras_sesion_fallida_solo_una_vez_al_dia(sesion_agente: Session,
@@ -225,9 +234,10 @@ def test_presentacion_tras_sesion_fallida_solo_una_vez_al_dia(sesion_agente: Ses
     fila = {"ticker": "AAA", "formulario": "8-K", "fecha": LUNES.isoformat(),
             "accesion": "0002", "url": "https://www.sec.gov/Archives/edgar/data/1/x/a.htm"}
     recientes = _recientes(fila)
-    assert len(despertares.presentaciones_nuevas(s, LUNES, ["AAA"], recientes=recientes)) == 1
-    assert despertares.presentaciones_nuevas(s, LUNES, ["AAA"], recientes=recientes) == []
-    assert len(despertares.presentaciones_nuevas(s, MARTES, ["AAA"],
+    assert len(despertares.presentaciones_nuevas(
+        s, LUNES, alcance={"AAA"}, recientes=recientes)) == 1
+    assert despertares.presentaciones_nuevas(s, LUNES, alcance={"AAA"}, recientes=recientes) == []
+    assert len(despertares.presentaciones_nuevas(s, MARTES, alcance={"AAA"},
                                                  recientes=recientes)) == 1
 
 
@@ -450,14 +460,14 @@ def test_la_presentacion_sec_gastada_no_despierta_a_diario(
             "accesion": "SEC-1", "url": url}
     recientes = _recientes(fila)
     assert [f["accesion"] for f in despertares.presentaciones_nuevas(
-        s, MARTES, ["AAA"], recientes=recientes)] == ["SEC-1"]
+        s, MARTES, alcance={"AAA"}, recientes=recientes)] == ["SEC-1"]
     _sesion_fallida(s, MARTES, ["presentacion_sec"], sec=[item])
     miercoles = date(2026, 11, 18)
     assert [f["accesion"] for f in despertares.presentaciones_nuevas(
-        s, miercoles, ["AAA"], recientes=recientes)] == ["SEC-1"]
+        s, miercoles, alcance={"AAA"}, recientes=recientes)] == ["SEC-1"]
     _sesion_fallida(s, miercoles, ["presentacion_sec"], reintento_de=MARTES, sec=[item])
     jueves = date(2026, 11, 19)
-    assert despertares.presentaciones_nuevas(s, jueves, ["AAA"], recientes=recientes) == []
+    assert despertares.presentaciones_nuevas(s, jueves, alcance={"AAA"}, recientes=recientes) == []
     ej = _ej(s, jueves)
     r = despertares.razones(s, jueves, ej.id, False, sec_nuevos=[item])
     assert r["despertar"] is False and r["motivos"] == [] and r["presentaciones_sec"] == []
@@ -726,7 +736,9 @@ def test_sec_que_falla_una_vez_y_se_decide_no_vuelve_a_despertar(
     s = sesion_agente
     monkeypatch.setattr(sec, "configurada", lambda: True)
     _decision(s, LUNES, Tarea.DESPERTAR)
-    item = {"ticker": "AAA", "formulario": "8-K", "fecha": MARTES.isoformat(), "accesion": "SEC-1",
+    s.add(Ficha(ticker="AAA", contenido={"tesis": "t"}))
+    s.flush()
+    item = {"ticker": "AAA", "formulario": "8-K", "fecha": "2026-11-17", "accesion": "SEC-1",
             "url": "https://www.sec.gov/Archives/edgar/data/1/x/a.htm"}
     r1 = _dia(s, MARTES, sec_nuevos=[item])
     assert r1["motivos"] == ["presentacion_sec"]
@@ -759,3 +771,444 @@ def test_alerta_de_cartera_ya_vista_sin_presentes_no_despierta_otra_vez(
     s.flush()
     r = _dia(s, MARTES, alertas=[Alerta("revision_caida_posicion", "AAA", Decimal("-0.35"))])
     assert r["despertar"] is False and r["motivos"] == []
+
+
+def _fila_sec(ticker: str, formulario: str, accesion: str, fecha: date) -> dict:
+    return {"ticker": ticker, "formulario": formulario, "fecha": fecha.isoformat(),
+            "accesion": accesion, "url": f"https://www.sec.gov/Archives/edgar/data/1/{accesion}/a.htm"}
+
+
+def test_simulacion_510_solo_quedan_mndy_6k_y_rost_10q(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    hoy, fecha = date(2026, 12, 23), date(2026, 12, 22)
+    held = {"HLNE", "MNDY", "RDDT"}
+    card = {"ROST", "C1", "C2", "C3", "C4", "C5"}
+    watch = [f"W{i:02d}" for i in range(82)]
+    alcance = held | card
+    datos: dict[str, list[dict]] = {}
+    n = 0
+
+    def add(ticker: str, formulario: str) -> None:
+        nonlocal n
+        n += 1
+        datos.setdefault(ticker, []).append(_fila_sec(ticker, formulario, f"ACC-{n:04d}", fecha))
+
+    todos = sorted(alcance | set(watch))
+    for i in range(401):  # Form 3/4/4A/144 en todos los tickers, cartera incluida
+        add(todos[i % len(todos)], ["3", "4", "4/A", "144"][i % 4])
+    for ticker, formulario in [("W00", "DEFA14A"), ("W01", "DEFA14A"), ("W02", "DEFA14A"),
+                               ("W03", "DEFA14A"), ("W04", "EFFECT"), ("W05", "EFFECT"),
+                               ("W06", "424B3"), ("W07", "424B7"), ("W08", "8-A12B"),
+                               ("W09", "8-A12B/A"), ("W10", "CERT")]:
+        add(ticker, formulario)
+    for i in range(96):     # materiales pero de empresas solo vigiladas
+        add(watch[i % len(watch)], ["10-K", "10-Q", "8-K", "6-K", "SC 13D"][i % 5])
+    add("MNDY", "6-K")
+    add("ROST", "10-Q")
+    assert sum(len(v) for v in datos.values()) == 510
+
+    llamadas: list[str] = []
+
+    def recientes(ticker: str, plazo_s: float | None = None) -> list[dict]:
+        llamadas.append(ticker)
+        return datos.get(ticker, [])
+
+    out = despertares.presentaciones_nuevas(s, hoy,  recientes=recientes, alcance=alcance)
+    assert {(f["ticker"], f["formulario"]) for f in out} == {("MNDY", "6-K"), ("ROST", "10-Q")}
+    assert set(llamadas) == alcance  # a las vigiladas ni se les pregunta a EDGAR ese día
+
+
+def test_enmiendas_materiales_pasan_y_form3_4_144_no(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    hoy = date(2026, 12, 23)
+    formas = ["10-K/A", "8-K/A", "6-K/A", "SC 13D/A", "S-3ASR", "425", "4", "144", "3"]
+    filas = [_fila_sec("AAA", f, f"ENM-{i}", hoy) for i, f in enumerate(formas)]
+    out = despertares.presentaciones_nuevas(s, hoy,  recientes=lambda t, **_k: filas,
+                                            alcance={"AAA"})
+    assert [f["formulario"] for f in out] == formas[:6]
+
+
+def test_entrar_y_salir_de_cartera_cambia_el_alcance_ese_dia(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    llamadas: list[str] = []
+    fila1 = _fila_sec("AAA", "8-K", "ENTRA-1", date(2026, 12, 22))
+    fila2 = _fila_sec("AAA", "8-K", "ENTRA-2", date(2026, 12, 23))
+
+    def recientes(ticker: str, plazo_s: float | None = None) -> list[dict]:
+        llamadas.append(ticker)
+        return [fila1, fila2]
+
+    assert despertares.presentaciones_nuevas(s, date(2026, 12, 22),
+                                             recientes=recientes, alcance=set()) == []
+    assert llamadas == []  # fuera de cartera ni se consulta
+    out = despertares.presentaciones_nuevas(s, date(2026, 12, 23),
+                                            recientes=recientes, alcance={"AAA"})
+    assert [f["accesion"] for f in out] == ["ENTRA-1", "ENTRA-2"]
+    llamadas.clear()
+    assert despertares.presentaciones_nuevas(s, date(2026, 12, 24),
+                                             recientes=recientes, alcance=set()) == []
+    assert llamadas == []
+
+
+def test_la_primera_vez_no_inunda_solo_entra_el_alcance_material(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    hoy = date(2026, 12, 23)
+    vieja = hoy - timedelta(days=3)  # dentro de la ventana de la primera consulta
+    filas = [_fila_sec("AAA", "10-Q", "PRIMERA-1", vieja),
+             _fila_sec("AAA", "10-Q/A", "PRIMERA-2", vieja),
+             _fila_sec("AAA", "4", "PRIMERA-3", vieja),
+             _fila_sec("BBB", "10-K", "PRIMERA-4", vieja)]
+
+    def recientes(ticker: str, plazo_s: float | None = None) -> list[dict]:
+        return [f for f in filas if f["ticker"] == ticker]
+
+    out = despertares.presentaciones_nuevas(s, hoy,  recientes=recientes,
+                                            alcance={"AAA"})
+    assert [f["accesion"] for f in out] == ["PRIMERA-1", "PRIMERA-2"]
+
+
+def test_presentes_no_duplica_la_url(sesion_agente: Session) -> None:
+    s = sesion_agente
+    item = _fila_sec("AAA", "8-K", "SEC-URL", MARTES)
+    ej = _ej(s, MARTES)
+    r = despertares.razones(s, MARTES, ej.id, False, sec_nuevos=[item])
+    guardado = r["presentes"]["presentaciones_sec"][0]
+    assert set(guardado) == {"accesion", "ticker", "formulario", "fecha"}
+    assert "url" not in guardado
+    assert r["presentaciones_sec"][0]["url"] == item["url"]
+
+
+def test_el_bloque_sec_del_prompt_cabe_en_4kb_y_dice_cuantas_quedan_fuera() -> None:
+    items = [_fila_sec(f"T{i:03d}", "8-K", f"ACC-{i:03d}", MARTES) for i in range(100)]
+    texto = prompts.usuario_ciclo(MARTES, "", {}, [], {}, razones={"presentaciones_sec": items})
+    assert '"presentaciones_sec_omitidas":' in texto
+    assert len(texto.encode("utf-8")) < 6000
+    texto_corto = prompts.usuario_ciclo(MARTES, "", {}, [], {},
+                                        razones={"presentaciones_sec": items[:2]})
+    assert "presentaciones_sec_omitidas" not in texto_corto
+    assert "ACC-000" in texto_corto
+
+
+def test_una_ficha_sin_seguimiento_ni_posicion_entra_y_no_inunda_al_principio(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Una empresa con ficha pero sin seguimiento, posición ni tesis se consulta en EDGAR
+    igual que una en cartera: el alcance es uno solo. Y su primera consulta no trae lo
+    anterior a la última sesión, como a las demás."""
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    s.add(Ficha(ticker="DDD", contenido={"tesis": "t"}))
+    s.flush()
+    llamadas: list[str] = []
+
+    def recientes(ticker: str, plazo_s: float | None = None) -> list[dict]:
+        llamadas.append(ticker)
+        if ticker != "DDD":
+            return []
+        return [_fila_sec("DDD", "8-K", "DDD-VIEJA", MARTES - timedelta(days=10)),
+                _fila_sec("DDD", "8-K", "DDD-NUEVA", MARTES)]
+
+    out = despertares.presentaciones_nuevas(s, MARTES, recientes=recientes)
+    assert llamadas == ["DDD"]
+    assert [f["accesion"] for f in out] == ["DDD-NUEVA"]
+
+
+def test_la_primera_consulta_sin_sesion_previa_solo_trae_lo_reciente(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sin ninguna sesión anterior, una empresa que se consulta por primera vez solo
+    despierta por lo de los últimos días (la ventana mínima), no por todo el mes."""
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    s.add(Ficha(ticker="DDD", contenido={"tesis": "t"}))
+    s.flush()
+
+    def recientes(ticker: str, plazo_s: float | None = None) -> list[dict]:
+        return [_fila_sec("DDD", "8-K", "DDD-HACE25", MARTES - timedelta(days=25)),
+                _fila_sec("DDD", "8-K", "DDD-AYER", MARTES - timedelta(days=1))]
+
+    out = despertares.presentaciones_nuevas(s, MARTES, recientes=recientes)
+    assert [f["accesion"] for f in out] == ["DDD-AYER"]
+
+
+def test_una_vigilada_sin_ficha_ni_posicion_no_se_consulta_en_edgar(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """El seguimiento solo (sin ficha ni posición) no despierta por SEC: ni se pregunta."""
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    s.add(Seguimiento(ticker="SSS", motivo="vigilar"))
+    s.add(Ficha(ticker="DDD", contenido={"tesis": "t"}))
+    s.flush()
+    llamadas: list[str] = []
+    out = despertares.presentaciones_nuevas(
+        s, MARTES, recientes=lambda t, **_k: llamadas.append(t) or [])
+    assert out == []
+    assert llamadas == ["DDD"]
+
+
+def _items_sec_justos(n: int, relleno: str, objetivo: int = 4080) -> list[dict]:
+    """n entradas cuyo array JSON mide `objetivo` bytes: caben a secas (< 4096), pero el
+    bloque con su clave y la cabecera ya pasa de 4096."""
+    def item(i: int, pad: int) -> dict:
+        return {"ticker": f"T{i:03d}", "formulario": "8-K", "fecha": "2026-11-17",
+                "accesion": f"ACC-{i:03d}{relleno * pad}"}
+
+    sin_relleno = len(json.dumps([item(i, 0) for i in range(n)],
+                                 ensure_ascii=False).encode("utf-8"))
+    pad = (objetivo - sin_relleno) // (n * len(relleno.encode("utf-8")))
+    assert pad >= 0, (sin_relleno, objetivo)
+    return [item(i, pad) for i in range(n)]
+
+
+def _bloque_sec(texto: str) -> tuple[str, dict]:
+    cabecera = "## Why you were woken today\n"
+    bloque = texto.split(cabecera, 1)[1].split("\n\n", 1)[0]
+    return cabecera, json.loads(bloque)
+
+
+def test_el_bloque_sec_entero_cabe_en_4096_bytes_y_cuenta_exacto() -> None:
+    """El tope es el bloque entero en bytes UTF-8 (cabecera incluida): el array a secas
+    medía menos de 4096 pero el bloque con clave y cabecera se pasaba. El contador de
+    omitidas es exacto."""
+    items = _items_sec_justos(45, "u")
+    texto = prompts.usuario_ciclo(MARTES, "", {}, [], {}, razones={"presentaciones_sec": items})
+    cabecera, datos = _bloque_sec(texto)
+    bloque = texto.split(cabecera, 1)[1].split("\n\n", 1)[0]
+    assert len(cabecera.encode("utf-8")) + len(bloque.encode("utf-8")) <= 4096
+    assert datos["presentaciones_sec_omitidas"] == 45 - len(datos["presentaciones_sec"]) > 0
+
+
+def test_el_bloque_sec_prefiere_las_mas_nuevas_y_cuenta_bytes_no_caracteres() -> None:
+    """Al cortar entran las más nuevas primero (no las primeras en llegar), y el tope se
+    mide en bytes UTF-8: con relleno multibyte, contar caracteres dejaría pasar de más."""
+    items = [{**it, "fecha": (date(2026, 1, 1) + timedelta(days=i)).isoformat()}
+             for i, it in enumerate(_items_sec_justos(45, "u"))]
+    items.sort(key=lambda f: (int(f["accesion"][4:7]) * 37) % 45)  # orden revuelto
+    texto = prompts.usuario_ciclo(MARTES, "", {}, [], {}, razones={"presentaciones_sec": items})
+    cabecera, datos = _bloque_sec(texto)
+    bloque = texto.split(cabecera, 1)[1].split("\n\n", 1)[0]
+    assert len(cabecera.encode("utf-8")) + len(bloque.encode("utf-8")) <= 4096
+    incluidas = datos["presentaciones_sec"]
+    esperadas = {f["accesion"] for f in
+                 sorted(items, key=lambda f: f["fecha"], reverse=True)[:len(incluidas)]}
+    assert {f["accesion"] for f in incluidas} == esperadas
+    assert datos["presentaciones_sec_omitidas"] == 45 - len(incluidas)
+    anchas = _items_sec_justos(45, "Á", objetivo=4200)
+    texto2 = prompts.usuario_ciclo(MARTES, "", {}, [], {}, razones={"presentaciones_sec": anchas})
+    cabecera2, datos2 = _bloque_sec(texto2)
+    bloque2 = texto2.split(cabecera2, 1)[1].split("\n\n", 1)[0]
+    assert len(cabecera2.encode("utf-8")) + len(bloque2.encode("utf-8")) <= 4096
+    assert datos2["presentaciones_sec_omitidas"] == 45 - len(datos2["presentaciones_sec"])
+
+
+def test_sin_registro_lo_indexado_tarde_cuenta_dentro_de_la_ventana(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reproducción 1: la primera consulta no trae material (solo un Form 4) y no queda
+    registro; al día siguiente EDGAR indexa con fecha de ayer un 8-K. Con la ventana
+    deslizante de 7 días cuenta ese día; sin marca de «ya consultada» no se pierde."""
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    s.add(Ficha(ticker="DDD", contenido={"tesis": "t"}))
+    s.flush()
+    solo_form4 = lambda t, **_k: [_fila_sec("DDD", "4", "DDD-F4", LUNES)]  # noqa: E731
+    assert despertares.presentaciones_nuevas(s, LUNES, recientes=solo_form4) == []
+    con_material = lambda t, **_k: [_fila_sec("DDD", "8-K", "MATERIAL-1", LUNES)]  # noqa: E731
+    out = despertares.presentaciones_nuevas(s, MARTES, recientes=con_material)
+    assert [f["accesion"] for f in out] == ["MATERIAL-1"]
+    # Ya registrada y con decisión del martes: no se repite al día siguiente.
+    _decision(s, MARTES, Tarea.DESPERTAR)
+    miercoles = date(2026, 11, 18)
+    assert despertares.presentaciones_nuevas(s, miercoles, recientes=con_material) == []
+
+
+def test_sin_registro_tras_un_fallo_de_edgar_cuenta_al_dia_siguiente(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reproducción 2: EDGAR falla (o agota el plazo) el lunes; el martes devuelve el 8-K
+    con fecha del lunes y cuenta, dentro de la ventana."""
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    s.add(Ficha(ticker="DDD", contenido={"tesis": "t"}))
+    s.flush()
+
+    def roto(ticker: str) -> list[dict]:
+        raise RuntimeError("EDGAR no responde")
+
+    assert despertares.presentaciones_nuevas(s, LUNES, recientes=roto) == []
+    con_material = lambda t, **_k: [_fila_sec("DDD", "8-K", "MATERIAL-2", LUNES)]  # noqa: E731
+    out = despertares.presentaciones_nuevas(s, MARTES, recientes=con_material)
+    assert [f["accesion"] for f in out] == ["MATERIAL-2"]
+
+
+def test_sin_registro_la_ventana_es_de_siete_dias_desde_hoy(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reproducción 3 y borde: sin nada registrado, un filing entregado seis días tarde
+    cuenta hoy; uno de hace ocho días no (fuera de la ventana de sesion_minima_dias)."""
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    s.add(Ficha(ticker="DDD", contenido={"tesis": "t"}))
+    s.flush()
+    hoy = date(2026, 11, 24)
+
+    def recientes(ticker: str, plazo_s: float | None = None) -> list[dict]:
+        return [_fila_sec("DDD", "8-K", "TARDE-6", hoy - timedelta(days=6)),
+                _fila_sec("DDD", "8-K", "TARDE-8", hoy - timedelta(days=8))]
+
+    out = despertares.presentaciones_nuevas(s, hoy, recientes=recientes)
+    assert [f["accesion"] for f in out] == ["TARDE-6"]
+
+
+def test_sin_rotacion_se_pide_a_todas_cada_dia_cartera_primero(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Revisión: la rotación dejaba huecos de 11 a 18 días con EDGAR lento. Ahora se pide
+    a todas cada cierre; cartera primero solo como orden, y cada petición con su plazo."""
+    from datetime import UTC, datetime, timedelta
+
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    decision_id = s.execute(select(Decision.id).order_by(Decision.id.desc())).scalars().first()
+    orden = libro.crear_orden(s, decision_id, "BBB", "compra", LUNES, acciones=Decimal("10"))
+    s.add(Ejecutada(orden_id=orden.id,
+                    ejecutada_en=datetime(2026, 11, 16, 14, 35, tzinfo=UTC),
+                    acciones=Decimal("10"), precio=Decimal("100"), comision=Decimal("1")))
+    orden.estado = "ejecutada"
+    for t in ("AAA", "CCC", "DDD"):
+        s.add(Ficha(ticker=t, contenido={"tesis": "t"}))
+    s.flush()
+    hoy = LUNES + timedelta(days=7)
+    manana = hoy + timedelta(days=1)
+    llamadas: list[tuple[str, float | None]] = []
+
+    def recientes(ticker: str, plazo_s: float | None = None) -> list[dict]:
+        llamadas.append((ticker, plazo_s))
+        return [_fila_sec(ticker, "8-K", f"{ticker}-8K", hoy)]
+
+    out = despertares.presentaciones_nuevas(s, hoy, recientes=recientes)
+    assert [t for t, _ in llamadas] == ["BBB", "AAA", "CCC", "DDD"]
+    assert {p for _, p in llamadas} == {5.0}  # min(5 s, 60 s / 4 empresas)
+    assert {f["ticker"] for f in out} == {"BBB", "AAA", "CCC", "DDD"}
+    llamadas.clear()
+    despertares.presentaciones_nuevas(s, manana, recientes=recientes)
+    assert [t for t, _ in llamadas] == ["BBB", "AAA", "CCC", "DDD"], "sin rotación: mismo orden"
+    assert {p for _, p in llamadas} == {5.0}
+
+
+def test_pep_lenta_agota_su_plazo_no_para_el_paso_y_manana_se_recupera(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reproducción del revisor: el 8-K de PEP llega con EDGAR lento. Su petición se corta
+    en su plazo (1 s / 2 empresas), el resto sigue, y al día siguiente PEP entra normal."""
+    from datetime import timedelta
+
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    for t in ("PEP", "AAA"):
+        s.add(Ficha(ticker=t, contenido={"tesis": "t"}))
+    s.flush()
+    hoy = LUNES + timedelta(days=7)
+    manana = hoy + timedelta(days=1)
+    lentas = {"PEP"}
+
+    def recientes(ticker: str, plazo_s: float | None = None) -> list[dict]:
+        if ticker in lentas:
+            if plazo_s is None:
+                time.sleep(6.0)
+                return [_fila_sec(ticker, "8-K", "PEP-8K", hoy)]
+            time.sleep(plazo_s)  # EDGAR no responde dentro del plazo: se corta la petición
+            raise TimeoutError("timed out")
+        return [_fila_sec(ticker, "8-K", f"{ticker}-8K", hoy)]
+
+    inicio = time.monotonic()
+    out = despertares.presentaciones_nuevas(
+        s, hoy, recientes=recientes, alcance={"PEP", "AAA"}, presupuesto_s=1.0)
+    assert time.monotonic() - inicio < 3.0
+    assert [f["ticker"] for f in out] == ["AAA"]
+    lentas.clear()
+    out2 = despertares.presentaciones_nuevas(
+        s, manana, recientes=recientes, alcance={"PEP", "AAA"}, presupuesto_s=1.0)
+    assert "PEP" in [f["ticker"] for f in out2]  # dentro de la ventana de 7 días, sin registrar
+
+
+def test_todas_lentas_se_piden_con_el_plazo_repartido(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Con 9 y con 40 empresas lentas se intenta con todas: el plazo por petición es
+    min(5 s, presupuesto/n) y el paso no se pasa de ~su presupuesto."""
+    from datetime import timedelta
+
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    s.flush()
+    hoy = LUNES + timedelta(days=7)
+    for n, total, esperado in ((9, 1.8, 0.2), (40, 2.0, 0.05)):
+        tickers = {f"E{i:02d}" for i in range(n)}
+        intentos: list[tuple[str, float | None]] = []
+
+        def recientes(ticker: str, plazo_s: float | None = None, _intentos=intentos) -> list[dict]:
+            _intentos.append((ticker, plazo_s))
+            if plazo_s is None:
+                raise AssertionError("sin plazo por empresa")
+            time.sleep(plazo_s)
+            raise TimeoutError("timed out")
+
+        inicio = time.monotonic()
+        out = despertares.presentaciones_nuevas(
+            s, hoy, recientes=recientes, alcance=tickers, presupuesto_s=total)
+        assert out == []
+        assert len(intentos) == n
+        assert {p for _, p in intentos} == {esperado}
+        assert time.monotonic() - inicio < total + 2.0
+
+
+def _fallida_con_sec(s: Session, dia: date) -> dict:
+    item = _fila_sec("AAA", "8-K", "SEC-REINTENTO", dia)
+    _sesion_fallida(s, dia, ["presentacion_sec"], sec=[item])
+    return item
+
+
+def test_el_reintento_sigue_si_la_empresa_sigue_en_el_alcance(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    ficha = Ficha(ticker="AAA", contenido={"tesis": "t"})
+    s.add(ficha)
+    s.flush()
+    assert despertares.presentaciones_nuevas(
+        s, MARTES, recientes=lambda t, **_k: [_fila_sec("AAA", "8-K", "SEC-REINTENTO", MARTES)])
+    _fallida_con_sec(s, MARTES)
+    miercoles = date(2026, 11, 18)
+    ej = _ej(s, miercoles)
+    r = despertares.razones(s, miercoles, ej.id, False)
+    assert [f["accesion"] for f in r["presentaciones_sec"]] == ["SEC-REINTENTO"]
+
+
+def test_el_reintento_no_muestra_una_empresa_que_salio_del_alcance(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reproducción: la sesión del martes falló sin decisión y hoy la ficha ya no existe.
+    El reintento no enseña esa empresa ni despierta por ella."""
+    s = sesion_agente
+    monkeypatch.setattr(sec, "configurada", lambda: True)
+    _decision(s, LUNES, Tarea.DESPERTAR)
+    ficha = Ficha(ticker="AAA", contenido={"tesis": "t"})
+    s.add(ficha)
+    s.flush()
+    assert despertares.presentaciones_nuevas(
+        s, MARTES, recientes=lambda t, **_k: [_fila_sec("AAA", "8-K", "SEC-REINTENTO", MARTES)])
+    _fallida_con_sec(s, MARTES)
+    s.delete(ficha)
+    s.flush()
+    miercoles = date(2026, 11, 18)
+    ej = _ej(s, miercoles)
+    r = despertares.razones(s, miercoles, ej.id, False)
+    assert r["presentaciones_sec"] == []
+    assert r["despertar"] is False and "presentacion_sec" not in r["motivos"]
