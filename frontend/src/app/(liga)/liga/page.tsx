@@ -22,7 +22,7 @@ import {
 import { TarjetaJornadas, type Signo, type VistaJornadaTarjeta } from "./TarjetaJornadas";
 import { fecha, jornadaEmpezada } from "@vennett/liga-dominio";
 import { useSesion } from "../_sesion/SesionContext";
-import { useCache } from "@/lib/liga/cache";
+import { useCache, useCacheLectura } from "@/lib/liga/cache";
 import { anioDeLiga } from "@/lib/liga/anio";
 import { useAhora } from "@/lib/reloj";
 import { SegmentoLiga, type OpcionSegmentoLiga } from "./SegmentoLiga";
@@ -99,7 +99,7 @@ function LigaContenido() {
   const locale = normalizeLocale(useLocale()) ?? "es";
   const router = useRouter();
   const parametros = useSearchParams();
-  const { yo } = useSesion();
+  const { yo, estado } = useSesion();
   const ahora = useAhora();
   const titulo = useRef<HTMLHeadingElement>(null);
   const [principal, setPrincipal] = useState<HTMLDivElement | null>(null);
@@ -120,14 +120,70 @@ function LigaContenido() {
   const { datos: portada, cargando: cargandoPortada, refrescar: refrescarPortada } =
     useCache<Portada | string>("portada", getPortada, 120000);
   const anio = anioDeLiga(typeof portada === "object" ? portada : null);
-  const hayTemporada = typeof portada === "object" && !!portada && portada.temporada !== null;
-  const { datos: clasificacion, refrescar: refrescarClasificacion } =
+  // La tabla pública nunca espera a la sesión ni a «yo»: hay dos lecturas vivas a la vez.
+  // (a) La pública (`clasificacion:`), suscrita desde el montaje y nunca mezclada con la
+  // del alias, salvo que la del alias ya estuviera en caché al montar (entonces la única
+  // que hace falta es esa). (b) La del alias, solo cuando el alias se sabe. Lo que se
+  // enseña es una elección simple: la del alias si es buena; si no, la pública si es
+  // buena; si ninguna lo es, el esqueleto o el error vienen de la pública (en el caso
+  // exceptuado, de la del alias). Así, cualquier orden de llegada pinta en cuanto llega
+  // la primera tabla y nunca vuelve al esqueleto ni al error con una tabla en pantalla.
+  // La caché de «yo» solo manda si la sesión no dice «fuera»: tras salir, aunque la caché
+  // siga ahí sin INITIAL_SESSION, el alias anterior no se enseña ni se pide.
+  const yoEnCache = useCacheLectura<{ alias?: string }>("yo");
+  const alias = estado === "fuera" ? null : (yo?.alias ?? yoEnCache?.alias ?? null);
+  const [aliasAlMontar] = useState(alias);
+  const clasificacionAliasEnCache = useCacheLectura<Clasificacion>(
+    aliasAlMontar ? `clasificacion:${aliasAlMontar}` : null);
+  const [sinPublicaEnMontaje] = useState(
+    () => aliasAlMontar != null && clasificacionAliasEnCache != null);
+  const suprimirPublica = sinPublicaEnMontaje && aliasAlMontar != null && alias === aliasAlMontar;
+  // Solo lo que se enseña se revalida al volver a la pestaña: la lectura oculta recibe una
+  // frescura enorme (su primera petición, sin dato todavía, sale igual).
+  const [mostrada, setMostrada] = useState<"publica" | "alias">("publica");
+  const FRESCURA_OCULTA = 366 * 24 * 3600 * 1000;
+  const { datos: datosPublica, refrescar: refrescarPublica } =
     useCache<Clasificacion | string>(
-      // Siempre que haya temporada: así las dos listas están a mano al cambiar de vista y
-      // las filas comunes pueden volar a su nuevo sitio en vez de parpadear.
-      hayTemporada ? `clasificacion:${yo?.alias ?? ""}` : null,
-      () => getClasificacion({ alias: yo?.alias }),
+      suprimirPublica ? null : "clasificacion:",
+      () => getClasificacion({}),
+      0,
+      mostrada === "publica" ? 0 : FRESCURA_OCULTA,
     );
+  const { datos: datosAlias, refrescar: refrescarAlias } =
+    useCache<Clasificacion | string>(
+      alias ? `clasificacion:${alias}` : null,
+      () => getClasificacion({ alias: alias as string }),
+      0,
+      mostrada === "alias" ? 0 : FRESCURA_OCULTA,
+    );
+  const publicaBuena: Clasificacion | null =
+    typeof datosPublica === "object" && datosPublica ? datosPublica : null;
+  const aliasBuena: Clasificacion | null =
+    alias && typeof datosAlias === "object" && datosAlias ? datosAlias : null;
+  // La última tabla buena de cada lectura se queda en pantalla hasta que una buena la
+  // sustituye: un refresco fallido (al volver a la pestaña) no la cambia por el error, y la
+  // pantalla de error solo existe si nunca hubo tabla. La del alias se olvida al salir o al
+  // cambiar de cuenta (alias distinto o ninguno).
+  const [ultimaPublica, setUltimaPublica] = useState<Clasificacion | null>(null);
+  const [ultimaAlias, setUltimaAlias] = useState<{ alias: string; tabla: Clasificacion } | null>(null);
+  if (publicaBuena && publicaBuena !== ultimaPublica) setUltimaPublica(publicaBuena);
+  if (alias && aliasBuena && (ultimaAlias?.alias !== alias || ultimaAlias.tabla !== aliasBuena)) {
+    setUltimaAlias({ alias, tabla: aliasBuena });
+  }
+  if (!alias && ultimaAlias) setUltimaAlias(null);
+  const ultimaAliasBuena: Clasificacion | null =
+    alias && ultimaAlias?.alias === alias ? ultimaAlias.tabla : null;
+  const tablaVisible: Clasificacion | null =
+    aliasBuena ?? ultimaAliasBuena ?? publicaBuena ?? ultimaPublica;
+  const siguienteMostrada = aliasBuena ?? ultimaAliasBuena ? "alias" : "publica";
+  if (siguienteMostrada !== mostrada) setMostrada(siguienteMostrada);
+  // Sin tabla en pantalla, el error y Reintentar van contra la lectura que manda enseñar
+  // el error: la pública, o la del alias en el caso exceptuado (sin pública suscrita).
+  const errorPublica = !tablaVisible && typeof datosPublica === "string" ? datosPublica : null;
+  const errorAlias = !tablaVisible && !errorPublica && suprimirPublica
+    && typeof datosAlias === "string" ? datosAlias : null;
+  const errorVisible = errorPublica ?? errorAlias;
+  const refrescarVisible = errorPublica ? refrescarPublica : refrescarAlias;
   const temporadaId = typeof portada === "object" && portada ? portada.temporada?.id : undefined;
   const { datos: actividad, refrescar: refrescarActividad } = useCache<DatosActividad | string>(
     vista === "actividad" && temporadaId !== undefined ? `actividad:${temporadaId}` : null,
@@ -142,7 +198,7 @@ function LigaContenido() {
 
   // «Cómo han ido las jornadas», como la app: las cerradas del servidor más la que está en juego.
   const { datos: recientes } = useCache<{ jornadas: SignosJornada[] } | string>(
-    hayTemporada ? "jornadas-recientes" : null, () => getJornadasRecientes(9), 300000);
+    "jornadas-recientes", () => getJornadasRecientes(9), 300000);
   const { datos: jornadaTarjeta } = useCache<JornadaDetalle | string>(
     idEnJuego != null ? `jornada:${idEnJuego}` : null, () => getJornadaPublica(idEnJuego as number), 120000);
   const jornadasTarjeta: VistaJornadaTarjeta[] = (() => {
@@ -209,17 +265,16 @@ function LigaContenido() {
   const jornadaMuestra = semanaVisible(portada, jornada, new Date(ahora));
   const entradasSemana = vista === "semana" && typeof jornadaMuestra === "object" && jornadaMuestra
     ? entradasDeJornada(jornadaMuestra, miAlias, abrir) : null;
-  const entradasTabla = vista === "tabla" && typeof clasificacion === "object" && clasificacion
-    && clasificacion.filas.length > 0
-    ? entradasDeClasificacion({ clasificacion, miAlias, onAbrir: abrir }, textosHuecosClasificacion(clasificacion, traducir))
+  const entradasTabla = vista === "tabla" && tablaVisible && tablaVisible.filas.length > 0
+    ? entradasDeClasificacion({ clasificacion: tablaVisible, miAlias, onAbrir: abrir }, textosHuecosClasificacion(tablaVisible, traducir))
     : null;
-  const rankingDeVista = entradasTabla && typeof clasificacion === "object" && clasificacion ? {
+  const rankingDeVista = entradasTabla && tablaVisible ? {
     entradas: entradasTabla,
-    cabecera: cabeceraDeClasificacion(clasificacion, traducir, locale),
+    cabecera: cabeceraDeClasificacion(tablaVisible, traducir, locale),
     pie: t("league_pie_orden"),
-    nota: clasificacion.jornada_provisional != null ? (
+    nota: tablaVisible.jornada_provisional != null ? (
       <p className="lv-nota">
-        {t("liga_clasificacion_provisional_nota", { numero: clasificacion.jornada_provisional, total: clasificacion.temporada.n_jornadas })}
+        {t("liga_clasificacion_provisional_nota", { numero: tablaVisible.jornada_provisional, total: tablaVisible.temporada.n_jornadas })}
       </p>
     ) : null,
   } : entradasSemana && entradasSemana.length > 0 && typeof jornadaMuestra === "object" && jornadaMuestra ? {
@@ -288,11 +343,11 @@ function LigaContenido() {
                   {rankingDeVista.pie && <p className="lv-pie">{rankingDeVista.pie}</p>}
                 </>
               ) : vista === "tabla" ? (
-                clasificacion === undefined ? (
+                errorVisible ? (
+                  <ErrorLiga titulo={t("league_error_clasificacion")} mensaje={errorVisible}
+                             accion={{ texto: t("league_reintentar"), onClick: refrescarVisible }} />
+                ) : !tablaVisible ? (
                   <div style={{ marginTop: 8 }}><EsqueletoRanking filas={6} /></div>
-                ) : typeof clasificacion === "string" ? (
-                  <ErrorLiga titulo={t("league_error_clasificacion")} mensaje={clasificacion}
-                             accion={{ texto: t("league_reintentar"), onClick: refrescarClasificacion }} />
                 ) : (
                   <Vacio titulo={t("league_sin_clasificacion")}
                          texto={textoSinClasificacion(portada, (key, values) => t(key, values), locale)}
