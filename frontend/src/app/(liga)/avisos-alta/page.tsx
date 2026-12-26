@@ -8,7 +8,7 @@ import {
   activarAvisos, avisosAltaPara, correoInicial, guardarAvisosCorreo, marcarAvisosPreguntados, posponerAvisos,
   type PantallaAvisos,
 } from "@/lib/liga/avisos";
-import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
+import { codificarDestino, destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { useSesionRequerida } from "../_sesion/SesionContext";
 import { AvisosAltaVista } from "./AvisosAltaVista";
 
@@ -29,7 +29,7 @@ export default function AvisosAlta() {
     if (estado !== "dentro" || !yo) return;
     let vivo = true;
     const params = new URLSearchParams(window.location.search);
-    const next = rutaEnIdioma(destinoSeguro(params.get("next")), idioma);
+    const next = rutaEnIdioma(destinoSeguro(codificarDestino(params.get("next"))), idioma);
     const origen = params.get("desde") === "estrategia" ? "estrategia" : "resto";
     const creada = sb ? sb.auth.getSession().then(({ data }) => data.session?.user.created_at) : Promise.resolve(undefined);
     void Promise.all([avisosAltaPara(origen, next), creada]).then(([resultado, creadaEn]) => {

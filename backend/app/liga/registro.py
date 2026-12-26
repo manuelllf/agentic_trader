@@ -8,7 +8,7 @@ import time
 import unicodedata
 import uuid
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
@@ -48,6 +48,8 @@ class CorreoIn(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     origen: str = Field(min_length=1, max_length=300)
     turnstile: str | None = None
+    # Opcional: la app ya instalada no lo manda y el enlace sale como hasta ahora.
+    destino: str | None = None
 
 
 class RegistroIn(CorreoIn):
@@ -85,6 +87,28 @@ def _preparar(body: CorreoIn, request: Request) -> tuple[str, str]:
     if not settings.supabase_url or not settings.supabase_publishable_key:
         raise HTTPException(503, "El acceso por correo todavía no está disponible.")
     return email, origen
+
+
+_CONSULTA = (r"(?:[A-Za-z0-9._~:/?@!$&'()*+,;=\[\]-]|"
+             r"%(?:[2-6][0-9A-Fa-f]|7[0-9A-Ea-e]|[89A-Fa-f][0-9A-Fa-f]))*")
+_DESTINO_RE = re.compile(
+    rf"/(?:(?!\.)[A-Za-z0-9._~-]+(?:/(?!\.)[A-Za-z0-9._~-]+)*/?)?"
+    rf"(?:\?{_CONSULTA})?(?:#{_CONSULTA})?")
+
+
+def _destino_seguro(destino: str | None) -> str | None:
+    """Lista blanca, espejo de `destinoSeguro`: ruta ASCII sin `%` ni segmentos vacíos o de
+    punto, y consulta/fragmento ASCII imprimible con `%XX` válidos y sin controles codificados."""
+    if not destino or len(destino) > 512 or not _DESTINO_RE.fullmatch(destino):
+        return None
+    return destino
+
+
+def _enlace_confirmar(origen: str, destino: str | None) -> str:
+    seguro = _destino_seguro(destino)
+    if seguro is None:
+        return origen + ENLACE_CONFIRMAR
+    return f"{origen}{ENLACE_CONFIRMAR}?next={quote(seguro, safe='')}"
 
 
 def _enviar(ruta: str, datos: dict, destino: str, *, sin_revelar: bool = False) -> dict | None:
@@ -189,7 +213,7 @@ def registrar(body: RegistroIn, request: Request, background: BackgroundTasks) -
     respuesta = _enviar("signup", {"email": email, "password": clave,
                       "data": {"alias": alias, "terminos_version": VERSION_TERMINOS,
                                "idioma": body.idioma or _idioma(request), "edad": body.edad}},
-            origen + ENLACE_CONFIRMAR)
+            _enlace_confirmar(origen, body.destino))
     _programar_tras_alta(respuesta, body, background)
     _vigilar_pico()
     return {"ok": True}
@@ -207,6 +231,6 @@ def recuperar(body: CorreoIn, request: Request) -> dict:
 def reenviar(body: CorreoIn, request: Request) -> dict:
     turnstile.verificar(body.turnstile, request.client.host if request.client else None)
     email, origen = _preparar(body, request)
-    _enviar("resend", {"type": "signup", "email": email}, origen + ENLACE_CONFIRMAR,
+    _enviar("resend", {"type": "signup", "email": email}, _enlace_confirmar(origen, body.destino),
             sin_revelar=True)
     return {"ok": True}

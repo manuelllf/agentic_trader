@@ -229,6 +229,39 @@ it("pendiente de confirmar, Volver a entrar conserva el next interno", async () 
   expect(enlace?.getAttribute("href")).toBe("/entrar?next=%2Fcrear%3Festilo%3Ddividendo");
 });
 
+it("el alta por correo envia el destino interno para que el enlace lo conserve", async () => {
+  window.history.replaceState(null, "", "/registrar?next=%2Fcrear%3Festilo%3Ddividendo");
+  altaPreparada();
+  mocks.signInWithPassword.mockResolvedValue({ error: new Error("confirmar") });
+  await montar();
+  await rellenarYEnviar();
+  expect(mocks.solicitarCorreo).toHaveBeenCalledWith("", expect.objectContaining({
+    destino: "/crear?estilo=dividendo",
+  }));
+  const botonReenviar = [...host.querySelectorAll("button")].find(b => b.textContent === mensajes.auth_reenviar_confirmacion);
+  await act(async () => botonReenviar!.click());
+  expect(mocks.solicitarCorreo).toHaveBeenCalledWith("/reenviar", expect.objectContaining({
+    destino: "/crear?estilo=dividendo",
+  }));
+});
+
+it("el alta por correo con un next externo no envia destino", async () => {
+  window.history.replaceState(null, "", "/registrar?next=https%3A%2F%2Fevil.example%2Fphish");
+  altaPreparada();
+  mocks.signInWithPassword.mockResolvedValue({ error: new Error("confirmar") });
+  await montar();
+  await rellenarYEnviar();
+  expect(mocks.solicitarCorreo.mock.calls[0][1]).not.toHaveProperty("destino");
+});
+
+it("el alta por correo sin next no envia destino", async () => {
+  altaPreparada();
+  mocks.signInWithPassword.mockResolvedValue({ error: new Error("confirmar") });
+  await montar();
+  await rellenarYEnviar();
+  expect(mocks.solicitarCorreo.mock.calls[0][1]).not.toHaveProperty("destino");
+});
+
 it("pendiente de confirmar, un next externo no se conserva en Volver a entrar", async () => {
   window.history.replaceState(null, "", "/registrar?next=https%3A%2F%2Fevil.example%2Fphish");
   altaPreparada();

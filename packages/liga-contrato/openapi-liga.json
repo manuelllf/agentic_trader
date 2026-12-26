@@ -2497,6 +2497,17 @@
       },
       "CorreoIn": {
         "properties": {
+          "destino": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destino"
+          },
           "email": {
             "maxLength": 254,
             "minLength": 3,
@@ -9150,6 +9161,17 @@
             "title": "Clave",
             "type": "string",
             "writeOnly": true
+          },
+          "destino": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destino"
           },
           "edad": {
             "title": "Edad",

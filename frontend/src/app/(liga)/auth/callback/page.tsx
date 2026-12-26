@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { misEstrategias } from "@/lib/liga/api";
 import { destinoConAvisos } from "@/lib/liga/avisos";
 import { decodificarProcedencia, enviarProcedencia } from "@/lib/liga/procedencia";
-import { destinoSeguro, supabase, useSupabase } from "@/lib/liga/supabase";
+import { codificarDestino, destinoSeguro, supabase, useSupabase } from "@/lib/liga/supabase";
 import "../../_ui/marco-publico.css";
 
 // Mismo criterio que entrar: sin estrategias y sin destino explícito, la cuenta nueva va a Crear.
@@ -40,7 +40,7 @@ export default function Callback() {
     const tokenHash = parametros.get("token_hash");
     const tipo = parametros.get("type");
     const recuperacion = tipo === "recovery";
-    const destino = rutaEnIdioma(destinoSeguro(parametros.get("next")), idioma);
+    const destino = rutaEnIdioma(destinoSeguro(codificarDestino(parametros.get("next"))), idioma);
     const procedencia = recuperacion ? null : decodificarProcedencia(parametros.get("de"));
     if (!sb) return;
     void (async () => {

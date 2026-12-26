@@ -3873,6 +3873,8 @@ export interface components {
         };
         /** CorreoIn */
         CorreoIn: {
+            /** Destino */
+            destino?: string | null;
             /** Email */
             email: string;
             /** Origen */
@@ -6002,6 +6004,8 @@ export interface components {
              * Format: password
              */
             clave: string;
+            /** Destino */
+            destino?: string | null;
             /** Edad */
             edad: number;
             /** Email */

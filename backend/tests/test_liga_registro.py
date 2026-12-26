@@ -212,6 +212,106 @@ def test_el_correo_de_confirmacion_lleva_a_confirmar(cliente, ruta, origen):
     assert llamada["params"] == {"redirect_to": "http://localhost:3000/confirmar"}
 
 
+@pytest.mark.parametrize("ruta", ["", "/reenviar"])
+@pytest.mark.parametrize("destino, esperado", [
+    ("/crear?estilo=calidad", "%2Fcrear%3Festilo%3Dcalidad"),
+    ("/crear", "%2Fcrear"),
+    ("/crear?idea=empresas%20baratas", "%2Fcrear%3Fidea%3Dempresas%2520baratas"),
+    ("/crear?estilo=calidad#detalle", "%2Fcrear%3Festilo%3Dcalidad%23detalle"),
+])
+def test_el_correo_de_confirmacion_conserva_un_destino_interno(cliente, ruta, destino, esperado):
+    client, pedidos = cliente
+    respuesta = client.post("/registro" + ruta, json=datos(destino=destino))
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"ok": True}
+    _, llamada = pedidos[0]
+    assert llamada["params"] == {
+        "redirect_to": f"http://localhost:3000/confirmar?next={esperado}"}
+
+
+@pytest.mark.parametrize("ruta", ["", "/reenviar"])
+@pytest.mark.parametrize("destino", [
+    "https://evil.example/phish", "//evil.example/phish", "/.//evil.example/phish",
+    "/x/..//evil.example/phish", "/%2e//evil.example/phish", "/%2f%2fevil.example/phish",
+    "/%5cevil.example/phish", "/%09/evil.example/phish", "/\\evil.example/phish",
+    "/\t/evil.example/phish", "crear", "evil.example", "", "/crear con espacio",
+    "/x/../crear",
+])
+def test_un_destino_no_valido_se_ignora_y_el_enlace_es_el_de_siempre(cliente, ruta, destino):
+    client, pedidos = cliente
+    respuesta = client.post("/registro" + ruta, json=datos(destino=destino))
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"ok": True}
+    assert len(pedidos) == 1
+    _, llamada = pedidos[0]
+    assert llamada["params"] == {"redirect_to": "http://localhost:3000/confirmar"}
+
+
+# Misma tabla literal en frontend/src/lib/liga/supabase.test.ts: Python y TypeScript no
+# comparten código, así que la una-regla-se-probo-en-los-dos-lados es esta lista repetida.
+TABLA_DESTINOS = [
+    ("/crear?estilo=calidad", True), ("/crear", True), ("/liga", True), ("/", True),
+    ("/en/liga", True), ("/mias?tab=1", True), ("/crear?estilo=calidad#detalle", True),
+    ("/liga/", True),
+    ("/crear?idea=empresas%20baratas", True), ("/crear?idea=empresas baratas", False),
+    ("/crear?idea=P%2FE%20bajo", True), ("/crear?idea=n%C3%B3rdicas", True),
+    ("/crear?idea=nórdicas", False), ("/crear?idea=S.P.500", True),
+    ("/" + "a" * 511, True),
+    ("", False), ("crear", False), ("evil.example", False),
+    ("https://evil.example/phish", False),
+    ("//evil.example/phish", False), ("///evil.example", False), ("////evil.example", False),
+    ("/.//evil.example", False), ("/..//evil.example", False), ("/./..//evil.example", False),
+    ("/x/../crear", False),
+    ("/%2e%2e//evil.example", False), ("/%2E%2E//evil.example", False),
+    ("/a/%2e%2e/%2e%2e//evil.example", False), ("/%2e//evil.example", False),
+    ("/%2f%2fevil.example", False), ("/%2fevil.example", False),
+    ("/%5cevil.example", False), ("/%5c%5cevil.example", False),
+    ("/%09/evil.example", False), ("/%0a/evil.example", False), ("/%09%2fevil.example", False),
+    ("/%252f%252fevil.example", False), ("/%252e%252e//evil.example", False),
+    ("/%2520evil.example", False),
+    ("/\\evil.example", False), ("/\\/evil.example", False), ("\\evil.example", False),
+    ("/\t/evil.example", False), ("/\n/evil.example", False), ("/\r/evil.example", False),
+    ("/crear?idea=a\tb", False), ("/crear?idea=a%09b", False),
+    ("/crear con espacio", False), ("/crear%20con%20espacio", False),
+    ("/%zz", False), ("/%FFevil.example", False),
+    ("/" + "a" * 512, False), ("/" + "\U0001F600" * 511, False),
+    ("/a//b", False), ("/crear\n", False),
+    ("/crear" + chr(0x85) + "x", False), ("/" + chr(0x85) + "/evil.example", False),
+    ("/crear?idea=a" + chr(0x85) + "b", False),
+    ("/crear" + chr(0xFEFF) + "x", False), ("/crear?idea=a" + chr(0xFEFF) + "b", False),
+    ("/" + chr(0xD800), False), ("/crear?idea=" + chr(0xD800), False),
+    ("/crear?idea=a%7Fb", False), ("/oauth/consent?authorization_id=abc-123_X.y~z", True),
+    ("/ficha/123", True), ("/estrategias/mi-estrategia-2", True), ("/admin", True),
+    ("/cuenta/verificacion?next=/admin", True), ("/en/sign-up?next=/crear", True),
+]
+
+
+@pytest.mark.parametrize("destino,valido", TABLA_DESTINOS)
+def test_la_tabla_compartida_de_destinos(destino, valido):
+    assert registro._destino_seguro(destino) == (destino if valido else None)
+
+
+@pytest.mark.parametrize("ruta", ["", "/reenviar"])
+def test_un_destino_con_surrogate_aislado_no_es_un_500(cliente, ruta):
+    client, pedidos = cliente
+    cuerpo = json.dumps(datos(destino="/" + chr(0xD800)), ensure_ascii=True).encode()
+    assert b"\\ud800" in cuerpo
+    respuesta = client.post("/registro" + ruta, content=cuerpo,
+                            headers={"Content-Type": "application/json"})
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"ok": True}
+    _, llamada = pedidos[0]
+    assert llamada["params"] == {"redirect_to": "http://localhost:3000/confirmar"}
+
+
+def test_recuperar_ignora_el_destino_y_conserva_su_enlace(cliente):
+    client, pedidos = cliente
+    respuesta = client.post("/registro/recuperar", json=datos(destino="/crear?estilo=calidad"))
+    assert respuesta.status_code == 200
+    _, llamada = pedidos[0]
+    assert llamada["params"] == {"redirect_to": "http://localhost:3000" + registro.ENLACE_CLAVE}
+
+
 def test_auth_sin_configuracion_no_envia_correo(cliente, monkeypatch):
     client, pedidos = cliente
     monkeypatch.setattr(registro.settings, "supabase_url", "")

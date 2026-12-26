@@ -15,7 +15,7 @@ import { Boton, CampoClave } from "../_ui";
 import { BotonGoogle, Separador } from "../_ui/AccesoProveedor";
 import { entrarConAlias, misEstrategias } from "@/lib/liga/api";
 import { urlVueltaAuth } from "@/lib/liga/procedencia";
-import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
+import { codificarDestino, destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { MarcoAcceso } from "../_ui/MarcoAcceso";
 import { mensajeErrorLogin } from "@/lib/liga/login";
 import { solicitarCorreo } from "@/lib/liga/registro";
@@ -39,7 +39,10 @@ export default function Entrar() {
   const [ocupado, setOcupado] = useState(false);
   const next = new URLSearchParams(useBusquedaUrl()).get("next");
   const idioma = normalizeLocale(useLocale()) ?? "es";
-  const destino = rutaEnIdioma(destinoSeguro(next), idioma);
+  const destino = rutaEnIdioma(destinoSeguro(codificarDestino(next)), idioma);
+  // Solo un next ya aceptado por destinoSeguro viaja en el reenvío de confirmación.
+  const seguro = destinoSeguro(codificarDestino(next));
+  const siguiente = next && (seguro !== "/liga" || next === "/liga") ? seguro : null;
   const sb = useSupabase();
 
   const entrarProveedor = async (provider: "google" | "apple") => {
@@ -253,7 +256,9 @@ export default function Entrar() {
                     setOcupado(true);
                     setError("");
                     setReenviado(false);
-                    const fallo = await solicitarCorreo("/reenviar", { email, turnstile });
+                    const fallo = await solicitarCorreo("/reenviar", {
+                      email, turnstile, ...(siguiente ? { destino: siguiente } : {}),
+                    });
                     setTurnstile("");
                     setCaptchaReset((value) => value + 1);
                     setOcupado(false);

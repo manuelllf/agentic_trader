@@ -8,7 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { rutaEnIdioma } from "@/i18n/rutas";
 import { useBusquedaUrl, useMedia } from "@/lib/navegador";
-import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
+import { codificarDestino, destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { useSesion } from "../_sesion/SesionContext";
 import { BarraCuenta, CampoCuenta, CuerpoCuenta, Grupo, useNavCuenta } from "./marco";
 
@@ -39,7 +39,7 @@ export function VerificacionCuenta() {
     if (enfocar > 0) campoCodigo.current?.focus();
   }, [enfocar]);
   const pedido = new URLSearchParams(useBusquedaUrl()).get("next");
-  const next = destinoSeguro(pedido);
+  const next = destinoSeguro(codificarDestino(pedido));
   const destino = pedido ? next : null;
   const idioma = normalizeLocale(useLocale()) ?? "es";
 

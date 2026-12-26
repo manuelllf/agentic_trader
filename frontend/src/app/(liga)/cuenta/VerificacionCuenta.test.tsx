@@ -37,6 +37,7 @@ const { cliente, refrescarYo, destino } = vi.hoisted(() => {
 vi.mock("@/lib/liga/supabase", () => ({
   useSupabase: () => cliente.sb,
   destinoSeguro: () => destino.valor,
+  codificarDestino: (next: string | null) => next,
 }));
 vi.mock("next-intl", async (importOriginal) => {
   const cuenta = (await import("@vennett/textos/messages/es/account.json")).default as Record<string, string>;

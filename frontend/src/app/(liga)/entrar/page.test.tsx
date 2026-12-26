@@ -18,6 +18,7 @@ vi.mock("@/lib/liga/supabase", () => ({
     },
   }),
   destinoSeguro: (next: string | null, porDefecto = "/liga") => (next?.startsWith("/") ? next : porDefecto),
+  codificarDestino: (next: string | null) => next,
 }));
 vi.mock("@/lib/navegar", () => ({ irAPagina: mocks.irAPagina }));
 vi.mock("@/lib/liga/api", () => ({ entrarConAlias: mocks.entrarConAlias, misEstrategias: mocks.misEstrategias }));
@@ -80,6 +81,16 @@ it("tras el error de confirmacion ofrece reenviar al correo y reutiliza el aviso
   await act(async () => reenviar()!.click());
   expect(mocks.solicitarCorreo).toHaveBeenCalledWith("/reenviar", { email: "persona@example.com", turnstile: "" });
   expect(host.querySelector('[role="status"]')?.textContent).toBe(mensajes.auth_correo_enviado_generico);
+});
+it("el reenvio tras el error de confirmacion conserva el next interno", async () => {
+  window.history.replaceState(null, "", "/entrar?next=%2Fcrear%3Festilo%3Dcalidad");
+  mocks.signInWithPassword.mockResolvedValue({ error: { code: "email_not_confirmed" } });
+  mocks.solicitarCorreo.mockResolvedValue(null);
+  await montar("persona@example.com");
+  await act(async () => reenviar()!.click());
+  expect(mocks.solicitarCorreo).toHaveBeenCalledWith("/reenviar", {
+    email: "persona@example.com", turnstile: "", destino: "/crear?estilo=calidad",
+  });
 });
 it("no ofrece reenviar con un alias aunque haya un error", async () => {
   mocks.entrarConAlias.mockResolvedValue(mensajes.auth_credenciales_incorrectas);

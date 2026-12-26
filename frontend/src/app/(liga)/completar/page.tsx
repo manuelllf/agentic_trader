@@ -9,7 +9,7 @@ import { useBusquedaUrl } from "@/lib/navegador";
 import { destinoConAvisos } from "@/lib/liga/avisos";
 import { aceptarTerminos, cambiarAlias, declararEdad } from "@/lib/liga/api";
 import { esAliasValido } from "@/lib/liga/proveedores";
-import { destinoSeguro } from "@/lib/liga/supabase";
+import { codificarDestino, destinoSeguro } from "@/lib/liga/supabase";
 import { useSesionRequerida } from "../_sesion/SesionContext";
 import { Boton } from "../_ui";
 import { MarcoAcceso } from "../_ui/MarcoAcceso";
@@ -21,7 +21,7 @@ export default function Completar() {
   const siguiente = new URLSearchParams(useBusquedaUrl()).get("next");
   const conDestino = Boolean(siguiente);
   const idioma = normalizeLocale(useLocale()) ?? "es";
-  const destino = rutaEnIdioma(destinoSeguro(siguiente), idioma);
+  const destino = rutaEnIdioma(destinoSeguro(codificarDestino(siguiente)), idioma);
   const [alias, setAlias] = useState("");
   const [edad, setEdad] = useState("");
   const pideEdad = yo?.edad_declarada === false;

@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const supabase = vi.hoisted(() => ({ cliente: undefined as object | null | undefined }));
 const registro = vi.hoisted(() => ({ confirmarAlta: vi.fn() }));
 const avisos = vi.hoisted(() => ({ destinoConAvisos: vi.fn() }));
-vi.mock("@/lib/liga/supabase", () => ({ useSupabase: () => supabase.cliente }));
+vi.mock("@/lib/liga/supabase", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSupabase: () => supabase.cliente,
+}));
 vi.mock("@/lib/liga/registro", () => registro);
 vi.mock("@/lib/liga/avisos", () => avisos);
 vi.mock("@/i18n/Provider", () => ({ useLanguage: () => ({ locale: "es", changing: false, selectLocale: () => {} }) }));
@@ -20,7 +23,7 @@ vi.mock("next-intl", async () => {
 import Confirmar from "./page";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const navegacion = { assign: vi.fn(), replace: vi.fn() };
+const navegacion = { assign: vi.fn(), replace: vi.fn(), search: "" };
 let root: Root | undefined;
 let host: HTMLDivElement | undefined;
 
@@ -35,6 +38,7 @@ async function montar() {
 const botones = (el: HTMLElement) => [...el.querySelectorAll(".acc-formulario button")].map((b) => b.textContent);
 
 beforeEach(() => {
+  navegacion.search = "";
   supabase.cliente = {};
   avisos.destinoConAvisos.mockImplementation(async (_origen: string, destino: string) => destino);
   vi.stubGlobal("location", navegacion);
@@ -98,6 +102,41 @@ describe("confirmar", () => {
     await act(async () => el.querySelector<HTMLButtonElement>(".acc-formulario button")!.click());
     expect(avisos.destinoConAvisos).toHaveBeenCalledWith("confirmar", "/liga");
     expect(navegacion.assign).toHaveBeenCalledExactlyOnceWith("/avisos-alta?next=%2Fliga");
+  });
+
+  it("con un next interno, Entrar lleva a ese destino", async () => {
+    navegacion.search = "?next=%2Fcrear%3Festilo%3Dcalidad";
+    registro.confirmarAlta.mockResolvedValue("confirmada");
+    avisos.destinoConAvisos.mockResolvedValue("/crear?estilo=calidad");
+    const el = await montar();
+    await act(async () => el.querySelector<HTMLButtonElement>(".acc-formulario button")!.click());
+    expect(avisos.destinoConAvisos).toHaveBeenCalledWith("confirmar", "/crear?estilo=calidad");
+    expect(navegacion.assign).toHaveBeenCalledExactlyOnceWith("/crear?estilo=calidad");
+  });
+
+  it("con un next externo, Entrar cae a la liga", async () => {
+    navegacion.search = "?next=%2F.%2F%2Fevil.example%2Fphish";
+    registro.confirmarAlta.mockResolvedValue("confirmada");
+    avisos.destinoConAvisos.mockResolvedValue("/liga");
+    const el = await montar();
+    await act(async () => el.querySelector<HTMLButtonElement>(".acc-formulario button")!.click());
+    expect(avisos.destinoConAvisos).toHaveBeenCalledWith("confirmar", "/liga");
+  });
+
+  it("un enlace que no vale conserva el next interno en Volver a entrar", async () => {
+    navegacion.search = "?next=%2Fcrear%3Festilo%3Dcalidad";
+    registro.confirmarAlta.mockResolvedValue("invalido");
+    const el = await montar();
+    const entrar = [...el.querySelectorAll("a")].find((a) => a.textContent === "Entrar");
+    expect(entrar?.getAttribute("href")).toBe("/entrar?next=%2Fcrear%3Festilo%3Dcalidad");
+  });
+
+  it("un enlace que no vale no conserva un next externo en Volver a entrar", async () => {
+    navegacion.search = "?next=https%3A%2F%2Fevil.example%2Fphish";
+    registro.confirmarAlta.mockResolvedValue("invalido");
+    const el = await montar();
+    const entrar = [...el.querySelectorAll("a")].find((a) => a.textContent === "Entrar");
+    expect(entrar?.getAttribute("href")).toBe("/entrar");
   });
 
   it("un enlace que no vale, sin sesión, lo explica y deja ir a entrar", async () => {

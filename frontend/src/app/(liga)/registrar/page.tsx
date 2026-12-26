@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Boton, CampoClave } from "../_ui";
 import { BotonGoogle, Separador } from "../_ui/AccesoProveedor";
 import { GOOGLE_ACTIVO, APPLE_ACTIVO } from "@/lib/liga/proveedores";
-import { destinoSeguro, useSupabase } from "@/lib/liga/supabase";
+import { codificarDestino, destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { leerProcedencia, urlVueltaAuth } from "@/lib/liga/procedencia";
 import { claveValida, requisitosClave, solicitarCorreo, useAccesoCorreo } from "@/lib/liga/registro";
 import { irAPagina } from "@/lib/navegar";
@@ -34,7 +34,7 @@ export default function Registrar() {
   const captchaPendiente = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()) && !turnstile;
   const idioma = normalizeLocale(useLocale()) ?? "es";
   const crudo = new URLSearchParams(useBusquedaUrl()).get("next");
-  const seguro = destinoSeguro(crudo);
+  const seguro = destinoSeguro(codificarDestino(crudo));
   const destino = rutaEnIdioma(seguro, idioma);
   // Solo se conserva un next que destinoSeguro ha aceptado; sin next o con uno externo, no se pasa nada.
   const siguiente = crudo && (seguro !== "/liga" || crudo === "/liga") ? seguro : null;
@@ -93,6 +93,7 @@ export default function Registrar() {
       idioma,
       turnstile,
       ...(procedencia ? { procedencia } : {}),
+      ...(siguiente ? { destino: siguiente } : {}),
     });
     setTurnstile("");
     setCaptchaReset((value) => value + 1);
@@ -140,7 +141,9 @@ export default function Registrar() {
               setOcupado(true);
               setError("");
               setReenviado(false);
-              const fallo = await solicitarCorreo("/reenviar", { email, turnstile });
+              const fallo = await solicitarCorreo("/reenviar", {
+                email, turnstile, ...(siguiente ? { destino: siguiente } : {}),
+              });
               setTurnstile("");
               setCaptchaReset((value) => value + 1);
               setOcupado(false);

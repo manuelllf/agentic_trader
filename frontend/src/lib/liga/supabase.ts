@@ -74,24 +74,47 @@ export async function sesionCaducada(): Promise<void> {
   irAPagina(rutaEnIdioma(`/entrar?next=${encodeURIComponent(aqui)}`, idioma));
 }
 
-/** Solo rutas propias, para que `?next=` no pueda mandar a otra web. */
+const CONSULTA =
+  "(?:[A-Za-z0-9._~:/?@!$&'()*+,;=\\[\\]-]|%(?:[2-6][0-9A-Fa-f]|7[0-9A-Ea-e]|[89A-Fa-f][0-9A-Fa-f]))*";
+const DESTINO_RE = new RegExp(
+  `^/(?:(?!\\.)[A-Za-z0-9._~-]+(?:/(?!\\.)[A-Za-z0-9._~-]+)*/?)?(?:\\?${CONSULTA})?(?:#${CONSULTA})?$`,
+);
+
+/** Solo rutas propias, para que `?next=` no pueda mandar a otra web. Misma regex que
+ *  `_destino_seguro` en backend (tabla compartida en los tests de ambos lados). */
 export function destinoSeguro(next: string | null, porDefecto = "/liga"): string {
-  if (!next || !next.startsWith("/")) return porDefecto;
-  // Solo vale lo que sigue en este origen también al resolver el resultado otra vez:
-  // `/.//evil.com` sale como `//evil.com`, que el navegador abriría como otra web.
+  if (!next || [...next].length > 512 || !DESTINO_RE.test(next)) return porDefecto;
+  // Además de la lista blanca, se resuelve sobre un origen falso: lo admitido tiene que
+  // seguir en ese origen también al resolverlo otra vez (defensa de la versión anterior).
   try {
     const url = new globalThis.URL(next, "https://origen.invalido");
     if (url.origin !== "https://origen.invalido") return porDefecto;
-    const candidato = url.pathname + url.search + url.hash;
-    const otraVez = new globalThis.URL(candidato, "https://origen.invalido");
-    if (otraVez.origin !== "https://origen.invalido" || otraVez.pathname.startsWith("//")) return porDefecto;
-    // `%2f%2f`, `%5c` o `%09` delante volverían a formar una salida a otra web al decodificar.
-    const decodificado = decodeURIComponent(url.pathname);
-    if (/[\s\\]/.test(decodificado[1] ?? "") || decodificado.startsWith("//") || decodificado.startsWith("/\\")) {
+    const otraVez = new globalThis.URL(url.pathname + url.search + url.hash,
+      "https://origen.invalido");
+    if (otraVez.origin !== "https://origen.invalido" || otraVez.pathname.startsWith("//")) {
       return porDefecto;
     }
-    return candidato;
+    const decodificado = decodeURIComponent(url.pathname);
+    if (/[\s\\]/.test(decodificado[1] ?? "") || decodificado.startsWith("//")
+      || decodificado.startsWith("/\\")) {
+      return porDefecto;
+    }
   } catch {
     return porDefecto;
+  }
+  return next;
+}
+
+/** Codifica espacios y no ASCII antes de la comprobación (la idea llega en crudo),
+ *  sin volver a codificar los `%XX` ya válidos que trae la URL. */
+export function codificarDestino(next: string | null): string | null {
+  if (next === null) return null;
+  try {
+    return next
+      .split(/(%(?:[0-9A-Fa-f]{2}))/g)
+      .map((parte) => (parte.startsWith("%") && parte.length === 3 ? parte : encodeURI(parte)))
+      .join("");
+  } catch {
+    return null;
   }
 }

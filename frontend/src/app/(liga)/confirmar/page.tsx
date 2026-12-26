@@ -10,17 +10,16 @@ import Link from "@/components/Enlace";
 import { useEffect, useRef, useState } from "react";
 import { destinoConAvisos } from "@/lib/liga/avisos";
 import { confirmarAlta } from "@/lib/liga/registro";
-import { useSupabase } from "@/lib/liga/supabase";
+import { codificarDestino, destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { Boton } from "../_ui/Boton";
 import { MarcoAcceso } from "../_ui/MarcoAcceso";
-
-const DESTINO = "/liga";
 
 export default function Confirmar() {
   const t = useTranslations();
   const idioma = normalizeLocale(useLocale()) ?? "es";
   const sb = useSupabase();
   const iniciado = useRef(false);
+  const [crudo, setCrudo] = useState<string | null>(null);
   const [estado, setEstado] = useState<"comprobando" | "confirmada" | "invalido">("comprobando");
   const [ocupado, setOcupado] = useState(false);
   // Sin cliente de Supabase el enlace no se puede comprobar: se marca durante el render, no en el efecto.
@@ -30,16 +29,23 @@ export default function Confirmar() {
     if (sb === undefined || iniciado.current) return;
     // El enlace solo vale una vez: no se procesa de nuevo si el efecto se repite.
     iniciado.current = true;
+    // El next se lee antes de que confirmarAlta limpie la URL, o se perdería.
+    setCrudo(new URLSearchParams(window.location.search ?? "").get("next"));
     if (!sb) return;
     void confirmarAlta(sb).then((resultado) => {
       setEstado(resultado === "confirmada" || resultado === "con-sesion" ? "confirmada" : "invalido");
     });
   }, [sb]);
 
+  const seguro = destinoSeguro(codificarDestino(crudo));
+  const destino = rutaEnIdioma(seguro, idioma);
+  // Solo se conserva un next que destinoSeguro ha aceptado, como en el alta.
+  const siguiente = crudo && (seguro !== "/liga" || crudo === "/liga") ? seguro : null;
+
   async function entrar() {
     if (ocupado) return;
     setOcupado(true);
-    window.location.assign(await destinoConAvisos("confirmar", rutaEnIdioma(DESTINO, idioma)));
+    window.location.assign(await destinoConAvisos("confirmar", destino));
   }
 
   return (
@@ -69,7 +75,7 @@ export default function Confirmar() {
             <p className="v3-aviso" role="alert">
               {t("auth_enlace_invalido")}
             </p>
-            <Link href="/entrar" className="v3-principal">
+            <Link href={siguiente ? `/entrar?next=${encodeURIComponent(siguiente)}` : "/entrar"} className="v3-principal">
               {t("auth_entrar")}
             </Link>
           </>
