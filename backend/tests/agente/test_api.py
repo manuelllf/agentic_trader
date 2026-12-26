@@ -818,7 +818,9 @@ def test_panel_no_lista_los_eventos_de_bookkeeping(
     from zoneinfo import ZoneInfo
 
     cab = _como(monkeypatch, ADMIN)
-    ahora_ny = datetime.now(ZoneInfo("America/New_York")).replace(tzinfo=None)
+    # Con su zona: sin ella la base la lee en su hora de sesión (UTC) y entre las
+    # 00:00 y las 05:00 de Nueva York el evento cae en el día anterior.
+    ahora_ny = datetime.now(ZoneInfo("America/New_York"))
     with base.motor().begin() as cx:
         cx.execute(text(
             "insert into agente.eventos (origen, tipo, ticker, datos, ocurrido) values "
