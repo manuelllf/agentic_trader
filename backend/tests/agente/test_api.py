@@ -811,3 +811,21 @@ def test_chat_respuesta_larga_se_trunca_sin_422(cliente: TestClient,
     assert r.json()["contenido"] == "x" * chat.MAX_RESPUESTA
     detalle = cliente.get(f"/v1/chat/{conv['id']}", headers=cab).json()
     assert len(detalle["mensajes"][1]["contenido"]) == chat.MAX_RESPUESTA
+
+
+def test_panel_no_lista_los_eventos_de_bookkeeping(
+        cliente: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from zoneinfo import ZoneInfo
+
+    cab = _como(monkeypatch, ADMIN)
+    ahora_ny = datetime.now(ZoneInfo("America/New_York")).replace(tzinfo=None)
+    with base.motor().begin() as cx:
+        cx.execute(text(
+            "insert into agente.eventos (origen, tipo, ticker, datos, ocurrido) values "
+            "('sistema', 'splits_comprobados', 'ZZZ', '{}', :o), "
+            "('sistema', 'decision', 'ZZZ', '{}', :o)"), {"o": ahora_ny})
+
+    hoy = cliente.get("/v1/hoy", headers=cab).json()
+    assert [e["tipo"] for e in hoy["eventos"]] == ["decision"]
+    dia = cliente.get(f"/v1/dia/{hoy['dia']}", headers=cab).json()
+    assert [e["tipo"] for e in dia["eventos"]] == ["decision"]

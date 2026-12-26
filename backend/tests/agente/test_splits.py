@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.agente import libro, memoria, tareas, tesis
+from app.agente import herramientas, libro, memoria, tareas, tesis
 from app.agente.datos import Barra
 from app.agente.herramientas import Contexto, ejecutar
 from app.agente.libro import Accion
@@ -87,7 +87,7 @@ def _posicion(s: Session, ticker: str, acciones: str, precio: str) -> None:
 
 
 def test_vigilado_sin_posicion_registra_el_split_y_la_serie_no_salta(
-        sesion_agente: Session) -> None:
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
     s = sesion_agente
     _cierres(s, "AAA", [(D0, "900"), (D1, "800")])
     s.execute(text(
@@ -109,6 +109,7 @@ def test_vigilado_sin_posicion_registra_el_split_y_la_serie_no_salta(
     assert _eventos(s, "nivel_cruzado") == []
     assert _eventos(s, "movimiento_fuerte") == []
 
+    monkeypatch.setattr(herramientas, "_descargar", _falso(barras))
     r = ejecutar(s, "price", {"ticker": "AAA"}, Contexto(hoy=D2))["companies"][0]
     assert r["last_close"] == 81.0
     assert r["change_1d"] == round(81 / 80 - 1, 4)
@@ -167,8 +168,10 @@ def test_ejecucion_con_split_valora_la_posicion_previa(sesion_agente: Session) -
     assert fila.estado == "rechazada_limites" and "peso_maximo" in fila.motivo
 
 
-def test_price_y_screen_con_split_guardado(sesion_agente: Session) -> None:
+def test_price_y_screen_con_split_guardado(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
     s = sesion_agente
+    monkeypatch.setattr(herramientas, "_descargar", _falso({}))
     filas = [(D2 - timedelta(days=29 - i), "800") for i in range(29)]
     filas[0] = (filas[0][0], "900")
     filas.append((D2, "81"))
@@ -239,11 +242,318 @@ def test_nivel_guardado_con_fecha_se_ajusta_en_la_watchlist(
     assert abs(fila["levels"][0]["precio"] - 82.0) < 1e-9
 
 
-def test_herramienta_valuation_usa_el_ultimo_cierre(sesion_agente: Session) -> None:
+def test_herramienta_valuation_usa_el_ultimo_cierre(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
     s = sesion_agente
+    monkeypatch.setattr(herramientas, "_descargar", _falso({}))
     _cierres(s, "AAA", [(D1, "800"), (D2, "81")])
     _split(s, "AAA", D2, "10")
     r = ejecutar(s, "valuation",
                  {"ticker": "AAA", "scenarios": [{"name": "base", "eps": 8.1, "pe": 20}]},
                  Contexto(hoy=D2))
     assert r["price"] == 81.0
+
+
+HOY_SPLITS = date(2026, 12, 18)
+
+
+def _serie_split(hoy: date, n: int, pre: list[str],
+                 post: list[str]) -> tuple[list[date], list[str]]:
+    """n cierres seguidos acabados hoy-2; el último de `pre` precede al primero de `post`."""
+    assert len(pre) + len(post) == n
+    ultimo = hoy - timedelta(days=2)
+    dias = [ultimo - timedelta(days=n - 1 - i) for i in range(n)]
+    return dias, pre + post
+
+
+def test_price_repara_un_split_25_1_ausente_con_barra_reciente(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    dias, cierres = _serie_split(HOY_SPLITS, 210, ["4194.31"] * 200,
+                                 ["176.19", "170", "165", "160", "158", "156", "155", "154",
+                                  "153.5", "153"])
+    dia_split = dias[200]
+    _cierres(s, "BKNG", list(zip(dias, cierres, strict=True)))
+    barras = {"BKNG": [
+        _barra(d, c, split="25" if d == dia_split else "1")
+        for d, c in zip(dias, cierres, strict=True)]}
+    llamadas: list = []
+    monkeypatch.setattr(herramientas, "_descargar", _falso(barras, llamadas))
+
+    r = ejecutar(s, "price", {"ticker": "BKNG"}, Contexto(hoy=HOY_SPLITS))["companies"][0]
+
+    # Descarga una vez desde el primer cierre guardado y guarda el split oficial.
+    assert llamadas == [(["BKNG"], dias[0])]
+    fila = s.execute(text("select ratio from agente.splits where ticker = 'BKNG' and fecha = :f"),
+                     {"f": dia_split}).one()
+    assert fila.ratio == Decimal("25")
+    # Los precios guardados siguen sin ajustar, tal como se negociaron.
+    guardado = s.execute(text("select cierre from agente.precios where ticker = 'BKNG' "
+                              "and fecha = :f"), {"f": dias[0]}).scalar_one()
+    assert guardado == Decimal("4194.31")
+    # Las cifras van ya en las unidades del último cierre (153, no 4194).
+    ajustados = [4194.31 / 25] * 200 + [float(c) for c in cierres[200:]]
+    assert r["last_close"] == 153.0
+    assert r["ma200"] == round(sum(ajustados[-200:]) / 200, 2)
+    assert r["drawdown_from_1y_high"] == round(153.0 / 176.19 - 1, 4)
+    assert r["change_1d"] == round(153.0 / 153.5 - 1, 4)
+    assert r["volatility_annual"] is not None and r["volatility_annual"] < 1.0
+    assert "warning" not in r
+
+    # Una segunda llamada no vuelve a descargar.
+    ejecutar(s, "price", {"ticker": "BKNG"}, Contexto(hoy=HOY_SPLITS))
+    assert llamadas == [(["BKNG"], dias[0])]
+
+
+def test_price_repara_un_split_3_2_ausente(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    dias, cierres = _serie_split(HOY_SPLITS, 60, ["150"] * 55,
+                                 ["100", "98", "95", "92", "90"])
+    dia_split = dias[55]
+    _cierres(s, "TR82", list(zip(dias, cierres, strict=True)))
+    barras = {"TR82": [
+        _barra(d, c, split="1.5" if d == dia_split else "1")
+        for d, c in zip(dias, cierres, strict=True)]}
+    llamadas: list = []
+    monkeypatch.setattr(herramientas, "_descargar", _falso(barras, llamadas))
+
+    r = ejecutar(s, "price", {"ticker": "TR82"}, Contexto(hoy=HOY_SPLITS))["companies"][0]
+
+    assert llamadas == [(["TR82"], dias[0])]
+    fila = s.execute(text("select ratio from agente.splits where ticker = 'TR82' and fecha = :f"),
+                     {"f": dia_split}).one()
+    assert fila.ratio == Decimal("1.5")
+    assert r["last_close"] == 90.0
+    assert r["ma50"] == round((100 * 45 + 100 + 98 + 95 + 92 + 90) / 50, 2)
+    assert r["drawdown_from_1y_high"] == round(90.0 / 100.0 - 1, 4)
+
+
+def test_price_no_inventa_split_ante_un_movimiento_real(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    datos: dict[str, list[Barra]] = {}
+    for ticker, ultimo in (("REALU", "186"), ("REALD", "45")):
+        dias, cierres = _serie_split(HOY_SPLITS, 30, ["100"] * 29, [ultimo])
+        _cierres(s, ticker, list(zip(dias, cierres, strict=True)))
+        datos[ticker] = [_barra(d, c) for d, c in zip(dias, cierres, strict=True)]
+    llamadas: list = []
+    monkeypatch.setattr(herramientas, "_descargar", _falso(datos, llamadas))
+    ctx = Contexto(hoy=HOY_SPLITS)
+
+    # Dos rondas: una descarga de comprobación por ticker y ninguna más.
+    for _ in range(2):
+        r = ejecutar(s, "price", {"tickers": ["REALU", "REALD"]}, ctx)["companies"]
+    assert sorted(llamadas) == sorted([(["REALU"], llamadas[0][1]), (["REALD"], llamadas[1][1])])
+    assert len(llamadas) == 2
+    assert s.execute(text("select count(*) from agente.splits "
+                          "where ticker in ('REALU', 'REALD')")).scalar_one() == 0
+    assert r[0]["change_1d"] == 0.86 and r[1]["change_1d"] == -0.55
+    assert "warning" not in r[0] and "warning" not in r[1]
+
+
+def test_price_avisa_si_no_puede_comprobar_los_splits(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    dias, cierres = _serie_split(HOY_SPLITS, 30, ["1000"] * 25,
+                                 ["40", "40.5", "41", "41.5", "42"])
+    _cierres(s, "FALLA", list(zip(dias, cierres, strict=True)))
+
+    def roto(tickers: list[str], desde: date) -> dict[str, list[Barra]]:
+        raise RuntimeError("sin red")
+
+    monkeypatch.setattr(herramientas, "_descargar", roto)
+    r = ejecutar(s, "price", {"ticker": "FALLA"}, Contexto(hoy=HOY_SPLITS))["companies"][0]
+
+    assert "error" not in r
+    assert r["last_close"] == 42.0
+    assert "split" in r["warning"].lower()
+    n = s.execute(text("select count(*) from agente.splits where ticker = 'FALLA'")).scalar_one()
+    assert n == 0
+
+
+def test_price_tras_revertir_el_savepoint_vuelve_a_descargar(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    dias, cierres = _serie_split(HOY_SPLITS, 210, ["4194.31"] * 200,
+                                 ["176.19", "170", "165", "160", "158", "156", "155", "154",
+                                  "153.5", "153"])
+    dia_split = dias[200]
+    _cierres(s, "RBK", list(zip(dias, cierres, strict=True)))
+    barras = {"RBK": [
+        _barra(d, c, split="25" if d == dia_split else "1")
+        for d, c in zip(dias, cierres, strict=True)]}
+    llamadas: list = []
+    monkeypatch.setattr(herramientas, "_descargar", _falso(barras, llamadas))
+
+    # El ciclo deshace el savepoint tras llamar a price: la marca no debe sobrevivir.
+    with pytest.raises(RuntimeError, match="rollback"), s.begin_nested():
+        ejecutar(s, "price", {"ticker": "RBK"}, Contexto(hoy=HOY_SPLITS))
+        raise RuntimeError("rollback")
+    n = s.execute(text("select count(*) from agente.splits where ticker = 'RBK'")).scalar_one()
+    assert n == 0
+    assert len(llamadas) == 1
+
+    # Sin marca superviviente: descarga otra vez y las cifras salen ajustadas.
+    r = ejecutar(s, "price", {"ticker": "RBK"}, Contexto(hoy=HOY_SPLITS))["companies"][0]
+    assert len(llamadas) == 2
+    assert "warning" not in r
+    fila = s.execute(text("select ratio from agente.splits where ticker = 'RBK' and fecha = :f"),
+                     {"f": dia_split}).one()
+    assert fila.ratio == Decimal("25")
+    ajustados = [4194.31 / 25] * 200 + [float(c) for c in cierres[200:]]
+    assert r["ma200"] == round(sum(ajustados[-200:]) / 200, 2)
+
+
+def test_price_recomprueba_al_dia_siguiente_un_split_tras_la_ultima_barra(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    ultimo = date(2026, 12, 15)
+    dias = [ultimo - timedelta(days=59 - i) for i in range(60)]
+    _cierres(s, "RNEW", [(d, "4000") for d in dias])
+    base = [_barra(d, "4000") for d in dias]
+    nueva = _barra(date(2026, 12, 16), "200", split="20")
+    hay_nueva = [False]
+    llamadas: list = []
+
+    def descargar(tickers: list[str], desde: date) -> dict[str, list[Barra]]:
+        llamadas.append((list(tickers), desde))
+        return {"RNEW": base + ([nueva] if hay_nueva[0] else [])}
+
+    monkeypatch.setattr(herramientas, "_descargar", descargar)
+
+    r1 = ejecutar(s, "price", {"ticker": "RNEW"}, Contexto(hoy=date(2026, 12, 16)))["companies"][0]
+    assert r1["last_close"] == 4000.0 and r1["last_date"] == "2026-12-15"
+    assert len(llamadas) == 1
+
+    # Al día siguiente el split ya existe en Yahoo: en el mismo proceso hay que verlo.
+    hay_nueva[0] = True
+    r2 = ejecutar(s, "price", {"ticker": "RNEW"}, Contexto(hoy=date(2026, 12, 17)))["companies"][0]
+    assert len(llamadas) == 2
+    fila = s.execute(text("select ratio from agente.splits where ticker = 'RNEW' and fecha = :f"),
+                     {"f": date(2026, 12, 16)}).one()
+    assert fila.ratio == Decimal("20")
+    assert r2["last_close"] == 200.0 and r2["last_date"] == "2026-12-16"
+    assert r2["change_1d"] == 0.0
+
+    # El mismo día de mercado no se descarga otra vez.
+    ejecutar(s, "price", {"ticker": "RNEW"}, Contexto(hoy=date(2026, 12, 17)))
+    assert len(llamadas) == 2
+
+
+def _conteos(s: Session, ticker: str) -> tuple[int, int, int]:
+    s.flush()
+    return (
+        s.execute(text("select count(*) from agente.precios where ticker = :t"),
+                  {"t": ticker}).scalar_one(),
+        s.execute(text("select count(*) from agente.splits where ticker = :t"),
+                  {"t": ticker}).scalar_one(),
+        s.execute(text("select count(*) from agente.eventos where ticker = :t "
+                       "and tipo = 'splits_comprobados'"), {"t": ticker}).scalar_one(),
+    )
+
+
+def test_solo_lectura_reciente_no_escribe_y_ajusta_en_memoria(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    dias, cierres = _serie_split(HOY_SPLITS, 60, ["4000"] * 50, ["200"] * 10)
+    _cierres(s, "ROREC", list(zip(dias, cierres, strict=True)))
+    barras = {"ROREC": [
+        _barra(d, c, split="20" if d == dias[50] else "1")
+        for d, c in zip(dias, cierres, strict=True)]}
+    monkeypatch.setattr(herramientas, "_descargar", _falso(barras))
+    antes = _conteos(s, "ROREC")
+
+    r = ejecutar(s, "price", {"ticker": "ROREC"},
+                 Contexto(hoy=HOY_SPLITS, solo_lectura=True))["companies"][0]
+
+    assert _conteos(s, "ROREC") == antes
+    assert "warning" not in r
+    assert r["ma50"] == 200.0
+    assert r["volatility_annual"] is not None and r["volatility_annual"] < 1.0
+
+
+def test_solo_lectura_sin_descarga_avisa_y_no_escribe(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    dias, cierres = _serie_split(HOY_SPLITS, 30, ["100"] * 30, [])
+    _cierres(s, "ROFALLA", list(zip(dias, cierres, strict=True)))
+
+    def descargar(tickers: list[str], desde: date) -> dict[str, list[Barra]]:
+        raise RuntimeError("sin red")
+
+    monkeypatch.setattr(herramientas, "_descargar", descargar)
+    antes = _conteos(s, "ROFALLA")
+
+    r = ejecutar(s, "price", {"ticker": "ROFALLA"},
+                 Contexto(hoy=HOY_SPLITS, solo_lectura=True))["companies"][0]
+
+    assert "could not verify splits" in r["warning"]
+    assert _conteos(s, "ROFALLA") == antes
+
+
+def test_solo_lectura_vieja_descarga_en_memoria_sin_escribir(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = sesion_agente
+    viejos = [HOY_SPLITS - timedelta(days=40 - i) for i in range(30)]
+    _cierres(s, "ROVIEJA", [(d, "4000") for d in viejos])
+    dias, cierres = _serie_split(HOY_SPLITS, 60, ["4000"] * 50, ["200"] * 10)
+    barras = {"ROVIEJA": [
+        _barra(d, c, split="20" if d == dias[50] else "1")
+        for d, c in zip(dias, cierres, strict=True)]}
+    monkeypatch.setattr(herramientas, "_descargar", _falso(barras))
+    antes = _conteos(s, "ROVIEJA")
+
+    r = ejecutar(s, "price", {"ticker": "ROVIEJA"},
+                 Contexto(hoy=HOY_SPLITS, solo_lectura=True))["companies"][0]
+
+    assert _conteos(s, "ROVIEJA") == antes
+    assert "warning" not in r
+    assert r["last_close"] == 200.0
+    assert r["ma50"] == 200.0
+
+
+def test_dos_llamadas_concurrentes_no_duplican_el_evento(
+        sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+    import time
+
+    from app.agente import base as base_agente
+
+    s = sesion_agente
+    dias, cierres = _serie_split(HOY_SPLITS, 30, ["4000"] * 25, ["200"] * 5)
+    _cierres(s, "CONCL", list(zip(dias, cierres, strict=True)))
+    s.commit()
+    barras = {"CONCL": [
+        _barra(d, c, split="20" if d == dias[25] else "1")
+        for d, c in zip(dias, cierres, strict=True)]}
+
+    def descargar(tickers: list[str], desde: date) -> dict[str, list[Barra]]:
+        time.sleep(0.3)
+        return {t: barras[t] for t in tickers if t in barras}
+
+    monkeypatch.setattr(herramientas, "_descargar", descargar)
+    errores: list[Exception] = []
+
+    def trabajo() -> None:
+        sx = Session(base_agente.motor(), autoflush=False, info={"agente": True})
+        try:
+            ejecutar(sx, "price", {"ticker": "CONCL"}, Contexto(hoy=HOY_SPLITS))
+            sx.commit()
+        except Exception as e:  # noqa: BLE001 - el test recoge el fallo del hilo
+            errores.append(e)
+            sx.rollback()
+        finally:
+            sx.close()
+
+    hilos = [threading.Thread(target=trabajo) for _ in range(2)]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join(60)
+
+    assert not errores
+    n = s.execute(text(
+        "select count(*) from agente.eventos where ticker = 'CONCL' "
+        "and tipo = 'splits_comprobados'")).scalar_one()
+    assert n == 1

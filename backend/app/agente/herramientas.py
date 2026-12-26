@@ -6,6 +6,7 @@ Las de escritura tocan ficha, seguimiento, noticias, memoria, agenda y despertar
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 from collections.abc import Callable
@@ -72,6 +73,8 @@ _REQUERIDOS = {("screen_universe", "sort")}
 # Descargador de barras; las pruebas lo sustituyen para no usar la red.
 _descargar = datos.descargar
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True)
 class Contexto:
@@ -120,20 +123,110 @@ def _cierres(s: Session, ticker: str, desde: date | None = None) -> list[tuple[d
     return [(f, float(c)) for f, c in libro.ajustar_serie(s, ticker, crudas)]
 
 
-def _cierres_o_descarga(s: Session, ticker: str, ctx: Contexto) -> list[tuple[date, float]]:
-    filas = _cierres(s, ticker)
-    # Con la última barra reciente basta; vieja o ausente se vuelve a descargar entera.
-    if filas and filas[-1][0] >= ctx.hoy - timedelta(days=10):
-        return filas
-    barras = _descargar([ticker], ctx.hoy - timedelta(days=DIAS_DESCARGA)).get(ticker, [])
+def _splits_comprobados(s: Session, ticker: str, desde: date, hoy: date) -> bool:
+    """Marca durable de la comprobación: un evento en la misma transacción que los datos,
+    así un rollback la borra con ellos y vale una vez por día de mercado."""
+    s.flush()
+    fila = s.execute(text(
+        "select datos from agente.eventos where ticker = :t and tipo = 'splits_comprobados' "
+        "order by id desc limit 1"), {"t": ticker}).first()
+    if fila is None:
+        return False
+    datos = fila.datos or {}
+    marca_desde = str(datos.get("desde") or "")
+    return (bool(marca_desde) and datos.get("dia") == hoy.isoformat()
+            and marca_desde <= desde.isoformat())
+
+
+def _descargar_y_guardar(s: Session, ticker: str, ctx: Contexto, desde: date,
+                         con_respaldo: bool) -> str | None:
+    """Descarga el rango entero guardando precios y splits; aviso si Yahoo no responde.
+
+    Sin barras guardadas el fallo de descarga se propaga como hasta ahora; con
+    barras guardadas se devuelve el aviso y se sigue con ellas, avisadas.
+    """
+    try:
+        barras = _descargar([ticker], desde).get(ticker, [])
+    except Exception as e:  # noqa: BLE001 - sin descarga se avisa, no se inventan cifras
+        if not con_respaldo:
+            raise
+        logger.warning("No se pudieron comprobar los splits de %s desde %s: %s", ticker, desde, e)
+        return (f"could not verify splits for {ticker} ({type(e).__name__}); "
+                "prices may be unadjusted across a split")
     if not barras:
-        return filas
+        logger.warning("Yahoo no devolvió barras de %s desde %s al comprobar splits", ticker, desde)
+        return (f"could not verify splits for {ticker} (no data); "
+                "prices may be unadjusted across a split")
     libro.guardar_precios(s, ticker, [
         (b.dia, b.apertura, b.maximo, b.minimo, b.cierre, b.volumen) for b in barras])
     libro.registrar_acciones(s, [
         libro.Accion(ticker, b.dia, b.dividendo, b.split) for b in barras
         if b.dia <= ctx.hoy and (b.dividendo > 0 or b.split != 1)])
-    return _cierres(s, ticker) or filas
+    s.flush()
+    # Un evento por ticker y día: el candado serializa la escritura entre sesiones y la
+    # relectura ya ve el evento confirmado de la otra, sin índice único ni migración.
+    s.execute(text("select pg_advisory_xact_lock(hashtext(:c))"),
+              {"c": f"sc:{ticker}:{ctx.hoy.isoformat()}"})
+    if not _splits_comprobados(s, ticker, desde, ctx.hoy):
+        s.add(Evento(origen="sistema", tipo="splits_comprobados", ticker=ticker,
+                     ejecucion_id=ctx.ejecucion_id,
+                     datos={"desde": desde.isoformat(), "dia": ctx.hoy.isoformat()}))
+        s.flush()
+    return None
+
+
+def _cierres_en_memoria(ticker: str, ctx: Contexto, desde: date,
+                        respaldo: list[tuple[date, float]],
+                        ) -> tuple[list[tuple[date, float]], str | None]:
+    """Solo lectura: descarga y ajusta en memoria sin escribir nada."""
+    try:
+        barras = _descargar([ticker], desde).get(ticker, [])
+    except Exception as e:  # noqa: BLE001 - sin descarga se avisa, no se inventan cifras
+        if not respaldo:
+            raise
+        logger.warning("No se pudieron comprobar los splits de %s desde %s: %s", ticker, desde, e)
+        return respaldo, (f"could not verify splits for {ticker} ({type(e).__name__}); "
+                          "prices may be unadjusted across a split")
+    if not barras:
+        logger.warning("Yahoo no devolvió barras de %s desde %s al comprobar splits", ticker, desde)
+        return respaldo, (f"could not verify splits for {ticker} (no data); "
+                          "prices may be unadjusted across a split")
+    crudas = [(b.dia, Decimal(str(b.cierre))) for b in barras]
+    splits = [(b.dia, Decimal(str(b.split))) for b in barras if b.split != 1]
+    limite = max(f for f, _ in crudas)
+    ajustadas: list[tuple[date, float]] = []
+    for fecha, precio in crudas:
+        factor = Decimal(1)
+        for fecha_s, ratio in splits:
+            if fecha < fecha_s <= limite:
+                factor *= ratio
+        ajustadas.append((fecha, float(precio / factor)))
+    return ajustadas, None
+
+
+def _cierres_o_descarga(s: Session, ticker: str,
+                        ctx: Contexto) -> tuple[list[tuple[date, float]], str | None]:
+    """Cierres ajustados; el segundo valor avisa si los splits quedaron sin comprobar.
+
+    Con la última barra reciente basta solo si los splits del rango guardado ya se
+    comprobaron hoy: las barras pudieron guardarse antes de registrar splits fuera
+    de cartera, y un split posterior a la última barra solo se ve recomprobando.
+    """
+    filas = _cierres(s, ticker)
+    if filas and filas[-1][0] >= ctx.hoy - timedelta(days=10):
+        if _splits_comprobados(s, ticker, filas[0][0], ctx.hoy):
+            return filas, None
+        desde = filas[0][0]
+    else:
+        desde = ctx.hoy - timedelta(days=DIAS_DESCARGA)
+        if filas:
+            desde = min(desde, filas[0][0])
+    if ctx.solo_lectura:
+        return _cierres_en_memoria(ticker, ctx, desde, filas)
+    aviso = _descargar_y_guardar(s, ticker, ctx, desde, con_respaldo=bool(filas))
+    if aviso is not None:
+        return filas, aviso
+    return _cierres(s, ticker) or filas, None
 
 
 def _variacion(c: list[float], n: int) -> float | None:
@@ -154,12 +247,12 @@ def _lote(funcion: Uno) -> Lote:
 
 
 def _price_uno(s: Session, t: str, ctx: Contexto) -> dict:
-    filas = _cierres_o_descarga(s, t, ctx)
+    filas, aviso = _cierres_o_descarga(s, t, ctx)
     if not filas:
         return {"ticker": t, "error": f"no price data for {t}"}
     c = [x[1] for x in filas]
     anio = c[-SESIONES_ANIO:]
-    return {
+    resultado = {
         "ticker": t,
         "last_close": _r(c[-1], 2),
         "last_date": filas[-1][0].isoformat(),
@@ -173,6 +266,9 @@ def _price_uno(s: Session, t: str, ctx: Contexto) -> dict:
         "drawdown_from_1y_high": _r(calculos.caida_desde_maximo(anio), 4),
         "max_drawdown_1y": _r(calculos.caida_maxima(anio), 4),
     }
+    if aviso is not None:
+        resultado["warning"] = aviso
+    return resultado
 
 
 _price = _lote(_price_uno)
@@ -191,8 +287,9 @@ def _history(s: Session, a: dict, ctx: Contexto) -> dict:
     semanas = _entero(a.get("weeks"), 52, 1, MAX_SEMANAS)
     desde = ctx.hoy - timedelta(days=semanas * 7 + 7)
     filas = _cierres(s, t, desde)
+    aviso = None
     if not filas:
-        todas = _cierres_o_descarga(s, t, ctx)
+        todas, aviso = _cierres_o_descarga(s, t, ctx)
         filas = [(d, c) for d, c in todas if d >= desde]
     por_semana: dict[tuple[int, int], tuple[date, float]] = {}
     for dia, cierre in filas:  # ordenadas: la última de cada semana ISO se queda
@@ -200,7 +297,10 @@ def _history(s: Session, a: dict, ctx: Contexto) -> dict:
         por_semana[(iso.year, iso.week)] = (dia, cierre)
     cierres = [{"date": d.isoformat(), "close": round(c, 2)}
                for d, c in list(por_semana.values())[-semanas:]]
-    return {"ticker": t, "weekly_closes": cierres}
+    resultado: dict = {"ticker": t, "weekly_closes": cierres}
+    if aviso is not None:
+        resultado["warning"] = aviso
+    return resultado
 
 
 _CAMPOS_YAHOO = ("shortName", "sector", "industry", "marketCap", "trailingPE", "forwardPE",
@@ -693,7 +793,7 @@ def _num(a: dict, campo: str, defecto: float) -> float:
 
 
 def _valuation(s: Session, a: dict, ctx: Contexto) -> dict:
-    filas = _cierres_o_descarga(s, a["ticker"], ctx)
+    filas, aviso = _cierres_o_descarga(s, a["ticker"], ctx)
     if not filas:
         return {"error": f"no price data for {a['ticker']}"}
     escenarios = valoracion.leer_escenarios(a["scenarios"])
@@ -701,7 +801,10 @@ def _valuation(s: Session, a: dict, ctx: Contexto) -> dict:
     res = valoracion.valorar(filas[-1][1], escenarios, int(_num(a, "years", 5)),
                              _num(a, "discount_rate", 0.10), _num(a, "dividend_per_share", 0.0),
                              margen)
-    return {"ticker": a["ticker"], "price_date": filas[-1][0].isoformat(), **res}
+    resultado = {"ticker": a["ticker"], "price_date": filas[-1][0].isoformat(), **res}
+    if aviso is not None:
+        resultado["warning"] = aviso
+    return resultado
 
 
 def _propose_lesson(s: Session, a: dict, ctx: Contexto) -> dict:  # noqa: ARG001

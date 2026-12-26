@@ -170,6 +170,7 @@ def hoy(_: Identidad = Depends(admin_agente)) -> dict[str, Any]:
         eventos = _filas(
             s, "select id, ocurrido, origen, tipo, ticker, datos from agente.eventos "
                "where (ocurrido at time zone 'America/New_York')::date = :d "
+               "and tipo <> 'splits_comprobados' "
                "order by id desc limit :n", d=dia, n=EVENTOS_HOY)
         total = s.execute(text("select count(*) from agente.decisiones")).scalar_one()
         anterior = s.execute(text("select max(fecha_ny) from agente.ejecuciones "
@@ -195,8 +196,9 @@ def dia_de(fecha: date, _: Identidad = Depends(admin_agente)) -> dict[str, Any]:
                "from agente.ejecuciones where fecha_ny = :d order by id", d=fecha)
         eventos = _filas(
             s, "select id, ocurrido, origen, tipo, ticker, datos, ejecucion_id from agente.eventos "
-               "where (ocurrido at time zone 'America/New_York')::date = :d "
-               "or ejecucion_id in (select id from agente.ejecuciones where fecha_ny = :d) "
+               "where ((ocurrido at time zone 'America/New_York')::date = :d "
+               "or ejecucion_id in (select id from agente.ejecuciones where fecha_ny = :d)) "
+               "and tipo <> 'splits_comprobados' "
                "order by id limit :n", d=fecha, n=MAX_EVENTOS_DIA)
         ids = [int(e["datos"]["decision_id"]) for e in eventos
                if e["tipo"] == "decision" and str(e["datos"].get("decision_id", "")).isdigit()]

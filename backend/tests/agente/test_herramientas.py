@@ -29,7 +29,8 @@ def _sembrar(s, ticker: str, barras: list[datos.Barra]) -> None:
         (b.dia, b.apertura, b.maximo, b.minimo, b.cierre, b.volumen) for b in barras])
 
 
-def test_price_con_precios_sembrados(sesion_agente):
+def test_price_con_precios_sembrados(sesion_agente, monkeypatch):
+    monkeypatch.setattr(herramientas, "_descargar", lambda tickers, desde: {})
     _sembrar(sesion_agente, "AAA", _barras(260))
     r = ejecutar(sesion_agente, "price", {"ticker": " aaa "}, Contexto(hoy=HOY))["companies"][0]
     assert r["ticker"] == "AAA"
@@ -56,7 +57,8 @@ def test_price_sin_filas_usa_el_descargador(sesion_agente, monkeypatch):
     assert n == 30
 
 
-def test_valuation_usa_el_ultimo_cierre_guardado(sesion_agente):
+def test_valuation_usa_el_ultimo_cierre_guardado(sesion_agente, monkeypatch):
+    monkeypatch.setattr(herramientas, "_descargar", lambda tickers, desde: {})
     _sembrar(sesion_agente, "AAA", _barras(5, "100"))
     r = ejecutar(sesion_agente, "valuation",
                  {"ticker": "AAA", "scenarios": [{"name": "base", "eps": 10, "pe": 20}],
@@ -66,7 +68,8 @@ def test_valuation_usa_el_ultimo_cierre_guardado(sesion_agente):
     assert r["price_for_target_margin"] == round(124.18 * 0.75, 2)
 
 
-def test_valuation_con_escenarios_rotos_devuelve_error(sesion_agente):
+def test_valuation_con_escenarios_rotos_devuelve_error(sesion_agente, monkeypatch):
+    monkeypatch.setattr(herramientas, "_descargar", lambda tickers, desde: {})
     _sembrar(sesion_agente, "AAA", _barras(5, "100"))
     r = ejecutar(sesion_agente, "valuation", {"ticker": "AAA", "scenarios": [{"eps": 1}]},
                  Contexto(hoy=HOY))
@@ -113,9 +116,10 @@ def test_fundamentals_marca_dato_externo(sesion_agente):
     assert r["companies"][0]["trailingPE"] == 12.5
 
 
-def test_price_y_fundamentals_por_lotes(sesion_agente):
+def test_price_y_fundamentals_por_lotes(sesion_agente, monkeypatch):
     from app.agente.models import Fundamentales
 
+    monkeypatch.setattr(herramientas, "_descargar", lambda tickers, desde: {})
     _sembrar(sesion_agente, "AAA", _barras(30, "50"))
     _sembrar(sesion_agente, "BBB", _barras(30, "80"))
     sesion_agente.add(Fundamentales(ticker="AAA", fecha_ny=HOY, datos={"forwardPE": 11.0}))
