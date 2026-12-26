@@ -336,6 +336,8 @@ def test_screen_mira_solo_la_lista_de_seguimiento(sesion_agente):
     # Los precios salen siempre; sin carga del día, los fundamentales van como n/a.
     assert all("n/a" not in " ".join(x.split()[:5]) for x in r["rows"])
     assert r["fundamentals_date"] is None
+    assert r["fundamentals_date_oldest"] is None
+    assert r["stale_fundamentals_tickers"] == []
     assert "error" in ejecutar(sesion_agente, "screen", {"sort": "precio"}, ctx)
 
 
@@ -769,3 +771,57 @@ def test_propose_philosophy_change_sin_sombra_y_activa_al_aprobarse(sesion_agent
                   "stop_rule": "r", "new_philosophy": "p"}, Contexto(hoy=HOY))
     assert r["status"] == ("waiting for the reviewer tonight; if approved, it becomes your "
                            "philosophy at once")
+
+
+def test_fundamentals_en_vivo_lleva_el_dia_de_descarga_marcado(sesion_agente):
+    # En vivo no hay fecha de las cifras de la empresa: data_date es el día de descarga.
+    ctx = Contexto(hoy=HOY, fundamentales=lambda t: {"trailingPE": 12.5})
+    r = ejecutar(sesion_agente, "fundamentals", {"ticker": "CCC"}, ctx)["companies"][0]
+    assert r["data_date"] == HOY.isoformat()
+    assert r["fetched_live"] is True
+
+
+def test_fundamentals_guardados_llevan_su_fecha_sin_marcar_en_vivo(sesion_agente):
+    from app.agente.models import Fundamentales
+
+    fecha = HOY - timedelta(days=2)
+    sesion_agente.add(Fundamentales(ticker="CCC", fecha_ny=fecha, datos={"forwardPE": 9.0}))
+    sesion_agente.flush()
+    ctx = Contexto(hoy=HOY, fundamentales=lambda t: {"trailingPE": 12.5})
+    r = ejecutar(sesion_agente, "fundamentals", {"ticker": "CCC"}, ctx)["companies"][0]
+    assert r["data_date"] == fecha.isoformat()
+    assert "fetched_live" not in r
+
+
+def test_screen_expone_la_fecha_real_mas_vieja_y_sus_tickers(sesion_agente):
+    from app.agente.models import Fundamentales, Seguimiento
+
+    viejo = HOY - timedelta(days=3)
+    sesion_agente.add_all([Seguimiento(ticker=t, motivo="m") for t in ("AAA", "BBB", "CCC")])
+    sesion_agente.add_all([
+        Fundamentales(ticker="AAA", fecha_ny=HOY, datos={}),
+        Fundamentales(ticker="BBB", fecha_ny=HOY, datos={}),
+        Fundamentales(ticker="CCC", fecha_ny=viejo, datos={}),
+    ])
+    sesion_agente.flush()
+    for t in ("AAA", "BBB", "CCC"):
+        _sembrar(sesion_agente, t, _barras(260))
+    r = ejecutar(sesion_agente, "screen", {}, Contexto(hoy=HOY))
+    assert r["fundamentals_date"] == HOY.isoformat()
+    assert r["fundamentals_date_oldest"] == viejo.isoformat()
+    assert r["stale_fundamentals_tickers"] == ["CCC"]
+
+
+def test_screen_con_todos_los_fundamentales_de_hoy_no_marca_ninguno(sesion_agente):
+    from app.agente.models import Fundamentales, Seguimiento
+
+    sesion_agente.add_all([Seguimiento(ticker=t, motivo="m") for t in ("AAA", "BBB")])
+    sesion_agente.add_all([Fundamentales(ticker=t, fecha_ny=HOY, datos={})
+                           for t in ("AAA", "BBB")])
+    sesion_agente.flush()
+    for t in ("AAA", "BBB"):
+        _sembrar(sesion_agente, t, _barras(260))
+    r = ejecutar(sesion_agente, "screen", {}, Contexto(hoy=HOY))
+    assert r["fundamentals_date"] == HOY.isoformat()
+    assert r["fundamentals_date_oldest"] == HOY.isoformat()
+    assert r["stale_fundamentals_tickers"] == []
