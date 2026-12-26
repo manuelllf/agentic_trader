@@ -413,6 +413,7 @@ def _portfolio(s: Session, a: dict, ctx: Contexto) -> dict:  # noqa: ARG001
         "positions": [{
             "ticker": p.ticker,
             "shares": float(p.acciones),
+            "shares_exact": str(p.acciones),
             "avg_cost": float(round(p.coste_medio, 2)),
             "price": float(round(p.precio, 2)),
             "weight": float(round(c.peso(p.ticker), 4)),

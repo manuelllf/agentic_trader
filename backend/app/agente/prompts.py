@@ -28,6 +28,11 @@ reasons or your philosophy.
 - All arithmetic is done by code through the tools. Do not recompute figures by hand; use the \
 figures the tools return.
 - Fractional shares are allowed (4 decimals): size a buy by "importe" and the share count follows.
+- To sell a whole position, put that position's "shares_exact" text from the portfolio in \
+"acciones" exactly as shown, not the rounded "shares" number. The order sells the shares held \
+when you decided, adjusted if a split happens before execution; shares bought after your decision \
+are not sold by that order and stay in the portfolio, so check the portfolio at the next open to \
+see what remains.
 - Before buying a company, write its ficha with card_write (thesis, valuation assumptions, exits, \
 what would break it). A buy without a ficha, or on a close older than 5 days, is rejected by the \
 code and you get one correction turn to fix it.
@@ -67,7 +72,8 @@ with exactly one JSON object and nothing else, the final decision: {"decision": 
       "ticker": "<TICKER>",
       "lado": "compra" | "venta",
       "importe": <USD amount, optional>,
-      "acciones": <number of shares, optional>,
+      "acciones": <shares to trade, optional; to sell a whole position, the exact \
+"shares_exact" text from the portfolio>,
       "tesis": "<Spanish>",
       "supuestos": "<Spanish, assumptions separated from facts>",
       "salidas": "<Spanish, exit conditions written before buying>",

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, text
@@ -204,10 +204,39 @@ def guardar_precios(
         set_={k: ins.excluded[k] for k in ("apertura", "maximo", "minimo", "cierre", "volumen")}))
 
 
+def recalcular_caja_valor_diario(s: Session, desde: date) -> None:
+    """Recalcula solo `caja` de `valor_diario` desde `desde`, sin tocar `valor_posiciones`.
+
+    La caja de cada día es el libro reconstruido: movimientos con fecha hasta ese día
+    más los fills ejecutados en Nueva York hasta ese día, como en `v_caja`.
+    """
+    s.flush()
+    fechas = s.execute(text(
+        "select fecha from agente.valor_diario where fecha >= :d order by fecha"),
+        {"d": desde}).scalars().all()
+    for fecha in fechas:
+        caja_dia = s.execute(text(
+            "select coalesce((select sum(importe) from agente.movimientos_caja "
+            "where fecha <= :f), 0)"
+            " - coalesce((select sum(e.acciones * e.precio + e.comision) "
+            "from agente.ejecutadas e join agente.ordenes o on o.id = e.orden_id "
+            "where o.lado = 'compra' "
+            "and (e.ejecutada_en at time zone 'America/New_York')::date <= :f), 0)"
+            " + coalesce((select sum(e.acciones * e.precio - e.comision) "
+            "from agente.ejecutadas e join agente.ordenes o on o.id = e.orden_id "
+            "where o.lado = 'venta' "
+            "and (e.ejecutada_en at time zone 'America/New_York')::date <= :f), 0)"),
+            {"f": fecha}).scalar()
+        s.execute(text("update agente.valor_diario set caja = :c where fecha = :f"),
+                  {"c": caja_dia, "f": fecha})
+    s.flush()
+
+
 def registrar_acciones(s: Session, acciones: list[Accion]) -> int:
     """Splits de todo lo descargado y dividendos de lo que se tenía; devuelve las filas nuevas."""
     s.flush()
     nuevas = 0
+    desde_afectado: date | None = None
     for a in acciones:
         # El split se guarda siempre: sin posición también hace falta para comparar la serie.
         if a.split > _CERO and a.split != _UNO:
@@ -229,7 +258,11 @@ def registrar_acciones(s: Session, acciones: list[Accion]) -> int:
                 .on_conflict_do_nothing(index_elements=["ticker", "fecha"],
                                         index_where=text("tipo = 'dividendo'"))
                 .returning(MovimientoCaja.id))
-            nuevas += len(r.all())
+            if r.all():
+                nuevas += 1
+                desde_afectado = a.dia if desde_afectado is None else min(desde_afectado, a.dia)
+    if desde_afectado is not None:
+        recalcular_caja_valor_diario(s, desde_afectado)
     return nuevas
 
 
@@ -253,15 +286,60 @@ def _rechazar(o: Orden, estado: str, motivo: str) -> None:
     o.motivo = motivo
 
 
+def _fecha_decision(s: Session, o: Orden) -> date | None:
+    return s.execute(text(
+        "select fecha_ny from agente.decisiones where id = :i"),
+        {"i": o.decision_id}).scalar()
+
+
+def _acciones_ajustadas(s: Session, o: Orden, dia: date) -> Decimal:
+    """Acciones pedidas en las unidades del día de ejecución, con los splits desde la decisión."""
+    fecha_decision = _fecha_decision(s, o)
+    if fecha_decision is None:
+        return D(o.acciones)
+    factor = factor_splits(s, o.ticker, fecha_decision, dia)
+    return (D(o.acciones) * factor).quantize(limites.PASO_ACCIONES, rounding=ROUND_DOWN)
+
+
+def _objetivo_venta_total(s: Session, o: Orden, dia: date) -> Decimal | None:
+    """Acciones de la venta total ya ajustadas por splits, sin redondear; `None` si no lo es.
+
+    «Total» es la posición que había al decidir, no la que haya al ejecutar: lo comprado
+    después de la decisión no se vende con esta orden (queda en la posición) y lo vendido
+    por otra orden entre medias no se vende dos veces (se topa a lo tenido al ejecutar).
+    Reconocer el total exacto, y vender su ajuste sin pasar por el redondeo a cuatro
+    decimales, deja la posición a cero exacto tras un split cuyo ratio no cae en cuatro
+    decimales, sin polvo residual. Las órdenes guardadas antes de que el tool publicara las
+    acciones exactas traen el artefacto de aquel float (`Decimal(str(float(pos)))`): se
+    reconoce ese valor exacto, no una banda de tolerancia.
+    """
+    fecha_decision = _fecha_decision(s, o)
+    if fecha_decision is None:
+        return None
+    en_decision = estado_posiciones(s, hasta=fecha_decision).get(o.ticker, (_CERO, _CERO))[0]
+    if en_decision <= _CERO:
+        return None
+    decididas = D(o.acciones)
+    if decididas != en_decision and decididas != Decimal(str(float(en_decision))):
+        return None
+    return en_decision * factor_splits(s, o.ticker, fecha_decision, dia)
+
+
 def _ejecutar_venta(s: Session, o: Orden, dia: date, p: PrecioApertura, ahora: datetime,
                     parada: bool, aperturas: dict[str, Decimal]) -> None:
     estado = estado_posiciones(s)
     tengo = estado.get(o.ticker, (_CERO, _CERO))[0]
     if o.acciones is not None:
-        pedidas = D(o.acciones)
+        total = _objetivo_venta_total(s, o, dia)
+        if total is not None:
+            # La posición de la decisión ajustada por splits, sin pasar de lo tenido ahora:
+            # lo comprado tras decidir se queda; una parcial nunca pasa de lo tenido.
+            acciones = min(tengo, total)
+        else:
+            acciones = min(_acciones_ajustadas(s, o, dia), tengo)
     else:
         pedidas = limites.acciones_por_importe(D(o.importe_objetivo), p.apertura)
-    acciones = min(pedidas, tengo)
+        acciones = min(pedidas, tengo)
     cart = _armar_cartera(s, dia, estado, aperturas)
     v = limites.comprobar_venta(limites.PropuestaVenta(o.ticker, acciones), cart, parada)
     if v:
@@ -294,7 +372,7 @@ def _ejecutar_compra(s: Session, o: Orden, dia: date, p: PrecioApertura, ahora: 
                   f"Apertura {p.apertura} sobre cierre previo {p.cierre_previo}: hueco excesivo")
         return
     if o.acciones is not None:
-        acciones = D(o.acciones)
+        acciones = _acciones_ajustadas(s, o, dia)
     else:
         gastable = min(D(o.importe_objetivo), caja(s))
         acciones = afford_quantity(gastable, p.apertura, limites.PASO_ACCIONES)

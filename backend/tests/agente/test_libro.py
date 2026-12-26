@@ -259,6 +259,61 @@ def _fundamentales_evento(s: Session, ticker: str, bruto: str) -> None:
     s.flush()
 
 
+def _cajas_valor(s: Session) -> dict[date, tuple[Decimal, Decimal]]:
+    filas = s.execute(text("select fecha, caja, valor_posiciones from agente.valor_diario "
+                           "order by fecha")).all()
+    return {f.fecha: (f.caja, f.valor_posiciones) for f in filas}
+
+
+def _caja_reconstruida(s: Session, hasta: date) -> Decimal:
+    movs = Decimal(s.execute(text("select coalesce(sum(importe), 0) from agente.movimientos_caja "
+                            "where fecha <= :h"), {"h": hasta}).scalar_one())
+    compras = Decimal(s.execute(text(
+        "select coalesce(sum(e.acciones * e.precio + e.comision), 0) from agente.ejecutadas e "
+        "join agente.ordenes o on o.id = e.orden_id where o.lado = 'compra' "
+        "and (e.ejecutada_en at time zone 'America/New_York')::date <= :h"),
+        {"h": hasta}).scalar_one())
+    ventas = Decimal(s.execute(text(
+        "select coalesce(sum(e.acciones * e.precio - e.comision), 0) from agente.ejecutadas e "
+        "join agente.ordenes o on o.id = e.orden_id where o.lado = 'venta' "
+        "and (e.ejecutada_en at time zone 'America/New_York')::date <= :h"),
+        {"h": hasta}).scalar_one())
+    return movs - compras + ventas
+
+
+def test_dividendo_tardio_recalcula_la_caja_de_los_dias_afectados(sesion_agente: Session) -> None:
+    s = sesion_agente
+    dec = _libro(s)
+    _comprar(s, dec, "HLNE", D1, "100", acciones="5")
+    vie, lun, mar = date(2026, 11, 20), date(2026, 11, 23), date(2026, 11, 24)
+    for dia, vp in ((vie, "500"), (lun, "510"), (mar, "520")):
+        s.execute(text("insert into agente.valor_diario (fecha, caja, valor_posiciones) "
+                       "values (:f, 4499, :v)"), {"f": dia, "v": Decimal(vp)})
+    s.flush()
+
+    # El viernes ex-dividendo llega el lunes: 0,60 x 5 = 3,00 para viernes en adelante.
+    accion = Accion("HLNE", vie, Decimal("0.60"), Decimal("0"))
+    assert libro.registrar_acciones(s, [accion]) == 1
+    cajas = _cajas_valor(s)
+    assert cajas[vie] == (Decimal("4502"), Decimal("500"))
+    assert cajas[lun] == (Decimal("4502"), Decimal("510"))
+    assert cajas[mar] == (Decimal("4502"), Decimal("520"))
+    # Repetir no duplica ni mueve nada.
+    assert libro.registrar_acciones(s, [accion]) == 0
+    assert _cajas_valor(s) == cajas
+
+    # Un segundo movimiento tardío solo toca su día en adelante.
+    otra = Accion("HLNE", lun, Decimal("0.50"), Decimal("0"))
+    assert libro.registrar_acciones(s, [otra]) == 1
+    cajas = _cajas_valor(s)
+    assert cajas[vie][0] == Decimal("4502")
+    assert cajas[lun][0] == Decimal("4504.50")
+    assert cajas[mar][0] == Decimal("4504.50")
+    # Y cada caja iguala el libro reconstruido desde cero.
+    for dia in (vie, lun, mar):
+        assert cajas[dia][0] == _caja_reconstruida(s, dia)
+
+
 def test_compra_se_frena_al_ejecutar_si_el_evento_se_acercó(sesion_agente: Session) -> None:
     s = sesion_agente
     dec = _libro(s)
