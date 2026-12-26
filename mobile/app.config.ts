@@ -23,6 +23,47 @@ const config: ExpoConfig = {
     usesAppleSignIn: true,
     // Mismo grupo para la app y su widget (targets/widget): ahí se guarda la instantánea.
     entitlements: { "com.apple.security.application-groups": [GRUPO_APP] },
+    // Lo mismo que el formulario de App Privacy ya publicado: 10 tipos vinculados,
+    // sin rastreo. 1C8F.1 porque la app comparte UserDefaults con su widget (App Group).
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyCollectedDataTypes: [
+        "NSPrivacyCollectedDataTypeEmailAddress",
+        "NSPrivacyCollectedDataTypeName",
+        "NSPrivacyCollectedDataTypeOtherUserContent",
+        "NSPrivacyCollectedDataTypeUserID",
+        "NSPrivacyCollectedDataTypeDeviceID",
+        "NSPrivacyCollectedDataTypeProductInteraction",
+        "NSPrivacyCollectedDataTypeCrashData",
+        "NSPrivacyCollectedDataTypeOtherDiagnosticData",
+        "NSPrivacyCollectedDataTypeOtherDataTypes",
+        "NSPrivacyCollectedDataTypeOtherFinancialInfo",
+      ].map((tipo) => ({
+        NSPrivacyCollectedDataType: tipo,
+        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: [
+          tipo === "NSPrivacyCollectedDataTypeOtherDataTypes"
+            ? "NSPrivacyCollectedDataTypePurposeAnalytics"
+            : "NSPrivacyCollectedDataTypePurposeAppFunctionality",
+        ],
+      })),
+      NSPrivacyAccessedAPITypes: [
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults",
+          NSPrivacyAccessedAPITypeReasons: ["CA92.1", "1C8F.1"],
+        },
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryFileTimestamp",
+          NSPrivacyAccessedAPITypeReasons: ["C617.1"],
+        },
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategorySystemBootTime",
+          NSPrivacyAccessedAPITypeReasons: ["35F9.1"],
+        },
+      ],
+    },
   },
   android: {
     package: IDENTIFICADOR,
