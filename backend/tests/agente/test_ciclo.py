@@ -810,6 +810,19 @@ def test_compra_sin_contraargumento_viola_y_se_corrige(sesion_agente: Session) -
     assert _una(s, "select count(*) as n from agente.ordenes").n == 1
 
 
+def _fundamentales_evento(s: Session, bruto: str) -> None:
+    s.execute(text("insert into agente.fundamentales (ticker, fecha_ny, datos) "
+                   "values ('AAA', :f, cast(:d as jsonb))"),
+              {"f": HOY, "d": json.dumps({"next_earnings_date": bruto})})
+    s.flush()
+
+
+def _codigos_compra(s: Session, proximo_evento: str | None) -> set[str]:
+    d = json.loads(json.dumps(OPERAR["decision"]))
+    d["operaciones"][0]["proximo_evento"] = proximo_evento
+    return {x["codigo"] for x in ciclo._violaciones(s, ciclo.Decision.model_validate(d), HOY)}
+
+
 def test_compra_con_contraargumento_pasa_violaciones(sesion_agente: Session) -> None:
     s = sesion_agente
     _preparar(s)
@@ -819,6 +832,54 @@ def test_compra_con_contraargumento_pasa_violaciones(sesion_agente: Session) -> 
     sin["operaciones"][0]["contraargumento"] = "para"
     v = ciclo._violaciones(s, ciclo.Decision.model_validate(sin), HOY)
     assert {x["codigo"] for x in v} == {"AAA:compra_sin_contraargumento"}
+
+
+def test_la_fecha_de_la_base_frena_aunque_el_modelo_diga_nada(sesion_agente: Session) -> None:
+    s = sesion_agente
+    _preparar(s)
+    _fundamentales_evento(s, (HOY + timedelta(days=3)).isoformat())
+    assert "evento_proximo" in _codigos_compra(s, None)
+    assert "evento_proximo" in _codigos_compra(s, (HOY + timedelta(days=30)).isoformat())
+
+
+def test_la_fecha_del_modelo_mas_cercana_tambien_frena(sesion_agente: Session) -> None:
+    s = sesion_agente
+    _preparar(s)
+    _fundamentales_evento(s, (HOY + timedelta(days=30)).isoformat())
+    assert "evento_proximo" in _codigos_compra(s, (HOY + timedelta(days=5)).isoformat())
+
+
+def test_sin_fila_en_la_base_manda_la_del_modelo(sesion_agente: Session) -> None:
+    s = sesion_agente
+    _preparar(s)
+    assert "evento_proximo" in _codigos_compra(s, (HOY + timedelta(days=5)).isoformat())
+    assert _codigos_compra(s, None) == set()
+
+
+def test_la_fecha_de_la_base_ya_pasada_no_frena(sesion_agente: Session) -> None:
+    s = sesion_agente
+    _preparar(s)
+    _fundamentales_evento(s, (HOY - timedelta(days=2)).isoformat())
+    assert _codigos_compra(s, None) == set()
+
+
+def test_el_borde_de_7_dias_manda_por_los_dos_lados(sesion_agente: Session) -> None:
+    s = sesion_agente
+    _preparar(s)
+    _fundamentales_evento(s, (HOY + timedelta(days=7)).isoformat())
+    assert "evento_proximo" in _codigos_compra(s, None)
+    s.execute(text("update agente.fundamentales set datos = cast(:d as jsonb)"),
+              {"d": json.dumps({"next_earnings_date": (HOY + timedelta(days=8)).isoformat()})})
+    s.flush()
+    assert _codigos_compra(s, None) == set()
+
+
+def test_la_fecha_de_la_base_ilegible_no_tumbla_ni_desbloquea(sesion_agente: Session) -> None:
+    s = sesion_agente
+    _preparar(s)
+    _fundamentales_evento(s, "no-es-una-fecha")
+    assert _codigos_compra(s, None) == set()
+    assert "evento_proximo" in _codigos_compra(s, (HOY + timedelta(days=5)).isoformat())
 
 
 def test_segunda_revision_rechaza_compra_y_pide_corregir(sesion_agente: Session) -> None:

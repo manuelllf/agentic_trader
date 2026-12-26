@@ -757,7 +757,8 @@ def _violaciones(s: Session, d: Decision, hoy: date,
             vs = (limites.comprobar_cierre_reciente(ticker, fecha_cierre, hoy)
                   + limites.comprobar_ficha(ticker, _tiene_ficha(s, ticker, ctx))
                   + limites.comprobar_compra(limites.PropuestaCompra(
-                      ticker, importe, precio, op.salidas, op.ruptura, op.proximo_evento),
+                      ticker, importe, precio, op.salidas, op.ruptura,
+                      libro.proximo_evento(s, ticker, hoy, op.proximo_evento)),
                       cartera, hoy, parada))
             if len(op.contraargumento.strip()) < 20:
                 vs.append(limites.Violacion(

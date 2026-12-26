@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -250,3 +250,34 @@ def test_valor_diario_y_valor_maximo(sesion_agente: Session) -> None:
     assert c.posiciones[0].precio == Decimal("90")
     libro.guardar_valor_diario(s, D2)
     assert s.execute(text("select count(*) from agente.valor_diario")).scalar_one() == 2
+
+
+def _fundamentales_evento(s: Session, ticker: str, bruto: str) -> None:
+    s.execute(text("insert into agente.fundamentales (ticker, fecha_ny, datos) "
+                   "values (:t, :f, cast(:d as jsonb))"),
+              {"t": ticker, "f": D1, "d": '{"next_earnings_date": "' + bruto + '"}'})
+    s.flush()
+
+
+def test_compra_se_frena_al_ejecutar_si_el_evento_se_acercó(sesion_agente: Session) -> None:
+    s = sesion_agente
+    dec = _libro(s)
+    libro.crear_orden(s, dec, "AAA", "compra", D1, importe=Decimal("1000"))
+    _fundamentales_evento(s, "AAA", (D1 + timedelta(days=3)).isoformat())
+    res = libro.ejecutar_pendientes(s, D1, {"AAA": _px("AAA", "50")}, _ahora(D1), False)
+    assert [e for _, e in res] == ["rechazada_limites"]
+    motivo = s.execute(text("select motivo from agente.ordenes where id = :i"),
+                       {"i": res[0][0]}).scalar_one()
+    assert "evento_proximo" in motivo
+    assert libro.estado_posiciones(s) == {}
+
+
+def test_venta_nunca_se_frena_por_el_evento_proximo(sesion_agente: Session) -> None:
+    s = sesion_agente
+    dec = _libro(s)
+    _comprar(s, dec, "AAA", D1, "50", acciones="10")
+    _fundamentales_evento(s, "AAA", (D2 + timedelta(days=1)).isoformat())
+    libro.crear_orden(s, dec, "AAA", "venta", D2, acciones=Decimal("10"))
+    res = libro.ejecutar_pendientes(s, D2, {"AAA": _px("AAA", "55")}, _ahora(D2), False)
+    assert [e for _, e in res] == ["ejecutada"]
+    assert libro.estado_posiciones(s) == {}

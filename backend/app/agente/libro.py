@@ -270,6 +270,23 @@ def _ejecutar_venta(s: Session, o: Orden, dia: date, p: PrecioApertura, ahora: d
     _fill(s, o, ahora, acciones, p.apertura)
 
 
+def proximo_evento(s: Session, ticker: str, hoy: date, declarado: date | None) -> date | None:
+    """Próximo evento que manda: la más próxima hoy o futura entre la base y la declarada.
+
+    Una fecha de la base ilegible o ya pasada no cuenta; la declarada sigue valiendo.
+    """
+    s.flush()
+    bruto = s.execute(text(
+        "select datos->>'next_earnings_date' from agente.fundamentales where ticker = :t"),
+        {"t": ticker}).scalar()
+    try:
+        desde_base = date.fromisoformat(str(bruto)[:10]) if bruto else None
+    except ValueError:
+        desde_base = None
+    candidatas = [f for f in (desde_base, declarado) if f is not None and f >= hoy]
+    return min(candidatas) if candidatas else None
+
+
 def _ejecutar_compra(s: Session, o: Orden, dia: date, p: PrecioApertura, ahora: datetime,
                      parada: bool, aperturas: dict[str, Decimal]) -> None:
     if not limites.apertura_permite_compra(p.cierre_previo, p.apertura):
@@ -286,7 +303,8 @@ def _ejecutar_compra(s: Session, o: Orden, dia: date, p: PrecioApertura, ahora: 
         return
     cart = _armar_cartera(s, dia, estado_posiciones(s), aperturas)
     propuesta = limites.PropuestaCompra(o.ticker, acciones * p.apertura, p.apertura,
-                                        salidas="orden", ruptura="orden", proximo_evento=None)
+                                        salidas="orden", ruptura="orden",
+                                        proximo_evento=proximo_evento(s, o.ticker, dia, None))
     v = limites.comprobar_compra(propuesta, cart, dia, parada)
     if v:
         _rechazar(o, "rechazada_limites", ",".join(x.codigo for x in v))
