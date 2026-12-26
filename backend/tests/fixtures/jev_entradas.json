@@ -1,0 +1,3662 @@
+{
+ "foto1": {
+  "A": {
+   "earningsGrowth": 0.085,
+   "enterpriseToEbitda": 24.569,
+   "forwardPE": 25.999838,
+   "pegRatio": 1.43,
+   "price": 175.69
+  },
+  "ABM": {
+   "earningsGrowth": 0.256,
+   "enterpriseToEbitda": 10.197,
+   "forwardPE": 11.31074,
+   "pegRatio": 2.25,
+   "price": 49.23
+  },
+  "ACLS": {
+   "earningsGrowth": -0.235,
+   "enterpriseToEbitda": 34.908,
+   "forwardPE": 23.53075,
+   "pegRatio": 1.45,
+   "price": 123.96
+  },
+  "ADP": {
+   "earningsGrowth": 0.098,
+   "enterpriseToEbitda": 16.538,
+   "forwardPE": 19.67132,
+   "pegRatio": 2.45,
+   "price": 263.565
+  },
+  "AES": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 12.182,
+   "forwardPE": 6.2708287,
+   "pegRatio": 0.81,
+   "price": 14.865
+  },
+  "AGYS": {
+   "earningsGrowth": 0.882,
+   "enterpriseToEbitda": 55.343,
+   "forwardPE": 30.316282,
+   "pegRatio": 2.24,
+   "price": 97.05
+  },
+  "ALG": {
+   "earningsGrowth": -0.008,
+   "enterpriseToEbitda": 9.872,
+   "forwardPE": 12.991541,
+   "pegRatio": 0.84,
+   "price": 158.185
+  },
+  "ALV": {
+   "earningsGrowth": -0.375,
+   "enterpriseToEbitda": 6.69,
+   "forwardPE": 9.636181,
+   "pegRatio": 0.85,
+   "price": 113.885
+  },
+  "AMRC": {
+   "earningsGrowth": -0.25,
+   "enterpriseToEbitda": 14.543,
+   "forwardPE": 12.3738165,
+   "pegRatio": 1.2,
+   "price": 20.36
+  },
+  "ANF": {
+   "earningsGrowth": 0.433,
+   "enterpriseToEbitda": 7.008,
+   "forwardPE": 10.563992,
+   "pegRatio": 3.62,
+   "price": 135.65
+  },
+  "APPF": {
+   "earningsGrowth": 0.182,
+   "enterpriseToEbitda": 36.194,
+   "forwardPE": 23.5779,
+   "pegRatio": 7.45,
+   "price": 198.79
+  },
+  "ARLO": {
+   "earningsGrowth": -0.067,
+   "enterpriseToEbitda": 86.26,
+   "forwardPE": 12.147683,
+   "pegRatio": 0.52,
+   "price": 12.46
+  },
+  "ASML": {
+   "earningsGrowth": 0.285,
+   "enterpriseToEbitda": null,
+   "forwardPE": 30.275038,
+   "pegRatio": 1.59,
+   "price": 1783.56
+  },
+  "ATLC": {
+   "earningsGrowth": 0.66,
+   "enterpriseToEbitda": null,
+   "forwardPE": 6.6883893,
+   "pegRatio": -0.1,
+   "price": 89.29
+  },
+  "AVT": {
+   "earningsGrowth": 19.689,
+   "enterpriseToEbitda": 12.477,
+   "forwardPE": 9.159322,
+   "pegRatio": 2.65,
+   "price": 101.18
+  },
+  "AXS": {
+   "earningsGrowth": 0.243,
+   "enterpriseToEbitda": 5.697,
+   "forwardPE": 6.9957724,
+   "pegRatio": 1.18,
+   "price": 94.63
+  },
+  "BAH": {
+   "earningsGrowth": -0.245,
+   "enterpriseToEbitda": 9.876,
+   "forwardPE": 10.399963,
+   "pegRatio": 1.09,
+   "price": 70.11
+  },
+  "BBSI": {
+   "earningsGrowth": -0.257,
+   "enterpriseToEbitda": 12.628,
+   "forwardPE": 15.25432,
+   "pegRatio": 1.04,
+   "price": 30.89
+  },
+  "BCO": {
+   "earningsGrowth": 0.041,
+   "enterpriseToEbitda": 8.406,
+   "forwardPE": 10.006443,
+   "pegRatio": 1.16,
+   "price": 103.6
+  },
+  "BFC": {
+   "earningsGrowth": 0.297,
+   "enterpriseToEbitda": null,
+   "forwardPE": 12.699078,
+   "pegRatio": 0.1,
+   "price": 151.5
+  },
+  "BJ": {
+   "earningsGrowth": 0.193,
+   "enterpriseToEbitda": 12.572,
+   "forwardPE": 19.133348,
+   "pegRatio": 2.18,
+   "price": 96.16
+  },
+  "BLKB": {
+   "earningsGrowth": 0.436,
+   "enterpriseToEbitda": 11.415,
+   "forwardPE": 7.056449,
+   "pegRatio": 0.46,
+   "price": 42.127
+  },
+  "BOKF": {
+   "earningsGrowth": 0.332,
+   "enterpriseToEbitda": null,
+   "forwardPE": 12.11801,
+   "pegRatio": 1.46,
+   "price": 130.7
+  },
+  "BSET": {
+   "earningsGrowth": 0.075,
+   "enterpriseToEbitda": 12.51,
+   "forwardPE": 13.267148,
+   "pegRatio": 0.71,
+   "price": 18.375
+  },
+  "BWA": {
+   "earningsGrowth": 0.301,
+   "enterpriseToEbitda": 7.015,
+   "forwardPE": 10.279588,
+   "pegRatio": 0.33,
+   "price": 61.07
+  },
+  "CACC": {
+   "earningsGrowth": 0.706,
+   "enterpriseToEbitda": null,
+   "forwardPE": 10.007527,
+   "pegRatio": 1.77,
+   "price": 548.4625
+  },
+  "CARS": {
+   "earningsGrowth": 1.273,
+   "enterpriseToEbitda": 6.343,
+   "forwardPE": 4.0705824,
+   "pegRatio": 2.35,
+   "price": 10.54
+  },
+  "CBOE": {
+   "earningsGrowth": 0.502,
+   "enterpriseToEbitda": 13.556,
+   "forwardPE": 16.812061,
+   "pegRatio": 2.28,
+   "price": 255.93
+  },
+  "CCJ": {
+   "earningsGrowth": -0.921,
+   "enterpriseToEbitda": 48.177,
+   "forwardPE": 46.94168,
+   "pegRatio": 1.92,
+   "price": 87.26
+  },
+  "CEG": {
+   "earningsGrowth": -0.468,
+   "enterpriseToEbitda": 14.792,
+   "forwardPE": 19.618383,
+   "pegRatio": 3.74,
+   "price": 261.32
+  },
+  "CGNX": {
+   "earningsGrowth": 0.792,
+   "enterpriseToEbitda": 35.662,
+   "forwardPE": 29.210728,
+   "pegRatio": 2.71,
+   "price": 58.975
+  },
+  "CHT": {
+   "earningsGrowth": 0.046,
+   "enterpriseToEbitda": null,
+   "forwardPE": 29.333546,
+   "pegRatio": 1.69,
+   "price": 45.995
+  },
+  "CL": {
+   "earningsGrowth": -0.055,
+   "enterpriseToEbitda": 15.119,
+   "forwardPE": 21.082691,
+   "pegRatio": 1.57,
+   "price": 86.45
+  },
+  "CMCSA": {
+   "earningsGrowth": -0.668,
+   "enterpriseToEbitda": 4.715,
+   "forwardPE": 6.0880117,
+   "pegRatio": 142.98,
+   "price": 21.77
+  },
+  "CNC": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 4.273,
+   "forwardPE": 11.617949,
+   "pegRatio": 0.75,
+   "price": 62.13
+  },
+  "CNX": {
+   "earningsGrowth": -0.477,
+   "enterpriseToEbitda": 3.949,
+   "forwardPE": 8.448715,
+   "pegRatio": 1.93,
+   "price": 32.06
+  },
+  "COP": {
+   "earningsGrowth": 1.07,
+   "enterpriseToEbitda": 6.293,
+   "forwardPE": 13.109505,
+   "pegRatio": 1.08,
+   "price": 126.65
+  },
+  "CPRT": {
+   "earningsGrowth": -0.146,
+   "enterpriseToEbitda": 11.261,
+   "forwardPE": 15.580194,
+   "pegRatio": 2.71,
+   "price": 27.275
+  },
+  "CRS": {
+   "earningsGrowth": 0.464,
+   "enterpriseToEbitda": 24.211,
+   "forwardPE": 24.221743,
+   "pegRatio": 1.59,
+   "price": 384.65
+  },
+  "CSV": {
+   "earningsGrowth": 0.041,
+   "enterpriseToEbitda": 8.57,
+   "forwardPE": 8.543156,
+   "pegRatio": 0.58,
+   "price": 31.08
+  },
+  "CUBE": {
+   "earningsGrowth": 0.083,
+   "enterpriseToEbitda": 17.158,
+   "forwardPE": 23.775143,
+   "pegRatio": 5.33,
+   "price": 37.375
+  },
+  "CVX": {
+   "earningsGrowth": 3.219,
+   "enterpriseToEbitda": 8.592,
+   "forwardPE": 15.211395,
+   "pegRatio": 0.89,
+   "price": 206.415
+  },
+  "CYH": {
+   "earningsGrowth": -0.756,
+   "enterpriseToEbitda": 8.259,
+   "forwardPE": -5.629913,
+   "pegRatio": 2.38,
+   "price": 2.915
+  },
+  "DCI": {
+   "earningsGrowth": 0.14,
+   "enterpriseToEbitda": 15.785,
+   "forwardPE": 18.079834,
+   "pegRatio": 1.6,
+   "price": 87.755
+  },
+  "DFIN": {
+   "earningsGrowth": 0.125,
+   "enterpriseToEbitda": 8.731,
+   "forwardPE": 8.828754,
+   "pegRatio": 0.97,
+   "price": 48.205
+  },
+  "DIOD": {
+   "earningsGrowth": 0.01,
+   "enterpriseToEbitda": 18.675,
+   "forwardPE": 16.323933,
+   "pegRatio": 0.93,
+   "price": 95.495
+  },
+  "DOC": {
+   "earningsGrowth": 0.682,
+   "enterpriseToEbitda": 15.494,
+   "forwardPE": 143.10715,
+   "pegRatio": 4.32,
+   "price": 20.035
+  },
+  "DRI": {
+   "earningsGrowth": -0.067,
+   "enterpriseToEbitda": 14.49,
+   "forwardPE": 15.820444,
+   "pegRatio": 1.78,
+   "price": 196.13
+  },
+  "DV": {
+   "earningsGrowth": 0.6,
+   "enterpriseToEbitda": 13.791,
+   "forwardPE": 11.548551,
+   "pegRatio": 0.54,
+   "price": 13.385
+  },
+  "EBAY": {
+   "earningsGrowth": 0.55,
+   "enterpriseToEbitda": 16.746,
+   "forwardPE": 16.048037,
+   "pegRatio": 1.54,
+   "price": 107.825
+  },
+  "EEFT": {
+   "earningsGrowth": -0.247,
+   "enterpriseToEbitda": 4.703,
+   "forwardPE": 5.3911405,
+   "pegRatio": 0.43,
+   "price": 64.35
+  },
+  "EIX": {
+   "earningsGrowth": 0.551,
+   "enterpriseToEbitda": 7.302,
+   "forwardPE": 7.954912,
+   "pegRatio": 2.34,
+   "price": 51.73
+  },
+  "EMN": {
+   "earningsGrowth": 0.325,
+   "enterpriseToEbitda": 8.98,
+   "forwardPE": 9.719494,
+   "pegRatio": 0.52,
+   "price": 66.94
+  },
+  "EPAM": {
+   "earningsGrowth": 0.263,
+   "enterpriseToEbitda": 6.566,
+   "forwardPE": 7.765836,
+   "pegRatio": 0.58,
+   "price": 109.2
+  },
+  "ESAB": {
+   "earningsGrowth": -0.541,
+   "enterpriseToEbitda": 13.012,
+   "forwardPE": 10.421695,
+   "pegRatio": 0.71,
+   "price": 67.57
+  },
+  "EVCM": {
+   "earningsGrowth": 0.163,
+   "enterpriseToEbitda": 14.822,
+   "forwardPE": 10.158712,
+   "pegRatio": 0.35,
+   "price": 8.0201
+  },
+  "EXP": {
+   "earningsGrowth": -0.125,
+   "enterpriseToEbitda": 9.983,
+   "forwardPE": 12.500257,
+   "pegRatio": 2.09,
+   "price": 176.5175
+  },
+  "FBIN": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 9.879,
+   "forwardPE": 11.444079,
+   "pegRatio": 1.38,
+   "price": 38.605
+  },
+  "FCX": {
+   "earningsGrowth": 0.281,
+   "enterpriseToEbitda": 12.794,
+   "forwardPE": 17.438997,
+   "pegRatio": 4.52,
+   "price": 72.24
+  },
+  "FFIN": {
+   "earningsGrowth": 0.073,
+   "enterpriseToEbitda": null,
+   "forwardPE": 14.909241,
+   "pegRatio": 2.55,
+   "price": 32.14
+  },
+  "FIVN": {
+   "earningsGrowth": 3.0,
+   "enterpriseToEbitda": 18.888,
+   "forwardPE": 9.018724,
+   "pegRatio": 0.27,
+   "price": 34.62
+  },
+  "FMX": {
+   "earningsGrowth": 1.075,
+   "enterpriseToEbitda": null,
+   "forwardPE": 22.658978,
+   "pegRatio": 4.73,
+   "price": 118.99
+  },
+  "FRAF": {
+   "earningsGrowth": 0.114,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.499241,
+   "pegRatio": 1.03,
+   "price": 62.6
+  },
+  "FTI": {
+   "earningsGrowth": 0.406,
+   "enterpriseToEbitda": 14.164,
+   "forwardPE": 19.770494,
+   "pegRatio": 2.18,
+   "price": 71.12
+  },
+  "GABC": {
+   "earningsGrowth": 0.214,
+   "enterpriseToEbitda": null,
+   "forwardPE": 11.973331,
+   "pegRatio": 1.46,
+   "price": 49.37
+  },
+  "GCBC": {
+   "earningsGrowth": 0.215,
+   "enterpriseToEbitda": null,
+   "forwardPE": null,
+   "pegRatio": 1.83,
+   "price": 34.565
+  },
+  "GEN": {
+   "earningsGrowth": 0.64,
+   "enterpriseToEbitda": 8.541,
+   "forwardPE": 6.37248,
+   "pegRatio": 1.09,
+   "price": 21.075
+  },
+  "GIB": {
+   "earningsGrowth": 0.225,
+   "enterpriseToEbitda": 6.062,
+   "forwardPE": 9.744194,
+   "pegRatio": 0.94,
+   "price": 67.34
+  },
+  "GLW": {
+   "earningsGrowth": 0.185,
+   "enterpriseToEbitda": 34.873,
+   "forwardPE": 34.93858,
+   "pegRatio": 0.94,
+   "price": 152.48
+  },
+  "GOOGL": {
+   "earningsGrowth": 2.94,
+   "enterpriseToEbitda": 23.691,
+   "forwardPE": 22.734241,
+   "pegRatio": 1.23,
+   "price": 342.64
+  },
+  "GS": {
+   "earningsGrowth": 0.923,
+   "enterpriseToEbitda": null,
+   "forwardPE": 12.490984,
+   "pegRatio": 1.16,
+   "price": 918.45
+  },
+  "GXO": {
+   "earningsGrowth": -0.04,
+   "enterpriseToEbitda": 11.231,
+   "forwardPE": 12.583574,
+   "pegRatio": 1.18,
+   "price": 44.549
+  },
+  "HCA": {
+   "earningsGrowth": 0.116,
+   "enterpriseToEbitda": 9.409,
+   "forwardPE": 13.532372,
+   "pegRatio": 1.33,
+   "price": 433.25
+  },
+  "HII": {
+   "earningsGrowth": 0.365,
+   "enterpriseToEbitda": 11.39,
+   "forwardPE": 12.364913,
+   "pegRatio": 0.81,
+   "price": 257.62
+  },
+  "HMN": {
+   "earningsGrowth": 0.423,
+   "enterpriseToEbitda": 7.826,
+   "forwardPE": 8.492453,
+   "pegRatio": 1.16,
+   "price": 45.01
+  },
+  "HPQ": {
+   "earningsGrowth": -0.113,
+   "enterpriseToEbitda": 7.419,
+   "forwardPE": 10.119599,
+   "pegRatio": 3.34,
+   "price": 31.755
+  },
+  "HTGC": {
+   "earningsGrowth": 0.547,
+   "enterpriseToEbitda": 11.459,
+   "forwardPE": 8.609469,
+   "pegRatio": 0.52,
+   "price": 16.935
+  },
+  "HWKN": {
+   "earningsGrowth": -0.036,
+   "enterpriseToEbitda": 17.661,
+   "forwardPE": 25.549,
+   "pegRatio": 2.55,
+   "price": 127.745
+  },
+  "ICFI": {
+   "earningsGrowth": 0.164,
+   "enterpriseToEbitda": 10.445,
+   "forwardPE": 10.757458,
+   "pegRatio": 1.81,
+   "price": 82.94
+  },
+  "III": {
+   "earningsGrowth": 0.716,
+   "enterpriseToEbitda": 11.949,
+   "forwardPE": 12.056818,
+   "pegRatio": 0.77,
+   "price": 5.305
+  },
+  "INFY": {
+   "earningsGrowth": 0.053,
+   "enterpriseToEbitda": 18.495,
+   "forwardPE": 12.373055,
+   "pegRatio": 1.78,
+   "price": 10.49
+  },
+  "IPAR": {
+   "earningsGrowth": -0.04,
+   "enterpriseToEbitda": 14.268,
+   "forwardPE": 22.638355,
+   "pegRatio": 3.2,
+   "price": 117.81
+  },
+  "ITGR": {
+   "earningsGrowth": -0.337,
+   "enterpriseToEbitda": 16.214,
+   "forwardPE": 18.389133,
+   "pegRatio": 2.81,
+   "price": 126.31
+  },
+  "JAZZ": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 9.162,
+   "forwardPE": 9.236818,
+   "pegRatio": 0.96,
+   "price": 237.7425
+  },
+  "JKHY": {
+   "earningsGrowth": -0.104,
+   "enterpriseToEbitda": 14.85,
+   "forwardPE": 18.705912,
+   "pegRatio": 1.8,
+   "price": 147.2
+  },
+  "KB": {
+   "earningsGrowth": 0.207,
+   "enterpriseToEbitda": null,
+   "forwardPE": 8.587574,
+   "pegRatio": 0.71,
+   "price": 127.58
+  },
+  "KFY": {
+   "earningsGrowth": 0.053,
+   "enterpriseToEbitda": 8.822,
+   "forwardPE": 11.286318,
+   "pegRatio": 1.2,
+   "price": 72.04
+  },
+  "KMI": {
+   "earningsGrowth": 0.212,
+   "enterpriseToEbitda": 13.367,
+   "forwardPE": 19.847334,
+   "pegRatio": 3.14,
+   "price": 30.655
+  },
+  "KRC": {
+   "earningsGrowth": -0.702,
+   "enterpriseToEbitda": 14.266,
+   "forwardPE": 99.632355,
+   "pegRatio": 1.82,
+   "price": 33.875
+  },
+  "LAD": {
+   "earningsGrowth": 0.169,
+   "enterpriseToEbitda": 12.184,
+   "forwardPE": 7.171542,
+   "pegRatio": 0.59,
+   "price": 305.69
+  },
+  "LAMR": {
+   "earningsGrowth": 0.039,
+   "enterpriseToEbitda": 18.462,
+   "forwardPE": 22.297068,
+   "pegRatio": 2.2,
+   "price": 144.485
+  },
+  "LEN": {
+   "earningsGrowth": -0.48,
+   "enterpriseToEbitda": 12.278,
+   "forwardPE": 15.346954,
+   "pegRatio": 11.3,
+   "price": 82.94
+  },
+  "LITB": {
+   "earningsGrowth": -0.203,
+   "enterpriseToEbitda": 3.798,
+   "forwardPE": 5.0338984,
+   "pegRatio": 18.57,
+   "price": 2.97
+  },
+  "LNN": {
+   "earningsGrowth": -0.14,
+   "enterpriseToEbitda": 13.585,
+   "forwardPE": 19.422619,
+   "pegRatio": 1.72,
+   "price": 114.205
+  },
+  "LRN": {
+   "earningsGrowth": 0.696,
+   "enterpriseToEbitda": 5.53,
+   "forwardPE": 8.265897,
+   "pegRatio": 0.43,
+   "price": 76.68
+  },
+  "LXFR": {
+   "earningsGrowth": 0.846,
+   "enterpriseToEbitda": 11.392,
+   "forwardPE": 12.133334,
+   "pegRatio": 1.7,
+   "price": 17.29
+  },
+  "MAR": {
+   "earningsGrowth": 0.043,
+   "enterpriseToEbitda": 22.665,
+   "forwardPE": 27.202518,
+   "pegRatio": 1.76,
+   "price": 357.9
+  },
+  "MCRI": {
+   "earningsGrowth": 0.236,
+   "enterpriseToEbitda": 10.038,
+   "forwardPE": 16.98187,
+   "pegRatio": 1.07,
+   "price": 117.09
+  },
+  "MERC": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": -26.929,
+   "forwardPE": -0.22844777,
+   "pegRatio": 2.29,
+   "price": 0.3146
+  },
+  "MGNI": {
+   "earningsGrowth": 0.653,
+   "enterpriseToEbitda": 22.407,
+   "forwardPE": 18.308765,
+   "pegRatio": 0.09,
+   "price": 23.6
+  },
+  "MKTX": {
+   "earningsGrowth": 0.01,
+   "enterpriseToEbitda": 12.933,
+   "forwardPE": 18.740314,
+   "pegRatio": 1.23,
+   "price": 163.98
+  },
+  "MNDY": {
+   "earningsGrowth": 1.639,
+   "enterpriseToEbitda": 53.169,
+   "forwardPE": 11.792326,
+   "pegRatio": 0.28,
+   "price": 78.81
+  },
+  "MPWR": {
+   "earningsGrowth": 0.858,
+   "enterpriseToEbitda": 65.786,
+   "forwardPE": 38.5421,
+   "pegRatio": 1.03,
+   "price": 1343.99
+  },
+  "MSFT": {
+   "earningsGrowth": 0.317,
+   "enterpriseToEbitda": 20.0,
+   "forwardPE": 21.620527,
+   "pegRatio": 1.68,
+   "price": 511.885
+  },
+  "MTH": {
+   "earningsGrowth": -0.328,
+   "enterpriseToEbitda": 12.293,
+   "forwardPE": 11.097044,
+   "pegRatio": 0.54,
+   "price": 65.125
+  },
+  "MUSA": {
+   "earningsGrowth": 0.531,
+   "enterpriseToEbitda": 9.738,
+   "forwardPE": 16.934963,
+   "pegRatio": 1.39,
+   "price": 519.48
+  },
+  "NBN": {
+   "earningsGrowth": 0.353,
+   "enterpriseToEbitda": null,
+   "forwardPE": 8.052064,
+   "pegRatio": 5.27,
+   "price": 126.82
+  },
+  "NEXN": {
+   "earningsGrowth": -0.571,
+   "enterpriseToEbitda": 7.484,
+   "forwardPE": 7.0179114,
+   "pegRatio": 0.65,
+   "price": 8.71
+  },
+  "NICE": {
+   "earningsGrowth": -0.527,
+   "enterpriseToEbitda": 203.001,
+   "forwardPE": 8.630933,
+   "pegRatio": 0.75,
+   "price": 109.395
+  },
+  "NOV": {
+   "earningsGrowth": 0.076,
+   "enterpriseToEbitda": 8.415,
+   "forwardPE": 15.379868,
+   "pegRatio": 0.8,
+   "price": 19.685
+  },
+  "NTES": {
+   "earningsGrowth": -0.187,
+   "enterpriseToEbitda": 4.882,
+   "forwardPE": 11.294211,
+   "pegRatio": 1.15,
+   "price": 121.3
+  },
+  "NVO": {
+   "earningsGrowth": -0.206,
+   "enterpriseToEbitda": null,
+   "forwardPE": 11.585562,
+   "pegRatio": 4.43,
+   "price": 38.875
+  },
+  "NWSA": {
+   "earningsGrowth": -0.749,
+   "enterpriseToEbitda": 12.66,
+   "forwardPE": 19.074299,
+   "pegRatio": 2.56,
+   "price": 28.835
+  },
+  "OFG": {
+   "earningsGrowth": 0.209,
+   "enterpriseToEbitda": null,
+   "forwardPE": 10.080047,
+   "pegRatio": 0.92,
+   "price": 51.63
+  },
+  "OMF": {
+   "earningsGrowth": -0.059,
+   "enterpriseToEbitda": null,
+   "forwardPE": 6.631057,
+   "pegRatio": 0.75,
+   "price": 56.485
+  },
+  "OPRX": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 9.442,
+   "forwardPE": 7.479905,
+   "pegRatio": 1.61,
+   "price": 7.91
+  },
+  "OTEX": {
+   "earningsGrowth": 4.761,
+   "enterpriseToEbitda": 6.34,
+   "forwardPE": 5.2425685,
+   "pegRatio": 1.02,
+   "price": 22.34
+  },
+  "PAC": {
+   "earningsGrowth": -0.064,
+   "enterpriseToEbitda": null,
+   "forwardPE": 17.016186,
+   "pegRatio": 1.07,
+   "price": 215.51
+  },
+  "PB": {
+   "earningsGrowth": 0.177,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.1845455,
+   "pegRatio": 4.18,
+   "price": 67.475
+  },
+  "PCTY": {
+   "earningsGrowth": 0.276,
+   "enterpriseToEbitda": 17.446,
+   "forwardPE": 14.879237,
+   "pegRatio": 1.16,
+   "price": 144.12
+  },
+  "PFGC": {
+   "earningsGrowth": 0.227,
+   "enterpriseToEbitda": 12.996,
+   "forwardPE": 13.71941,
+   "pegRatio": 0.76,
+   "price": 91.53
+  },
+  "PHM": {
+   "earningsGrowth": -0.182,
+   "enterpriseToEbitda": 8.574,
+   "forwardPE": 10.873606,
+   "pegRatio": 1.0,
+   "price": 119.925
+  },
+  "PLCE": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": -12.175,
+   "forwardPE": -1.0024365,
+   "pegRatio": 1.42,
+   "price": 2.16
+  },
+  "PNC": {
+   "earningsGrowth": 0.249,
+   "enterpriseToEbitda": null,
+   "forwardPE": 10.489249,
+   "pegRatio": 1.58,
+   "price": 224.75
+  },
+  "POWI": {
+   "earningsGrowth": 7.5,
+   "enterpriseToEbitda": 44.714,
+   "forwardPE": 27.739815,
+   "pegRatio": 1.51,
+   "price": 51.96
+  },
+  "PRGS": {
+   "earningsGrowth": 0.282,
+   "enterpriseToEbitda": 8.501,
+   "forwardPE": 5.9562206,
+   "pegRatio": 1.25,
+   "price": 38.97
+  },
+  "PSMT": {
+   "earningsGrowth": 0.123,
+   "enterpriseToEbitda": 14.759,
+   "forwardPE": 27.089634,
+   "pegRatio": 1.83,
+   "price": 173.78
+  },
+  "QGEN": {
+   "earningsGrowth": 0.079,
+   "enterpriseToEbitda": 13.598,
+   "forwardPE": 17.30221,
+   "pegRatio": 1.18,
+   "price": 45.215
+  },
+  "RBC": {
+   "earningsGrowth": 0.475,
+   "enterpriseToEbitda": 27.261,
+   "forwardPE": 30.198736,
+   "pegRatio": 1.67,
+   "price": 501.99
+  },
+  "REGN": {
+   "earningsGrowth": -0.045,
+   "enterpriseToEbitda": 15.609,
+   "forwardPE": 12.40465,
+   "pegRatio": 1.3,
+   "price": 755.24
+  },
+  "RH": {
+   "earningsGrowth": 0.168,
+   "enterpriseToEbitda": 14.741,
+   "forwardPE": 14.367846,
+   "pegRatio": 0.64,
+   "price": 122.68
+  },
+  "RMD": {
+   "earningsGrowth": 0.024,
+   "enterpriseToEbitda": 14.973,
+   "forwardPE": 16.77158,
+   "pegRatio": 1.29,
+   "price": 221.89
+  },
+  "ROP": {
+   "earningsGrowth": 2.33,
+   "enterpriseToEbitda": 14.335,
+   "forwardPE": 14.451155,
+   "pegRatio": 1.41,
+   "price": 352.305
+  },
+  "RSVR": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 15.469,
+   "forwardPE": 12.605263,
+   "pegRatio": 1.17,
+   "price": 9.58
+  },
+  "RYN": {
+   "earningsGrowth": -0.976,
+   "enterpriseToEbitda": 20.96,
+   "forwardPE": 30.569103,
+   "pegRatio": 23.24,
+   "price": 18.8
+  },
+  "SBC": {
+   "earningsGrowth": 3.389,
+   "enterpriseToEbitda": 5.59,
+   "forwardPE": 9.249999,
+   "pegRatio": 1.88,
+   "price": 4.995
+  },
+  "SCHL": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 12.102,
+   "forwardPE": 13.567902,
+   "pegRatio": 1.57,
+   "price": 32.97
+  },
+  "SEZL": {
+   "earningsGrowth": 0.5,
+   "enterpriseToEbitda": 12.019,
+   "forwardPE": 16.421005,
+   "pegRatio": 0.07,
+   "price": 109.145
+  },
+  "SHG": {
+   "earningsGrowth": 0.225,
+   "enterpriseToEbitda": null,
+   "forwardPE": 8.718935,
+   "pegRatio": 5.1,
+   "price": 81.41
+  },
+  "SIGI": {
+   "earningsGrowth": 0.551,
+   "enterpriseToEbitda": 8.173,
+   "forwardPE": 9.62849,
+   "pegRatio": 0.28,
+   "price": 84.49
+  },
+  "SIRI": {
+   "earningsGrowth": 0.237,
+   "enterpriseToEbitda": 7.199,
+   "forwardPE": 7.737469,
+   "pegRatio": 1.03,
+   "price": 25.805
+  },
+  "SLF": {
+   "earningsGrowth": 0.432,
+   "enterpriseToEbitda": -10.089,
+   "forwardPE": 13.021292,
+   "pegRatio": 1.33,
+   "price": 79.86
+  },
+  "SMP": {
+   "earningsGrowth": 0.184,
+   "enterpriseToEbitda": 5.971,
+   "forwardPE": 7.7283335,
+   "pegRatio": 0.53,
+   "price": 37.74
+  },
+  "SO": {
+   "earningsGrowth": 0.304,
+   "enterpriseToEbitda": 12.079,
+   "forwardPE": 16.710052,
+   "pegRatio": 1.96,
+   "price": 82.2671
+  },
+  "SPSC": {
+   "earningsGrowth": -0.639,
+   "enterpriseToEbitda": 15.065,
+   "forwardPE": 15.083257,
+   "pegRatio": 4.55,
+   "price": 80.32
+  },
+  "SSRM": {
+   "earningsGrowth": 0.111,
+   "enterpriseToEbitda": 6.303,
+   "forwardPE": 7.3854094,
+   "pegRatio": 0.02,
+   "price": 34.12
+  },
+  "STNG": {
+   "earningsGrowth": 3.828,
+   "enterpriseToEbitda": 3.716,
+   "forwardPE": 15.416968,
+   "pegRatio": 2.46,
+   "price": 83.28
+  },
+  "SW": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 8.265,
+   "forwardPE": 13.252658,
+   "pegRatio": 0.26,
+   "price": 45.47
+  },
+  "T": {
+   "earningsGrowth": 0.062,
+   "enterpriseToEbitda": 7.568,
+   "forwardPE": 9.721715,
+   "pegRatio": 1.54,
+   "price": 24.985
+  },
+  "TDC": {
+   "earningsGrowth": 4.333,
+   "enterpriseToEbitda": 6.868,
+   "forwardPE": 9.745378,
+   "pegRatio": 6.0,
+   "price": 28.38
+  },
+  "TFC": {
+   "earningsGrowth": 0.367,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.497398,
+   "pegRatio": 1.08,
+   "price": 47.33
+  },
+  "THFF": {
+   "earningsGrowth": 0.219,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.136252,
+   "pegRatio": 9.51,
+   "price": 75.1
+  },
+  "TKO": {
+   "earningsGrowth": 0.144,
+   "enterpriseToEbitda": 14.002,
+   "forwardPE": 38.837833,
+   "pegRatio": 1.53,
+   "price": 181.81
+  },
+  "TNC": {
+   "earningsGrowth": -0.593,
+   "enterpriseToEbitda": 13.9,
+   "forwardPE": 12.160142,
+   "pegRatio": 1.71,
+   "price": 68.34
+  },
+  "TPVG": {
+   "earningsGrowth": -0.198,
+   "enterpriseToEbitda": null,
+   "forwardPE": 5.8414636,
+   "pegRatio": 2.76,
+   "price": 4.79
+  },
+  "TRNO": {
+   "earningsGrowth": -0.402,
+   "enterpriseToEbitda": 26.629,
+   "forwardPE": 37.745792,
+   "pegRatio": 7.15,
+   "price": 66.61
+  },
+  "TSEM": {
+   "earningsGrowth": 0.927,
+   "enterpriseToEbitda": 41.366,
+   "forwardPE": 34.14242,
+   "pegRatio": 3.43,
+   "price": 226.775
+  },
+  "TTEK": {
+   "earningsGrowth": -0.023,
+   "enterpriseToEbitda": 14.474,
+   "forwardPE": 19.444126,
+   "pegRatio": 2.1,
+   "price": 33.79
+  },
+  "TXT": {
+   "earningsGrowth": 0.052,
+   "enterpriseToEbitda": 9.493,
+   "forwardPE": 10.63881,
+   "pegRatio": 0.89,
+   "price": 77.27
+  },
+  "UFPT": {
+   "earningsGrowth": 0.213,
+   "enterpriseToEbitda": 20.856,
+   "forwardPE": 25.098337,
+   "pegRatio": 3.8,
+   "price": 297.98
+  },
+  "ULTA": {
+   "earningsGrowth": 0.133,
+   "enterpriseToEbitda": 13.246,
+   "forwardPE": 17.033916,
+   "pegRatio": 1.96,
+   "price": 546.44
+  },
+  "UPBD": {
+   "earningsGrowth": 0.423,
+   "enterpriseToEbitda": 5.32,
+   "forwardPE": 3.4197598,
+   "pegRatio": 1.39,
+   "price": 15.805
+  },
+  "UTMD": {
+   "earningsGrowth": -0.105,
+   "enterpriseToEbitda": 10.359,
+   "forwardPE": null,
+   "pegRatio": 4.25,
+   "price": 74.37
+  },
+  "VIAV": {
+   "earningsGrowth": 3.265,
+   "enterpriseToEbitda": 36.166,
+   "forwardPE": 20.249037,
+   "pegRatio": 1.34,
+   "price": 39.5
+  },
+  "VNOM": {
+   "earningsGrowth": 1.607,
+   "enterpriseToEbitda": 7.813,
+   "forwardPE": 16.246231,
+   "pegRatio": 0.98,
+   "price": 40.96
+  },
+  "VVV": {
+   "earningsGrowth": 0.157,
+   "enterpriseToEbitda": 11.606,
+   "forwardPE": 14.401251,
+   "pegRatio": 1.1,
+   "price": 28.74
+  },
+  "WCC": {
+   "earningsGrowth": 0.104,
+   "enterpriseToEbitda": 14.99,
+   "forwardPE": 18.227562,
+   "pegRatio": 1.56,
+   "price": 365.325
+  },
+  "WEYS": {
+   "earningsGrowth": 4.838,
+   "enterpriseToEbitda": 7.884,
+   "forwardPE": 32.206898,
+   "pegRatio": -6.22,
+   "price": 46.7
+  },
+  "WLDN": {
+   "earningsGrowth": 0.534,
+   "enterpriseToEbitda": 17.048,
+   "forwardPE": 14.252534,
+   "pegRatio": 0.48,
+   "price": 77.32
+  },
+  "WOR": {
+   "earningsGrowth": 0.243,
+   "enterpriseToEbitda": 22.379,
+   "forwardPE": 14.333136,
+   "pegRatio": 1.97,
+   "price": 60.45
+  },
+  "WST": {
+   "earningsGrowth": 0.181,
+   "enterpriseToEbitda": 28.448,
+   "forwardPE": 37.84557,
+   "pegRatio": 2.88,
+   "price": 377.815
+  },
+  "WY": {
+   "earningsGrowth": 0.871,
+   "enterpriseToEbitda": 28.116,
+   "forwardPE": 29.518484,
+   "pegRatio": 1.86,
+   "price": 19.85
+  },
+  "YELP": {
+   "earningsGrowth": -0.149,
+   "enterpriseToEbitda": 4.882,
+   "forwardPE": 4.63347,
+   "pegRatio": 0.57,
+   "price": 17.595
+  },
+  "ZTO": {
+   "earningsGrowth": 0.581,
+   "enterpriseToEbitda": null,
+   "forwardPE": 8.794468,
+   "pegRatio": 0.99,
+   "price": 19.705
+  }
+ },
+ "foto2": {
+  "A": {
+   "earningsGrowth": 0.085,
+   "enterpriseToEbitda": 25.703,
+   "forwardPE": 25.987593,
+   "pegRatio": 1.53,
+   "price": 174.87
+  },
+  "ABM": {
+   "earningsGrowth": 0.256,
+   "enterpriseToEbitda": 10.726,
+   "forwardPE": 12.287191,
+   "pegRatio": 2.25,
+   "price": 53.48
+  },
+  "ACLS": {
+   "earningsGrowth": -0.235,
+   "enterpriseToEbitda": 31.463,
+   "forwardPE": 18.995823,
+   "pegRatio": 1.45,
+   "price": 100.07
+  },
+  "ADP": {
+   "earningsGrowth": 0.137,
+   "enterpriseToEbitda": 17.62,
+   "forwardPE": 21.72497,
+   "pegRatio": 2.45,
+   "price": 293.84
+  },
+  "AES": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 12.214,
+   "forwardPE": 6.2229342,
+   "pegRatio": 0.81,
+   "price": 14.83
+  },
+  "AGYS": {
+   "earningsGrowth": 0.122,
+   "enterpriseToEbitda": 56.574,
+   "forwardPE": 35.157497,
+   "pegRatio": 2.39,
+   "price": 115.8
+  },
+  "ALG": {
+   "earningsGrowth": -0.008,
+   "enterpriseToEbitda": 9.117,
+   "forwardPE": 12.135348,
+   "pegRatio": 0.77,
+   "price": 147.76
+  },
+  "ALV": {
+   "earningsGrowth": -0.066,
+   "enterpriseToEbitda": 6.588,
+   "forwardPE": 10.245254,
+   "pegRatio": 0.85,
+   "price": 117.54
+  },
+  "AMRC": {
+   "earningsGrowth": -0.25,
+   "enterpriseToEbitda": 14.442,
+   "forwardPE": 12.3094635,
+   "pegRatio": 1.17,
+   "price": 20.31
+  },
+  "ANF": {
+   "earningsGrowth": 0.433,
+   "enterpriseToEbitda": 8.4,
+   "forwardPE": 12.740641,
+   "pegRatio": 3.62,
+   "price": 164.44
+  },
+  "APPF": {
+   "earningsGrowth": 0.387,
+   "enterpriseToEbitda": 32.606,
+   "forwardPE": 25.643152,
+   "pegRatio": 7.45,
+   "price": 213.25
+  },
+  "ARLO": {
+   "earningsGrowth": -0.067,
+   "enterpriseToEbitda": 100.463,
+   "forwardPE": 14.107302,
+   "pegRatio": 0.6,
+   "price": 14.47
+  },
+  "ASML": {
+   "earningsGrowth": 1.359,
+   "enterpriseToEbitda": null,
+   "forwardPE": 24.922112,
+   "pegRatio": 0.9,
+   "price": 1565.9
+  },
+  "ATLC": {
+   "earningsGrowth": 0.66,
+   "enterpriseToEbitda": null,
+   "forwardPE": 6.8733225,
+   "pegRatio": -0.1,
+   "price": 93.46
+  },
+  "AVT": {
+   "earningsGrowth": 19.689,
+   "enterpriseToEbitda": 11.551,
+   "forwardPE": 7.0786514,
+   "pegRatio": 2.65,
+   "price": 88.2
+  },
+  "AXS": {
+   "earningsGrowth": -0.265,
+   "enterpriseToEbitda": 6.317,
+   "forwardPE": 7.8718944,
+   "pegRatio": 1.18,
+   "price": 104.87
+  },
+  "BAH": {
+   "earningsGrowth": 0.056,
+   "enterpriseToEbitda": 11.707,
+   "forwardPE": 13.111805,
+   "pegRatio": 1.09,
+   "price": 88.49
+  },
+  "BBSI": {
+   "earningsGrowth": -0.257,
+   "enterpriseToEbitda": 13.153,
+   "forwardPE": 16.064196,
+   "pegRatio": 1.08,
+   "price": 32.53
+  },
+  "BCO": {
+   "earningsGrowth": 0.041,
+   "enterpriseToEbitda": 8.191,
+   "forwardPE": 10.119212,
+   "pegRatio": 1.16,
+   "price": 102.71
+  },
+  "BFC": {
+   "earningsGrowth": 0.174,
+   "enterpriseToEbitda": null,
+   "forwardPE": 12.357379,
+   "pegRatio": 0.1,
+   "price": 149.03
+  },
+  "BJ": {
+   "earningsGrowth": 0.193,
+   "enterpriseToEbitda": 13.837,
+   "forwardPE": 21.351946,
+   "pegRatio": 2.29,
+   "price": 107.32
+  },
+  "BLKB": {
+   "earningsGrowth": 0.041,
+   "enterpriseToEbitda": 12.204,
+   "forwardPE": 8.925,
+   "pegRatio": 0.56,
+   "price": 53.55
+  },
+  "BOKF": {
+   "earningsGrowth": 0.19,
+   "enterpriseToEbitda": null,
+   "forwardPE": 12.114052,
+   "pegRatio": 1.46,
+   "price": 130.22
+  },
+  "BSET": {
+   "earningsGrowth": 1.667,
+   "enterpriseToEbitda": 12.854,
+   "forwardPE": 16.728624,
+   "pegRatio": 1.03,
+   "price": 22.5
+  },
+  "BWA": {
+   "earningsGrowth": 0.479,
+   "enterpriseToEbitda": 5.784,
+   "forwardPE": 8.748386,
+   "pegRatio": 0.25,
+   "price": 51.63
+  },
+  "CACC": {
+   "earningsGrowth": 0.706,
+   "enterpriseToEbitda": null,
+   "forwardPE": 8.4249735,
+   "pegRatio": 1.77,
+   "price": 464.89
+  },
+  "CARS": {
+   "earningsGrowth": 1.273,
+   "enterpriseToEbitda": 6.516,
+   "forwardPE": 4.8104906,
+   "pegRatio": 2.35,
+   "price": 11.24
+  },
+  "CBOE": {
+   "earningsGrowth": 0.502,
+   "enterpriseToEbitda": 16.597,
+   "forwardPE": 22.141247,
+   "pegRatio": 2.78,
+   "price": 335.53
+  },
+  "CCJ": {
+   "earningsGrowth": -0.921,
+   "enterpriseToEbitda": 45.678,
+   "forwardPE": 40.656456,
+   "pegRatio": 1.92,
+   "price": 76.91
+  },
+  "CEG": {
+   "earningsGrowth": -0.468,
+   "enterpriseToEbitda": 14.85,
+   "forwardPE": 19.616024,
+   "pegRatio": 3.74,
+   "price": 262.38
+  },
+  "CGNX": {
+   "earningsGrowth": 0.792,
+   "enterpriseToEbitda": 35.857,
+   "forwardPE": 27.773108,
+   "pegRatio": 2.71,
+   "price": 56.15
+  },
+  "CHT": {
+   "earningsGrowth": 0.046,
+   "enterpriseToEbitda": null,
+   "forwardPE": 31.243624,
+   "pegRatio": 1.69,
+   "price": 48.99
+  },
+  "CL": {
+   "earningsGrowth": -0.055,
+   "enterpriseToEbitda": 16.255,
+   "forwardPE": 23.314363,
+   "pegRatio": 1.7,
+   "price": 95.29
+  },
+  "CMCSA": {
+   "earningsGrowth": 0.078,
+   "enterpriseToEbitda": 4.74,
+   "forwardPE": 6.593088,
+   "pegRatio": 1.18,
+   "price": 23.22
+  },
+  "CNC": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 5.547,
+   "forwardPE": 12.510577,
+   "pegRatio": 0.83,
+   "price": 68.45
+  },
+  "CNX": {
+   "earningsGrowth": -0.078,
+   "enterpriseToEbitda": 4.257,
+   "forwardPE": 8.9692,
+   "pegRatio": 1.93,
+   "price": 37.49
+  },
+  "COP": {
+   "earningsGrowth": 1.07,
+   "enterpriseToEbitda": 7.313,
+   "forwardPE": 14.327719,
+   "pegRatio": 1.11,
+   "price": 154.03
+  },
+  "CPRT": {
+   "earningsGrowth": -0.15,
+   "enterpriseToEbitda": 12.318,
+   "forwardPE": 16.646408,
+   "pegRatio": 2.96,
+   "price": 30.13
+  },
+  "CRS": {
+   "earningsGrowth": 0.337,
+   "enterpriseToEbitda": 17.592,
+   "forwardPE": 17.716383,
+   "pegRatio": 1.59,
+   "price": 283.08
+  },
+  "CSV": {
+   "earningsGrowth": 0.041,
+   "enterpriseToEbitda": 9.022,
+   "forwardPE": 9.590434,
+   "pegRatio": 0.64,
+   "price": 34.89
+  },
+  "CUBE": {
+   "earningsGrowth": 0.083,
+   "enterpriseToEbitda": 18.199,
+   "forwardPE": 26.880167,
+   "pegRatio": 5.33,
+   "price": 42.74
+  },
+  "CVX": {
+   "earningsGrowth": 3.219,
+   "enterpriseToEbitda": 9.637,
+   "forwardPE": 14.985935,
+   "pegRatio": 1.0,
+   "price": 235.52
+  },
+  "CYH": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 8.905,
+   "forwardPE": -4.635263,
+   "pegRatio": 2.38,
+   "price": 2.4
+  },
+  "DCI": {
+   "earningsGrowth": 0.14,
+   "enterpriseToEbitda": 15.44,
+   "forwardPE": 17.083141,
+   "pegRatio": 1.57,
+   "price": 82.96
+  },
+  "DFIN": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 9.882,
+   "forwardPE": 12.258392,
+   "pegRatio": 0.97,
+   "price": 66.89
+  },
+  "DIOD": {
+   "earningsGrowth": 0.01,
+   "enterpriseToEbitda": 17.006,
+   "forwardPE": 14.437837,
+   "pegRatio": 0.93,
+   "price": 80.13
+  },
+  "DOC": {
+   "earningsGrowth": 0.682,
+   "enterpriseToEbitda": 14.893,
+   "forwardPE": 135.92857,
+   "pegRatio": 4.32,
+   "price": 19.03
+  },
+  "DRI": {
+   "earningsGrowth": -0.067,
+   "enterpriseToEbitda": 15.551,
+   "forwardPE": 17.761461,
+   "pegRatio": 2.25,
+   "price": 220.17
+  },
+  "DV": {
+   "earningsGrowth": 0.6,
+   "enterpriseToEbitda": 13.964,
+   "forwardPE": 11.69954,
+   "pegRatio": 0.54,
+   "price": 13.56
+  },
+  "EBAY": {
+   "earningsGrowth": -0.187,
+   "enterpriseToEbitda": 18.525,
+   "forwardPE": 17.69098,
+   "pegRatio": 1.68,
+   "price": 121.64
+  },
+  "EEFT": {
+   "earningsGrowth": -0.096,
+   "enterpriseToEbitda": 5.167,
+   "forwardPE": 5.430441,
+   "pegRatio": 0.41,
+   "price": 63.15
+  },
+  "EIX": {
+   "earningsGrowth": 0.551,
+   "enterpriseToEbitda": 7.592,
+   "forwardPE": 9.048834,
+   "pegRatio": 2.64,
+   "price": 58.79
+  },
+  "EMN": {
+   "earningsGrowth": 0.325,
+   "enterpriseToEbitda": 9.058,
+   "forwardPE": 10.052552,
+   "pegRatio": 0.65,
+   "price": 66.53
+  },
+  "EPAM": {
+   "earningsGrowth": 0.263,
+   "enterpriseToEbitda": 8.379,
+   "forwardPE": 10.024335,
+   "pegRatio": 0.72,
+   "price": 140.51
+  },
+  "ESAB": {
+   "earningsGrowth": -0.541,
+   "enterpriseToEbitda": 13.268,
+   "forwardPE": 10.939177,
+   "pegRatio": 0.76,
+   "price": 69.76
+  },
+  "EVCM": {
+   "earningsGrowth": 0.163,
+   "enterpriseToEbitda": 16.355,
+   "forwardPE": 11.602574,
+   "pegRatio": 0.4,
+   "price": 9.16
+  },
+  "EXP": {
+   "earningsGrowth": -0.125,
+   "enterpriseToEbitda": 10.129,
+   "forwardPE": 14.042235,
+   "pegRatio": 2.09,
+   "price": 183.64
+  },
+  "FBIN": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 10.648,
+   "forwardPE": 13.548536,
+   "pegRatio": 1.63,
+   "price": 44.75
+  },
+  "FCX": {
+   "earningsGrowth": 0.761,
+   "enterpriseToEbitda": 11.171,
+   "forwardPE": 14.384728,
+   "pegRatio": 3.86,
+   "price": 62.47
+  },
+  "FFIN": {
+   "earningsGrowth": 0.44,
+   "enterpriseToEbitda": null,
+   "forwardPE": 14.361502,
+   "pegRatio": 2.55,
+   "price": 30.59
+  },
+  "FIVN": {
+   "earningsGrowth": 3.0,
+   "enterpriseToEbitda": 19.697,
+   "forwardPE": 9.466796,
+   "pegRatio": 0.28,
+   "price": 36.34
+  },
+  "FMX": {
+   "earningsGrowth": 1.89,
+   "enterpriseToEbitda": null,
+   "forwardPE": 24.505611,
+   "pegRatio": 4.73,
+   "price": 126.1
+  },
+  "FRAF": {
+   "earningsGrowth": 0.588,
+   "enterpriseToEbitda": null,
+   "forwardPE": 10.789833,
+   "pegRatio": 1.03,
+   "price": 71.105
+  },
+  "FTI": {
+   "earningsGrowth": 0.4,
+   "enterpriseToEbitda": 12.271,
+   "forwardPE": 18.69817,
+   "pegRatio": 2.18,
+   "price": 68.77
+  },
+  "GABC": {
+   "earningsGrowth": 0.099,
+   "enterpriseToEbitda": null,
+   "forwardPE": 11.7781515,
+   "pegRatio": 1.46,
+   "price": 48.95
+  },
+  "GCBC": {
+   "earningsGrowth": 0.412,
+   "enterpriseToEbitda": null,
+   "forwardPE": null,
+   "pegRatio": 1.83,
+   "price": 35.76
+  },
+  "GEN": {
+   "earningsGrowth": 1.286,
+   "enterpriseToEbitda": 9.852,
+   "forwardPE": 8.771481,
+   "pegRatio": 1.45,
+   "price": 29.13
+  },
+  "GIB": {
+   "earningsGrowth": 0.225,
+   "enterpriseToEbitda": 6.89,
+   "forwardPE": 11.580249,
+   "pegRatio": 1.12,
+   "price": 80.56
+  },
+  "GLW": {
+   "earningsGrowth": 0.56,
+   "enterpriseToEbitda": 26.978,
+   "forwardPE": 27.253237,
+   "pegRatio": 0.76,
+   "price": 123.31
+  },
+  "GOOGL": {
+   "earningsGrowth": -0.26,
+   "enterpriseToEbitda": 18.295,
+   "forwardPE": 18.485123,
+   "pegRatio": 1.0,
+   "price": 279.84
+  },
+  "GS": {
+   "earningsGrowth": 0.388,
+   "enterpriseToEbitda": null,
+   "forwardPE": 12.073585,
+   "pegRatio": 1.16,
+   "price": 894.55
+  },
+  "GXO": {
+   "earningsGrowth": -0.04,
+   "enterpriseToEbitda": 11.808,
+   "forwardPE": 14.277762,
+   "pegRatio": 1.14,
+   "price": 50.27
+  },
+  "HCA": {
+   "earningsGrowth": 0.044,
+   "enterpriseToEbitda": 10.059,
+   "forwardPE": 15.125672,
+   "pegRatio": 1.45,
+   "price": 473.19
+  },
+  "HII": {
+   "earningsGrowth": 0.489,
+   "enterpriseToEbitda": 12.089,
+   "forwardPE": 15.243358,
+   "pegRatio": 0.97,
+   "price": 316.88
+  },
+  "HMN": {
+   "earningsGrowth": 0.423,
+   "enterpriseToEbitda": 8.009,
+   "forwardPE": 8.711006,
+   "pegRatio": 1.16,
+   "price": 46.72
+  },
+  "HPQ": {
+   "earningsGrowth": -0.113,
+   "enterpriseToEbitda": 7.522,
+   "forwardPE": 9.126309,
+   "pegRatio": 3.4,
+   "price": 28.78
+  },
+  "HTGC": {
+   "earningsGrowth": 0.547,
+   "enterpriseToEbitda": 11.431,
+   "forwardPE": 8.375151,
+   "pegRatio": 0.52,
+   "price": 16.59
+  },
+  "HWKN": {
+   "earningsGrowth": 0.241,
+   "enterpriseToEbitda": 19.539,
+   "forwardPE": 32.349945,
+   "pegRatio": 2.91,
+   "price": 152.53
+  },
+  "ICFI": {
+   "earningsGrowth": 0.164,
+   "enterpriseToEbitda": 11.563,
+   "forwardPE": 12.383918,
+   "pegRatio": 1.81,
+   "price": 95.48
+  },
+  "III": {
+   "earningsGrowth": 0.716,
+   "enterpriseToEbitda": 13.538,
+   "forwardPE": 13.863636,
+   "pegRatio": 0.89,
+   "price": 6.1
+  },
+  "INFY": {
+   "earningsGrowth": 0.0,
+   "enterpriseToEbitda": 21.232,
+   "forwardPE": 14.899149,
+   "pegRatio": 2.11,
+   "price": 12.55
+  },
+  "IPAR": {
+   "earningsGrowth": -0.04,
+   "enterpriseToEbitda": 13.987,
+   "forwardPE": 22.370243,
+   "pegRatio": 3.2,
+   "price": 116.37
+  },
+  "ITGR": {
+   "earningsGrowth": -0.613,
+   "enterpriseToEbitda": 17.867,
+   "forwardPE": 18.429897,
+   "pegRatio": 2.81,
+   "price": 126.59
+  },
+  "JAZZ": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 8.147,
+   "forwardPE": 8.637524,
+   "pegRatio": 0.96,
+   "price": 215.98
+  },
+  "JKHY": {
+   "earningsGrowth": -0.104,
+   "enterpriseToEbitda": 16.031,
+   "forwardPE": 20.415394,
+   "pegRatio": 1.94,
+   "price": 161.34
+  },
+  "KB": {
+   "earningsGrowth": 0.207,
+   "enterpriseToEbitda": null,
+   "forwardPE": 7.3454623,
+   "pegRatio": 0.71,
+   "price": 112.7
+  },
+  "KFY": {
+   "earningsGrowth": 0.053,
+   "enterpriseToEbitda": 9.367,
+   "forwardPE": 12.064713,
+   "pegRatio": 1.2,
+   "price": 76.55
+  },
+  "KMI": {
+   "earningsGrowth": 0.216,
+   "enterpriseToEbitda": 14.243,
+   "forwardPE": 21.93184,
+   "pegRatio": 2.95,
+   "price": 33.87
+  },
+  "KRC": {
+   "earningsGrowth": -0.901,
+   "enterpriseToEbitda": 15.084,
+   "forwardPE": 107.67164,
+   "pegRatio": 1.82,
+   "price": 36.07
+  },
+  "LAD": {
+   "earningsGrowth": 0.535,
+   "enterpriseToEbitda": 11.814,
+   "forwardPE": 7.443597,
+   "pegRatio": 0.59,
+   "price": 299.72
+  },
+  "LAMR": {
+   "earningsGrowth": 0.039,
+   "enterpriseToEbitda": 19.905,
+   "forwardPE": 24.310184,
+   "pegRatio": 2.2,
+   "price": 157.53
+  },
+  "LEN": {
+   "earningsGrowth": -0.482,
+   "enterpriseToEbitda": 12.807,
+   "forwardPE": 16.650484,
+   "pegRatio": 11.3,
+   "price": 86.94
+  },
+  "LITB": {
+   "earningsGrowth": -0.203,
+   "enterpriseToEbitda": 3.376,
+   "forwardPE": 3.70339,
+   "pegRatio": 18.57,
+   "price": 2.185
+  },
+  "LNN": {
+   "earningsGrowth": 0.114,
+   "enterpriseToEbitda": 11.481,
+   "forwardPE": 18.761755,
+   "pegRatio": 1.72,
+   "price": 107.63
+  },
+  "LRN": {
+   "earningsGrowth": 0.036,
+   "enterpriseToEbitda": 5.984,
+   "forwardPE": 8.154007,
+   "pegRatio": 0.45,
+   "price": 78.36
+  },
+  "LXFR": {
+   "earningsGrowth": -0.7,
+   "enterpriseToEbitda": 13.5,
+   "forwardPE": 12.0912285,
+   "pegRatio": 1.7,
+   "price": 17.23
+  },
+  "MAR": {
+   "earningsGrowth": 0.043,
+   "enterpriseToEbitda": 25.245,
+   "forwardPE": 30.34116,
+   "pegRatio": 1.99,
+   "price": 399.3
+  },
+  "MCRI": {
+   "earningsGrowth": 0.041,
+   "enterpriseToEbitda": 9.192,
+   "forwardPE": 15.746439,
+   "pegRatio": 1.07,
+   "price": 110.54
+  },
+  "MERC": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": -26.701,
+   "forwardPE": -0.06636067,
+   "pegRatio": 2.29,
+   "price": 0.12
+  },
+  "MGNI": {
+   "earningsGrowth": 0.653,
+   "enterpriseToEbitda": 21.002,
+   "forwardPE": 16.255672,
+   "pegRatio": 0.09,
+   "price": 21.49
+  },
+  "MKTX": {
+   "earningsGrowth": -0.169,
+   "enterpriseToEbitda": 12.816,
+   "forwardPE": 19.027973,
+   "pegRatio": 1.67,
+   "price": 165.3
+  },
+  "MNDY": {
+   "earningsGrowth": 1.639,
+   "enterpriseToEbitda": 62.421,
+   "forwardPE": 14.268294,
+   "pegRatio": 0.28,
+   "price": 95.6
+  },
+  "MPWR": {
+   "earningsGrowth": 0.858,
+   "enterpriseToEbitda": 57.502,
+   "forwardPE": 34.352455,
+   "pegRatio": 0.87,
+   "price": 1211.63
+  },
+  "MSFT": {
+   "earningsGrowth": 0.323,
+   "enterpriseToEbitda": 19.095,
+   "forwardPE": 21.623795,
+   "pegRatio": 1.72,
+   "price": 521.91
+  },
+  "MTH": {
+   "earningsGrowth": -0.252,
+   "enterpriseToEbitda": 13.416,
+   "forwardPE": 11.729133,
+   "pegRatio": 0.54,
+   "price": 64.47
+  },
+  "MUSA": {
+   "earningsGrowth": 0.419,
+   "enterpriseToEbitda": 9.612,
+   "forwardPE": 18.023922,
+   "pegRatio": 1.39,
+   "price": 534.95
+  },
+  "NBN": {
+   "earningsGrowth": 0.281,
+   "enterpriseToEbitda": null,
+   "forwardPE": 7.87873,
+   "pegRatio": 5.27,
+   "price": 124.09
+  },
+  "NEXN": {
+   "earningsGrowth": -0.571,
+   "enterpriseToEbitda": 7.663,
+   "forwardPE": 7.08237,
+   "pegRatio": 0.65,
+   "price": 8.79
+  },
+  "NICE": {
+   "earningsGrowth": -0.527,
+   "enterpriseToEbitda": 206.93,
+   "forwardPE": 8.975318,
+   "pegRatio": 0.77,
+   "price": 113.76
+  },
+  "NOV": {
+   "earningsGrowth": 1.273,
+   "enterpriseToEbitda": 8.392,
+   "forwardPE": 15.049855,
+   "pegRatio": 0.78,
+   "price": 19.29
+  },
+  "NTES": {
+   "earningsGrowth": -0.187,
+   "enterpriseToEbitda": 4.638,
+   "forwardPE": 10.56734,
+   "pegRatio": 1.11,
+   "price": 113.64
+  },
+  "NVO": {
+   "earningsGrowth": -0.206,
+   "enterpriseToEbitda": null,
+   "forwardPE": 11.629391,
+   "pegRatio": 4.41,
+   "price": 40.0
+  },
+  "NWSA": {
+   "earningsGrowth": -0.749,
+   "enterpriseToEbitda": 13.048,
+   "forwardPE": 19.262827,
+   "pegRatio": 2.64,
+   "price": 29.12
+  },
+  "OFG": {
+   "earningsGrowth": 0.147,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.606223,
+   "pegRatio": 0.92,
+   "price": 50.01
+  },
+  "OMF": {
+   "earningsGrowth": -0.059,
+   "enterpriseToEbitda": null,
+   "forwardPE": 6.6705513,
+   "pegRatio": 0.75,
+   "price": 56.55
+  },
+  "OPRX": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 11.052,
+   "forwardPE": 8.927202,
+   "pegRatio": 1.61,
+   "price": 9.32
+  },
+  "OTEX": {
+   "earningsGrowth": 4.761,
+   "enterpriseToEbitda": 7.003,
+   "forwardPE": 6.2109337,
+   "pegRatio": 1.02,
+   "price": 26.59
+  },
+  "PAC": {
+   "earningsGrowth": -0.091,
+   "enterpriseToEbitda": null,
+   "forwardPE": 18.20687,
+   "pegRatio": 1.07,
+   "price": 230.59
+  },
+  "PB": {
+   "earningsGrowth": -0.184,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.609108,
+   "pegRatio": 4.18,
+   "price": 71.98
+  },
+  "PCTY": {
+   "earningsGrowth": 0.276,
+   "enterpriseToEbitda": 20.552,
+   "forwardPE": 17.653347,
+   "pegRatio": 1.36,
+   "price": 170.91
+  },
+  "PFGC": {
+   "earningsGrowth": 0.227,
+   "enterpriseToEbitda": 13.55,
+   "forwardPE": 14.792214,
+   "pegRatio": 0.6,
+   "price": 99.05
+  },
+  "PHM": {
+   "earningsGrowth": -0.145,
+   "enterpriseToEbitda": 9.178,
+   "forwardPE": 13.076623,
+   "pegRatio": 1.34,
+   "price": 124.74
+  },
+  "PLCE": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": -11.482,
+   "forwardPE": -0.1949646,
+   "pegRatio": 1.42,
+   "price": 0.4201
+  },
+  "PNC": {
+   "earningsGrowth": 0.143,
+   "enterpriseToEbitda": null,
+   "forwardPE": 10.678361,
+   "pegRatio": 1.58,
+   "price": 227.86
+  },
+  "POWI": {
+   "earningsGrowth": 7.5,
+   "enterpriseToEbitda": 41.713,
+   "forwardPE": 23.41548,
+   "pegRatio": 1.51,
+   "price": 43.86
+  },
+  "PRGS": {
+   "earningsGrowth": 0.25,
+   "enterpriseToEbitda": 8.816,
+   "forwardPE": 6.2878623,
+   "pegRatio": 1.29,
+   "price": 45.13
+  },
+  "PSMT": {
+   "earningsGrowth": 0.188,
+   "enterpriseToEbitda": 13.75,
+   "forwardPE": 25.830086,
+   "pegRatio": 1.83,
+   "price": 165.7
+  },
+  "QGEN": {
+   "earningsGrowth": 0.079,
+   "enterpriseToEbitda": 15.33,
+   "forwardPE": 19.21767,
+   "pegRatio": 1.34,
+   "price": 50.22
+  },
+  "RBC": {
+   "earningsGrowth": 0.475,
+   "enterpriseToEbitda": 26.728,
+   "forwardPE": 27.772968,
+   "pegRatio": 1.64,
+   "price": 462.21
+  },
+  "REGN": {
+   "earningsGrowth": -0.045,
+   "enterpriseToEbitda": 16.262,
+   "forwardPE": 14.770826,
+   "pegRatio": 1.4,
+   "price": 927.89
+  },
+  "RH": {
+   "earningsGrowth": 0.168,
+   "enterpriseToEbitda": 15.914,
+   "forwardPE": 17.285618,
+   "pegRatio": 0.08,
+   "price": 146.66
+  },
+  "RMD": {
+   "earningsGrowth": 0.024,
+   "enterpriseToEbitda": 17.095,
+   "forwardPE": 17.3465,
+   "pegRatio": 1.35,
+   "price": 229.94
+  },
+  "ROP": {
+   "earningsGrowth": 0.326,
+   "enterpriseToEbitda": 16.376,
+   "forwardPE": 18.988182,
+   "pegRatio": 1.72,
+   "price": 466.6
+  },
+  "RSVR": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 15.563,
+   "forwardPE": 12.526317,
+   "pegRatio": 1.17,
+   "price": 9.52
+  },
+  "RYN": {
+   "earningsGrowth": -0.976,
+   "enterpriseToEbitda": 21.188,
+   "forwardPE": 34.1558,
+   "pegRatio": 23.24,
+   "price": 19.38
+  },
+  "SBC": {
+   "earningsGrowth": 3.389,
+   "enterpriseToEbitda": 6.774,
+   "forwardPE": 9.768518,
+   "pegRatio": 2.19,
+   "price": 5.275
+  },
+  "SCHL": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 13.638,
+   "forwardPE": 18.194443,
+   "pegRatio": 2.13,
+   "price": 39.3
+  },
+  "SEZL": {
+   "earningsGrowth": 0.5,
+   "enterpriseToEbitda": 14.417,
+   "forwardPE": 20.283289,
+   "pegRatio": 0.08,
+   "price": 134.85
+  },
+  "SHG": {
+   "earningsGrowth": 0.225,
+   "enterpriseToEbitda": null,
+   "forwardPE": 6.3723907,
+   "pegRatio": 5.1,
+   "price": 65.59
+  },
+  "SIGI": {
+   "earningsGrowth": 0.141,
+   "enterpriseToEbitda": 8.967,
+   "forwardPE": 11.002505,
+   "pegRatio": 0.28,
+   "price": 98.83
+  },
+  "SIRI": {
+   "earningsGrowth": -0.068,
+   "enterpriseToEbitda": 6.998,
+   "forwardPE": 8.783829,
+   "pegRatio": 1.14,
+   "price": 29.01
+  },
+  "SLF": {
+   "earningsGrowth": 0.432,
+   "enterpriseToEbitda": -9.896,
+   "forwardPE": 13.188456,
+   "pegRatio": 1.33,
+   "price": 80.91
+  },
+  "SMP": {
+   "earningsGrowth": 0.184,
+   "enterpriseToEbitda": 6.022,
+   "forwardPE": 8.684648,
+   "pegRatio": 0.53,
+   "price": 42.41
+  },
+  "SO": {
+   "earningsGrowth": 0.304,
+   "enterpriseToEbitda": 12.894,
+   "forwardPE": 19.046902,
+   "pegRatio": 2.2,
+   "price": 93.71
+  },
+  "SPSC": {
+   "earningsGrowth": -0.639,
+   "enterpriseToEbitda": 15.946,
+   "forwardPE": 15.356603,
+   "pegRatio": 4.55,
+   "price": 82.99
+  },
+  "SSRM": {
+   "earningsGrowth": 0.111,
+   "enterpriseToEbitda": 4.553,
+   "forwardPE": 7.7158422,
+   "pegRatio": 0.02,
+   "price": 26.48
+  },
+  "STNG": {
+   "earningsGrowth": 1.659,
+   "enterpriseToEbitda": 4.018,
+   "forwardPE": 10.300334,
+   "pegRatio": 2.46,
+   "price": 92.6
+  },
+  "SW": {
+   "earningsGrowth": -0.106,
+   "enterpriseToEbitda": 7.834,
+   "forwardPE": 12.076219,
+   "pegRatio": 0.26,
+   "price": 43.09
+  },
+  "T": {
+   "earningsGrowth": -0.904,
+   "enterpriseToEbitda": 7.156,
+   "forwardPE": 8.257609,
+   "pegRatio": 1.24,
+   "price": 21.41
+  },
+  "TDC": {
+   "earningsGrowth": 4.333,
+   "enterpriseToEbitda": 8.39,
+   "forwardPE": 11.76107,
+   "pegRatio": 6.0,
+   "price": 34.25
+  },
+  "TFC": {
+   "earningsGrowth": -0.462,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.929947,
+   "pegRatio": 1.12,
+   "price": 48.79
+  },
+  "THFF": {
+   "earningsGrowth": 0.317,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.273168,
+   "pegRatio": 9.51,
+   "price": 76.55
+  },
+  "TKO": {
+   "earningsGrowth": 0.144,
+   "enterpriseToEbitda": 13.826,
+   "forwardPE": 38.596443,
+   "pegRatio": 1.54,
+   "price": 180.68
+  },
+  "TNC": {
+   "earningsGrowth": -0.593,
+   "enterpriseToEbitda": 13.723,
+   "forwardPE": 11.822064,
+   "pegRatio": 1.68,
+   "price": 66.44
+  },
+  "TPVG": {
+   "earningsGrowth": -0.198,
+   "enterpriseToEbitda": null,
+   "forwardPE": 5.5582824,
+   "pegRatio": 2.76,
+   "price": 4.53
+  },
+  "TRNO": {
+   "earningsGrowth": -0.402,
+   "enterpriseToEbitda": 26.504,
+   "forwardPE": 37.150787,
+   "pegRatio": 7.15,
+   "price": 65.56
+  },
+  "TSEM": {
+   "earningsGrowth": 0.927,
+   "enterpriseToEbitda": 33.31,
+   "forwardPE": 24.807697,
+   "pegRatio": 3.43,
+   "price": 166.48
+  },
+  "TTEK": {
+   "earningsGrowth": -0.023,
+   "enterpriseToEbitda": 16.108,
+   "forwardPE": 22.555908,
+   "pegRatio": 2.1,
+   "price": 38.65
+  },
+  "TXT": {
+   "earningsGrowth": 0.196,
+   "enterpriseToEbitda": 10.235,
+   "forwardPE": 11.835038,
+   "pegRatio": 1.02,
+   "price": 85.7
+  },
+  "UFPT": {
+   "earningsGrowth": 0.213,
+   "enterpriseToEbitda": 20.699,
+   "forwardPE": 23.962938,
+   "pegRatio": 3.8,
+   "price": 284.5
+  },
+  "ULTA": {
+   "earningsGrowth": 0.133,
+   "enterpriseToEbitda": 15.524,
+   "forwardPE": 19.953533,
+   "pegRatio": 2.04,
+   "price": 640.43
+  },
+  "UPBD": {
+   "earningsGrowth": 0.423,
+   "enterpriseToEbitda": 5.795,
+   "forwardPE": 4.4724555,
+   "pegRatio": 1.39,
+   "price": 20.7
+  },
+  "UTMD": {
+   "earningsGrowth": 0.068,
+   "enterpriseToEbitda": 9.491,
+   "forwardPE": null,
+   "pegRatio": 4.25,
+   "price": 68.075
+  },
+  "VIAV": {
+   "earningsGrowth": 3.265,
+   "enterpriseToEbitda": 29.655,
+   "forwardPE": 15.338005,
+   "pegRatio": 1.34,
+   "price": 29.92
+  },
+  "VNOM": {
+   "earningsGrowth": 1.607,
+   "enterpriseToEbitda": 8.418,
+   "forwardPE": 17.858013,
+   "pegRatio": 0.91,
+   "price": 47.68
+  },
+  "VVV": {
+   "earningsGrowth": 0.157,
+   "enterpriseToEbitda": 12.524,
+   "forwardPE": 16.388035,
+   "pegRatio": 1.1,
+   "price": 32.29
+  },
+  "WCC": {
+   "earningsGrowth": 0.104,
+   "enterpriseToEbitda": 14.967,
+   "forwardPE": 16.423347,
+   "pegRatio": 1.56,
+   "price": 343.11
+  },
+  "WEYS": {
+   "earningsGrowth": 4.838,
+   "enterpriseToEbitda": 8.923,
+   "forwardPE": 36.17931,
+   "pegRatio": -6.22,
+   "price": 52.46
+  },
+  "WLDN": {
+   "earningsGrowth": 0.534,
+   "enterpriseToEbitda": 16.712,
+   "forwardPE": 13.564976,
+   "pegRatio": 0.48,
+   "price": 73.59
+  },
+  "WOR": {
+   "earningsGrowth": 0.243,
+   "enterpriseToEbitda": 23.332,
+   "forwardPE": 14.878482,
+   "pegRatio": 1.97,
+   "price": 62.75
+  },
+  "WST": {
+   "earningsGrowth": 0.573,
+   "enterpriseToEbitda": 30.048,
+   "forwardPE": 41.327835,
+   "pegRatio": 3.24,
+   "price": 412.62
+  },
+  "WY": {
+   "earningsGrowth": 0.871,
+   "enterpriseToEbitda": 27.844,
+   "forwardPE": 36.96371,
+   "pegRatio": 1.86,
+   "price": 20.35
+  },
+  "YELP": {
+   "earningsGrowth": -0.149,
+   "enterpriseToEbitda": 5.127,
+   "forwardPE": 4.928525,
+   "pegRatio": 0.57,
+   "price": 19.09
+  },
+  "ZTO": {
+   "earningsGrowth": 0.581,
+   "enterpriseToEbitda": null,
+   "forwardPE": 8.956183,
+   "pegRatio": 1.01,
+   "price": 20.15
+  }
+ },
+ "foto3": {
+  "A": {
+   "earningsGrowth": 0.042,
+   "enterpriseToEbitda": 26.567,
+   "forwardPE": 24.007608,
+   "pegRatio": 6.3,
+   "price": 181.25
+  },
+  "ABM": {
+   "earningsGrowth": 0.256,
+   "enterpriseToEbitda": 10.9,
+   "forwardPE": 12.532257,
+   "pegRatio": 3.83,
+   "price": 54.39
+  },
+  "ACLS": {
+   "earningsGrowth": 0.458,
+   "enterpriseToEbitda": 27.275,
+   "forwardPE": 17.208065,
+   "pegRatio": 3.45,
+   "price": 106.69
+  },
+  "ADP": {
+   "earningsGrowth": 0.137,
+   "enterpriseToEbitda": 19.605,
+   "forwardPE": 23.30629,
+   "pegRatio": 2.29,
+   "price": 315.16
+  },
+  "AES": {
+   "earningsGrowth": -0.144,
+   "enterpriseToEbitda": 11.615,
+   "forwardPE": 6.306858,
+   "pegRatio": 0.23,
+   "price": 15.03
+  },
+  "AGYS": {
+   "earningsGrowth": 0.122,
+   "enterpriseToEbitda": 59.003,
+   "forwardPE": 36.083492,
+   "pegRatio": 1.52,
+   "price": 118.85
+  },
+  "ALG": {
+   "earningsGrowth": -0.92,
+   "enterpriseToEbitda": 10.452,
+   "forwardPE": 12.357155,
+   "pegRatio": 12.91,
+   "price": 143.17
+  },
+  "ALV": {
+   "earningsGrowth": -0.066,
+   "enterpriseToEbitda": 6.71,
+   "forwardPE": 10.396276,
+   "pegRatio": 1.94,
+   "price": 119.29
+  },
+  "AMRC": {
+   "earningsGrowth": -0.576,
+   "enterpriseToEbitda": 14.787,
+   "forwardPE": 11.840277,
+   "pegRatio": 15.3,
+   "price": 21.99
+  },
+  "ANF": {
+   "earningsGrowth": 0.619,
+   "enterpriseToEbitda": 10.043,
+   "forwardPE": 13.97441,
+   "pegRatio": 0.56,
+   "price": 186.12
+  },
+  "APPF": {
+   "earningsGrowth": 0.387,
+   "enterpriseToEbitda": 34.013,
+   "forwardPE": 25.12488,
+   "pegRatio": 0.3,
+   "price": 208.94
+  },
+  "ARLO": {
+   "earningsGrowth": -0.867,
+   "enterpriseToEbitda": 91.905,
+   "forwardPE": 11.549075,
+   "pegRatio": 0.09,
+   "price": 13.1
+  },
+  "ASML": {
+   "earningsGrowth": 1.359,
+   "enterpriseToEbitda": null,
+   "forwardPE": 20.573183,
+   "pegRatio": 1.49,
+   "price": 1316.13
+  },
+  "ATLC": {
+   "earningsGrowth": 3.357,
+   "enterpriseToEbitda": null,
+   "forwardPE": 5.888371,
+   "pegRatio": 0.82,
+   "price": 80.18
+  },
+  "AVT": {
+   "earningsGrowth": 4.377,
+   "enterpriseToEbitda": 8.127,
+   "forwardPE": 5.298294,
+   "pegRatio": 0.7,
+   "price": 77.62
+  },
+  "AXS": {
+   "earningsGrowth": -0.265,
+   "enterpriseToEbitda": 6.655,
+   "forwardPE": 8.028301,
+   "pegRatio": 0.35,
+   "price": 107.66
+  },
+  "BAH": {
+   "earningsGrowth": 0.056,
+   "enterpriseToEbitda": 12.153,
+   "forwardPE": 12.936961,
+   "pegRatio": 1.6,
+   "price": 87.31
+  },
+  "BBSI": {
+   "earningsGrowth": -0.127,
+   "enterpriseToEbitda": 12.966,
+   "forwardPE": 15.919786,
+   "pegRatio": 14.7,
+   "price": 29.77
+  },
+  "BCO": {
+   "earningsGrowth": -0.597,
+   "enterpriseToEbitda": 9.683,
+   "forwardPE": 12.798362,
+   "pegRatio": 1.72,
+   "price": 125.04
+  },
+  "BFC": {
+   "earningsGrowth": 0.174,
+   "enterpriseToEbitda": null,
+   "forwardPE": 11.934493,
+   "pegRatio": 2.94,
+   "price": 143.93
+  },
+  "BJ": {
+   "earningsGrowth": 0.504,
+   "enterpriseToEbitda": 14.972,
+   "forwardPE": 19.588692,
+   "pegRatio": 1.73,
+   "price": 98.67
+  },
+  "BLKB": {
+   "earningsGrowth": 0.041,
+   "enterpriseToEbitda": 12.452,
+   "forwardPE": 8.715,
+   "pegRatio": 0.14,
+   "price": 52.29
+  },
+  "BOKF": {
+   "earningsGrowth": 0.191,
+   "enterpriseToEbitda": null,
+   "forwardPE": 11.44036,
+   "pegRatio": 3.54,
+   "price": 122.73
+  },
+  "BSET": {
+   "earningsGrowth": 1.667,
+   "enterpriseToEbitda": 11.343,
+   "forwardPE": 14.262173,
+   "pegRatio": 9.16,
+   "price": 19.04
+  },
+  "BWA": {
+   "earningsGrowth": 0.479,
+   "enterpriseToEbitda": 5.881,
+   "forwardPE": 8.579445,
+   "pegRatio": 0.08,
+   "price": 50.39
+  },
+  "CACC": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.103519,
+   "pegRatio": 639.21,
+   "price": 484.99
+  },
+  "CARS": {
+   "earningsGrowth": 1.5,
+   "enterpriseToEbitda": 6.485,
+   "forwardPE": 5.471027,
+   "pegRatio": 0.9,
+   "price": 12.97
+  },
+  "CBOE": {
+   "earningsGrowth": 0.432,
+   "enterpriseToEbitda": 17.515,
+   "forwardPE": 23.073612,
+   "pegRatio": 0.91,
+   "price": 358.65
+  },
+  "CCJ": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 35.988,
+   "forwardPE": 39.220303,
+   "pegRatio": 1.58,
+   "price": 65.64
+  },
+  "CEG": {
+   "earningsGrowth": 0.745,
+   "enterpriseToEbitda": 11.272,
+   "forwardPE": 17.886818,
+   "pegRatio": 0.58,
+   "price": 239.7
+  },
+  "CGNX": {
+   "earningsGrowth": 4.0,
+   "enterpriseToEbitda": 24.297,
+   "forwardPE": 24.810055,
+   "pegRatio": 2.02,
+   "price": 49.83
+  },
+  "CHT": {
+   "earningsGrowth": 0.294,
+   "enterpriseToEbitda": null,
+   "forwardPE": 32.149235,
+   "pegRatio": 7.98,
+   "price": 50.41
+  },
+  "CL": {
+   "earningsGrowth": 0.033,
+   "enterpriseToEbitda": 17.012,
+   "forwardPE": 24.057384,
+   "pegRatio": 14.55,
+   "price": 98.7
+  },
+  "CMCSA": {
+   "earningsGrowth": 0.078,
+   "enterpriseToEbitda": 5.144,
+   "forwardPE": 7.2727895,
+   "pegRatio": 25.48,
+   "price": 25.6
+  },
+  "CNC": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 5.248,
+   "forwardPE": 11.94622,
+   "pegRatio": 1.18,
+   "price": 66.55
+  },
+  "CNX": {
+   "earningsGrowth": -0.078,
+   "enterpriseToEbitda": 4.153,
+   "forwardPE": 8.70209,
+   "pegRatio": 0.02,
+   "price": 36.55
+  },
+  "COP": {
+   "earningsGrowth": 1.419,
+   "enterpriseToEbitda": 5.868,
+   "forwardPE": 12.127114,
+   "pegRatio": 0.62,
+   "price": 138.48
+  },
+  "CPRT": {
+   "earningsGrowth": -0.15,
+   "enterpriseToEbitda": 14.129,
+   "forwardPE": 18.122725,
+   "pegRatio": 2.18,
+   "price": 31.95
+  },
+  "CRS": {
+   "earningsGrowth": 0.337,
+   "enterpriseToEbitda": 15.627,
+   "forwardPE": 17.165014,
+   "pegRatio": 0.1,
+   "price": 274.27
+  },
+  "CSV": {
+   "earningsGrowth": 0.366,
+   "enterpriseToEbitda": 8.768,
+   "forwardPE": 10.132858,
+   "pegRatio": 0.76,
+   "price": 31.27
+  },
+  "CUBE": {
+   "earningsGrowth": 0.162,
+   "enterpriseToEbitda": 19.517,
+   "forwardPE": 27.379107,
+   "pegRatio": 4.48,
+   "price": 44.83
+  },
+  "CVX": {
+   "earningsGrowth": 1.78,
+   "enterpriseToEbitda": 7.59,
+   "forwardPE": 12.862153,
+   "pegRatio": 0.73,
+   "price": 211.99
+  },
+  "CYH": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 8.845,
+   "forwardPE": -2.1363637,
+   "pegRatio": 0.06,
+   "price": 1.88
+  },
+  "DCI": {
+   "earningsGrowth": 0.14,
+   "enterpriseToEbitda": 15.353,
+   "forwardPE": 17.352896,
+   "pegRatio": 1.89,
+   "price": 84.27
+  },
+  "DFIN": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 10.567,
+   "forwardPE": 11.519794,
+   "pegRatio": 1.83,
+   "price": 65.01
+  },
+  "DIOD": {
+   "earningsGrowth": 2.086,
+   "enterpriseToEbitda": 13.314,
+   "forwardPE": 12.800491,
+   "pegRatio": 0.37,
+   "price": 83.28
+  },
+  "DOC": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 16.689,
+   "forwardPE": 171.41667,
+   "pegRatio": 1.16,
+   "price": 20.57
+  },
+  "DRI": {
+   "earningsGrowth": -0.067,
+   "enterpriseToEbitda": 16.754,
+   "forwardPE": 19.697464,
+   "pegRatio": 2.24,
+   "price": 244.26
+  },
+  "DV": {
+   "earningsGrowth": 0.667,
+   "enterpriseToEbitda": 12.594,
+   "forwardPE": 11.904138,
+   "pegRatio": 0.79,
+   "price": 13.62
+  },
+  "EBAY": {
+   "earningsGrowth": -0.181,
+   "enterpriseToEbitda": 17.291,
+   "forwardPE": 15.897906,
+   "pegRatio": 2.44,
+   "price": 109.39
+  },
+  "EEFT": {
+   "earningsGrowth": -0.08,
+   "enterpriseToEbitda": 4.81,
+   "forwardPE": 5.969615,
+   "pegRatio": 0.66,
+   "price": 69.42
+  },
+  "EIX": {
+   "earningsGrowth": -0.134,
+   "enterpriseToEbitda": 8.485,
+   "forwardPE": 9.663316,
+   "pegRatio": 0.19,
+   "price": 62.79
+  },
+  "EMN": {
+   "earningsGrowth": 2.65,
+   "enterpriseToEbitda": 7.929,
+   "forwardPE": 9.498102,
+   "pegRatio": 1.28,
+   "price": 61.93
+  },
+  "EPAM": {
+   "earningsGrowth": 0.325,
+   "enterpriseToEbitda": 9.757,
+   "forwardPE": 11.4572315,
+   "pegRatio": 10.2,
+   "price": 164.06
+  },
+  "ESAB": {
+   "earningsGrowth": -0.356,
+   "enterpriseToEbitda": 13.136,
+   "forwardPE": 13.103997,
+   "pegRatio": 3.09,
+   "price": 81.96
+  },
+  "EVCM": {
+   "earningsGrowth": -0.491,
+   "enterpriseToEbitda": 14.526,
+   "forwardPE": 9.616928,
+   "pegRatio": 1.61,
+   "price": 6.59
+  },
+  "EXP": {
+   "earningsGrowth": -0.142,
+   "enterpriseToEbitda": 10.826,
+   "forwardPE": 15.630429,
+   "pegRatio": 1.93,
+   "price": 185.33
+  },
+  "FBIN": {
+   "earningsGrowth": -0.289,
+   "enterpriseToEbitda": 12.919,
+   "forwardPE": 18.371725,
+   "pegRatio": 104.06,
+   "price": 49.25
+  },
+  "FCX": {
+   "earningsGrowth": 0.761,
+   "enterpriseToEbitda": 9.188,
+   "forwardPE": 12.105572,
+   "pegRatio": 16.64,
+   "price": 50.71
+  },
+  "FFIN": {
+   "earningsGrowth": 0.44,
+   "enterpriseToEbitda": null,
+   "forwardPE": 13.4445095,
+   "pegRatio": 3.12,
+   "price": 28.62
+  },
+  "FIVN": {
+   "earningsGrowth": -0.095,
+   "enterpriseToEbitda": 13.226,
+   "forwardPE": 6.1661744,
+   "pegRatio": 0.41,
+   "price": 22.9
+  },
+  "FMX": {
+   "earningsGrowth": 1.891,
+   "enterpriseToEbitda": null,
+   "forwardPE": 25.633593,
+   "pegRatio": 0.63,
+   "price": 128.26
+  },
+  "FRAF": {
+   "earningsGrowth": 0.588,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.700428,
+   "pegRatio": 1.83,
+   "price": 68.0
+  },
+  "FTI": {
+   "earningsGrowth": 0.4,
+   "enterpriseToEbitda": 11.43,
+   "forwardPE": 16.004644,
+   "pegRatio": 0.25,
+   "price": 60.93
+  },
+  "GABC": {
+   "earningsGrowth": 0.099,
+   "enterpriseToEbitda": null,
+   "forwardPE": 11.471154,
+   "pegRatio": 3.22,
+   "price": 47.72
+  },
+  "GCBC": {
+   "earningsGrowth": 0.404,
+   "enterpriseToEbitda": null,
+   "forwardPE": null,
+   "pegRatio": 1.18,
+   "price": 34.61
+  },
+  "GEN": {
+   "earningsGrowth": 1.286,
+   "enterpriseToEbitda": 10.256,
+   "forwardPE": 8.989141,
+   "pegRatio": 2.8,
+   "price": 30.0
+  },
+  "GIB": {
+   "earningsGrowth": 0.311,
+   "enterpriseToEbitda": 7.088,
+   "forwardPE": 10.923764,
+   "pegRatio": 1.4,
+   "price": 82.5
+  },
+  "GLW": {
+   "earningsGrowth": 0.56,
+   "enterpriseToEbitda": 21.906,
+   "forwardPE": 23.864616,
+   "pegRatio": 2.07,
+   "price": 108.6
+  },
+  "GOOGL": {
+   "earningsGrowth": -0.253,
+   "enterpriseToEbitda": 17.7,
+   "forwardPE": 19.15729,
+   "pegRatio": 0.48,
+   "price": 295.16
+  },
+  "GS": {
+   "earningsGrowth": 0.388,
+   "enterpriseToEbitda": null,
+   "forwardPE": 11.170664,
+   "pegRatio": 4.16,
+   "price": 830.53
+  },
+  "GXO": {
+   "earningsGrowth": 0.098,
+   "enterpriseToEbitda": 12.712,
+   "forwardPE": 15.778896,
+   "pegRatio": 27.2,
+   "price": 57.16
+  },
+  "HCA": {
+   "earningsGrowth": 0.045,
+   "enterpriseToEbitda": 10.103,
+   "forwardPE": 15.703829,
+   "pegRatio": 1.8,
+   "price": 490.66
+  },
+  "HII": {
+   "earningsGrowth": 0.489,
+   "enterpriseToEbitda": 11.717,
+   "forwardPE": 14.829847,
+   "pegRatio": 7.3,
+   "price": 304.39
+  },
+  "HMN": {
+   "earningsGrowth": 0.007,
+   "enterpriseToEbitda": 12.601,
+   "forwardPE": 9.902072,
+   "pegRatio": 3.24,
+   "price": 52.58
+  },
+  "HPQ": {
+   "earningsGrowth": 0.011,
+   "enterpriseToEbitda": 7.268,
+   "forwardPE": 9.09768,
+   "pegRatio": 5.22,
+   "price": 30.66
+  },
+  "HTGC": {
+   "earningsGrowth": -0.234,
+   "enterpriseToEbitda": 11.541,
+   "forwardPE": 8.125696,
+   "pegRatio": 0.87,
+   "price": 15.82
+  },
+  "HWKN": {
+   "earningsGrowth": 0.241,
+   "enterpriseToEbitda": 19.939,
+   "forwardPE": 33.3404,
+   "pegRatio": 2.92,
+   "price": 157.2
+  },
+  "ICFI": {
+   "earningsGrowth": 0.375,
+   "enterpriseToEbitda": 10.138,
+   "forwardPE": 10.587927,
+   "pegRatio": 2.2,
+   "price": 80.68
+  },
+  "III": {
+   "earningsGrowth": 0.164,
+   "enterpriseToEbitda": 12.908,
+   "forwardPE": 15.974842,
+   "pegRatio": 14.05,
+   "price": 6.35
+  },
+  "INFY": {
+   "earningsGrowth": 0.0,
+   "enterpriseToEbitda": 20.997,
+   "forwardPE": 15.348693,
+   "pegRatio": 4.16,
+   "price": 12.95
+  },
+  "IPAR": {
+   "earningsGrowth": 0.039,
+   "enterpriseToEbitda": 17.144,
+   "forwardPE": 27.88577,
+   "pegRatio": 2.62,
+   "price": 139.15
+  },
+  "ITGR": {
+   "earningsGrowth": -0.613,
+   "enterpriseToEbitda": 17.726,
+   "forwardPE": 18.485222,
+   "pegRatio": 3.06,
+   "price": 126.97
+  },
+  "JAZZ": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 9.247,
+   "forwardPE": 9.274272,
+   "pegRatio": 0.93,
+   "price": 248.02
+  },
+  "JKHY": {
+   "earningsGrowth": 0.157,
+   "enterpriseToEbitda": 17.511,
+   "forwardPE": 22.234697,
+   "pegRatio": 2.25,
+   "price": 177.83
+  },
+  "KB": {
+   "earningsGrowth": 0.088,
+   "enterpriseToEbitda": null,
+   "forwardPE": 7.216412,
+   "pegRatio": 0.94,
+   "price": 110.72
+  },
+  "KFY": {
+   "earningsGrowth": 0.053,
+   "enterpriseToEbitda": 9.281,
+   "forwardPE": 11.430074,
+   "pegRatio": 2.54,
+   "price": 72.59
+  },
+  "KMI": {
+   "earningsGrowth": 0.216,
+   "enterpriseToEbitda": 13.692,
+   "forwardPE": 20.778646,
+   "pegRatio": 1.22,
+   "price": 31.98
+  },
+  "KRC": {
+   "earningsGrowth": -0.901,
+   "enterpriseToEbitda": 14.947,
+   "forwardPE": 103.462685,
+   "pegRatio": 19.55,
+   "price": 34.66
+  },
+  "LAD": {
+   "earningsGrowth": 0.535,
+   "enterpriseToEbitda": 12.213,
+   "forwardPE": 7.3937063,
+   "pegRatio": 36.03,
+   "price": 298.16
+  },
+  "LAMR": {
+   "earningsGrowth": 0.136,
+   "enterpriseToEbitda": 19.33,
+   "forwardPE": 23.945988,
+   "pegRatio": 3.07,
+   "price": 155.17
+  },
+  "LEN": {
+   "earningsGrowth": -0.482,
+   "enterpriseToEbitda": 12.883,
+   "forwardPE": 16.250786,
+   "pegRatio": 49.96,
+   "price": 82.28
+  },
+  "LITB": {
+   "earningsGrowth": -0.203,
+   "enterpriseToEbitda": 3.312,
+   "forwardPE": 4.542373,
+   "pegRatio": 0.02,
+   "price": 2.68
+  },
+  "LNN": {
+   "earningsGrowth": 0.114,
+   "enterpriseToEbitda": 10.854,
+   "forwardPE": 17.51713,
+   "pegRatio": 2.82,
+   "price": 100.49
+  },
+  "LRN": {
+   "earningsGrowth": 0.036,
+   "enterpriseToEbitda": 6.014,
+   "forwardPE": 8.092612,
+   "pegRatio": 0.26,
+   "price": 77.77
+  },
+  "LXFR": {
+   "earningsGrowth": -0.7,
+   "enterpriseToEbitda": 13.556,
+   "forwardPE": 12.175439,
+   "pegRatio": 1.91,
+   "price": 17.35
+  },
+  "MAR": {
+   "earningsGrowth": 0.139,
+   "enterpriseToEbitda": 25.433,
+   "forwardPE": 31.214176,
+   "pegRatio": 0.87,
+   "price": 420.95
+  },
+  "MCRI": {
+   "earningsGrowth": 0.041,
+   "enterpriseToEbitda": 8.981,
+   "forwardPE": 15.11396,
+   "pegRatio": 1.21,
+   "price": 106.1
+  },
+  "MERC": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": -48.259,
+   "forwardPE": -0.08780488,
+   "pegRatio": 2.29,
+   "price": 0.18
+  },
+  "MGNI": {
+   "earningsGrowth": 0.769,
+   "enterpriseToEbitda": 21.194,
+   "forwardPE": 20.257057,
+   "pegRatio": 0.34,
+   "price": 27.66
+  },
+  "MKTX": {
+   "earningsGrowth": -0.169,
+   "enterpriseToEbitda": 12.638,
+   "forwardPE": 19.111008,
+   "pegRatio": 9.12,
+   "price": 165.5
+  },
+  "MNDY": {
+   "earningsGrowth": 2.2,
+   "enterpriseToEbitda": 24.708,
+   "forwardPE": 10.219488,
+   "pegRatio": 0.19,
+   "price": 76.76
+  },
+  "MPWR": {
+   "earningsGrowth": 0.473,
+   "enterpriseToEbitda": 51.907,
+   "forwardPE": 28.207857,
+   "pegRatio": 2.01,
+   "price": 1315.85
+  },
+  "MSFT": {
+   "earningsGrowth": 0.323,
+   "enterpriseToEbitda": 18.131,
+   "forwardPE": 20.109123,
+   "pegRatio": 1.55,
+   "price": 487.2
+  },
+  "MTH": {
+   "earningsGrowth": -0.252,
+   "enterpriseToEbitda": 14.053,
+   "forwardPE": 15.231837,
+   "pegRatio": 5.16,
+   "price": 64.59
+  },
+  "MUSA": {
+   "earningsGrowth": 0.419,
+   "enterpriseToEbitda": 9.21,
+   "forwardPE": 16.392063,
+   "pegRatio": 0.64,
+   "price": 496.7
+  },
+  "NBN": {
+   "earningsGrowth": 0.281,
+   "enterpriseToEbitda": null,
+   "forwardPE": 7.9159875,
+   "pegRatio": 1.03,
+   "price": 126.26
+  },
+  "NEXN": {
+   "earningsGrowth": 1.571,
+   "enterpriseToEbitda": 5.837,
+   "forwardPE": 6.8493147,
+   "pegRatio": 0.42,
+   "price": 8.53
+  },
+  "NICE": {
+   "earningsGrowth": -0.301,
+   "enterpriseToEbitda": 167.582,
+   "forwardPE": 7.0775175,
+   "pegRatio": 0.98,
+   "price": 89.61
+  },
+  "NOV": {
+   "earningsGrowth": 1.273,
+   "enterpriseToEbitda": 7.704,
+   "forwardPE": 13.720691,
+   "pegRatio": 0.16,
+   "price": 17.38
+  },
+  "NTES": {
+   "earningsGrowth": -0.022,
+   "enterpriseToEbitda": 3.955,
+   "forwardPE": 10.299977,
+   "pegRatio": 0.63,
+   "price": 105.61
+  },
+  "NVO": {
+   "earningsGrowth": -0.158,
+   "enterpriseToEbitda": null,
+   "forwardPE": 11.712652,
+   "pegRatio": 0.5,
+   "price": 41.14
+  },
+  "NWSA": {
+   "earningsGrowth": 0.463,
+   "enterpriseToEbitda": 11.434,
+   "forwardPE": 17.108164,
+   "pegRatio": 3.77,
+   "price": 25.84
+  },
+  "OFG": {
+   "earningsGrowth": 0.147,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.349699,
+   "pegRatio": 0.61,
+   "price": 48.34
+  },
+  "OMF": {
+   "earningsGrowth": -0.042,
+   "enterpriseToEbitda": null,
+   "forwardPE": 7.0192485,
+   "pegRatio": 2.22,
+   "price": 57.78
+  },
+  "OPRX": {
+   "earningsGrowth": 0.5,
+   "enterpriseToEbitda": 8.513,
+   "forwardPE": 7.680608,
+   "pegRatio": 1.06,
+   "price": 8.08
+  },
+  "OTEX": {
+   "earningsGrowth": 0.107,
+   "enterpriseToEbitda": 6.628,
+   "forwardPE": 5.619539,
+   "pegRatio": 0.55,
+   "price": 23.86
+  },
+  "PAC": {
+   "earningsGrowth": -0.091,
+   "enterpriseToEbitda": null,
+   "forwardPE": 18.206942,
+   "pegRatio": 1.06,
+   "price": 226.64
+  },
+  "PB": {
+   "earningsGrowth": -0.184,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.433431,
+   "pegRatio": 62.14,
+   "price": 70.38
+  },
+  "PCTY": {
+   "earningsGrowth": 0.244,
+   "enterpriseToEbitda": 21.518,
+   "forwardPE": 17.687126,
+   "pegRatio": 1.31,
+   "price": 178.73
+  },
+  "PFGC": {
+   "earningsGrowth": 0.367,
+   "enterpriseToEbitda": 14.454,
+   "forwardPE": 16.615223,
+   "pegRatio": 0.88,
+   "price": 110.03
+  },
+  "PHM": {
+   "earningsGrowth": -0.145,
+   "enterpriseToEbitda": 9.893,
+   "forwardPE": 13.854585,
+   "pegRatio": 1.88,
+   "price": 130.36
+  },
+  "PLCE": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": -11.41,
+   "forwardPE": -0.13226591,
+   "pegRatio": 1.42,
+   "price": 0.285
+  },
+  "PNC": {
+   "earningsGrowth": 0.143,
+   "enterpriseToEbitda": null,
+   "forwardPE": 10.30838,
+   "pegRatio": 1.57,
+   "price": 220.03
+  },
+  "POWI": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 30.214,
+   "forwardPE": 24.23077,
+   "pegRatio": 0.36,
+   "price": 43.47
+  },
+  "PRGS": {
+   "earningsGrowth": 0.25,
+   "enterpriseToEbitda": 8.637,
+   "forwardPE": 5.890778,
+   "pegRatio": 5.52,
+   "price": 42.28
+  },
+  "PSMT": {
+   "earningsGrowth": 0.188,
+   "enterpriseToEbitda": 14.592,
+   "forwardPE": 27.164457,
+   "pegRatio": 2.87,
+   "price": 174.26
+  },
+  "QGEN": {
+   "earningsGrowth": -0.192,
+   "enterpriseToEbitda": 14.64,
+   "forwardPE": 18.449715,
+   "pegRatio": 7.37,
+   "price": 49.26
+  },
+  "RBC": {
+   "earningsGrowth": 0.558,
+   "enterpriseToEbitda": 25.497,
+   "forwardPE": 29.151222,
+   "pegRatio": 1.31,
+   "price": 500.89
+  },
+  "REGN": {
+   "earningsGrowth": 0.355,
+   "enterpriseToEbitda": 16.464,
+   "forwardPE": 13.431692,
+   "pegRatio": 7.02,
+   "price": 969.6
+  },
+  "RH": {
+   "earningsGrowth": 0.168,
+   "enterpriseToEbitda": 14.165,
+   "forwardPE": 12.4199505,
+   "pegRatio": 3.55,
+   "price": 104.98
+  },
+  "RMD": {
+   "earningsGrowth": 0.232,
+   "enterpriseToEbitda": 15.857,
+   "forwardPE": 18.085165,
+   "pegRatio": 0.85,
+   "price": 239.2
+  },
+  "ROP": {
+   "earningsGrowth": 0.326,
+   "enterpriseToEbitda": 17.428,
+   "forwardPE": 19.620579,
+   "pegRatio": 0.75,
+   "price": 482.14
+  },
+  "RSVR": {
+   "earningsGrowth": 1.333,
+   "enterpriseToEbitda": 15.336,
+   "forwardPE": 14.447368,
+   "pegRatio": 1.27,
+   "price": 10.98
+  },
+  "RYN": {
+   "earningsGrowth": 0.465,
+   "enterpriseToEbitda": 16.087,
+   "forwardPE": 37.28289,
+   "pegRatio": 1.39,
+   "price": 20.95
+  },
+  "SBC": {
+   "earningsGrowth": 0.224,
+   "enterpriseToEbitda": 5.787,
+   "forwardPE": 9.991631,
+   "pegRatio": 0.52,
+   "price": 5.97
+  },
+  "SCHL": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 13.504,
+   "forwardPE": 17.430555,
+   "pegRatio": 0.44,
+   "price": 37.65
+  },
+  "SEZL": {
+   "earningsGrowth": 0.84,
+   "enterpriseToEbitda": 14.508,
+   "forwardPE": 20.456888,
+   "pegRatio": 0.12,
+   "price": 147.46
+  },
+  "SHG": {
+   "earningsGrowth": 0.156,
+   "enterpriseToEbitda": null,
+   "forwardPE": 6.2412314,
+   "pegRatio": 0.88,
+   "price": 64.24
+  },
+  "SIGI": {
+   "earningsGrowth": 0.141,
+   "enterpriseToEbitda": 9.419,
+   "forwardPE": 11.519337,
+   "pegRatio": 3.68,
+   "price": 104.25
+  },
+  "SIRI": {
+   "earningsGrowth": -0.072,
+   "enterpriseToEbitda": 8.033,
+   "forwardPE": 10.162601,
+   "pegRatio": 0.48,
+   "price": 32.5
+  },
+  "SLF": {
+   "earningsGrowth": -0.286,
+   "enterpriseToEbitda": -11.28,
+   "forwardPE": 11.643409,
+   "pegRatio": 22.0,
+   "price": 70.93
+  },
+  "SMP": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 6.05,
+   "forwardPE": 9.034535,
+   "pegRatio": 3.29,
+   "price": 44.48
+  },
+  "SO": {
+   "earningsGrowth": 0.143,
+   "enterpriseToEbitda": 12.708,
+   "forwardPE": 19.089605,
+   "pegRatio": 2.32,
+   "price": 94.4
+  },
+  "SPSC": {
+   "earningsGrowth": 0.269,
+   "enterpriseToEbitda": 14.102,
+   "forwardPE": 14.340883,
+   "pegRatio": 2.84,
+   "price": 78.43
+  },
+  "SSRM": {
+   "earningsGrowth": 0.261,
+   "enterpriseToEbitda": 3.947,
+   "forwardPE": 7.670257,
+   "pegRatio": 0.55,
+   "price": 24.51
+  },
+  "STNG": {
+   "earningsGrowth": 1.659,
+   "enterpriseToEbitda": 3.039,
+   "forwardPE": 9.523016,
+   "pegRatio": 0.12,
+   "price": 81.1
+  },
+  "SW": {
+   "earningsGrowth": -0.106,
+   "enterpriseToEbitda": 8.037,
+   "forwardPE": 13.461682,
+   "pegRatio": 1.28,
+   "price": 43.24
+  },
+  "T": {
+   "earningsGrowth": -0.904,
+   "enterpriseToEbitda": 7.492,
+   "forwardPE": 8.898991,
+   "pegRatio": 0.59,
+   "price": 23.1
+  },
+  "TDC": {
+   "earningsGrowth": -0.048,
+   "enterpriseToEbitda": 9.212,
+   "forwardPE": 11.89785,
+   "pegRatio": 0.22,
+   "price": 36.07
+  },
+  "TFC": {
+   "earningsGrowth": -0.462,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.785316,
+   "pegRatio": 4.79,
+   "price": 47.85
+  },
+  "THFF": {
+   "earningsGrowth": 0.317,
+   "enterpriseToEbitda": null,
+   "forwardPE": 8.899429,
+   "pegRatio": 0.86,
+   "price": 74.11
+  },
+  "TKO": {
+   "earningsGrowth": 1.859,
+   "enterpriseToEbitda": 12.908,
+   "forwardPE": 45.14555,
+   "pegRatio": 1.21,
+   "price": 197.64
+  },
+  "TNC": {
+   "earningsGrowth": 0.4,
+   "enterpriseToEbitda": 14.699,
+   "forwardPE": 14.191455,
+   "pegRatio": 10.45,
+   "price": 77.58
+  },
+  "TPVG": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": null,
+   "forwardPE": 4.756098,
+   "pegRatio": 6.35,
+   "price": 3.9
+  },
+  "TRNO": {
+   "earningsGrowth": -0.38,
+   "enterpriseToEbitda": 25.932,
+   "forwardPE": 37.08796,
+   "pegRatio": 0.72,
+   "price": 65.82
+  },
+  "TSEM": {
+   "earningsGrowth": 1.234,
+   "enterpriseToEbitda": 19.49,
+   "forwardPE": 19.08761,
+   "pegRatio": 1.83,
+   "price": 133.69
+  },
+  "TTEK": {
+   "earningsGrowth": 0.058,
+   "enterpriseToEbitda": 15.778,
+   "forwardPE": 19.545185,
+   "pegRatio": 1.53,
+   "price": 36.82
+  },
+  "TXT": {
+   "earningsGrowth": 0.191,
+   "enterpriseToEbitda": 9.759,
+   "forwardPE": 12.674362,
+   "pegRatio": 1.41,
+   "price": 83.13
+  },
+  "UFPT": {
+   "earningsGrowth": 0.251,
+   "enterpriseToEbitda": 20.973,
+   "forwardPE": 25.782564,
+   "pegRatio": 0.9,
+   "price": 311.26
+  },
+  "ULTA": {
+   "earningsGrowth": 0.133,
+   "enterpriseToEbitda": 15.397,
+   "forwardPE": 20.224522,
+   "pegRatio": 1.45,
+   "price": 649.79
+  },
+  "UPBD": {
+   "earningsGrowth": 1.636,
+   "enterpriseToEbitda": 6.658,
+   "forwardPE": 6.2341633,
+   "pegRatio": 0.11,
+   "price": 28.54
+  },
+  "UTMD": {
+   "earningsGrowth": 0.069,
+   "enterpriseToEbitda": 9.0,
+   "forwardPE": null,
+   "pegRatio": 7.35,
+   "price": 72.74
+  },
+  "VIAV": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 19.112,
+   "forwardPE": 13.085157,
+   "pegRatio": 0.53,
+   "price": 30.44
+  },
+  "VNOM": {
+   "earningsGrowth": null,
+   "enterpriseToEbitda": 7.565,
+   "forwardPE": 16.111229,
+   "pegRatio": 14.17,
+   "price": 41.89
+  },
+  "VVV": {
+   "earningsGrowth": -0.622,
+   "enterpriseToEbitda": 14.752,
+   "forwardPE": 15.944652,
+   "pegRatio": 19.1,
+   "price": 37.98
+  },
+  "WCC": {
+   "earningsGrowth": 0.433,
+   "enterpriseToEbitda": 12.044,
+   "forwardPE": 13.98659,
+   "pegRatio": 0.69,
+   "price": 310.51
+  },
+  "WEYS": {
+   "earningsGrowth": 0.725,
+   "enterpriseToEbitda": 13.021,
+   "forwardPE": 37.199997,
+   "pegRatio": 0.6,
+   "price": 53.94
+  },
+  "WLDN": {
+   "earningsGrowth": -0.156,
+   "enterpriseToEbitda": 13.683,
+   "forwardPE": 12.227195,
+   "pegRatio": 0.09,
+   "price": 71.04
+  },
+  "WOR": {
+   "earningsGrowth": 0.243,
+   "enterpriseToEbitda": 21.622,
+   "forwardPE": 13.6929455,
+   "pegRatio": 2.75,
+   "price": 57.75
+  },
+  "WST": {
+   "earningsGrowth": 0.573,
+   "enterpriseToEbitda": 26.378,
+   "forwardPE": 35.67336,
+   "pegRatio": 20.93,
+   "price": 370.77
+  },
+  "WY": {
+   "earningsGrowth": -0.273,
+   "enterpriseToEbitda": 27.293,
+   "forwardPE": 51.049942,
+   "pegRatio": 0.88,
+   "price": 20.81
+  },
+  "YELP": {
+   "earningsGrowth": 0.033,
+   "enterpriseToEbitda": 5.083,
+   "forwardPE": 5.4008713,
+   "pegRatio": 0.28,
+   "price": 19.64
+  },
+  "ZTO": {
+   "earningsGrowth": 0.032,
+   "enterpriseToEbitda": null,
+   "forwardPE": 9.005667,
+   "pegRatio": 0.52,
+   "price": 20.16
+  }
+ }
+}

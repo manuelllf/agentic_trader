@@ -43,7 +43,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
-from app import foto_service, scan_audit, scan_config, scan_progress
+from app import foto_service, scan_audit, scan_config, scan_drift, scan_progress
 from app import portfolio_service as portfolio
 from app.agents import scorer as scorer_mod
 from app.config import settings
@@ -163,6 +163,20 @@ def bloque_macro_prescore(db: Session, macro: dict, prescore_llm) -> tuple[str, 
     """Bloque macro del prescore y el interruptor de contexto de Jev (None si no es Jev)."""
     jev_macro = scan_config.jev_macro_activa(db) if isinstance(prescore_llm, JevProvider) else None
     return macro_mod.bloque_macro(macro, con_contexto=jev_macro is not False), jev_macro
+
+
+def _anotar_alertas_entradas(db: Session, foto_id: int, issues: list[str]) -> None:
+    """Avisa en `issues` si las entradas cambiaron en silencio en la fuente, sin bloquear.
+
+    Todo el chequeo va dentro de un savepoint: si una consulta falla (timeout, conexión
+    cortada), Postgres aborta solo el savepoint y la transacción del escaneo sigue intacta,
+    con su trabajo sin guardar. Un `rollback()` a lo bruto la vaciaría y un `except` sin más
+    dejaría la sesión envenenada hasta la siguiente consulta."""
+    try:
+        with db.begin_nested():
+            issues.extend(scan_drift.alertas_entradas(db, foto_id))
+    except Exception:  # noqa: BLE001 — el aviso es accesorio; el escaneo manda
+        logger.exception("Sin comparación de entradas con la foto anterior (se sigue).")
 
 
 def run_scan_and_store(db: Session, sample_size: int | None = None,
@@ -414,6 +428,7 @@ def run_scan_and_store(db: Session, sample_size: int | None = None,
         raise
     if foto_escaneo is not None and foto_escaneo[1]:
         foto_service.cerrar_foto(db, foto_escaneo[0], True, len(datos_ok))
+        _anotar_alertas_entradas(db, foto_escaneo[0], issues)
 
     # 3) Macro sin LLM. DeepSeek ve siempre el bloque con contexto (E); Jev, según su interruptor.
     _revisar_cancelado(cancel_event)
