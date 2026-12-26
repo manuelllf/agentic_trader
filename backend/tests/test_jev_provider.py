@@ -203,3 +203,80 @@ def test_error_de_red_se_traza_y_relanza(monkeypatch) -> None:  # noqa: ANN001
     assert len(traza) == 1
     assert traza._calls[0].ok is False
     assert "ConnectError" in traza._calls[0].error
+
+
+NIVELES_VALUACION_NUEVOS = [
+    "No trailing or forward earnings and no positive free cash flow, yet valued at a very high "
+    "multiple of sales.",
+    "Very expensive relative to observable earnings and cash flow: high multiples with weak, "
+    "negative, or unverified earnings growth and negative or minimal free cash flow.",
+    "Expensive: elevated P/E, EV/EBITDA, or P/S multiples with flat, slowing, or modest growth "
+    "and thin free cash flow.",
+    "Somewhat expensive: multiples are above moderate levels and forward P/E is not meaningfully "
+    "lower than trailing P/E, leaving limited margin relative to current cash flow.",
+    "Not enough data to judge (missing usable earnings, multiples, and cash flow for this "
+    "business model), or valuation signals point in sharply opposite directions.",
+    "Fairly valued: moderate multiples broadly aligned with positive earnings or cash flow; "
+    "also applies when a low trailing P/E is offset by a materially higher forward P/E "
+    "(shrinking expected earnings).",
+    "Moderately attractive: reasonable relevant multiples with positive earnings or cash flow, "
+    "and forward P/E below trailing P/E or growth supporting the price.",
+    "Attractive: low to moderate relevant multiples with solid positive earnings or free cash "
+    "flow and forward P/E clearly below trailing P/E (or steady growth for financials/REITs).",
+    "Very attractive: low multiples across the relevant measures together with strong free cash "
+    "flow (or strong earnings/book support for financials) and positive earnings growth.",
+    "Exceptionally cheap relative to fundamentals: very low multiples on every relevant "
+    "observable measure, strong free cash flow (or earnings/book support for financials), and "
+    "positive or improving forward earnings.",
+]
+
+INSTRUCCIONES_VALUACION_NUEVAS = (
+    "Score how the CURRENT price compares with the company's earnings, cash flow, and growth "
+    "using directly observable metrics: forward P/E, trailing P/E, EV/EBITDA, P/S, P/B, free "
+    "cash flow, and earnings growth. Ignore PEG when it is extreme or inconsistent with forward "
+    "P/E and earnings growth; treat it only as weak secondary context. Do not assume a sector "
+    "is cheap or expensive by nature. For banks, insurers, and REITs, rely on the valuation "
+    "metrics relevant to that business model (for example P/E and P/B for banks and insurers; "
+    "do not penalize missing EV/EBITDA or free cash flow when absent by business model). For "
+    "REITs, accounting P/E is distorted by depreciation, so weigh free cash flow and EV/EBITDA "
+    "more heavily. Negative book value from buybacks is not missing data when earnings and cash "
+    "flow are positive. If forward P/E is materially higher than trailing P/E (shrinking "
+    "forward earnings or potential peak-cycle earnings), cap the score in the middle range "
+    "rather than rewarding a low trailing P/E alone. Ignore price momentum, recent price change "
+    "and proximity to highs."
+)
+
+
+def test_la_valoracion_manda_los_niveles_nuevos_sin_peg_como_eje(monkeypatch) -> None:  # noqa: ANN001
+    cliente = _parchear(monkeypatch, _respuesta())
+    p = JevProvider(api_key="fake", stage="prescore")
+
+    p.chat("sys", "user")
+
+    valoracion = cliente.vistos[0]["questions"]["valuation_score"]
+    assert valoracion["type"] == "score"
+    assert valoracion["criteria"] == NIVELES_VALUACION_NUEVOS
+    assert valoracion["instructions"] == INSTRUCCIONES_VALUACION_NUEVAS
+    # El texto que recibe el modelo trae «Free cash flow» a secas (sin yield): no se le pide
+    # que lo calcule; el yield no se nombra en ninguna parte de la rúbrica.
+    todo = valoracion["instructions"] + " ".join(valoracion["criteria"])
+    assert "cash flow yield" not in todo
+    assert "PEG well above" not in todo and "PEG below" not in todo
+
+
+def test_el_resto_de_dimensiones_y_la_escala_no_cambian(monkeypatch) -> None:  # noqa: ANN001
+    cliente = _parchear(monkeypatch, _respuesta())
+    p = JevProvider(api_key="fake", stage="prescore")
+
+    p.chat("sys", "user")
+
+    preguntas = cliente.vistos[0]["questions"]
+    assert len(jev_mod._NIVELES_VALUATION) == 10
+    assert preguntas["fundamentals_score"]["criteria"][0] == (
+        "Revenue and margins are both declining, and the balance sheet is weakening.")
+    assert preguntas["financing_risk_score"]["criteria"][-1] == (
+        "No financing risk: operations generate cash, or cash and liquidity comfortably cover "
+        "any cash burn well beyond the coming months.")
+    assert preguntas["catalyst_score"]["criteria"][-1] == (
+        "A major, high-confidence positive event expected, with limited identifiable "
+        "downside risk.")

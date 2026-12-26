@@ -45,18 +45,28 @@ _NIVELES_FUNDAMENTALS = [
     "The business is best-in-class on every fundamental dimension among its peers.",
 ]
 _NIVELES_VALUATION = [
-    "No earnings and no positive cash flow, yet valued at a high multiple of sales.",
-    "PEG well above 2 and forward P/E above trailing P/E: paying more for shrinking earnings.",
-    "PEG above 2, or high multiples while earnings growth is flat or negative.",
-    "PEG between about 1.5 and 2: the growth is real but already largely paid for.",
-    "Not enough data to judge (no PEG, no earnings), or the signals point in opposite directions.",
-    "PEG between about 1 and 1.5, with positive free cash flow.",
-    "PEG around 1 and forward P/E below trailing P/E: earnings expected to grow into the price.",
-    "PEG below 1, forward P/E below trailing P/E, and positive free cash flow.",
-    "PEG well below 1 with strong free cash flow and moderate multiples across P/E, EV/EBITDA and "
-    "P/S.",
-    "PEG well below 1, forward P/E clearly below trailing P/E, strong free cash flow and low "
-    "multiples on every measure.",
+    "No trailing or forward earnings and no positive free cash flow, yet valued at a very high "
+    "multiple of sales.",
+    "Very expensive relative to observable earnings and cash flow: high multiples with weak, "
+    "negative, or unverified earnings growth and negative or minimal free cash flow.",
+    "Expensive: elevated P/E, EV/EBITDA, or P/S multiples with flat, slowing, or modest growth "
+    "and thin free cash flow.",
+    "Somewhat expensive: multiples are above moderate levels and forward P/E is not meaningfully "
+    "lower than trailing P/E, leaving limited margin relative to current cash flow.",
+    "Not enough data to judge (missing usable earnings, multiples, and cash flow for this "
+    "business model), or valuation signals point in sharply opposite directions.",
+    "Fairly valued: moderate multiples broadly aligned with positive earnings or cash flow; "
+    "also applies when a low trailing P/E is offset by a materially higher forward P/E "
+    "(shrinking expected earnings).",
+    "Moderately attractive: reasonable relevant multiples with positive earnings or cash flow, "
+    "and forward P/E below trailing P/E or growth supporting the price.",
+    "Attractive: low to moderate relevant multiples with solid positive earnings or free cash "
+    "flow and forward P/E clearly below trailing P/E (or steady growth for financials/REITs).",
+    "Very attractive: low multiples across the relevant measures together with strong free cash "
+    "flow (or strong earnings/book support for financials) and positive earnings growth.",
+    "Exceptionally cheap relative to fundamentals: very low multiples on every relevant "
+    "observable measure, strong free cash flow (or earnings/book support for financials), and "
+    "positive or improving forward earnings.",
 ]
 _NIVELES_FINANCING = [
     "Distress: the company may not be able to meet its obligations without new money soon.",
@@ -109,12 +119,20 @@ _QUESTIONS = {
     "valuation_score": {
         "type": "score", "criteria": _NIVELES_VALUATION,
         "instructions": (
-            "Score how the CURRENT price compares with the company's earnings power and growth, "
-            "using growth-adjusted and forward-looking signals: PEG, forward P/E versus trailing "
-            "P/E, and the sign of free cash flow; use P/E, EV/EBITDA and P/S only as support. Do "
-            "not assume a sector is cheap or expensive by nature. If the needed data is missing "
-            "(no earnings, no PEG), choose the 'not enough data' level. Ignore price momentum, "
-            "recent price change and proximity to highs."),
+            "Score how the CURRENT price compares with the company's earnings, cash flow, and "
+            "growth using directly observable metrics: forward P/E, trailing P/E, EV/EBITDA, "
+            "P/S, P/B, free cash flow, and earnings growth. Ignore PEG when it is extreme or "
+            "inconsistent with forward P/E and earnings growth; treat it only as weak secondary "
+            "context. Do not assume a sector is cheap or expensive by nature. For banks, "
+            "insurers, and REITs, rely on the valuation metrics relevant to that business "
+            "model (for example P/E and P/B for banks and insurers; do not penalize missing "
+            "EV/EBITDA or free cash flow when absent by business model). For REITs, accounting "
+            "P/E is distorted by depreciation, so weigh free cash flow and EV/EBITDA more "
+            "heavily. Negative book value from buybacks is not missing data when earnings and "
+            "cash flow are positive. If forward P/E is materially higher than trailing P/E "
+            "(shrinking forward earnings or potential peak-cycle earnings), cap the score in "
+            "the middle range rather than rewarding a low trailing P/E alone. Ignore price "
+            "momentum, recent price change and proximity to highs."),
     },
     "catalyst_score": {
         "type": "score", "criteria": _NIVELES_CATALYST,
