@@ -3,8 +3,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { escudoCasa } from "../_ui/Escudo";
-import type { JornadaDetalle } from "@/lib/liga/api";
-import { fecha, signo } from "@vennett/liga-dominio";
+import type { JornadaDetalle, Portada } from "@/lib/liga/api";
+import { fecha, jornadaEmpezada, signo } from "@vennett/liga-dominio";
 import { ListaRanking, type EntradaRanking } from "./ListaRanking";
 
 // «Esta semana» (maqueta v12): las estrategias con cifra, numeradas de mejor a peor, con su gráfica de
@@ -36,6 +36,18 @@ export function entradasDeJornada(
 export function cabeceraDeJornada(detalle: JornadaDetalle, t: Traducir, locale: "es" | "en"): string {
   const sp = detalle.jornada.sp_rentabilidad;
   return sp == null ? t("league_este_mes") : t("app_liga_semana_sp", { sp: signo(Number(sp), 1, locale) });
+}
+
+/** Detalle que muestra «Esta semana»: la en juego solo si ya empezó; si no, la última cerrada. */
+export function semanaVisible(
+  portada: Pick<Portada, "en_juego" | "ultima_cerrada">,
+  detalleEnJuego: JornadaDetalle | string | undefined,
+  ahora: Date,
+): JornadaDetalle | string | undefined | null {
+  if (!portada.en_juego) return detalleEnJuego ?? portada.ultima_cerrada;
+  if (jornadaEmpezada(portada.en_juego.dia_inicio, ahora)) return detalleEnJuego;
+  // Sin ninguna cerrada aún manda la formada pendiente, no la siguiente programada.
+  return portada.ultima_cerrada ?? detalleEnJuego;
 }
 
 /** Pie de la lista de la semana: cotizaciones en vivo o cierre, como en la app. */

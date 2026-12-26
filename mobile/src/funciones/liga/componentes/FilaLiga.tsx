@@ -38,6 +38,8 @@ export function CabeceraRanking({ izquierda, derecha, alPulsarDerecha }: PropsCa
 type PropsFila = {
   sinBorde?: boolean;
   posicion: number;
+  /** Primero único por encima de cero: el único caso que va dorado. */
+  primero?: boolean;
   escudo: ReactNode;
   nombre: string;
   subtitulo?: string;
@@ -52,6 +54,7 @@ type PropsFila = {
 export function FilaLiga({
   sinBorde = false,
   posicion,
+  primero = false,
   escudo,
   nombre,
   subtitulo,
@@ -82,7 +85,7 @@ export function FilaLiga({
         android_ripple={alPulsar ? ripple : undefined}
         style={({ pressed }) => [styles.cuerpo, !ANDROID && pressed && Boolean(alPulsar) && styles.pulsado]}
       >
-        <Text style={[styles.posicion, { color: posicion === 1 ? color.brass : color.muted }]}>
+        <Text style={[styles.posicion, { color: primero ? color.brass : color.muted }]}>
           {posicion}
         </Text>
         {escudo}

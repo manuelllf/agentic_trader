@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useTranslations } from "use-intl";
-import { signo } from "@vennett/liga-dominio";
+import { fecha, signo } from "@vennett/liga-dominio";
 import { useTema } from "@/compartido/tema/useTema";
 import { hapticaSeleccion } from "@/compartido/ui/haptica";
 import type { VistaJornada } from "../consultas/jornadas";
@@ -24,10 +24,12 @@ export function TarjetaJornadas({ jornadas, locale }: Props) {
   if (!actual) return null;
 
   const seleccionada = jornadas.find((j) => j.id === elegida) ?? actual;
-  const estado = seleccionada.enJuego
-    ? t("app_liga_jornadas_estado_curso")
-    : t("app_liga_jornadas_estado_cerrada");
-  const resumen = seleccionada.sp !== null
+  const estado = seleccionada.pendiente
+    ? t("app_liga_jornadas_estado_pendiente", { fecha: fecha(seleccionada.diaInicio ?? "", new Date(), locale) })
+    : seleccionada.enJuego
+      ? t("app_liga_jornadas_estado_curso")
+      : t("app_liga_jornadas_estado_cerrada");
+  const resumen = !seleccionada.pendiente && seleccionada.sp !== null
     ? t("app_liga_jornadas_resumen_sp", {
         numero: seleccionada.numero,
         estado,
@@ -70,7 +72,7 @@ export function TarjetaJornadas({ jornadas, locale }: Props) {
             ))}
           </View>
           <Text style={[styles.resumen, { color: color.ink }]}>{resumen}</Text>
-          {seleccionada.total > 0 && (
+          {!seleccionada.pendiente && seleccionada.total > 0 && (
             <Text style={[styles.ganan, { color: color.muted }]}>
               {t(seleccionada.enJuego ? "app_liga_jornadas_ganan" : "app_liga_jornadas_ganaron", {
                 ganan: seleccionada.ganan,
@@ -107,7 +109,9 @@ function Columna({
   alPulsar?: () => void;
 }) {
   const { color, esquema } = useTema();
-  const marca = jornada.sp === null ? color.line2 : jornada.sp >= 0 ? color.good : color.bad;
+  const marca = jornada.pendiente ? color.line2
+    : jornada.sp !== null && jornada.sp > 0 ? color.good
+    : jornada.sp !== null && jornada.sp < 0 ? color.bad : color.line2;
   const gris = esquema === "oscuro" ? "#59646A" : "#AEB8B7";
   // Los que ganan al S&P se apilan en la base, justo encima de la marca.
   const signosOrdenados = [...jornada.signos].sort((a, b) => (a === "+" ? 1 : 0) - (b === "+" ? 1 : 0));

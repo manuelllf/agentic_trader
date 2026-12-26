@@ -13,6 +13,9 @@ export type VistaJornada = {
   total: number;
   /** Rentabilidad del S&P en la jornada; null si aún no hay dato. */
   sp: number | null;
+  /** Formada pero aún no empezada: enseña cuándo empieza en vez del S&P. */
+  pendiente?: boolean;
+  diaInicio?: string;
 };
 
 /**

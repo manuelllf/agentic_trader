@@ -20,7 +20,7 @@ import {
   type Clasificacion, type JornadaDetalle, type Portada, type SignosJornada,
 } from "@/lib/liga/api";
 import { TarjetaJornadas, type Signo, type VistaJornadaTarjeta } from "./TarjetaJornadas";
-import { fecha } from "@vennett/liga-dominio";
+import { fecha, jornadaEmpezada } from "@vennett/liga-dominio";
 import { useSesion } from "../_sesion/SesionContext";
 import { useCache } from "@/lib/liga/cache";
 import { anioDeLiga } from "@/lib/liga/anio";
@@ -31,7 +31,7 @@ import {
   cabeceraDeClasificacion, entradasDeClasificacion, textosHuecosClasificacion,
 } from "./ListaClasificacion";
 import { EsqueletoRanking, ListaRanking } from "./ListaRanking";
-import { cabeceraDeJornada, entradasDeJornada, pieDeJornada } from "./VistaJornada";
+import { cabeceraDeJornada, entradasDeJornada, pieDeJornada, semanaVisible } from "./VistaJornada";
 import "../_ui/grupos.css";
 import "../_ui/paginas.css";
 
@@ -100,6 +100,7 @@ function LigaContenido() {
   const router = useRouter();
   const parametros = useSearchParams();
   const { yo } = useSesion();
+  const ahora = useAhora();
   const titulo = useRef<HTMLHeadingElement>(null);
   const [principal, setPrincipal] = useState<HTMLDivElement | null>(null);
   useGomaEscritorio(principal);
@@ -156,7 +157,9 @@ function LigaContenido() {
         return dif > 0 ? "+" : dif < 0 ? "-" : "0";
       });
       const sp = jornadaTarjeta.jornada.sp_rentabilidad;
-      lista.push({ id: enJuego.id, numero: enJuego.numero, enJuego: true, signos,
+      const empezada = jornadaEmpezada(enJuego.dia_inicio, new Date(ahora));
+      lista.push({ id: enJuego.id, numero: enJuego.numero, enJuego: empezada, pendiente: !empezada,
+        diaInicio: enJuego.dia_inicio, signos,
         ganan: signos.filter((s) => s === "+").length, total: signos.length, sp: sp == null ? null : Number(sp) });
     }
     return lista.slice(-10);
@@ -203,8 +206,9 @@ function LigaContenido() {
   // cambia de entradas y las filas comunes vuelan a su nuevo puesto (FLIP de ListaRanking).
   const traducir = (key: string, values?: Record<string, number | string>) => t(key, values);
   const miAlias = yo?.alias ?? null;
-  const entradasSemana = vista === "semana" && typeof jornada === "object" && jornada
-    ? entradasDeJornada(jornada, miAlias, abrir) : null;
+  const jornadaMuestra = semanaVisible(portada, jornada, new Date(ahora));
+  const entradasSemana = vista === "semana" && typeof jornadaMuestra === "object" && jornadaMuestra
+    ? entradasDeJornada(jornadaMuestra, miAlias, abrir) : null;
   const entradasTabla = vista === "tabla" && typeof clasificacion === "object" && clasificacion
     && clasificacion.filas.length > 0
     ? entradasDeClasificacion({ clasificacion, miAlias, onAbrir: abrir }, textosHuecosClasificacion(clasificacion, traducir))
@@ -218,13 +222,14 @@ function LigaContenido() {
         {t("liga_clasificacion_provisional_nota", { numero: clasificacion.jornada_provisional, total: clasificacion.temporada.n_jornadas })}
       </p>
     ) : null,
-  } : entradasSemana && entradasSemana.length > 0 && typeof jornada === "object" && jornada ? {
+  } : entradasSemana && entradasSemana.length > 0 && typeof jornadaMuestra === "object" && jornadaMuestra ? {
     entradas: entradasSemana,
-    cabecera: cabeceraDeJornada(jornada, traducir, locale),
-    pie: pieDeJornada(jornada, traducir, locale),
+    cabecera: cabeceraDeJornada(jornadaMuestra, traducir, locale),
+    pie: pieDeJornada(jornadaMuestra, traducir, locale),
     nota: null,
   } : null;
-  const jornadaSubtitulo = portada.en_juego ?? portada.ultima_cerrada?.jornada ?? null;
+  const jornadaSubtitulo = (typeof jornadaMuestra === "object" && jornadaMuestra ? jornadaMuestra.jornada : null)
+    ?? portada.en_juego ?? portada.ultima_cerrada?.jornada ?? null;
   return (
     <main className={`scroll liga-escritorio lv-pagina${jornadaSubtitulo ? " con-temporada-jornada" : " sin-jornada-subtitulo"}`}>
       <CabeceraApp anio={anio} tituloBarra={t("league_titulo")} />
@@ -295,14 +300,13 @@ function LigaContenido() {
                            ? { texto: t("league_crear_mia"), onClick: () => { irAPagina("/crear"); } }
                            : { texto: t("league_entrar"), onClick: () => { irAPagina(rutaEnIdioma("/entrar", locale)); } }} />
                 )
-              ) : jornada === undefined ? (
-                portada.en_juego ? <div style={{ marginTop: 20 }}><EsqueletoRanking filas={6} /></div>
-                  : (
-                    <SinJornada portada={portada} />
-                  )
-              ) : typeof jornada === "string" ? (
-                <ErrorLiga titulo={t("league_error_mes")} mensaje={jornada}
+              ) : jornadaMuestra === undefined ? (
+                <div style={{ marginTop: 20 }}><EsqueletoRanking filas={6} /></div>
+              ) : typeof jornadaMuestra === "string" ? (
+                <ErrorLiga titulo={t("league_error_mes")} mensaje={jornadaMuestra}
                            accion={{ texto: t("league_reintentar"), onClick: refrescarJornada }} />
+              ) : !jornadaMuestra ? (
+                <SinJornada portada={portada} />
               ) : (
                 <p className="callout" style={{ marginTop: 20 }}>
                   {t("league_jornada_sin_cierres")}

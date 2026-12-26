@@ -14,6 +14,23 @@ export function horaLiga(valor: Date | string): string {
     .format(d);
 }
 
+/** Día de Nueva York (AAAA-MM-DD) de un instante: el de bolsa, no el del navegador. */
+export function diaNuevaYork(ahora: Date = new Date()): string {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ZONA_LIGA, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(ahora);
+  const obtener = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? "";
+  return `${obtener("year")}-${obtener("month")}-${obtener("day")}`;
+}
+
+/** Una jornada que abre el día `diaInicio` (AAAA-MM-DD de Nueva York) ya empezó a las 9:30 de allí. */
+export function jornadaEmpezada(diaInicio: string, ahora: Date = new Date()): boolean {
+  const hoy = diaNuevaYork(ahora);
+  if (hoy !== diaInicio) return hoy > diaInicio;
+  const [hora = 0, minuto = 0] = horaLiga(ahora).split(":").map(Number);
+  return hora > 9 || (hora === 9 && minuto >= 30);
+}
+
 // Formato de números y fechas de la liguilla, en español (DESIGN.md §10). Puerto de las
 // funciones `sign`/`pct`/`eur`/`num`/`dec` de docs/maqueta-liguilla-b.html a TypeScript tipado.
 

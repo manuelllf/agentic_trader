@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useLocale, useTranslations } from "use-intl";
 import { useRouter } from "expo-router";
 import Svg, { Path } from "react-native-svg";
-import { claseSigno, fecha, porcentaje, signo } from "@vennett/liga-dominio";
+import { claseSigno, fecha, jornadaEmpezada, porcentaje, signo } from "@vennett/liga-dominio";
 import { useTema } from "@/compartido/tema/useTema";
 import { hapticaSeleccion } from "@/compartido/ui/haptica";
 import { Esqueleto } from "@/compartido/ui/Esqueleto";
@@ -56,8 +56,29 @@ export function PantallaLiga() {
   const yo = useYo(dentro);
   const resultadosYo = useResultadosYo(dentro);
   const sinLeer = useAvisosSinLeer(dentro);
-  const jornadaId = portada.data?.en_juego?.id ?? portada.data?.ultima_cerrada?.jornada.id;
+  const enJuego = portada.data?.en_juego;
+  // Reloj por minuto alineado al cambio de minuto: quien deja la pantalla abierta se
+  // entera de la apertura de las 9:30 sin recargar (misma regla compartida que la web).
+  const [ahora, setAhora] = useState(() => new Date());
+  useEffect(() => {
+    let intervalo: ReturnType<typeof setInterval> | undefined;
+    const hastaMinuto = 60_000 - (Date.now() % 60_000);
+    const temporizador = setTimeout(() => {
+      setAhora(new Date());
+      intervalo = setInterval(() => setAhora(new Date()), 60_000);
+    }, hastaMinuto);
+    return () => {
+      clearTimeout(temporizador);
+      if (intervalo) clearInterval(intervalo);
+    };
+  }, []);
+  const empezada = enJuego ? jornadaEmpezada(enJuego.dia_inicio, ahora) : false;
+  const jornadaId = empezada ? enJuego?.id : portada.data?.ultima_cerrada?.jornada.id;
   const semana = useJornada(jornadaId);
+  // La columna de la tarjeta usa el detalle de la jornada en juego, no el de la cerrada
+  // que se enseña en «Esta semana» mientras la formada no empieza (misma clave si empezó).
+  const detalleEnJuego = useJornada(!empezada && enJuego ? enJuego.id : undefined);
+  const fuenteTarjeta = empezada ? semana.data : detalleEnJuego.data;
   const clasificacion = useClasificacion();
   const cerradas = useJornadasCerradas(9);
 
@@ -69,23 +90,24 @@ export function PantallaLiga() {
   const esTuya = (id: string | null | undefined, autor: string | null | undefined) =>
     Boolean((id && idsMias.has(id)) || (aliasPropio && autor && autor === aliasPropio));
 
-  const enJuego = portada.data?.en_juego;
   const jornadasTarjeta = useMemo<VistaJornada[]>(() => {
     const lista = [...(cerradas.data ?? [])].filter((j) => j.id !== enJuego?.id);
-    if (enJuego && semana.data) {
-      const filas = semana.data.filas;
+    if (enJuego && fuenteTarjeta) {
+      const filas = fuenteTarjeta.filas;
       const signos: Signo[] = filas.map((f) => {
         if (f.dif_sp === null || f.dif_sp === undefined) return "0";
         const dif = Number(f.dif_sp);
         return dif > 0 ? "+" : dif < 0 ? "-" : "0";
       });
-      const sp = semana.data.jornada.sp_rentabilidad == null ? null : Number(semana.data.jornada.sp_rentabilidad);
-      lista.push({ id: enJuego.id, numero: enJuego.numero, enJuego: true, signos, ganan: signos.filter((x) => x === "+").length, total: filas.length, sp });
+      const sp = fuenteTarjeta.jornada.sp_rentabilidad == null ? null : Number(fuenteTarjeta.jornada.sp_rentabilidad);
+      lista.push({ id: enJuego.id, numero: enJuego.numero, enJuego: empezada, pendiente: !empezada, diaInicio: enJuego.dia_inicio, signos, ganan: signos.filter((x) => x === "+").length, total: filas.length, sp });
     }
     return lista.slice(-10);
-  }, [cerradas.data, enJuego, semana.data]);
+  }, [cerradas.data, enJuego, fuenteTarjeta, empezada]);
 
-  const numero = portada.data?.en_juego?.numero ?? portada.data?.ultima_cerrada?.jornada.numero;
+  const numero = empezada
+    ? portada.data?.en_juego?.numero
+    : portada.data?.ultima_cerrada?.jornada.numero ?? portada.data?.en_juego?.numero;
   const total = portada.data?.temporada?.n_jornadas;
   const subtitulo = numero !== undefined && total !== undefined
     ? t("league_jornada_de", { round: numero, total })
@@ -136,6 +158,15 @@ export function PantallaLiga() {
         onPress: () => router.push("/(acceso)/entrar"),
         icono: () => null,
       }];
+
+  // Dorado solo para un primero único por encima de cero: en empate (a cero también) no hay ganador.
+  const rentsSemana = (semana.data?.filas ?? []).flatMap((f) => (f.rentabilidad == null ? [] : [Number(f.rentabilidad)]));
+  const maxSemana = rentsSemana.length ? Math.max(...rentsSemana) : null;
+  const cuentaMaxSemana = maxSemana === null ? 0 : rentsSemana.filter((r) => r === maxSemana).length;
+  const rentsTabla = (clasificacion.data?.filas ?? []).flatMap((f) =>
+    (f.acumulado?.rentabilidad == null ? [] : [Number(f.acumulado.rentabilidad)]));
+  const maxTabla = rentsTabla.length ? Math.max(...rentsTabla) : null;
+  const cuentaMaxTabla = maxTabla === null ? 0 : rentsTabla.filter((r) => r === maxTabla).length;
 
   const pieSemana = (() => {
     if (!semana.data) return null;
@@ -215,6 +246,8 @@ export function PantallaLiga() {
                   <FilaLiga
                     sinBorde={indice === 0 || anteriorTuya}
                     tuya={tuya}
+                    primero={indice === 0 && rent !== null && maxSemana !== null && maxSemana > 0
+                      && cuentaMaxSemana === 1 && rent === maxSemana}
                     posicion={indice + 1}
                     escudo={<Escudo nombre={fila.equipo.nombre} valor={escudoDeApi(fila.equipo.escudo)} casa={fila.equipo.casa} baldosa tamano={34} />}
                     nombre={fila.equipo.nombre}
@@ -262,6 +295,8 @@ export function PantallaLiga() {
                   <FilaLiga
                     sinBorde={indice === 0 || anteriorTuya}
                     tuya={tuya}
+                    primero={(fila.posicion ?? indice + 1) === 1 && rent !== null && maxTabla !== null
+                      && maxTabla > 0 && cuentaMaxTabla === 1 && rent === maxTabla}
                     posicion={fila.posicion ?? indice + 1}
                     escudo={<Escudo nombre={fila.equipo.nombre} valor={escudoDeApi(fila.equipo.escudo)} casa={fila.equipo.casa} baldosa tamano={34} />}
                     nombre={fila.equipo.nombre}

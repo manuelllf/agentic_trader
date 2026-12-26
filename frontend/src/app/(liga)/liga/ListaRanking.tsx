@@ -76,8 +76,8 @@ function GraficaSerie({ valores, vs }: { valores: number[]; vs: number | null })
   );
 }
 
-function ContenidoFilaRanking({ fila, modo, onCiclar }: {
-  fila: FilaRanking; modo: ModoRanking; onCiclar: () => void;
+function ContenidoFilaRanking({ fila, modo, onCiclar, primero = false }: {
+  fila: FilaRanking; modo: ModoRanking; onCiclar: () => void; primero?: boolean;
 }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
@@ -87,7 +87,7 @@ function ContenidoFilaRanking({ fila, modo, onCiclar }: {
     <>
       <button type="button" className="lv-fila-abre" onClick={fila.onAbrir}
         onPointerEnter={fila.alAcercar} onFocus={fila.alAcercar}>
-        <span className={`lv-pos num${fila.puesto === 1 ? " primero" : ""}`}>
+        <span className={`lv-pos num${fila.puesto === 1 && primero ? " primero" : ""}`}>
           {fila.puesto}
           {movimiento !== 0 && (
             <small className={movimiento > 0 ? "lv-sube" : "lv-baja"}
@@ -117,13 +117,13 @@ function ContenidoFilaRanking({ fila, modo, onCiclar }: {
   );
 }
 
-function FilaRankingItem({ fila, modo, onCiclar, alRef }: {
+function FilaRankingItem({ fila, modo, onCiclar, alRef, primero = false }: {
   fila: FilaRanking; modo: ModoRanking; onCiclar: () => void;
-  alRef?: (el: HTMLLIElement | null) => void;
+  alRef?: (el: HTMLLIElement | null) => void; primero?: boolean;
 }) {
   return (
     <li ref={alRef} data-clave={fila.clave} className={`lv-fila${fila.tuya ? " tuya" : ""}`}>
-      <ContenidoFilaRanking fila={fila} modo={modo} onCiclar={onCiclar} />
+      <ContenidoFilaRanking fila={fila} modo={modo} onCiclar={onCiclar} primero={primero} />
     </li>
   );
 }
@@ -171,6 +171,12 @@ export function ListaRanking({
   const [indice, setIndice] = useState(0);
   const modo = modos[indice];
   const ciclar = () => setIndice((i) => (i + 1) % modos.length);
+  // Dorado solo para un primero único y por encima de cero: en empate (a cero también) no hay ganador.
+  const rentabilidades = entradas.flatMap((e) => ("hueco" in e || e.rentabilidad == null ? [] : [e.rentabilidad]));
+  const maxima = rentabilidades.length ? Math.max(...rentabilidades) : null;
+  const primera = maxima !== null && maxima > 0 && rentabilidades.filter((r) => r === maxima).length === 1
+    ? entradas.find((e) => !("hueco" in e) && e.rentabilidad === maxima) : undefined;
+  const clavePrimera = primera && !("hueco" in primera) ? primera.clave : undefined;
   // FLIP al cambiar el orden: lo común vuela, lo que entra se funde y lo que sale se desvanece.
   // Ciclar el dato no anima: la secuencia de claves no cambia y este efecto no entra.
   const [salientes, setSalientes] = useState<SalienteRanking[]>([]);
@@ -299,7 +305,7 @@ export function ListaRanking({
         {entradas.map((entrada, i) => ("hueco" in entrada
           ? <li key={`hueco-${i}`} className="lv-hueco">{entrada.hueco}</li>
           : <FilaRankingItem key={entrada.clave} fila={entrada} modo={modo} onCiclar={ciclar}
-              alRef={registrarFila(entrada.clave)} />))}
+              primero={entrada.clave === clavePrimera} alRef={registrarFila(entrada.clave)} />))}
         {salientes.map((s) => (
           <li key={`saliente-${s.fila.clave}`} data-saliente={s.fila.clave} aria-hidden="true"
             className={`lv-fila lv-fila-saliente${s.fila.tuya ? " tuya" : ""}`}

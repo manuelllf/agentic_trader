@@ -16,8 +16,8 @@ vi.mock("next-intl", async () => {
 });
 
 const escudo = { forma: "circulo" as const, dibujo: "liso" as const, color1: "#0B6E68", color2: null, iniciales: null };
-const fila = (clave: string, nombre: string, vs: number, rentabilidad: number): FilaRanking => ({
-  clave, puesto: 1, nombre, sub: "Comunidad", escudo, serie: [0, 1, rentabilidad], vs, rentabilidad,
+const fila = (clave: string, nombre: string, vs: number, rentabilidad: number, puesto = 1): FilaRanking => ({
+  clave, puesto, nombre, sub: "Comunidad", escudo, serie: [0, 1, rentabilidad], vs, rentabilidad,
   onAbrir: () => {},
 });
 const modos = {
@@ -129,5 +129,16 @@ describe("ListaRanking", () => {
     pintar([fila("a", "Alpha", 2.1, 6.2), { hueco: "y 103 más" }], ["vs", "rent"]);
     expect(container.querySelector("li.lv-hueco")?.textContent).toBe("y 103 más");
     expect(pildoras()).toHaveLength(1);
+  });
+
+  it("con todo a cero no hay primero dorado, y con un único máximo positivo sí", () => {
+    pintar([fila("a", "Alpha", 0, 0, 1), fila("b", "Beta", 0, 0, 2)], ["rent"]);
+    expect(container.querySelector(".lv-pos.primero")).toBeNull();
+
+    pintar([fila("a", "Alpha", 1, 2, 1), fila("b", "Beta", 0, 1, 2)], ["rent"]);
+    expect(container.querySelector(".lv-pos.primero")?.textContent).toBe("1");
+
+    pintar([fila("a", "Alpha", 1, 2, 1), fila("b", "Beta", 1, 2, 2)], ["rent"]);
+    expect(container.querySelector(".lv-pos.primero")).toBeNull();
   });
 });
