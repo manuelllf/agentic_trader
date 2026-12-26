@@ -15,6 +15,7 @@ import { sessionViewKey } from "@/lib/liga/sessionView";
 import { getYo, type Yo } from "@/lib/liga/api";
 import { supabase, tokenSesion, useSupabase } from "@/lib/liga/supabase";
 import { limpiarPrivado, useCache } from "@/lib/liga/cache";
+import { borrarEnlaceRecuperacion } from "@/lib/liga/enlaceRecuperacion";
 import { useLanguage } from "@/i18n/Provider";
 import { rutaEnIdioma } from "@/i18n/rutas";
 import { aplicarTema } from "@/lib/temaRuta";
@@ -162,6 +163,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   const cerrarSesion = async () => {
     await supabase()?.auth.signOut();
+    borrarEnlaceRecuperacion();
     limpiarPrivado();
     setEstado("fuera");
   };

@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { irAPagina } from "@/lib/navegar";
 import { browserLocale, idiomaDeRuta } from "@/i18n/locale";
 import { quitarIdioma, rutaEnIdioma } from "@/i18n/rutas";
+import { borrarEnlaceRecuperacion } from "@/lib/liga/enlaceRecuperacion";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const CLAVE = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -70,6 +71,7 @@ export async function sesionCaducada(): Promise<void> {
   } catch {
     // Sin red o sin sesión que cerrar: se va a entrar igualmente.
   }
+  borrarEnlaceRecuperacion();
   const idioma = idiomaDeRuta(window.location.pathname) ?? browserLocale();
   irAPagina(rutaEnIdioma(`/entrar?next=${encodeURIComponent(aqui)}`, idioma));
 }

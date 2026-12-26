@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { rutaEnIdioma } from "@/i18n/rutas";
 import { borrarMiCuenta } from "@/lib/liga/cuenta";
+import { borrarEnlaceRecuperacion } from "@/lib/liga/enlaceRecuperacion";
 import { useSupabase } from "@/lib/liga/supabase";
 import { useSesion } from "../_sesion/SesionContext";
 import { BarraCuenta, CampoCuenta, CuerpoCuenta, useDescargarDatos } from "./marco";
@@ -32,6 +33,7 @@ export function BorrarCuenta() {
       return;
     }
     await sb.auth.signOut();
+    borrarEnlaceRecuperacion();
     window.location.replace(rutaEnIdioma("/", idioma));
   };
 

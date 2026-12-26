@@ -13,7 +13,12 @@ import { irAPagina } from "@/lib/navegar";
 import { GOOGLE_ACTIVO, APPLE_ACTIVO } from "@/lib/liga/proveedores";
 import { Boton, CampoClave } from "../_ui";
 import { BotonGoogle, Separador } from "../_ui/AccesoProveedor";
-import { entrarConAlias, misEstrategias } from "@/lib/liga/api";
+import { entrarConAlias, misEstrategias, solicitarRecuperacion } from "@/lib/liga/api";
+import { OpcionRadio } from "../_ui/OpcionRadio";
+import {
+  desdeFactor, etiquetaMetodo, fechaLarga, subMetodo, type MetodoTotp,
+} from "@/lib/liga/metodosVerificacion";
+import { leerEnlaceRecuperacionGuardado } from "@/lib/liga/enlaceRecuperacion";
 import { urlVueltaAuth } from "@/lib/liga/procedencia";
 import { codificarDestino, destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { MarcoAcceso } from "../_ui/MarcoAcceso";
@@ -37,6 +42,12 @@ export default function Entrar() {
   const [correoSinConfirmar, setCorreoSinConfirmar] = useState(false);
   const [reenviado, setReenviado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [metodos, setMetodos] = useState<MetodoTotp[]>([]);
+  const [metodoElegido, setMetodoElegido] = useState(0);
+  const [faseRecuperacion, setFaseRecuperacion] = useState<
+    { tipo: "enviada" | "pendiente"; listaEn: string } | { tipo: "admin" } | null
+  >(null);
+  const [ocupadoRecuperacion, setOcupadoRecuperacion] = useState(false);
   const next = new URLSearchParams(useBusquedaUrl()).get("next");
   const idioma = normalizeLocale(useLocale()) ?? "es";
   const destino = rutaEnIdioma(destinoSeguro(codificarDestino(next)), idioma);
@@ -138,7 +149,20 @@ export default function Entrar() {
         setError(t("system_signin_failed"));
         return;
       }
+      // Quien vuelve del correo de «listo» no tiene el móvil perdido: con la contraseña
+      // puesta va directo a la página del enlace, sin pedirle el código que no tiene.
+      // Solo ese destino: cualquier otro sigue pidiendo el segundo paso como siempre.
+      if (leerEnlaceRecuperacionGuardado()?.accion === "ejecutar") {
+        irAPagina(rutaEnIdioma("/recuperar-acceso", idioma));
+        return;
+      }
       if (data?.nextLevel === "aal2" && data.currentLevel !== "aal2") {
+        // Los métodos verificados, para elegir cuál comprueba el código. Solo esos:
+        // un alta a medias sin verificar nunca se enseña aquí.
+        const { data: factores } = await sb.auth.mfa.listFactors();
+        setMetodos((factores?.totp ?? []).filter((f) => f.status === "verified").map(desdeFactor));
+        setMetodoElegido(0);
+        setFaseRecuperacion(null);
         setPaso("codigo");
         return;
       }
@@ -156,8 +180,12 @@ export default function Entrar() {
     setOcupado(true);
     setError("");
     try {
-      const { data } = await sb.auth.mfa.listFactors();
-      const factor = data?.totp[0];
+      // El método elegido es el que se comprueba; el último usado no hace falta.
+      let factor = metodos[metodoElegido];
+      if (!factor) {
+        const { data } = await sb.auth.mfa.listFactors();
+        factor = (data?.totp ?? []).filter((f) => f.status === "verified").map(desdeFactor)[0];
+      }
       if (!factor) {
         setError(t("auth_sin_verificacion"));
         return;
@@ -175,6 +203,28 @@ export default function Entrar() {
       setError(t("system_signin_failed"));
     } finally {
       setOcupado(false);
+    }
+  };
+
+  const perdido = async () => {
+    if (ocupado || ocupadoRecuperacion) return;
+    setOcupadoRecuperacion(true);
+    setError("");
+    try {
+      const r = await solicitarRecuperacion();
+      if (r.estado === "ok") {
+        setFaseRecuperacion({ tipo: "enviada", listaEn: r.listaEn ?? "" });
+      } else if (r.estado === "pendiente") {
+        setFaseRecuperacion({ tipo: "pendiente", listaEn: r.listaEn });
+      } else if (r.estado === "admin") {
+        setFaseRecuperacion({ tipo: "admin" });
+      } else if (r.estado === "error") {
+        setError(r.mensaje || t("auth_recuperacion_error"));
+      } else {
+        setError(t("auth_recuperacion_error"));
+      }
+    } finally {
+      setOcupadoRecuperacion(false);
     }
   };
 
@@ -334,10 +384,57 @@ export default function Entrar() {
             </div>
           </form>
         </div>
+      ) : faseRecuperacion ? (
+        <div key="recuperacion" className="v3-estado">
+          {faseRecuperacion.tipo === "enviada" ? (
+            <p className="v3-nota">{t("auth_recuperacion_en_curso", { fecha: fechaLarga(faseRecuperacion.listaEn, idioma) })}</p>
+          ) : faseRecuperacion.tipo === "pendiente" ? (
+            <p className="v3-aviso" role="status">
+              {t("auth_recuperacion_pendiente", { fecha: fechaLarga(faseRecuperacion.listaEn, idioma) })}
+            </p>
+          ) : (
+            <p className="v3-aviso" role="alert">{t("auth_recuperacion_admin")}</p>
+          )}
+          <form className="v3-form" onSubmit={(e) => { e.preventDefault(); setFaseRecuperacion(null); setError(""); }}>
+            <Boton type="submit" variante="principal" ancho="completo" className="v3-principal">
+              {t("auth_entendido")}
+            </Boton>
+          </form>
+        </div>
       ) : (
         <div key={paso} className="v3-estado">
           <p className="v3-nota">{t("auth_codigo_instrucciones")}</p>
           <form className="v3-form" onSubmit={verificar}>
+            {metodos.length > 1 && (
+              <div
+                className="sg-metodos"
+                role="radiogroup"
+                aria-label={t("auth_metodo_grupo")}
+                onKeyDown={(evento) => {
+                  // Como un radio nativo: las flechas mueven foco y elección a la vez.
+                  if (!["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(evento.key)) return;
+                  if (ocupado || ocupadoRecuperacion || metodos.length < 2) return;
+                  evento.preventDefault();
+                  const botones = [...evento.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+                  const desde = Math.max(0, botones.indexOf(document.activeElement as HTMLButtonElement));
+                  const direccion = evento.key === "ArrowDown" || evento.key === "ArrowRight" ? 1 : -1;
+                  const siguiente = (desde + direccion + metodos.length) % metodos.length;
+                  setMetodoElegido(siguiente);
+                  botones[siguiente]?.focus();
+                }}
+              >
+                {metodos.map((metodo, i) => (
+                  <OpcionRadio
+                    key={metodo.id}
+                    marcada={metodoElegido === i}
+                    titulo={etiquetaMetodo(metodo, i, t)}
+                    ayuda={subMetodo(metodo, t, idioma)}
+                    disabled={ocupado || ocupadoRecuperacion}
+                    onClick={() => setMetodoElegido(i)}
+                  />
+                ))}
+              </div>
+            )}
             <CampoCodigo value={codigo} onChange={setCodigo} autoFocus disabled={ocupado} />
             {error && (
               <p className="v3-aviso" role="alert">
@@ -353,6 +450,16 @@ export default function Entrar() {
             >
               {ocupado ? t("auth_comprobando") : t("auth_seguir")}
             </Boton>
+            <div className="v3-fila">
+              <button
+                type="button"
+                className="v3-enlace"
+                disabled={ocupado || ocupadoRecuperacion}
+                onClick={() => void perdido()}
+              >
+                {t("auth_perdi_movil")}
+              </button>
+            </div>
           </form>
           <p className="v3-nota">{t("auth_codigo_cambia")}</p>
         </div>

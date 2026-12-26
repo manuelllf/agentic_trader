@@ -69,7 +69,10 @@ export const MESSAGE_SCOPES = {
   calculadoras: { domains: ["calculadoras"] },
   activos: { domains: ["activos"] },
   pantallas: { domains: ["pantallas"] },
-  auth: { domains: ["auth"] },
+  auth: {
+    domains: ["auth"],
+    keys: { account: ["account_metodo_n", "account_metodo_hoy", "account_metodo_anadido"] },
+  },
   avisosAlta: { domains: ["auth", "account"] },
   cuenta: { domains: CUENTA_DOMAINS, keys: CUENTA_KEYS },
   liga: { domains: [...CUENTA_DOMAINS, "strategies"], keys: CUENTA_KEYS },

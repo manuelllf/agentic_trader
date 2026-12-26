@@ -68,6 +68,8 @@ html[data-theme="light"] .lg main.acc.acc-v3 { background-color: transparent; ba
 }
 @keyframes v3-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .lg main.acc.acc-v3 .v3-form { display: grid; gap: 12px; margin: 0; }
+/* Métodos sobre las casillas: 18 px en total (los 12 del grid del form y estos 6), como la maqueta. */
+.lg main.acc.acc-v3 .sg-metodos { margin: 0 0 6px; }
 .lg main.acc.acc-v3 .v3-campos { display: grid; gap: 10px; }
 .lg main.acc.acc-v3 .v3-campos.v3-apagado { opacity: .6; }
 

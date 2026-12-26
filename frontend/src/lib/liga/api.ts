@@ -107,6 +107,65 @@ export async function aceptarTerminos(): Promise<Yo | string> {
 }
 
 /** Quién eres según el backend; null sin sesión o sin perfil, y lanza si no responde. */
+/** Respuesta de recuperación 2FA con el estado HTTP a la vista: la pantalla distingue
+ *  «ya hay una pendiente» (con su fecha), admin y fallo sin adivinar por el texto. */
+export type ResultadoRecuperacion =
+  | { estado: "ok"; listaEn?: string }
+  | { estado: "pendiente"; listaEn: string }
+  | { estado: "admin" }
+  | { estado: "no_valido" }
+  | { estado: "error"; mensaje: string };
+
+async function recuperacion2fa(ruta: string, cuerpo: Record<string, string>): Promise<ResultadoRecuperacion> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const sesion = await tokenSesion(ctrl.signal);
+    const res = await fetch(`${API_URL}${ruta}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept-Language": browserLocale(),
+        ...(sesion ? { Authorization: `Bearer ${sesion.token}` } : {}),
+      },
+      body: JSON.stringify(cuerpo),
+      signal: ctrl.signal,
+      cache: "no-store",
+    });
+    const datos = (await res.json().catch(() => null)) as
+      { lista_en?: string; detail?: string | { mensaje?: string; lista_en?: string } } | null;
+    if (res.ok) return { estado: "ok", listaEn: datos?.lista_en };
+    if (res.status === 403 && ruta.endsWith("/solicitar")) return { estado: "admin" };
+    if (res.status === 403 && ruta.endsWith("/ejecutar")) return { estado: "no_valido" };
+    if (res.status === 409 && ruta.endsWith("/solicitar")
+      && typeof datos?.detail === "object" && datos.detail?.lista_en) {
+      return { estado: "pendiente", listaEn: datos.detail.lista_en };
+    }
+    const detalle = typeof datos?.detail === "string" ? datos.detail : undefined;
+    if (res.status >= 500) avisarError(detalle ?? SIN_RED());
+    return { estado: "error", mensaje: detalle ?? SIN_RED() };
+  } catch {
+    return { estado: "error", mensaje: SIN_RED() };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Solicita la recuperación por correo (sesión `aal1`). La fecha de vuelta viene en `listaEn`. */
+export function solicitarRecuperacion(): Promise<ResultadoRecuperacion> {
+  return recuperacion2fa("/liga/recuperacion/solicitar", {});
+}
+
+/** Cancela con el token del correo del enlace (sin sesión hace falta) o con la sesión `aal2`. */
+export function cancelarRecuperacion(token: string): Promise<ResultadoRecuperacion> {
+  return recuperacion2fa("/liga/recuperacion/cancelar", { token });
+}
+
+/** Ejecuta con el token final y la sesión `aal1` ya puesta. */
+export function ejecutarRecuperacion(token: string): Promise<ResultadoRecuperacion> {
+  return recuperacion2fa("/liga/recuperacion/ejecutar", { token });
+}
+
 export async function getYo(): Promise<Yo | null> {
   const resultado = await llamar<Yo | null>("/liga/yo");
   if (resultado === SIN_SESION() || resultado === null) return null;

@@ -39,4 +39,14 @@ describe("enlaces universales oculto hasta tener los identificadores", () => {
     expect(config.iosBundleId).toBeUndefined();
     expect(config.androidPackage).toBeUndefined();
   });
+
+  it("la dirección de recuperar el acceso queda fuera de lo que abre la app instalada", () => {
+    const datos = aasa(completa) as { applinks: { details: { components: { "/": string }[] }[] } };
+    const ruta = "/recuperar-acceso";
+    for (const componente of datos.applinks.details[0].components) {
+      const patron = componente["/"];
+      const prefijo = patron.endsWith("/*") ? patron.slice(0, -1) : null;
+      expect(prefijo ? ruta.startsWith(prefijo) : patron === ruta).toBe(false);
+    }
+  });
 });
