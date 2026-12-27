@@ -13951,6 +13951,96 @@
         ]
       }
     },
+    "/liga/admin/procesos/dividendo/ejecutar": {
+      "post": {
+        "operationId": "dividendo_ejecutar_liga_admin_procesos_dividendo_ejecutar_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Dividendo Ejecutar Liga Admin Procesos Dividendo Ejecutar Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dividendo Ejecutar",
+        "tags": [
+          "liga-admin"
+        ]
+      }
+    },
+    "/liga/admin/procesos/dividendo/vista-previa": {
+      "post": {
+        "operationId": "dividendo_vista_previa_liga_admin_procesos_dividendo_vista_previa_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Dividendo Vista Previa Liga Admin Procesos Dividendo Vista Previa Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dividendo Vista Previa",
+        "tags": [
+          "liga-admin"
+        ]
+      }
+    },
     "/liga/admin/procesos/estado": {
       "get": {
         "operationId": "estado_general_liga_admin_procesos_estado_get",

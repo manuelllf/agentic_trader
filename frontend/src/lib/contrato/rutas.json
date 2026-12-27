@@ -226,6 +226,8 @@
   "POST /liga/admin/procesos/diario/ejecutar",
   "POST /liga/admin/procesos/diario/interruptor",
   "POST /liga/admin/procesos/diario/vista-previa",
+  "POST /liga/admin/procesos/dividendo/ejecutar",
+  "POST /liga/admin/procesos/dividendo/vista-previa",
   "POST /liga/admin/procesos/formar/ejecutar",
   "POST /liga/admin/procesos/formar/vista-previa",
   "POST /liga/admin/procesos/foto/ejecutar",

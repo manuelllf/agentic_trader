@@ -38,7 +38,8 @@ AJUSTE_UMBRAL_COMPLETO = "premio.umbral_completo"
 AJUSTE_VISIBLE = "premio.visible"
 
 _JUGADAS = text("""
-    select e.dueno_id::text as cuenta, j.numero, j.dia_inicio, r.rentabilidad
+    select e.dueno_id::text as cuenta, i.id as inscripcion, j.numero, j.dia_inicio,
+           r.rentabilidad
     from liga.inscripciones i
     join liga.estrategias e on e.id = i.estrategia_id
     join liga.perfiles_privados pp on pp.id = e.dueno_id
@@ -185,16 +186,47 @@ def estado_admin(temporada_id: int | None = None, fabrica: Fabrica = fabrica_sis
         })
 
 
-def cuentas_elegibles(db: Session, temporada_id: int, n_jornadas: int) -> list[motor.Cuenta]:
+def cuentas_elegibles(db: Session, temporada_id: int, n_jornadas: int,
+                      correcciones: dict[int, Decimal] | None = None) -> list[motor.Cuenta]:
     jugadas: dict[str, dict[int, Decimal]] = defaultdict(dict)
     meses: dict[str, set[tuple[int, int]]] = defaultdict(set)
     for f in db.execute(_JUGADAS, {"t": temporada_id}).all():
-        jugadas[f.cuenta][f.numero] = f.rentabilidad
+        jugadas[f.cuenta][f.numero] = (correcciones or {}).get(
+            getattr(f, "inscripcion", None), f.rentabilidad)
         meses[f.cuenta].add((f.dia_inicio.year, f.dia_inicio.month))
     return [motor.Cuenta(cuenta, len(por_jornada), motor.acumulada(
                 por_jornada.get(n) for n in range(1, n_jornadas + 1)))
             for cuenta, por_jornada in sorted(jugadas.items())
             if len(meses[cuenta]) >= motor.MIN_MESES]
+
+
+def cambia_con(db: Session, temporada_id: int,
+               correcciones: dict[int, Decimal]) -> bool:
+    """Si rehacer una rentabilidad cambia el premio ya calculado de la temporada."""
+    calculado = db.get(PremioTemporada, temporada_id)
+    temporada = db.execute(text(
+        "select cuenta, n_jornadas from liga.temporadas where id = :t"),
+        {"t": temporada_id}).one_or_none()
+    if calculado is None or temporada is None or not temporada.cuenta:
+        return False
+    cuentas = cuentas_elegibles(db, temporada_id, temporada.n_jornadas,
+                                correcciones=correcciones)
+    repartidos = {p.cuenta: p for p in motor.repartir(
+        cuentas, motor.IMPORTES[calculado.escalon])} if calculado.escalon else {}
+    guardados = {str(f.usuario_id): f for f in db.execute(text(
+        "select usuario_id, jornadas_jugadas, rentabilidad, puesto, importe "
+        "from liga.premios where temporada_id = :t"), {"t": temporada_id}).all()}
+    if set(guardados) != {c.id for c in cuentas}:
+        return True
+    for c in cuentas:
+        g, p = guardados[c.id], repartidos.get(c.id)
+        if (g.jornadas_jugadas != c.jornadas
+                or Decimal(str(g.rentabilidad)) != c.rentabilidad.quantize(
+                    Decimal("0.0001"), rounding=ROUND_HALF_UP)
+                or g.puesto != (p.puesto if p else None)
+                or g.importe != (p.importe if p else None)):
+            return True
+    return False
 
 
 def calcular(temporada_id: int, fabrica: Fabrica = fabrica_sistema,

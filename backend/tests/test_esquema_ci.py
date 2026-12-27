@@ -117,6 +117,16 @@ def test_esquema_ci_refleja_095_recuperacion_2fa() -> None:
     assert "grant select on table liga.recuperaciones_2fa to authenticated" in bajo
 
 
+def test_esquema_ci_refleja_096_correccion_dividendo() -> None:
+    texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
+    bajo = texto.lower()
+    assert int(_marca("migraciones-liga")) >= 96
+    assert "create function liga.resultados_guarda() returns trigger" in bajo
+    assert "app.corregir_resultados" in bajo
+    assert ("on liga.resultados for each row execute function "
+            "liga.resultados_guarda();") in bajo
+
+
 def test_esquema_ci_refleja_094_lectura_del_agente() -> None:
     texto = (RAIZ / "tests" / "esquema_ci.sql").read_text(encoding="utf-8")
     for tabla in ("scan_runs", "fundamentals_snapshot"):

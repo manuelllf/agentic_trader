@@ -47,6 +47,12 @@ export function VistaPrevia({ proceso, datos, hecho }: { proceso: string; datos:
     }
   }
   const motivos = Array.isArray(datos.motivos) ? datos.motivos.filter((m): m is string => typeof m === "string") : [];
+  const correccionesDiv = proceso === "dividendo" && Array.isArray(datos.correcciones)
+    ? datos.correcciones as Datos[] : [];
+  const spDiv = proceso === "dividendo" && datos.sp && typeof datos.sp === "object"
+    ? datos.sp as Datos : null;
+  const cifras = (antes: unknown, despues: unknown) =>
+    `${t("admin_previa_antes")}: ${porcentajeConSigno(String(antes), locale)} · ${t("admin_previa_despues")}: ${porcentajeConSigno(String(despues), locale)}`;
   return (
     <>
       {hecho && <Grupo><Celda titulo={t("admin_liga_done")} /></Grupo>}
@@ -62,6 +68,14 @@ export function VistaPrevia({ proceso, datos, hecho }: { proceso: string; datos:
             const largo = typeof valor === "string" && valor.length > LARGO;
             return <Celda key={etiqueta} titulo={t(`admin_previa_${etiqueta}`)} valor={largo ? undefined : valor} subtitulo={largo ? valor : undefined} />;
           })}
+        </Grupo>
+      )}
+      {(spDiv || correccionesDiv.length > 0) && (
+        <Grupo>
+          {spDiv && <Celda titulo={t("admin_previa_sp")} subtitulo={cifras(spDiv.antes, spDiv.despues)} />}
+          {correccionesDiv.map((c, i) => (
+            <Celda key={i} titulo={String(c.nombre ?? "")} subtitulo={cifras(c.antes, c.despues)} />
+          ))}
         </Grupo>
       )}
     </>

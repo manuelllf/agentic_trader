@@ -139,10 +139,16 @@ def _escribir(db: Session, jornada_id: int, actor: str | None, aceptar_sin_cierr
         where t.id = :t and not exists (
           select 1 from liga.jornadas j where j.temporada_id = t.id and j.estado <> 'cerrada')
     """), {"t": j.temporada_id})
-    auditar(db, "proceso.cerrar", f"jornada:{j.id}",
-            {"resultados": len(calculo["filas"]), "sp_rentabilidad": calculo["sp_rentabilidad"],
-             "sin_cierre_aceptado": faltan},
-            actor)
+    detalle = {"resultados": len(calculo["filas"]), "sp_rentabilidad": calculo["sp_rentabilidad"],
+               "sin_cierre_aceptado": faltan, "dividendos": calculo.get("dividendos", [])}
+    try:  # anotar los dividendos no puede tumbar el cierre: savepoint y, si falla, sin registro
+        with db.begin_nested():
+            auditar(db, "proceso.cerrar", f"jornada:{j.id}", detalle, actor)
+            db.flush()
+    except Exception:
+        logger.exception("No se pudieron anotar los dividendos del cierre %s", j.id)
+        auditar(db, "proceso.cerrar", f"jornada:{j.id}",
+                {k: v for k, v in detalle.items() if k != "dividendos"}, actor)
     db.commit()
     return para_json({"jornada_id": j.id, "estado": j.estado, **calculo})
 

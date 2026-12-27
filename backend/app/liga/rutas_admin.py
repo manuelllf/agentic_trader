@@ -24,7 +24,16 @@ from app.liga import (
 )
 from app.liga.auth import Identidad, require_admin
 from app.liga.db import db_usuario
-from app.liga.procesos import cerrar, diario, estado, formar, foto, premio, temporadas
+from app.liga.procesos import (  # noqa: I001
+    cerrar,
+    diario,
+    dividendo,
+    estado,
+    formar,
+    foto,
+    premio,
+    temporadas,
+)
 from app.liga.procesos.comun import ErrorProceso
 
 router = APIRouter(prefix="/liga/admin", tags=["liga-admin"])
@@ -160,6 +169,18 @@ def cerrar_vista_previa(body: JornadaIn) -> dict:
 def cerrar_ejecutar(body: CerrarIn, ident: Identidad = Depends(require_admin)) -> dict:
     return _llamar(cerrar.ejecutar, body.jornada_id, actor=ident.uid,
                    aceptar_sin_cierre=body.aceptar_sin_cierre)
+
+
+# ---- Dividendo del último día de la última ronda cerrada ----------------------------------
+
+@_procesos.post("/dividendo/vista-previa", dependencies=ADMIN)
+def dividendo_vista_previa() -> dict:
+    return _llamar(dividendo.vista_previa)
+
+
+@_procesos.post("/dividendo/ejecutar", dependencies=ADMIN)
+def dividendo_ejecutar(ident: Identidad = Depends(require_admin)) -> dict:
+    return _llamar(dividendo.ejecutar, actor=ident.uid)
 
 
 # ---- El premio anual ----------------------------------------------------------------------------

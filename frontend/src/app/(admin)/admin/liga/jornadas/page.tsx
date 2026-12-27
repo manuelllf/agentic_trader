@@ -187,6 +187,8 @@ export default function JornadasAdmin() {
             )}
             <Celda titulo={t("admin_liga_run_now")} tono="accion" deshabilitada={ocupado}
               onClick={() => void abrir({ proceso: "diario", titulo: t("admin_liga_process_title_daily"), cuerpo: {} })} />
+            <Celda titulo={t("admin_liga_dividend_check")} tono="accion" deshabilitada={ocupado}
+              onClick={() => void abrir({ proceso: "dividendo", titulo: t("admin_liga_dividend_check"), cuerpo: {} })} />
             <Celda titulo={t("admin_liga_resumen_probar_mensual")} tono="accion" deshabilitada={resumenOcupado} onClick={() => void probarResumen()} />
           </Grupo>
           {resumenError && <p className="pnl-solo-lector" role="alert">{resumenMensaje}</p>}

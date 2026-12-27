@@ -14,6 +14,7 @@ export function nombreProceso(id: string): string {
   const claves: Record<string, string> = {
     temporadas: "admin_liga_process_seasons", foto: "admin_liga_process_photo",
     formar: "admin_liga_process_form", diario: "admin_liga_process_daily", cerrar: "admin_liga_process_close",
+    dividendo: "admin_liga_process_dividend",
   };
   return claves[id] ?? id;
 }

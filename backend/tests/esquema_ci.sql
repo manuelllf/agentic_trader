@@ -1,4 +1,4 @@
--- migraciones-liga: 095
+-- migraciones-liga: 096
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -1303,6 +1303,23 @@ begin
   end if;
 end;
 $$;
+
+
+--
+-- Name: resultados_guarda(); Type: FUNCTION; Schema: liga; Owner: -
+--
+
+CREATE FUNCTION liga.resultados_guarda() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $_$
+begin
+  if tg_op = 'UPDATE' and current_user = 'postgres' and current_setting('app.corregir_resultados', true) = '1' and new.inscripcion_id is not distinct from old.inscripcion_id and new.puntos is not distinct from old.puntos then
+    return new;
+  end if;
+  raise exception '%.% es de solo añadir', tg_table_schema, tg_table_name
+    using errcode = 'P0001';
+end $_$;
 
 
 --
@@ -8705,7 +8722,7 @@ CREATE TRIGGER solo_anadir BEFORE DELETE OR UPDATE ON liga.recetas FOR EACH ROW 
 -- Name: resultados solo_anadir; Type: TRIGGER; Schema: liga; Owner: -
 --
 
-CREATE TRIGGER solo_anadir BEFORE DELETE OR UPDATE ON liga.resultados FOR EACH ROW EXECUTE FUNCTION liga.solo_anadir();
+CREATE TRIGGER solo_anadir BEFORE DELETE OR UPDATE ON liga.resultados FOR EACH ROW EXECUTE FUNCTION liga.resultados_guarda();
 
 
 --

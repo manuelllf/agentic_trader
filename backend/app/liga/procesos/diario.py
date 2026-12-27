@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as hora_del_dia
 from decimal import Decimal
@@ -55,10 +56,21 @@ def ultimo_dia(db: Session, j: Jornada, hasta: date | None = None) -> date | Non
         {"t": SPY, "a": j.dia_base, "b": tope}).scalar()
 
 
+def con_dividendos(cierres: dict[str, list[precios.Cierre]],
+                   forzar: dict[tuple[str, date], float]) -> dict[str, list[precios.Cierre]]:
+    """Las mismas series con los dividendos de la tabla en los importes dados, para rehacer
+    una cifra con otros dividendos (corrección del último día)."""
+    return {t: [replace(c, dividendo=forzar[(t, c.dia)]) if (t, c.dia) in forzar else c
+                for c in serie]
+            for t, serie in cierres.items()}
+
+
 def calcular(db: Session, j: Jornada, dia: date,
-             cotizaciones: dict[str, list[precios.Cierre]] | None = None) -> dict:
+             cotizaciones: dict[str, list[precios.Cierre]] | None = None,
+             forzar_dividendos: dict[tuple[str, date], float] | None = None) -> dict:
     """Rentabilidad de cada inscripción y del S&P desde el cierre del día base hasta `dia`, con
-    el motor (`rentabilidad`) y su diferencia frente al S&P."""
+    el motor (`rentabilidad`) y su diferencia frente al S&P. `forzar_dividendos` rehace la
+    cuenta con esos importes (corrección del último día)."""
     filas = db.execute(text("""
         select i.id, i.estrategia_id, i.estado, e.nombre, e.tipo, e.casa_clave
         from liga.inscripciones i join liga.estrategias e on e.id = i.estrategia_id
@@ -67,10 +79,21 @@ def calcular(db: Session, j: Jornada, dia: date,
     pos = datos.posiciones(db, [f.id for f in filas])
     tickers = {t for ps in pos.values() for t, _ in ps} | {SPY}
     # Los huecos de Omega no están en liga.posiciones, pero también necesitan precio en la ficha.
-    tickers.update(o.ticker for o in omega.operaciones(db, j))
+    ops_omega = omega.operaciones(db, j)
+    tickers.update(o.ticker for o in ops_omega)
     cierres = precios.series(db, sorted(tickers), j.dia_base, dia)
     if cotizaciones:
         cierres = superponer(cierres, cotizaciones, j.dia_base, dia)
+    if forzar_dividendos:
+        cierres = con_dividendos(cierres, forzar_dividendos)
+    # Los dividendos que esta misma cuenta ha sumado: mismas series, sin releer la BD.
+    en_cartera = {t for ps in pos.values() for t, _ in ps} | {SPY}
+    tenia_omega = {(o.ticker, c.dia) for o in ops_omega for c in cierres.get(o.ticker, [])
+                   if c.dividendo > 0 and o.entrada_dia < c.dia <= (o.salida_dia or dia)}
+    dividendos = [{"ticker": t, "dia": c.dia, "dividendo": Decimal(str(c.dividendo))}
+                  for t, serie in sorted(cierres.items()) for c in serie
+                  if c.dividendo > 0 and j.dia_base < c.dia <= dia
+                  and (t in en_cartera or (t, c.dia) in tenia_omega)]
     try:
         sp = rentabilidad_sp(cierres.get(SPY, []), j.dia_base, dia)
     except ValueError as e:
@@ -82,8 +105,9 @@ def calcular(db: Session, j: Jornada, dia: date,
                 "tipo": f.tipo, "casa_clave": f.casa_clave, "estado": f.estado}
         try:
             if f.casa_clave == "omega":
-                r, sin_cierre = (omega.rentabilidad(db, j, dia, cotizaciones=cotizaciones)
-                                 if cotizaciones else omega.rentabilidad(db, j, dia))
+                r, sin_cierre = omega.rentabilidad(
+                    db, j, dia, cotizaciones=cotizaciones,
+                    forzar_dividendos=forzar_dividendos)
             else:
                 r = rentabilidad_cartera(pos[f.id], cierres, j.dia_base, dia) if pos[f.id] \
                     else Decimal("0.0000")
@@ -97,22 +121,25 @@ def calcular(db: Session, j: Jornada, dia: date,
             dif = abs(dif)  # nunca «−0,0»
         salida.append({**fila, "rentabilidad": r, "dif": dif,
                        "sin_cierre": sin_cierre,
-                       "serie": _serie(db, j, f, pos[f.id], cierres, sesiones, cotizaciones)})
+                       "serie": _serie(db, j, f, pos[f.id], cierres, sesiones, cotizaciones,
+                                       forzar_dividendos)})
     salida.sort(key=lambda x: (x["rentabilidad"] is None, -(x["rentabilidad"] or 0)))
-    return {"dia": dia, "sp_rentabilidad": sp, "filas": salida,
+    return {"dia": dia, "sp_rentabilidad": sp, "filas": salida, "dividendos": dividendos,
             "por_ticker": cotizaciones_posiciones(cierres, j.dia_base, dia)}
 
 
 def _serie(db: Session, j: Jornada, f, posiciones: list, cierres: dict[str, list[precios.Cierre]],
-           sesiones: list[date], cotizaciones: dict | None) -> list[Decimal]:
+           sesiones: list[date], cotizaciones: dict | None,
+           forzar_dividendos: dict[tuple[str, date], float] | None = None) -> list[Decimal]:
     """Rentabilidad de la inscripción en cada sesión desde el día base: la serie de la tabla viva.
     Se saca de los mismos precios que el cálculo del día, sin releerlos."""
     salida = []
     for dia_sesion in sesiones:
         try:
             if f.casa_clave == "omega":
-                salida.append((omega.rentabilidad(db, j, dia_sesion, cotizaciones=cotizaciones)
-                               if cotizaciones else omega.rentabilidad(db, j, dia_sesion))[0])
+                salida.append(omega.rentabilidad(
+                    db, j, dia_sesion, cotizaciones=cotizaciones,
+                    forzar_dividendos=forzar_dividendos)[0])
             else:
                 salida.append(rentabilidad_cartera(posiciones, cierres, j.dia_base, dia_sesion)
                               if posiciones else Decimal("0.0000"))
@@ -404,6 +431,24 @@ def _inicios(db: Session) -> dict[str, date]:
     return inicio
 
 
+def _inicios_cerrada(db: Session) -> dict[str, date]:
+    """Lo de la última ronda cerrada, en lote aparte hasta que cierre la siguiente."""
+    ultima = db.scalars(select(Jornada).where(Jornada.estado == "cerrada")
+                        .order_by(Jornada.dia_fin.desc(), Jornada.id.desc())).first()
+    if ultima is None:
+        return {}
+    inicio = {SPY: ultima.dia_base}
+    for t in db.execute(text("""
+        select distinct p.ticker from liga.posiciones p
+        join liga.inscripciones i on i.id = p.inscripcion_id where i.jornada_id = :j
+    """), {"j": ultima.id}).scalars():
+        inicio[t] = ultima.dia_base
+    for o in omega.operaciones(db, ultima):
+        inicio[o.ticker] = min(inicio.get(o.ticker, o.entrada_dia), o.entrada_dia,
+                               ultima.dia_base)
+    return inicio
+
+
 def activo(db: Session) -> bool:
     valor = db.execute(text("select valor from liga.ajustes where clave = :c"),
                        {"c": AJUSTE_ACTIVO}).scalar()
@@ -482,8 +527,30 @@ def ejecutar(fabrica: Fabrica = fabrica_sistema, actor: str | None = None) -> di
             auditar(db, "proceso.diario", None,
                     {"tickers": len(inicio), "filas": filas, "catalogo": catalogo}, actor)
             db.commit()
-            return {"tickers": len(inicio), "filas": filas, "omega": huecos,
-                    "catalogo": catalogo}
+            resultado = {"tickers": len(inicio), "filas": filas, "omega": huecos,
+                         "catalogo": catalogo}
+        # Lote aparte para la última cerrada: si un ticker suyo murió, el lote normal ya quedó.
+        inicio_cerrada: dict[str, date] = {}
+        try:
+            with sesion(fabrica) as db:
+                inicio_cerrada = _inicios_cerrada(db)
+                filas_cerrada = precios.al_dia(db, inicio_cerrada) if inicio_cerrada else 0
+            resultado["ultima_cerrada"] = {"tickers": len(inicio_cerrada), "filas": filas_cerrada}
+        except Exception:
+            logger.exception("No se pudieron descargar los tickers de la última ronda cerrada")
+            if inicio_cerrada:
+                resultado["ultima_cerrada"] = {"error": True}
+        # Tras la descarga, el dividendo tardío de la última ronda cerrada.
+        from app.liga.procesos import dividendo
+
+        correccion = dividendo.tras_descarga(fabrica, actor)
+        if correccion and (correccion.get("corregida")
+                           or correccion.get("motivo") in {"no_reproduce",
+                                                            "dividendos_cambiados",
+                                                            "premio_ya_calculado",
+                                                            "error_calculo"}):
+            resultado["dividendo"] = correccion
+        return resultado
     except Exception as e:
         auditar_fallo(fabrica, "diario", None, e, actor)
         raise
