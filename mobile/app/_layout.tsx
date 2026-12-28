@@ -2,7 +2,9 @@ import "@/compartido/ui/polyfillIntl";
 import { Platform } from "react-native";
 import type { ReactNode } from "react";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter } from "expo-router";
+import {
+  DarkTheme, DefaultTheme, Stack, ThemeProvider, useGlobalSearchParams, usePathname, useRouter,
+} from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { Proveedores } from "@/compartido/Proveedores";
@@ -14,7 +16,10 @@ import { notificaciones } from "@/infra/notificaciones";
 import { BandaSinRed } from "@/compartido/ui/BandaSinRed";
 import { useQuery } from "@tanstack/react-query";
 import { useYo } from "@/compartido/liga/datos";
-import { debeCompletarCuenta, debeIrADosPasos } from "@/compartido/liga/completar";
+import {
+  conQuery, debeCompletarCuenta, debeIrADosPasos, guardarDestinoAal2, rutaExentaDeDosPasos,
+} from "@/compartido/liga/completar";
+import { registrarAlFaltaAal2 } from "@/compartido/api/Api";
 import { useSesion, useSesiones } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
 import { PantallaError } from "@/funciones/errores";
@@ -64,6 +69,7 @@ function Contenido(): ReactNode {
   const { color, esquema } = useTema();
   const router = useRouter();
   const ruta = usePathname();
+  const parametros = useGlobalSearchParams();
   const sesion = useSesion();
   const sesiones = useSesiones();
   const yo = useYo(sesion.estado === "dentro");
@@ -80,6 +86,7 @@ function Contenido(): ReactNode {
     if (sesion.estado !== "dentro" || niveles.isFetching) return;
     const nivel = niveles.data;
     if (nivel && debeIrADosPasos(nivel.actual, nivel.siguiente, ruta)) {
+      guardarDestinoAal2(conQuery(ruta, parametros));
       router.dismissAll();
       router.replace("/(acceso)/dos-pasos");
       return;
@@ -87,7 +94,15 @@ function Contenido(): ReactNode {
     if (yo.data && debeCompletarCuenta(yo.data.pendiente === true, ruta)) {
       router.replace("/(acceso)/completar");
     }
-  }, [sesion.estado, niveles.data, niveles.isFetching, yo.data, ruta, router]);
+  }, [sesion.estado, niveles.data, niveles.isFetching, yo.data, ruta, parametros, router]);
+  // E4: si la lectura de niveles falla y el servidor deniega con falta_aal2, la misma
+  // salida a dos-pasos (exenta en las pantallas de acceso, sin bucle).
+  useEffect(() => registrarAlFaltaAal2(() => {
+    if (rutaExentaDeDosPasos(ruta)) return;
+    guardarDestinoAal2(conQuery(ruta, parametros));
+    router.dismissAll();
+    router.replace("/(acceso)/dos-pasos");
+  }), [ruta, parametros, router]);
   // Sin esto la navegación va siempre en claro y el cristal de las barras sale gris sobre negro.
   const base = esquema === "oscuro" ? DarkTheme : DefaultTheme;
   const tema = { ...base, colors: { ...base.colors, primary: color.accent, background: color.bg, text: color.ink } };

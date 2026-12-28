@@ -2,6 +2,7 @@ import { browserText } from "../../i18n/browser";
 import { browserLocale } from "../../i18n/locale";
 // Cliente de `/liga/yo/exportar` y `DELETE /liga/yo` (plan §15, D17). Reusa `tokenSesion` de
 // `./supabase`, igual que `api.ts` (que no se toca aquí: lo edita otro agente en paralelo).
+import { fetchPrivado } from "./avisoAal2";
 import { tokenSesion } from "./supabase";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -12,7 +13,7 @@ export async function exportarMisDatos(): Promise<{ texto: string } | { error: s
   const sesion = await tokenSesion();
   if (!sesion) return { error: browserText("system_session_expired") };
   try {
-    const res = await fetch(`${API_URL}/liga/yo/exportar`, {
+    const res = await fetchPrivado(`${API_URL}/liga/yo/exportar`, {
       headers: { Authorization: `Bearer ${sesion.token}`, "Accept-Language": browserLocale() },
       cache: "no-store",
     });
@@ -32,7 +33,7 @@ export async function borrarMiCuenta(confirmacion: string): Promise<string | nul
   const sesion = await tokenSesion();
   if (!sesion) return browserText("system_session_expired");
   try {
-    const res = await fetch(`${API_URL}/liga/yo`, {
+    const res = await fetchPrivado(`${API_URL}/liga/yo`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${sesion.token}`, "Accept-Language": browserLocale(), "Content-Type": "application/json" },
       body: JSON.stringify({ confirmacion }),

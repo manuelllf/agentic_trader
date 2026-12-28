@@ -12,6 +12,8 @@ const estado = vi.hoisted(() => ({
   getPermisosMcp: vi.fn(),
   guardarPermisoMcp: vi.fn(),
   borrarPermisoMcp: vi.fn(),
+  getYo: vi.fn(),
+  confirmarPermisoMcp: vi.fn(),
   clipboardWrite: vi.fn(),
   windowOpen: vi.fn(),
 }));
@@ -47,6 +49,8 @@ vi.mock("@/lib/liga/api", () => ({
   getPermisosMcp: (...args: unknown[]) => estado.getPermisosMcp(...args),
   guardarPermisoMcp: (...args: unknown[]) => estado.guardarPermisoMcp(...args),
   borrarPermisoMcp: (...args: unknown[]) => estado.borrarPermisoMcp(...args),
+  getYo: (...args: unknown[]) => estado.getYo(...args),
+  confirmarPermisoMcp: (...args: unknown[]) => estado.confirmarPermisoMcp(...args),
 }));
 vi.mock("./asistentes/habilitado", () => ({
   asistentesMcpHabilitado: () => estado.habilitado,
@@ -106,8 +110,14 @@ beforeEach(() => {
     client_id: "client-claude",
     borradores: true,
     actualizado_en: "2026-12-15T20:00:00Z",
+    confirmado_aal2_en: "2026-12-26T09:00:00Z",
   });
   estado.borrarPermisoMcp.mockResolvedValue(true);
+  estado.getYo.mockReset().mockResolvedValue({ aal2: false });
+  estado.confirmarPermisoMcp.mockReset().mockResolvedValue({
+    client_id: "client-claude", borradores: false, actualizado_en: "2026-12-15T20:00:00Z",
+    confirmado_aal2_en: "2026-12-26T10:00:00Z",
+  });
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: { writeText: estado.clipboardWrite },
@@ -402,5 +412,34 @@ describe("AsistentesCuenta", () => {
       finRevocar({ data: {}, error: null });
     });
     expect(el.textContent).toContain("Todos los planes. Se añade desde la web");
+  });
+
+  it("con sesión aal2 y asistente sin confirmar ofrece reconfirmar con el código una vez", async () => {
+    estado.listGrants.mockResolvedValue({ data: [claudeGrant], error: null });
+    estado.getPermisosMcp.mockResolvedValue([
+      { client_id: "client-claude", borradores: true, actualizado_en: "2026-12-15T20:00:00Z",
+        confirmado_aal2_en: null },
+    ]);
+    estado.getYo.mockResolvedValue({ aal2: true });
+    const { el } = montarEnCuenta(createElement(AsistentesCuenta));
+    await esperar();
+    clic(botonConTexto(el, "Claude"));
+    expect(el.textContent).toContain("Confirmar con el código");
+    clic(botonConTexto(el, "Confirmar con el código"));
+    await esperar();
+    expect(estado.confirmarPermisoMcp).toHaveBeenCalledWith("client-claude");
+    expect(el.textContent).not.toContain("se conectó antes de activar el segundo paso");
+  });
+
+  it("sin aal2 no ofrece reconfirmar aunque falte la marca", async () => {
+    estado.listGrants.mockResolvedValue({ data: [claudeGrant], error: null });
+    estado.getPermisosMcp.mockResolvedValue([
+      { client_id: "client-claude", borradores: true, actualizado_en: "2026-12-15T20:00:00Z",
+        confirmado_aal2_en: null },
+    ]);
+    const { el } = montarEnCuenta(createElement(AsistentesCuenta));
+    await esperar();
+    clic(botonConTexto(el, "Claude"));
+    expect(el.textContent).not.toContain("Confirmar con el código");
   });
 });

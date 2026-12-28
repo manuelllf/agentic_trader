@@ -1911,6 +1911,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/mcp-permisos/{client_id}/confirmar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmar Permiso Mcp
+         * @description Reconfirmar un asistente ya conectado desde Cuenta: con la sesión en aal2 pone la
+         *     marca que la puerta exige al token del asistente. Sin aal2 no sella nada.
+         */
+        post: operations["confirmar_permiso_mcp_liga_mcp_permisos__client_id__confirmar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/mcp/borradores": {
         parameters: {
             query?: never;
@@ -5219,6 +5240,8 @@ export interface components {
             borradores: boolean;
             /** Client Id */
             client_id: string;
+            /** Confirmado Aal2 En */
+            confirmado_aal2_en?: string | null;
         };
         /** MercadoAprenderOut */
         MercadoAprenderOut: {
@@ -11134,6 +11157,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmar_permiso_mcp_liga_mcp_permisos__client_id__confirmar_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpPermisoOut"];
+                };
             };
             /** @description Validation Error */
             422: {

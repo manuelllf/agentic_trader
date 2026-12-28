@@ -145,3 +145,13 @@ export function mapaPermisos(permisos: readonly { client_id: string; borradores:
   for (const item of permisos) mapa[item.client_id] = Boolean(item.borradores);
   return mapa;
 }
+
+
+/** Confirmados en aal2 por cliente, tal como salen de /liga/mcp-permisos. */
+export function mapaConfirmados(
+  permisos: readonly { client_id: string; confirmado_aal2_en?: string | null }[],
+): Record<string, boolean> {
+  const mapa: Record<string, boolean> = {};
+  for (const item of permisos) mapa[item.client_id] = Boolean(item.confirmado_aal2_en);
+  return mapa;
+}

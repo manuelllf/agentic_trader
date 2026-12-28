@@ -5,7 +5,9 @@ import type { OAuthGrant, SupabaseClient } from "@supabase/supabase-js";
 import { fecha, type Locale } from "@vennett/liga-dominio";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "@/components/Enlace";
-import { borrarPermisoMcp, getGrantsOAuth, getPermisosMcp, guardarPermisoMcp } from "@/lib/liga/api";
+import {
+  borrarPermisoMcp, confirmarPermisoMcp, getGrantsOAuth, getPermisosMcp, getYo, guardarPermisoMcp,
+} from "@/lib/liga/api";
 import { invalidar } from "@/lib/liga/cache";
 import { useSupabase } from "@/lib/liga/supabase";
 import { Interruptor } from "./Interruptor";
@@ -23,7 +25,8 @@ import {
 
 type EstadoLista =
   | { tipo: "cargando" }
-  | { tipo: "listo"; grants: OAuthGrant[]; permisos: Record<string, boolean> }
+  | { tipo: "listo"; grants: OAuthGrant[]; permisos: Record<string, boolean>;
+      confirmados: Record<string, boolean>; aal2: boolean }
   | { tipo: "error" };
 
 type VistaAsistentes =
@@ -113,6 +116,7 @@ function AsistentesCuentaContenido() {
   const idioma: Locale = locale === "en" ? "en" : "es";
   const sb = useSupabase();
   const { avisar } = useNavCuenta();
+  const [confirmandoCodigo, setConfirmandoCodigo] = useState<Record<string, boolean>>({});
   const [estado, setEstado] = useState<EstadoLista>({ tipo: "cargando" });
   const [vista, setVista] = useState<VistaAsistentes>({ tipo: "lista" });
   const [copiadoUrl, setCopiadoUrl] = useState(false);
@@ -129,15 +133,23 @@ function AsistentesCuentaContenido() {
 
   const cargar = useCallback(async (cliente: SupabaseClient): Promise<EstadoLista> => {
     try {
-      const [grants, permisosRes] = await Promise.all([
+      const [grants, permisosRes, yoRes] = await Promise.all([
         getGrantsOAuth(cliente),
         getPermisosMcp().catch(() => null),
+        getYo().catch(() => null),
       ]);
       const permisos: Record<string, boolean> = {};
+      const confirmados: Record<string, boolean> = {};
       if (Array.isArray(permisosRes)) {
-        for (const item of permisosRes) permisos[item.client_id] = Boolean(item.borradores);
+        for (const item of permisosRes) {
+          permisos[item.client_id] = Boolean(item.borradores);
+          confirmados[item.client_id] = Boolean(item.confirmado_aal2_en);
+        }
       }
-      return { tipo: "listo", grants, permisos };
+      return {
+        tipo: "listo", grants, permisos, confirmados,
+        aal2: typeof yoRes === "object" && yoRes !== null && Boolean(yoRes.aal2),
+      };
     } catch {
       return { tipo: "error" };
     }
@@ -231,6 +243,34 @@ function AsistentesCuentaContenido() {
     } finally {
       guardandoRef.current.delete(clientId);
       setGuardandoPermisos((prev) => {
+        const next = { ...prev };
+        delete next[clientId];
+        return next;
+      });
+    }
+  };
+
+  const confirmarAsistente = async (grant: OAuthGrant) => {
+    const clientId = grant.client.id;
+    if (estado.tipo !== "listo" || confirmandoCodigo[clientId]) return;
+    const nombre = nombreAsistente(grant, t("app_cuenta_asistentes_sin_nombre"));
+    setConfirmandoCodigo((prev) => ({ ...prev, [clientId]: true }));
+    setErrorPermiso(null);
+    try {
+      const res = await confirmarPermisoMcp(clientId);
+      if (typeof res === "string" || !res.confirmado_aal2_en) {
+        setErrorPermiso(t("app_cuenta_asistentes_error_confirmar", { nombre }));
+      } else {
+        setEstado((prev) =>
+          prev.tipo === "listo"
+            ? { ...prev, confirmados: { ...prev.confirmados, [clientId]: true } }
+            : prev,
+        );
+      }
+    } catch {
+      setErrorPermiso(t("app_cuenta_asistentes_error_confirmar", { nombre }));
+    } finally {
+      setConfirmandoCodigo((prev) => {
         const next = { ...prev };
         delete next[clientId];
         return next;
@@ -393,6 +433,24 @@ function AsistentesCuentaContenido() {
               />
             </li>
           </Grupo>
+          {estado.aal2 && !estado.confirmados[clientId] && (
+            <Grupo>
+              <li className="cu-asist-perm">
+                <span className="t">
+                  <span>{t("app_cuenta_asistentes_confirmar_codigo")}</span>
+                  <small>{t("app_cuenta_asistentes_confirmar_codigo_desc")}</small>
+                </span>
+                <button
+                  type="button"
+                  className="cu-btn-app"
+                  disabled={Boolean(confirmandoCodigo[clientId]) || revocandoId !== null}
+                  onClick={() => void confirmarAsistente(grantActivo)}
+                >
+                  {t("app_cuenta_asistentes_confirmar_codigo")}
+                </button>
+              </li>
+            </Grupo>
+          )}
           {errorPermiso && (
             <p className="cu-error" role="alert">
               {errorPermiso}

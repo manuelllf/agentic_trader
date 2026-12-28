@@ -622,5 +622,7 @@
   "api_error_pantalla_no_encontrada": "Esa pantalla no existe.",
   "api_error_el_chat_no_esta_disponible_todavia": "El chat no está disponible todavía.",
   "api_error_presupuesto_ia_agotado_mensaje_no_enviado": "El presupuesto de IA está agotado: el mensaje no se envió ni se llamó al modelo.",
-  "api_error_agente_no_disponible_ahora_mensaje_no_enviado": "El agente no está disponible ahora mismo: el mensaje no se envió."
+  "api_error_agente_no_disponible_ahora_mensaje_no_enviado": "El agente no está disponible ahora mismo: el mensaje no se envió.",
+  "api_error_falta_aal2": "Falta el código de verificación en dos pasos.",
+  "api_error_falta_confirmar_aal2": "Falta confirmar este asistente con el segundo paso en tu cuenta (Cuenta > Asistentes)."
 }

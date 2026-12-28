@@ -2,9 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { errorDeApi, useApi, useUrlWeb } from "@/compartido/api/Api";
 import type { AsistenteConectado } from "@/compartido/plataforma/puertos";
 import { useSesiones } from "@/compartido/sesion/SesionProvider";
-import { mapaPermisos, urlRecurso } from "../modelo/asistentes";
+import { mapaConfirmados, mapaPermisos, urlRecurso } from "../modelo/asistentes";
 
-export type DatosAsistentes = { asistentes: AsistenteConectado[]; permisos: Record<string, boolean> };
+export type DatosAsistentes = {
+  asistentes: AsistenteConectado[];
+  permisos: Record<string, boolean>;
+  confirmados: Record<string, boolean>;
+};
 
 const CLAVE_ASISTENTES = ["cuenta", "asistentes"] as const;
 const CLAVE_CONECTADOS = ["cuenta", "asistentes-conectados"] as const;
@@ -59,7 +63,11 @@ export function useAsistentes(activa: boolean) {
         conectados,
         api.GET("/liga/mcp-permisos").then((r) => (r.data ? r.data : null)).catch(() => null),
       ]);
-      return { asistentes, permisos: permisosRes ? mapaPermisos(permisosRes) : {} };
+      return {
+        asistentes,
+        permisos: permisosRes ? mapaPermisos(permisosRes) : {},
+        confirmados: permisosRes ? mapaConfirmados(permisosRes) : {},
+      };
     },
     retry: false,
     staleTime: 60_000,
@@ -96,6 +104,29 @@ export function useGuardarPermisoMcp() {
     onSuccess: (data, { clientId }) => {
       cliente.setQueryData<DatosAsistentes>(CLAVE_ASISTENTES, (prev) =>
         prev ? { ...prev, permisos: { ...prev.permisos, [clientId]: data.borradores } } : prev,
+      );
+    },
+  });
+}
+
+/** Reconfirma un asistente ya conectado poniendo la marca aal2 (desde el detalle, con la
+ * sesión ya en aal2). Sin factor no hace falta: la puerta no lo exige. */
+export function useConfirmarPermisoMcp() {
+  const api = useApi();
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: async (clientId: string) => {
+      const { data, error, response } = await api.POST("/liga/mcp-permisos/{client_id}/confirmar", {
+        params: { path: { client_id: clientId } },
+      });
+      if (!data) throw errorDeApi(response.status, error);
+      return data;
+    },
+    onSuccess: (data, clientId) => {
+      cliente.setQueryData<DatosAsistentes>(CLAVE_ASISTENTES, (prev) =>
+        prev
+          ? { ...prev, confirmados: { ...prev.confirmados, [clientId]: Boolean(data.confirmado_aal2_en) } }
+          : prev,
       );
     },
   });

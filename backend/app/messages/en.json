@@ -622,5 +622,7 @@
   "api_error_pantalla_no_encontrada": "That screen does not exist.",
   "api_error_el_chat_no_esta_disponible_todavia": "Chat is not available yet.",
   "api_error_presupuesto_ia_agotado_mensaje_no_enviado": "The AI budget is exhausted: the message was not sent and the model was not called.",
-  "api_error_agente_no_disponible_ahora_mensaje_no_enviado": "The agent is not available right now: the message was not sent."
+  "api_error_agente_no_disponible_ahora_mensaje_no_enviado": "The agent is not available right now: the message was not sent.",
+  "api_error_falta_aal2": "The two-step verification code is missing.",
+  "api_error_falta_confirmar_aal2": "This assistant still needs to be confirmed with the second step in your account (Account > Assistants)."
 }

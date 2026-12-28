@@ -16,6 +16,15 @@ export function ProveedorApi({ apiUrl, sesiones, webUrl = "https://vennett.app",
   const cliente = useMemo(() => {
     const api = createClient<paths>({ baseUrl: apiUrl });
     api.use({
+      async onResponse({ response }) {
+        if (response.status === 403) {
+          const cuerpo: unknown = await response.clone().json().catch(() => null);
+          avisarFaltaAal2(cuerpo);
+        }
+        return response;
+      },
+    });
+    api.use({
       async onRequest({ request }) {
         const sesion = await sesiones.obtener();
         if (sesion) request.headers.set("Authorization", `Bearer ${sesion.access_token}`);
@@ -44,6 +53,37 @@ export function useApi(): ClienteLiga {
 }
 
 /** Error de la API con el código HTTP, para decidir si se reintenta o se pide entrar. */
+/** E4: el servidor deniega con `falta_aal2` a quien tiene factor y entró solo con la
+ * contraseña. El middleware avisa a lo sumo una vez por ventana y la raíz manda a
+ * dos-pasos; una app ya instalada que no tenga esto enseña el texto del error, sin más. */
+let alFaltaAal2: (() => void) | null = null;
+let ultimoAvisoAal2 = 0;
+
+export function registrarAlFaltaAal2(fn: () => void): () => void {
+  alFaltaAal2 = fn;
+  return () => {
+    if (alFaltaAal2 === fn) alFaltaAal2 = null;
+  };
+}
+
+const CODIGOS_PUERTA = new Set(["falta_aal2", "falta_confirmar_aal2"]);
+
+/** La puerta se reconoce por el campo estable `code` de la respuesta real del servidor
+ * (nunca traducido), jamás por el texto: el detalle visible va en es o en según el idioma. */
+export function esFaltaAal2(cuerpo: unknown): boolean {
+  if (!cuerpo || typeof cuerpo !== "object" || !("code" in cuerpo)) return false;
+  const codigo = (cuerpo as { code: unknown }).code;
+  return typeof codigo === "string" && CODIGOS_PUERTA.has(codigo);
+}
+
+export function avisarFaltaAal2(cuerpo: unknown): void {
+  if (!esFaltaAal2(cuerpo) || !alFaltaAal2) return;
+  const ahora = Date.now();
+  if (ahora - ultimoAvisoAal2 < 5000) return;
+  ultimoAvisoAal2 = ahora;
+  alFaltaAal2();
+}
+
 export class ErrorApi extends Error {
   constructor(readonly estado: number) {
     super(`estado ${estado}`);

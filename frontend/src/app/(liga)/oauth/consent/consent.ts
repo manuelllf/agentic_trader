@@ -37,6 +37,14 @@ export function rutaLoginConRetorno(authorizationId: string, idioma: Locale = "e
   return rutaEnIdioma(`/entrar?next=${encodeURIComponent(retorno)}`, idioma);
 }
 
+/** E4: consentir un asistente exige la sesión ya en aal2 si la cuenta tiene factor. */
+export function debePedirCodigo(
+  actual: string | null | undefined,
+  siguiente: string | null | undefined,
+): boolean {
+  return siguiente === "aal2" && actual !== "aal2";
+}
+
 export function esErrorSesion(error: { name?: string; status?: number } | null | undefined): boolean {
   return error?.name === "AuthSessionMissingError" || error?.status === 401;
 }

@@ -7,11 +7,13 @@ import { useEffect, useRef, useState } from "react";
 import Link from "@/components/Enlace";
 import { useBusquedaUrl } from "@/lib/navegador";
 import { guardarPermisoMcp } from "@/lib/liga/api";
+import { useSesion } from "../../_sesion/SesionContext";
 import { useSupabase } from "@/lib/liga/supabase";
 import { Boton } from "../../_ui/Boton";
 import { MarcoAcceso } from "../../_ui/MarcoAcceso";
 import { IconoVennett, MarcaProveedor, proveedorPorDestino } from "../../cuenta/asistentes/proveedores";
 import {
+  debePedirCodigo,
   esErrorRed,
   esErrorSesion,
   hostDeRedireccion,
@@ -52,6 +54,7 @@ export default function OAuthConsentPage() {
   const t = useTranslations();
   const idioma = normalizeLocale(useLocale()) ?? "es";
   const sb = useSupabase();
+  const { yo } = useSesion();
   const busqueda = useBusquedaUrl();
   const authorizationId = new URLSearchParams(busqueda).get("authorization_id")?.trim() ?? "";
   const [estado, setEstado] = useState<EstadoCarga>({ tipo: "cargando" });
@@ -69,6 +72,14 @@ export default function OAuthConsentPage() {
         const { data: sesionData, error: sesionError } = await sb.auth.getSession();
         if (!vivo) return;
         if (sesionError || !sesionData.session) {
+          window.location.replace(rutaLoginConRetorno(authorizationId, idioma));
+          return;
+        }
+        // E4: con factor pendiente, el código va antes que el consentimiento (la vuelta
+        // de entrar conserva esta misma dirección con su authorization_id).
+        const niveles = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (!vivo) return;
+        if (!niveles.error && debePedirCodigo(niveles.data?.currentLevel, niveles.data?.nextLevel)) {
           window.location.replace(rutaLoginConRetorno(authorizationId, idioma));
           return;
         }
@@ -125,10 +136,14 @@ export default function OAuthConsentPage() {
     setErrorAccion("");
     const id = estadoVisible.detalles.authorization_id;
     try {
-      // Save optional drafts permission before OAuth approval so failure blocks granting access.
-      if (decision === "aprobar" && permitirBorradores) {
-        const permiso = await guardarPermisoMcp(estadoVisible.detalles.client.id, true);
-        if (typeof permiso === "string") {
+      // Al aprobar se registra siempre el permiso (con `borradores` según la casilla) antes
+      // de conceder el acceso: sin la fila no hay marca aal2 que la puerta del servidor
+      // pueda comprobar para el token del asistente. Solo bloquea si la sesión va en aal2
+      // (con factor, la marca es lo que deja pasar al asistente); sin aal2 no hay marca que
+      // poner y un fallo al guardar (red, tope de filas) no debe impedir aprobar, como antes.
+      if (decision === "aprobar") {
+        const permiso = await guardarPermisoMcp(estadoVisible.detalles.client.id, permitirBorradores);
+        if (typeof permiso === "string" && yo?.aal2 === true) {
           setErrorAccion(t("auth_oauth_error_accion"));
           enviandoRef.current = false;
           setAccion(null);

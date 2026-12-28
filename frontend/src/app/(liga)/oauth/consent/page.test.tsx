@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     | {
         auth: {
           getSession: ReturnType<typeof vi.fn>;
+          mfa: { getAuthenticatorAssuranceLevel: ReturnType<typeof vi.fn> };
           oauth: {
             getAuthorizationDetails: ReturnType<typeof vi.fn>;
             approveAuthorization: ReturnType<typeof vi.fn>;
@@ -19,12 +20,17 @@ const mocks = vi.hoisted(() => ({
     | null
     | undefined,
   getSession: vi.fn(),
+  getAuthenticatorAssuranceLevel: vi.fn(),
   getAuthorizationDetails: vi.fn(),
   approveAuthorization: vi.fn(),
   denyAuthorization: vi.fn(),
   guardarPermisoMcp: vi.fn(),
+  yoAal2: true,
 }));
 
+vi.mock("../../_sesion/SesionContext", () => ({
+  useSesion: () => ({ estado: "dentro", yo: { aal2: mocks.yoAal2 } }),
+}));
 vi.mock("@/lib/liga/api", () => ({
   guardarPermisoMcp: (...args: unknown[]) => mocks.guardarPermisoMcp(...args),
 }));
@@ -62,7 +68,7 @@ vi.mock("next-intl", () => {
 });
 
 import OAuthConsentPage from "./page";
-import { hostDeRedireccion, rutaLoginConRetorno, urlRedireccionSegura } from "./consent";
+import { debePedirCodigo, hostDeRedireccion, rutaLoginConRetorno, urlRedireccionSegura } from "./consent";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -100,7 +106,11 @@ const botonPorTexto = (el: HTMLElement, texto: string) =>
   [...el.querySelectorAll<HTMLButtonElement>(".acc-formulario button")].find((b) => b.textContent === texto);
 
 beforeEach(() => {
+  mocks.yoAal2 = true;
   mocks.getSession.mockResolvedValue({ data: { session: { access_token: "tok" } }, error: null });
+  mocks.getAuthenticatorAssuranceLevel.mockResolvedValue({
+    data: { currentLevel: "aal2", nextLevel: "aal2" }, error: null,
+  });
   mocks.getAuthorizationDetails.mockResolvedValue({ data: DETALLES, error: null });
   mocks.approveAuthorization.mockResolvedValue({
     data: { redirect_url: "https://claude.ai/api/mcp/auth_callback?code=ok&state=xyz" },
@@ -118,6 +128,7 @@ beforeEach(() => {
   mocks.cliente = {
     auth: {
       getSession: mocks.getSession,
+      mfa: { getAuthenticatorAssuranceLevel: mocks.getAuthenticatorAssuranceLevel },
       oauth: {
         getAuthorizationDetails: mocks.getAuthorizationDetails,
         approveAuthorization: mocks.approveAuthorization,
@@ -263,7 +274,9 @@ describe("OAuthConsentPage", () => {
     expect(el.textContent).toContain(es.auth_oauth_borradores_label);
     expect(el.textContent).toContain(es.auth_oauth_borradores_ayuda);
     await act(async () => botonPorTexto(el, es.auth_oauth_permitir)!.click());
-    expect(mocks.guardarPermisoMcp).not.toHaveBeenCalled();
+    // Aprobar siempre registra el permiso (borradores en false si no se marcó): sin la fila
+    // no hay marca aal2 que la puerta pueda comprobar para el token del asistente.
+    expect(mocks.guardarPermisoMcp).toHaveBeenCalledWith("client-1", false);
     expect(mocks.approveAuthorization).toHaveBeenCalledWith("auth-123", { skipBrowserRedirect: true });
     expect(navegacion.assign).toHaveBeenCalledWith("https://claude.ai/api/mcp/auth_callback?code=ok&state=xyz");
   });
@@ -289,6 +302,18 @@ describe("OAuthConsentPage", () => {
     expect(mocks.approveAuthorization).toHaveBeenCalledWith("auth-123", { skipBrowserRedirect: true });
     expect(orden).toEqual(["put", "approve"]);
     expect(navegacion.assign).toHaveBeenCalledWith("https://claude.ai/api/mcp/auth_callback?code=ok");
+  });
+
+  it("without aal2 a failed permission save does not block approval (no mark to set)", async () => {
+    mocks.yoAal2 = false;
+    mocks.guardarPermisoMcp.mockResolvedValue("Sin conexion");
+    const el = await montar();
+    const casilla = el.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    await act(async () => casilla.click());
+    await act(async () => botonPorTexto(el, es.auth_oauth_permitir)!.click());
+    expect(mocks.guardarPermisoMcp).toHaveBeenCalledWith("client-1", true);
+    expect(mocks.approveAuthorization).toHaveBeenCalledWith("auth-123", { skipBrowserRedirect: true });
+    expect(navegacion.assign).toHaveBeenCalledWith("https://claude.ai/api/mcp/auth_callback?code=ok&state=xyz");
   });
 
   it("blocks approval and shows inline error if saving drafts permission fails", async () => {
@@ -368,5 +393,24 @@ describe("OAuthConsentPage", () => {
     await act(async () => botonPorTexto(el, es.auth_oauth_permitir)!.click());
     expect(navegacion.assign).not.toHaveBeenCalled();
     expect(el.querySelector('[role="alert"]')?.textContent).toBe(es.auth_oauth_error_redireccion);
+  });
+});
+
+describe("consentimiento con segundo paso pendiente (E4)", () => {
+  it("debePedirCodigo solo cuando el siguiente nivel es aal2 y el actual no", () => {
+    expect(debePedirCodigo("aal1", "aal2")).toBe(true);
+    expect(debePedirCodigo("aal2", "aal2")).toBe(false);
+    expect(debePedirCodigo("aal1", "aal1")).toBe(false);
+    expect(debePedirCodigo(null, "aal2")).toBe(true);
+    expect(debePedirCodigo("aal1", null)).toBe(false);
+  });
+
+  it("con sesión aal1 y factor pendiente vuelve a entrar conservando el retorno, sin pedir detalles", async () => {
+    mocks.getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal2" }, error: null,
+    });
+    await montar();
+    expect(navegacion.replace).toHaveBeenCalledWith(rutaLoginConRetorno("auth-123", "es"));
+    expect(mocks.getAuthorizationDetails).not.toHaveBeenCalled();
   });
 });

@@ -6,36 +6,77 @@ efecto inmediato.
 
 from __future__ import annotations
 
-from fastapi import Depends, Header, HTTPException, Request
+from fastapi import Depends, HTTPException
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
-from app.supabase_auth import Identidad, rechazar_token_de_cliente, verificar
+from app.liga.db import db_usuario
+from app.supabase_auth import (
+    Identidad,
+    identidad_opcional,
+    rechazar_token_de_cliente,
+    verificar,
+)
 
 __all__ = ["Identidad", "comprobar_admin", "identidad_opcional", "rechazar_token_de_cliente",
            "require_admin", "require_jugador", "require_moderador", "require_permiso",
            "require_usuario", "verificar"]
 
+# Detalle propio del 403 de la puerta aal2: la web y la app lo reconocen por el código
+# `falta_aal2` que abre el texto y mandan a pedir el código sin perder el destino. Una app
+# ya instalada que no lo conozca enseña la frase entera, sin romperse.
+FALTA_AAL2 = "falta_aal2: Falta el código de verificación en dos pasos."
+# El token de un asistente MCP es siempre aal1 (lo emite Supabase con la contraseña): con
+# factor, solo pasa si su permiso fue confirmado desde una sesión aal2 (marca
+# `confirmado_aal2_en` de la migración 097). Este 403 le dice qué falta y dónde hacerlo.
+FALTA_CONFIRMAR_MCP = ("falta_confirmar_aal2: Falta confirmar este asistente con el segundo "
+                       "paso en tu cuenta (Cuenta > Asistentes).")
 
-def _bearer(authorization: str) -> str:
-    return authorization.removeprefix("Bearer ").strip()
-
-
-def identidad_opcional(
-    authorization: str = Header(default=""),
-    request: Request = None,  # type: ignore[assignment]
-) -> Identidad | None:
-    """Sin cabecera, anónimo; con un token malo, 401 (nunca se degrada a anónimo en silencio)."""
-    token = _bearer(authorization)
-    if not token:
-        return None
-    ident = verificar(token)
-    rechazar_token_de_cliente(ident, request)
-    return ident
+# Códigos estables de la puerta: viajan en el campo `code` de la respuesta, sin traducir,
+# para que web y app decidan por ellos y nunca por el texto (que sí se traduce: es/en).
+CODIGOS_DE_PUERTA = frozenset({"falta_aal2", "falta_confirmar_aal2"})
 
 
-def require_usuario(ident: Identidad | None = Depends(identidad_opcional)) -> Identidad:
+def codigo_de_detalle(detail: str) -> str | None:
+    """El código de puerta que abre un detalle (`falta_aal2: …`), o None si no lo lleva."""
+    codigo, sep, _ = detail.partition(": ")
+    return codigo if sep and codigo in CODIGOS_DE_PUERTA else None
+
+
+def _exigir_segundo_paso(db: Session, ident: Identidad) -> None:
+    """La puerta aal2, dentro de la sesión que la ruta ya abre (`db_usuario`):
+    - sesión aal2: ni una consulta;
+    - sin factor verificado: nada cambia (tampoco al token de un asistente);
+    - con factor y sesión aal1: 403 `falta_aal2`; si el token es de un asistente MCP
+      (`client_id`), pasa solo con su permiso confirmado en aal2 y si no, 403
+      `falta_confirmar_aal2` para que el asistente diga qué falta y dónde hacerlo.
+    El estado del factor y la marca se leen siempre frescos en la BD, nunca del token."""
+    if ident.aal == "aal2":
+        return
+    if not db.execute(text("select liga.falta_aal2()")).scalar():
+        return
+    cliente = ident.claims.get("client_id")
+    if cliente is not None:
+        confirmado = db.execute(text("""
+            select exists (select 1 from liga.mcp_permisos
+                           where usuario_id = auth.uid() and client_id = :c
+                             and confirmado_aal2_en is not null)
+        """), {"c": str(cliente)}).scalar()
+        if confirmado:
+            return
+        raise HTTPException(403, FALTA_CONFIRMAR_MCP)
+    raise HTTPException(403, FALTA_AAL2)
+
+
+def require_usuario(
+        ident: Identidad | None = Depends(identidad_opcional),
+        db: Session = Depends(db_usuario)) -> Identidad:
+    """Exige sesión y, si la cuenta tiene factor, que sea aal2 (o permiso MCP confirmado):
+    la puerta corre dentro de la sesión de la ruta (`db_usuario`), así que pedirla
+    aquí no abre otra conexión por petición. `db` no se usa más que para eso."""
     if ident is None:
         raise HTTPException(401, "Entra en tu cuenta para seguir.")
+    _ = db
     return ident
 
 

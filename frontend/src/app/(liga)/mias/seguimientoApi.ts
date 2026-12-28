@@ -1,5 +1,6 @@
 import type { components } from "@vennett/liga-contrato/liga";
 import { llamar } from "@/lib/liga/api";
+import { fetchPrivado } from "@/lib/liga/avisoAal2";
 import { browserLocale } from "@/i18n/locale";
 import { browserText } from "@/i18n/browser";
 import { sesionCaducada, tokenSesion } from "@/lib/liga/supabase";
@@ -204,21 +205,21 @@ function opcionesKeepalive(token: string | null): RequestInit {
 export async function borrarCompraKeepalive(
   carteraId: string, compraId: string, token: string | null,
 ): Promise<Response> {
-  return fetch(`${API_URL}/liga/yo/seguimiento/carteras/${carteraId}/compras/${compraId}`,
+  return fetchPrivado(`${API_URL}/liga/yo/seguimiento/carteras/${carteraId}/compras/${compraId}`,
     { method: "DELETE", ...opcionesKeepalive(token) });
 }
 
 export async function borrarMovimientoKeepalive(
   carteraId: string, movId: string, token: string | null,
 ): Promise<Response> {
-  return fetch(`${API_URL}/liga/yo/seguimiento/carteras/${carteraId}/movimientos/${movId}`,
+  return fetchPrivado(`${API_URL}/liga/yo/seguimiento/carteras/${carteraId}/movimientos/${movId}`,
     { method: "DELETE", ...opcionesKeepalive(token) });
 }
 
 export async function quitarItemKeepalive(
   listaId: string, ticker: string, token: string | null,
 ): Promise<Response> {
-  return fetch(`${API_URL}/liga/yo/seguimiento/listas/${listaId}/items/${encodeURIComponent(ticker)}`,
+  return fetchPrivado(`${API_URL}/liga/yo/seguimiento/listas/${listaId}/items/${encodeURIComponent(ticker)}`,
     { method: "DELETE", ...opcionesKeepalive(token) });
 }
 
@@ -234,7 +235,7 @@ export async function previsualizarImportacion(
     cuerpo.append("fichero", fichero);
     // Con cartera destino, la vista previa contrasta las ventas con lo que ya tenia.
     if (carteraId) cuerpo.append("cartera_id", carteraId);
-    const res = await fetch(`${API_URL}/liga/yo/seguimiento/importar/previsualizar`, {
+    const res = await fetchPrivado(`${API_URL}/liga/yo/seguimiento/importar/previsualizar`, {
       method: "POST",
       body: cuerpo,
       cache: "no-store",

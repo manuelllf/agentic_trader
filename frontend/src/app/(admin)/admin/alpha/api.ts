@@ -1,4 +1,5 @@
 // Cliente del servicio del agente (otro servicio, no el backend de Vennett). Misma sesión: el JWT de Supabase con 2FA.
+import { fetchPrivado } from "@/lib/liga/avisoAal2";
 import { tokenSesion } from "@/lib/liga/supabase";
 
 const TIMEOUT_MS = 15_000;
@@ -32,7 +33,7 @@ async function pedir(ruta: string, init?: RequestInit, timeoutMs = TIMEOUT_MS): 
     };
     let res: Response;
     try {
-      res = await fetch(`${url}${ruta}`, { cache: "no-store", signal: ctrl.signal, ...init, headers: cabeceras });
+      res = await fetchPrivado(`${url}${ruta}`, { cache: "no-store", signal: ctrl.signal, ...init, headers: cabeceras });
     } catch {
       throw new AgenteError("red");
     }

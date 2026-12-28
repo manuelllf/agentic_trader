@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import AuthGate from "@/components/AuthGate";
 import { useConfirmar } from "@/components/Confirmar";
 import { ApiError, del, get, put } from "@/lib/api";
+import { fetchPrivado } from "@/lib/liga/avisoAal2";
 import { tokenSesion } from "@/lib/liga/supabase";
 import { Celda, CeldaInterruptor, Esqueleto, Grupo, Hoja } from "../../_panel/ui";
 import { dolares as dolaresFmt } from "../../_marco/formato";
@@ -156,7 +157,7 @@ function Ajustes() {
     try {
       const sesion = await tokenSesion();
       const token = sesion?.aal === "aal2" ? sesion.token : null;
-      const r = await fetch(`${API_URL}/liga/admin/copia`, {
+      const r = await fetchPrivado(`${API_URL}/liga/admin/copia`, {
         cache: "no-store",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });

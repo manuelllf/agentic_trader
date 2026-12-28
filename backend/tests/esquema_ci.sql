@@ -1,4 +1,4 @@
--- migraciones-liga: 096
+-- migraciones-liga: 097
 -- migraciones-saneamiento: 12
 --
 -- PostgreSQL database dump
@@ -435,6 +435,22 @@ CREATE FUNCTION liga.aal2() RETURNS boolean
     SET search_path TO ''
     AS $$
   select coalesce((select auth.jwt() ->> 'aal'), '') = 'aal2';
+$$;
+
+
+--
+-- Name: falta_aal2(); Type: FUNCTION; Schema: liga; Owner: -
+--
+
+CREATE FUNCTION liga.falta_aal2() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select exists (
+      select 1 from auth.mfa_factors f
+      where f.user_id = (select auth.uid()) and f.status = 'verified'
+    )
+    and coalesce((select auth.jwt() ->> 'aal'), '') <> 'aal2';
 $$;
 
 
@@ -3265,6 +3281,7 @@ CREATE TABLE liga.mcp_permisos (
     creado_por uuid DEFAULT auth.uid(),
     actualizado_en timestamp with time zone,
     actualizado_por uuid,
+    confirmado_aal2_en timestamp with time zone,
     CONSTRAINT mcp_permisos_client_id_check CHECK (((char_length(client_id) >= 1) AND (char_length(client_id) <= 200)))
 );
 
@@ -12426,6 +12443,14 @@ GRANT ALL ON FUNCTION liga.exportar_visitas() TO authenticated;
 
 
 --
+-- Name: FUNCTION falta_aal2(); Type: ACL; Schema: liga; Owner: -
+--
+
+REVOKE ALL ON FUNCTION liga.falta_aal2() FROM PUBLIC;
+GRANT ALL ON FUNCTION liga.falta_aal2() TO authenticated;
+
+
+--
 -- Name: FUNCTION fijar_estrategia_liga(p_liga uuid, p_estrategia uuid); Type: ACL; Schema: liga; Owner: -
 --
 
@@ -13332,7 +13357,8 @@ GRANT UPDATE(oculta) ON TABLE liga.ligas_privadas TO authenticated;
 -- Name: TABLE mcp_permisos; Type: ACL; Schema: liga; Owner: -
 --
 
-GRANT SELECT,INSERT,DELETE ON TABLE liga.mcp_permisos TO authenticated;
+GRANT SELECT,DELETE ON TABLE liga.mcp_permisos TO authenticated;
+GRANT INSERT (usuario_id, client_id, borradores) ON TABLE liga.mcp_permisos TO authenticated;
 
 
 --

@@ -855,7 +855,7 @@ def test_funciones_security_definer_solo_para_quien_toca(cx):
         ("visita_anterior", "authenticated"), ("novedades_desde", "authenticated"),
         ("marcar_novedades_vistas", "authenticated"), ("mis_cambios_desde", "authenticated"),
         ("cierres_de_mis_posiciones", "authenticated"),
-        ("anotar_procedencia", "authenticated"),
+        ("anotar_procedencia", "authenticated"), ("falta_aal2", "authenticated"),
     }
 
 

@@ -6354,6 +6354,18 @@
           "client_id": {
             "title": "Client Id",
             "type": "string"
+          },
+          "confirmado_aal2_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmado Aal2 En"
           }
         },
         "required": [
@@ -18611,6 +18623,62 @@
           }
         },
         "summary": "Guardar Permiso Mcp",
+        "tags": [
+          "liga",
+          "liga-mcp-permisos"
+        ]
+      }
+    },
+    "/liga/mcp-permisos/{client_id}/confirmar": {
+      "post": {
+        "description": "Reconfirmar un asistente ya conectado desde Cuenta: con la sesión en aal2 pone la\nmarca que la puerta exige al token del asistente. Sin aal2 no sella nada.",
+        "operationId": "confirmar_permiso_mcp_liga_mcp_permisos__client_id__confirmar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpPermisoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirmar Permiso Mcp",
         "tags": [
           "liga",
           "liga-mcp-permisos"

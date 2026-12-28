@@ -33,7 +33,7 @@ export async function guardarIdioma(idioma: Locale, owner: string): Promise<{ id
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10_000);
   try {
-    const response = await fetch(`${API_URL}/liga/yo/idioma`, {
+    const response = await fetchPrivado(`${API_URL}/liga/yo/idioma`, {
       method: "PUT", cache: "no-store", signal: controller.signal,
       headers: { Authorization: `Bearer ${sesion.token}`, "Content-Type": "application/json",
         "Accept-Language": browserLocale() },
@@ -75,7 +75,7 @@ export async function cambiarAlias(alias: string): Promise<Yo | string> {
   const sesion = await tokenSesion();
   if (!sesion) return browserText("system_session_expired");
   try {
-    const res = await fetch(`${API_URL}/liga/yo`, {
+    const res = await fetchPrivado(`${API_URL}/liga/yo`, {
       method: "PATCH",
       headers: { Authorization: `Bearer ${sesion.token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ alias }),
@@ -93,7 +93,7 @@ export async function aceptarTerminos(): Promise<Yo | string> {
   const sesion = await tokenSesion();
   if (!sesion) return browserText("system_session_expired");
   try {
-    const res = await fetch(`${API_URL}/liga/yo/terminos`, {
+    const res = await fetchPrivado(`${API_URL}/liga/yo/terminos`, {
       method: "POST",
       headers: { Authorization: `Bearer ${sesion.token}` },
       cache: "no-store",
@@ -180,6 +180,10 @@ export async function getYo(): Promise<Yo | null> {
 
 const SIN_SESION = () => browserText("system_session_expired");
 const SIN_RED = () => browserText("system_offline");
+
+// El aviso de la puerta aal2 vive en avisoAal2.ts (único sitio); se reexporta por compatibilidad.
+export { EVENTO_FALTA_AAL2, avisarFaltaAal2, fetchPrivado } from "./avisoAal2";
+import { fetchPrivado } from "./avisoAal2";
 
 export type Escudo = {
   forma: "circulo" | "escudo" | "hexagono";
@@ -460,7 +464,7 @@ export async function llamar<T>(
   if (opciones.body) cabeceras["Content-Type"] = "application/json";
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${ruta}`, { ...opciones, signal: ctrl.signal, headers: cabeceras, cache: "no-store" });
+    res = await fetchPrivado(`${API_URL}${ruta}`, { ...opciones, signal: ctrl.signal, headers: cabeceras, cache: "no-store" });
   } catch (err) {
     if (agotado) return browserText("system_request_timeout");
     // Una petición cancelada a propósito (AbortController, p. ej. el buscador) no es un error de
@@ -1085,6 +1089,8 @@ export type PermisoMcp = {
   client_id: string;
   borradores: boolean;
   actualizado_en: string;
+  /** Confirmado desde una sesión aal2 (marca del servidor); null si aún no. */
+  confirmado_aal2_en: string | null;
 };
 
 /** Lectura compartida de los grants: panel y hoja leen la misma clave del caché de módulo. */
@@ -1118,6 +1124,13 @@ export async function guardarPermisoMcp(
   });
   if (typeof r !== "string") invalidar("mcp-permisos");
   return r;
+}
+
+/** Reconfirma un asistente ya conectado poniendo la marca aal2 (desde Cuenta > Asistentes). */
+export async function confirmarPermisoMcp(clientId: string): Promise<PermisoMcp | string> {
+  return llamar<PermisoMcp>(`/liga/mcp-permisos/${encodeURIComponent(clientId)}/confirmar`, {
+    method: "POST",
+  });
 }
 
 export async function borrarPermisoMcp(clientId: string): Promise<true | string> {

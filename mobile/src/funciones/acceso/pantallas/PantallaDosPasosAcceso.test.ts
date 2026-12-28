@@ -54,3 +54,10 @@ describe("PantallaDosPasosAcceso: métodos y recuperación", () => {
     expect(codigo).toContain("if (verificar.isPending || solicitar.isPending) return;");
   });
 });
+
+describe("PantallaDosPasosAcceso: vuelta a la pantalla (E4)", () => {
+  it("tras verificar vuelve a la pantalla guardada si la hay, si no al destino de entrar", () => {
+    expect(codigo).toContain("destinoTrasAal2");
+    expect(codigo).toContain("resolverDestino");
+  });
+});

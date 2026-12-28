@@ -43,19 +43,19 @@ class _JWKS:
         return type("Clave", (), {"key": CLAVE.public_key()})()
 
 
-def _token(uid: str, client_id: str | None = "cliente-mcp-1") -> str:
+def _token(uid: str, client_id: str | None = "cliente-mcp-1", aal: str = "aal1") -> str:
     ahora = int(time.time())
     claims = {
         "sub": uid, "aud": "authenticated", "role": "authenticated",
-        "iss": EMISOR + "/auth/v1", "exp": ahora + 3600, "iat": ahora, "aal": "aal1",
+        "iss": EMISOR + "/auth/v1", "exp": ahora + 3600, "iat": ahora, "aal": aal,
     }
     if client_id is not None:
         claims["client_id"] = client_id
     return jwt.encode(claims, CLAVE, algorithm="ES256")
 
 
-def _cab(uid: str, client_id: str | None = "cliente-mcp-1") -> dict[str, str]:
-    return {"Authorization": f"Bearer {_token(uid, client_id)}"}
+def _cab(uid: str, client_id: str | None = "cliente-mcp-1", aal: str = "aal1") -> dict[str, str]:
+    return {"Authorization": f"Bearer {_token(uid, client_id, aal)}"}
 
 
 def _claves_recursivas(obj) -> set[str]:  # noqa: ANN001
@@ -170,6 +170,7 @@ def test_rutas_mcp_registradas_en_app_solo_lectura() -> None:
 
 
 def test_mcp_exige_sesion_y_acepta_token_oauth(monkeypatch) -> None:  # noqa: ANN001
+    _sin_falta_aal2(monkeypatch)
     monkeypatch.setattr(supabase_auth.settings, "supabase_url", EMISOR)
     monkeypatch.setattr(supabase_auth, "_cliente_jwks", lambda: _JWKS())
 
@@ -185,6 +186,7 @@ def test_mcp_exige_sesion_y_acepta_token_oauth(monkeypatch) -> None:  # noqa: AN
 
 
 def test_mcp_estrategias_y_detalle_proyectan_solo_campos_permitidos(monkeypatch) -> None:  # noqa: ANN001
+    _sin_falta_aal2(monkeypatch)
     monkeypatch.setattr(supabase_auth.settings, "supabase_url", EMISOR)
     monkeypatch.setattr(supabase_auth, "_cliente_jwks", lambda: _JWKS())
 
@@ -271,6 +273,7 @@ def test_mcp_estrategias_y_detalle_proyectan_solo_campos_permitidos(monkeypatch)
 
 
 def test_mcp_resultados_limites_y_posicion_solo_devuelve_propias(monkeypatch) -> None:  # noqa: ANN001
+    _sin_falta_aal2(monkeypatch)
     monkeypatch.setattr(supabase_auth.settings, "supabase_url", EMISOR)
     monkeypatch.setattr(supabase_auth, "_cliente_jwks", lambda: _JWKS())
 
@@ -345,6 +348,7 @@ def test_escudo_neutro_genera_valores_validos() -> None:
 
 
 def test_mcp_permisos_solo_sesion_de_navegador_y_crud(monkeypatch) -> None:  # noqa: ANN001
+    _sin_falta_aal2(monkeypatch)
     monkeypatch.setattr(supabase_auth.settings, "supabase_url", EMISOR)
     monkeypatch.setattr(supabase_auth, "_cliente_jwks", lambda: _JWKS())
 
@@ -372,6 +376,7 @@ def test_mcp_permisos_solo_sesion_de_navegador_y_crud(monkeypatch) -> None:  # n
     assert r_get.status_code == 200
     assert r_get.json() == [{
         "client_id": "claude-oauth", "borradores": True, "actualizado_en": "2026-12-15T12:00:00Z",
+        "confirmado_aal2_en": None,
     }]
 
     app.dependency_overrides[db_usuario] = lambda: _SesionFalsa([[fila]])
@@ -393,6 +398,7 @@ def test_mcp_permisos_solo_sesion_de_navegador_y_crud(monkeypatch) -> None:  # n
 
 
 def test_mcp_borradores_sin_postgres_guardas_validacion_y_limite(monkeypatch) -> None:  # noqa: ANN001
+    _sin_falta_aal2(monkeypatch)
     monkeypatch.setattr(supabase_auth.settings, "supabase_url", EMISOR)
     monkeypatch.setattr(supabase_auth, "_cliente_jwks", lambda: _JWKS())
     monkeypatch.setattr(
@@ -496,6 +502,24 @@ def test_mcp_token_no_puede_mutar_estrategias_existentes(monkeypatch) -> None:  
 
 
 # ---- Pruebas de integracion y aislamiento RLS contra Postgres ------------------------------------
+
+
+
+def _sin_falta_aal2(monkeypatch) -> None:  # noqa: ANN001, ANN201
+    """Estas pruebas fingen la sesión (`db_usuario` sobrescrito): la puerta aal2 (E4) abre
+    la suya con `sesion_como`, asi que se le da una que dice «no falta» sin tocar Postgres.
+    La puerta de verdad se prueba en `test_falta_aal2.py`."""
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    from app.liga import db as liga_db
+
+    @contextmanager
+    def sesion_puerta(_ident):  # noqa: ANN001, ANN202
+        yield SimpleNamespace(
+            execute=lambda *a, **k: SimpleNamespace(scalar=lambda: False))
+
+    monkeypatch.setattr(liga_db, "sesion_como", sesion_puerta)
 
 
 @pytest.fixture
@@ -770,6 +794,7 @@ def test_mcp_permisos_y_borradores_con_rls_real(api_mcp, monkeypatch) -> None:  
 
 
 def test_mcp_atribucion_solo_propietario_y_jornada_cerrada(monkeypatch) -> None:  # noqa: ANN001
+    _sin_falta_aal2(monkeypatch)
     from app.liga import rendimiento
 
     monkeypatch.setattr(supabase_auth.settings, "supabase_url", EMISOR)
@@ -868,3 +893,45 @@ def test_publico_historial_casa_solo_resultados(monkeypatch) -> None:  # noqa: A
     app.dependency_overrides[db_anon] = lambda: _SesionFalsa([filas_casa])
     r1 = cliente.get("/publico/historial-casa?limite=1").json()
     assert [j["numero"] for j in r1["jornadas"]] == [4]
+
+
+def test_permiso_se_sella_solo_desde_una_sesion_aal2(api_mcp) -> None:  # noqa: ANN001
+    """La marca de confirmación aal2 la escribe solo el servidor, desde el nivel de la
+    sesión que confirma: guardar el permiso en aal1 no sella; confirmar en aal2 sí; y un
+    update directo como la persona no puede tocar la columna."""
+    uid = api_mcp.usuario()
+    nav_aal1 = _cab(uid, client_id=None)
+    nav_aal2 = _cab(uid, client_id=None, aal="aal2")
+
+    r = api_mcp.cliente.put(
+        "/liga/mcp-permisos/claude-oauth", json={"borradores": True}, headers=nav_aal1)
+    assert r.status_code == 200 and r.json()["confirmado_aal2_en"] is None
+
+    r = api_mcp.cliente.post("/liga/mcp-permisos/claude-oauth/confirmar", headers=nav_aal1)
+    assert r.status_code == 200 and r.json()["confirmado_aal2_en"] is None
+
+    # Un update directo como la persona no puede escribir la marca.
+    from sqlalchemy import text as _text
+
+    from app.liga.db import sesion_como
+    from app.supabase_auth import Identidad
+
+    ident = Identidad(uid=uid, aal="aal2",
+                      claims={"sub": uid, "aal": "aal2", "role": "authenticated"})
+    with pytest.raises(Exception):  # noqa: B017, PT011 — permiso denegado de Postgres
+        with sesion_como(ident) as db:
+            db.execute(_text(
+                "update liga.mcp_permisos set confirmado_aal2_en = now() "
+                "where usuario_id = auth.uid()"))
+            db.commit()
+
+    r = api_mcp.cliente.post("/liga/mcp-permisos/claude-oauth/confirmar", headers=nav_aal2)
+    assert r.status_code == 200 and r.json()["confirmado_aal2_en"] is not None
+    r = api_mcp.cliente.get("/liga/mcp-permisos", headers=nav_aal1)
+    assert r.json()[0]["confirmado_aal2_en"] is not None
+
+    # Sin fila no hay nada que confirmar.
+    assert api_mcp.cliente.delete(
+        "/liga/mcp-permisos/claude-oauth", headers=nav_aal2).status_code == 204
+    assert api_mcp.cliente.post(
+        "/liga/mcp-permisos/claude-oauth/confirmar", headers=nav_aal2).status_code == 404

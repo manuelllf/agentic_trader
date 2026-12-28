@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fechaConectado,
+  mapaConfirmados,
   mapaPermisos,
   nombreAsistente,
   proveedorPorId,
@@ -56,6 +57,16 @@ describe("direcciones sobre la web configurada", () => {
   it("compone la página pública del MCP en el idioma de la app", () => {
     expect(urlPaginaMcp("https://vennett.app/", "es")).toBe("https://vennett.app/mcp");
     expect(urlPaginaMcp("https://vennett.app", "en")).toBe("https://vennett.app/en/mcp");
+  });
+});
+
+describe("mapaConfirmados", () => {
+  it("indexa si cada permiso fue confirmado en aal2", () => {
+    expect(mapaConfirmados([
+      { client_id: "a", confirmado_aal2_en: "2026-12-26T10:00:00Z" },
+      { client_id: "b", confirmado_aal2_en: null },
+    ])).toEqual({ a: true, b: false });
+    expect(mapaConfirmados([])).toEqual({});
   });
 });
 

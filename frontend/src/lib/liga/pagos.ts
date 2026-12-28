@@ -1,3 +1,4 @@
+import { fetchPrivado } from "./avisoAal2";
 import { browserLocale } from "../../i18n/locale";
 // Cliente de `POST /liga/pagos/lemon/checkout`. La compra va a Lemon; aquí solo se pide la URL.
 import { tokenSesion } from "./supabase";
@@ -21,7 +22,7 @@ async function obtenerSuscripcion(): Promise<Suscripcion | { error: string }> {
   const sesion = await tokenSesion();
   if (!sesion) return { error: "planes_entra" };
   try {
-    const res = await fetch(`${API_URL}/liga/pagos/lemon/suscripcion`, {
+    const res = await fetchPrivado(`${API_URL}/liga/pagos/lemon/suscripcion`, {
       method: "GET", headers: { Authorization: `Bearer ${sesion.token}`,
         "Accept-Language": browserLocale() },
       cache: "no-store",
@@ -49,7 +50,7 @@ export async function abrirPago(producto: ProductoPago): Promise<{ url: string }
   const sesion = await tokenSesion();
   if (!sesion) return { error: "planes_entra" };
   try {
-    const res = await fetch(`${API_URL}/liga/pagos/lemon/checkout`, {
+    const res = await fetchPrivado(`${API_URL}/liga/pagos/lemon/checkout`, {
       method: "POST",
       headers: { Authorization: `Bearer ${sesion.token}`, "Accept-Language": browserLocale(),
         "Content-Type": "application/json" },

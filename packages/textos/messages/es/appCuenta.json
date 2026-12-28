@@ -98,5 +98,8 @@
   "app_cuenta_asistentes_perplexity_p2": "Escribe un nombre y pega la dirección.",
   "app_cuenta_asistentes_perplexity_p3": "En «Advanced», elige «OAuth».",
   "app_cuenta_asistentes_perplexity_p4": "Entra en Vennett y revisa los permisos.",
-  "app_cuenta_asistentes_perplexity_nota": "En organizaciones, un administrador debe permitirlo."
+  "app_cuenta_asistentes_perplexity_nota": "En organizaciones, un administrador debe permitirlo.",
+  "app_cuenta_asistentes_confirmar_codigo": "Confirmar con el código",
+  "app_cuenta_asistentes_confirmar_codigo_desc": "Este asistente se conectó antes de activar el segundo paso: confirma una vez con tu código para que siga funcionando.",
+  "app_cuenta_asistentes_error_confirmar": "No se pudo confirmar {nombre}. Inténtalo de nuevo."
 }

@@ -10,7 +10,10 @@ import { Esqueleto } from "@/compartido/ui/Esqueleto";
 import { Interruptor } from "@/compartido/ui/Interruptor";
 import { Lista } from "@/compartido/ui/Lista";
 import { Mensaje } from "@/compartido/ui/Mensaje";
-import { useAsistentes, useDesconectarAsistente, useGuardarPermisoMcp, useRecursoMcp } from "../consultas/asistentes";
+import { useYo } from "@/compartido/liga/datos";
+import {
+  useAsistentes, useConfirmarPermisoMcp, useDesconectarAsistente, useGuardarPermisoMcp, useRecursoMcp,
+} from "../consultas/asistentes";
 import { fechaConectado, nombreAsistente, proveedorPorNombre } from "../modelo/asistentes";
 import { CabeceraGrupo, EspacioGrupo } from "./ComponentesAsistentes";
 import { MarcoCuenta, Pie } from "./Marco";
@@ -43,6 +46,8 @@ export function PantallaDetalleAsistente({ cliente }: { cliente: string | undefi
   const recurso = useRecursoMcp();
   const datos = useAsistentes(dentro && recurso.data === true);
   const guardar = useGuardarPermisoMcp();
+  const confirmar = useConfirmarPermisoMcp();
+  const yo = useYo(dentro);
   const desconectar = useDesconectarAsistente();
   const [confirmando, setConfirmando] = useState(false);
   const [errorPermiso, setErrorPermiso] = useState<string | null>(null);
@@ -82,6 +87,15 @@ export function PantallaDetalleAsistente({ cliente }: { cliente: string | undefi
     const borradores = Boolean(datos.data.permisos[asistente.clientId]);
     const revocando = desconectar.isPending;
     const tintaPeligro = esquema === "oscuro" ? "#2A0E08" : "#FFFFFF";
+
+    const confirmado = Boolean(datos.data.confirmados[asistente.clientId]);
+
+    const confirmarAsistente = () => {
+      setErrorPermiso(null);
+      confirmar.mutate(asistente.clientId, {
+        onError: () => setErrorPermiso(t("app_cuenta_asistentes_error_confirmar", { nombre })),
+      });
+    };
 
     const cambiarBorradores = (activo: boolean) => {
       setErrorPermiso(null);
@@ -139,6 +153,21 @@ export function PantallaDetalleAsistente({ cliente }: { cliente: string | undefi
             }
           />
         </Lista>
+        {yo.data?.aal2 === true && !confirmado && (
+          <Lista>
+            <FilaPermiso
+              titulo={t("app_cuenta_asistentes_confirmar_codigo")}
+              descripcion={t("app_cuenta_asistentes_confirmar_codigo_desc")}
+              final={
+                <Boton
+                  texto={t("app_cuenta_asistentes_confirmar_codigo")}
+                  deshabilitado={confirmar.isPending || revocando}
+                  onPress={confirmarAsistente}
+                />
+              }
+            />
+          </Lista>
+        )}
         {errorPermiso && (
           <View style={styles.aviso}>
             <Mensaje texto={errorPermiso} />

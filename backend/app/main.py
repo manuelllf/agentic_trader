@@ -179,9 +179,17 @@ _LENTA_S = 1.0
 @app.exception_handler(StarletteHTTPException)
 async def translated_http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     from app.i18n import present_error_detail, resolve_locale
+    from app.liga.auth import codigo_de_detalle
+
+    codigo = codigo_de_detalle(exc.detail) if isinstance(exc.detail, str) else None
     detail = present_error_detail(exc.detail, resolve_locale(request.headers.get("accept-language"))) \
         if isinstance(exc.detail, str) else exc.detail
-    return JSONResponse({"detail": detail}, status_code=exc.status_code, headers=exc.headers)
+    cuerpo: dict = {"detail": detail}
+    if codigo is not None:
+        # Campo estable, nunca traducido: web y app reconocen la puerta por aquí, no por el
+        # texto. Las builds ya instaladas siguen leyendo `detail` como hasta ahora.
+        cuerpo = {"code": codigo, **cuerpo}
+    return JSONResponse(cuerpo, status_code=exc.status_code, headers=exc.headers)
 
 
 @app.middleware("http")

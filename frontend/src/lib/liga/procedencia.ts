@@ -1,5 +1,6 @@
 // Procedencia del alta en memoria: sin cookies ni almacenamiento del navegador.
 import { dejarPasar } from "@/lib/analitica";
+import { fetchPrivado } from "@/lib/liga/avisoAal2";
 import { deviceLocale, idiomaDeRuta, normalizeLocale, type Locale } from "@/i18n/locale";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -171,7 +172,7 @@ export async function enviarProcedencia(procedencia: Procedencia | null, token?:
     // La sesión se carga solo al enviar: la captura va en cada página pública y no debe arrastrar Supabase.
     const jwt = token || (await (await import("./supabase")).tokenSesion(ctrl.signal))?.token;
     if (!jwt) return;
-    await fetch(`${API}/liga/yo/procedencia`, {
+    await fetchPrivado(`${API}/liga/yo/procedencia`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

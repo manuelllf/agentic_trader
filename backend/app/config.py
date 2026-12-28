@@ -259,6 +259,8 @@ class Settings(BaseSettings):
 
     # Correo de los avisos por Resend. Sin clave no sale ninguno; el destino lo pone cada cuenta.
     resend_api_key: str = ""
+    # Destino de la API de Resend; solo se cambia en un ensayo local con un servidor falso.
+    resend_url: str = "https://api.resend.com/emails"
     correo_remitente: str = "Vennett <info@vennett.app>"
     url_publica: str = "https://vennett.app"
     # Clave de IndexNow, pública (se sirve como fichero en frontend/public).

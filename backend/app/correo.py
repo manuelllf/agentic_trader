@@ -12,12 +12,9 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-RESEND_URL = "https://api.resend.com/emails"
-
-
 def _post(payload: dict, clave: str) -> httpx.Response:
-    return httpx.post(RESEND_URL, json=payload, headers={"Authorization": f"Bearer {clave}"},
-                      timeout=10)
+    return httpx.post(settings.resend_url, json=payload,
+                      headers={"Authorization": f"Bearer {clave}"}, timeout=10)
 
 
 def enviar(destino: str, asunto: str, texto: str, html: str | None = None,

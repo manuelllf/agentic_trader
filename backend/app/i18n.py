@@ -86,6 +86,10 @@ ERROR_KEYS.update({
     "Ya has enviado varias peticiones hoy. Vuelve mañana.": "api_error_intenciones_limite",
     "Escribe una frase de hasta 160 caracteres.": "api_error_intenciones_texto",
     "tope de dispositivos alcanzado": "api_error_dispositivos_tope",  # mensaje de la migración 074
+    # Puerta aal2 (E4): el detalle abre con su código, que es lo que reconocen web y app.
+    "falta_aal2: Falta el código de verificación en dos pasos.": "api_error_falta_aal2",
+    "falta_confirmar_aal2: Falta confirmar este asistente con el segundo paso en tu cuenta "
+    "(Cuenta > Asistentes).": "api_error_falta_confirmar_aal2",
 })
 # Códigos del acertijo diario: la API los devuelve tal cual y aquí se traducen a su catálogo.
 ERROR_KEYS.update({

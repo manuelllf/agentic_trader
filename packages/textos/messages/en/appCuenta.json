@@ -98,5 +98,8 @@
   "app_cuenta_asistentes_perplexity_p2": "Enter a name and paste the address.",
   "app_cuenta_asistentes_perplexity_p3": "Under \"Advanced\", choose \"OAuth\".",
   "app_cuenta_asistentes_perplexity_p4": "Sign in to Vennett and review the permissions.",
-  "app_cuenta_asistentes_perplexity_nota": "In organizations, an administrator must allow it."
+  "app_cuenta_asistentes_perplexity_nota": "In organizations, an administrator must allow it.",
+  "app_cuenta_asistentes_confirmar_codigo": "Confirm with your code",
+  "app_cuenta_asistentes_confirmar_codigo_desc": "This assistant connected before you turned on two-step verification: confirm once with your code so it keeps working.",
+  "app_cuenta_asistentes_error_confirmar": "Could not confirm {nombre}. Please try again."
 }

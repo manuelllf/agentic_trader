@@ -269,6 +269,7 @@
   "POST /liga/ligas",
   "POST /liga/ligas/unirse",
   "POST /liga/ligas/{id}/codigo",
+  "POST /liga/mcp-permisos/{client_id}/confirmar",
   "POST /liga/mcp/borradores",
   "POST /liga/moderacion/ocultar",
   "POST /liga/novedades/vistas",

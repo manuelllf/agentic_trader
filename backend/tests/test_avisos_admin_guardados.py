@@ -195,6 +195,9 @@ def api(bd, monkeypatch):  # noqa: ANN001
                                                        "aal": x_aal})
 
     app.dependency_overrides[auth.require_usuario] = quien
+    # db_usuario ya no depende de require_usuario (la puerta aal2 corre en su sesión):
+    # la identidad de estas pruebas entra por identidad_opcional.
+    app.dependency_overrides[auth.identidad_opcional] = quien
     monkeypatch.setattr(settings, "agente_clave_servicio", CLAVE)
     return TestClient(app)
 

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import jwt
-from fastapi import HTTPException, Request
+from fastapi import Header, HTTPException, Request
 
 from app.config import settings
 
@@ -92,3 +92,16 @@ def rechazar_token_de_cliente(ident: Identidad, request: Request | None = None) 
     if request is not None and _ruta_cliente_permitida(request.method, request.url.path):
         return
     raise HTTPException(403, "No tienes permiso para acceder a este recurso con esta sesión.")
+
+
+def identidad_opcional(
+    authorization: str = Header(default=""),
+    request: Request = None,  # type: ignore[assignment]
+) -> Identidad | None:
+    """Sin cabecera, anónimo; con un token malo, 401 (nunca se degrada a anónimo en silencio)."""
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        return None
+    ident = verificar(token)
+    rechazar_token_de_cliente(ident, request)
+    return ident

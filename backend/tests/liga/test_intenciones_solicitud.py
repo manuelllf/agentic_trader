@@ -18,12 +18,21 @@ def api(monkeypatch):
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
+    import app.db as app_db
     from app.liga import auth, rutas_intenciones
+    from app.liga import db as liga_db
 
     motor = create_engine(URL.replace("postgresql://", "postgresql+psycopg://", 1))
-    monkeypatch.setattr(rutas_intenciones, "fabrica_sistema", sessionmaker(bind=motor))
-    monkeypatch.setattr(auth, "verificar",
-                        lambda token: auth.Identidad(uid=token, aal="aal1", claims={}))
+    fabrica = sessionmaker(bind=motor)
+    monkeypatch.setattr(rutas_intenciones, "fabrica_sistema", fabrica)
+    # E4: la puerta aal2 de require_usuario abre su propia sesión sobre la misma BD.
+    monkeypatch.setattr(liga_db, "SessionLocal", fabrica)
+    monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+    from app import supabase_auth
+
+    falso = lambda token: auth.Identidad(uid=token, aal="aal1", claims={})  # noqa: E731
+    monkeypatch.setattr(auth, "verificar", falso)
+    monkeypatch.setattr(supabase_auth, "verificar", falso)
     app = FastAPI()
     app.include_router(rutas_intenciones.router)
     cx = psycopg.connect(URL, autocommit=True)

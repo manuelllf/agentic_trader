@@ -10,6 +10,7 @@ import { Boton } from "@/compartido/ui/Boton";
 import { PaginaDetalle } from "@/compartido/ui/PaginaDetalle";
 import { Mensaje } from "@/compartido/ui/Mensaje";
 import { ErrorApi } from "@/compartido/api/Api";
+import { destinoTrasAal2 } from "@/compartido/liga/completar";
 import { useDestinoTrasEntrar, useSolicitarRecuperacion, useVerificarAcceso } from "../consultas/acceso";
 import { CampoAcceso } from "./PiezasAcceso";
 
@@ -68,6 +69,13 @@ export function PantallaDosPasosAcceso() {
     setError(null);
     verificar.mutate(codigo, {
       onSuccess: () => {
+        // E4: si la puerta mandó aquí desde una pantalla, se vuelve a ella; si no, el
+        // destino habitual de entrar (crear si no hay estrategias, liga si las hay).
+        const guardado = destinoTrasAal2();
+        if (guardado) {
+          router.replace(guardado as never);
+          return;
+        }
         void resolverDestino().then((destino) => router.replace(destino));
       },
       onError: (fallo) => {

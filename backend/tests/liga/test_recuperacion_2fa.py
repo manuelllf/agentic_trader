@@ -411,7 +411,8 @@ def test_yo_en_aal2_cancela_sin_correo_y_aal1_no(api) -> None:
     assert _solicitar(cliente, cab, uid).status_code == 200
     n = len(correos)
     r = cliente.get("/liga/yo", headers=cab(uid, "aal1"))
-    assert r.status_code == 200
+    # Con E4 la puerta aal2 responde antes que /yo: ni lee ni cancela en aal1.
+    assert r.status_code == 403 and r.json()["detail"].startswith("falta_aal2")
     assert filas(uid)[0]["estado"] == "pendiente"
     r2 = cliente.get("/liga/yo", headers=cab(uid, "aal2"))
     assert r2.status_code == 200
@@ -449,7 +450,8 @@ def test_exportar_cubre_la_tabla_solo_lo_propio(api) -> None:
     otra = usuario("otra_cuenta")
     assert _solicitar(cliente, cab, uid).status_code == 200
     assert _solicitar(cliente, cab, otra).status_code == 200
-    r = cliente.get("/liga/yo/exportar", headers=cab(uid))
+    # Exportar datos exige el segundo paso a quien tiene factor (regla 6 de E4).
+    r = cliente.get("/liga/yo/exportar", headers=cab(uid, "aal2"))
     assert r.status_code == 200, r.text
     filas = r.json()["recuperaciones_2fa"]
     assert len(filas) == 1 and filas[0]["estado"] == "pendiente"

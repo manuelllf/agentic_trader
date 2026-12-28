@@ -10,6 +10,7 @@ import asyncio
 import os
 import time
 import uuid
+from types import SimpleNamespace
 
 import jwt
 import pytest
@@ -19,6 +20,7 @@ from fastapi import HTTPException
 from app import auth as auth_salas
 from app import supabase_auth
 from app.liga import auth
+from app.liga import db as liga_db
 
 EMISOR = "https://proyecto.supabase.co"
 CLAVE = ec.generate_private_key(ec.SECP256R1())
@@ -182,6 +184,10 @@ def test_token_de_cliente_oauth_solo_puede_leer_liga_mcp(monkeypatch) -> None:  
     ) -> dict:
         return {"uid": ident.uid, "eid": eid}
 
+    def _sesion_falsa():  # la puerta corre en db_usuario; aquí se_fakea entera
+        yield SimpleNamespace()
+
+    app.dependency_overrides[liga_db.db_usuario] = _sesion_falsa
     cliente = TestClient(app)
     uid = str(uuid.uuid4())
     cab_normal = {"Authorization": f"Bearer {_token(sub=uid, aal='aal2')}"}

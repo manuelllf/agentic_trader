@@ -8,11 +8,12 @@
 // posterior (entrar, salir, refresco de token) se pasa directo a "fuera"/"dentro", así ninguna
 // pantalla pierde por un instante lo último que sabía de la sesión.
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { debeCompletarCuenta } from "@/lib/liga/cuenta";
 import { sessionViewKey } from "@/lib/liga/sessionView";
-import { getYo, type Yo } from "@/lib/liga/api";
+import { EVENTO_FALTA_AAL2, getYo, type Yo } from "@/lib/liga/api";
+import { fetchPrivado } from "@/lib/liga/avisoAal2";
 import { supabase, tokenSesion, useSupabase } from "@/lib/liga/supabase";
 import { limpiarPrivado, useCache } from "@/lib/liga/cache";
 import { borrarEnlaceRecuperacion } from "@/lib/liga/enlaceRecuperacion";
@@ -29,7 +30,7 @@ async function registrarVisita(): Promise<void> {
   try {
     const sesion = await tokenSesion(ctrl.signal);
     if (!sesion) return;
-    await fetch(`${API_URL}/liga/visitas/actividad`, {
+    await fetchPrivado(`${API_URL}/liga/visitas/actividad`, {
       method: "POST",
       headers: { Authorization: `Bearer ${sesion.token}` },
       cache: "no-store",
@@ -45,6 +46,18 @@ async function registrarVisita(): Promise<void> {
 
 export type EstadoSesion = "cargando" | "fuera" | "dentro";
 
+/** Destino al que manda la guarda E4 cuando el servidor exige el segundo paso: a entrar
+ * con el destino actual en `next`, salvo en las pantallas que deben funcionar en aal1
+ * (entrar mismo y la página del enlace de recuperación), para no entrar en bucle. */
+export function destinoSiFaltaAal2(pathname: string, search: string): string | null {
+  const limpia = pathname.replace(/^\/en(?=\/|$)/, "") || "/";
+  if (limpia.startsWith("/entrar") || limpia.startsWith("/sign-in")
+      || limpia.startsWith("/cuenta/verificacion/recuperar")) {
+    return null;
+  }
+  return `/entrar?next=${encodeURIComponent(pathname + search)}`;
+}
+
 type ContextoSesion = {
   estado: EstadoSesion;
   yo: Yo | null;
@@ -59,7 +72,7 @@ type ContextoSesion = {
 const Contexto = createContext<ContextoSesion | null>(null);
 
 export function SesionProvider({ children }: { children: ReactNode }) {
-  const { setAccount } = useLanguage();
+  const { setAccount, locale } = useLanguage();
   const sb = useSupabase();
   const pathname = usePathname();
   const router = useRouter();
@@ -160,6 +173,20 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       router.replace(`/completar?next=${encodeURIComponent(pathname + window.location.search)}`);
     }
   }, [estado, yo?.pendiente, pathname, router]);
+
+  // E4: el servidor deniega con `falta_aal2` a quien tiene factor y entró solo con la
+  // contraseña; se pide el código una vez por destino, conservándolo en `next`.
+  const destinoAal2Ref = useRef<string | null>(null);
+  useEffect(() => {
+    const ir = () => {
+      const destino = destinoSiFaltaAal2(pathname, window.location.search);
+      if (!destino || destinoAal2Ref.current === destino) return;
+      destinoAal2Ref.current = destino;
+      router.replace(rutaEnIdioma(destino, locale));
+    };
+    window.addEventListener(EVENTO_FALTA_AAL2, ir);
+    return () => window.removeEventListener(EVENTO_FALTA_AAL2, ir);
+  }, [pathname, router, locale]);
 
   const cerrarSesion = async () => {
     await supabase()?.auth.signOut();
