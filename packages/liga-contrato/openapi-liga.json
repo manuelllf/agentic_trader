@@ -14943,6 +14943,141 @@
         ]
       }
     },
+    "/liga/admin/procesos/precios/ejecutar": {
+      "post": {
+        "operationId": "precios_ejecutar_liga_admin_procesos_precios_ejecutar_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Precios Ejecutar Liga Admin Procesos Precios Ejecutar Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Precios Ejecutar",
+        "tags": [
+          "liga-admin"
+        ]
+      }
+    },
+    "/liga/admin/procesos/precios/estado": {
+      "get": {
+        "operationId": "precios_estado_liga_admin_procesos_precios_estado_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Precios Estado Liga Admin Procesos Precios Estado Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Precios Estado",
+        "tags": [
+          "liga-admin"
+        ]
+      }
+    },
+    "/liga/admin/procesos/precios/vista-previa": {
+      "get": {
+        "operationId": "precios_vista_previa_liga_admin_procesos_precios_vista_previa_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Precios Vista Previa Liga Admin Procesos Precios Vista Previa Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Precios Vista Previa",
+        "tags": [
+          "liga-admin"
+        ]
+      }
+    },
     "/liga/admin/procesos/premio/ejecutar": {
       "post": {
         "operationId": "premio_ejecutar_liga_admin_procesos_premio_ejecutar_post",
