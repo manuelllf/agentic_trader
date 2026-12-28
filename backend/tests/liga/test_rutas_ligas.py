@@ -307,6 +307,25 @@ def test_ajeno_no_ve_una_liga_de_la_que_no_es_miembro(api) -> None:  # noqa: ANN
     assert liga["id"] not in {x["id"] for x in mias}
 
 
+def test_admin_solo_ve_en_privadas_las_ligas_en_las_que_esta(api) -> None:  # noqa: ANN001
+    """El permiso de admin abre todas las filas: «mis ligas» son solo las suyas."""
+    import psycopg
+
+    cliente, cab, usuario = api
+    ajena = cliente.post("/liga/ligas", json={"nombre": "Ajena"}, headers=cab(usuario())).json()
+    admin = usuario()
+    with psycopg.connect(URL, autocommit=True) as cx:
+        cx.execute("insert into liga.roles_usuario (usuario_id, rol) values (%s, 'admin')",
+                   (admin,))
+    dentro = cab(admin, "aal2")
+    propia = cliente.post("/liga/ligas", json={"nombre": "Propia"}, headers=dentro).json()
+
+    mias = cliente.get("/liga/ligas", headers=dentro).json()
+    assert {x["id"] for x in mias} == {propia["id"]}
+    assert cliente.get(f"/liga/ligas/{ajena['id']}", headers=dentro).status_code == 404
+    assert cliente.get(f"/liga/ligas/{propia['id']}", headers=dentro).status_code == 200
+
+
 def _apuntada(cliente, cab, uid: str, nombre: str) -> str:  # noqa: ANN001
     eid = _crear_estrategia(cliente, cab, uid, nombre)
     _receta(cliente, cab, uid, eid)

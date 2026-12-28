@@ -136,10 +136,13 @@ def _resumen(fila, uid: str, n_miembros: int) -> LigaResumenOut:  # noqa: ANN001
 @router.get("/ligas", response_model=list[LigaListaOut])
 def mis_ligas(ident: Identidad = Depends(require_usuario),
              db: Session = Depends(db_usuario)) -> list[LigaListaOut]:
+    # El permiso de admin abre todas las ligas: aquí cuenta estar en ella, no solo poder leerla.
     filas = db.execute(text("""
         select l.id, l.dueno_id, l.nombre, l.codigo, l.cupo, l.oculta, l.creada,
                (select count(*) from liga.miembros_liga m where m.liga_id = l.id) as n_miembros
-        from liga.ligas_privadas l order by l.creada desc
+        from liga.ligas_privadas l
+        where l.dueno_id = (select auth.uid()) or liga.es_miembro(l.id)
+        order by l.creada desc
     """)).all()
     resultados, sp = _resultados_del_mes(db, [f.id for f in filas], ident.uid)
     return [
@@ -328,6 +331,7 @@ def ver_liga(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
     fila = db.execute(text("""
         select id, dueno_id, nombre, codigo, cupo, oculta, creada
         from liga.ligas_privadas where id = :i
+          and (dueno_id = (select auth.uid()) or liga.es_miembro(id))
     """), {"i": id}).one_or_none()
     if fila is None:
         raise HTTPException(404, "No existe esa liga (o no estás en ella).")
