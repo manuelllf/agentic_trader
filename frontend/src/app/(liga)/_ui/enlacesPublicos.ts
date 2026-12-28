@@ -102,3 +102,8 @@ const PAGINAS_CON_MARCO = /^\/(como-funciona|quienes-somos|politica-editorial|co
 export function conMarcoPublico(pathname: string): boolean {
   return PAGINAS_CON_MARCO.test(quitarIdioma(pathname));
 }
+
+/** La clasificación es de la app con sesión; sin ella lleva la cabecera pública en móvil y tableta. */
+export function esClasificacion(pathname: string): boolean {
+  return quitarIdioma(pathname).replace(/\/+$/, "") === "/liga";
+}

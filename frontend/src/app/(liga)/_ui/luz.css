@@ -680,7 +680,7 @@ html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, mai
 
   /* Liga: marca grande + año en reposo; marca pequeña (sin año) + rentabilidad S&P en cápsula al bajar. */
   html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .sello {
-    grid-column: 1; grid-row: 1; justify-self: start; align-items: center; gap: 8px; opacity: 1;
+    grid-column: 1; grid-row: 1; justify-self: start; align-items: baseline; gap: 8px; opacity: 1;
     transform-origin: left center;
   }
   html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .sello .marca {
@@ -689,7 +689,8 @@ html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, mai
   }
   html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .sello i { display: none; }
   html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .sello b {
-    font-weight: 400; color: var(--ink2);
+    /* El dibujo de la marca deja 1 px bajo sus letras: el año sube lo mismo para apoyarse en su línea. */
+    position: relative; top: -1px; font-weight: 400; line-height: 0; color: var(--ink2);
     color: color-mix(in srgb, var(--ink) 62%, transparent);
     opacity: calc(1 - var(--cab-p, 0));
   }

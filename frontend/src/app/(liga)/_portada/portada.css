@@ -66,7 +66,8 @@ html[data-theme="dark"] .lg .bloque-pub {
   padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
 }
 .lg :is(.portada, .bloque-pub) .seccion { padding: 72px 0 0; }
-.lg .portada main > .seccion:last-child { padding-bottom: 72px; }
+.lg .portada #tu-idea { scroll-margin-top: 16px; }
+.lg .portada main > .seccion:last-child { padding-bottom: 0; }
 .lg .portada .hero-portada + .seccion { padding-top: 32px; }
 .lg :is(.portada, .bloque-pub) .seccion.sand { background: transparent; }
 html:not([data-theme="light"]) .lg :is(.portada, .bloque-pub) .seccion.sand { background: var(--p-sand); }
@@ -114,10 +115,8 @@ html:not([data-theme="light"]) .lg :is(.portada, .bloque-pub) .seccion.sand { ba
 .lg .portada .faq summary::after { content: "+"; color: var(--accent); font-size: 22px; font-weight: 600; }
 .lg .portada .faq details[open] summary::after { content: "\2212"; }
 .lg .portada .faq details p { padding: 0 22px 20px; font-size: 15px; line-height: 23px; color: var(--ink2); }
-.lg :is(.portada, .bloque-pub) h1,
-.lg :is(.portada, .bloque-pub) h2,
-.lg :is(.portada, .bloque-pub) h3 { color: var(--ink); margin: 0; font-weight: 700; }
-.lg :is(.portada, .bloque-pub) p { margin: 0; }
+.lg :is(.portada, .bloque-pub) :where(main) :is(h1, h2, h3) { color: var(--ink); margin: 0; font-weight: 700; }
+.lg :is(.portada, .bloque-pub) :where(main) p { margin: 0; }
 .lg :is(.portada, .bloque-pub) .punto { color: var(--p-petroleo-500); }
 .lg :is(.portada, .bloque-pub) .cifra,
 .lg :is(.portada, .bloque-pub) .num-d { font-variant-numeric: tabular-nums; }
@@ -158,7 +157,7 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) main .btn.pri:hover { bac
 .lg :is(.portada, .bloque-pub) .cab-seccion h2 { font-size: 32px; line-height: 38px; letter-spacing: -0.02em; }
 
 /* Hero */
-.lg :is(.portada, .bloque-pub) .hero-portada { padding: 48px 0 40px; }
+.lg :is(.portada, .bloque-pub) .hero-portada { padding: 0 0 40px; }
 .lg :is(.portada, .bloque-pub) .hero-grid { display: grid; gap: 40px; align-items: center; }
 .lg :is(.portada, .bloque-pub) .hero-texto h1 {
   font-size: 42px; line-height: 46px; letter-spacing: -0.025em;
@@ -519,17 +518,17 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .criba-num span { color: 
     padding-inline: max(48px, env(safe-area-inset-left, 0px)) max(48px, env(safe-area-inset-right, 0px));
   }
   .lg :is(.portada, .bloque-pub) .seccion { padding: 96px 0 0; }
-  .lg .portada main > .seccion:last-child { padding-bottom: 96px; }
+  .lg .portada main > .seccion:last-child { padding-bottom: 0; }
   .lg .portada .hero-portada + .seccion { padding-top: 48px; }
   .lg .portada .seccion:not(.sand) + .seccion:not(.sand, #boletin) { padding-top: 0; }
   .lg .portada .seccion:not(.sand) + .seccion:not(.sand, #boletin) > .contenedor { padding-top: 95px; }
   .lg :is(.portada, .bloque-pub) .cab-seccion h2 { font-size: 44px; line-height: 50px; }
-  .lg :is(.portada, .bloque-pub) .hero-portada { padding: 88px 0 48px; }
+  .lg :is(.portada, .bloque-pub) .hero-portada { padding: 0 0 48px; }
   .lg :is(.portada, .bloque-pub) .hero-grid { grid-template-columns: 1.05fr 0.95fr; gap: 64px; }
   .lg :is(.portada, .bloque-pub) .hero-texto h1 { font-size: 60px; line-height: 64px; }
   .lg :is(.portada, .bloque-pub) .banda-grid { margin-inline: max(48px, calc((100% - 1104px) / 2)); }
   .lg :is(.portada, .bloque-pub) .demo { grid-template-columns: 340px minmax(0, 1fr); gap: 48px; align-items: start; }
-  .lg :is(.portada, .bloque-pub) .demo-lado { position: sticky; top: 80px; }
+  .lg :is(.portada, .bloque-pub) .demo-lado { position: sticky; top: calc(var(--cp-alto) + 12px); }
   .lg :is(.portada, .bloque-pub) .globo-caja { max-width: 340px; margin-inline: 0; }
   .lg :is(.portada, .bloque-pub) .estilo-tarjeta { min-height: 44px; padding: 8px 14px; font-size: 15px; }
   .lg :is(.portada, .bloque-pub) #semana .columna-texto {
@@ -543,7 +542,7 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .criba-num span { color: 
 }
 
 @media (min-width: 1024px) {
-  .lg :is(.portada, .bloque-pub) #crucigrama { padding-bottom: 48px; }
+  .lg :is(.portada, .bloque-pub) #crucigrama { padding-bottom: 0; }
   .lg :is(.portada, .bloque-pub) #crucigrama .cruci-grid {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 48px; align-items: center;
@@ -593,6 +592,10 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .criba-num span { color: 
 @media (min-width: 1280px) {
   .lg :is(.portada, .bloque-pub) #crucigrama .cruci-grid { gap: 64px; }
 }
+@media (min-width: 1024px) {
+  /* Con la cabecera pública de 40 px arriba, 24 px dejan 64 px hasta el titular. */
+  .lg :is(.portada, .bloque-pub) .hero-portada { padding-top: 24px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .lg :is(.portada, .bloque-pub) a.tarjeta.art { transition: none; }
@@ -622,7 +625,7 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .criba-num span { color: 
 }
 
 /* Migas, lo esencial, criba y tarjetas de otros estilos en las páginas de estrategia (maqueta v31) */
-.lg :is(.portada, .bloque-pub) .migas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 14px; color: var(--muted); }
+.lg :is(.portada, .bloque-pub) .migas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; font-size: 14px; color: var(--muted); }
 .lg :is(.portada, .bloque-pub) .migas a { color: var(--p-petroleo-700); font-weight: 600; text-decoration: none; }
 html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .migas a { color: var(--p-petroleo-400); }
 .lg :is(.portada, .bloque-pub) .lo-esencial {

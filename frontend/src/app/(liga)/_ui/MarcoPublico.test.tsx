@@ -11,6 +11,8 @@ import common from "@vennett/textos/messages/es/common.json";
 import commonEn from "@vennett/textos/messages/en/common.json";
 
 const ruta = vi.hoisted(() => ({ valor: "/" }));
+const sesion = vi.hoisted(() => ({ estado: "fuera" }));
+vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => sesion }));
 vi.mock("next/navigation", () => ({ usePathname: () => ruta.valor }));
 vi.mock("next/link", async () => {
   const React = await import("react");
@@ -22,6 +24,7 @@ vi.mock("@/components/selector-idioma.css", () => ({}));
 vi.mock("@/components/aviso-idioma.css", () => ({}));
 
 import { CabeceraPublica } from "./CabeceraPublica";
+import { CabeceraPublicaLiga } from "./MarcoPublicoLiga";
 import { PiePublico } from "./PiePublico";
 
 const MENSAJES = { es: { ...account, ...builder, ...common }, en: { ...accountEn, ...builderEn, ...commonEn } };
@@ -57,7 +60,7 @@ describe("CabeceraPublica", () => {
     expect(textos("nav.cp-nav a")).toEqual(["Inicio", "Estrategias", "Clasificación", "Aprender", "Boletín", "Críptico", "Calculadoras", "Screener"]);
     expect(contenedor.querySelector('nav.cp-nav a[href="/blog"]')?.textContent).toBe("Boletín");
     expect(contenedor.querySelector('nav.cp-nav a[href="/calculadoras"]')).not.toBeNull();
-    expect(contenedor.querySelector('nav.cp-nav a[href="/screener"]')?.classList.contains("cp-nav-pantallas")).toBe(true);
+    expect(contenedor.querySelector('nav.cp-nav a[href="/screener"]')).not.toBeNull();
   });
 
   it("marca la sección actual y no repite Sistema de diseño ni Iconos", () => {
@@ -99,8 +102,10 @@ describe("CabeceraPublica", () => {
     const hoja = contenedor.querySelector<HTMLElement>("#cp-hoja")!;
     expect(hoja.hidden).toBe(true);
     expect(boton.getAttribute("aria-expanded")).toBe("false");
+    expect(contenedor.querySelector(".cp-cab.cp-abierta")).toBeNull();
     act(() => boton.click());
     expect(hoja.hidden).toBe(false);
+    expect(contenedor.querySelector(".cp-cab.cp-abierta")).not.toBeNull();
     expect(boton.getAttribute("aria-expanded")).toBe("true");
     expect(boton.getAttribute("aria-label")).toBe("Cerrar menú");
     expect(document.body.classList.contains("cp-sin-scroll")).toBe(true);
@@ -114,6 +119,17 @@ describe("CabeceraPublica", () => {
     act(() => hoja.querySelector<HTMLAnchorElement>('a[href="/blog"]')!.click());
     expect(hoja.hidden).toBe(true);
   });
+});
+
+describe("CabeceraPublicaLiga", () => {
+  it.each([["fuera", "/liga", true], ["fuera", "/en/liga", true], ["dentro", "/liga", false],
+    ["fuera", "/privadas", false], ["fuera", "/aprender", true], ["dentro", "/aprender", true]])(
+    "con sesión %s en %s sale: %s", (estado, pagina, sale) => {
+      sesion.estado = estado;
+      pintar("es", pagina, <CabeceraPublicaLiga />);
+      expect(contenedor.querySelector(".cp-cab") !== null).toBe(sale);
+      expect(contenedor.querySelector(".cp-cab.cp-liga") !== null).toBe(sale && !pagina.includes("aprender"));
+    });
 });
 
 describe("PiePublico", () => {

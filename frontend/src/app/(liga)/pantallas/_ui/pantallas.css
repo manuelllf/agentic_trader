@@ -1,6 +1,6 @@
 /* Pantallas públicas del screener: índice y detalle de la maqueta v6 sobre tokens reales. Acotado a .lg .sg-main. */
 
-.lg .calc-pagina.sg-main { padding: 20px 0 48px; }
+.lg .calc-pagina.sg-main { padding: 0; }
 .lg .sg-main .sg-wrap { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
 .lg .sg-main .calc-migas { margin-bottom: 12px; }
 .lg .sg-main .sg-h1 {
@@ -196,7 +196,7 @@
   grid-template-columns: 18px minmax(0, 1fr) 74px 62px;
 }
 .lg .sg-main .sg-cols {
-  position: sticky; top: 64px; z-index: 5; padding-block: 9px;
+  position: sticky; top: var(--cp-alto); z-index: 5; padding-block: 9px;
   background: color-mix(in srgb, var(--p-petroleo-50) 65%, var(--surface));
   border-bottom: 1px solid var(--line);
   font-size: 13px; line-height: 17px; font-weight: 600; color: var(--muted);
@@ -391,7 +391,7 @@
 }
 
 @media (min-width: 900px) {
-  .lg .calc-pagina.sg-main { padding: 32px 0 64px; }
+  .lg .calc-pagina.sg-main { padding: 0; }
   .lg .sg-main .sg-wrap { padding: 0 40px; }
   .lg .sg-main .sg-controls { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
   .lg .sg-main .sg-search { max-width: 320px; }

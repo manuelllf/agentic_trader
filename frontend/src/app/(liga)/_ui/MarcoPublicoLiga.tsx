@@ -4,13 +4,14 @@
 import { usePathname } from "next/navigation";
 import { useSesion } from "../_sesion/SesionContext";
 import { CabeceraPublica } from "./CabeceraPublica";
-import { conMarcoPublico } from "./enlacesPublicos";
+import { conMarcoPublico, esClasificacion } from "./enlacesPublicos";
 import { PiePublico } from "./PiePublico";
 
 export function CabeceraPublicaLiga() {
   const { estado } = useSesion();
-  const publica = conMarcoPublico(usePathname() ?? "/");
-  return publica ? <CabeceraPublica conSesion={estado === "dentro"} /> : null;
+  const pathname = usePathname() ?? "/";
+  if (conMarcoPublico(pathname)) return <CabeceraPublica conSesion={estado === "dentro"} />;
+  return esClasificacion(pathname) && estado !== "dentro" ? <CabeceraPublica enLiga /> : null;
 }
 
 export function PiePublicoLiga({ conActivos = true }: { conActivos?: boolean }) {

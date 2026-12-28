@@ -1,18 +1,21 @@
 /* Tipografía y color de la casa (DESIGN v2, aprobado el 11-nov): letra del sistema, superficies de iOS, tinte petróleo. */
 .lg.criptico-publico {
   --font-sistema: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
-  --font-lg: var(--font-sistema); --font-display: var(--font-sistema); --font-data: var(--font-sistema);
   --cr-ind-bg: color-mix(in srgb, var(--warn) 18%, var(--bg)); --cr-mat-line: var(--muted);
 }
-.criptico-publico button, .criptico-publico input, .criptico-publico textarea { font: inherit; }
-.criptico-publico button { cursor: pointer; color: inherit; }
-.criptico-publico button:disabled { cursor: default; }
-.criptico-publico a { text-underline-offset: 3px; }
+.criptico-publico .cr-contenido {
+  flex: 1;
+  --font-lg: var(--font-sistema); --font-display: var(--font-sistema); --font-data: var(--font-sistema);
+  font-family: var(--font-sistema);
+}
+.criptico-publico :where(.cr-contenido) button, .criptico-publico :where(.cr-contenido) input, .criptico-publico :where(.cr-contenido) textarea { font: inherit; }
+.criptico-publico :where(.cr-contenido) button { cursor: pointer; color: inherit; }
+.criptico-publico :where(.cr-contenido) button:disabled { cursor: default; }
+.criptico-publico :where(.cr-contenido) a { text-underline-offset: 3px; }
 .criptico-publico .cr-app { max-width: 640px; margin: auto; }
-.criptico-publico .cr-scroll { padding: max(32px, env(safe-area-inset-top)) 16px 48px; display: flex; flex-direction: column; gap: 18px; }
-.criptico-publico .cr-terminado .cr-scroll { padding-bottom: 48px; }
+.criptico-publico .cr-scroll { padding: 0 16px; display: flex; flex-direction: column; gap: 18px; }
+.criptico-publico .cr-terminado .cr-scroll { padding-bottom: 0; }
 .lg.criptico-publico { display: flex; flex-direction: column; }
-.criptico-publico .cr-contenido { flex: 1; }
 /* Archivo y «cómo se lee»: una fila de iconos a la derecha, bajo la cabecera de todo el sitio. */
 .criptico-publico .cr-cab, .criptico-publico .cr-cab nav { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 44px; }
 .criptico-publico .cr-cab a, .criptico-publico .cr-cab button { transition: transform .15s cubic-bezier(.32, .72, 0, 1), background-color .25s cubic-bezier(.32, .72, 0, 1); }
@@ -113,12 +116,12 @@
 .criptico-publico .cr-hoja { width: 100%; max-width: 640px; max-height: 95dvh; overflow-y: auto; background: var(--bg); border-radius: 22px 22px 0 0; padding: 22px 18px max(22px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
 .criptico-publico .cr-hoja h2 { font-family: var(--font-display), sans-serif; font-size: 22px; line-height: 1.2; }
 .criptico-publico .cr-hoja ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
-.criptico-publico .cr-estado { max-width: 680px; margin: auto; padding: 32px 16px 48px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.criptico-publico .cr-estado { max-width: 680px; margin: auto; padding: 0 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .criptico-publico .cr-estado > h1 + * { margin-top: -4px; }
 .criptico-publico .cr-estado h1 { font-family: var(--font-display), sans-serif; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.02em; }
 .criptico-publico .cr-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (pointer: none) {
-  .criptico-publico .cr-scroll { padding: 32px 32px 48px; gap: 26px; }
+  .criptico-publico .cr-scroll { padding: 0 32px; gap: 26px; }
   .criptico-publico .cr-cuerpo { display: flex; flex-direction: column; gap: 18px; }
   .criptico-publico .cr-principal { gap: 20px; }
   .criptico-publico .cr-lateral { gap: 24px; }
@@ -202,11 +205,11 @@ html:has(.criptico-publico)::-webkit-scrollbar-thumb { background: transparent; 
 html:has(.criptico-publico)::-webkit-scrollbar-track { background: transparent; }
 html:has(.criptico-publico)[data-desplazando] { scrollbar-color: rgba(128, 128, 128, .45) transparent; }
 html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, .45); }
-.criptico-publico * { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transparent; }
+.criptico-publico :where(.cr-contenido) * { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transparent; }
 
 /* Escala tipográfica de Apple (tabla por defecto de iOS): tamaño e interlínea de cada texto. */
-.criptico-publico p { font-size: 17px; line-height: 22px; }
-.criptico-publico b { line-height: 22px; }
+.criptico-publico :where(.cr-contenido) p { font-size: 17px; line-height: 22px; }
+.criptico-publico :where(.cr-contenido) b { line-height: 22px; }
 .criptico-publico .cr-pista { font-size: 22px; line-height: 28px; }
 .criptico-publico .cr-pista span { line-height: 28px; }
 .criptico-publico .cr-hoja h2, .criptico-publico .cr-gancho h2 { font-size: 22px; line-height: 28px; }
@@ -232,16 +235,16 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
 @media (min-width: 1024px) {
   .criptico-publico .cr-app, .criptico-publico .cr-estado { max-width: 1280px; width: 100%; margin: 0 auto; }
   .criptico-publico .cr-scroll, .criptico-publico .cr-estado {
-    padding: 32px max(48px, env(safe-area-inset-right, 0px)) 48px max(48px, env(safe-area-inset-left, 0px));
+    padding: 0 max(48px, env(safe-area-inset-right, 0px)) 0 max(48px, env(safe-area-inset-left, 0px));
   }
   .criptico-publico .cr-scroll { gap: 28px; }
   .criptico-publico .cr-estado { gap: 16px; }
-  .criptico-publico .cr-terminado .cr-scroll { padding-bottom: 48px; }
-  .criptico-publico .cr-con-teclado .cr-scroll { padding-bottom: 56px; }
+  .criptico-publico .cr-terminado .cr-scroll { padding-bottom: 0; }
+  .criptico-publico .cr-con-teclado .cr-scroll { padding-bottom: 0; }
   .criptico-publico .cr-pie-teclado { display: none; }
   .lg.criptico-publico:has(.cr-con-teclado) .pp { padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
 
-  .criptico-publico p { font-size: 17px; line-height: 27px; }
+  .criptico-publico :where(.cr-contenido) p { font-size: 17px; line-height: 27px; }
   .criptico-publico .cr-nota, .criptico-publico .cr-media, .criptico-publico .cr-bloque .cr-titulo-seccion { font-size: 14px; line-height: 20px; }
   .criptico-publico .cr-m-letra { font-size: 14px; }
 
@@ -255,7 +258,7 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
 
   .criptico-publico .cr-cuerpo { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 36px; align-items: start; }
   .criptico-publico .cr-principal { gap: 24px; }
-  .criptico-publico .cr-lateral { position: sticky; top: 96px; align-self: start; gap: 20px; }
+  .criptico-publico .cr-lateral { position: sticky; top: calc(var(--cp-alto) + 20px); align-self: start; gap: 20px; }
   .criptico-publico .cr-solo-esc { display: block; }
 
   .criptico-publico .cr-dias { gap: 10px; }
@@ -368,7 +371,7 @@ html:has(.criptico-publico)[data-desplazando]::-webkit-scrollbar-thumb { backgro
 
   .criptico-publico .cr-archivo-app details.cr-mes { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; gap: 0; }
   .criptico-publico .cr-archivo-app details.cr-mes > summary.cr-mes-cab {
-    position: sticky; top: 64px; z-index: 5; min-height: 54px; padding: 12px 20px;
+    position: sticky; top: var(--cp-alto); z-index: 5; min-height: 54px; padding: 12px 20px;
     background: var(--surface); border-radius: 16px; font-size: 18px;
   }
   .criptico-publico .cr-archivo-app details.cr-mes[open] > summary.cr-mes-cab { border-radius: 16px 16px 0 0; border-bottom: 1px solid var(--line); }

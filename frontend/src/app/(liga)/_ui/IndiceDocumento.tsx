@@ -34,13 +34,20 @@ export function IndiceDocumento({ etiqueta }: { etiqueta: string }) {
     if (encabezados.length < 3) return;
 
     const usados = new Set<string>();
+    const creados = new Map<string, HTMLHeadingElement>();
     const lista = encabezados.map((h, i) => {
       const texto = h.textContent?.trim() ?? "";
+      const teniaId = Boolean(h.id);
       const id = h.id || crearSlug(texto, i, usados);
       usados.add(id);
-      if (!h.id) h.id = id;
+      if (!teniaId) {
+        h.id = id;
+        creados.set(id, h);
+      }
       return { id, texto };
     });
+
+    const destinoHash = creados.get(window.location.hash.slice(1));
 
     const actualizarActiva = () => {
       const corte = 120;
@@ -57,6 +64,8 @@ export function IndiceDocumento({ etiqueta }: { etiqueta: string }) {
     };
 
     const frame = requestAnimationFrame(() => {
+      // Si el id no existía en el HTML inicial, el navegador aún no desplazó al ancla.
+      destinoHash?.scrollIntoView({ block: "start" });
       setSecciones(lista);
       actualizarActiva();
     });

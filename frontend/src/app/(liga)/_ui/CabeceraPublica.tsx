@@ -1,7 +1,7 @@
 "use client";
 
-// Cabecera de todas las páginas públicas (maqueta v31): icono y nombre, ocho entradas (Pantallas en escritorio desde
-// 1400 px), selector de idioma, Entrar y «Crear una estrategia». Hasta 1180 px el menú es una hoja.
+// Cabecera de todas las páginas públicas: limpia arriba del todo y, al bajar, una cápsula de cristal de lado a lado.
+// Icono y nombre, ocho entradas, idioma, Entrar y «Crear una estrategia». Hasta 1280 px el menú es una hoja.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import Link from "@/components/Enlace";
 import { usePathname } from "next/navigation";
@@ -14,7 +14,7 @@ import { MENU_PUBLICO, hrefPublico, seccionActiva } from "./enlacesPublicos";
 import { useEnlacesDeIdioma } from "./useEnlacesDeIdioma";
 import "./marco-publico.css";
 
-const ANCHO_ESCRITORIO = "(min-width: 1180px)";
+const ANCHO_ESCRITORIO = "(min-width: 1280px)";
 
 function IconoMenu({ cerrar }: { cerrar: boolean }) {
   return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75"
@@ -49,8 +49,8 @@ function useHojaDelMenu(boton: RefObject<HTMLButtonElement | null>) {
   return { abierta, alternar, cerrar };
 }
 
-/** `conSesion` cambia Entrar por el enlace a la cuenta; fuera de la liga no hay sesión que leer. */
-export function CabeceraPublica({ conSesion = false }: { conSesion?: boolean }) {
+/** `conSesion` cambia Entrar por el enlace a la cuenta; `enLiga` la limita a la clasificación sin sesión, sin escritorio. */
+export function CabeceraPublica({ conSesion = false, enLiga = false }: { conSesion?: boolean; enLiga?: boolean }) {
   const t = useTranslations();
   const idioma = normalizeLocale(useLocale()) ?? "es";
   const pathname = usePathname() ?? "/";
@@ -63,18 +63,18 @@ export function CabeceraPublica({ conSesion = false }: { conSesion?: boolean }) 
     ? { href: rutaEnIdioma("/cuenta", idioma), etiqueta: t("common_cuenta") }
     : { href: rutaEnIdioma("/entrar", idioma), etiqueta: t("account_entrar") };
   const crear = { href: rutaEnIdioma("/registrar?next=/crear", idioma), etiqueta: t("publico_crear") };
-  const enlace = (m: (typeof MENU_PUBLICO)[number], clase?: string, claseEscritorio?: string) => {
-    const clases = [clase, claseEscritorio].filter(Boolean).join(" ") || undefined;
-    return <Link key={m.id} className={clases} href={hrefPublico(m.ruta, idioma)}
-      aria-current={m.id === activa ? "page" : undefined}>{clase ? <strong>{t(m.etiqueta)}</strong> : t(m.etiqueta)}</Link>;
-  };
+  const enlace = (m: (typeof MENU_PUBLICO)[number], clase?: string) => (
+    <Link key={m.id} className={clase} href={hrefPublico(m.ruta, idioma)}
+      aria-current={m.id === activa ? "page" : undefined}>{clase ? <strong>{t(m.etiqueta)}</strong> : t(m.etiqueta)}</Link>
+  );
+  const deLiga = enLiga ? " cp-liga" : "";
 
   return <>
-    <header className="cp-cab">
+    <header className={`cp-cab${deLiga}${hoja.abierta ? " cp-abierta" : ""}`}>
       <div className="cp-dentro">
         <Link className="wordmark cp-marca" href={hrefPublico("/", idioma)} aria-label={t("publico_inicio_aria")}><Marca /></Link>
         <nav className="cp-nav" aria-label={t("publico_nav_aria")}>
-          {MENU_PUBLICO.map((m) => enlace(m, undefined, m.id === "pantallas" ? "cp-nav-pantallas" : undefined))}
+          {MENU_PUBLICO.map((m) => enlace(m))}
         </nav>
         <div className="cp-der">
           <span className="cp-idioma"><SelectorIdioma actual={idioma} etiqueta={t("common_idioma")} enlaces={enlacesIdioma} /></span>
@@ -87,8 +87,8 @@ export function CabeceraPublica({ conSesion = false }: { conSesion?: boolean }) 
         </div>
       </div>
     </header>
-    {/* La hoja va fuera de la cabecera: el desenfoque de esta encierra a los hijos fijos en sus 64 px. */}
-    <div className="cp-hoja" id="cp-hoja" role="dialog" aria-label={t("publico_menu_titulo")} hidden={!hoja.abierta}
+    {/* La hoja va fuera de la cabecera: el desenfoque de esta encierra a los hijos fijos en su alto. */}
+    <div className={`cp-hoja${deLiga}`} id="cp-hoja" role="dialog" aria-label={t("publico_menu_titulo")} hidden={!hoja.abierta}
       onClick={(e) => { if ((e.target as HTMLElement).closest("a")) hoja.cerrar(); }}>
       {MENU_PUBLICO.map((m) => enlace(m, "cp-fila"))}
       <div className="cp-hoja-pie">

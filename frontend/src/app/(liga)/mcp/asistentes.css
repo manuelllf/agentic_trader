@@ -39,7 +39,8 @@
 
 /* Secciones y titulares */
 .lg .asist-pagina .asist-sec { padding: 32px 0; border-bottom: 1px solid var(--line); }
-.lg .asist-pagina .asist-hero { padding: 32px 0; }
+.lg .asist-pagina .asist-sec[id] { scroll-margin-top: var(--cp-alto); }
+.lg .asist-pagina .asist-hero { padding-top: 0; }
 .lg .asist-pagina h1 {
   margin: 0; font-size: 32px; line-height: 1.08; letter-spacing: -.026em; font-weight: 700;
   color: var(--ink); text-wrap: balance;
@@ -64,13 +65,14 @@
 .lg .asist-pagina .asist-btn-sec:hover { border-color: var(--accent); color: var(--accent); }
 .lg .asist-pagina .asist-hero-ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 @media (min-width: 900px) {
-  .lg .asist-pagina .asist-hero { padding: 48px 0; }
+  .lg .asist-pagina .asist-hero { padding: 0 0 48px; }
   .lg .asist-pagina h1 { font-size: 44px; line-height: 1.06; }
   .lg .asist-pagina h2 { font-size: 28px; line-height: 1.16; }
   .lg .asist-pagina .asist-lead { font-size: 17px; }
   .lg .asist-pagina .asist-sec { padding: 48px 0; }
+  .lg .asist-pagina .asist-hero { padding-top: 0; }
   .lg .asist-pagina .asist-priv { padding: 48px 0; }
-  .lg .asist-pagina .asist-cierre-wrap { padding: 48px 0; }
+  .lg .asist-pagina .asist-cierre-wrap { padding: 48px 0 0; }
 }
 @media (max-width: 640px) {
   .lg .asist-pagina .asist-hero-ctas { flex-direction: column; align-items: stretch; }
@@ -189,7 +191,7 @@
 .lg .asist-pagina .asist-priv p { max-width: 82ch; font-size: 14.5px; line-height: 1.55; color: var(--ink2); }
 .lg .asist-pagina .asist-priv b { color: var(--ink); }
 .lg .asist-pagina .asist-a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-.lg .asist-pagina .asist-cierre-wrap { padding: 32px 0; }
+.lg .asist-pagina .asist-cierre-wrap { padding: 32px 0 0; }
 .lg .asist-pagina .asist-cierre {
   display: flex; flex-direction: column; align-items: stretch; gap: 20px;
   padding: 24px; border-radius: 22px; background: var(--asist-cierre); color: var(--asist-cierre-ink);
@@ -210,7 +212,7 @@
 
 @media (min-width: 900px) {
   .lg .asist-pagina .asist-priv,
-  .lg .asist-pagina .asist-cierre-wrap { padding: 48px 0; }
+  .lg .asist-pagina .asist-cierre-wrap { padding: 48px 0 0; }
 }
 
 /* Ejemplos de preguntas */

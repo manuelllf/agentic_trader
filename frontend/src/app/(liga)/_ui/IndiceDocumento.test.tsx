@@ -78,3 +78,28 @@ it("crea enlaces desde los h2, conserva los id existentes y marca el apartado ac
   expect(enlaces[2].getAttribute("aria-current")).toBe("location");
   expect(enlaces[0].getAttribute("aria-current")).toBeNull();
 });
+
+it("desplaza al encabezado cuando el hash inicial coincide con un id generado en cliente", () => {
+  const scrollIntoView = vi.fn();
+  HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  window.history.replaceState(null, "", "#un-ejemplo");
+  try {
+    act(() => {
+      root.render(
+        <div className="pg pg-doc">
+          <h1>Cómo funciona</h1>
+          <IndiceDocumento etiqueta="En esta página" />
+          <h2>Qué automatiza</h2>
+          <h2>Un ejemplo</h2>
+          <h2>Qué lo mantiene justo</h2>
+        </div>
+      );
+    });
+    const objetivo = container.querySelector("#un-ejemplo");
+    expect(objetivo).not.toBeNull();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.instances[0]).toBe(objetivo);
+  } finally {
+    window.history.replaceState(null, "", "/");
+  }
+});

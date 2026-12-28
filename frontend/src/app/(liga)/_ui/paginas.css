@@ -9,10 +9,18 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Página pública de lectura: mismo aire que las calculadoras (32 arriba, 48 abajo). */
+/* Página pública de lectura: el aire arriba y abajo lo ponen .cp-cab y .pp. */
 .lg main.scroll.lv-pagina.pg-pagina { padding-top: 32px; padding-bottom: 48px; }
+.lg:has(.cp-cab:not(.cp-liga)) main.scroll.lv-pagina.pg-pagina { padding-top: 0; }
+.lg:has(.pp) main.scroll.lv-pagina.pg-pagina { padding-bottom: 0; }
 .lg .pg { min-width: 0; padding-bottom: 8px; }
+.lg:has(.pp) .pg { padding-bottom: 0; }
 .lg .pg > :first-child { margin-top: 12px; }
+.lg:has(.cp-cab:not(.cp-liga)) .pg > :first-child { margin-top: 0; }
+.lg:has(.cp-cab:not(.cp-liga)) .pg > h1 { margin-top: 0; }
+.lg:has(.cp-cab:not(.cp-liga)) .pg > :not(script, .pg-indice) ~ h1 { margin-top: 4px; }
+.lg:has(.cp-cab:not(.cp-liga)) .pg > .pg-de { margin-top: 0; }
+.lg:has(.cp-cab:not(.cp-liga)) .pg > :not(script, .pg-indice) ~ .pg-de { margin-top: 8px; }
 .lg .pg .cu-grupo { margin-top: 20px; }
 .lg .pg .cu-cab + .cu-grupo { margin-top: 0; }
 .lg .pg .cu-pie + .cu-grupo { margin-top: 28px; }
@@ -148,9 +156,13 @@
   .lg .pg-pagina .cab.centrada .cab-titulo { margin: 0; text-align: center; font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -.01em; }
 }
 .lg .pg-indice { display: none; }
+.lg .pg-doc > h2.pg-sec,
+.lg .pg-doc.pg-legal > h2,
+.lg .pg-doc h2[id],
+.lg .pg-doc h3[id] { scroll-margin-top: calc(var(--cp-alto) + 12px); }
 @media (min-width: 1180px) {
   .lg main.pg-pagina > .pg.con-indice { max-width: 960px; display: grid; grid-template-columns: 200px minmax(0, var(--ancho-lectura)); column-gap: 40px; align-items: start; }
-  .lg .pg.con-indice > .pg-indice { display: block; position: sticky; top: 72px; grid-row: 1 / span 40; margin-top: 12px; }
+  .lg .pg.con-indice > .pg-indice { display: block; position: sticky; top: var(--cp-alto); grid-row: 1 / span 40; margin-top: 12px; }
   .lg .pg.con-indice > :not(.pg-indice) { grid-column: 2; }
   .lg .pg-indice a { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; padding: 8px 0; color: var(--ink2); font-size: 15px; line-height: 20px; }
   .lg .pg-indice a[aria-current] { color: var(--accent); font-weight: 600; }
@@ -160,6 +172,7 @@
 /* Escritorio de documentos públicos (desde 1024 px): rejilla de 1216 px con columna de lectura a la izquierda e índice pegajoso a la derecha. */
 @media (min-width: 1024px) {
   .lg main.pg-pagina:has(> .pg-doc) { padding-top: 32px; padding-left: 0; padding-right: 0; }
+  .lg:has(.cp-cab:not(.cp-liga)) main.pg-pagina:has(> .pg-doc) { padding-top: 0; }
   .lg main.pg-pagina > .pg.pg-doc {
     width: 100%; max-width: 1280px; margin: 0 auto;
     padding-inline: max(48px, env(safe-area-inset-left, 0px)) max(48px, env(safe-area-inset-right, 0px));
@@ -173,7 +186,7 @@
     margin: 0 0 6px; font-size: 14px; line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums;
   }
   .lg .pg-doc > .pg-indice {
-    display: block; grid-column: 2; grid-row: 2 / span 80; position: sticky; top: 88px; align-self: start;
+    display: block; grid-column: 2; grid-row: 2 / span 80; position: sticky; top: calc(var(--cp-alto) + 12px); align-self: start;
     margin-top: 28px; padding-left: 20px; border-left: 1px solid var(--line);
   }
   .lg .pg-doc-indice .pg-indice-titulo { margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted); }
@@ -190,7 +203,7 @@
   .lg .pg-doc h2.pg-sec + .pg-txt { margin-top: 16px; }
   .lg .pg-doc.pg-legal > h2 + p, .lg .pg-doc.pg-legal > h2 + ul, .lg .pg-doc.pg-legal > h2 + ol { margin-top: 16px; }
   .lg .pg-doc > h2.pg-sec, .lg .pg-doc.pg-legal > h2 {
-    margin: 40px 0 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.015em; scroll-margin-top: 88px;
+    margin: 40px 0 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.015em;
   }
   .lg .pg-doc.pg-legal h3 { margin: 24px 0 0; font-size: 19px; line-height: 26px; font-weight: 600; }
   .lg .pg-doc .pg-txt, .lg .pg-doc.pg-legal > p, .lg .pg-doc.pg-legal > ul, .lg .pg-doc.pg-legal > ol {
