@@ -59,6 +59,7 @@ describe("ResultadosFicha", () => {
       ["Sharpe", "1,23"], ["Sortino", "2,50"], ["Posiciones", "2"], ["Mayor peso", `40,0${nbsp}%`],
     ]);
     expect(div.textContent).toContain("Dividendos incluidos. Efectivo 25,0 %.");
+    expect(div.textContent?.match(/Dividendos incluidos\./g) ?? []).toHaveLength(1);
   });
 
   it("avisa de las pocas observaciones y deja de avisar con suficientes", () => {

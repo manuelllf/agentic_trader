@@ -2,14 +2,14 @@
 
 import { useState, type Ref } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { localeTag, normalizeLocale } from "@/i18n/locale";
+import { normalizeLocale } from "@/i18n/locale";
 import type { Catalogo, PreviewSeleccion } from "@/lib/liga/api";
 import { Escudo, PALETA, escudoAleatorio, luminancia, type EscudoValor } from "../_ui/Escudo";
 import { Hoja } from "../_ui/Hoja";
 import { SegmentoLiga } from "../liga/SegmentoLiga";
 import { TextoEstrategia } from "./TextoEstrategia";
 import type { EstadoEstudio } from "./estado";
-import { enLista, porcentajeSimple } from "./frase";
+import { porcentajeSimple } from "./frase";
 
 const FORMAS: { valor: EscudoValor["forma"]; etiqueta: string }[] = [
   { valor: "circulo", etiqueta: "builder_shape_circle" },
@@ -58,17 +58,9 @@ export function FaseFirmar({
 }: Props) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
-  // Con miles también en español (5.692), como en el resto de la web.
-  const conMiles = (n: number) => new Intl.NumberFormat(localeTag(locale), { useGrouping: true }).format(n);
   const [editandoEscudo, setEditandoEscudo] = useState(false);
 
   const elegidas = previa?.elegidas ?? [];
-  const total = previa?.evaluadas ?? 0;
-  const cumplen = previa?.cumplen_reglas ?? 0;
-  const listaNombres = enLista(
-    elegidas.map((e) => e.corto ?? e.nombre ?? e.ticker),
-    locale,
-  );
 
   const bloqueResumen = (
     <>
@@ -87,30 +79,13 @@ export function FaseFirmar({
         />
       </div>
 
-      {total > 0 && (
-        <p className="cr-firmar-embudo">
-          {elegidas.length > 0
-            ? t.rich("app_crear_embudo_frase", {
-                b: (x) => <b>{x}</b>,
-                total: conMiles(total),
-                cumplen: conMiles(cumplen),
-                entran: elegidas.length,
-                lista: listaNombres,
-              })
-            : t.rich("app_crear_embudo_sin_lista", {
-                b: (x) => <b>{x}</b>,
-                total: conMiles(total),
-                cumplen: conMiles(cumplen),
-                entran: 0,
-              })}
-        </p>
-      )}
     </>
   );
 
   return (
     <div className="cr-firmar-rejilla">
       <div className="cr-firmar-col">
+        <div className="cr-firmar-identidad">
         <div className="cr-firmar-escudo">
           <button
             type="button"
@@ -118,13 +93,14 @@ export function FaseFirmar({
             aria-label={t("app_crear_editar_escudo")}
             onClick={() => setEditandoEscudo(true)}
           >
-            <Escudo valor={estado.escudo} etiqueta={estado.nombre || t("builder_crest_preview")} tamano={116} />
+            <Escudo valor={estado.escudo} etiqueta={estado.nombre || t("builder_crest_preview")} tamano={80} />
             <span className="cr-enlace cr-accion-texto">{t("app_crear_editar_escudo")}</span>
           </button>
         </div>
 
         <div className="cr-firmar-nombre-caja">
           <input
+            id="firmar-nombre"
             ref={nombreRef}
             type="text"
             className={`cr-firmar-nombre${errorNombre ? " error" : ""}`}
@@ -145,6 +121,7 @@ export function FaseFirmar({
               {t("app_crear_falta_nombre")}
             </p>
           )}
+        </div>
         </div>
 
         <div className="cr-firmar-resumen-movil">{bloqueResumen}</div>
@@ -167,7 +144,14 @@ export function FaseFirmar({
                     <b>{t(v === "privada" ? "app_crear_solo_resultado" : "app_crear_publicada")}</b>
                     <small>{t(v === "privada" ? "app_crear_solo_resultado_d" : "app_crear_publicada_d")}</small>
                   </span>
-                  <span className={`cr-radio-circulo${activa ? " activa" : ""}`} aria-hidden="true" />
+                  <span className="cr-firmar-marca" aria-hidden="true">
+                    {activa && (
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
+                        strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M4.5 12.5l5 5L19.5 7" />
+                      </svg>
+                    )}
+                  </span>
                 </button>
               );
             })}
@@ -194,16 +178,6 @@ export function FaseFirmar({
         </section>
 
         <div className="cr-firmar-acciones-esc">
-          <button
-            type="button"
-            className="cr-boton cr-pastilla"
-            disabled={ocupado || faltaDeclarar}
-            onClick={alFirmar}
-          >
-            {ocupado
-              ? t("builder_saving")
-              : t(editando ? "app_crear_guardar" : "app_crear_apuntarla")}
-          </button>
           {!editando && alGuardarLista && (
             <button
               type="button"
@@ -214,6 +188,16 @@ export function FaseFirmar({
               {t("app_crear_guardar_lista")}
             </button>
           )}
+          <button
+            type="button"
+            className="cr-boton cr-pastilla"
+            disabled={ocupado || faltaDeclarar}
+            onClick={alFirmar}
+          >
+            {ocupado
+              ? t("builder_saving")
+              : t(editando ? "app_crear_guardar" : "app_crear_apuntarla")}
+          </button>
         </div>
 
         <p className="cr-firmar-mini">{t("app_crear_sin_historico")}</p>
@@ -286,7 +270,7 @@ function HojaEscudoEstudio({
   }
 
   return (
-    <Hoja abierta={abierta} titulo={t("app_crear_editar_escudo")} accion={t("app_crear_listo")} onCerrar={alCerrar}>
+    <Hoja abierta={abierta} titulo={t("app_crear_editar_escudo")} cancelar={t("app_crear_cancelar")} accion={t("app_crear_listo")} onCerrar={alCerrar}>
       <div className="cr-hoja-pad cr-escudo-hoja">
         <div className="cr-identidad">
           <Escudo valor={valor} etiqueta={t("builder_crest_preview")} tamano={104} />

@@ -41,29 +41,35 @@ export function BorrarCuenta() {
     <>
       <BarraCuenta titulo={t("account_titulo_borrar")} />
       <CuerpoCuenta>
-        <div className="cu-secciones">
-          <div className="cu-bloque">
+        <div className="cu-secciones cu-borrar">
+          <div className="cu-bloque cu-card">
             <h2 className="cu-h2">{t("account_baja_se_borra")}</h2>
             <p className="cu-frase">{t("app_cuenta_borrar_que")}</p>
-            {yo?.plan_pago && <p className="cu-mini">{t("account_baja_cancela_suscripcion")}</p>}
+            {yo?.plan_pago && <p className="cu-frase">{t("account_baja_cancela_suscripcion")}</p>}
           </div>
 
-          <div className="cu-bloque">
+          <div className="cu-bloque cu-card">
             <h2 className="cu-h2">{t("account_baja_se_queda")}</h2>
             <p className="cu-frase">{t("app_cuenta_borrar_queda")}</p>
           </div>
 
-          <button type="button" className="cu-enlace-app" disabled={descargando} onClick={() => void descargar()}>
-            {descargando ? t("account_preparando") : t("account_baja_descargar_antes")}
-          </button>
-          {errorDescarga && (
-            <p className="cu-error" role="alert">
-              {errorDescarga}
-            </p>
-          )}
+          <div className="cu-accion-bloque cu-borrar-descarga">
+            <button type="button" className="cu-btn-app neutro" disabled={descargando} onClick={() => void descargar()}>
+              {descargando ? t("account_preparando") : t("account_baja_descargar_antes")}
+            </button>
+            {errorDescarga && (
+              <p className="cu-error" role="alert">
+                {errorDescarga}
+              </p>
+            )}
+          </div>
 
-          <div className="cu-bloque">
+          <div className="cu-bloque cu-borrar-confirmar">
+            <label className="cu-etiqueta-borrar" htmlFor="borrar-confirmar">
+              {t("account_baja_confirmar_cab", { palabra: clave })}
+            </label>
             <CampoCuenta
+              id="borrar-confirmar"
               value={palabra}
               onChange={(e) => {
                 setPalabra(e.target.value);
@@ -87,10 +93,12 @@ export function BorrarCuenta() {
                 {error}
               </p>
             )}
-            <button type="button" className="cu-btn-app peligro" onClick={() => void borrar()} disabled={!puede}>
-              {ocupado ? t("account_borrando") : t("account_borrar_cuenta")}
-            </button>
-            <p className="cu-mini">{t("account_baja_no_deshacer")}</p>
+            <div className="cu-accion-bloque">
+              <button type="button" className="cu-btn-app peligro" onClick={() => void borrar()} disabled={!puede}>
+                {ocupado ? t("account_borrando") : t("account_borrar_cuenta")}
+              </button>
+            </div>
+            <p className="cu-mini cu-borrar-pie">{t("account_baja_no_deshacer")}</p>
           </div>
         </div>
       </CuerpoCuenta>

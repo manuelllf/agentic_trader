@@ -22,7 +22,7 @@ export function PantallaComoFunciona() {
   const pasos = [
     { titulo: t("help_step_1_title"), texto: cifras ? t("help_step_1_text", { total: cifras.total }) : t("help_step_1_text_sin_cifra"), cifra: cifras ? t("help_step_1_stat", { total: cifras.total }) : null, extra: null as string | null },
     { titulo: t("help_step_2_title"), texto: t("help_step_2_text"), cifra: cifras?.pasan ? t("help_step_2_stat", { umbral: cifras.umbral, pasan: cifras.pasan }) : null, extra: null },
-    { titulo: t("help_step_3_title"), texto: t("help_step_3_text"), cifra: null, extra: t("help_step_3_extra") },
+    { titulo: t("help_step_3_title"), texto: t("help_step_3_text"), cifra: null, extra: null },
     { titulo: t("help_step_4_title"), texto: t("help_step_4_text"), cifra: null, extra: null },
     { titulo: t("help_step_5_title"), texto: t("help_step_5_text"), cifra: null, extra: null },
   ];

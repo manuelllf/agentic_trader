@@ -10,6 +10,7 @@ import { Pildora, type Tono } from "@/compartido/ui/Pildora";
 import { OBSERVACIONES_MINIMAS } from "../modelo/grafica";
 import type { FichaApi, JornadaFicha, MercadoFicha, Quitada, RendimientoFicha } from "../modelo/tipos";
 import { AportesFicha } from "./AportesFicha";
+import { pieSerieSinDuplicar } from "../modelo/pieResultados";
 import { GraficaRendimiento } from "./GraficaRendimiento";
 import { BloquePrivado } from "./MetodologiaFicha";
 
@@ -110,14 +111,15 @@ export function ResultadosFicha({ ficha, locale }: { ficha: FichaApi; locale: "e
         </View>
 
         <Pie>
-          {[
-            pocas ? t("app_ficha_pocas_sesiones", { min: OBSERVACIONES_MINIMAS }) : null,
-            hayCartera && efectivo > 0.1 ? t("app_ficha_con_dividendos", { cash: formatoNumero(efectivo, 1, locale) }) : null,
-            rendimiento.provisional_hasta ? t("app_ficha_provisional") : null,
-            rendimiento.incompleta ? t("strategies_incomplete_series_note") : null,
-          ]
-            .filter(Boolean)
-            .join(" ") || rendimiento.metodologia}
+          {pieSerieSinDuplicar({
+            textoPocas: pocas ? t("app_ficha_pocas_sesiones", { min: OBSERVACIONES_MINIMAS }) : null,
+            textoEfectivo: hayCartera && efectivo > 0.1
+              ? t("app_ficha_con_dividendos", { cash: formatoNumero(efectivo, 1, locale) })
+              : null,
+            textoProvisional: rendimiento.provisional_hasta ? t("app_ficha_provisional") : null,
+            textoIncompleta: rendimiento.incompleta ? t("strategies_incomplete_series_note") : null,
+            metodologia: rendimiento.metodologia,
+          })}
         </Pie>
       </View>
     );

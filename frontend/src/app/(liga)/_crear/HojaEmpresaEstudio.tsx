@@ -30,7 +30,7 @@ export function HojaEmpresaEstudio({ empresa, sectores, alCambiar, alCerrar }: P
   const sector = empresa?.sector ? (sectores[empresa.sector] ?? empresa.sector) : t("builder_no_sector");
 
   return (
-    <Hoja abierta={empresa !== undefined} titulo={nombre} accion={t("app_crear_listo")} onCerrar={alCerrar}>
+    <Hoja abierta={empresa !== undefined} titulo={nombre} cancelar={t("app_crear_cancelar")} accion={t("app_crear_listo")} onCerrar={alCerrar}>
       {empresa && (
         <div className="cr-hoja-pad cr-hoja-emp">
           <div className="cr-hoja-lista">
@@ -73,7 +73,7 @@ export function HojaEmpresaEstudio({ empresa, sectores, alCambiar, alCerrar }: P
             {t("builder_cambiar_por_otra")}
           </button>
 
-          <Link href="/como-funciona" className="cr-enlace cr-ayuda-enlace" onClick={alCerrar}>
+          <Link href="/como-funciona" replace className="cr-enlace cr-ayuda-enlace" onClick={alCerrar}>
             {t("app_crear_como_notas")}
           </Link>
         </div>

@@ -4,7 +4,7 @@ import { VERSION_LEGAL, fechaLegal } from "./datos";
 import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { urlsDeIdiomas } from "@/i18n/rutas";
-import { Chevron } from "../cuenta/marco";
+import { Chevron } from "../_ui/Chevron";
 import { JsonLd } from "@/lib/jsonLd";
 import { URL_PUBLICA } from "@/lib/sitio";
 import { IndiceDocumento } from "../_ui/IndiceDocumento";

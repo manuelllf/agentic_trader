@@ -10,7 +10,7 @@ interface BeforeInstallPromptEvent extends Event {
 // Flag en localStorage: el aviso de instalación se muestra UNA sola vez por navegador, en cualquier página pública.
 const SEEN_KEY = "pwa_install_seen";
 
-export default function PwaInstall({ textos }: { textos: { titulo: string; texto: string; accion: string } }) {
+export default function PwaInstall({ textos }: { textos: { titulo: string; texto: string; accion: string; cerrar: string } }) {
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [visible, setVisible] = useState(false);
 
@@ -23,13 +23,12 @@ export default function PwaInstall({ textos }: { textos: { titulo: string; texto
     // Si ya se enseñó una vez, no volver a registrarlo (Chrome relanza el evento en cada navegación).
     if (localStorage.getItem(SEEN_KEY)) return;
 
-    // Capturar el evento de instalación, marcarlo como visto y mostrar el aviso unos segundos.
+    // Capturar el evento de instalación, marcarlo como visto y dejar el aviso hasta que la persona decida.
     const onPrompt = (e: Event) => {
       e.preventDefault();
       localStorage.setItem(SEEN_KEY, "1"); // marcado: no volverá a aparecer nunca más
       setPrompt(e as BeforeInstallPromptEvent);
       setVisible(true);
-      setTimeout(() => setVisible(false), 6000);
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
     return () => window.removeEventListener("beforeinstallprompt", onPrompt);
@@ -46,17 +45,20 @@ export default function PwaInstall({ textos }: { textos: { titulo: string; texto
 
   return (
     <aside className="pwa-install" aria-label={textos.titulo}>
-      {/* Icono de 32 px: sin next/image, que no está en el bundle de todas las rutas y rompía la página. */}
+      {/* Icono de 40 px: sin next/image, que no está en el bundle de todas las rutas y rompía la página. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/favicon.svg?v=vennett-12" alt="" width={32} height={32} />
-      <div>
-        <p><strong>{textos.texto}</strong></p>
-      </div>
-      <button
-        onClick={install}
-        className="pwa-install-action"
-      >
+      <img src="/favicon.svg?v=vennett-12" alt="" width={40} height={40} />
+      <p>
+        <strong>Vennett</strong>
+        <span>{textos.texto}</span>
+      </p>
+      <button type="button" onClick={install} className="pwa-install-action">
         {textos.accion}
+      </button>
+      <button type="button" onClick={() => setVisible(false)} className="pwa-install-cerrar" aria-label={textos.cerrar}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
       </button>
     </aside>
   );

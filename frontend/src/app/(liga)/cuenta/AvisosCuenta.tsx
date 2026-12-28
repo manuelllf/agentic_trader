@@ -144,7 +144,7 @@ export function AvisosCuenta() {
     {
       clave: "correo",
       titulo: t("account_avisos_por_correo"),
-      desc: t("app_cuenta_avisos_correo_desc"),
+      desc: "",
       valor: correoActivo,
       desactivado: false,
       alCambiar: (activo: boolean) => void cambiarCorreo(activo),
@@ -161,26 +161,33 @@ export function AvisosCuenta() {
 
   const alerta = error ?? push.error ?? (resumenError ? t("avisos_resumen_error") : null) ?? pruebaError;
 
+  const fila = (f: (typeof filas)[number]) => (
+    <li key={f.clave} className="cu-fila-int">
+      <div className="cu-fila-int-texto">
+        <b>{f.titulo}</b>
+        {f.desc && <span>{f.desc}</span>}
+      </div>
+      <span className={`sg-minicheck${hecho === f.clave ? " on" : ""}`} aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="m5 12.5 4.5 4.5L19 7.5" />
+        </svg>
+      </span>
+      <Interruptor activo={f.valor} etiqueta={f.titulo} desactivado={f.desactivado} onCambio={f.alCambiar} />
+    </li>
+  );
+
   return (
     <>
       <BarraCuenta titulo={t("account_avisos")} />
       <CuerpoCuenta>
         <div className="cu-secciones">
-          <div className="cu-lista-plana">
-            {filas.map((f) => (
-              <div key={f.clave} className="cu-fila-int">
-                <div className="cu-fila-int-texto">
-                  <b>{f.titulo}</b>
-                  <span>{f.desc}</span>
-                </div>
-                <span className={`sg-minicheck${hecho === f.clave ? " on" : ""}`} aria-hidden="true">
-                  <svg viewBox="0 0 24 24">
-                    <path d="m5 12.5 4.5 4.5L19 7.5" />
-                  </svg>
-                </span>
-                <Interruptor activo={f.valor} etiqueta={f.titulo} desactivado={f.desactivado} onCambio={f.alCambiar} />
-              </div>
-            ))}
+          <div className="cu-avisos-bloque">
+            <p className="cu-sec-t">{t("account_avisos_grupo_dispositivo")}</p>
+            <ul className="cu-grupo cu-grupo-avisos">{fila(filas[0])}</ul>
+          </div>
+          <div className="cu-avisos-bloque">
+            <p className="cu-sec-t">{t("account_avisos_grupo_correo")}</p>
+            <ul className="cu-grupo cu-grupo-avisos">{filas.slice(1).map(fila)}</ul>
           </div>
 
           <div className="cu-correo-bloque">
@@ -206,6 +213,7 @@ export function AvisosCuenta() {
               }}
               onBlur={() => void salirDelCampo()}
             />
+            <p className="cu-mini">{t("account_avisos_enviar_a_ayuda")}</p>
           </div>
 
           {alerta && (

@@ -103,4 +103,19 @@ describe("Hoja de Cuenta", () => {
     act(() => raiz!.render(createElement(ProveedorHojaCuenta, null, createElement(Captura))));
     expect(el.querySelector("dialog")).toBeNull();
   });
+
+  it("bloquea el scroll del fondo mientras esta abierta y lo restaura al cerrarse", () => {
+    document.body.style.overflow = "auto";
+    try {
+      montar();
+      act(() => abrir!.abrir());
+      expect(document.body.style.overflow).toBe("hidden");
+      const listo = el.querySelector<HTMLButtonElement>(".hoja-liga-acc.der")!;
+      pulsar(listo);
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(document.body.style.overflow).toBe("auto");
+    } finally {
+      document.body.style.overflow = "";
+    }
+  });
 });

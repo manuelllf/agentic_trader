@@ -94,8 +94,8 @@ describe("filasSeguimiento", () => {
   it("pone las carteras primero y las listas después, sin reordenar dentro de cada clase", () => {
     const filas = filasSeguimiento({
       carteras: [
-        { id: "c2", nombre: "Segunda", empresas: 2, valor: "100", dif: "-0.5", estrategia_id: null, posiciones: [] },
-        { id: "c1", nombre: "Primera", empresas: 1, valor: "50", dif: null, estrategia_id: null, posiciones: [] },
+        { id: "c2", nombre: "Segunda", empresas: 2, valor: "100", dif: "-0.5", estrategia_id: null, contra_estrategia: false, posiciones: [] },
+        { id: "c1", nombre: "Primera", empresas: 1, valor: "50", dif: null, estrategia_id: null, contra_estrategia: false, posiciones: [] },
       ],
       listas: [{ id: "l1", nombre: "Vigilar", empresas: 3, items: ["NVDA"], precios: [] }],
     });
@@ -188,7 +188,7 @@ describe("formato y derivados de la web", () => {
 describe("serie de Comparar", () => {
   const serie = {
     c: ["0", "1.5", "2"], s: ["0", "0.5", "1"], e: ["0", "2"], excluidas: [],
-    d: ["2026-12-18", "2026-12-21", "2026-12-22"], inicio: "2026-12-18",
+    d: ["2026-12-18", "2026-12-21", "2026-12-22"], t: [], inicio: "2026-12-18",
   };
 
   it("une las tres series por índice y deja la estrategia en nulo si falta", () => {
@@ -198,15 +198,15 @@ describe("serie de Comparar", () => {
       { c: 2, s: 1, e: null, fecha: "2026-12-22" },
     ]);
     expect(puntosDeSerie(null)).toEqual([]);
-    expect(puntosDeSerie({ c: ["x"], s: ["1"], e: [], excluidas: [], d: [], inicio: null })).toEqual([]);
+    expect(puntosDeSerie({ c: ["x"], s: ["1"], e: [], excluidas: [], d: [], t: [], inicio: null })).toEqual([]);
   });
 
   it("toma el último punto y la diferencia contra la referencia elegida", () => {
     expect(puntoFinalSerie(serie)).toEqual({ c: 2, s: 1, e: null });
     expect(puntoFinalSerie(null)).toEqual({ c: null, s: null, e: null });
     expect(diferenciaSerie(serie, true)).toBe(1);
-    expect(diferenciaSerie({ c: ["3"], s: ["1"], e: ["2.5"], excluidas: [], d: [], inicio: null }, true)).toBeCloseTo(0.5);
-    expect(diferenciaSerie({ c: ["3"], s: ["1"], e: ["2.5"], excluidas: [], d: [], inicio: null }, false)).toBe(2);
+    expect(diferenciaSerie({ c: ["3"], s: ["1"], e: ["2.5"], excluidas: [], d: [], t: [], inicio: null }, true)).toBeCloseTo(0.5);
+    expect(diferenciaSerie({ c: ["3"], s: ["1"], e: ["2.5"], excluidas: [], d: [], t: [], inicio: null }, false)).toBe(2);
   });
 
   it("extrae precios de lista desde posiciones del servidor", () => {
@@ -504,13 +504,13 @@ describe("calendario del selector de fecha Android", () => {
 
 describe("estrategia sin serie y borradores (B3)", () => {
   it("detecta la estrategia enlazada sin serie para comparar con el S&P 500", () => {
-    const sinE = { c: ["0", "1"], s: ["0", "0.5"], e: [], excluidas: [], d: [], inicio: null };
-    const conE = { c: ["0", "1"], s: ["0", "0.5"], e: ["0", "0.2"], excluidas: [], d: [], inicio: null };
+    const sinE = { c: ["0", "1"], s: ["0", "0.5"], e: [], excluidas: [], d: [], t: [], inicio: null };
+    const conE = { c: ["0", "1"], s: ["0", "0.5"], e: ["0", "0.2"], excluidas: [], d: [], t: [], inicio: null };
     expect(sinSerieEstrategia(sinE, true)).toBe(true);
     expect(sinSerieEstrategia(conE, true)).toBe(false);
     expect(sinSerieEstrategia(sinE, false)).toBe(false);
     expect(sinSerieEstrategia(null, true)).toBe(false);
-    expect(sinSerieEstrategia({ c: [], s: [], e: [], excluidas: [], d: [], inicio: null }, true)).toBe(false);
+    expect(sinSerieEstrategia({ c: [], s: [], e: [], excluidas: [], d: [], t: [], inicio: null }, true)).toBe(false);
   });
 
   it("excluye los borradores del selector de estrategia", () => {
@@ -531,6 +531,7 @@ describe("F2 serie vacia y F3 movimientos del servidor", () => {
       e: ["", "0", "10"],
       excluidas: [],
       d: ["2026-12-10", "2026-12-14", "2026-12-15"],
+      t: [],
       inicio: "2026-12-10",
     };
     expect(puntosDeSerie(serie).map((p) => p.e)).toEqual([null, 0, 10]);

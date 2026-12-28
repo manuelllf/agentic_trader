@@ -48,7 +48,7 @@ export function HojaMuroEmpresa({ empresa, receta, excluida, alRecuperar, alCerr
       : (explicaciones[claveConsulta] ?? null);
 
   return (
-    <Hoja abierta={empresa !== null} titulo={empresa?.nombre ?? ""} accion={t("app_crear_listo")} onCerrar={alCerrar}>
+    <Hoja abierta={empresa !== null} titulo={empresa?.nombre ?? ""} cancelar={t("app_crear_cancelar")} accion={t("app_crear_listo")} onCerrar={alCerrar}>
       {empresa && (
         <div className="cr-hoja-pad cr-hoja-muro">
           {texto === null ? (

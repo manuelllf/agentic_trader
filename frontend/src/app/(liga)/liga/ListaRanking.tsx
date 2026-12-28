@@ -1,16 +1,15 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { normalizeLocale, type Locale } from "@/i18n/locale";
-import { claseSigno, porcentaje, signo } from "@vennett/liga-dominio";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { normalizeLocale } from "@/i18n/locale";
+import { porcentaje, signo } from "@vennett/liga-dominio";
 import { Escudo, type EscudoValor } from "../_ui/Escudo";
+import { useMedia } from "../_ui/useMedia";
 import type { ClaveCasa } from "../_ui/casa";
 import "./ranking.css";
 
-// Lista de la maqueta v12: filas a sangre con escudo, nombre, gráfica pequeña y una píldora que
-// cambia de dato al tocarla. El dato lo cambia la lista entera, no una sola fila.
-export type ModoRanking = "vs" | "rent";
+// Lista de la maqueta: filas a sangre con escudo, nombre, gráfica pequeña y las dos cifras.
 
 export interface FilaRanking {
   clave: string;
@@ -43,29 +42,29 @@ export function claseDe(vs: number | null): "bien" | "mal" | "" {
   return vs > BANDA_EMPATE ? "bien" : vs < -BANDA_EMPATE ? "mal" : "";
 }
 
-/** Color por signo de la cifra (rentabilidad), igual que la app. */
-function clasePorSigno(valor: number | null): "bien" | "mal" | "" {
-  if (valor == null) return "";
-  const s = claseSigno(valor);
-  return s === "up" ? "bien" : s === "dn" ? "mal" : "";
-}
-
-function cifraDe(fila: FilaRanking, modo: ModoRanking, locale: Locale): { texto: string; clase: string } {
-  if (modo === "vs") return { texto: fila.vs == null ? "-" : signo(fila.vs, 1, locale), clase: claseDe(fila.vs) };
-  return {
-    texto: fila.rentabilidad == null ? "-" : porcentaje(fila.rentabilidad, 1, locale),
-    clase: clasePorSigno(fila.rentabilidad),
-  };
-}
-
-function GraficaSerie({ valores, vs }: { valores: number[]; vs: number | null }) {
+function GraficaSerie({ valores, vs, plana = false, ancha = false }: { valores: number[]; vs: number | null; plana?: boolean; ancha?: boolean }) {
+  const escritorio = useMedia("(min-width: 1024px)");
   const serie = valores.map(Number).filter((n) => Number.isFinite(n));
-  if (serie.length < 2) return <span className="lv-grafica" aria-hidden="true" />;
-  const ancho = 58, alto = 28;
+  // La caja de escritorio es 96x32 con aire dentro, como la mini de v16; la de móvil no cambia.
+  // Sin ficha elegida la columna es ancha y la mini crece a 160x36 para llegar a las cifras.
+  const ancho = escritorio ? (ancha ? 160 : 96) : 58, alto = escritorio ? (ancha ? 36 : 32) : 28;
+  const padY = escritorio ? (ancha ? 4 : 3) : 0, padX = escritorio ? 1 : 0;
+  const lineaPlana = (
+    <svg className="lv-grafica" viewBox={`0 0 ${ancho} ${alto}`} aria-hidden="true">
+      <line x1="0" x2={ancho} y1={alto / 2} y2={alto / 2} strokeWidth={1.6} strokeLinecap="round" style={{ stroke: "var(--muted)" }} />
+    </svg>
+  );
+  // Semana sin serie diaria (cerrada o aún sin datos): línea plana neutra en su sitio, nunca desaparece.
+  if (serie.length < 2) {
+    if (!plana) return <span className="lv-grafica" aria-hidden="true" />;
+    return lineaPlana;
+  }
   const min = Math.min(...serie), max = Math.max(...serie);
-  const rango = max - min || 1;
-  const x = (i: number) => (i * ancho) / (serie.length - 1);
-  const y = (v: number) => alto - ((v - min) / rango) * alto;
+  // Serie exactamente plana: neutra siempre, nunca verde ni roja.
+  if (max === min) return lineaPlana;
+  const rango = max - min;
+  const x = (i: number) => padX + (i * (ancho - 2 * padX)) / (serie.length - 1);
+  const y = (v: number) => padY + ((max - v) / rango) * (alto - 2 * padY);
   const puntos = serie.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   const color = vs == null || Math.abs(vs) <= BANDA_EMPATE ? "var(--muted)" : vs > 0 ? "var(--good)" : "var(--bad)";
   return (
@@ -76,12 +75,11 @@ function GraficaSerie({ valores, vs }: { valores: number[]; vs: number | null })
   );
 }
 
-function ContenidoFilaRanking({ fila, modo, onCiclar, primero = false }: {
-  fila: FilaRanking; modo: ModoRanking; onCiclar: () => void; primero?: boolean;
+function ContenidoFilaRanking({ fila, primero = false, plana = false, ancha = false }: {
+  fila: FilaRanking; primero?: boolean; plana?: boolean; ancha?: boolean;
 }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
-  const { texto, clase } = cifraDe(fila, modo, locale);
   const movimiento = fila.movimiento ?? 0;
   return (
     <>
@@ -97,38 +95,36 @@ function ContenidoFilaRanking({ fila, modo, onCiclar, primero = false }: {
             </small>
           )}
         </span>
-        <Escudo valor={fila.escudo} casa={fila.casa} baldosa tamano={34}
+        <Escudo valor={fila.escudo} casa={fila.casa} tamano={34}
           etiqueta={t("common_ranking_escudo", { name: fila.nombre })} />
         <span className="lv-nombre"><b>{fila.nombre}</b>{fila.sub && <small>{fila.sub}</small>}</span>
-        <GraficaSerie valores={fila.serie} vs={fila.vs} />
+        <GraficaSerie valores={fila.serie} vs={fila.vs} plana={plana} ancha={ancha} />
       </button>
-      <button type="button" className={`lv-pildora${clase ? ` ${clase}` : ""}`} onClick={onCiclar}
-        aria-label={`${texto}, ${t("league_cambiar_dato")}`}>
-        {texto}
-      </button>
-      {/* Escritorio: las dos cifras en columnas, sin botón de cambio. */}
-      <span className={`lv-celda lv-c-rent${clasePorSigno(fila.rentabilidad) ? ` ${clasePorSigno(fila.rentabilidad)}` : ""}`}>
-        {fila.rentabilidad == null ? "-" : porcentaje(fila.rentabilidad, 1, locale)}
-      </span>
-      <span className={`lv-celda lv-c-vs${claseDe(fila.vs) ? ` ${claseDe(fila.vs)}` : ""}`}>
-        {fila.vs == null ? "-" : signo(fila.vs, 1, locale)}
+      <span className="lv-cifras">
+        <span className="lv-c-rent num">
+          {fila.rentabilidad == null ? "-" : porcentaje(fila.rentabilidad, 1, locale)}
+        </span>
+        <span className={`lv-c-vs${claseDe(fila.vs) ? ` ${claseDe(fila.vs)}` : ""}`}>
+          {fila.vs == null ? "-" : `${signo(fila.vs, 1, locale)} ${t("league_modo_vs")}`}
+        </span>
       </span>
     </>
   );
 }
 
-function FilaRankingItem({ fila, modo, onCiclar, alRef, primero = false }: {
-  fila: FilaRanking; modo: ModoRanking; onCiclar: () => void;
-  alRef?: (el: HTMLLIElement | null) => void; primero?: boolean;
+function FilaRankingItem({ fila, alRef, primero = false, seleccionada = false, plana = false, ancha = false }: {
+  fila: FilaRanking;
+  alRef?: (el: HTMLLIElement | null) => void; primero?: boolean; seleccionada?: boolean; plana?: boolean; ancha?: boolean;
 }) {
   return (
-    <li ref={alRef} data-clave={fila.clave} className={`lv-fila${fila.tuya ? " tuya" : ""}`}>
-      <ContenidoFilaRanking fila={fila} modo={modo} onCiclar={onCiclar} primero={primero} />
+    <li ref={alRef} data-clave={fila.clave}
+      className={`lv-fila${fila.tuya ? " tuya" : ""}${seleccionada ? " sel" : ""}`}>
+      <ContenidoFilaRanking fila={fila} primero={primero} plana={plana} ancha={ancha} />
     </li>
   );
 }
 
-/** Esqueleto con la forma de la fila: puesto, baldosa, una línea de nombre, gráfica y píldora. */
+/** Esqueleto con la forma de la fila: puesto, baldosa, una línea de nombre, gráfica y cifras. */
 export function EsqueletoRanking({ filas = 5 }: { filas?: number }) {
   const t = useTranslations();
   return (
@@ -161,24 +157,34 @@ function movimientoReducido(): boolean {
 type SalienteRanking = { fila: FilaRanking; arriba: number; alto: number };
 
 export function ListaRanking({
-  cabecera, modos, etiquetas, entradas,
+  cabecera, entradas, spBar = null, seleccionada = null, planaSinSerie = false, ancha = false,
 }: {
   cabecera: ReactNode;
-  modos: ModoRanking[];
-  etiquetas: Record<ModoRanking, string>;
   entradas: EntradaRanking[];
+  /** Rentabilidad del S&P: su barra se intercala en la lista en el puesto que le toca. */
+  spBar?: number | null;
+  /** Fila abierta en la columna de escritorio: lleva un tinte distinto de la barra de la tuya. */
+  seleccionada?: string | null;
+  /** Vista «Esta semana»: sin serie diaria la mini línea es plana y neutra; en clasificación no cambia. */
+  planaSinSerie?: boolean;
+  /** Liga ancha de escritorio sin ficha elegida: mini de 160x36 y cifras en una línea. */
+  ancha?: boolean;
 }) {
-  const [indice, setIndice] = useState(0);
-  const modo = modos[indice];
-  const ciclar = () => setIndice((i) => (i + 1) % modos.length);
+  const t = useTranslations();
+  const locale = normalizeLocale(useLocale()) ?? "es";
   // Dorado solo para un primero único y por encima de cero: en empate (a cero también) no hay ganador.
   const rentabilidades = entradas.flatMap((e) => ("hueco" in e || e.rentabilidad == null ? [] : [e.rentabilidad]));
   const maxima = rentabilidades.length ? Math.max(...rentabilidades) : null;
   const primera = maxima !== null && maxima > 0 && rentabilidades.filter((r) => r === maxima).length === 1
     ? entradas.find((e) => !("hueco" in e) && e.rentabilidad === maxima) : undefined;
   const clavePrimera = primera && !("hueco" in primera) ? primera.clave : undefined;
+  // La barra del S&P se intercala antes de la primera fila por debajo de su rentabilidad (o tras la última fila).
+  const indiceSp = spBar == null ? -1 : (() => {
+    const i = entradas.findIndex((e) => !("hueco" in e) && e.rentabilidad != null && e.rentabilidad < spBar);
+    if (i >= 0) return i;
+    return entradas.reduce((ult, e, idx) => ("hueco" in e ? ult : idx), -1) + 1;
+  })();
   // FLIP al cambiar el orden: lo común vuela, lo que entra se funde y lo que sale se desvanece.
-  // Ciclar el dato no anima: la secuencia de claves no cambia y este efecto no entra.
   const [salientes, setSalientes] = useState<SalienteRanking[]>([]);
   const listaRef = useRef<HTMLUListElement | null>(null);
   const filasRef = useRef(new Map<string, HTMLElement>());
@@ -290,27 +296,39 @@ export function ListaRanking({
 
   return (
     <>
-      <p className="lv-lista-cab lv-cab-movil">
-        <span>{cabecera}</span>
-        {modos.length > 1
-          ? <button type="button" className="lv-cab-ciclo" onClick={ciclar}><b>{etiquetas[modo]}</b></button>
-          : <span><b>{etiquetas[modo]}</b></span>}
-      </p>
-      <div className="lv-tabla-cab sin-pts" aria-hidden="true">
-        <span className="lv-c-nombre">{cabecera}</span>
-        <span className="lv-c-rent">{etiquetas.rent}</span>
-        <span className="lv-c-vs">{etiquetas.vs}</span>
-      </div>
-      <ul ref={listaRef} className="lv-lista lv-tabla sin-pts">
-        {entradas.map((entrada, i) => ("hueco" in entrada
-          ? <li key={`hueco-${i}`} className="lv-hueco">{entrada.hueco}</li>
-          : <FilaRankingItem key={entrada.clave} fila={entrada} modo={modo} onCiclar={ciclar}
-              primero={entrada.clave === clavePrimera} alRef={registrarFila(entrada.clave)} />))}
+      <p className="sr-only">{cabecera}</p>
+      <ul ref={listaRef} className={`lv-lista lv-tabla sin-pts${ancha ? " ancha" : ""}`}>
+        {entradas.map((entrada, i) => (
+          <Fragment key={"hueco" in entrada ? `hueco-${i}` : entrada.clave}>
+            {spBar != null && i === indiceSp && (
+              <li className="lv-fila-sp">
+                <span aria-hidden="true" />
+                <span className="lv-sp-nom">{t("app_liga_sp_barra")}</span>
+                <span className="lv-grafica" aria-hidden="true" />
+                <span className="lv-sp-cif num">{porcentaje(spBar, 1, locale)}</span>
+              </li>
+            )}
+            {"hueco" in entrada
+              ? <li className="lv-hueco">{entrada.hueco}</li>
+              : <FilaRankingItem fila={entrada} seleccionada={entrada.clave === seleccionada} plana={planaSinSerie} ancha={ancha}
+                  primero={entrada.clave === clavePrimera} alRef={registrarFila(entrada.clave)} />}
+          </Fragment>))}
+        {spBar != null && indiceSp === entradas.length && (
+          <li className="lv-fila-sp">
+            <span aria-hidden="true" />
+            <span className="lv-sp-nom">{t("app_liga_sp_barra")}</span>
+            <span className="lv-grafica" aria-hidden="true" />
+            <span className="lv-sp-cif num">{porcentaje(spBar, 1, locale)}</span>
+          </li>
+        )}
         {salientes.map((s) => (
           <li key={`saliente-${s.fila.clave}`} data-saliente={s.fila.clave} aria-hidden="true"
             className={`lv-fila lv-fila-saliente${s.fila.tuya ? " tuya" : ""}`}
-            style={{ top: s.arriba, height: s.alto }} inert>
-            <ContenidoFilaRanking fila={s.fila} modo={modo} onCiclar={() => {}} />
+            style={{
+              top: s.arriba,
+              height: s.alto,
+            }} inert>
+            <ContenidoFilaRanking fila={s.fila} plana={planaSinSerie} ancha={ancha} />
           </li>
         ))}
       </ul>

@@ -11,9 +11,8 @@ import { BarraCuenta, CampoCuenta, CuerpoCuenta, useCambiosSinGuardar, useNavCue
 const CAMBIOS_ALIAS = 3;
 
 const ICO_X = (
-  <svg viewBox="0 0 20 20" aria-hidden="true">
-    <circle cx="10" cy="10" r="9" fill="currentColor" opacity=".6" />
-    <path d="m7 7 6 6M13 7l-6 6" stroke="var(--surface)" strokeWidth="1.8" strokeLinecap="round" />
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+    <path d="M18 6 6 18M6 6l12 12" />
   </svg>
 );
 

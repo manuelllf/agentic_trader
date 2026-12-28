@@ -1,6 +1,7 @@
 import Link from "@/components/Enlace";
 import type { getTranslations } from "next-intl/server";
 import type { CicloAprender, MercadoAprender } from "@/lib/aprender";
+import { Chevron } from "../../_ui/Chevron";
 import { Escudo, escudoCasa } from "../../_ui/Escudo";
 import { asistentesMcpHabilitado } from "../../cuenta/asistentes/habilitado";
 import { CALCULADORA_GUIA, GUIAS_GENERALES, GUIA_RELACIONADA, SECCIONES_GUIA, type Guia } from "../guias";
@@ -9,10 +10,7 @@ import { RelojCierre } from "./RelojCierre";
 
 type Traducciones = Awaited<ReturnType<typeof getTranslations>>;
 
-export function Chevron() {
-  return <svg className="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
-    strokeLinejoin="round" aria-hidden="true"><path d="m1 1 6 6-6 6" /></svg>;
-}
+export { Chevron };
 
 function Seccion({ t, titulo, texto }: { t: Traducciones; titulo: string; texto: string }) {
   return <><h2 className="pg-sec">{t(titulo)}</h2><p className="pg-txt">{t(texto)}</p></>;

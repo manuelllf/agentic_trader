@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { misLigas, type LigaResumen } from "@/lib/liga/api";
 import { useCache } from "@/lib/liga/cache";
-import { Campana } from "../_avisos/Campana";
+import { prepararNavegacionDesdeHoja } from "@/lib/liga/capas";
 import { BarraPestanas, ErrorLiga } from "../_ui";
 import { useMediaResuelta } from "../_ui/useMedia";
 import { useSesionRequerida } from "../_sesion/SesionContext";
@@ -23,12 +23,11 @@ function EsqueletoLigas({ filas = 4 }: { filas?: number }) {
       <div className="pv-grupo-lista" aria-hidden="true">
         {Array.from({ length: filas }, (_, i) => (
           <div key={i} className="pv-fila">
-            <span className="esqueleto-bloque" style={{ width: 38, height: 38, borderRadius: 10 }} />
             <span className="pv-fila-t" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span className="esqueleto-bloque" style={{ width: `${64 - i * 8}%`, height: 14 }} />
-              <span className="esqueleto-bloque" style={{ width: "36%", height: 12 }} />
+              <span className="esqueleto-bloque" style={{ width: `${64 - i * 8}%`, height: 16 }} />
+              <span className="esqueleto-bloque" style={{ width: "46%", height: 12 }} />
             </span>
-            <span className="esqueleto-bloque" style={{ width: 26, height: 18 }} />
+            <span className="esqueleto-bloque" style={{ width: 24, height: 24, borderRadius: 12 }} />
           </div>
         ))}
       </div>
@@ -36,29 +35,27 @@ function EsqueletoLigas({ filas = 4 }: { filas?: number }) {
   );
 }
 
-/** Fila de la lista maestra en escritorio: inicial, nombre, personas y puesto semanal. */
+/** Fila de la lista maestra en escritorio: nombre, papel en la liga y personas. */
 function FilaMaestro({ liga, activa }: { liga: LigaResumen; activa: boolean }) {
   const t = useTranslations();
+  const papel = liga.es_dueno ? t("private_leagues_role_owner") : t("private_leagues_role_member");
+  const gente = liga.n_miembros === 1
+    ? t("private_leagues_only_you")
+    : t("private_leagues_people", { count: liga.n_miembros });
   return (
     <Link
       href={`/privadas/${liga.id}`}
       className={`pv-fila${activa ? " activa" : ""}`}
       aria-current={activa ? "page" : undefined}
     >
-      <span className="pv-inicial" aria-hidden="true">
-        {liga.nombre.trim().charAt(0).toLocaleUpperCase()}
-      </span>
       <span className="pv-fila-t">
         <b>{liga.nombre}</b>
-        <small>
-          {liga.n_miembros === 1
-            ? t("private_leagues_only_you")
-            : t("private_leagues_people", { count: liga.n_miembros })}
-        </small>
+        <small>{`${papel} · ${gente}`}</small>
       </span>
-      <span className={`pv-fila-p num${liga.puesto === 1 ? " primero" : ""}`}>
-        {liga.puesto ? t("app_liga_privadas_ordinal", { puesto: liga.puesto }) : ""}
-      </span>
+      <svg className="pv-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m9 6 6 6-6 6" />
+      </svg>
     </Link>
   );
 }
@@ -84,9 +81,10 @@ export function MarcoPrivadas({ children }: { children: ReactNode }) {
   const ligaActivaId = params.id ?? (esEscritorio && lista && lista.length > 0 ? lista[0].id : null);
 
   const irA = (id: string) => {
+    prepararNavegacionDesdeHoja();
     setHoja(null);
     recargar();
-    router.push(`/privadas/${id}`);
+    router.replace(`/privadas/${id}`);
   };
 
   const valor: EstadoPrivadas = {
@@ -110,24 +108,18 @@ export function MarcoPrivadas({ children }: { children: ReactNode }) {
   return (
     <PrivadasProvider valor={valor}>
       <main className="scroll lv-pagina pv pv-marco">
-        <header className="cab pv-cab-esc">
-          <h1 className="pv-maestro-titulo">{t("app_privadas_titulo")}</h1>
-          <div className="cab-der">
-            <Campana variante="cabecera" />
-          </div>
-        </header>
-
         <div className="pv-escritorio">
           <aside className="pv-maestro" aria-label={t("private_leagues_list_label")}>
+            <h1 className="pv-maestro-titulo">{t("app_privadas_titulo")}</h1>
             <div className="pv-maestro-acciones">
               {puedeCrear && (
-                <button type="button" className="pv-boton" onClick={() => setHoja("crear")}>
+                <button type="button" className="pv-boton neutro" onClick={() => setHoja("crear")}>
                   {t("app_privadas_crear_menu")}
                 </button>
               )}
               <button
                 type="button"
-                className={`pv-boton ${puedeCrear ? "neutro" : ""}${puedeCrear ? "" : " solo"}`.trim()}
+                className="pv-boton neutro"
                 onClick={() => setHoja("unirse")}
               >
                 {t("app_privadas_unirme_menu")}

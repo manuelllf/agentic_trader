@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "@/components/Enlace";
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { signo } from "@vennett/liga-dominio";
+import { porcentaje, signo } from "@vennett/liga-dominio";
 import { normalizeLocale } from "@/i18n/locale";
 import {
   getFicha,
@@ -16,21 +16,22 @@ import {
 import { clavePreviewHoy, useCache } from "@/lib/liga/cache";
 import { precargarFicha } from "@/lib/liga/ficha";
 import { guardarVolver } from "@/lib/liga/volver";
+import { ErrorLiga } from "../_ui/ErrorLiga";
 import { Escudo } from "../_ui/Escudo";
+import { GraficaRendimiento } from "../_ui/GraficaRendimiento";
+import { useDiaFicha } from "../_ui/useDiaFicha";
 import { Hoja } from "../_ui/Hoja";
-import { tinteEscudo } from "../_crear/cartera";
+import { claseRetorno } from "../_ui/claseRetorno";
 import { TextoEstrategia } from "../_crear/TextoEstrategia";
-import { CurvaMias } from "./CurvaMias";
 import {
   cambioRevisionDe,
   cierreMercadoNY,
   extremosCartera,
   formatearDiaHora,
   formatearDiaMesNumero,
-  tramoSerie,
   type ElementoMias,
-  type PeriodoMias,
 } from "./modelo";
+import { ventana as ventanaPeriodo, type Periodo, type PuntoSerie } from "@/lib/liga/grafica";
 
 export type AccionesElemento = {
   alEditar: () => void;
@@ -60,17 +61,19 @@ function Icono({ trazos }: { trazos: readonly string[] }) {
   );
 }
 
-/** Hoja de acciones de una estrategia en móvil y tablet (como HojaAcciones de la app). */
-function BotonHojaAcciones({
+/** Hoja de acciones de una estrategia (como HojaAcciones de la app). */
+export function BotonHojaAcciones({
   elemento,
   ocupada,
   tieneVentana,
   acciones,
+  className = "mi-mas",
 }: {
   elemento: ElementoMias;
   ocupada: boolean;
   tieneVentana: boolean;
   acciones: AccionesElemento;
+  className?: string;
 }) {
   const t = useTranslations();
   const [abierta, setAbierta] = useState(false);
@@ -88,7 +91,7 @@ function BotonHojaAcciones({
     <>
       <button
         type="button"
-        className="mi-mas"
+        className={className}
         aria-haspopup="dialog"
         aria-label={t("app_mias_menu_abrir", { nombre: elemento.nombre })}
         onClick={() => setAbierta(true)}
@@ -152,77 +155,47 @@ function BotonHojaAcciones({
   );
 }
 
-/** Barra de acciones directas en el panel de detalle de escritorio (sin desplegable). */
-function AccionesDirectasEscritorio({
-  elemento,
-  ocupada,
-  tieneVentana,
-  acciones,
-}: {
-  elemento: ElementoMias;
-  ocupada: boolean;
-  tieneVentana: boolean;
-  acciones: AccionesElemento;
-}) {
+const RUTA_COMPARTIR = "M12 3v12M7.5 7.5 12 3l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5";
+
+function Compartir({ id, className }: { id: string; className: string }) {
   const t = useTranslations();
-  const esBorrador = elemento.estado === "borr";
-  const esLista = elemento.estado === "lista";
-
   return (
-    <div className="mi-det-gestion">
-      {!elemento.esNueva && (
-        <div className="mi-det-ciclo">
-          <span className="mi-det-etiq">{t("ficha_cada_mes")}</span>
-          <div className="mi-det-pildoras" role="group" aria-label={t("ficha_cada_mes")}>
-            {(["revisar", "mantener"] as const).map((opcion) => (
-              <button
-                key={opcion}
-                type="button"
-                className="mi-det-chip"
-                aria-pressed={elemento.cadaDia1 === opcion}
-                disabled={ocupada}
-                onClick={() => acciones.alCadaMes(opcion)}
-              >
-                {t(opcion === "revisar" ? "ficha_se_revisa" : "ficha_se_mantiene")}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+    <Link
+      href={`/ficha/${id}?compartir=1`}
+      className={className}
+      aria-label={t("mias_compartir")}
+      onClick={() => guardarVolver(t("common_mias"), "/mias", id)}
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={RUTA_COMPARTIR} />
+      </svg>
+    </Link>
+  );
+}
 
-      <div className="mi-det-enlaces">
-        <button type="button" className="mi-det-acc" onClick={acciones.alEditar}>
-          <Icono trazos={ICONO_EDITAR} />
-          <span>{t(esBorrador ? "mias_menu_seguir" : "mias_menu_editar")}</span>
-        </button>
-        {tieneVentana && elemento.estado === "jug" && (
-          <button type="button" className="mi-det-acc" onClick={acciones.alAbrirVentana}>
-            <Icono trazos={ICONO_VENTANA} />
-            <span>{t("mias_menu_ventana")}</span>
-          </button>
-        )}
-        {elemento.estado === "prox" && (
-          <button type="button" className="mi-det-acc peligro" disabled={ocupada} onClick={acciones.alQuitar}>
-            <Icono trazos={ICONO_QUITAR} />
-            <span>{t("mias_menu_quitar")}</span>
-          </button>
-        )}
-        {(esLista || esBorrador) && (
-          <button type="button" className="mi-det-acc peligro" disabled={ocupada} onClick={acciones.alBorrar}>
-            <Icono trazos={ICONO_BORRAR} />
-            <span>{t("mias_menu_borrar")}</span>
-          </button>
-        )}
-      </div>
+/** Hueco de la columna de la lista mientras carga (escritorio). */
+export function EsqueletoLista() {
+  return (
+    <div aria-hidden="true" className="mi-maestro-card mi-esq-lista">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="mi-esq-fila">
+          <span className="esqueleto-bloque mi-esq-circulo" />
+          <span className="esqueleto-bloque mi-esq-linea" />
+          <span className="esqueleto-bloque mi-esq-num" />
+        </div>
+      ))}
     </div>
   );
 }
 
+/** Escudo, nombre y situación; en escritorio las acciones caben en la misma línea. */
 function CabeceraPagina({
   elemento,
   subtitulo,
   ocupada,
   tieneVentana,
+  compartir = false,
   acciones,
   escritorio = false,
 }: {
@@ -230,6 +203,7 @@ function CabeceraPagina({
   subtitulo: string;
   ocupada: boolean;
   tieneVentana: boolean;
+  compartir?: boolean;
   acciones: AccionesElemento;
   escritorio?: boolean;
 }) {
@@ -239,34 +213,58 @@ function CabeceraPagina({
     : `/ficha/${elemento.id}`;
 
   return (
-    <div className="mi-pag-top">
+    <div className="mi-cab">
       <Link
         href={destino}
-        className="mi-pag-izq"
+        className="mi-cab-izq"
         onPointerEnter={() => { if (elemento.estado !== "borr") precargarFicha(elemento.id); }}
         onClick={() => { if (elemento.estado !== "borr") guardarVolver(t("common_mias"), "/mias", elemento.id); }}
       >
-        <Escudo valor={elemento.escudo} baldosa tamano={54} etiqueta={t("strategies_crest", { name: elemento.nombre })} />
-        <span className="mi-pag-textos">
-          <b>{elemento.nombre}</b>
-          <small>{subtitulo}</small>
-        </span>
+        <Escudo valor={elemento.escudo} tamano={40} etiqueta={t("strategies_crest", { name: elemento.nombre })} />
+        <div className="mi-cab-textos">
+          <h2>{elemento.nombre}</h2>
+          {subtitulo && <p>{subtitulo}</p>}
+        </div>
       </Link>
       {escritorio ? (
-        elemento.estado !== "borr" ? (
-          <Link
-            href={destino}
-            className="mi-det-abrir"
-            onPointerEnter={() => precargarFicha(elemento.id)}
-            onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
-          >
-            {t("mias_abrir_ficha")}
-          </Link>
-        ) : null
+        <div className="mi-cab-acc">
+          {elemento.estado !== "borr" && (
+            <button type="button" className="mi-dbtn" onClick={acciones.alEditar}>{t("mias_menu_editar")}</button>
+          )}
+          {compartir && <Compartir id={elemento.id} className="mi-mas" />}
+          <BotonHojaAcciones elemento={elemento} ocupada={ocupada} tieneVentana={tieneVentana} acciones={acciones} />
+        </div>
       ) : (
         <BotonHojaAcciones elemento={elemento} ocupada={ocupada} tieneVentana={tieneVentana} acciones={acciones} />
       )}
     </div>
+  );
+}
+
+/** Cifra protagonista: entero grande, decimales pequeños y la unidad aparte. */
+export function Cifra({ texto, unidad }: { texto: string; unidad?: string }) {
+  const corte = Math.max(texto.lastIndexOf(","), texto.lastIndexOf("."));
+  return (
+    <p className="mi-cifra num">
+      {corte < 0 ? texto : <>{texto.slice(0, corte)}<span className="mi-cif-dec">{texto.slice(corte)}</span></>}
+      {unidad && <span className="mi-unidad">{unidad}</span>}
+    </p>
+  );
+}
+
+/** Sentido de la diferencia con triángulo y color; en empate solo la frase. */
+export function Flecha({ valor, texto }: { valor: number; texto?: string }) {
+  const t = useTranslations();
+  const clase = claseRetorno(valor, 1);
+  return (
+    <p className={`mi-flecha${clase ? ` ${clase}` : ""}`}>
+      {clase && (
+        <svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor" aria-hidden="true">
+          <path d={clase === "bien" ? "M7 6l6 8H1z" : "M7 14 1 6h12z"} />
+        </svg>
+      )}
+      <span>{texto ?? t(clase ? "mias_frente_sp" : "mias_empate_sp")}</span>
+    </p>
   );
 }
 
@@ -287,8 +285,8 @@ export function PaginaJugando({
 }: {
   elemento: ElementoMias;
   cercana: boolean;
-  periodo: PeriodoMias;
-  alCambiarPeriodo: () => void;
+  periodo: Periodo;
+  alCambiarPeriodo: (periodo: Periodo) => void;
   ventana?: Ventana;
   puesto?: number | null;
   totalLiga?: number | null;
@@ -312,19 +310,31 @@ export function PaginaJugando({
   const fichaError = typeof ficha === "string" ? ficha : falloFicha ? t("mias_error_texto") : null;
   const conVentana = ventana?.fase === "cambios";
 
-  const puntos = tramoSerie(fichaObj?.rendimiento?.serie, periodo);
-  const ultimo = puntos.length >= 2 ? puntos[puntos.length - 1]! : null;
-  const difMercado = fichaObj?.mercado?.diferencia;
-  const diferencia = ultimo ? ultimo.e - ultimo.s
-    : periodo === "J" && difMercado != null ? Number(difMercado)
-      : vsSpJornada != null && Number.isFinite(vsSpJornada) ? vsSpJornada : null;
+  const serie = useMemo<PuntoSerie[]>(() => fichaObj?.rendimiento?.serie ?? [], [fichaObj]);
+  const hayHistorial = serie.length >= 2;
+  const diaHook = useDiaFicha(elemento.id, cercana && hayHistorial && periodo === "dia");
+  const puntos = useMemo(
+    () => (periodo === "dia" ? (diaHook.serie ?? []) : ventanaPeriodo(serie, periodo)),
+    [periodo, diaHook.serie, serie],
+  );
+  const [ultimaVista, setUltimaVista] = useState<{ id: string; puntos: PuntoSerie[] } | null>(null);
+  const cargandoDia = periodo === "dia" && hayHistorial && diaHook.error === null && !diaHook.serie;
+  const puntosListos = puntos.length >= 2 ? puntos : null;
+  if (puntosListos && (ultimaVista?.id !== elemento.id || ultimaVista.puntos !== puntosListos)) {
+    setUltimaVista({ id: elemento.id, puntos: puntosListos });
+  }
+  const puntosMostrados = puntosListos
+    ?? (cargandoDia && ultimaVista?.id === elemento.id ? ultimaVista.puntos : []);
+  const ultimo = puntosMostrados.length >= 2 ? puntosMostrados[puntosMostrados.length - 1]! : null;
+  const diferencia = ultimo ? ultimo.estrategia - ultimo.sp500
+    : vsSpJornada != null && Number.isFinite(vsSpJornada) ? vsSpJornada : null;
 
   const extremos = extremosCartera(fichaObj?.posiciones, fichaObj?.mercado);
   const revision = revisionAceptada ? null : cambioRevisionDe(ventana);
 
   const subtitulo = puesto != null && totalLiga != null && totalLiga > 0
-    ? t("mias_puesto_liga", { puesto, total: totalLiga })
-    : t("mias_en_la_liga");
+    ? t("mias_en_liga_puesto", { puesto, total: totalLiga })
+    : "";
 
   let pieTexto = "";
   if (conVentana && ventana?.cierra) {
@@ -339,6 +349,21 @@ export function PaginaJugando({
   }
 
   const pct = locale === "en" ? "%" : "\u00A0%";
+  const botonCambiar = (
+    <button type="button" className={revision ? "mi-boton-neu" : "mi-boton-pri"} onClick={acciones.alAbrirVentana}>
+      {t("mias_cambiar_cartera")}
+    </button>
+  );
+  const enlaceCartera = (
+    <Link
+      href={`/ficha/${elemento.id}`}
+      className="mi-boton-neu"
+      onPointerEnter={() => precargarFicha(elemento.id)}
+      onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
+    >
+      {t(escritorio && conVentana ? "mias_abrir_ficha" : "mias_ver_cartera")}
+    </Link>
+  );
 
   return (
     <article className="mi-pagina" aria-label={elemento.nombre}>
@@ -347,146 +372,126 @@ export function PaginaJugando({
         subtitulo={subtitulo}
         ocupada={ocupada}
         tieneVentana={Boolean(ventana)}
+        compartir={conVentana}
         acciones={acciones}
         escritorio={escritorio}
       />
 
       {fichaError !== null ? (
-        <div className="mi-vacio-app" role="alert">
-          <h2>{t("mias_error_t")}</h2>
-          <p>{fichaError}</p>
-          <button type="button" className="mi-boton-pri" onClick={refrescarFicha}>
-            {t("mias_reintentar")}
-          </button>
-        </div>
+        <ErrorLiga
+          titulo={t("mias_error_t")}
+          mensaje={fichaError}
+          accion={{ texto: t("mias_reintentar"), onClick: () => { void refrescarFicha(); } }}
+        />
       ) : (
         <>
-      <div className="mi-cf">
-        {diferencia != null ? (
-          <>
-            <span className="mi-cifra num">{signo(diferencia, 1, locale)}</span>
-            <span className="mi-cf-texto">{t(diferencia < 0 ? "mias_puntos_bajo" : diferencia > 0 ? "mias_puntos_sobre" : "mias_puntos_igual")}</span>
-          </>
-        ) : cargandoFicha ? (
-          <span className="esqueleto-bloque" style={{ width: 70, height: 34 }} />
-        ) : (
-          <span className="mi-cifra num">-</span>
-        )}
-        <button
-          type="button"
-          className="mi-periodo"
-          onClick={alCambiarPeriodo}
-          aria-label={t("mias_cambiar_periodo_aria")}
-        >
-          {t(periodo === "T" ? "mias_periodo_total" : "mias_periodo_semana")}
-        </button>
-      </div>
+          {diferencia != null ? (
+            <>
+              <Cifra texto={signo(diferencia, 1, locale)} unidad={t("mias_puntos")} />
+              <Flecha valor={diferencia} />
+            </>
+          ) : cargandoFicha ? (
+            <span className="esqueleto-bloque mi-cifra-esq" />
+          ) : (
+            <Cifra texto="-" />
+          )}
 
-      {cargandoFicha ? (
-        <div className="mi-curva vacia" aria-hidden="true">
-          <span className="esqueleto-bloque" style={{ display: "block", width: "100%", height: 160 }} />
-        </div>
-      ) : (
-        <CurvaMias puntos={puntos} colorEscudo={tinteEscudo(elemento.escudo)} className={escritorio ? "desk" : undefined} />
-      )}
+          {ultimo && (
+            <div className="mi-leyenda num">
+              <span className="mi-ley"><i /><span className="mi-ley-nom">{elemento.nombre}</span><span>{porcentaje(ultimo.estrategia, 1, locale)}</span></span>
+              <span className="mi-ley sp"><i /><span>{t("mias_sp500")}</span><span>{porcentaje(ultimo.sp500, 1, locale)}</span></span>
+            </div>
+          )}
 
-      {revision ? (
-        <div className="mi-mv">
-          <div className="mi-mv-col">
-            <span className="mi-mv-sub">{t("mias_sale_lunes")}</span>
-            <b className="mi-mv-nom">{revision.sale.nombre}</b>
-            {revision.sale.motivo && <span className="mi-mv-sub">{revision.sale.motivo}</span>}
-          </div>
-          <div className="mi-mv-col">
-            <span className="mi-mv-sub">{t("mias_entra")}</span>
-            <b className="mi-mv-nom">{revision.entra.nombre}</b>
-            {revision.entra.motivo && <span className="mi-mv-sub">{revision.entra.motivo}</span>}
-          </div>
-        </div>
-      ) : extremos ? (
-        <div className="mi-mv">
-          <Link
-            href={`/ficha/${elemento.id}?empresa=${encodeURIComponent(extremos.mejor.ticker)}`}
-            className="mi-mv-col"
-            onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
-          >
-            <span className="mi-mv-sub">{t("mias_mas_sube")}</span>
-            <b className="mi-mv-nom">{extremos.mejor.nombre}</b>
-            <span className={`mi-mv-dato num ${extremos.mejor.rentabilidad >= 0 ? "bien" : "mal"}`}>
-              {`${signo(extremos.mejor.rentabilidad, 1, locale)}${pct}`}
-            </span>
-          </Link>
-          <Link
-            href={`/ficha/${elemento.id}?empresa=${encodeURIComponent(extremos.peor.ticker)}`}
-            className="mi-mv-col"
-            onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
-          >
-            <span className="mi-mv-sub">{t("mias_mas_baja")}</span>
-            <b className="mi-mv-nom">{extremos.peor.nombre}</b>
-            <span className={`mi-mv-dato num ${extremos.peor.rentabilidad >= 0 ? "bien" : "mal"}`}>
-              {`${signo(extremos.peor.rentabilidad, 1, locale)}${pct}`}
-            </span>
-          </Link>
-        </div>
-      ) : (
-        <div className="mi-mv-vacio">
-          {cargandoFicha
-            ? <span className="esqueleto-bloque" style={{ display: "block", width: 120, height: 14 }} />
-            : "-"}
-        </div>
-      )}
+          {cargandoFicha ? (
+            <div className="mi-graf" aria-hidden="true">
+              <span className="esqueleto-bloque mi-graf-esq" />
+            </div>
+          ) : hayHistorial ? (
+            <div className="mi-graf">
+              <GraficaRendimiento
+                serie={serie}
+                serieDia={periodo === "dia" ? puntosMostrados : undefined}
+                locale={locale}
+                alto={escritorio ? 264 : 176}
+                puntosFinales={escritorio}
+                periodo={periodo}
+                onPeriodo={alCambiarPeriodo}
+                cargando={periodo === "dia" && cargandoDia}
+                error={periodo === "dia" ? diaHook.error : null}
+                onReintentar={diaHook.reintentar}
+              />
+            </div>
+          ) : (
+            <p className="mi-curva-vacia">{t("mias_sin_datos_curva")}</p>
+          )}
+
+          {revision ? (
+            <section className="mi-card">
+              <p className="mi-rev">
+                <b>{`${t("mias_sale_lunes")} · ${revision.sale.nombre}`}</b>
+                {revision.sale.motivo && <small>{revision.sale.motivo}</small>}
+              </p>
+              <p className="mi-rev">
+                <b>{`${t("mias_entra")} · ${revision.entra.nombre}`}</b>
+                {revision.entra.motivo && <small>{revision.entra.motivo}</small>}
+              </p>
+              <div className="mi-dos-btn">
+                <button
+                  type="button"
+                  className="mi-boton-pri"
+                  onClick={() => {
+                    setRevisionAceptada(true);
+                    acciones.alAceptarRevision(revision.entra.nombre);
+                  }}
+                >
+                  {t("mias_de_acuerdo")}
+                </button>
+                <button type="button" className="mi-boton-neu" onClick={acciones.alAbrirVentana}>
+                  {t("mias_cambiarla")}
+                </button>
+              </div>
+            </section>
+          ) : extremos ? (
+            <div className="mi-mv">
+              {([[t("mias_mas_sube"), extremos.mejor], [t("mias_mas_baja"), extremos.peor]] as const).map(([rotulo, emp]) => {
+                const clase = claseRetorno(emp.rentabilidad, 1);
+                return (
+                <Link
+                  key={rotulo}
+                  href={`/ficha/${elemento.id}?empresa=${encodeURIComponent(emp.ticker)}`}
+                  className="mi-mv-col"
+                  onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
+                >
+                  <span className="mi-mv-sub">{rotulo}</span>
+                  <b className="mi-mv-nom">{emp.nombre}</b>
+                  <span className={`mi-mv-dato num${clase ? ` ${clase}` : ""}`}>
+                    {`${signo(emp.rentabilidad, 1, locale)}${pct}`}
+                  </span>
+                </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mi-mv-vacio">
+              {cargandoFicha
+                ? <span className="esqueleto-bloque" style={{ display: "block", width: 120, height: 14 }} />
+                : "-"}
+            </div>
+          )}
         </>
       )}
 
-      {revision ? (
-        <div className="mi-dos-btn">
-          <button
-            type="button"
-            className="mi-boton-pri"
-            onClick={() => {
-              setRevisionAceptada(true);
-              acciones.alAceptarRevision(revision.entra.nombre);
-            }}
-          >
-            {t("mias_de_acuerdo")}
-          </button>
-          <button type="button" className="mi-boton-neu" onClick={acciones.alAbrirVentana}>
-            {t("mias_cambiarla")}
-          </button>
-        </div>
-      ) : conVentana ? (
-        <div className="mi-dos-btn">
-          <button type="button" className="mi-boton-pri" onClick={acciones.alAbrirVentana}>
-            {t("mias_cambiar_cartera")}
-          </button>
-          <Link
-            href={`/ficha/${elemento.id}?compartir=1`}
-            className="mi-compartir"
-            aria-label={t("mias_compartir")}
-            onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
-            </svg>
-          </Link>
+      {conVentana ? (
+        <div className="mi-acciones fila">
+          {botonCambiar}
+          {escritorio ? enlaceCartera : <Compartir id={elemento.id} className="mi-compartir" />}
         </div>
       ) : (
-        <Link
-          href={`/ficha/${elemento.id}`}
-          className="mi-boton-neu"
-          onPointerEnter={() => precargarFicha(elemento.id)}
-          onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
-        >
-          {t("mias_ver_cartera")}
-        </Link>
+        <div className="mi-acciones">{enlaceCartera}</div>
       )}
 
-      <p className="mi-pag-pie">{pieTexto || "\u00A0"}</p>
-
-      {escritorio && (
-        <AccionesDirectasEscritorio elemento={elemento} ocupada={ocupada} tieneVentana={Boolean(ventana)} acciones={acciones} />
-      )}
+      {pieTexto && <p className="mi-pag-pie">{pieTexto}</p>}
     </article>
   );
 }
@@ -523,7 +528,7 @@ export function PaginaTexto({
   const esBorrador = elemento.estado === "borr";
   const esProx = elemento.estado === "prox";
 
-  const { datos: ficha } = useCache<Ficha | string>(
+  const { datos: ficha, cargando: cargandoFicha } = useCache<Ficha | string>(
     cercana && !esBorrador && !elemento.esNueva ? `ficha:${elemento.id}` : null,
     (senal) => getFicha(elemento.id, senal),
     120_000,
@@ -579,74 +584,80 @@ export function PaginaTexto({
         escritorio={escritorio}
       />
 
-      <div className="mi-tx">
-        {esBorrador ? (
+      {esBorrador ? (
+        <section className="mi-card mi-tx">
           <p className="mi-idea">
             {elemento.idea?.trim() || t("mias_idea_vacia")}
             {" "}
             <span className="mi-cursor" aria-hidden="true" />
           </p>
+        </section>
+      ) : receta ? (
+        <section className="mi-card mi-tx">
+          <TextoEstrategia
+            reglas={receta.reglas}
+            catalogo={catalogo?.reglas ?? []}
+            sectores={catalogo?.sectores ?? {}}
+            nombres={nombresEmpresas}
+            pesos={receta.pesos}
+            nEmpresas={receta.n_empresas}
+            reparto={receta.reparto}
+            maxPorSector={receta.max_por_sector}
+            cadaDia1={elemento.cadaDia1}
+            tamano="grande"
+          />
+          {elegidas.length > 0 && (
+            <p className="mi-hoy-entrarian">
+              {t("mias_hoy_entrarian")}
+              {elegidas.map((nom, i) => {
+                const sep = i === 0 ? "" : i === elegidas.length - 1 ? nexo(nom, locale) : ", ";
+                return (
+                  <Fragment key={`${i}-${nom}`}>
+                    {sep}
+                    <b>{nom}</b>
+                  </Fragment>
+                );
+              })}
+              .
+            </p>
+          )}
+        </section>
+      ) : cargandoFicha ? (
+        <section className="mi-card mi-tx" aria-hidden="true">
+          <span className="esqueleto-bloque mi-tx-esq" />
+          <span className="esqueleto-bloque mi-tx-esq corta" />
+        </section>
+      ) : null}
+
+      <div className={escritorio ? "mi-acciones fila" : "mi-acciones"}>
+        {esBorrador ? (
+          <button type="button" className="mi-boton-pri" onClick={acciones.alEditar}>
+            {t("mias_seguir_escribiendo")}
+          </button>
+        ) : esProx ? (
+          <Link
+            href={`/ficha/${elemento.id}`}
+            className="mi-boton-neu"
+            onPointerEnter={() => precargarFicha(elemento.id)}
+            onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
+          >
+            {t("mias_ver_cartera")}
+          </Link>
         ) : (
           <>
-            {receta && (
-              <TextoEstrategia
-                reglas={receta.reglas}
-                catalogo={catalogo?.reglas ?? []}
-                sectores={catalogo?.sectores ?? {}}
-                nombres={nombresEmpresas}
-                pesos={receta.pesos}
-                nEmpresas={receta.n_empresas}
-                reparto={receta.reparto}
-                maxPorSector={receta.max_por_sector}
-                cadaDia1={elemento.cadaDia1}
-                tamano="grande"
-              />
-            )}
-            {elegidas.length > 0 && (
-              <p className="mi-hoy-entrarian">
-                {t("mias_hoy_entrarian")}
-                {elegidas.map((nom, i) => {
-                  const sep = i === 0 ? "" : i === elegidas.length - 1 ? nexo(nom, locale) : ", ";
-                  return (
-                    <Fragment key={`${i}-${nom}`}>
-                      {sep}
-                      <b>{nom}</b>
-                    </Fragment>
-                  );
-                })}
-                .
-              </p>
-            )}
+            <button type="button" className="mi-boton-pri" disabled={ocupada} onClick={acciones.alApuntar}>
+              {proximaNumero != null
+                ? t("mias_apuntar_jornada", { n: proximaNumero })
+                : t("mias_apuntar_proxima")}
+            </button>
+            <button type="button" className="mi-boton-neu" onClick={acciones.alEditar}>
+              {t("mias_seguir_escribiendo")}
+            </button>
           </>
         )}
       </div>
 
-      {esBorrador ? (
-        <button type="button" className="mi-boton-pri" onClick={acciones.alEditar}>
-          {t("mias_seguir_escribiendo")}
-        </button>
-      ) : esProx ? (
-        <Link
-          href={`/ficha/${elemento.id}`}
-          className="mi-boton-neu"
-          onPointerEnter={() => precargarFicha(elemento.id)}
-          onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
-        >
-          {t("mias_ver_cartera")}
-        </Link>
-      ) : (
-        <button type="button" className="mi-boton-pri" disabled={ocupada} onClick={acciones.alApuntar}>
-          {proximaNumero != null
-            ? t("mias_apuntar_jornada", { n: proximaNumero })
-            : t("mias_apuntar_proxima")}
-        </button>
-      )}
-
-      <p className="mi-pag-pie">{pieTexto || "\u00A0"}</p>
-
-      {escritorio && (
-        <AccionesDirectasEscritorio elemento={elemento} ocupada={ocupada} tieneVentana={false} acciones={acciones} />
-      )}
+      {pieTexto && <p className="mi-pag-pie">{pieTexto}</p>}
     </article>
   );
 }

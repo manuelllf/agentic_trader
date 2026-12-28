@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { abrirHoja, cerrarHojaDiferida, prepararNavegacionDesdeHoja, suscribirCapas, tieneCapa } from "@/lib/liga/capas";
+import { bloquearScrollFondo } from "./bloqueoScroll";
 import "./hoja.css";
 
 // Hoja de iOS para la liga: Cancelar a la izquierda, la acción a la derecha y el asa arriba.
-// Se cierra con Cancelar, con Escape, tocando fuera o arrastrando el asa hacia abajo.
+// Se cierra con Cancelar, con Escape, tocando fuera, arrastrando el asa o con atrás del navegador.
 export interface HojaProps {
   abierta: boolean;
   titulo: string;
@@ -29,6 +31,11 @@ export function Hoja({ abierta, titulo, cancelar, accion, accionDesactivada = fa
   const cuerpo = useRef<HTMLDivElement>(null);
   const arrastre = useRef<{ y: number; dy: number; activo: boolean } | null>(null);
   const idTitulo = useId();
+  const idCapa = `hoja:${idTitulo}`;
+  const onCerrarRef = useRef(onCerrar);
+  useEffect(() => {
+    onCerrarRef.current = onCerrar;
+  });
 
   useEffect(() => {
     const d = dialogo.current;
@@ -36,6 +43,41 @@ export function Hoja({ abierta, titulo, cancelar, accion, accionDesactivada = fa
     if (abierta && !d.open) d.showModal();
     if (!abierta && d.open) d.close();
   }, [abierta]);
+
+  useEffect(() => {
+    if (!abierta) return;
+    return bloquearScrollFondo();
+  }, [abierta]);
+
+  // Cualquier cierre (botón, gesto, Escape, onAccion o estado del padre) consume exactamente su entrada.
+  useEffect(() => {
+    if (!abierta) return;
+    abrirHoja(idCapa);
+    const desuscribir = suscribirCapas(() => {
+      if (!tieneCapa(idCapa)) onCerrarRef.current();
+    });
+    return () => {
+      desuscribir();
+      cerrarHojaDiferida(idCapa);
+    };
+  }, [abierta, idCapa]);
+
+  // Un enlace interno dentro de la hoja (con replace) sustituye la entrada de la hoja sin dejar duplicado.
+  const alClicCaptura = (e: MouseEvent<HTMLDialogElement>) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const objetivo = e.target as HTMLElement | null;
+    const enlace = objetivo?.closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!enlace || enlace.hasAttribute("download") || (enlace.target && enlace.target !== "_self")) return;
+    const bruto = enlace.getAttribute("href");
+    if (!bruto || bruto.startsWith("#")) return;
+    try {
+      const url = new URL(bruto, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      prepararNavegacionDesdeHoja(idCapa);
+    } catch {
+      // si la URL no es válida, deja que actúe el enlace normal
+    }
+  };
 
   // El gesto se toma solo al empezar a moverse, para que los toques en Cancelar y Listo sigan siendo clics.
   const bajar = (e: PointerEvent<HTMLDivElement>) => {
@@ -66,6 +108,7 @@ export function Hoja({ abierta, titulo, cancelar, accion, accionDesactivada = fa
 
   return (
     <dialog ref={dialogo} className="hoja-liga" aria-labelledby={idTitulo}
+      onClickCapture={alClicCaptura}
       onCancel={(e) => { e.preventDefault(); onCerrar(); }}
       onClick={(e) => { if (e.target === dialogo.current) onCerrar(); }}>
       <div className="hoja-liga-cuerpo" ref={cuerpo}>

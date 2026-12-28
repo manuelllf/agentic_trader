@@ -63,13 +63,12 @@ export function ordenJornada(
 
 /** Clasificación de la temporada: rentabilidad acumulada, luego diferencia con el S&P y alias. */
 export function ordenTabla(miembros: readonly MiembroLiga[]): MiembroConEstrategia[] {
-  const con = miembros.filter((m): m is MiembroConEstrategia => !!m.estrategia);
+  // Sin acumulado todavía no hay fila en la tabla: su sitio es «Sin resultado».
+  const con = miembros.filter((m): m is MiembroConEstrategia => !!m.estrategia && m.acumulado != null);
   return con.sort((a, b) => {
-    const ra = a.acumulado ? Number(a.acumulado.rentabilidad) : null;
-    const rb = b.acumulado ? Number(b.acumulado.rentabilidad) : null;
-    if (ra !== null && rb !== null && rb !== ra) return rb - ra;
-    if (ra === null && rb !== null) return 1;
-    if (ra !== null && rb === null) return -1;
+    const ra = Number(a.acumulado?.rentabilidad ?? 0);
+    const rb = Number(b.acumulado?.rentabilidad ?? 0);
+    if (rb !== ra) return rb - ra;
     return Number(b.dif_sp ?? 0) - Number(a.dif_sp ?? 0) || a.alias.localeCompare(b.alias);
   });
 }
@@ -82,7 +81,12 @@ export function sinResultadoJornada(
   esActual: boolean,
 ): PendienteJornada[] {
   if (panel === "tabla") {
-    return miembros.filter((m) => !m.estrategia).map((miembro) => ({ miembro, motivo: "sin_estrategia" }));
+    const sinTabla: PendienteJornada[] = [];
+    for (const miembro of miembros) {
+      if (!miembro.estrategia) sinTabla.push({ miembro, motivo: "sin_estrategia" });
+      else if (miembro.acumulado == null) sinTabla.push({ miembro, motivo: "esperando_cierre" });
+    }
+    return sinTabla;
   }
   const sinDato: PendienteJornada[] = [];
   const sinEst: PendienteJornada[] = [];
@@ -129,7 +133,7 @@ export function resumenPuesto(
       total: filas.length,
       esLider,
       margen: Math.abs(ra - rb),
-      rival: rivalFila.alias,
+      rival: rivalFila.estrategia.nombre || rivalFila.alias,
     };
   }
   const rentYo = resultadoEnJornada(yo, jornada, esActual)?.rentabilidad ?? 0;
@@ -141,6 +145,6 @@ export function resumenPuesto(
     total: filas.length,
     esLider,
     margen,
-    rival: rivalFila.alias,
+    rival: rivalFila.estrategia.nombre || rivalFila.alias,
   };
 }

@@ -12,9 +12,17 @@ export function codigoDe(mensaje: string): string | null {
   return /código ([0-9a-f]{6})/i.exec(mensaje)?.[1] ?? null;
 }
 
+let ultimo = { mensaje: "", cuando: 0 };
+
+/** Si el aviso compartido acaba de recibir este mensaje, la pantalla no lo repite. */
+export function acabaDeAvisar(mensaje: string): boolean {
+  return mensaje === ultimo.mensaje && Date.now() - ultimo.cuando < 1000;
+}
+
 /** Enseña el aviso de error en cualquier pantalla de la liga (lo pinta `<AvisoErrores />`). */
 export function avisarError(mensaje: string): void {
   if (typeof window === "undefined") return;
+  ultimo = { mensaje, cuando: Date.now() };
   const detalle: AvisoError = { codigo: codigoDe(mensaje), pantalla: window.location.pathname, mensaje };
   window.dispatchEvent(new CustomEvent<AvisoError>(EVENTO, { detail: detalle }));
 }

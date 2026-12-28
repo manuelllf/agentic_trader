@@ -75,6 +75,7 @@ vi.mock("../_ui", async (orig) => ({
 }));
 
 import { MarcoPrivadas } from "./MarcoPrivadas";
+import { PaginadorLigas } from "./PaginadorLigas";
 import Privadas from "./page";
 import PrivadaDetalle from "./[id]/page";
 
@@ -148,7 +149,7 @@ describe("Privadas en móvil y tablet (como la app)", () => {
     act(() => root.render(<MarcoPrivadas><Privadas /></MarcoPrivadas>));
 
     expect(container.querySelectorAll(".pv-paginador .pv-pagina")).toHaveLength(3);
-    expect(container.querySelectorAll(".pv-puntos .pv-punto")).toHaveLength(3);
+    expect(container.querySelectorAll(".pv-puntos .pg-punto")).toHaveLength(3);
     expect(texto()).toContain("Los del martes");
     expect(texto()).toContain("Brújula verde");
     expect(texto()).toContain("Otra liga");
@@ -163,8 +164,8 @@ describe("Privadas en móvil y tablet (como la app)", () => {
     act(() => root.render(<MarcoPrivadas><Privadas /></MarcoPrivadas>));
 
     expect(container.querySelector(".pv-titulo-btn")).toBeNull();
-    expect(container.querySelector(".pv-cab-movil .cab-titulo")?.textContent).toBe("Ligas privadas");
-    expect(container.querySelectorAll(".pv-puntos .pv-punto")).toHaveLength(3);
+    expect(container.querySelector(".pv-movil .cab-titulo")?.textContent).toBe("Ligas privadas");
+    expect(container.querySelectorAll(".pv-puntos .pg-punto")).toHaveLength(3);
   });
 
   it("ofrece unirse y crear desde el «+» de la cabecera", () => {
@@ -198,6 +199,35 @@ describe("Privadas en móvil y tablet (como la app)", () => {
     expect(texto()).toContain("Solo estás tú");
     expect(texto()).toContain("K7M2QXP4");
     expect(texto()).toContain("Copiar código");
+  });
+
+  it("(g) un cambio externo de idInicial sincroniza scroll y puntos en Privadas", () => {
+    datosCache = [liga("liga-1", "Los del martes", 3, 4), liga("liga-2", "Pádel y bolsa", 2, 3)];
+    detallesPorClave = {
+      "liga:liga-1": detalleEjemplo("liga-1", "Los del martes"),
+      "liga:liga-2": detalleEjemplo("liga-2", "Pádel y bolsa"),
+    };
+    act(() => root.render(<MarcoPrivadas><PaginadorLigas idInicial="liga-2" /></MarcoPrivadas>));
+    const pag = container.querySelector<HTMLDivElement>(".pv-paginador")!;
+    let scrollActual = 0;
+    const scrolls: number[] = [];
+    Object.defineProperty(pag, "clientWidth", { value: 346, configurable: true });
+    Object.defineProperty(pag, "scrollLeft", {
+      get: () => scrollActual,
+      set: (v: number) => { scrollActual = v; scrolls.push(v); },
+      configurable: true,
+    });
+    const puntos = () => [...container.querySelectorAll<HTMLButtonElement>(".pv-puntos .pg-punto")];
+    expect(puntos()[1]!.getAttribute("aria-current")).toBe("page");
+
+    // Deslizar a la pagina Otra liga (indice 2), luego un cambio externo vuelve a liga-1 (indice 0).
+    scrollActual = 692;
+    act(() => { pag.dispatchEvent(new Event("scroll")); });
+    expect(puntos()[2]!.getAttribute("aria-current")).toBe("page");
+
+    act(() => root.render(<MarcoPrivadas><PaginadorLigas idInicial="liga-1" /></MarcoPrivadas>));
+    expect(puntos()[0]!.getAttribute("aria-current")).toBe("page");
+    expect(scrolls.at(-1)).toBe(0);
   });
 });
 

@@ -3,7 +3,7 @@ import type { Posicion, SerieCartera } from "./seguimientoApi";
 
 const NB = "\u00A0";
 
-function redondear(valor: number, decimales: number): number {
+export function redondear(valor: number, decimales: number): number {
   if (!Number.isFinite(valor)) return valor;
   const factor = 10 ** decimales;
   const escalado = Number((Math.abs(valor) * factor).toPrecision(12));
@@ -28,17 +28,22 @@ export function dolares(valor: number, locale: Locale, decimales = 2): string {
 export function dolaresConSigno(valor: number, locale: Locale, decimales = 2): string {
   if (!Number.isFinite(valor)) return "-";
   const r = redondear(valor, decimales);
-  const signo = r > 0 ? "+" : r < 0 ? "-" : "";
+  const signo = r > 0 ? "+" : r < 0 ? "\u2212" : "";
   const texto = numero(Math.abs(r), decimales, locale);
   return locale === "en" ? `${signo}$${texto}` : `${signo}${texto}${NB}$`;
 }
 
-/** Porcentaje de Seguimiento: en español con espacio duro y en inglés sin espacio. */
-export function porcentajeSeguimiento(valor: number, decimales: number, locale: Locale): string {
+/** Cifra porcentual sin símbolo: redondea antes de decidir el signo para evitar −0,0. */
+export function cifraPorcentajeSeguimiento(valor: number, decimales: number, locale: Locale): string {
   const r = redondear(valor, decimales);
   const signo = r > 0 ? "+" : r < 0 ? "\u2212" : "";
-  const texto = numero(Math.abs(r), decimales, locale);
-  return locale === "en" ? `${signo}${texto}%` : `${signo}${texto}${NB}%`;
+  return `${signo}${numero(Math.abs(r), decimales, locale)}`;
+}
+
+/** Porcentaje de Seguimiento: en español con espacio duro y en inglés sin espacio. */
+export function porcentajeSeguimiento(valor: number, decimales: number, locale: Locale): string {
+  const cifra = cifraPorcentajeSeguimiento(valor, decimales, locale);
+  return locale === "en" ? `${cifra}%` : `${cifra}${NB}%`;
 }
 
 /** Peso de una empresa en la cartera: una cuota nunca lleva signo. */

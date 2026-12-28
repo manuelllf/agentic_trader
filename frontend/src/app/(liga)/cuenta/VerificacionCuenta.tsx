@@ -10,13 +10,13 @@ import { useConfirmar } from "@/components/Confirmar";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { rutaEnIdioma } from "@/i18n/rutas";
-import { useBusquedaUrl, useMedia } from "@/lib/navegador";
+import { useBusquedaUrl } from "@/lib/navegador";
 import { codificarDestino, destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import {
-  desdeFactor, etiquetaMetodo, fechaMetodo, type MetodoTotp,
+  desdeFactor, etiquetaMetodo, subMetodo, type MetodoTotp,
 } from "@/lib/liga/metodosVerificacion";
 import { useSesion } from "../_sesion/SesionContext";
-import { BarraCuenta, CampoCuenta, CuerpoCuenta, Grupo, Icono, useNavCuenta } from "./marco";
+import { BarraCuenta, CampoCuenta, CuerpoCuenta, Grupo, useNavCuenta } from "./marco";
 
 type Estado =
   | { paso: "cargando" }
@@ -41,7 +41,7 @@ export function VerificacionCuenta() {
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  const [verQr, setVerQr] = useState(false);
+  const [verQr, setVerQr] = useState(true);
   const [enfocar, setEnfocar] = useState(0);
   const [nombreBorrador, setNombreBorrador] = useState("");
 
@@ -294,8 +294,8 @@ export function VerificacionCuenta() {
     })();
   };
 
-  const bloqueCodigo = (titulo: string, mostrarApps: boolean) => (
-    <div className="cu-bloque">
+  const bloqueCodigo = (titulo: string) => (
+    <section className="cu-card cu-codigo-bloque">
       <h2 className="cu-h2">{titulo}</h2>
       <CampoCuenta
         inputRef={campoCodigo}
@@ -305,6 +305,7 @@ export function VerificacionCuenta() {
         autoComplete="one-time-code"
         maxLength={LONGITUD_CODIGO}
         enterKeyHint="done"
+        placeholder="000000"
         aria-label={t("account_verif_codigo_cab")}
         disabled={ocupado}
         value={codigo}
@@ -332,8 +333,7 @@ export function VerificacionCuenta() {
       >
         {ocupado ? t("account_comprobando") : t("account_verificar")}
       </button>
-      {mostrarApps && <p className="cu-mini">{t("app_cuenta_verif_apps")}</p>}
-    </div>
+    </section>
   );
 
   const avisoError = error && error !== "account_codigo_invalido" ? (
@@ -343,8 +343,8 @@ export function VerificacionCuenta() {
   ) : null;
 
   const bloqueHecho = (metodos: MetodoTotp[]) => (
-    <div className="cu-secciones">
-      <div className="cu-bloque">
+    <div className="cu-secciones cu-hecho">
+      <div className="cu-bloque cu-hecho-cab">
         <h2 className="cu-h2">{t("account_verif_activada")}</h2>
         <p className="cu-frase">{t("app_cuenta_verif_activa_desc")}</p>
         {modo === "pagina" && destino && destino !== "/cuenta" && (
@@ -356,34 +356,33 @@ export function VerificacionCuenta() {
         )}
       </div>
       {avisoError}
-      <div>
-        <Grupo iconos>
-          {metodos.map((metodo, i) => (
-            <li key={metodo.id}>
-              <div className="cu-celda con-ico">
-                <Icono glifo="dosPasos" />
-                <span>{etiquetaMetodo(metodo, i, t)}</span>
-                {fechaMetodo(metodo, t, idioma) && <span className="valor">{fechaMetodo(metodo, t, idioma)}</span>}
-                {metodos.length > 1 && (
-                  <button
-                    type="button"
-                    disabled={ocupado}
-                    aria-label={t("account_quitar_metodo_etiqueta", { nombre: etiquetaMetodo(metodo, i, t) })}
-                    onClick={() => confirmarQuitarMetodo(metodo, i)}
-                    style={{ color: "var(--bad)", fontWeight: 600, minHeight: 44, padding: "0 4px" }}
-                  >
-                    {t("app_ventana_quitar")}
-                  </button>
-                )}
-              </div>
-            </li>
-          ))}
-        </Grupo>
-      </div>
+      <ul className="cu-grupo cu-metodos">
+        {metodos.map((metodo, i) => (
+          <li key={metodo.id}>
+            <div className={`cu-celda cu-metodo${metodos.length > 1 ? " con-boton" : ""}`}>
+              <span className="cu-txt">
+                <b>{etiquetaMetodo(metodo, i, t)}</b>
+                {subMetodo(metodo, t, idioma) && <small>{subMetodo(metodo, t, idioma)}</small>}
+              </span>
+              {metodos.length > 1 && (
+                <button
+                  type="button"
+                  className="cu-quitar-metodo"
+                  disabled={ocupado}
+                  aria-label={t("account_quitar_metodo_etiqueta", { nombre: etiquetaMetodo(metodo, i, t) })}
+                  onClick={() => confirmarQuitarMetodo(metodo, i)}
+                >
+                  {t("app_ventana_quitar")}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
       <div className="cu-accion-bloque">
         <button
           type="button"
-          className={`cu-btn-app${metodos.length > 1 ? " neutro" : ""}`}
+          className="cu-btn-app neutro"
           disabled={ocupado}
           onClick={() => empezarAlta(true, metodos)}
         >
@@ -393,10 +392,9 @@ export function VerificacionCuenta() {
       <div className="cu-botones">
         <button
           type="button"
-          className="cu-enlace-app"
+          className="cu-btn-app peligro"
           disabled={ocupado}
           onClick={confirmarQuitarTodo}
-          style={{ color: "var(--bad)" }}
         >
           {t("account_quitar_verificacion")}
         </button>
@@ -437,8 +435,7 @@ export function VerificacionCuenta() {
     );
   } else if (estado.paso === "off") {
     cuerpo = (
-      <div className="cu-bloque">
-        <h2 className="cu-h2">{t("account_titulo_verificacion")}</h2>
+      <div className="cu-bloque cu-off">
         <p className="cu-frase">{t("account_verif_off_frase")}</p>
         {avisoError}
         <div className="cu-accion-bloque">
@@ -452,10 +449,10 @@ export function VerificacionCuenta() {
     const secreto = estado.secreto.replace(/\s/g, "");
     const secretoFormateado = secreto.replace(/(.{4})(?=.)/g, "$1 ");
     cuerpo = (
-      <div className="cu-secciones">
-        <div className="cu-bloque">
-          <h2 className="cu-h2">{t("app_cuenta_verif_paso1")}</h2>
-          <p className="cu-etiqueta">{t("account_metodo_nombre")}</p>
+      <div className="cu-secciones cu-alta">
+        <section className="cu-card cu-alta-card">
+          <h2 className="cu-h2">{t("account_verif_paso1")}</h2>
+          <p className="cu-etiqueta cu-alta-label">{t("account_metodo_nombre")}</p>
           <CampoCuenta
             maxLength={MAX_NOMBRE}
             disabled={ocupado}
@@ -464,35 +461,39 @@ export function VerificacionCuenta() {
             onChange={(e) => setNombreBorrador(e.target.value.slice(0, MAX_NOMBRE))}
             onBlur={() => aplicarNombre()}
           />
-          {avisoError}
-          <>
-            <div className="cu-botones">
-              <a className="cu-btn-app sec" href={estado.uri}>
-                {t("app_dos_pasos_abrir_app")}
-              </a>
-              <button type="button" className="cu-btn-app neutro" onClick={() => copiar(secreto)}>
-                {t("app_cuenta_verif_copiar")}
-              </button>
-            </div>
-            <button type="button" className="cu-enlace-app" onClick={() => setVerQr((v) => !v)}>
-              {verQr ? t("app_cuenta_verif_ocultar_qr") : t("app_cuenta_verif_ver_qr")}
-            </button>
-            {verQr && (
-              <div className="cu-qr-bloque">
-                <div className="cu-qr-caja">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- QR en data URI de Supabase */}
-                  <img src={estado.qr} alt={t("account_qr_alt")} />
-                </div>
-                <p className="cu-secreto-app">{secretoFormateado}</p>
+          <p className="cu-mini cu-alta-ayuda">{t("app_cuenta_verif_apps")}</p>
+          <a className="cu-btn-app sec cu-alta-abrir" href={estado.uri}>
+            {t("app_dos_pasos_abrir_app")}
+          </a>
+          <button
+            type="button"
+            className="cu-enlace-app cu-alta-qr"
+            aria-expanded={verQr}
+            onClick={() => setVerQr((v) => !v)}
+          >
+            {verQr ? t("app_cuenta_verif_ocultar_qr") : t("app_cuenta_verif_ver_qr")}
+          </button>
+          {verQr && (
+            <div className="cu-qr-bloque">
+              <div className="cu-qr-caja">
+                {/* eslint-disable-next-line @next/next/no-img-element -- QR en data URI de Supabase */}
+                <img src={estado.qr} alt={t("account_qr_alt")} />
               </div>
-            )}
-          </>
-        </div>
-        {bloqueCodigo(t("app_cuenta_verif_paso2"), true)}
+              <div className="cu-secreto-app">
+                <code>{secretoFormateado}</code>
+                <button type="button" onClick={() => copiar(secreto)}>
+                  {t("account_copiar")}
+                </button>
+              </div>
+            </div>
+          )}
+          {avisoError}
+        </section>
+        {bloqueCodigo(t("account_verif_paso2"))}
       </div>
     );
   } else if (estado.paso === "codigo") {
-    cuerpo = bloqueCodigo(t("account_verif_codigo_cab"), false);
+    cuerpo = bloqueCodigo(t("account_verif_codigo_cab"));
   } else {
     cuerpo = bloqueHecho(estado.metodos);
   }

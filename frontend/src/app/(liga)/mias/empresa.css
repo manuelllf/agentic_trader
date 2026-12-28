@@ -1,0 +1,241 @@
+/* Ficha de empresa en Seguimiento (maqueta empresa/maqueta-empresa.html).
+   Usa las variables de espaciado y títulos compartidos de _ui/luz.css; sin marcadores de sector. */
+
+.lg .em-hidden { display: none !important; }
+
+/* Barra superior con puntos compartidos (solo móvil < 1024 px). */
+.lg .em-dots-bar {
+  display: flex; flex-direction: column; align-items: center; gap: 0; margin: 0 0 8px; padding-top: 4px;
+}
+.lg .em-dots-labels {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: min(220px, 100%); margin-top: -8px;
+}
+.lg .em-dots-label {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 6px;
+  border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: 18px;
+  font-weight: 400; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent;
+}
+.lg .em-dots-label[data-activo="true"] { color: var(--ink); font-weight: 600; }
+
+/* Paginador horizontal móvil: sigue al dedo sin pelear con el scroll vertical ni la gráfica. */
+.lg .em-paginador {
+  display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--page-gutter)); padding: 0; touch-action: pan-x pan-y;
+}
+.lg .em-paginador::-webkit-scrollbar { display: none; }
+.lg .em-paginador.arrastrando { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.lg .em-pagina {
+  flex: 0 0 100%; width: 100%; min-width: 0; padding: 0 var(--page-gutter);
+  scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box;
+  overflow-x: clip;
+}
+.lg .em-seg-desk { display: none; }
+
+/* Héroe directamente sobre la luz. */
+.lg .em-hero { display: flex; flex-direction: column; gap: 8px; padding: 0; }
+.lg .em-hero-meta { font-size: 15px; line-height: 20px; color: var(--ink2); font-weight: 400; }
+.lg .em-hero-precio {
+  display: flex; align-items: baseline; margin-top: 0; color: var(--ink); font-weight: 700;
+  letter-spacing: -.025em; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.lg .em-hero-precio .em-ent { font-size: 52px; line-height: 52px; }
+.lg .em-hero-precio .em-dec { font-size: 30px; line-height: 32px; letter-spacing: 0; }
+.lg .em-hero-precio .em-div {
+  margin-left: 6px; font-size: 17px; line-height: 20px; font-weight: 400; letter-spacing: 0; color: var(--ink2);
+}
+.lg .em-hero-precio .em-div-izq {
+  margin-right: 4px; font-size: 30px; line-height: 32px; font-weight: 600; letter-spacing: 0; color: var(--ink);
+}
+.lg .em-hero-cambio {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 0;
+  font-size: 15px; line-height: 20px;
+}
+.lg .em-cambio-val {
+  display: inline-flex; align-items: center; gap: 5px; font-weight: 500;
+  font-variant-numeric: tabular-nums; color: var(--ink2);
+}
+.lg .em-cambio-val.bien { color: var(--good); }
+.lg .em-cambio-val.mal { color: var(--bad); }
+.lg .em-cambio-val svg { width: 12px; height: 12px; flex: none; }
+.lg .em-hero-fecha { font-size: 13px; line-height: 18px; color: var(--muted); }
+
+/* Gráfica sobre la luz. */
+.lg .em-graf-wrap {
+  margin: var(--esp-entre-tarjetas, 16px) calc(-1 * var(--page-gutter)) 0;
+  --fi-linea: var(--mi-linea); --fi-sp: var(--mi-sp);
+}
+.lg .em-graf-wrap .sg-graf-error { min-height: 184px; }
+.lg .em-graf-wrap .mi-curva-svg { height: 184px; touch-action: pan-y; }
+.lg .em-graf-wrap .sg-chip { font-variant-numeric: tabular-nums; }
+.lg .em-graf-wrap .sg-lectura { min-width: 152px; padding: 8px 12px; }
+.lg .em-graf-wrap .sg-lectura-precio {
+  font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.lg .em-graf-esq { display: block; height: 184px; margin-inline: var(--page-gutter); border-radius: 12px; }
+
+/* Tarjetas de métricas: reglas comunes de luz.css (16 entre tarjetas, 12 título a contenido, 17/22 600). */
+.lg .em-empresa > .em-bloque { margin-top: var(--esp-entre-tarjetas, 16px); }
+.lg .em-empresa > .em-hero + .em-bloque,
+.lg .em-empresa > .em-graf-wrap + .em-bloque { margin-top: var(--esp-hero-tarjeta, 24px); }
+.lg .em-bloque {
+  padding: var(--esp-tarjeta-x, 16px); border-radius: var(--luz-radius, 24px); background: var(--luz-card);
+}
+.lg .em-bloque-t {
+  margin: 0 0 var(--esp-titulo-contenido, 12px);
+  font-size: var(--titulo-tarjeta-fs, 17px); line-height: var(--titulo-tarjeta-lh, 22px);
+  font-weight: var(--titulo-tarjeta-fw, 600); color: var(--ink);
+}
+
+/* Barra neutra de 52 semanas y de Notas de Vennett. */
+.lg .em-rango { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; }
+.lg .em-rango-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lg .em-rango-etiq {
+  display: inline-flex; align-items: center; min-width: 0; font-size: 15px; line-height: 20px; color: var(--ink2);
+}
+.lg .em-rango-pista {
+  position: relative; height: 6px; border-radius: 999px; background: var(--luz-track); overflow: visible;
+}
+.lg .em-nota-pista { margin-top: 8px; }
+.lg .em-rango-relleno {
+  position: absolute; top: 0; bottom: 0; left: 0; border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+.lg .em-rango-marca {
+  position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--ink); box-shadow: 0 0 0 2px var(--luz-sheet); transform: translate(-50%, -50%);
+}
+.lg .em-rango-ext {
+  display: flex; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 18px;
+  color: var(--muted); font-variant-numeric: tabular-nums;
+}
+
+/* Filas de métricas. */
+.lg .em-lista { list-style: none; margin: 0; padding: 0; }
+.lg .em-fila { display: flex; flex-direction: column; padding: 6px 0; }
+.lg .em-fila-main { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.lg .em-fila-izq { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+.lg .em-fila-nom { min-width: 0; font-size: 15px; line-height: 20px; color: var(--ink2); overflow-wrap: break-word; }
+.lg .em-fila-val {
+  flex: 0 0 auto; font-size: 17px; line-height: 22px; font-weight: 500; color: var(--ink);
+  text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* Botón ? con área táctil de 44x44 px. */
+.lg .em-q {
+  flex: 0 0 44px; width: 44px; height: 44px; margin: -6px -4px; padding: 0; border: 0; background: none;
+  display: inline-grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.lg .em-q-circ {
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--luz-card2); color: var(--muted); font-size: 13px; line-height: 1; font-weight: 600;
+  transition: background-color .15s, color .15s;
+}
+.lg .em-q[aria-expanded="true"] .em-q-circ,
+.lg .em-q:active .em-q-circ { background: var(--accent-bg); color: var(--accent); }
+.lg .em-q:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 50%; }
+
+.lg .em-fila-sub { display: flex; align-items: center; gap: 12px; margin: -4px 0 4px; min-height: 18px; }
+.lg .em-sub-txt { font-size: 13px; line-height: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Grupo de tarjetas fundamentales y Ver más datos. */
+.lg .em-fund-grid {
+  display: flex; flex-direction: column; gap: var(--esp-entre-tarjetas, 16px); margin-top: var(--esp-entre-tarjetas, 16px);
+}
+.lg .em-vermas-wrap { margin-top: var(--esp-entre-tarjetas, 16px); }
+.lg .em-vermas {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0;
+  border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; line-height: 20px;
+  font-weight: 600; cursor: pointer;
+}
+.lg .em-extras { margin-top: 8px; }
+
+/* Pie único con fecha de fundamentales, alineado al margen de página. */
+.lg .em-pie {
+  margin: var(--esp-entre-tarjetas, 16px) 0 8px; padding: 0; font-size: 13px; line-height: 18px;
+  color: var(--muted); text-align: left;
+}
+
+/* Contenido de la hoja ? en móvil. */
+.lg .em-hoja-body { padding: 8px 16px 20px; }
+.lg .em-hoja-txt { margin: 0; font-size: 17px; line-height: 24px; color: var(--ink); }
+.lg .em-hoja-dato {
+  margin: 12px 0 0; font-size: 15px; line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+
+/* Popover ? en escritorio (>= 1024 px). */
+.lg .em-pop {
+  position: fixed; z-index: 80; width: 300px; max-width: calc(100vw - 32px); padding: 16px;
+  border-radius: 18px; background: var(--luz-sheet); color: var(--ink);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .20), 0 2px 6px rgba(0, 0, 0, .08);
+}
+.lg .em-pop-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.lg .em-pop-t { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); }
+.lg .em-pop-cerrar {
+  width: 44px; height: 44px; margin: -10px -10px -10px 0; border: 0; background: none; color: var(--muted);
+  display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+}
+.lg .em-pop-cerrar:hover { background: var(--luz-card2); color: var(--ink); }
+.lg .em-pop-txt { margin: 0; font-size: 15px; line-height: 21px; color: var(--ink2); }
+.lg .em-pop-dato {
+  margin: 8px 0 0; font-size: 13px; line-height: 18px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+
+/* Vista posición: conserva todos los campos de DetallePosicion. */
+.lg .em-pos-sub { margin-top: 0; font-size: 15px; line-height: 22px; color: var(--ink2); }
+.lg .em-posicion > .sg-bloque { margin-top: var(--esp-entre-tarjetas, 16px); }
+.lg .em-titulo-desk { display: none; }
+.lg .em-desk-cab-fila { display: none; }
+
+/* Esqueleto de carga de la ficha de empresa. */
+.lg .em-esq-linea { display: block; height: 20px; border-radius: 8px; margin-top: 8px; }
+.lg .em-esq-linea.corta { width: 55%; }
+.lg .em-esq-precio { display: block; width: 168px; height: 52px; border-radius: 12px; margin-top: 12px; }
+
+/* Escritorio >= 1024 px: segmentado en vez de swipe y fundamentales en 2 columnas. */
+@media (min-width: 1024px) {
+  .lg .em-dots-bar { display: none; }
+  .lg .em-seg-desk {
+    display: grid; max-width: 280px; height: 44px; margin: 12px 0 20px; padding: 4px; background: var(--luz-track);
+  }
+  .lg .em-seg-desk .lv-pulgar {
+    top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n, 2));
+    background: var(--luz-thumb); box-shadow: 0 1px 4px rgba(4, 24, 20, .08);
+  }
+  .lg .em-seg-desk button {
+    font-size: 15px; line-height: 20px; font-weight: 400; color: var(--ink2); text-align: center;
+  }
+  .lg .em-seg-desk button[aria-pressed="true"] { color: var(--ink); font-weight: 500; }
+  .lg .em-paginador { display: block; overflow: visible; margin: 0; }
+  .lg .em-pagina { padding: 0; }
+  .lg .em-pagina[data-activa="false"] { display: none; }
+  .lg .em-titulo-desk {
+    display: block; margin: 0; font-size: 30px; line-height: 36px; font-weight: 700;
+    letter-spacing: -.02em; color: var(--ink);
+  }
+  .lg .em-desk-cab-fila {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px;
+  }
+  .lg .em-desk-atras {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 4px;
+    border-radius: 999px; color: var(--accent); font-size: 15px; font-weight: 600;
+  }
+  .lg .em-desk-atras:hover { background: var(--luz-card2); }
+  .lg .em-desk-atras svg { width: 18px; height: 18px; }
+  .lg .em-desk-acc { display: flex; align-items: center; gap: 4px; }
+  .lg .em-graf-wrap { margin-inline: 0; }
+  .lg .em-graf-wrap .sg-graf-error { min-height: 240px; }
+  .lg .em-graf-wrap .mi-curva-svg { height: 240px; }
+  .lg .em-graf-esq { margin-inline: 0; height: 240px; }
+  .lg .em-graf-wrap .sg-chip.izq, .lg .em-graf-wrap .sg-lectura { left: 0; }
+  .lg .em-graf-wrap .sg-chip.der { right: 0; }
+  .lg .em-graf-wrap .sg-fechas { padding-inline: 0; }
+  .lg .em-fund-grid {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--esp-entre-tarjetas, 16px);
+    align-items: start; container-type: inline-size;
+  }
+  @container (min-width: 620px) {
+    .lg .em-fund-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .lg .em-hero-precio .em-ent { font-size: 56px; line-height: 54px; }
+}

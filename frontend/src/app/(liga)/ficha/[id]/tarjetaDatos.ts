@@ -1,6 +1,6 @@
 import type { Locale } from "@/i18n/locale";
 import type { Ficha } from "@/lib/liga/api";
-import { porcentaje, signo } from "@vennett/liga-dominio";
+import { porcentaje, signo, tramoJornada } from "@vennett/liga-dominio";
 
 export type TemaTarjeta = "petrol" | "paper";
 export type ModoTarjeta = "semana" | "temporada";
@@ -97,12 +97,8 @@ function puntosSemana(ficha: Ficha, rondaObjetivo: number | null): PuntoTarjeta[
   const serie = serieDisponible(ficha);
   if (serie.length < 2) return [];
   if (rondaObjetivo != null) {
-    const deJornada = serie.filter((p) => p.jornada === rondaObjetivo);
-    if (deJornada.length >= 2) {
-      const idxInicio = serie.indexOf(deJornada[0]);
-      const tramo = idxInicio > 0 ? [serie[idxInicio - 1], ...deJornada] : deJornada;
-      return rebasear(tramo);
-    }
+    const tramo = tramoJornada(serie, rondaObjetivo);
+    if (tramo.length > 0) return rebasear(tramo);
   }
   const cola = serie.slice(-6);
   return rebasear(cola);

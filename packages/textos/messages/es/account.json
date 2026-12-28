@@ -159,5 +159,8 @@
   "account_comentario_enviado": "Comentario enviado",
   "account_comentario_vacio": "Escribe tu comentario antes de enviar.",
   "account_comentario_error": "No se pudo enviar el comentario. Inténtalo de nuevo.",
-  "account_comentario_pie": "Se envía solo a Vennett, sin publicarse."
+  "account_comentario_pie": "Se envía solo a Vennett, sin publicarse.",
+  "account_grupo_cuenta": "Cuenta",
+  "account_grupo_informacion": "Información",
+  "account_side_plan": "Plan {plan}"
 }

@@ -14,8 +14,7 @@ export function FilaComentarios({ onAbrir }: { onAbrir: () => void }) {
     <li>
       <button type="button" className="cu-celda con-ico" onClick={onAbrir}>
         <Icono glifo="bug" />
-        <span>{t("account_enviar_comentarios")}</span>
-        <span />
+        <span className="cu-txt"><b>{t("account_enviar_comentarios")}</b></span>
         <Chevron />
       </button>
     </li>

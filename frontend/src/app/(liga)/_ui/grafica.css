@@ -1,0 +1,75 @@
+/* Gráfica de rendimiento compartida (ficha, Mías y Seguimiento): limpia, de borde a borde. */
+.lg .fi-graf-bloque { display: flex; flex-direction: column; }
+.lg .fi-graf { position: relative; margin: 0; touch-action: pan-y; }
+.lg .fi-graf svg { display: block; width: 100%; overflow: visible; }
+.lg .fi-graf.atenuada svg,
+.lg .fi-graf.atenuada .fi-graf-pastilla { opacity: .35; transition: opacity .15s ease; }
+.lg .fi-graf-estado { display: grid; place-items: center; }
+.lg .fi-graf-esq { display: block; width: 100%; border-radius: 12px; }
+.lg .fi-graf-error {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  max-width: 320px; padding: 16px; text-align: center;
+  font-size: 15px; line-height: 20px; color: var(--ink2);
+}
+.lg .fi-graf-reintentar {
+  min-height: 40px; padding: 0 18px; border-radius: 999px;
+  background: var(--luz-card2, var(--surface2)); color: var(--ink); font-size: 15px; font-weight: 600;
+}
+.lg .fi-graf-pastilla {
+  position: absolute; height: 20px; padding: 0 6px; border-radius: 8px; pointer-events: none;
+  display: inline-flex; align-items: center;
+  background: var(--luz-chip, var(--surface));
+  font-size: 13px; line-height: 16px; font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+/* Lectura al arrastrar: píldora temporal sobre la gráfica, sin ocupar sitio en el flujo. */
+.lg .fi-graf-lectura {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 16px);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 8px; row-gap: 2px;
+  padding: 6px 12px; border-radius: 16px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 4px 16px rgba(4, 24, 20, .16);
+  font-size: 13px; line-height: 18px; text-align: center; pointer-events: none;
+}
+.lg .fi-graf-lectura-fecha { flex: none; font-weight: 600; white-space: nowrap; }
+.lg .fi-graf-lectura-txt { min-width: 0; }
+.lg .fi-graf-lectura-txt b { font-weight: 600; }
+.lg .fi-graf-fechas {
+  display: flex; justify-content: space-between; min-height: 16px; margin-top: 6px; padding-inline: 16px;
+  font-size: 13px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+/* Selector único de periodos: seis columnas iguales dentro de los márgenes de la gráfica. */
+.lg .fi-periodos { padding-inline: var(--fi-periodos-pad, 16px); margin-top: 20px; }
+.lg .fi-periodos-pista {
+  position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: center; height: 44px;
+}
+.lg .fi-periodo-pill {
+  position: absolute; top: 0; left: 0; width: calc(100% / 6); height: 44px; border-radius: 22px;
+  background: var(--fi-pill-sel, var(--luz-thumb, rgba(255, 255, 255, .92)));
+  transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform 200ms cubic-bezier(.32, .72, 0, 1);
+  pointer-events: none;
+}
+.lg .fi-periodo-btn {
+  position: relative; z-index: 1; min-width: 0; height: 44px; padding: 0 2px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 15px; line-height: 20px; font-weight: 400; color: var(--ink2);
+  font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap;
+}
+.lg .fi-periodo-btn.activo { color: var(--ink); font-weight: 500; }
+.lg .fi-periodo-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 22px; }
+.lg .mi .fi-periodos { --fi-periodos-pad: 0px; }
+.lg .mi .mi-graf .fi-periodos { --fi-periodos-pad: var(--page-gutter, 16px); }
+.lg .mi .em-graf-wrap .fi-periodos { --fi-periodos-pad: var(--page-gutter, 16px); margin-top: 12px; }
+html[data-sin-sesion] .lg main.fi .fi-periodos { --fi-periodos-pad: 0px; }
+@media (min-width: 1024px) {
+  .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-periodos,
+  .lg .mi .mi-graf .fi-periodos,
+  .lg .mi .em-graf-wrap .fi-periodos { --fi-periodos-pad: 0px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg .fi-periodo-pill { transition: none; }
+}
+@media (max-width: 359px) {
+  .lg .fi-periodo-btn { padding: 0 1px; }
+}

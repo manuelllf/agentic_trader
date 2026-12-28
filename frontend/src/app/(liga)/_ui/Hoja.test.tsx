@@ -69,3 +69,41 @@ describe("Hoja: arrastrar hacia abajo para cerrar", () => {
     expect(onCerrar).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Hoja: bloqueo del scroll del fondo", () => {
+  afterEach(() => {
+    document.body.style.overflow = "";
+  });
+
+  it("bloquea el body al abrir y restaura el valor original al cerrar", () => {
+    document.body.style.overflow = "clip";
+    pintar(vi.fn());
+    expect(document.body.style.overflow).toBe("hidden");
+    act(() => {
+      raiz.render(<Hoja abierta={false} titulo="Miembros" cancelar="Cancelar" accion="Listo" onCerrar={() => {}}><p>contenido</p></Hoja>);
+    });
+    expect(document.body.style.overflow).toBe("clip");
+  });
+
+  it("dos hojas apiladas restauran el valor original se cierren en el orden que sea", () => {
+    document.body.style.overflow = "scroll";
+    const hoja = (abierta: boolean, id: string) => (
+      <Hoja abierta={abierta} titulo={id} cancelar="Cancelar" accion="Listo" onCerrar={() => {}}>
+        <p>{id}</p>
+      </Hoja>
+    );
+    act(() => { raiz.render(<>{hoja(true, "A")}{hoja(true, "B")}</>); });
+    expect(document.body.style.overflow).toBe("hidden");
+    act(() => { raiz.render(<>{hoja(false, "A")}{hoja(true, "B")}</>); });
+    expect(document.body.style.overflow).toBe("hidden");
+    act(() => { raiz.render(<>{hoja(false, "A")}{hoja(false, "B")}</>); });
+    expect(document.body.style.overflow).toBe("scroll");
+
+    act(() => { raiz.render(<>{hoja(true, "A")}{hoja(true, "B")}</>); });
+    expect(document.body.style.overflow).toBe("hidden");
+    act(() => { raiz.render(<>{hoja(true, "A")}{hoja(false, "B")}</>); });
+    expect(document.body.style.overflow).toBe("hidden");
+    act(() => { raiz.render(<>{hoja(false, "A")}{hoja(false, "B")}</>); });
+    expect(document.body.style.overflow).toBe("scroll");
+  });
+});

@@ -120,8 +120,8 @@ describe("PanelCuenta", () => {
       "/blog",
       "/criptico",
     ]);
-    expect(el.textContent).toContain("Tu nombre lo ve la liga. Tu correo, nadie.");
     expect(el.textContent).toContain("Vennett en la web");
+    expect(el.textContent).not.toContain("Tu nombre lo ve la liga");
     expect(el.textContent).not.toContain("manuel@gmail.com");
   });
 
@@ -179,9 +179,9 @@ describe("PanelCuenta", () => {
   it("Idioma abre una hoja de acciones, marca el actual y cambia a inglés", () => {
     const { el } = montar();
     const fila = boton(el, "Idioma");
-    expect(el.querySelector("dialog.cu-hoja-acciones")).toBeNull();
+    expect(el.querySelector("dialog.hoja-liga:has([role=radiogroup])")).toBeNull();
     clic(fila);
-    const hoja = el.querySelector("dialog.cu-hoja-acciones")!;
+    const hoja = el.querySelector("dialog.hoja-liga:has([role=radiogroup])")!;
     expect(hoja).not.toBeNull();
     const items = [...hoja.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
     expect(items.map((b) => [b.lang, b.getAttribute("aria-checked"), b.textContent])).toEqual([
@@ -190,19 +190,19 @@ describe("PanelCuenta", () => {
     ]);
     clic(items[1]);
     expect(selectLocale).toHaveBeenCalledWith("en");
-    expect(el.querySelector("dialog.cu-hoja-acciones")).toBeNull();
+    expect(el.querySelector("dialog.hoja-liga:has([role=radiogroup])")).toBeNull();
   });
 
-  it("la hoja de idioma se cierra con Cancelar y con cancel", () => {
+  it("la hoja de idioma se cierra con Listo y con cancel", () => {
     const { el } = montar();
     clic(boton(el, "Idioma"));
-    clic(el.querySelector(".cu-hoja-acc-cancelar")!);
-    expect(el.querySelector("dialog.cu-hoja-acciones")).toBeNull();
+    clic(el.querySelector("dialog.hoja-liga:has([role=radiogroup]) .hoja-liga-acc.der")!);
+    expect(el.querySelector("dialog.hoja-liga:has([role=radiogroup])")).toBeNull();
     clic(boton(el, "Idioma"));
     act(() => {
-      el.querySelector("dialog.cu-hoja-acciones")!.dispatchEvent(new Event("cancel", { cancelable: true }));
+      el.querySelector("dialog.hoja-liga:has([role=radiogroup])")!.dispatchEvent(new Event("cancel", { cancelable: true }));
     });
-    expect(el.querySelector("dialog.cu-hoja-acciones")).toBeNull();
+    expect(el.querySelector("dialog.hoja-liga:has([role=radiogroup])")).toBeNull();
   });
 
   it("desactiva el idioma mientras cambia y avisa si falla", () => {
@@ -269,7 +269,7 @@ describe("PanelCuenta", () => {
     expect(fila.querySelector(".valor")?.textContent).toBe("Opciones para crear ligas");
   });
 
-  it("oculta el bloque destacado de asistentes con el flag apagado y lo muestra bajo el perfil al activarlo", async () => {
+  it("oculta la fila de asistentes con el flag apagado y la muestra bajo el perfil al activarlo", async () => {
     expect(montar().el.querySelector(".cu-asist-hero")).toBeNull();
     desmontarCuenta();
     asistentes.habilitado = true;
@@ -279,19 +279,18 @@ describe("PanelCuenta", () => {
     });
     const hero = el.querySelector<HTMLButtonElement>(".cu-asist-hero");
     expect(hero).not.toBeNull();
-    expect(hero!.textContent).toContain("Pregunta a tu IA por tus estrategias");
+    expect(hero!.textContent).toContain("Asistentes de IA");
     expect(hero!.textContent).toContain("Conectar");
-    expect(hero!.querySelectorAll(".cu-asist-pila .cu-asist-marca")).toHaveLength(4);
     expect(hero!.querySelector(".cu-asist-logo")).not.toBeNull();
-    // Va justo debajo del bloque del perfil (primer ul.cu-grupo + pie).
-    const cuerpo = el.querySelector(".cu")!;
-    const hijos = [...cuerpo.children];
-    expect(hijos.indexOf(hero!)).toBe(2);
+    // Va justo debajo del bloque del perfil, como una fila más.
+    const grupos = [...el.querySelectorAll("ul.cu-grupo")];
+    expect(grupos[1].contains(hero!)).toBe(true);
+    expect(grupos[0].contains(hero!)).toBe(false);
     clic(hero!);
     expect(nav.ir).toHaveBeenCalledWith("asistentes");
   });
 
-  it("muestra el resumen de asistentes conectados en el bloque destacado", async () => {
+  it("muestra en una línea el nombre de los asistentes conectados", async () => {
     asistentes.habilitado = true;
     listGrants.mockResolvedValue({
       data: [
@@ -305,10 +304,7 @@ describe("PanelCuenta", () => {
       await Promise.resolve();
     });
     const hero = el.querySelector<HTMLButtonElement>(".cu-asist-hero")!;
-    expect(hero.textContent).toContain("2 asistentes conectados");
-    expect(hero.textContent).toContain("Claude");
-    expect(hero.textContent).toContain("Mistral Vibe");
-    expect(hero.textContent).toContain("Gestionar");
-    expect(hero.querySelectorAll(".cu-asist-pila .cu-asist-marca.off")).toHaveLength(2);
+    expect(hero.textContent).toBe("Asistentes de IAClaude y Mistral Vibe");
+    expect(hero.querySelector(".valor")?.textContent).toBe("Claude y Mistral Vibe");
   });
 });

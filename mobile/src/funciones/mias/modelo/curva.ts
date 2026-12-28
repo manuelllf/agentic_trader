@@ -1,3 +1,4 @@
+import { tramoJornada } from "@vennett/liga-dominio";
 import type { PeriodoMias, PuntoSerie } from "./tipos";
 
 export type PuntoRebasado = {
@@ -33,16 +34,8 @@ export function tramoSerie(serie: readonly PuntoSerie[], periodo: PeriodoMias): 
 
   let corte: readonly PuntoSerie[] = serie;
   if (periodo === "J") {
-    const jornadas = serie.map((p) => p.jornada).filter((j): j is number => typeof j === "number");
-    if (jornadas.length > 0) {
-      const ultima = Math.max(...jornadas);
-      const primerIdx = serie.findIndex((p) => p.jornada === ultima);
-      // Incluye el cierre anterior como base 0 de la jornada cuando existe.
-      const desde = primerIdx > 0 ? primerIdx - 1 : Math.max(0, serie.length - 6);
-      corte = serie.slice(desde);
-    } else {
-      corte = serie.slice(Math.max(0, serie.length - 6));
-    }
+    const jornada = tramoJornada(serie);
+    corte = jornada.length > 0 ? jornada : serie.slice(-6);
   }
 
   if (corte.length < 2) return [];

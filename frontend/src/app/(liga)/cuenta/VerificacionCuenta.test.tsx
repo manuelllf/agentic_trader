@@ -120,7 +120,7 @@ const botonVerificar = (el: HTMLElement) =>
     (b) => b.textContent === "Verificar" || b.textContent === "Comprobando…",
   )!;
 const botonCopiar = (el: HTMLElement) =>
-  [...el.querySelectorAll<HTMLButtonElement>("button.cu-btn-app.neutro")].find((b) =>
+  [...el.querySelectorAll<HTMLButtonElement>(".cu-secreto-app button")].find((b) =>
     b.textContent?.includes("Copiar"),
   )!;
 const botonConTexto = (el: HTMLElement, texto: string) =>
@@ -163,8 +163,10 @@ it("sin método no da de alta hasta pulsar Activar; el resto en StrictMode solo 
   expect(el.textContent).toContain("Un código de tu app además de tu contraseña.");
   await activar(el);
   expect(cliente.mfa.enroll).toHaveBeenCalledExactlyOnceWith({ factorType: "totp", friendlyName: "Móvil" });
+  expect(el.querySelector(".cu-secreto-app code")?.textContent).toBe("JBSW Y3DP EHPK 3PXP");
+  expect(el.querySelector(".cu-qr-caja img")).not.toBeNull();
   await act(async () => { el.querySelector<HTMLButtonElement>("button.cu-enlace-app")!.click(); });
-  expect(el.querySelector(".cu-secreto-app")?.textContent).toBe("JBSW Y3DP EHPK 3PXP");
+  expect(el.querySelector(".cu-secreto-app")).toBeNull();
   expect(el.querySelector('[role="alert"]')).toBeNull();
 });
 
@@ -185,33 +187,34 @@ it("si falla preparar el alta, sale en alerta roja", async () => {
   expect(pie?.textContent).toContain("No se pudo preparar la verificación");
 });
 
-it("en escritorio sale también Abrir en mi app y el QR solo al pedirlo, como en la maqueta", async () => {
+it("en escritorio el QR se ve al abrir el alta y se oculta al pedirlo, como en la maqueta", async () => {
   const { el } = await montar();
   await activar(el);
   const enlace = el.querySelector<HTMLAnchorElement>('a[href^="otpauth://"]')!;
   expect(enlace.textContent).toBe("Abrir en mi app de códigos");
-  expect(el.querySelector(".cu-qr-caja")).toBeNull();
-  const ver = el.querySelector<HTMLButtonElement>("button.cu-enlace-app")!;
-  expect(ver.textContent).toBe("Ver código QR y clave manual");
-  await act(async () => { ver.click(); });
   expect(el.querySelector(".cu-qr-caja img")).not.toBeNull();
+  const ver = el.querySelector<HTMLButtonElement>("button.cu-enlace-app")!;
+  expect(ver.textContent).toBe("Ocultar código QR");
+  await act(async () => { ver.click(); });
+  expect(el.querySelector(".cu-qr-caja")).toBeNull();
+  expect(ver.textContent).toBe("Ver código QR y clave manual");
 });
 
-it("en móvil sale Abrir en mi app con el enlace otpauth y el QR solo al pedirlo", async () => {
+it("en móvil sale Abrir en mi app con el enlace otpauth y el QR visible al abrir el alta", async () => {
   movil = true;
   const { el } = await montar();
   await activar(el);
   const enlace = el.querySelector<HTMLAnchorElement>('a[href^="otpauth://"]')!;
   expect(enlace.textContent).toBe("Abrir en mi app de códigos");
   expect(enlace.getAttribute("href")).toBe("otpauth://totp/Vennett?secret=JBSWY3DPEHPK3PXP");
-  expect(el.querySelector(".cu-qr-caja")).toBeNull();
+  expect(el.querySelector(".cu-qr-caja img")).not.toBeNull();
   const ver = el.querySelector<HTMLButtonElement>("button.cu-enlace-app")!;
-  expect(ver.textContent).toBe("Ver código QR y clave manual");
+  expect(ver.textContent).toBe("Ocultar código QR");
   await act(async () => {
     ver.click();
   });
-  expect(el.querySelector(".cu-qr-caja img")).not.toBeNull();
-  expect(el.textContent).toContain("Ocultar código QR");
+  expect(el.querySelector(".cu-qr-caja")).toBeNull();
+  expect(el.textContent).toContain("Ver código QR y clave manual");
 });
 
 it("copiar manda el secreto sin espacios al portapapeles y avisa", async () => {
@@ -316,9 +319,9 @@ it("hecho con dos métodos: nombres y fechas, Quitar por fila y las dos acciones
   enAal2Con(dosMetodos());
   const { el } = await montar();
   expect(el.textContent).toContain("Móvil");
-  // La fila de Cuenta lleva la fecha corta de la maqueta («Hoy» / «1 dic 2026»), sin «Añadido».
-  expect(el.textContent).toContain("Hoy");
-  expect(el.textContent).not.toContain("Añadido");
+  // En la verificación la fecha lleva el «Añadido» de la maqueta («Añadido hoy» / «Añadido el …»).
+  expect(el.textContent).toContain("Añadido hoy");
+  expect(el.textContent).toContain("Añadido el");
   expect(el.textContent).toContain("Gestor de claves");
   expect([...el.querySelectorAll("button")].filter((b) => b.textContent === "Quitar")).toHaveLength(2);
   expect(botonConTexto(el, "Añadir método de respaldo")).toBeTruthy();
@@ -395,7 +398,6 @@ it("un nombre repetido en el alta de respaldo avisa y no crea nada nuevo", async
     .toContain("Ya tienes un método con ese nombre.");
   expect(cliente.mfa.enroll).toHaveBeenCalledTimes(enrolls);
   expect(cliente.mfa.unenroll).not.toHaveBeenCalled();
-  await act(async () => { el.querySelector<HTMLButtonElement>("button.cu-enlace-app")!.click(); });
   expect(el.querySelector(".cu-qr-caja img")).not.toBeNull();
 });
 

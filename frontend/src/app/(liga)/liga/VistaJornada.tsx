@@ -76,8 +76,6 @@ export function VistaJornada({
     <>
       <ListaRanking
         cabecera={cabeceraDeJornada(detalle, t, locale)}
-        modos={["rent", "vs"]}
-        etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad") }}
         entradas={entradas} />
       {pie && <p className="lv-pie">{pie}</p>}
     </>

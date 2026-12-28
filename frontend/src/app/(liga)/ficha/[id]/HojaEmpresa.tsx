@@ -198,7 +198,7 @@ export function HojaEmpresa({ ficha, ticker, onCerrar }: { ficha: Ficha; ticker:
             </section>
           )}
 
-          <Link className="fi-enlace-plano" href="/como-funciona">
+          <Link className="fi-enlace-plano" href="/como-funciona" replace>
             {t("app_ficha_emp_como_notas")}
           </Link>
         </div>

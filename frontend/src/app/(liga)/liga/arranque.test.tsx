@@ -99,6 +99,8 @@ let root: Root;
 let container: HTMLDivElement;
 
 beforeEach(() => {
+  // Sin escritorio en el arranque: dos columnas solo con matchMedia real a partir de 1024.
+  window.matchMedia = (q: string) => ({ matches: false, media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null } as MediaQueryList);
   sesionFake.control.getSession = null;
   nav.params = new URLSearchParams("vista=tabla");
   for (const clave of ["portada", "yo", "clasificacion:", "clasificacion:mia", "jornadas-recientes"]) {

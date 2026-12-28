@@ -473,7 +473,11 @@ describe("piezas del Estudio", () => {
         <BarraInferior entran={2} cumplen={36} textoBoton="Continuar" deshabilitado={false} alAbrirCartera={cartera} alPulsarBoton={seguir} />
       </>,
     );
-    act(() => div.querySelector<HTMLButtonElement>(".cr-muro-item.no")?.click());
+    expect(div.querySelector(".cr-muro-tiles")?.getAttribute("role")).toBeNull();
+    const tiles = [...div.querySelectorAll(".cr-muro-tile")];
+    expect(tiles.length).toBeGreaterThan(0);
+    expect(tiles.every((t) => t.getAttribute("role") === null)).toBe(true);
+    act(() => div.querySelector<HTMLButtonElement>(".cr-muro-tile.no")?.click());
     expect(tocar).toHaveBeenCalledWith(PREVIA.conocidas![2]);
     act(() => div.querySelector<HTMLButtonElement>(".cr-dock-est-resumen")?.click());
     expect(cartera).toHaveBeenCalled();

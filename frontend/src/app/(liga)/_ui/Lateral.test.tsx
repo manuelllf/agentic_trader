@@ -90,6 +90,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// jsdom no trae showModal ni close.
+const dialogo = HTMLElement.prototype as unknown as { showModal?: () => void; close?: () => void };
+dialogo.showModal ??= function (this: HTMLElement) { this.setAttribute("open", ""); };
+dialogo.close ??= function (this: HTMLElement) { this.removeAttribute("open"); };
+
 describe("Lateral", () => {
   it("el orden en el HTML es alternar, Crear, secciones, jornada, Avisos, Panel, Cuenta y Salir", () => {
     sesion.estado = "dentro";
@@ -570,14 +575,14 @@ describe("Lateral", () => {
       ));
       const campana = contenedor.querySelector<HTMLButtonElement>(".rl-pie .campana, .rl-pie button.rl-fila")!;
       act(() => { campana.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
-      const listo = document.querySelector<HTMLButtonElement>(".avisos-hoja .der")!;
+      const listo = document.querySelector<HTMLButtonElement>("dialog.hoja-liga .hoja-liga-acc.der")!;
       expect(listo).not.toBeNull();
       act(() => { listo.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
       expect(document.activeElement).toBe(campana);
       act(() => { campana.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
-      expect(document.querySelector(".avisos-hoja")).not.toBeNull();
-      act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-      expect(document.querySelector(".avisos-hoja")).toBeNull();
+      expect(document.querySelector("dialog.hoja-liga")).not.toBeNull();
+      act(() => { document.querySelector("dialog.hoja-liga")!.dispatchEvent(new Event("cancel", { cancelable: true })); });
+      expect(document.querySelector("dialog.hoja-liga")).toBeNull();
       expect(document.activeElement).toBe(campana);
     } finally {
       act(() => raiz.unmount());

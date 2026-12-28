@@ -9,9 +9,10 @@ import {
   borrarPermisoMcp, confirmarPermisoMcp, getGrantsOAuth, getPermisosMcp, getYo, guardarPermisoMcp,
 } from "@/lib/liga/api";
 import { invalidar } from "@/lib/liga/cache";
+import { buscarCapa, cerrarCapaPrefijo, empujarCapa, suscribirCapas } from "@/lib/liga/capas";
 import { useSupabase } from "@/lib/liga/supabase";
 import { Interruptor } from "./Interruptor";
-import { BarraCuenta, CabGrupo, Chevron, CuerpoCuenta, Grupo, useNavCuenta } from "./marco";
+import { BarraCuenta, Chevron, CuerpoCuenta, Grupo, useNavCuenta } from "./marco";
 import { asistentesMcpHabilitado } from "./asistentes/habilitado";
 import {
   EVENTO_CAMBIO_ASISTENTES,
@@ -167,26 +168,70 @@ function AsistentesCuentaContenido() {
     };
   }, [sb, intento, cargar]);
 
-  const irALista = () => {
+  const scrollListaRef = useRef(0);
+
+  const sincronizarVista = useCallback(() => {
+    const guia = buscarCapa("asist:guia:");
+    if (guia) {
+      const proveedor = guia.slice("asist:guia:".length) as ProveedorId;
+      setVista({ tipo: "guia", proveedor });
+      return;
+    }
+    const detalle = buscarCapa("asist:detalle:");
+    if (detalle) {
+      const clientId = detalle.slice("asist:detalle:".length);
+      setVista({ tipo: "detalle", clientId });
+      return;
+    }
     setVista({ tipo: "lista" });
     setConfirmandoId(null);
     setCopiadoUrl(false);
     setCopiadoCliente(false);
     setErrorPermiso(null);
     setErrorRevocar(null);
+    const y = scrollListaRef.current;
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  }, []);
+
+  useEffect(() => {
+    let vivo = true;
+    queueMicrotask(() => { if (vivo) sincronizarVista(); });
+    const quitar = suscribirCapas(sincronizarVista);
+    return () => {
+      vivo = false;
+      quitar();
+    };
+  }, [sincronizarVista]);
+
+  const irALista = () => {
+    cerrarCapaPrefijo("asist:");
+    setVista({ tipo: "lista" });
+    setConfirmandoId(null);
+    setCopiadoUrl(false);
+    setCopiadoCliente(false);
+    setErrorPermiso(null);
+    setErrorRevocar(null);
+    const y = scrollListaRef.current;
+    requestAnimationFrame(() => window.scrollTo(0, y));
   };
 
   const abrirGuia = (proveedor: ProveedorId) => {
+    scrollListaRef.current = window.scrollY || 0;
+    empujarCapa(`asist:guia:${proveedor}`);
     setVista({ tipo: "guia", proveedor });
     setCopiadoUrl(false);
     setCopiadoCliente(false);
+    window.scrollTo(0, 0);
   };
 
   const abrirDetalle = (clientId: string) => {
+    scrollListaRef.current = window.scrollY || 0;
+    empujarCapa(`asist:detalle:${clientId}`);
     setVista({ tipo: "detalle", clientId });
     setConfirmandoId(null);
     setErrorPermiso(null);
     setErrorRevocar(null);
+    window.scrollTo(0, 0);
   };
 
   const reintentarCarga = () => {
@@ -297,8 +342,7 @@ function AsistentesCuentaContenido() {
       window.dispatchEvent(new Event(EVENTO_CAMBIO_ASISTENTES));
       const actualizado = await cargar(sb);
       setEstado(actualizado);
-      setConfirmandoId(null);
-      setVista({ tipo: "lista" });
+      irALista();
     } catch {
       setErrorRevocar({ clientId, nombre });
     } finally {
@@ -327,16 +371,31 @@ function AsistentesCuentaContenido() {
     const prov = PROVEEDORES[vista.proveedor];
     cuerpo = (
       <div className="cu-asist-vista">
-        <button type="button" className="cu-asist-volver" onClick={irALista}>
+        <button type="button" className="cu-asist-volver" onClick={() => irALista()}>
           {`‹ ${t("app_cuenta_asistentes_volver")}`}
         </button>
-        <div className="cu-asist-quien">
-          <MarcaProveedor proveedor={prov.id} tam="xl" />
-          <div>
-            <h2 className="cu-h2">{prov.nombre}</h2>
-            <p className="cu-mini">{t(prov.dispKey)}</p>
+        <h2 className="cu-h2">{prov.nombre}</h2>
+        <p className="cu-frase">{t(prov.dispKey)}</p>
+        <p className="cu-etiqueta">{t("app_cuenta_asistentes_direccion")}</p>
+        <BotonCopiar
+          valor={URL_MCP}
+          etiquetaCopiar={t("app_cuenta_asistentes_copiar")}
+          etiquetaCopiado={t("app_cuenta_asistentes_copiada")}
+          copiado={copiadoUrl}
+          onCopiar={() => void copiarDireccion()}
+        />
+        {prov.clientId && (
+          <div className="cu-asist-cliente">
+            <p className="cu-etiqueta">{t("app_cuenta_asistentes_id_cliente")}</p>
+            <BotonCopiar
+              valor={prov.clientId}
+              etiquetaCopiar={t("app_cuenta_asistentes_copiar")}
+              etiquetaCopiado={t("app_cuenta_asistentes_copiado")}
+              copiado={copiadoCliente}
+              onCopiar={() => void copiarIdCliente(prov.clientId!)}
+            />
           </div>
-        </div>
+        )}
         <ol className="cu-asist-pasos">
           {prov.pasosKeys.map((pasoKey, idx) => (
             <li key={pasoKey} className="cu-asist-paso">
@@ -347,25 +406,6 @@ function AsistentesCuentaContenido() {
             </li>
           ))}
         </ol>
-        <BotonCopiar
-          valor={URL_MCP}
-          etiquetaCopiar={t("app_cuenta_asistentes_copiar")}
-          etiquetaCopiado={t("app_cuenta_asistentes_copiada")}
-          copiado={copiadoUrl}
-          onCopiar={() => void copiarDireccion()}
-        />
-        {prov.clientId && (
-          <div className="cu-asist-cliente">
-            <p className="cu-cab">{t("app_cuenta_asistentes_id_cliente")}</p>
-            <BotonCopiar
-              valor={prov.clientId}
-              etiquetaCopiar={t("app_cuenta_asistentes_copiar")}
-              etiquetaCopiado={t("app_cuenta_asistentes_copiado")}
-              copiado={copiadoCliente}
-              onCopiar={() => void copiarIdCliente(prov.clientId!)}
-            />
-          </div>
-        )}
         <button
           type="button"
           className="cu-btn-app cu-asist-abrir"
@@ -382,7 +422,6 @@ function AsistentesCuentaContenido() {
 
     if (grantActivo) {
       const clientId = grantActivo.client.id;
-      const proveedor = proveedorPorNombre(grantActivo.client?.name);
       const nombre = nombreAsistente(grantActivo, t("app_cuenta_asistentes_sin_nombre"));
       const cuando = fechaConectado(grantActivo.granted_at, idioma);
       const borradores = Boolean(estado.permisos[clientId]);
@@ -390,39 +429,24 @@ function AsistentesCuentaContenido() {
       const confirmando = confirmandoId === clientId;
 
       cuerpo = (
-        <div className="cu-asist-vista">
-          <button type="button" className="cu-asist-volver" onClick={irALista}>
+        <div className="cu-asist-vista cu-asist-detalle">
+          <button type="button" className="cu-asist-volver" onClick={() => irALista()}>
             {`‹ ${t("app_cuenta_asistentes_volver")}`}
           </button>
-          <div className="cu-asist-quien">
-            <MarcaProveedor proveedor={proveedor} tam="xl" />
-            <div>
-              <h2 className="cu-h2">{nombre}</h2>
-              {cuando && <p className="cu-mini">{t("app_cuenta_asistentes_conectado", { fecha: cuando })}</p>}
-            </div>
-          </div>
+          <h2 className="cu-h2">{nombre}</h2>
+          {cuando && <p className="cu-frase">{t("app_cuenta_asistentes_conectado", { fecha: cuando })}</p>}
 
-          <CabGrupo>{t("app_cuenta_asistentes_puede_leer")}</CabGrupo>
-          <Grupo>
-            <li className="cu-asist-perm">
-              <span className="cu-asist-check" aria-hidden="true">
-                ✓
-              </span>
-              <span className="t">{t("app_cuenta_asistentes_leer_estrategias")}</span>
-            </li>
-            <li className="cu-asist-perm">
-              <span className="cu-asist-check" aria-hidden="true">
-                ✓
-              </span>
-              <span className="t">{t("app_cuenta_asistentes_leer_resultados")}</span>
-            </li>
-          </Grupo>
+          <section className="cu-card cu-asist-card">
+            <h3 className="cu-plan-nombre">{t("app_cuenta_asistentes_puede_leer")}</h3>
+            <p className="cu-plan-detalle">{t("app_cuenta_asistentes_leer_estrategias")}</p>
+            <p className="cu-plan-detalle">{t("app_cuenta_asistentes_leer_resultados")}</p>
+          </section>
 
-          <CabGrupo>{t("app_cuenta_asistentes_puede_escribir")}</CabGrupo>
-          <Grupo>
-            <li className="cu-asist-perm">
-              <span className="t">
-                <span>{t("app_cuenta_asistentes_borradores_titulo")}</span>
+          <section className="cu-card cu-asist-card">
+            <h3 className="cu-plan-nombre">{t("app_cuenta_asistentes_puede_escribir")}</h3>
+            <div className="cu-fila-int cu-asist-permiso">
+              <span className="cu-txt">
+                <b>{t("app_cuenta_asistentes_borradores_titulo")}</b>
                 <small>{t("app_cuenta_asistentes_borradores_desc")}</small>
               </span>
               <Interruptor
@@ -431,25 +455,21 @@ function AsistentesCuentaContenido() {
                 desactivado={revocandoId !== null || Boolean(guardandoPermisos[clientId])}
                 onCambio={(activo) => void cambiarBorradores(grantActivo, activo)}
               />
-            </li>
-          </Grupo>
+            </div>
+          </section>
+
           {estado.aal2 && !estado.confirmados[clientId] && (
-            <Grupo>
-              <li className="cu-asist-perm">
-                <span className="t">
-                  <span>{t("app_cuenta_asistentes_confirmar_codigo")}</span>
-                  <small>{t("app_cuenta_asistentes_confirmar_codigo_desc")}</small>
-                </span>
-                <button
-                  type="button"
-                  className="cu-btn-app"
-                  disabled={Boolean(confirmandoCodigo[clientId]) || revocandoId !== null}
-                  onClick={() => void confirmarAsistente(grantActivo)}
-                >
-                  {t("app_cuenta_asistentes_confirmar_codigo")}
-                </button>
-              </li>
-            </Grupo>
+            <section className="cu-card cu-asist-card">
+              <p className="cu-plan-detalle">{t("app_cuenta_asistentes_confirmar_codigo_desc")}</p>
+              <button
+                type="button"
+                className="cu-btn-app"
+                disabled={Boolean(confirmandoCodigo[clientId]) || revocandoId !== null}
+                onClick={() => void confirmarAsistente(grantActivo)}
+              >
+                {t("app_cuenta_asistentes_confirmar_codigo")}
+              </button>
+            </section>
           )}
           {errorPermiso && (
             <p className="cu-error" role="alert">
@@ -457,43 +477,40 @@ function AsistentesCuentaContenido() {
             </p>
           )}
 
-          <CabGrupo>{t("app_cuenta_asistentes_no_envia_titulo")}</CabGrupo>
-          <Grupo>
-            <li className="cu-asist-perm">
-              <span className="cu-asist-no" aria-hidden="true">
-                ✕
-              </span>
-              <span className="t">{t("app_cuenta_asistentes_no_envia_datos")}</span>
-            </li>
-          </Grupo>
+          <section className="cu-card cu-asist-card">
+            <h3 className="cu-plan-nombre">{t("app_cuenta_asistentes_no_envia_titulo")}</h3>
+            <p className="cu-plan-detalle">{t("app_cuenta_asistentes_no_envia_datos")}</p>
+          </section>
 
-          <div className="cu-grupo cu-asist-desconectar-bloque">
+          <div className="cu-asist-desconectar">
             {confirmando ? (
-              <div className="cu-asist-conf">
+              <section className="cu-card cu-asist-conf">
                 <p>{t("app_cuenta_asistentes_confirmar_texto")}</p>
-                <button
-                  type="button"
-                  className="cu-btn-app peligro"
-                  disabled={revocandoId !== null}
-                  onClick={() => void ejecutarRevocacion(clientId, nombre)}
-                >
-                  {revocando
-                    ? t("app_cuenta_asistentes_desconectando")
-                    : t("app_cuenta_asistentes_desconectar_nombre", { nombre })}
-                </button>
-                <button
-                  type="button"
-                  className="cu-asist-cancelar"
-                  disabled={revocandoId !== null}
-                  onClick={() => setConfirmandoId(null)}
-                >
-                  {t("common_cancelar")}
-                </button>
-              </div>
+                <div className="cu-dos-btn">
+                  <button
+                    type="button"
+                    className="cu-btn-app peligro"
+                    disabled={revocandoId !== null}
+                    onClick={() => void ejecutarRevocacion(clientId, nombre)}
+                  >
+                    {revocando
+                      ? t("app_cuenta_asistentes_desconectando")
+                      : t("app_cuenta_asistentes_desconectar_nombre", { nombre })}
+                  </button>
+                  <button
+                    type="button"
+                    className="cu-btn-app neutro"
+                    disabled={revocandoId !== null}
+                    onClick={() => setConfirmandoId(null)}
+                  >
+                    {t("common_cancelar")}
+                  </button>
+                </div>
+              </section>
             ) : (
               <button
                 type="button"
-                className="cu-asist-quita"
+                className="cu-btn-app peligro cu-asist-quita"
                 aria-label={t("app_cuenta_asistentes_desconectar_aria", { nombre })}
                 disabled={revocandoId !== null}
                 onClick={() => {
@@ -501,7 +518,7 @@ function AsistentesCuentaContenido() {
                   setConfirmandoId(clientId);
                 }}
               >
-                {t("app_cuenta_asistentes_desconectar")}
+                {t("app_cuenta_asistentes_desconectar_nombre", { nombre })}
               </button>
             )}
           </div>
@@ -532,14 +549,13 @@ function AsistentesCuentaContenido() {
       const libres = ORDEN_PROVEEDORES.filter((id) => !proveedoresConectados.has(id));
 
       cuerpo = (
-        <div className="cu-asist-vista">
-          {estado.grants.length > 0 && (
+        <div className="cu-asist-vista cu-asist-lista">
+          {estado.grants.length > 0 ? (
             <>
-              <Grupo>
+              <ul className="cu-grupo cu-asist-conectados">
                 {estado.grants.map((grant) => {
                   const prov = proveedorPorNombre(grant.client?.name);
                   const nombre = nombreAsistente(grant, t("app_cuenta_asistentes_sin_nombre"));
-                  const cuando = fechaConectado(grant.granted_at, idioma);
                   return (
                     <li key={grant.client.id}>
                       <button
@@ -548,22 +564,36 @@ function AsistentesCuentaContenido() {
                         onClick={() => abrirDetalle(grant.client.id)}
                       >
                         <MarcaProveedor proveedor={prov} />
-                        <span className="t">
+                        <span className="cu-txt">
                           <b>{nombre}</b>
-                          {cuando && <small>{t("app_cuenta_asistentes_conectado", { fecha: cuando })}</small>}
+                          {estado.aal2 && !estado.confirmados[grant.client.id] && (
+                            <small>{t("app_cuenta_asistentes_confirmar_codigo")}</small>
+                          )}
                         </span>
                         <Chevron />
                       </button>
                     </li>
                   );
                 })}
-              </Grupo>
-              {libres.length > 0 && <CabGrupo>{t("app_cuenta_asistentes_conectar_otro")}</CabGrupo>}
+              </ul>
+              {libres.length > 0 && <p className="cu-sec-t cu-asist-cab">{t("app_cuenta_asistentes_conectar_otro")}</p>}
             </>
+          ) : (
+            <section className="cu-card cu-asist-vacio">
+              <h2>{t("app_cuenta_asistentes_vacio_titulo")}</h2>
+              <p>{t("app_cuenta_asistentes_vacio_texto")}</p>
+              <BotonCopiar
+                valor={URL_MCP}
+                etiquetaCopiar={t("app_cuenta_asistentes_copiar")}
+                etiquetaCopiado={t("app_cuenta_asistentes_copiada")}
+                copiado={copiadoUrl}
+                onCopiar={() => void copiarDireccion()}
+              />
+            </section>
           )}
 
           {libres.length > 0 && (
-            <Grupo>
+            <ul className="cu-grupo cu-asist-proveedores">
               {libres.map((id) => {
                 const prov = PROVEEDORES[id];
                 return (
@@ -574,7 +604,7 @@ function AsistentesCuentaContenido() {
                       onClick={() => abrirGuia(id)}
                     >
                       <MarcaProveedor proveedor={id} />
-                      <span className="t">
+                      <span className="cu-txt">
                         <b>{prov.nombre}</b>
                         <small>{t(prov.dispKey)}</small>
                       </span>
@@ -583,30 +613,44 @@ function AsistentesCuentaContenido() {
                   </li>
                 );
               })}
-            </Grupo>
+            </ul>
           )}
 
-          <p className="cu-mini">{t("app_cuenta_asistentes_pie_otros")}</p>
-          <BotonCopiar
-            valor={URL_MCP}
-            etiquetaCopiar={t("app_cuenta_asistentes_copiar")}
-            etiquetaCopiado={t("app_cuenta_asistentes_copiada")}
-            copiado={copiadoUrl}
-            onCopiar={() => void copiarDireccion()}
-          />
-          {estado.grants.length === 0 && (
-            <p className="cu-asist-mcp-enlace">
-              <Link href="/mcp">{t("app_cuenta_asistentes_ver_que_puede_hacer")}</Link>
-            </p>
+          <p className="cu-mini cu-asist-pie-otros">{t("app_cuenta_asistentes_pie_otros")}</p>
+          {estado.grants.length > 0 && (
+            <BotonCopiar
+              valor={URL_MCP}
+              etiquetaCopiar={t("app_cuenta_asistentes_copiar")}
+              etiquetaCopiado={t("app_cuenta_asistentes_copiada")}
+              copiado={copiadoUrl}
+              onCopiar={() => void copiarDireccion()}
+            />
           )}
+          <p className="cu-asist-mcp-enlace">
+            <Link href="/mcp">{t("app_cuenta_asistentes_ver_que_puede_hacer")}</Link>
+          </p>
         </div>
       );
     }
   }
 
+  const grantTitulo = estado.tipo === "listo" && vista.tipo === "detalle"
+    ? estado.grants.find((g) => g.client.id === vista.clientId)
+    : undefined;
+  const tituloBarra = grantTitulo
+    ? nombreAsistente(grantTitulo, t("app_cuenta_asistentes_sin_nombre"))
+    : vista.tipo === "guia"
+      ? PROVEEDORES[vista.proveedor].nombre
+      : t("app_cuenta_asistentes_titulo");
+  const enSubvista = Boolean(grantTitulo) || vista.tipo === "guia";
+
   return (
     <>
-      <BarraCuenta titulo={t("app_cuenta_asistentes_titulo")} />
+      <BarraCuenta
+        titulo={tituloBarra}
+        onVolver={enSubvista ? () => irALista() : undefined}
+        etiquetaVolver={enSubvista ? t("app_cuenta_asistentes_volver") : undefined}
+      />
       <CuerpoCuenta llega={estado.tipo === "listo"}>{cuerpo}</CuerpoCuenta>
     </>
   );

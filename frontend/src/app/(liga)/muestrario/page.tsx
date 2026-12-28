@@ -9,7 +9,7 @@ import type { RendimientoFicha, Yo } from "@/lib/liga/api";
 import type { Suscripcion } from "@/lib/liga/pagos";
 import { PlanCuentaVista } from "../cuenta/PlanCuentaVista";
 import { AvisosAltaVista } from "../avisos-alta/AvisosAltaVista";
-import { GraficaRendimiento } from "../ficha/[id]/GraficaRendimiento";
+import { GraficaRendimiento } from "../_ui/GraficaRendimiento";
 import { Boton } from "../_ui/Boton";
 import { Cargando } from "../_ui/Cargando";
 import { Chip } from "../_ui/Chip";

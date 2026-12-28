@@ -4,18 +4,14 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { localeTag, normalizeLocale, type Locale } from "@/i18n/locale";
+import { normalizeLocale, type Locale } from "@/i18n/locale";
 import type { AportesFicha as Aportes } from "@/lib/liga/api";
-import { porcentaje } from "@vennett/liga-dominio";
+import { claseSigno, porcentaje, signo } from "@vennett/liga-dominio";
 
-const MENOS = "−";
 const VISIBLES_SUBEN = 3;
 const VISIBLES_BAJAN = 2;
 
-const puntos = (v: number, locale: Locale) => {
-  const cifra = new Intl.NumberFormat(localeTag(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(v));
-  return `${v < 0 ? MENOS : "+"}${cifra}`;
-};
+const puntos = (v: number, locale: Locale) => signo(v, 2, locale);
 
 /** Con más de cinco empresas, las tres que más suman y las dos que más restan; el resto, desplegable. */
 export function filasVisibles<T>(filas: readonly T[], todas: boolean): T[] {
@@ -39,20 +35,23 @@ export function AportesFicha({ aportes, nombres }: { aportes: Aportes | null | u
       <h2 className="fi-h2" id="fi-aportes-h">{t(aportes.oficial ? "app_ficha_aportes_h" : "app_ficha_aportes_h_curso")}</h2>
       <p className="fi-mini">{t("app_ficha_aportes_sub", { round: aportes.numero })}</p>
       <ul className="fi-lista-plana">
-        {filasVisibles(filas, todas).map((f, idx) => (
+        {filasVisibles(filas, todas).map((f, idx) => {
+          const tono = claseSigno(f.aporte, 2);
+          return (
           <li className={`fi-emp-fila${idx > 0 ? " sep" : ""}`} key={f.ticker}>
             <div className="fi-emp-izq">
               <b>{nombres[f.ticker] ?? f.ticker}</b>
               <small>{t("app_ficha_aportes_fila", { peso: porcentaje(f.peso, 1, locale).replace(/^\+/, ""), rent: pct(f.rentabilidad) })}</small>
             </div>
             <div className="fi-aporte">
-              <b className={`num ${f.aporte < 0 ? "dn" : "up"}`}>{puntos(f.aporte, locale)}</b>
+              <b className={`num ${tono}`}>{puntos(f.aporte, locale)}</b>
               <span className="fi-aporte-barra" aria-hidden="true">
-                <i className={f.aporte < 0 ? "dn" : "up"} style={{ width: `${(Math.abs(f.aporte) / mayor) * 50}%` }} />
+                <i className={tono} style={{ width: `${(Math.abs(f.aporte) / mayor) * 50}%` }} />
               </span>
             </div>
           </li>
-        ))}
+          );
+        })}
       </ul>
       <div className="fi-aportes-suma"><span>{t("app_ficha_aportes_suma", { count: filas.length })}</span><b className="num">{pct(aportes.rentabilidad)}</b></div>
       {plegable && (

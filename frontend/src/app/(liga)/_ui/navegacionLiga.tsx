@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent } fro
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMontado } from "@/lib/montado";
 import { normalizeLocale } from "@/i18n/locale";
-import { quitarIdioma, rutaEnIdioma } from "@/i18n/rutas";
+import { partir, quitarIdioma, rutaEnIdioma } from "@/i18n/rutas";
 import { useSesion } from "../_sesion/SesionContext";
 import {
   getCatalogoAmpliado, getMercadoAmpliado, getPortada, misEstrategias, misLigas,
@@ -141,6 +141,17 @@ function marcarPendiente(destino: string | null): void {
   oyentesPendiente.forEach((avisar) => avisar());
 }
 
+/** True si la ruta actual es la raíz de la sección destino (sin idioma ni query). */
+function esRaizSeccion(rutaActual: string | null, destino: string): boolean {
+  if (!rutaActual) return false;
+  const [rutaDestino] = partir(destino);
+  const limpiar = (r: string) => {
+    const sinIdioma = quitarIdioma(r);
+    return sinIdioma.length > 1 ? sinIdioma.replace(/\/+$/, "") : sinIdioma;
+  };
+  return limpiar(rutaActual) === limpiar(rutaDestino);
+}
+
 /** Ruta, destino de Mías, origen de la ficha, precarga al acercarse y clic con transición,
  *  compartidos por la barra móvil y el menú lateral de escritorio. */
 export function useNavegacionLiga() {
@@ -190,8 +201,13 @@ export function useNavegacionLiga() {
       event.preventDefault();
       return;
     }
-    // Tocar la pestaña activa no anima nada: sigue el enlace normal.
-    if (plano && !activa) {
+    // Tocar la pestana activa en su raiz sube arriba; en una subpantalla vuelve a la raiz.
+    if (plano && activa && esRaizSeccion(ruta, destino)) {
+      event.preventDefault();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (plano) {
       event.preventDefault();
       marcarPendiente(destino);
       navegarConTransicion(rutaEnIdioma(destino, idioma), router, document, () => marcarPendiente(null));

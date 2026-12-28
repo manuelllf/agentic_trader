@@ -44,7 +44,8 @@ describe("VistaJornada", () => {
     expect(salida).toContain("El S&amp;P lleva");
     expect(salida).toMatch(/\+0,4.%/);
     expect(salida).toContain("+1,5");
-    expect(salida).toContain('class="lv-pildora bien"');
+    expect(salida).toContain("+1,5 vs S&amp;P");
+    expect(salida).toContain('class="lv-c-vs bien"');
   });
 
   it("dibuja la gráfica de la semana cuando hay al menos dos sesiones", () => {

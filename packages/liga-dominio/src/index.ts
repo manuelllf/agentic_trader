@@ -148,3 +148,4 @@ export function fecha(valor: Date | string, ahora: Date = new Date(), locale: Lo
 }
 
 export * from "./porQue";
+export * from "./jornada";

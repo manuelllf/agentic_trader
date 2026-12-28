@@ -3,6 +3,9 @@ import { RecordarOrigen } from "./_ui/CabeceraPagina";
 import { CabeceraPublicaLiga, PiePublicoLiga } from "./_ui/MarcoPublicoLiga";
 import { AvisoErrores } from "./_ui/AvisoErrores";
 import { HaloAmbiental } from "./_ui/HaloAmbiental";
+import { FondoLuz } from "./_ui/FondoLuz";
+import { ProgresoCabecera } from "./_ui/ProgresoCabecera";
+import "./_ui/luz.css";
 import IndicadorDeDesplazamiento from "@/components/IndicadorDeDesplazamiento";
 import { CierreDeTransicion } from "./_ui/BarraPestanas";
 import PwaInstall from "@/components/PwaInstall";
@@ -24,8 +27,10 @@ export default async function LigaLayout({ children }: Readonly<{ children: Reac
   return (
     <div className="lg">
       <HaloAmbiental base />
+      <FondoLuz />
       {/* La cabecera recibe su material al bajar (DESIGN §6) en todas las pantallas de la liga. */}
       <IndicadorDeDesplazamiento />
+      <ProgresoCabecera />
       <CierreDeTransicion />
       <SesionProvider>
         <RecordarOrigen />

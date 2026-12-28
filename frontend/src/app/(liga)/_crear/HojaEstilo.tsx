@@ -27,7 +27,7 @@ export function HojaEstilo({ estilo, catalogo, mercado, alEmpezar, alCerrar }: P
     <Hoja
       abierta={estilo !== undefined}
       titulo={estilo ? t(`builder_style_${estilo.clave}_titulo`) : ""}
-      accion={t("app_crear_listo")}
+      cancelar={t("app_crear_cancelar")} accion={t("app_crear_listo")}
       onCerrar={alCerrar}
     >
       {estilo && (
@@ -78,7 +78,7 @@ export function HojaEstilo({ estilo, catalogo, mercado, alEmpezar, alCerrar }: P
             {t("app_crear_empezar")}
           </button>
 
-          <Link className="cr-ver-estilo" href={`/estrategias/${slugDeEstilo(estilo.clave)}`}>
+          <Link className="cr-ver-estilo" href={`/estrategias/${slugDeEstilo(estilo.clave)}`} replace>
             {t("app_crear_ver_estilo")}
           </Link>
         </div>

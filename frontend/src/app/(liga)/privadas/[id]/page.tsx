@@ -8,8 +8,7 @@ import { normalizeLocale, type Locale } from "@/i18n/locale";
 import { useConfirmar } from "@/components/Confirmar";
 import { ErrorLiga, HaloAmbiental, tinteEscudo } from "../../_ui";
 import { useGomaEscritorio } from "../../_ui/gomaEscritorio";
-import { Escudo } from "../../_ui/Escudo";
-import { EsqueletoRanking, ListaRanking, type EntradaRanking, type FilaRanking, type ModoRanking } from "../../liga/ListaRanking";
+import { EsqueletoRanking, ListaRanking, type EntradaRanking, type FilaRanking } from "../../liga/ListaRanking";
 import { SegmentoLiga } from "../../liga/SegmentoLiga";
 import { expulsarDeLiga, rotarCodigoLiga, salirLiga, verLiga, type LigaDetalle, type MiembroLiga } from "@/lib/liga/api";
 import { invalidar, useCache } from "@/lib/liga/cache";
@@ -29,54 +28,10 @@ import "../privadas.css";
 
 function Chevron() {
   return (
-    <svg className="pv-chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" strokeWidth="2"
+    <svg className="pv-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m1.5 1.5 5 5.5-5 5.5" />
+      <path d="m9 6 6 6-6 6" />
     </svg>
-  );
-}
-
-/** Pila de hasta 5 escudos solapados; al tocarla abre la hoja de miembros. */
-function PilaEscudos({
-  miembros,
-  nombreLiga,
-  alPulsar,
-}: {
-  miembros: readonly MiembroLiga[];
-  nombreLiga: string;
-  alPulsar: () => void;
-}) {
-  const t = useTranslations();
-  if (miembros.length === 0) return null;
-  const maxVisibles = 5;
-  const ordenados = [...miembros.filter((m) => m.estrategia), ...miembros.filter((m) => !m.estrategia)];
-  const sobran = ordenados.length > maxVisibles ? ordenados.length - (maxVisibles - 1) : 0;
-  const visibles = sobran > 0 ? ordenados.slice(0, maxVisibles - 1) : ordenados;
-
-  return (
-    <button
-      type="button"
-      className="pv-pila-btn"
-      aria-label={t("app_liga_privadas_miembros_de", { nombre: nombreLiga })}
-      onClick={alPulsar}
-    >
-      <span className="pv-pila">
-        {visibles.map((m) =>
-          m.estrategia ? (
-            <span key={m.alias} className="pv-pila-item pv-pila-escudo">
-              <Escudo valor={m.estrategia.escudo} baldosa tamano={34} etiqueta={m.estrategia.nombre} />
-            </span>
-          ) : (
-            <span key={m.alias} className="pv-pila-item pv-pila-inicial" aria-hidden="true">
-              {(m.alias[0] ?? "?").toLocaleUpperCase()}
-            </span>
-          ),
-        )}
-        {sobran > 0 && (
-          <span className="pv-pila-item pv-pila-inicial" aria-hidden="true">{`+${sobran}`}</span>
-        )}
-      </span>
-    </button>
   );
 }
 
@@ -315,11 +270,7 @@ export default function PrivadaDetalle() {
   const precargar = (m: MiembroLiga) => () => { if (puedeVerse(m) && m.estrategia) precargarFicha(m.estrategia.id); };
 
   const subtituloMiembro = (m: MiembroLiga) =>
-    m.es_yo
-      ? t("app_liga_privadas_tu")
-      : puedeVerse(m)
-        ? m.alias
-        : t("app_liga_privadas_alias_privada", { alias: m.alias });
+    m.es_yo ? t("app_liga_privadas_tu") : "";
 
   const entradas: EntradaRanking[] = filas.map((m, i) => {
     if (panel === "semana") {
@@ -371,17 +322,8 @@ export default function PrivadaDetalle() {
   }
 
   const nombreLiga = detalle?.nombre ?? ctxLiga?.resumen?.nombre ?? t("app_privadas_titulo");
-  const nMiembros = detalle?.n_miembros ?? ctxLiga?.resumen?.n_miembros ?? 0;
   const miEstrategia = miembros.find((m) => m.es_yo)?.estrategia ?? null;
   const colorHalo = miEstrategia ? tinteEscudo(miEstrategia.escudo) : undefined;
-  const subtituloLiga = nMiembros > 0
-    ? miEstrategia
-      ? t("private_leagues_people_with", { count: nMiembros, strategy: miEstrategia.nombre })
-      : nMiembros === 1
-        ? t("private_leagues_only_you")
-        : t("private_leagues_people", { count: nMiembros })
-    : null;
-
   const solitario = Boolean(detalle && detalle.n_miembros <= 1);
   const pintaHalo = ctxLiga?.activa !== false;
 
@@ -392,15 +334,11 @@ export default function PrivadaDetalle() {
       <div className="pv-top">
         <div className="pv-top-texto">
           <h2 className="pv-nombre-liga">{nombreLiga}</h2>
-          {subtituloLiga && <p className="pv-sub-liga">{subtituloLiga}</p>}
         </div>
-        {miembros.length > 0 && (
-          <PilaEscudos miembros={miembros} nombreLiga={nombreLiga} alPulsar={() => setHojaMiembros(true)} />
-        )}
       </div>
 
       {estado === "cargando" || (cargando && !detalle) ? (
-        <div style={{ marginTop: 12 }}><EsqueletoRanking filas={4} /></div>
+        <div className="pv-cargando"><EsqueletoRanking filas={4} /></div>
       ) : (fallo || typeof liga === "string") && !detalle ? (
         <ErrorLiga
           titulo={t("private_leagues_detail_error")}
@@ -414,30 +352,23 @@ export default function PrivadaDetalle() {
               {solitario ? (
                 <section className="pv-solitario" aria-labelledby={`pv-solo-${id}`}>
                   <h3 id={`pv-solo-${id}`} className="pv-solo-titulo">{t("app_liga_privadas_solo_estas_tu")}</h3>
-                  <p className="pv-solo-sub">{t("app_liga_privadas_solo_estas_tu_d")}</p>
                   {detalle.codigo && (
-                    <div className="pv-solo-tarjeta">
-                      <span className="pv-solo-mini">{t("app_liga_privadas_codigo_liga")}</span>
+                    <>
+                      <p className="pv-solo-mini">{t("app_liga_privadas_codigo_liga")}</p>
                       <p className="pv-codigo-gr" aria-label={t("private_leagues_invite_code")}>{detalle.codigo}</p>
-                      {/* Como la app: «Invitar» abre la hoja para compartir; sin ser dueño, copia el código. */}
-                      <button type="button" className="pv-boton" onClick={detalle.es_dueno ? () => setHojaInvitar(true) : copiar}>
-                        {detalle.es_dueno ? t("app_privadas_invitar")
-                          : copiado ? t("private_leagues_code_copied") : t("private_leagues_copy_code")}
-                      </button>
-                      {detalle.es_dueno && (
-                        <button type="button" className="pv-enlace pv-solo-cambiar" onClick={rotar}>
-                          {t("app_privadas_codigo_cambiar")}
+                      <div className="pv-solo-acciones">
+                        {/* Como la app: «Invitar» abre la hoja para compartir; sin ser dueño, copia el código. */}
+                        <button type="button" className="pv-boton" onClick={detalle.es_dueno ? () => setHojaInvitar(true) : copiar}>
+                          {detalle.es_dueno ? t("app_privadas_invitar")
+                            : copiado ? t("private_leagues_code_copied") : t("private_leagues_copy_code")}
                         </button>
-                      )}
-                    </div>
-                  )}
-                  <div className="pv-acciones">
-                    <button type="button" className="pv-fila-accion" onClick={() => setHojaMetodo(true)}>
-                      <span>{t("app_liga_privadas_compara_t")}</span><Chevron />
-                    </button>
-                  </div>
-                  {!detalle.es_dueno && (
-                    <button type="button" className="pv-boton peligro" onClick={salir}>{t("app_liga_privadas_salir")}</button>
+                        {detalle.es_dueno && (
+                          <button type="button" className="pv-enlace pv-solo-cambiar" onClick={rotar}>
+                            {t("app_privadas_codigo_cambiar")}
+                          </button>
+                        )}
+                      </div>
+                    </>
                   )}
                 </section>
               ) : (
@@ -479,43 +410,61 @@ export default function PrivadaDetalle() {
                     />
                   )}
 
-                  {entradas.length > 0 && (
-                    <ListaRanking
-                      cabecera={panel === "semana"
-                        ? t("app_liga_privadas_con_resultado", { con: filas.length, total: detalle.n_miembros })
-                        : t("app_liga_privadas_puntos_cerradas")}
-                      modos={["rent", "vs"]}
-                      etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad") } satisfies Record<ModoRanking, string>}
-                      entradas={entradas}
-                    />
-                  )}
+                  <div className={`pv-lista-bloque${panel === "tabla" ? " es-tabla" : ""}`}>
+                    {entradas.length > 0 && (
+                      <ListaRanking
+                        cabecera={t("private_leagues_standings")}
+                        entradas={entradas}
+                        spBar={panel === "semana" ? spJornada : null}
+                      />
+                    )}
+                  </div>
 
                   <SeccionSinResultado pendientes={pendientes} jornada={jornadaActiva} />
+                  {pie && <p className="lv-pie pv-pie">{pie}</p>}
                 </>
               )}
             </div>
 
-            {/* Acciones de la liga como en la app: Invitar, Miembros, Cómo se compara y Salir; en escritorio, panel lateral. */}
+            {/* Acciones de la liga como en la app; en escritorio, tarjeta lateral. */}
             <aside className="pv-lateral">
-              {!solitario && <>
-                {detalle.es_dueno && (
-                  <button type="button" className="pv-boton" onClick={() => setHojaInvitar(true)}>{t("app_privadas_invitar")}</button>
-                )}
-                <div className="pv-acciones">
+              {solitario ? (
+                <div className="pv-grupo">
+                  <button type="button" className="pv-fila-accion" onClick={() => setHojaMetodo(true)}>
+                    <span>{t("app_liga_privadas_compara_t")}</span><Chevron />
+                  </button>
+                  {!detalle.es_dueno && (
+                    <button type="button" className="pv-fila-accion peligro" onClick={salir}>
+                      <span>{t("private_leagues_leave")}</span><Chevron />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="pv-grupo">
+                  {detalle.es_dueno ? (
+                    <button type="button" className="pv-fila-accion" onClick={() => setHojaInvitar(true)}>
+                      <span>{t("app_privadas_invitar")}</span><Chevron />
+                    </button>
+                  ) : detalle.codigo ? (
+                    <button type="button" className="pv-fila-accion" onClick={copiar}>
+                      <span>{copiado ? t("private_leagues_code_copied") : t("private_leagues_copy_code")}</span>
+                      <span className="valor num">{detalle.codigo}</span>
+                    </button>
+                  ) : null}
                   <button type="button" className="pv-fila-accion" onClick={() => setHojaMiembros(true)}>
                     <span>{t("app_privadas_miembros")}</span>
-                    <span className="valor num">{detalle.n_miembros}</span>
                     <Chevron />
                   </button>
                   <button type="button" className="pv-fila-accion" onClick={() => setHojaMetodo(true)}>
                     <span>{t("app_liga_privadas_compara_t")}</span><Chevron />
                   </button>
+                  {!detalle.es_dueno && (
+                    <button type="button" className="pv-fila-accion peligro" onClick={salir}>
+                      <span>{t("private_leagues_leave")}</span><Chevron />
+                    </button>
+                  )}
                 </div>
-                {!detalle.es_dueno && (
-                  <button type="button" className="pv-boton peligro" onClick={salir}>{t("app_liga_privadas_salir")}</button>
-                )}
-                {pie && <p className="lv-pie">{pie}</p>}
-              </>}
+              )}
               {aviso && <p className="pv-error" role="alert">{aviso}</p>}
             </aside>
           </div>

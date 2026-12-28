@@ -66,12 +66,14 @@
   "mias_borrar_d": "No se puede deshacer.",
   "mias_filtro_aria": "Filtrar estrategias",
   "mias_lista_aria": "Lista de tus estrategias",
-  "mias_nueva": "Nueva estrategia",
   "mias_ir_pagina": "Ver {nombre}",
-  "mias_cambiar_periodo_aria": "Cambiar periodo de la curva",
-  "mias_sp_este_mes": "S&P {sp} este mes",
   "mias_detalle_aria": "Detalle de {nombre}",
   "mias_abrir_ficha": "Abrir ficha",
   "mias_pie_cierres": "Últimos cierres, {date}",
-  "mias_curva_aria_valores": "Curva de rendimiento. {fecha}: tu estrategia {estrategia} y S&P 500 {sp500}."
+  "mias_curva_aria_valores": "Curva de rendimiento. {fecha}: tu estrategia {estrategia} y S&P 500 {sp500}.",
+  "mias_puntos": "puntos",
+  "mias_frente_sp": "frente al S&P 500",
+  "mias_empate_sp": "en empate con el S&P 500",
+  "mias_sp500": "S&P 500",
+  "mias_en_liga_puesto": "{puesto}.ª de {total}"
 }

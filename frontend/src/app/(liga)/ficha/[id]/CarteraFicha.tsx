@@ -95,7 +95,6 @@ export function CarteraFicha({
 
   const etiqueta = localeTag(locale);
   const uno = new Intl.NumberFormat(etiqueta, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const dos = new Intl.NumberFormat(etiqueta, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const diaMes = (valor: string) => {
     const d = new Date(valor);
     if (Number.isNaN(d.getTime())) return valor;
@@ -184,9 +183,8 @@ export function CarteraFicha({
     );
   }
 
-  const datos: Dato[] = [];
+  const datos: Dato[] = ["peso"];
   if (filas.some((x) => x.semana != null)) datos.push("sem");
-  datos.push("peso");
   if (omega ? filas.some((x) => x.entrada != null) : filas.some((x) => x.vs != null)) {
     datos.push(omega ? "entrada" : "vs");
   }
@@ -199,11 +197,6 @@ export function CarteraFicha({
     if (x.semana == null) return ["-", ""];
     return [porcentaje(x.semana, 1, locale), sp == null ? "" : claseDe(x.semana - sp)];
   };
-
-  const encima = sp == null ? 0 : filas.filter((x) => x.semana != null && x.semana > sp).length;
-  const cabecera = omega || !mercado
-    ? t("app_ficha_cartera_cab_simple", { count: filas.length })
-    : t("app_ficha_cartera_cab", { count: filas.length, above: encima });
 
   const f = evidencia?.formacion;
   const cambios = evidencia?.cambios ?? null;
@@ -221,14 +214,9 @@ export function CarteraFicha({
     ? new Date(cierreVentana).toLocaleString(etiqueta, { weekday: "long", hour: "2-digit", minute: "2-digit" })
     : null;
 
-  const subtituloDe = (x: Fila, esNueva: boolean) => {
-    if (esNueva) return t("app_ficha_nueva_sub", { ticker: x.ticker });
-    if (x.compraMedia != null) return t("app_ficha_compra_media", { ticker: x.ticker, precio: `${dos.format(x.compraMedia)}${NB}$` });
-    if (x.precio != null) return t("app_ficha_precio_sub", { ticker: x.ticker, precio: `${dos.format(x.precio)}${NB}$` });
-    return t("app_ficha_peso_sub", { ticker: x.ticker, peso: `${uno.format(x.peso)}${NB}%` });
-  };
+  const subtituloDe = (x: Fila, esNueva: boolean) =>
+    esNueva ? t("app_ficha_nueva_sub", { ticker: x.nombre }) : x.nombre;
 
-  const hayCompra = filas.some((x) => x.compraMedia != null);
   const hayColExtra = omega ? filas.some((x) => x.entrada != null) : filas.some((x) => x.vs != null);
   const invertido = filas.reduce((a, x) => a + (Number.isFinite(x.peso) ? x.peso : 0), 0);
   const caja = Math.max(0, 100 - invertido);
@@ -245,12 +233,10 @@ export function CarteraFicha({
         <section className="fi-desk-bloque">
           <div className="fi-desk-sec-cab">
             <h2 className="fi-h2">{t("app_ficha_cartera_h")}</h2>
-            <span className="fi-mini">{cabecera}</span>
           </div>
           <div className={`fi-tabla-cartera${hayColExtra ? "" : " sin-extra"}`} role="table" aria-label={t("app_ficha_cartera_h")}>
             <div className="fi-tc-cab" role="row">
               <span role="columnheader">{t("app_ficha_empresa_col")}</span>
-              <span role="columnheader" className="der">{t(hayCompra ? "app_ficha_emp_compra_media" : "app_ficha_emp_precio")}</span>
               <span role="columnheader" className="der">{t("app_ficha_dato_peso")}</span>
               <span role="columnheader" className="der">{t("app_ficha_dato_semana")}</span>
               {hayColExtra && (
@@ -262,7 +248,6 @@ export function CarteraFicha({
               const claseSem = x.semana != null && sp != null ? claseDe(x.semana - sp) : "";
               const valorExtra = omega ? x.entrada : x.vs;
               const claseExtra = valorExtra != null ? claseDe(valorExtra) : "";
-              const precioMostrar = hayCompra ? x.compraMedia : x.precio;
               return (
                 <button
                   type="button"
@@ -272,13 +257,10 @@ export function CarteraFicha({
                   onClick={() => setTicker(x.ticker)}
                 >
                   <span className="fi-tc-emp" role="cell">
-                    <b>{x.nombre}</b>
+                    <b>{x.ticker}</b>
                     <small className={esNueva ? "nuevo" : undefined}>
-                      {esNueva ? t("app_ficha_nueva_sub", { ticker: x.ticker }) : x.ticker}
+                      {esNueva ? t("app_ficha_nueva_sub", { ticker: x.nombre }) : x.nombre}
                     </small>
-                  </span>
-                  <span className="fi-tc-num num der" role="cell">
-                    {precioMostrar != null ? `${dos.format(precioMostrar)}${NB}$` : "-"}
                   </span>
                   <span className="fi-tc-num num der" role="cell">
                     {Number.isFinite(x.peso) ? `${uno.format(x.peso)}${NB}%` : "-"}
@@ -302,9 +284,7 @@ export function CarteraFicha({
               <div className="fi-tc-fila fi-tc-caja" role="row">
                 <span className="fi-tc-emp" role="cell">
                   <b>{t("app_ficha_caja")}</b>
-                  <small>{t("app_ficha_caja_sub")}</small>
                 </span>
-                <span className="fi-tc-num num der" role="cell">-</span>
                 <span className="fi-tc-num num der" role="cell">{`${uno.format(caja)}${NB}%`}</span>
                 <span className="fi-tc-num num der" role="cell">{porcentaje(0, 1, locale)}</span>
                 {hayColExtra && <span className="fi-tc-num num der" role="cell">-</span>}
@@ -315,7 +295,6 @@ export function CarteraFicha({
       ) : (
         <div>
           <p className="fi-lista-cab">
-            <span>{cabecera}</span>
             {datos.length > 1 ? (
               <button type="button" className="fi-cab-ciclo" onClick={() => setIndice(indice + 1)}>
                 {t(ETIQUETA_DATO[dato])}
@@ -331,7 +310,7 @@ export function CarteraFicha({
               return (
                 <li className={`fi-emp-fila${i > 0 ? " sep" : ""}`} key={x.ticker}>
                   <button type="button" className="fi-emp-abre" onClick={() => setTicker(x.ticker)}>
-                    <b>{x.nombre}</b>
+                    <b>{x.ticker}</b>
                     <small className={esNueva ? "nuevo" : undefined}>{subtituloDe(x, esNueva)}</small>
                   </button>
                   <button
@@ -349,7 +328,6 @@ export function CarteraFicha({
               <li className="fi-emp-fila sep">
                 <div className="fi-emp-izq">
                   <b>{t("app_ficha_caja")}</b>
-                  <small>{t("app_ficha_caja_sub")}</small>
                 </div>
                 <button
                   type="button"

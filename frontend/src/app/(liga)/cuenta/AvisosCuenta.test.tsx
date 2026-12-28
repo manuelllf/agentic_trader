@@ -85,13 +85,13 @@ describe("AvisosCuenta", () => {
     for (const s of [
       "Notificaciones push",
       "Avisos por correo",
-      "Al correo de tu cuenta.",
       "Resumen del sábado",
       "Cómo le fue a tu estrategia frente al S&P.",
       "Enviar a",
       "Enviar un aviso de prueba",
     ])
       expect(texto).toContain(s);
+    expect(texto).not.toContain("Al correo de tu cuenta.");
   });
 
   it("muestra el resumen con el valor del estado", async () => {

@@ -71,7 +71,7 @@ export function HojaRegla({
       : "";
 
   return (
-    <Hoja abierta={abierta} titulo={def?.titulo ?? ""} accion={t("app_crear_listo")} onCerrar={alCerrar}>
+    <Hoja abierta={abierta} titulo={def?.titulo ?? ""} cancelar={t("app_crear_cancelar")} accion={t("app_crear_listo")} onCerrar={alCerrar}>
       {regla && def && (
         <div className="cr-hoja-pad cr-hoja-regla">
           <div className="cr-hoja-regla-cab">
@@ -191,6 +191,20 @@ function ControlesTamano({
   );
 }
 
+/** Marca de fila marcada: el check en acento de Firmar, vacío si no lo está. */
+function MarcaFila({ marcada }: { marcada: boolean }) {
+  return (
+    <span className="cr-firmar-marca" aria-hidden="true">
+      {marcada && (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
+          strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4.5 12.5l5 5L19.5 7" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
 function ControlesEmpresas({
   regla,
   def,
@@ -233,7 +247,7 @@ function ControlesEmpresas({
             }}
           >
             <span>{nombre}</span>
-            <span className={`cr-radio-circulo${marcada ? " activa" : ""}`} aria-hidden="true" />
+            <MarcaFila marcada={marcada} />
           </button>
         );
       })}
@@ -271,7 +285,7 @@ function ControlesSectores({
             })}
           >
             <span>{etiqueta}</span>
-            <span className={`cr-radio-circulo${marcada ? " activa" : ""}`} aria-hidden="true" />
+            <MarcaFila marcada={marcada} />
           </button>
         );
       })}

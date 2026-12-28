@@ -4,12 +4,17 @@ import type { Ficha } from "@/lib/liga/api";
 import { FichaContenido } from "./FichaContenido";
 
 const estado = vi.hoisted(() => ({ ficha: null as Ficha | string | null, cargando: false }));
+const idioma = vi.hoisted(() => ({ valor: "es" as "es" | "en" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
-vi.mock("next-intl", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useLocale: () => "es",
-  useTranslations: () => (clave: string) => clave,
-}));
+vi.mock("next-intl", async (importOriginal) => {
+  const strategiesEs = (await import("@vennett/textos/messages/es/strategies.json")).default as Record<string, string>;
+  const strategiesEn = (await import("@vennett/textos/messages/en/strategies.json")).default as Record<string, string>;
+  return {
+    ...(await importOriginal<object>()),
+    useLocale: () => idioma.valor,
+    useTranslations: () => (clave: string) => (idioma.valor === "en" ? strategiesEn : strategiesEs)[clave] ?? clave,
+  };
+});
 vi.mock("../../_sesion/SesionContext", () => ({ useSesionRequerida: () => ({ estado: "dentro" }) }));
 vi.mock("@/lib/liga/cache", () => ({
   invalidar: vi.fn(),
@@ -47,7 +52,38 @@ const base: Ficha = {
   },
 };
 
-beforeEach(() => { estado.ficha = { ...base }; estado.cargando = false; });
+beforeEach(() => { estado.ficha = { ...base }; estado.cargando = false; idioma.valor = "es"; });
+
+const conSerie = (): Ficha => ({
+  ...base,
+  rendimiento: {
+    estado: "disponible",
+    metodologia: "",
+    oficial_hasta: null,
+    provisional_hasta: null,
+    serie: [
+      { dia: "2026-12-15", estrategia: 0, sp500: 0, provisional: false, salto: false },
+      { dia: "2026-12-16", estrategia: 1, sp500: 0.5, provisional: false, salto: false },
+      { dia: "2026-12-17", estrategia: 3, sp500: 1, provisional: false, salto: false },
+    ],
+    metricas: null,
+  },
+});
+
+it("en español e inglés pinta los seis periodos iguales y su aria completo", () => {
+  estado.ficha = conSerie();
+  const salidaEs = renderToStaticMarkup(<FichaContenido id="estrategia-1" />);
+  const botonesEs = [...salidaEs.matchAll(/<button[^>]*class="fi-periodo-btn[^"]*"[^>]*>([^<]*)<\/button>/g)];
+  expect(botonesEs.map((m) => m[1])).toEqual(["1D", "1S", "1M", "1A", "5A", "TODO"]);
+  expect(salidaEs).toContain('aria-label="5A, últimos cinco años"');
+  expect(salidaEs).toContain('aria-pressed="true"');
+
+  idioma.valor = "en";
+  const salidaEn = renderToStaticMarkup(<FichaContenido id="estrategia-1" />);
+  const botonesEn = [...salidaEn.matchAll(/<button[^>]*class="fi-periodo-btn[^"]*"[^>]*>([^<]*)<\/button>/g)];
+  expect(botonesEn.map((m) => m[1])).toEqual(["1D", "1W", "1M", "1Y", "5Y", "ALL"]);
+  expect(salidaEn).toContain('aria-label="5Y, last five years"');
+});
 
 it("pinta la barra, la cabeza, el segmentado de tres vistas y la cartera, en ese orden", () => {
   const salida = renderToStaticMarkup(<FichaContenido id="estrategia-1" />);
@@ -81,8 +117,8 @@ it("mientras carga enseña el esqueleto y la barra sin acciones", () => {
 it("si falla, explica qué pasó y deja reintentar, sin piezas de la ficha", () => {
   estado.ficha = "No existe esa estrategia.";
   const salida = renderToStaticMarkup(<FichaContenido id="estrategia-1" />);
-  expect(salida).toContain("ficha_error_t");
+  expect(salida).toContain("No se pudo abrir la ficha");
   expect(salida).toContain("No existe esa estrategia.");
-  expect(salida).toContain("strategies_retry");
+  expect(salida).toContain("Reintentar");
   expect(salida).not.toContain('data-pieza="cartera"');
 });

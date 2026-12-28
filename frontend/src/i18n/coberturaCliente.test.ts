@@ -291,15 +291,23 @@ const CLAVES_DINAMICAS_AUDITADAS: Record<string, { domains?: readonly Domain[]; 
   "app/(liga)/ficha/[id]/FichaContenido.tsx::clave": {
     keys: ["app_ficha_motivo_ofensivo", "app_ficha_motivo_suplantacion", "app_ficha_motivo_spam", "app_ficha_motivo_otro"],
   },
-  "app/(liga)/ficha/[id]/GraficaRendimiento.tsx::ETIQUETAS[p]": { domains: ["strategies"] },
+  "app/(liga)/_ui/GraficaRendimiento.tsx::ETIQUETAS[p]": { domains: ["strategies"] },
+  "app/(liga)/_ui/GraficaRendimiento.tsx::ETIQUETA[p]": { domains: ["strategies"] },
+  "app/(liga)/_ui/GraficaRendimiento.tsx::ETIQUETA_ARIA[p]": { domains: ["strategies"] },
+  "app/(liga)/mias/EmpresaSeguimiento.tsx::ETIQUETA_CAMBIO[periodo]": {
+    keys: [
+      "strategies_period_1d", "strategies_period_1s", "strategies_period_1m",
+      "strategies_period_1a", "strategies_period_5a", "seguimiento_emp_periodo_total",
+    ],
+  },
   "app/(liga)/ficha/[id]/HojaEmpresa.tsx::claveTexto": { domains: ["builder", "strategies"] },
   "app/(liga)/ficha/[id]/MetodologiaFicha.tsx::ETIQUETA_PESO[k]": { domains: ["builder", "strategies"] },
   "app/(liga)/ficha/[id]/ResultadosFicha.tsx::ETIQUETA_DATO[dato]": { domains: ["appFicha", "strategies"] },
+  "app/(liga)/ficha/[id]/ResultadosFicha.tsx::c.clave": { keys: ["app_ficha_esta_semana", "app_ficha_semana_cerrada"] },
   "app/(liga)/liga/ListaRanking.tsx::clave": { domains: ["common", "league", "strategies"] },
   "app/(liga)/liga/page.tsx::key": { domains: ["league"] },
   "app/(liga)/mias/page.tsx::clave": { domains: ["appMias"] },
   "app/(liga)/mias/page.tsx::FILTRO_VACIO[filtro][0]": { domains: ["appMias"] },
-  "app/(liga)/mias/page.tsx::FILTRO_VACIO[filtro][1]": { domains: ["appMias"] },
 };
 
 describe("Segmentación y cobertura estática de mensajes i18n en cliente", () => {

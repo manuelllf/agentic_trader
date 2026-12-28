@@ -1,4 +1,4 @@
-import { porcentaje, signo } from "@vennett/liga-dominio";
+import { porcentaje, signo, tramoJornada } from "@vennett/liga-dominio";
 import type { FichaApi, MercadoFicha, PuntoSerie, RendimientoFicha } from "./tipos";
 
 export type TemaTarjeta = "petrol" | "paper";
@@ -103,14 +103,8 @@ function puntosSemana(ficha: FichaApi, rondaObjetivo: number | null): PuntoTarje
   const serie = serieDisponible(ficha);
   if (serie.length < 2) return [];
   if (rondaObjetivo != null) {
-    const deJornada = serie.filter((p) => p.jornada === rondaObjetivo);
-    const primero = deJornada[0];
-    if (deJornada.length >= 2 && primero) {
-      const idxInicio = serie.indexOf(primero);
-      const anterior = idxInicio > 0 ? serie[idxInicio - 1] : undefined;
-      const tramo = anterior ? [anterior, ...deJornada] : deJornada;
-      return rebasear(tramo);
-    }
+    const tramo = tramoJornada(serie, rondaObjetivo);
+    if (tramo.length > 0) return rebasear(tramo);
   }
   // Sin cierres de esa jornada no hay curva: la de otra semana no cuadraría con la cifra.
   return rondaObjetivo == null ? rebasear(serie.slice(-6)) : [];

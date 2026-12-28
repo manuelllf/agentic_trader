@@ -1,4 +1,5 @@
 // Lógica pura de la gráfica de rendimiento: periodos, normalización a 0 % y cursor.
+import { tramoJornada } from "@vennett/liga-dominio";
 import type { PuntoSerie } from "./tipos";
 
 export type Periodo = "dia" | "semana" | "mes" | "jornada" | "total";
@@ -13,9 +14,7 @@ export function inicioPeriodo(serie: PuntoSerie[], periodo: Periodo): number | n
   const n = serie.length;
   if (periodo === "total") return n >= 2 ? 0 : null;
   if (periodo === "jornada") {
-    const ultima = serie[n - 1]?.jornada;
-    if (ultima == null) return null;
-    const inicio = serie.findIndex((p) => p.jornada === ultima);
+    const inicio = n - tramoJornada(serie).length;
     return inicio > 0 && inicio < n - 1 ? inicio : null;
   }
   const inicio = n - 1 - SESIONES[periodo];

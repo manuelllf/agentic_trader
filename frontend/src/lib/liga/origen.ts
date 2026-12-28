@@ -70,3 +70,23 @@ export function origenEn(bruto: string | null, ruta: string): Origen | null {
 export function leerOrigen(ruta: string): Origen | null {
   return origenEn(pilaGuardada(), ruta);
 }
+
+/** Marca en history.state que a la entrada actual se llegó por navegación interna de la app. */
+export function marcarOrigenHistorial(desde: string): void {
+  try {
+    if (window.history.state?.__vennettDesde) return;
+    window.history.replaceState({ ...window.history.state, __vennettDesde: desde }, "");
+  } catch {
+    // sin historial modificable, atrás usará la ruta lógica de retorno
+  }
+}
+
+/** True solo si a esta entrada de historial se llegó navegando dentro de la app (no enlace directo ni recarga). */
+export function hayOrigenInterno(ruta: string): boolean {
+  try {
+    const desde = window.history.state?.__vennettDesde;
+    return typeof desde === "string" && desde.length > 0 && desde !== ruta;
+  } catch {
+    return false;
+  }
+}

@@ -133,7 +133,7 @@ function FilaOpciones({
               type="button"
               role="radio"
               aria-checked={activa}
-              className={`cr-elige-opcion num${activa ? " activa" : ""}`}
+              className={`cr-elige-opcion num${activa ? " activa" : ""}${/^\d+$/.test(o.texto) ? " circ" : ""}`}
               onClick={() => alElegir(o.clave)}
             >
               <span>{o.texto}</span>

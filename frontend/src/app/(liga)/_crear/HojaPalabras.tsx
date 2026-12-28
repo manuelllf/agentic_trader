@@ -40,7 +40,7 @@ export function HojaPalabras({
     <Hoja
       abierta={abierta}
       titulo={t(propuesta ? "app_crear_te_proponemos" : "app_crear_un_momento")}
-      accion={t("app_crear_listo")}
+      cancelar={t("app_crear_cancelar")} accion={t("app_crear_listo")}
       onCerrar={alCerrar}
     >
       <div className="cr-hoja-pad cr-hoja-palabras">

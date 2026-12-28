@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OAuthGrant } from "@supabase/supabase-js";
+import { reiniciarCapasParaTest } from "@/lib/liga/capas";
 
 const estado = vi.hoisted(() => ({
   habilitado: true,
@@ -103,6 +104,8 @@ beforeEach(() => {
   estado.getPermisosMcp.mockReset();
   estado.guardarPermisoMcp.mockReset();
   estado.borrarPermisoMcp.mockReset();
+  reiniciarCapasParaTest();
+  window.history.replaceState({}, "", "/");
   estado.clipboardWrite.mockReset().mockResolvedValue(undefined);
   estado.windowOpen.mockReset();
   estado.getPermisosMcp.mockResolvedValue([]);
@@ -165,10 +168,9 @@ describe("AsistentesCuenta", () => {
 
     expect(el.querySelector('[aria-busy="true"]')).toBeNull();
     expect(el.textContent).toContain("Claude");
-    expect(el.textContent).toContain("Conectado el 15 de junio");
+    expect(el.textContent).not.toContain("Conectado el");
     expect(el.textContent).toContain("Mistral Vibe");
     expect(el.textContent).toContain("Asistente sin nombre");
-    expect(el.textContent).toContain("Conectado el 1 de febrero de 2025");
     expect(el.textContent).toContain("Conectar otro");
     expect(el.textContent).toContain("ChatGPT");
     expect(el.textContent).toContain("Planes Business, Enterprise y Edu");
@@ -211,11 +213,19 @@ describe("AsistentesCuenta", () => {
     expect(el.querySelector('a[href="/en/mcp"]')?.textContent).toBe("What it can do");
   });
 
-  it("no muestra el enlace si ya hay conectados", async () => {
+  it("muestra el enlace aunque ya haya conectados y la dirección se copia una sola vez al final", async () => {
     estado.listGrants.mockResolvedValue({ data: [claudeGrant], error: null });
     const { el } = montarEnCuenta(createElement(AsistentesCuenta));
     await esperar();
-    expect(el.querySelector('a[href="/mcp"]')).toBeNull();
+    expect(el.querySelector('a[href="/mcp"]')?.textContent).toBe("Qué puede hacer");
+    expect(el.querySelector(".cu-asist-vacio")).toBeNull();
+    const dirs = [...el.querySelectorAll<HTMLButtonElement>(".cu-asist-lista > .cu-asist-dir")];
+    expect(dirs).toHaveLength(1);
+    expect(dirs[0]!.textContent).toContain("https://vennett.app/api/mcp/me");
+    await act(async () => {
+      clic(dirs[0]!);
+    });
+    expect(estado.clipboardWrite).toHaveBeenCalledWith("https://vennett.app/api/mcp/me");
   });
 
   it("muestra la guia de Claude con Your own OAuth client y su identificador publico, sin inventar otros", async () => {
@@ -260,6 +270,7 @@ describe("AsistentesCuenta", () => {
     expect(el.textContent).toContain("Tus estrategias y posiciones");
     expect(el.textContent).toContain("Puede escribir");
     expect(el.textContent).toContain("Vennett no envía");
+    expect(el.textContent).toContain("Conectado el 15 de junio");
     expect(el.textContent).toContain("la credencial de acceso sí puede consultarlo");
     expect(el.textContent).not.toContain("Nunca ve");
     const swClaude = el.querySelector<HTMLButtonElement>('button[role="switch"]')!;
@@ -429,6 +440,24 @@ describe("AsistentesCuenta", () => {
     await esperar();
     expect(estado.confirmarPermisoMcp).toHaveBeenCalledWith("client-claude");
     expect(el.textContent).not.toContain("se conectó antes de activar el segundo paso");
+  });
+
+  it("la lista señala al asistente que falta por confirmar, y deja de hacerlo al confirmarlo", async () => {
+    estado.listGrants.mockResolvedValue({ data: [claudeGrant], error: null });
+    estado.getPermisosMcp.mockResolvedValue([
+      { client_id: "client-claude", borradores: true, actualizado_en: "2026-12-15T20:00:00Z",
+        confirmado_aal2_en: null },
+    ]);
+    estado.getYo.mockResolvedValue({ aal2: true });
+    const { el } = montarEnCuenta(createElement(AsistentesCuenta));
+    await esperar();
+    const fila = () => el.querySelector(".cu-asist-conectados .cu-asist-fila")!;
+    expect(fila().textContent).toContain("Confirmar con el código");
+    clic(botonConTexto(el, "Claude"));
+    clic(botonConTexto(el, "Confirmar con el código"));
+    await esperar();
+    clic(botonConTexto(el, "‹"));
+    expect(fila().textContent).not.toContain("Confirmar con el código");
   });
 
   it("sin aal2 no ofrece reconfirmar aunque falte la marca", async () => {

@@ -89,6 +89,9 @@
   "app_ficha_empresa_col": "Company",
   "app_ficha_jornada_col": "Round",
   "app_ficha_sp_col": "S&P 500",
+  "app_ficha_puntos_unidad": "points",
+  "app_ficha_frente_sp500": "vs the S&P 500",
+  "app_ficha_mas_aria": "More options",
   "app_porque_buscar": "Why isn't it in…?",
   "app_porque_borrar": "Clear",
   "app_porque_fuera": "Out",
@@ -104,5 +107,6 @@
   "app_porque_ocultar": "Hide",
   "app_porque_barra": "Meets {ok} of {total} rules",
   "app_porque_fecha": "Data as of {fecha}",
-  "app_porque_si": "Met"
+  "app_porque_si": "Met",
+  "app_ficha_cerrar_aria": "Close the strategy"
 }

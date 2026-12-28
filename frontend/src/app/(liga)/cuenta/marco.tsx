@@ -15,7 +15,8 @@ import {
 import Link from "@/components/Enlace";
 import { useTranslations } from "next-intl";
 import { exportarMisDatos } from "@/lib/liga/cuenta";
-import { Campana } from "../_avisos/Campana";
+import { Hoja } from "../_ui/Hoja";
+import { CabeceraApp } from "../_ui/CabeceraApp";
 
 export type Pantalla =
   | "inicio"
@@ -103,31 +104,35 @@ const CHEVRON_ATRAS = (
   </svg>
 );
 
-/** Barra de la pantalla: título centrado, atrás en subpantallas y campana o acción a la derecha. Sin menú de tres puntos. */
+/** Barra de la pantalla: en subpágina, atrás redondo y título a la izquierda; en escritorio, título del panel. */
 export function BarraCuenta({
   titulo,
   accion,
   derecha,
+  onVolver,
+  etiquetaVolver,
 }: {
   titulo: string;
   accion?: ReactNode;
   derecha?: ReactNode;
+  onVolver?: () => void;
+  etiquetaVolver?: string;
 }) {
   const t = useTranslations();
   const nav = useNavCuenta();
   const destino = t("account_volver");
-  const atras = nav.hondo ? (
-    <button
-      type="button"
-      className="cu-atras"
-      aria-label={t("account_volver_aria", { destino })}
-      onClick={nav.volver}
-    >
-      {CHEVRON_ATRAS}
-      <span>{destino}</span>
-    </button>
-  ) : null;
   if (nav.modo === "hoja") {
+    const atras = nav.hondo ? (
+      <button
+        type="button"
+        className="cu-atras"
+        aria-label={etiquetaVolver ?? t("account_volver_aria", { destino })}
+        onClick={onVolver ?? nav.volver}
+      >
+        {CHEVRON_ATRAS}
+        <span>{destino}</span>
+      </button>
+    ) : null;
     return (
       <div className="hoja-liga-nav">
         <span className="lado">{atras}</span>
@@ -143,14 +148,28 @@ export function BarraCuenta({
       </div>
     );
   }
-  const contenidoDerecha = derecha ?? (accion || (!nav.hondo && !nav.enLateral ? <Campana variante="cabecera" /> : null));
-  const esDetalleDividido = Boolean(nav.dividida && !nav.enLateral);
+  if (nav.dividida && !nav.enLateral) {
+    return (
+      <header className="cu-panel-cab">
+        <h1 className="cu-panel-titulo">{titulo}</h1>
+        {accion && <span className="cu-panel-accion">{accion}</span>}
+      </header>
+    );
+  }
+  if (!nav.hondo) {
+    return <CabeceraApp grande titulo={titulo} derecha={derecha ?? accion} />;
+  }
   return (
-    <header className="cab centrada">
-      {atras ?? <span aria-hidden="true" />}
-      {esDetalleDividido ? <h2 className="cab-titulo">{titulo}</h2> : <h1 className="cab-titulo">{titulo}</h1>}
-      {contenidoDerecha ? <div className="cab-der">{contenidoDerecha}</div> : <span aria-hidden="true" />}
-    </header>
+    <CabeceraApp
+      sinCampana
+      titulo={titulo}
+      volver={{
+        etiqueta: etiquetaVolver ?? t("account_volver_aria", { destino }),
+        onClick: onVolver ?? nav.volver,
+        className: "cu-volver",
+      }}
+      derecha={derecha ?? accion}
+    />
   );
 }
 
@@ -224,7 +243,7 @@ export function Chevron() {
   return (
     <svg
       className="chev"
-      viewBox="0 0 8 14"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
@@ -232,7 +251,7 @@ export function Chevron() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="m1 1 6 6-6 6" />
+      <path d="m9 6 6 6-6 6" />
     </svg>
   );
 }
@@ -299,6 +318,12 @@ const GLIFOS = {
       <path d="M12 9.8V19M8.3 11 4.5 9.5M15.7 11 19.5 9.5M8.5 16.5 5 18.5M15.5 16.5 19 18.5M12 5.6V3.5M9.5 4.5 7.5 3M14.5 4.5 16.5 3" />
     </>
   ),
+  salir: (
+    <>
+      <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10" />
+      <path d="M15 8l4 4-4 4M19 12H9" />
+    </>
+  ),
 };
 export type Glifo = keyof typeof GLIFOS;
 
@@ -316,7 +341,9 @@ export function Icono({ glifo, peligro = false }: { glifo: Glifo; peligro?: bool
 type PropsCelda = { texto: string; valor?: string; icono?: Glifo; peligro?: boolean; etiqueta?: string };
 
 /** Fila que baja a otra pantalla de Cuenta (empuja en la hoja; navega en la página). */
-export function CeldaNav({ a, texto, valor, icono, peligro = false, etiqueta }: PropsCelda & { a: Pantalla }) {
+export function CeldaNav({
+  a, texto, valor, icono, peligro = false, etiqueta, valorDebajo = false,
+}: PropsCelda & { a: Pantalla; valorDebajo?: boolean }) {
   const { ir, actual } = useNavCuenta();
   return (
     <li>
@@ -328,8 +355,11 @@ export function CeldaNav({ a, texto, valor, icono, peligro = false, etiqueta }: 
         onClick={() => ir(a)}
       >
         {icono && <Icono glifo={icono} peligro={peligro} />}
-        <span>{texto}</span>
-        <span className="valor">{valor}</span>
+        <span className="cu-txt">
+          <b>{texto}</b>
+          {valorDebajo && valor && <small className="valor">{valor}</small>}
+        </span>
+        {!valorDebajo && <span className="valor">{valor}</span>}
         <Chevron />
       </button>
     </li>
@@ -342,8 +372,7 @@ export function CeldaEnlace({ href, texto, icono }: PropsCelda & { href: string 
     <li>
       <Link href={href} className={`cu-celda${icono ? " con-ico" : ""}`}>
         {icono && <Icono glifo={icono} />}
-        <span>{texto}</span>
-        <span />
+        <span className="cu-txt"><b>{texto}</b></span>
         <Chevron />
       </Link>
     </li>
@@ -388,63 +417,32 @@ export function HojaAccionesCuenta({
   onCerrar: () => void;
 }) {
   const t = useTranslations();
-  const dialogoRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const d = dialogoRef.current;
-    if (!d) return;
-    if (abierta && !d.open) {
-      if (typeof d.showModal === "function") d.showModal();
-      else d.setAttribute("open", "");
-    } else if (!abierta && d.open) {
-      if (typeof d.close === "function") d.close();
-      else d.removeAttribute("open");
-    }
-  }, [abierta]);
 
   if (!abierta) return null;
 
   return (
-    <dialog
-      ref={dialogoRef}
-      className="cu-hoja-acciones lv-pagina"
-      aria-label={titulo}
-      onCancel={(e) => {
-        e.preventDefault();
-        onCerrar();
-      }}
-      onClick={(e) => {
-        if (e.target === dialogoRef.current) onCerrar();
-      }}
-    >
-      <div className="cu-hoja-acc-cuerpo">
-        <span className="cu-hoja-acc-asa" aria-hidden="true" />
-        <p className="cu-hoja-acc-titulo">{titulo}</p>
-        <div className="cu-hoja-acc-lista" role="radiogroup" aria-label={titulo}>
-          {acciones.map((a) => (
-            <button
-              key={a.clave}
-              type="button"
-              role="radio"
-              aria-checked={Boolean(a.activa)}
-              lang={a.lang}
-              disabled={a.desactivada}
-              className={`cu-hoja-acc-opcion${a.activa ? " activa" : ""}`}
-              onClick={() => {
-                onCerrar();
-                a.onElegir();
-              }}
-            >
-              <span>{a.texto}</span>
-              {a.activa ? <span className="cu-hoja-acc-marca">{CHECK}</span> : null}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="cu-hoja-acc-cancelar" onClick={onCerrar}>
-          {t("common_cancelar")}
-        </button>
+    <Hoja abierta titulo={titulo} accion={t("account_listo")} onCerrar={onCerrar}>
+      <div className="cu-hoja-acc-lista" role="radiogroup" aria-label={titulo}>
+        {acciones.map((a) => (
+          <button
+            key={a.clave}
+            type="button"
+            role="radio"
+            aria-checked={Boolean(a.activa)}
+            lang={a.lang}
+            disabled={a.desactivada}
+            className={`cu-hoja-acc-opcion${a.activa ? " activa" : ""}`}
+            onClick={() => {
+              onCerrar();
+              a.onElegir();
+            }}
+          >
+            <span>{a.texto}</span>
+            {a.activa ? <span className="cu-hoja-acc-marca">{CHECK}</span> : null}
+          </button>
+        ))}
       </div>
-    </dialog>
+    </Hoja>
   );
 }
 
@@ -497,38 +495,17 @@ export function useDescargarDatos(): { descargando: boolean; error: string | nul
   return { descargando, error, descargar };
 }
 
-/** Esqueleto con la forma del panel: tú arriba y tres grupos de dos filas con baldosa. */
+/** Esqueleto con la forma de las tarjetas de Cuenta, como en la carga de la maqueta. */
 export function EsqueletoCuenta() {
   const t = useTranslations();
-  const fila = (ancho: number, i: number) => (
-    <li key={i}>
-      <div className="cu-celda con-ico">
-        <span className="cu-esq" style={{ width: 30, height: 30, borderRadius: 8 }} />
-        <span className="cu-esq" style={{ width: `${ancho}%` }} />
-      </div>
-    </li>
-  );
   return (
-    <div aria-busy="true" aria-label={t("account_cargando_aria")}>
-      <ul className="cu-grupo">
-        <li>
-          <div className="cu-celda cu-yo">
-            <span className="cu-esq" style={{ width: 56, height: 56, borderRadius: "50%" }} />
-            <span>
-              <span className="cu-esq" style={{ width: "46%", height: 18 }} />
-              <span className="cu-esq" style={{ width: "64%", marginTop: 8 }} />
-            </span>
-          </div>
-        </li>
-      </ul>
-      {[
-        [62, 40],
-        [34, 30],
-        [56, 44],
-      ].map((anchos, g) => (
-        <ul key={g} className="cu-grupo iconos" style={{ marginTop: 26 }}>
-          {anchos.map(fila)}
-        </ul>
+    <div className="cu-esq-cards" aria-busy="true" aria-label={t("account_cargando_aria")}>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="cu-esq-card">
+          <span className="cu-esq" style={{ width: `${62 - i * 8}%`, height: 20 }} />
+          <span className="cu-esq" style={{ width: `${88 - i * 6}%` }} />
+          <span className="cu-esq" style={{ width: `${48 + i * 7}%` }} />
+        </div>
       ))}
     </div>
   );

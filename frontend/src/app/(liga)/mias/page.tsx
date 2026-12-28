@@ -27,24 +27,31 @@ import {
   type Ventana,
 } from "@/lib/liga/api";
 import { mutar, useCache } from "@/lib/liga/cache";
+import { acabaDeAvisar } from "@/lib/liga/errores";
 import { precargarFicha } from "@/lib/liga/ficha";
 import { getSeguimiento, type SeguimientoEstrategia } from "@/lib/liga/seguimiento";
 import { fecha, porcentaje, signo } from "@vennett/liga-dominio";
-import { BarraPestanas, CabeceraApp, Escudo, cierreDeCambios } from "../_ui";
-import { useMedia } from "../_ui/useMedia";
+import { BarraPestanas, CabeceraApp, cierreDeCambios } from "../_ui";
+import { ErrorLiga } from "../_ui/ErrorLiga";
+import { Escudo } from "../_ui/Escudo";
+import { mezclarColorHex, tinteEscudo } from "../_ui/HaloAmbiental";
+import { PuntosPaginador } from "../_ui/PuntosPaginador";
+import { usePaginadorHorizontal } from "../_ui/usePaginadorHorizontal";
+import { useMediaResuelta } from "../_ui/useMedia";
 import { useSesionRequerida } from "../_sesion/SesionContext";
 import { claseDe } from "../liga/ListaRanking";
 import { SegmentoLiga } from "../liga/SegmentoLiga";
-import { tinteEscudo } from "../_crear/cartera";
 import {
   clasificarEstrategias,
   filtrarEstrategias,
   formatearDiaMesNumero,
   type ElementoMias,
   type FiltroMias,
-  type PeriodoMias,
 } from "./modelo";
-import { PaginaJugando, PaginaTexto, type AccionesElemento } from "./PaginaMias";
+import type { Periodo } from "@/lib/liga/grafica";
+import {
+  BotonHojaAcciones, EsqueletoLista, PaginaJugando, PaginaTexto, type AccionesElemento,
+} from "./PaginaMias";
 import { VistaSeguimiento } from "./Seguimiento";
 import "../liga/ranking.css";
 import "./mias.css";
@@ -59,10 +66,10 @@ const FILTROS: readonly [FiltroMias, string][] = [
   ["borr", "mias_filtro_borr"],
 ];
 
-const FILTRO_VACIO: Record<Exclude<FiltroMias, "todas">, [string, string]> = {
-  apun: ["mias_filtro_vacio_apun_t", "mias_filtro_vacio_apun_d"],
-  lista: ["mias_filtro_vacio_lista_t", "mias_filtro_vacio_lista_d"],
-  borr: ["mias_filtro_vacio_borr_t", "mias_filtro_vacio_borr_d"],
+const FILTRO_VACIO: Record<Exclude<FiltroMias, "todas">, [string]> = {
+  apun: ["mias_filtro_vacio_apun_t"],
+  lista: ["mias_filtro_vacio_lista_t"],
+  borr: ["mias_filtro_vacio_borr_t"],
 };
 
 function parchearFila(id: string, cambios: Partial<Estrategia>) {
@@ -76,17 +83,15 @@ function Esqueleto() {
     <div role="status" aria-live="polite" className="mi-esq">
       <span className="sr-only">{t("common_cargando")}</span>
       <div aria-hidden="true">
-        <span className="esqueleto-bloque mi-esq-cuenta" />
-        <span className="esqueleto-bloque mi-esq-cab" />
         <div className="mi-esq-card">
-          <span className="esqueleto-bloque" style={{ width: 54, height: 54, borderRadius: 14 }} />
-          <div style={{ flex: 1 }}>
-            <span className="esqueleto-bloque" style={{ display: "block", width: "58%", height: 22 }} />
-            <span className="esqueleto-bloque" style={{ display: "block", width: "36%", height: 14, marginTop: 8 }} />
+          <span className="esqueleto-bloque mi-esq-escudo" />
+          <div>
+            <span className="esqueleto-bloque mi-esq-nombre" />
+            <span className="esqueleto-bloque mi-esq-sub" />
           </div>
         </div>
-        <span className="esqueleto-bloque" style={{ display: "block", width: "42%", height: 52, marginTop: 28, borderRadius: 10 }} />
-        <span className="esqueleto-bloque" style={{ display: "block", width: "100%", height: 180, marginTop: 20, borderRadius: 12 }} />
+        <span className="esqueleto-bloque mi-esq-cifra" />
+        <span className="esqueleto-bloque mi-esq-curva" />
       </div>
     </div>
   );
@@ -100,6 +105,23 @@ function Aviso({ texto, error, alFin }: { texto: string; error: boolean; alFin: 
   return <div className="mi-aviso" role={error ? "alert" : "status"}>{texto}</div>;
 }
 
+function Filtros({ etiquetaGrupo, opciones, valor, onChange }: {
+  etiquetaGrupo: string;
+  opciones: { valor: FiltroMias; etiqueta: string }[];
+  valor: FiltroMias;
+  onChange: (valor: FiltroMias) => void;
+}) {
+  return (
+    <div className="mi-pildoras" role="group" aria-label={etiquetaGrupo}>
+      {opciones.map((o) => (
+        <button key={o.valor} type="button" aria-pressed={o.valor === valor} onClick={() => onChange(o.valor)}>
+          {o.etiqueta}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function MiasInterna() {
   const t = useTranslations();
   const router = useRouter();
@@ -108,11 +130,12 @@ function MiasInterna() {
   const { confirmar, dialogo } = useConfirmar();
   const { estado, yo } = useSesionRequerida("/mias");
   const dentro = estado === "dentro";
-  const escritorio = useMedia("(min-width: 1024px)");
+  const medida = useMediaResuelta("(min-width: 1024px)");
+  const escritorio = medida === true;
 
   const { datos: estrategias, fallo, refrescar } = useCache<ListaEstrategias>(
     estado !== "cargando" && dentro ? "mis-estrategias" : null, misEstrategias);
-  const { datos: borradorNueva } = useCache<BorradorGuardado | null | string>(
+  const { datos: borradorNueva, fallo: falloBorrador } = useCache<BorradorGuardado | null | string>(
     estado !== "cargando" && dentro ? "borrador:nueva" : null, (senal) => leerBorrador("nueva", senal), 60_000);
   const { datos: catalogo } = useCache<Catalogo | string>(
     dentro ? "catalogo-ampliado" : null, getCatalogoAmpliado, 300_000);
@@ -146,14 +169,19 @@ function MiasInterna() {
   }
   const [crearSeguimiento, setCrearSeguimiento] = useState(false);
   const [pagina, setPagina] = useState(0);
-  const [periodo, setPeriodo] = useState<PeriodoMias>("T");
+  const [periodo, setPeriodo] = useState<Periodo>("total");
   const [ocupada, setOcupada] = useState<string | null>(null);
   // `vez` cambia en cada aviso: el mismo texto dos veces seguidas reinicia su tiempo.
   const [aviso, setAviso] = useState<{ texto: string; error: boolean; vez: number } | null>(null);
-  const paginadorRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const ultimoColorLuzRef = useRef<string | null>(null);
 
   const cerrarAviso = () => setAviso(null);
-  const avisar = (texto: string, error = false) => setAviso((a) => ({ texto, error, vez: (a?.vez ?? 0) + 1 }));
+  const avisar = (texto: string, error = false) => {
+    // Un fallo del servidor o de red ya sale en el aviso flotante compartido: no se repite encima.
+    if (error && acabaDeAvisar(texto)) return;
+    setAviso((a) => ({ texto, error, vez: (a?.vez ?? 0) + 1 }));
+  };
 
   const llego = (dato: unknown, fallado: boolean, hace: boolean = true) => !hace || dato !== undefined || fallado;
   const listo = Array.isArray(estrategias)
@@ -172,10 +200,8 @@ function MiasInterna() {
   const filtradas = filtrarEstrategias(todas, filtro);
   const paginaSegura = Math.max(0, Math.min(pagina, Math.max(0, filtradas.length - 1)));
 
-  // La estrategia de la URL manda igual que `vista`: se resuelve durante el render
-  // cuando cambia por fuera (id primero, nombre para avisos viejos), y al paginar a mano
-  // se escribe en la dirección, para que página, dirección e historial coincidan siempre.
-  // Si el filtro activo la esconde, el destino manda: se limpia el filtro.
+  // La estrategia de la URL es la unica verdad: si coincide por valor con la actual no hace nada;
+  // si difiere, es un cambio externo (aviso, enlace o atras) y mueve vista, scroll, puntos y luz.
   const estrategiaParam = searchParams.get("estrategia");
   const [estrategiaParamPrevia, setEstrategiaParamPrevia] = useState<string | null | undefined>(undefined);
   if (estrategiaParam !== estrategiaParamPrevia) {
@@ -183,14 +209,16 @@ function MiasInterna() {
       estrategiaParam !== null && (e.id === estrategiaParam || e.nombre === estrategiaParam);
     const idxFiltrada = estrategiaParam ? filtradas.findIndex(esDestino) : -1;
     const idxTodas = estrategiaParam ? todas.findIndex(esDestino) : -1;
-    if (estrategiaParam === null || idxFiltrada >= 0 || todas.length > 0) {
+    const esperandoEstrategias = !Array.isArray(estrategias) && !fallo;
+    const esperandoBorrador = estrategiaParam === "__nueva__" && borradorNueva === undefined && !falloBorrador;
+    if (estrategiaParam === null || (!esperandoEstrategias && !esperandoBorrador)) {
       setEstrategiaParamPrevia(estrategiaParam);
       if (idxFiltrada >= 0) {
-        setPagina(idxFiltrada);
+        if (idxFiltrada !== paginaSegura) setPagina(idxFiltrada);
       } else if (idxTodas >= 0) {
         setFiltro("todas");
         setPagina(idxTodas);
-      } else {
+      } else if (paginaSegura !== 0) {
         setPagina(0);
       }
     }
@@ -201,6 +229,17 @@ function MiasInterna() {
     const qs = q.toString();
     router.replace(qs ? `/mias?${qs}` : "/mias", { scroll: false });
   };
+  const registrarYLeerDestino = (idx: number) => {
+    setPagina(idx);
+    escribirEstrategia(filtradas[idx]?.id ?? null);
+  };
+  const { paginadorRef, progreso, irAPagina: moverPagina, alScroll: alScrollPaginador } = usePaginadorHorizontal({
+    activo: !escritorio && vista === "estrategias" && listo && filtradas.length > 0,
+    total: filtradas.length,
+    pagina: paginaSegura,
+    onPagina: registrarYLeerDestino,
+    clave: filtro,
+  });
 
   const porSeguimiento = Array.isArray(seguimiento) ? new Map(seguimiento.map((r) => [r.estrategia_id, r])) : null;
   const porVentana = Array.isArray(ventanas) ? new Map(ventanas.map((v) => [v.estrategia_id, v])) : null;
@@ -219,25 +258,7 @@ function MiasInterna() {
     escribirEstrategia(null);
   };
 
-  const irAPagina = (idx: number) => {
-    const el = paginadorRef.current;
-    setPagina(idx);
-    escribirEstrategia(filtradas[idx]?.id ?? null);
-    if (el && el.clientWidth > 0) {
-      el.scrollTo({ left: idx * el.clientWidth, behavior: "smooth" });
-    }
-  };
-
-  const alScrollPaginador = () => {
-    const el = paginadorRef.current;
-    if (!el || el.clientWidth <= 0 || filtradas.length === 0) return;
-    const idx = Math.max(0, Math.min(filtradas.length - 1, Math.round(el.scrollLeft / el.clientWidth)));
-    if (idx === paginaSegura) return;
-    setPagina(idx);
-    escribirEstrategia(filtradas[idx]?.id ?? null);
-  };
-
-  const alternarPeriodo = () => setPeriodo((p) => (p === "T" ? "J" : "T"));
+  const irAPagina = (idx: number) => moverPagina(idx, true);
 
   const conOcupada = async <T,>(id: string, fn: () => Promise<T>): Promise<T> => {
     setOcupada(id);
@@ -328,9 +349,10 @@ function MiasInterna() {
     }
     const fila = porClasificacion?.get(el.id);
     if (fila && totalClasificacion) {
-      return t("mias_puesto_liga", { puesto: fila.posicion, total: totalClasificacion });
+      return t("mias_en_liga_puesto", { puesto: fila.posicion, total: totalClasificacion });
     }
-    return t("mias_en_la_liga");
+    // Jugar es lo normal: sin puesto no hay nada que decir.
+    return "";
   };
 
   const opcionesFiltro = FILTROS.map(([valor, clave]) => ({ valor, etiqueta: t(clave) }));
@@ -348,6 +370,9 @@ function MiasInterna() {
       p.delete("vista");
       p.delete("cartera");
       p.delete("lista");
+      p.delete("empresa");
+      p.delete("pos");
+      p.delete("tab");
     }
     const qs = p.toString();
     router.replace(qs ? `/mias?${qs}` : "/mias", { scroll: false });
@@ -358,12 +383,15 @@ function MiasInterna() {
     p.set("vista", "seguimiento");
     p.delete("cartera");
     p.delete("lista");
+    p.delete("empresa");
+    p.delete("pos");
+    p.delete("tab");
     if (sel) p.set(sel.tipo, sel.id);
     router.replace(`/mias?${p.toString()}`, { scroll: false });
   };
   const selectorVistaDesk = (
     <SegmentoLiga
-      className="mi-filtro-desk mi-vista-desk"
+      className="mi-filtro mi-vista"
       etiquetaGrupo={t("seguimiento_vista_aria")}
       valor={vista}
       opciones={opcionesVista}
@@ -371,22 +399,65 @@ function MiasInterna() {
     />
   );
   const seleccionada = filtradas.length > 0 ? filtradas[paginaSegura] ?? null : null;
-  const colorHalo = !escritorio
-    ? (vista === "seguimiento" ? "var(--accent)" : seleccionada ? tinteEscudo(seleccionada.escudo) : null)
-    : null;
   const mostrarFiltro = listo && !fallo && typeof estrategias !== "string" && todas.length > 0;
-  const conNovedad = lista.filter((e) => e.estado === "jugando" && novedadDe(e.id)).length;
-  const sp = jornadaObj ? jornadaObj.jornada.sp_rentabilidad : null;
   const hasta = jornadaObj ? jornadaObj.hasta ?? jornadaObj.jornada.dia_fin : null;
+
+  // Color de la luz de FondoLuz: sigue el escudo al deslizar y vuelve al petrol en Seguimiento o al salir.
+  const colorLuzActivo = vista === "estrategias" && seleccionada ? (() => {
+    if (escritorio || filtradas.length <= 1) return tinteEscudo(seleccionada.escudo);
+    const pos = Math.max(0, Math.min(filtradas.length - 1, progreso));
+    const i = Math.floor(pos);
+    const j = Math.min(filtradas.length - 1, i + 1);
+    return mezclarColorHex(
+      tinteEscudo(filtradas[i]!.escudo),
+      tinteEscudo(filtradas[j]!.escudo),
+      pos - i,
+    );
+  })() : null;
+
+  useEffect(() => {
+    const lg = mainRef.current?.closest<HTMLElement>(".lg");
+    if (!lg) return;
+    if (colorLuzActivo) {
+      if (ultimoColorLuzRef.current !== colorLuzActivo) {
+        lg.style.setProperty("--mi-luz-color", colorLuzActivo);
+        ultimoColorLuzRef.current = colorLuzActivo;
+      }
+    } else if (ultimoColorLuzRef.current !== null) {
+      lg.style.removeProperty("--mi-luz-color");
+      ultimoColorLuzRef.current = null;
+    }
+  }, [colorLuzActivo]);
+
+  // Captura .lg al montar: al desmontar React ya desconecto <main> y closest() devolveria null.
+  useEffect(() => {
+    const lg = mainRef.current?.closest<HTMLElement>(".lg") ?? null;
+    return () => {
+      lg?.style.removeProperty("--mi-luz-color");
+      ultimoColorLuzRef.current = null;
+    };
+  }, []);
+
+  // Sin botón de crear: en escritorio ya está «+ Crear» en el menú lateral.
+  const cabEscritorio = (
+    <div className="mi-dcab">
+      <h1>{t("mias_titulo")}</h1>
+    </div>
+  );
+  const filtroVacio = filtradas.length === 0 && filtro !== "todas" ? (
+    <div className="mi-vacio-app">
+      <h2>{t(FILTRO_VACIO[filtro][0])}</h2>
+    </div>
+  ) : null;
 
   let contenido;
   if (fallo || typeof estrategias === "string") {
     contenido = (
-      <div className="mi-vacio-app" role="alert">
-        <h2>{t("mias_error_t")}</h2>
-        <p>{typeof estrategias === "string" ? estrategias : t("mias_error_texto")}</p>
-        <button type="button" className="mi-boton-pri" onClick={refrescar}>{t("mias_reintentar")}</button>
-      </div>
+      <ErrorLiga
+        titulo={t("mias_error_t")}
+        mensaje={typeof estrategias === "string" ? estrategias : t("mias_error_texto")}
+        accion={{ texto: t("mias_reintentar"), onClick: () => { void refrescar(); } }}
+      />
     );
   } else if (!listo) {
     contenido = <Esqueleto />;
@@ -405,41 +476,15 @@ function MiasInterna() {
     const filaSel = sel ? porClasificacion?.get(sel.id) : undefined;
     const fjSel = sel ? porJornada?.get(sel.id) : undefined;
     const accSel = sel ? accionesDe(sel) : null;
-    const colorSel = sel ? tinteEscudo(sel.escudo) : null;
 
     contenido = (
       <div className="mi-desk">
-        <div className="mi-desk-barra">
+        <div className="mi-maestro">
+          {cabEscritorio}
           {selectorVistaDesk}
-          <SegmentoLiga
-            className="mi-filtro-desk"
-            etiquetaGrupo={t("mias_filtro_aria")}
-            valor={filtro}
-            opciones={opcionesFiltro}
-            onChange={cambiarFiltro}
-          />
-          <div className="mi-desk-meta">
-            <span>{t("strategies_count", { count: todas.length })}</span>
-            {conNovedad > 0 && <b>{t("strategies_with_news", { count: conNovedad })}</b>}
-            {sp != null && (
-              <span className="num">{t("mias_sp_este_mes", { sp: porcentaje(Number(sp), 1, locale) })}</span>
-            )}
-          </div>
-        </div>
-
-        {filtradas.length === 0 && filtro !== "todas" ? (
-          <div className="mi-filtro-vacio">
-            <h2>{t(FILTRO_VACIO[filtro][0])}</h2>
-            <p>{t(FILTRO_VACIO[filtro][1])}</p>
-          </div>
-        ) : (
-          <div className="mi-md">
-            <section className="mi-maestro" aria-label={t("mias_lista_aria")}>
-              <div className="mi-maestro-cab" aria-hidden="true">
-                <span>{t("strategies_strategy")}</span>
-                <span className="num der">{t("league_modo_vs")}</span>
-                <span className="num der">{t("league_orden_rentabilidad")}</span>
-              </div>
+          <Filtros etiquetaGrupo={t("mias_filtro_aria")} opciones={opcionesFiltro} valor={filtro} onChange={cambiarFiltro} />
+          {filtroVacio ?? (
+            <section className="mi-maestro-card" aria-label={t("mias_lista_aria")}>
               <ul className="mi-maestro-lista">
                 {filtradas.map((el, idx) => {
                   const activa = idx === paginaSegura;
@@ -460,80 +505,92 @@ function MiasInterna() {
                         onPointerEnter={() => { if (el.estado !== "borr") precargarFicha(el.id); }}
                         onClick={() => irAPagina(idx)}
                       >
-                        <span className="mi-maestro-izq">
-                          <Escudo valor={el.escudo} baldosa tamano={38} etiqueta={t("strategies_crest", { name: el.nombre })} />
-                          <span className="mi-maestro-txt">
-                            <b>{el.nombre}</b>
+                        <span className="mi-maestro-escudo" aria-hidden="true">
+                          <Escudo valor={el.escudo} tamano={40} etiqueta={t("strategies_crest", { name: el.nombre })} />
+                        </span>
+                        <span className="mi-maestro-txt">
+                          <b>{el.nombre}</b>
+                          {(subExtra || estadoTextoCorto(el)) && (
                             <small className={subExtra ? "nuevo" : undefined}>{subExtra ?? estadoTextoCorto(el)}</small>
+                          )}
+                        </span>
+                        {el.estado === "jug" ? (
+                          <span className="mi-maestro-cif num">
+                            <b>{rent != null ? porcentaje(rent, 1, locale) : "-"}</b>
+                            <small className={claseVs || undefined}>
+                              {vs != null ? `${signo(vs, 1, locale)} ${t("league_modo_vs")}` : "-"}
+                            </small>
                           </span>
-                        </span>
-                        <span className={`mi-maestro-num num der${claseVs ? ` ${claseVs}` : ""}`}>
-                          {vs != null ? signo(vs, 1, locale) : "-"}
-                        </span>
-                        <span className="mi-maestro-num num der">
-                          {rent != null ? porcentaje(rent, 1, locale) : "-"}
-                        </span>
+                        ) : null}
                       </button>
+                      <BotonHojaAcciones
+                        elemento={el}
+                        ocupada={ocupada === el.id}
+                        tieneVentana={Boolean(porVentana?.get(el.id))}
+                        acciones={accionesDe(el)}
+                        className="mi-maestro-mas"
+                      />
                     </li>
                   );
                 })}
               </ul>
-              {hayJugando && hasta && (
-                <p className="mi-maestro-pie">{t("mias_pie_cierres", { date: fecha(hasta, new Date(), locale) })}</p>
-              )}
             </section>
+          )}
+          {hayJugando && hasta && (
+            <p className="mi-maestro-pie">{t("mias_pie_cierres", { date: fecha(hasta, new Date(), locale) })}</p>
+          )}
+        </div>
 
-            {sel && accSel && (
-              <section
-                className="mi-detalle"
-                aria-label={t("mias_detalle_aria", { nombre: sel.nombre })}
-                style={colorSel ? ({ "--mi-halo": colorSel } as React.CSSProperties) : undefined}
-              >
-                <div className="mi-detalle-halo" aria-hidden="true" />
-                {sel.estado === "jug" ? (
-                  <PaginaJugando
-                    elemento={sel}
-                    cercana
-                    periodo={periodo}
-                    alCambiarPeriodo={alternarPeriodo}
-                    ventana={porVentana?.get(sel.id)}
-                    puesto={filaSel?.posicion ?? null}
-                    totalLiga={totalClasificacion}
-                    vsSpJornada={fjSel?.dif_sp != null ? Number(fjSel.dif_sp) : null}
-                    diaFinJornada={portadaObj?.en_juego?.dia_fin ?? null}
-                    ocupada={ocupada === sel.id}
-                    acciones={accSel}
-                    escritorio
-                  />
-                ) : (
-                  <PaginaTexto
-                    elemento={sel}
-                    cercana
-                    catalogo={catalogoObj}
-                    proximaNumero={portadaObj?.proxima?.numero ?? null}
-                    proximaDiaInicio={portadaObj?.proxima?.dia_inicio ?? null}
-                    proximaCierre={portadaObj?.proxima?.cierre_inscripcion ?? null}
-                    ocupada={ocupada === sel.id}
-                    acciones={accSel}
-                    escritorio
-                  />
-                )}
-              </section>
+        {sel && accSel && !filtroVacio && (
+          <section className="mi-detalle" aria-label={t("mias_detalle_aria", { nombre: sel.nombre })}>
+            {sel.estado === "jug" ? (
+              <PaginaJugando
+                key={sel.id}
+                elemento={sel}
+                cercana
+                periodo={periodo}
+                alCambiarPeriodo={setPeriodo}
+                ventana={porVentana?.get(sel.id)}
+                puesto={filaSel?.posicion ?? null}
+                totalLiga={totalClasificacion}
+                vsSpJornada={fjSel?.dif_sp != null ? Number(fjSel.dif_sp) : null}
+                diaFinJornada={portadaObj?.en_juego?.dia_fin ?? null}
+                ocupada={ocupada === sel.id}
+                acciones={accSel}
+                escritorio
+              />
+            ) : (
+              <PaginaTexto
+                key={sel.id}
+                elemento={sel}
+                cercana
+                catalogo={catalogoObj}
+                proximaNumero={portadaObj?.proxima?.numero ?? null}
+                proximaDiaInicio={portadaObj?.proxima?.dia_inicio ?? null}
+                proximaCierre={portadaObj?.proxima?.cierre_inscripcion ?? null}
+                ocupada={ocupada === sel.id}
+                acciones={accSel}
+                escritorio
+              />
             )}
-          </div>
+          </section>
         )}
       </div>
     );
-  } else if (filtradas.length === 0 && filtro !== "todas") {
-    contenido = (
-      <div className="mi-filtro-vacio">
-        <h2>{t(FILTRO_VACIO[filtro][0])}</h2>
-        <p>{t(FILTRO_VACIO[filtro][1])}</p>
-      </div>
-    );
+  } else if (filtroVacio) {
+    contenido = filtroVacio;
   } else {
     contenido = (
       <div className="mi-movil">
+        <PuntosPaginador
+          className="mi-indicador"
+          total={filtradas.length}
+          activa={paginaSegura}
+          progreso={Math.max(0, Math.min(filtradas.length - 1, progreso))}
+          etiquetaGrupo={t("mias_pagina_de", { actual: paginaSegura + 1, total: filtradas.length })}
+          etiquetaPunto={(i) => t("mias_ir_pagina", { nombre: filtradas[i]?.nombre ?? "" })}
+          onIr={irAPagina}
+        />
         <div
           ref={paginadorRef}
           key={filtro}
@@ -554,7 +611,7 @@ function MiasInterna() {
                     elemento={el}
                     cercana={cercana}
                     periodo={periodo}
-                    alCambiarPeriodo={alternarPeriodo}
+                    alCambiarPeriodo={setPeriodo}
                     ventana={porVentana?.get(el.id)}
                     puesto={fila?.posicion ?? null}
                     totalLiga={totalClasificacion}
@@ -579,21 +636,6 @@ function MiasInterna() {
             );
           })}
         </div>
-
-        {filtradas.length > 1 && (
-          <div className="mi-indicador" aria-label={t("mias_pagina_de", { actual: paginaSegura + 1, total: filtradas.length })}>
-            {filtradas.map((el, i) => (
-              <button
-                key={el.id}
-                type="button"
-                className={`mi-punto${i === paginaSegura ? " activo" : ""}`}
-                aria-label={t("mias_ir_pagina", { nombre: el.nombre })}
-                aria-current={i === paginaSegura ? "page" : undefined}
-                onClick={() => irAPagina(i)}
-              />
-            ))}
-          </div>
-        )}
       </div>
     );
   }
@@ -607,7 +649,7 @@ function MiasInterna() {
         avisar={avisar}
         abrirNuevo={crearSeguimiento}
         onCerrarNuevo={() => setCrearSeguimiento(false)}
-        selectorVista={escritorio ? selectorVistaDesk : undefined}
+        selectorVista={escritorio ? <>{cabEscritorio}{selectorVistaDesk}</> : undefined}
         onAbrirNuevo={() => setCrearSeguimiento(true)}
         carteraInicial={searchParams.get("cartera")}
         listaInicial={searchParams.get("lista")}
@@ -616,49 +658,48 @@ function MiasInterna() {
     );
   }
 
+  if (medida === null) {
+    return (
+      <main ref={mainRef} className="scroll lv-pagina mi">
+        <Esqueleto />
+        <BarraPestanas />
+      </main>
+    );
+  }
+
   const estrategiasConBarra = listo && !fallo && typeof estrategias !== "string" && todas.length > 0;
   if (escritorio && vista === "estrategias" && !estrategiasConBarra) {
+    // Cargando ya pinta las dos columnas del final para que nada salte.
+    const cargando = !listo && !fallo && typeof estrategias !== "string";
     contenido = (
       <div className="mi-desk">
-        <div className="mi-desk-barra">{selectorVistaDesk}</div>
-        {contenido}
+        <div className="mi-maestro">{cabEscritorio}{selectorVistaDesk}{cargando ? <EsqueletoLista /> : contenido}</div>
+        {cargando && <div className="mi-detalle">{contenido}</div>}
       </div>
     );
   }
 
   return (
-    <main className="scroll lv-pagina mi">
-      {colorHalo && (
-        <div className="mi-halo" style={{ "--mi-halo": colorHalo } as React.CSSProperties} aria-hidden="true" />
+    <main ref={mainRef} className="scroll lv-pagina mi" data-luz-escudo={colorLuzActivo ? "1" : undefined}>
+      {!escritorio && (
+        <CabeceraApp
+          grande
+          titulo={t("mias_titulo")}
+          derecha={(
+            <button
+              type="button"
+              className="cab-icono"
+              aria-label={t(vista === "seguimiento" ? "seguimiento_crear_aria" : "app_mias_crear")}
+              onClick={() => (vista === "seguimiento" ? setCrearSeguimiento(true) : router.push("/crear"))}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+          )}
+        />
       )}
-      <CabeceraApp
-        titulo={t("mias_titulo")}
-        derecha={escritorio ? (
-          <button
-            type="button"
-            className="mi-nueva-btn"
-            onClick={() => (vista === "seguimiento" ? setCrearSeguimiento(true) : router.push("/crear"))}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
-              strokeLinecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            <span>{t(vista === "seguimiento" ? "seguimiento_nueva" : "mias_nueva")}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="mi-crear"
-            aria-label={t(vista === "seguimiento" ? "seguimiento_crear_aria" : "app_mias_crear")}
-            onClick={() => (vista === "seguimiento" ? setCrearSeguimiento(true) : router.push("/crear"))}
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-              strokeLinecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
-        )}
-      />
       {!escritorio && dentro && (
         <SegmentoLiga
           className="mi-filtro"
@@ -669,13 +710,7 @@ function MiasInterna() {
         />
       )}
       {!escritorio && vista === "estrategias" && mostrarFiltro && (
-        <SegmentoLiga
-          className="mi-filtro"
-          etiquetaGrupo={t("mias_filtro_aria")}
-          valor={filtro}
-          opciones={opcionesFiltro}
-          onChange={cambiarFiltro}
-        />
+        <Filtros etiquetaGrupo={t("mias_filtro_aria")} opciones={opcionesFiltro} valor={filtro} onChange={cambiarFiltro} />
       )}
       {contenido}
       {aviso && <Aviso key={aviso.vez} texto={aviso.texto} error={aviso.error} alFin={cerrarAviso} />}

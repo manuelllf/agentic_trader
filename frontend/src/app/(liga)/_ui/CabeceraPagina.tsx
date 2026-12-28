@@ -4,10 +4,11 @@
 // por un enlace de fuera, la cabecera de las pestañas («⋯» o Entrar, y la campana). `RecordarOrigen` va en el layout.
 // Las páginas públicas no la pintan: llevan la cabecera de todo el sitio (CabeceraPublicaLiga, en el layout).
 
-import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { anotarTitulo, cambioDeRuta, origenEn, pilaGuardada } from "@/lib/liga/origen";
+import { limpiarHojasHuerfanas } from "@/lib/liga/capas";
+import { anotarTitulo, cambioDeRuta, marcarOrigenHistorial, origenEn, pilaGuardada } from "@/lib/liga/origen";
 import { Sesion } from "../_sesion/Sesion";
 import { CabeceraApp } from "./CabeceraApp";
 import { conMarcoPublico } from "./enlacesPublicos";
@@ -18,8 +19,16 @@ const sinSuscripcion = () => () => {};
 /** Anota cada cambio de ruta de la liga (y el título cuando ya está puesto) para saber de dónde se viene. */
 export function RecordarOrigen() {
   const pathname = usePathname();
+  const anteriorRef = useRef<string | null>(null);
+  useEffect(() => {
+    queueMicrotask(limpiarHojasHuerfanas);
+  }, []);
   useEffect(() => {
     if (!pathname) return;
+    if (anteriorRef.current && anteriorRef.current !== pathname) {
+      marcarOrigenHistorial(anteriorRef.current);
+    }
+    anteriorRef.current = pathname;
     cambioDeRuta(pathname);
     const id = window.setTimeout(() => anotarTitulo(pathname, document.title), 400);
     return () => window.clearTimeout(id);
@@ -37,15 +46,17 @@ export function CabeceraPagina({ titulo, derecha }: { titulo: string; derecha?: 
   if (pathname && conMarcoPublico(pathname)) return null;
   const cabecera = !origen
     ? <CabeceraApp titulo={titulo} derecha={derecha} comoTitulo="p" />
-    : <header className="cab centrada">
-      <button type="button" className="cu-atras" aria-label={t("account_volver_aria", { destino: origen.titulo })}
-        onClick={() => router.back()}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
-          aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-        <span>{origen.titulo}</span>
-      </button>
-      <p className="cab-titulo">{titulo}</p>
-      <div className="cab-der">{derecha ?? <Sesion />}</div>
-    </header>;
+    : <CabeceraApp
+      sinCampana
+      comoTitulo="p"
+      titulo={titulo}
+      volver={{
+        etiqueta: t("account_volver_aria", { destino: origen.titulo }),
+        onClick: () => router.back(),
+        className: "cu-atras",
+        texto: origen.titulo,
+      }}
+      derecha={derecha ?? <Sesion />}
+    />;
   return cabecera;
 }

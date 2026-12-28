@@ -62,13 +62,13 @@ describe("modelo de ranking por jornada de Privadas", () => {
     const actual = ordenJornada([marta, yo], 6, true);
     const resActual = resumenPuesto(actual, [marta, yo], "semana", 6, true);
     expect(resActual).toEqual({
-      participa: true, puesto: 2, total: 2, esLider: false, margen: 1.5, rival: "Marta",
+      participa: true, puesto: 2, total: 2, esLider: false, margen: 1.5, rival: "Est Marta",
     });
 
     const cerrada = ordenJornada([marta, yo], 5, false);
     const resCerrada = resumenPuesto(cerrada, [marta, yo], "semana", 5, false);
     expect(resCerrada).toEqual({
-      participa: true, puesto: 1, total: 2, esLider: true, margen: 2.5, rival: "Marta",
+      participa: true, puesto: 1, total: 2, esLider: true, margen: 2.5, rival: "Est Marta",
     });
   });
 
@@ -86,7 +86,7 @@ describe("modelo de ranking por jornada de Privadas", () => {
       .toEqual([["Ana", "no_estaba"], ["Luis", "no_estaba"], ["Carmen", "sin_estrategia"]]);
 
     expect(sinResultadoJornada([compitio, nueva, sinEst], "tabla", 6, true).map((p) => [p.miembro.alias, p.motivo]))
-      .toEqual([["Carmen", "sin_estrategia"]]);
+      .toEqual([["Ana", "esperando_cierre"], ["Luis", "esperando_cierre"], ["Carmen", "sin_estrategia"]]);
   });
 
   it("ordena temporada por rentabilidad acumulada, luego dif_sp y luego alias", () => {
@@ -94,6 +94,9 @@ describe("modelo de ranking por jornada de Privadas", () => {
     const a = miembro("Beto", { acumulado: { ...baseAcum, rentabilidad: 4.5, sp500: 3.3, diferencia_pp: 1.2 }, dif_sp: 1.2 });
     const b = miembro("Ana", { acumulado: { ...baseAcum, rentabilidad: 4.5, sp500: 3.3, diferencia_pp: 1.2 }, dif_sp: 1.2 });
     const c = miembro("Carlos", { acumulado: { ...baseAcum, rentabilidad: 6.0, sp500: 6.5, diferencia_pp: -0.5 }, dif_sp: -0.5 });
-    expect(ordenTabla([a, b, c]).map((m) => m.alias)).toEqual(["Carlos", "Ana", "Beto"]);
+    const sinCierre = miembro("Eva", { estNombre: "Sin cierres" });
+    expect(ordenTabla([a, b, c, sinCierre]).map((m) => m.alias)).toEqual(["Carlos", "Ana", "Beto"]);
+    expect(sinResultadoJornada([a, b, c, sinCierre], "tabla", 6, true).map((p) => [p.miembro.alias, p.motivo]))
+      .toEqual([["Eva", "esperando_cierre"]]);
   });
 });

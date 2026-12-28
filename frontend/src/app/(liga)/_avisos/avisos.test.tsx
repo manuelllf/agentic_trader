@@ -17,6 +17,11 @@ import { fijar, invalidar } from "@/lib/liga/cache";
 
 const messages = { ...leagueEs, ...appEs, ...appLigaEs };
 
+// jsdom no trae showModal ni close.
+const dialogo = HTMLElement.prototype as unknown as { showModal?: () => void; close?: () => void };
+dialogo.showModal ??= function (this: HTMLElement) { this.setAttribute("open", ""); };
+dialogo.close ??= function (this: HTMLElement) { this.removeAttribute("open"); };
+
 const sesion = vi.hoisted(() => ({ estado: "fuera" as string, yo: null as null | { alias: string } }));
 vi.mock("../_sesion/SesionContext", () => ({ useSesion: () => sesion }));
 const api = vi.hoisted(() => ({
@@ -199,16 +204,16 @@ it("abre el detalle de un aviso y vuelve a la lista sin apilar otra hoja", () =>
     ),
   );
   act(() => container.querySelector<HTMLButtonElement>("button.aviso")!.click());
-  expect(container.querySelector(".avisos-cabecera .titulo")?.textContent).toBe("Jornada 2, a mitad");
-  expect(container.querySelector('[role="dialog"]')?.getAttribute("aria-label")).toBe("Jornada 2, a mitad");
-  expect(container.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+  expect(container.querySelector(".hoja-liga-nav h2")?.textContent).toBe("Jornada 2, a mitad");
+  expect(container.querySelector("dialog")?.getAttribute("aria-labelledby")).toBe(container.querySelector(".hoja-liga-nav h2")?.id);
+  expect(container.querySelectorAll("dialog")).toHaveLength(1);
   expect(container.querySelector(".avisos-cta")?.textContent).toBe("Ver mi cartera");
-  act(() => container.querySelector<HTMLButtonElement>(".izq")!.click());
+  act(() => container.querySelector<HTMLButtonElement>(".hoja-liga-acc.atras")!.click());
   expect(container.querySelector(".avisos-detalle")).toBeNull();
   expect(container.querySelectorAll(".aviso")).toHaveLength(1);
 });
 
-it("cierra con Listo, con Escape y tocando el velo", () => {
+it("cierra con Listo, con Escape y tocando fuera", () => {
   const onCerrar = vi.fn();
   act(() =>
     root.render(
@@ -217,9 +222,9 @@ it("cierra con Listo, con Escape y tocando el velo", () => {
       </NextIntlClientProvider>,
     ),
   );
-  act(() => container.querySelector<HTMLButtonElement>(".der")!.click());
-  act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
-  act(() => container.querySelector<HTMLDivElement>(".avisos-velo")!.click());
+  act(() => container.querySelector<HTMLButtonElement>(".hoja-liga-acc.der")!.click());
+  act(() => { container.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true })); });
+  act(() => container.querySelector("dialog")!.click());
   expect(onCerrar).toHaveBeenCalledTimes(3);
 });
 
@@ -236,6 +241,31 @@ it("sin datos todavía pinta esqueletos y ningún texto de carga", () => {
   expect(container.textContent).not.toMatch(/cargando/i);
 });
 
+it("bloquea el scroll del fondo mientras esta abierta y lo restaura al cerrarse", () => {
+  const previo = document.body.style.overflow;
+  document.body.style.overflow = "";
+  try {
+    act(() =>
+      root.render(
+        <NextIntlClientProvider locale="es" messages={messages}>
+          <HojaAvisos lista={{ sin_leer: 0, avisos: [] }} fallo={false} onCerrar={vi.fn()} />
+        </NextIntlClientProvider>,
+      ),
+    );
+    expect(document.body.style.overflow).toBe("hidden");
+    act(() =>
+      root.render(
+        <NextIntlClientProvider locale="es" messages={messages}>
+          <div />
+        </NextIntlClientProvider>,
+      ),
+    );
+    expect(document.body.style.overflow).toBe("");
+  } finally {
+    document.body.style.overflow = previo;
+  }
+});
+
 it("sin avisos muestra la frase de la app y el acceso a Cómo te avisamos", () => {
   act(() =>
     root.render(
@@ -250,7 +280,7 @@ it("sin avisos muestra la frase de la app y el acceso a Cómo te avisamos", () =
   expect(container.querySelector<HTMLAnchorElement>(".avisos-como")?.getAttribute("href")).toBe("/cuenta/avisos");
 });
 
-it("en escritorio muestra lista y detalle lado a lado al abrir un aviso", () => {
+it("en escritorio el detalle se abre en la misma hoja y vuelve a la lista", () => {
   const original = window.matchMedia;
   window.matchMedia = ((q: string) => ({
     matches: q === "(min-width: 1024px)",
@@ -268,10 +298,12 @@ it("en escritorio muestra lista y detalle lado a lado al abrir un aviso", () => 
       ),
     );
     act(() => container.querySelector<HTMLButtonElement>("button.aviso")!.click());
-    expect(container.querySelector(".avisos-hoja.avisos-con-detalle")).not.toBeNull();
-    expect(container.querySelector(".avisos-dividida")).not.toBeNull();
-    expect(container.querySelector(".avisos-lista-col .aviso")?.getAttribute("aria-current")).toBe("true");
-    expect(container.querySelector(".avisos-detalle-col h2")?.textContent).toBe("Jornada 2, a mitad");
+    expect(container.querySelector("dialog.hoja-liga")).not.toBeNull();
+    expect(container.querySelector(".avisos-detalle")?.textContent).toContain("Puesto 5");
+    expect(container.querySelector(".hoja-liga-nav h2")?.textContent).toBe("Jornada 2, a mitad");
+    act(() => container.querySelector<HTMLButtonElement>(".hoja-liga-acc.atras")!.click());
+    expect(container.querySelector(".avisos-detalle")).toBeNull();
+    expect(container.querySelector(".avisos-lista .aviso")).not.toBeNull();
   } finally {
     window.matchMedia = original;
   }
@@ -295,7 +327,7 @@ it("la campana de cabecera pinta el punto, anuncia los sin leer y abre la hoja",
     expect(campana.getAttribute("aria-label")).toBe("Avisos, 2 nuevos");
     expect(container.querySelector(".campana-punto")).not.toBeNull();
     act(() => campana.click());
-    expect(document.querySelector(".avisos-hoja")).not.toBeNull();
+    expect(document.querySelector("dialog.hoja-liga")).not.toBeNull();
   } finally {
     invalidar("avisos");
   }
@@ -315,7 +347,7 @@ it("abrir la campana no marca: quedan sin leer hasta abrir un aviso", () => {
       ),
     );
     act(() => container.querySelector<HTMLButtonElement>("button.campana")!.click());
-    expect(document.querySelector(".avisos-hoja")).not.toBeNull();
+    expect(document.querySelector("dialog.hoja-liga")).not.toBeNull();
     expect(api.marcar).not.toHaveBeenCalled();
   } finally {
     invalidar("avisos");
@@ -333,7 +365,7 @@ it("abrir un aviso lo marca una sola vez por hoja", () => {
   );
   act(() => container.querySelector<HTMLButtonElement>("button.aviso")!.click());
   expect(api.marcar).toHaveBeenCalledTimes(1);
-  act(() => container.querySelector<HTMLButtonElement>(".izq")!.click());
+  act(() => container.querySelector<HTMLButtonElement>(".hoja-liga-acc.atras")!.click());
   act(() => container.querySelector<HTMLButtonElement>("button.aviso")!.click());
   expect(api.marcar).toHaveBeenCalledTimes(1);
 });
@@ -401,7 +433,7 @@ it("si marcar como leído falla, avisa sin bloquear y reintenta al abrir otro av
   expect(api.marcar).toHaveBeenCalledTimes(1);
   expect(container.textContent).toContain("Aún no se ha podido marcar como leído");
   await act(async () => {
-    container.querySelector<HTMLButtonElement>(".izq")!.click();
+    container.querySelector<HTMLButtonElement>(".hoja-liga-acc.atras")!.click();
   });
   await act(async () => {
     container.querySelectorAll<HTMLButtonElement>("button.aviso")[1]!.click();

@@ -41,12 +41,16 @@ html[data-theme="light"] .lg:has(.auth-callback) > .halo-ambiental { display: no
 html[data-sin-sesion] .lg { background: linear-gradient(180deg, var(--p-petroleo-50, #EEF7F6) 0%, var(--p-sand, #EAF3F2) 100%); }
 html[data-sin-sesion] body:has(> .lg) { background: var(--surface2); }
 html[data-sin-sesion] .lg .halo-ambiental,
-html[data-sin-sesion] .lg .mi-halo,
 html[data-sin-sesion] .lg .fi-halo { display: none; }
 html[data-sin-sesion] .lg main.cu-pagina { background-image: none; }
 @media (max-width: 1023px) {
   html[data-sin-sesion][data-superado] .lg .cab.cab-sello,
   html[data-sin-sesion][data-superado] .lg .cab.centrada { background: color-mix(in srgb, var(--p-petroleo-50, #EEF7F6) 88%, transparent); }
+}
+/* Cuenta sin sesión sigue al sistema: en oscuro, sin el degradado claro. */
+@media (prefers-color-scheme: dark) {
+  html[data-sin-sesion]:not([data-theme="light"]) .lg { background: var(--bg); }
+  html[data-sin-sesion][data-superado]:not([data-theme="light"]) .lg .cab.centrada { background: color-mix(in srgb, var(--bg) 88%, transparent); }
 }
 
 /* Cabecera */

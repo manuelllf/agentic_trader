@@ -410,6 +410,13 @@ export type RendimientoFicha = {
   aportes?: AportesFicha | null;
 };
 
+export type SerieDiaFicha = {
+  d: string[];
+  t: string[];
+  e: string[];
+  s: string[];
+};
+
 export type AportesFicha = {
   numero: number;
   total: number | null;
@@ -692,6 +699,10 @@ export async function buscarUniverso(
 
 export async function getFicha(id: string, senal?: AbortSignal): Promise<Ficha | string> {
   return llamar<Ficha>(`/liga/fichas/${id}`, { signal: senal });
+}
+
+export async function getFichaDia(id: string, senal?: AbortSignal): Promise<SerieDiaFicha | string> {
+  return llamar<SerieDiaFicha>(`/liga/fichas/${id}/dia`, { signal: senal });
 }
 
 export type NotasEmpresa = {

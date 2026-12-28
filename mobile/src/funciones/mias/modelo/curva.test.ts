@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { CERRADA, RECIEN, VIVA } from "@vennett/liga-dominio/serieJornada.prueba";
 import { calcularCurva, separarEtiquetas, tramoSerie, trazoCurva } from "./curva";
 import type { PuntoSerie } from "./tipos";
 
 const SERIE: PuntoSerie[] = [
   { dia: "2026-11-02", estrategia: 0, sp500: 0, jornada: 1 },
-  { dia: "2026-11-06", estrategia: 4, sp500: 1, jornada: 1 },
+  { dia: "2026-11-06", estrategia: 4, sp500: 1, jornada: 2 },
   { dia: "2026-11-09", estrategia: 5.04, sp500: 2.01, jornada: 2 },
   { dia: "2026-11-13", estrategia: 6.08, sp500: 0, jornada: 2 },
 ];
@@ -17,7 +18,7 @@ describe("tramoSerie", () => {
     expect(total[3]?.e).toBeCloseTo(6.08, 2);
 
     const semana = tramoSerie(SERIE, "J");
-    // Incluye el último punto de la jornada 1 como base 0 + los dos puntos de la jornada 2.
+    // La base es el cierre que abre la jornada 2, que ya lleva su número.
     expect(semana).toHaveLength(3);
     expect(semana[0]?.e).toBeCloseTo(0, 5);
     expect(semana[1]?.e).toBeCloseTo(1, 2);
@@ -54,5 +55,30 @@ describe("trazoCurva y separarEtiquetas", () => {
     expect(curva?.diferencia).toBeCloseTo(6.08, 2);
     expect(curva?.caminoArea.endsWith("L390 200L0 200Z")).toBe(true);
     expect(calcularCurva([])).toBeNull();
+  });
+});
+
+describe("«Semana» es la jornada del servidor, desde su cierre base", () => {
+  const fin = (serie: PuntoSerie[]) => tramoSerie(serie, "J").at(-1)!;
+
+  it("con la jornada cerrada coincide con liga.resultados", () => {
+    expect(fin(CERRADA).e).toBeCloseTo(11.1594, 4);
+    expect(fin(CERRADA).s).toBeCloseTo(1.9417, 4);
+    expect(tramoSerie(CERRADA, "J")[0]!.dia).toBe("2026-11-27");
+  });
+
+  it("con la jornada en juego coincide con el ranking", () => {
+    expect(fin(VIVA).e).toBeCloseTo(2.8077, 4);
+    expect(fin(VIVA).s).toBeCloseTo(0.5714, 4);
+  });
+
+  it("recién empezada no enseña la semana anterior", () => {
+    expect(tramoSerie(RECIEN, "J")).toEqual([]);
+  });
+
+  it("al volver a la jornada 1 con la temporada nueva no salta a la anterior", () => {
+    const otra = VIVA.map((p) => (p.jornada === 3 ? { ...p, jornada: 1 } : p));
+    expect(fin(otra).e).toBeCloseTo(2.8077, 4);
+    expect(fin(otra).s).toBeCloseTo(0.5714, 4);
   });
 });

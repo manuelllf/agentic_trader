@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { EmpresaElegida, EmpresaMuro } from "@/lib/liga/api";
 
 type Props = {
@@ -8,8 +9,14 @@ type Props = {
   alTocar: (empresa: EmpresaMuro) => void;
 };
 
-/** Muro de empresas conocidas que cambian de estado al modificar las reglas. */
+/** Baldosas del muro de empresas conocidas: entran en petróleo, cumplen claras y el resto apagadas. */
 export function MuroEmpresas({ conocidas, elegidas, alTocar }: Props) {
+  const t = useTranslations();
+  const estadoTxt: Record<EmpresaMuro["estado"], string> = {
+    entra: t("app_crear_muro_aria_entra"),
+    cumple: t("app_crear_muro_aria_cumple"),
+    no: t("app_crear_muro_aria_no"),
+  };
   const lista: EmpresaMuro[] = conocidas && conocidas.length > 0
     ? conocidas
     : elegidas.map((e) => ({
@@ -19,20 +26,18 @@ export function MuroEmpresas({ conocidas, elegidas, alTocar }: Props) {
       }));
 
   return (
-    <div className="cr-muro">
-      <div className="cr-muro-flujo">
-        {lista.map((emp) => (
-          <button
-            key={emp.ticker}
-            type="button"
-            className={`cr-muro-item ${emp.estado}`}
-            onClick={() => alTocar(emp)}
-          >
-            {emp.nombre}
-          </button>
-        ))}
-      </div>
-      <div className="cr-muro-velo" aria-hidden="true" />
+    <div className="cr-muro-tiles">
+      {lista.map((emp) => (
+        <button
+          key={emp.ticker}
+          type="button"
+          className={`cr-muro-tile ${emp.estado}`}
+          aria-label={`${emp.nombre}, ${estadoTxt[emp.estado]}`}
+          onClick={() => alTocar(emp)}
+        >
+          {emp.nombre}
+        </button>
+      ))}
     </div>
   );
 }

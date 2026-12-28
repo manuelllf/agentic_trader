@@ -155,5 +155,9 @@
   "app_crear_regla_borrada": "Rule removed",
   "app_crear_guardada_ok": "Changes saved",
   "app_crear_apuntada_ok": "Strategy entered. It joins the next round.",
-  "app_crear_ver_estilo": "See this style's page"
+  "app_crear_ver_estilo": "See this style's page",
+  "app_crear_estilo_empresas": "companies",
+  "app_crear_muro_aria_entra": "enters today",
+  "app_crear_muro_aria_cumple": "meets your rules",
+  "app_crear_muro_aria_no": "does not meet your rules"
 }

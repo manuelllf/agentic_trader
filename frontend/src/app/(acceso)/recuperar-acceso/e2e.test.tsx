@@ -296,12 +296,15 @@ async function recorridoCompleto(idioma: Idioma) {
   expect(destinos.at(-1)).toBe(rutaEnIdioma("/cuenta/verificacion", idioma));
   await desmontar();
 
-  // 5. Dentro: activa un método nuevo (QR al pedirlo, código) y queda activada.
+  // 5. Dentro: activa un método nuevo (QR visible al abrir el alta, código) y queda activada.
   window.history.replaceState(null, "", "/cuenta/verificacion?next=/liga");
   el = await montar(<PaginaCuenta pantalla="verificacion" />, idioma);
   expect(el.textContent).toContain(txt(idioma, "account_verif_off_frase"));
   await act(async () => { botonConTexto(el, txt(idioma, "account_verif_activar")).click(); });
   await vaciar();
+  expect(el.querySelector(".cu-qr-caja img")).not.toBeNull();
+  await act(async () => { botonConTexto(el, txt(idioma, "app_cuenta_verif_ocultar_qr")).click(); });
+  expect(el.querySelector(".cu-qr-caja")).toBeNull();
   await act(async () => { botonConTexto(el, txt(idioma, "app_cuenta_verif_ver_qr")).click(); });
   expect(el.querySelector(".cu-qr-caja img")).not.toBeNull();
   const campoCodigo = el.querySelector<HTMLInputElement>(".cu-codigo-app input")!;

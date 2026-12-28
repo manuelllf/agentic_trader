@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  PERIODOS,
   caidaMaxima,
   decimalesDeTicks,
+  fechaBasePeriodo,
   indiceCercano,
-  inicioPeriodo,
+  inicioVentana,
   inicios,
   observaciones,
-  periodosDisponibles,
+  puntosDia,
+  recorteCalendario,
   ticksLimpios,
   ventana,
   type PuntoSerie,
@@ -62,53 +65,74 @@ describe("ticksLimpios", () => {
   });
 });
 
-describe("periodos", () => {
-  it("con 4 cierres solo hay día y total", () => {
-    const s = serie(dias(4), dias(4));
-    expect(periodosDisponibles(s)).toEqual({
-      dia: true, semana: false, mes: false, jornada: false, total: true,
-    });
+describe("periodos y ventanas por calendario", () => {
+  const fechas = (diasIso: string[]): PuntoSerie[] => diasIso.map((dia, i) => ({
+    dia, estrategia: i * 1.5, sp500: i * 0.5, provisional: false, salto: false,
+  }));
+
+  it("son siempre los seis periodos en el mismo orden", () => {
+    expect(PERIODOS).toEqual(["dia", "semana", "mes", "ano", "lustro", "total"]);
   });
 
-  it("semana pide 6 puntos y mes 22", () => {
-    expect(inicioPeriodo(serie(dias(6), dias(6)), "semana")).toBe(0);
-    expect(inicioPeriodo(serie(dias(5), dias(5)), "semana")).toBeNull();
-    expect(inicioPeriodo(serie(dias(22), dias(22)), "mes")).toBe(0);
-    expect(inicioPeriodo(serie(dias(21), dias(21)), "mes")).toBeNull();
+  it("historia corta: si es más joven que el periodo, se muestra entera desde el primer día", () => {
+    const s = fechas(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"]);
+    expect(inicioVentana(s, "mes")).toBe(0);
+    expect(inicioVentana(s, "ano")).toBe(0);
+    expect(recorteCalendario(s, "lustro")).toEqual(s);
+    expect(ventana(s, "lustro")).toHaveLength(4);
   });
 
-  it("la jornada empieza donde cambia la última y exige una anterior", () => {
-    const s = serie(dias(6), dias(6), [1, 1, 1, 2, 2, 2]);
-    expect(inicioPeriodo(s, "jornada")).toBe(3);
-    expect(inicioPeriodo(serie(dias(6), dias(6), [2, 2, 2, 2, 2, 2]), "jornada")).toBeNull();
-    expect(inicioPeriodo(serie(dias(6), dias(6)), "jornada")).toBeNull();
+  it("usa el último cierre en la fecha base exacta", () => {
+    const s = fechas(["2026-02-01", "2026-03-03", "2026-03-10"]);
+    expect(fechaBasePeriodo("2026-03-10", "semana")).toBe("2026-03-03");
+    expect(inicioVentana(s, "semana")).toBe(1);
+    const v = ventana(s, "semana");
+    expect(v.map((p) => p.dia)).toEqual(["2026-03-03", "2026-03-10"]);
+    expect(v[0]!.estrategia).toBe(0);
   });
 
-  it("una jornada que empieza en el último punto no es una curva", () => {
-    expect(inicioPeriodo(serie(dias(4), dias(4), [1, 1, 1, 2]), "jornada")).toBeNull();
+  it("si la fecha base cae en un día sin cierre usa el último cierre anterior", () => {
+    const s = fechas(["2026-02-27", "2026-03-02", "2026-03-10"]);
+    expect(fechaBasePeriodo("2026-03-10", "semana")).toBe("2026-03-03");
+    expect(inicioVentana(s, "semana")).toBe(1);
+    expect(recorteCalendario(s, "semana").map((p) => p.dia)).toEqual(["2026-03-02", "2026-03-10"]);
   });
-});
 
-describe("ventana", () => {
+  it("29 de febrero cae a 28 de febrero al restar año o lustro", () => {
+    expect(fechaBasePeriodo("2024-02-29", "ano")).toBe("2023-02-28");
+    expect(fechaBasePeriodo("2024-02-29", "lustro")).toBe("2019-02-28");
+    expect(fechaBasePeriodo("2026-03-31", "mes")).toBe("2026-02-28");
+    const s = fechas(["2023-02-27", "2023-02-28", "2024-02-29"]);
+    expect(recorteCalendario(s, "ano").map((p) => p.dia)).toEqual(["2023-02-28", "2024-02-29"]);
+  });
+
   it("rebasa a 0 % componiendo, no restando", () => {
     const s = serie([0, 10, 21], [0, 5, 10.25]);
-    const v = ventana(s, "dia");
-    expect(v).toHaveLength(2);
-    expect(v[0].estrategia).toBeCloseTo(0, 10);
-    expect(v[0].sp500).toBeCloseTo(0, 10);
-    expect(v[1].estrategia).toBeCloseTo(10, 10);
-    expect(v[1].sp500).toBeCloseTo(5, 10);
-  });
-
-  it("total devuelve toda la serie y conserva los marcadores", () => {
-    const s = serie([0, 2, 1], [0, 1, 1], [1, 1, 2]);
     const v = ventana(s, "total");
     expect(v).toHaveLength(3);
-    expect(v.map((p) => p.jornada)).toEqual([1, 1, 2]);
+    expect(v[0].estrategia).toBeCloseTo(0, 10);
+    expect(v[1].estrategia).toBeCloseTo(10, 10);
+    expect(v[2].estrategia).toBeCloseTo(21, 10);
+    expect(v[2].sp500).toBeCloseTo(10.25, 10);
   });
 
-  it("un periodo que no cabe devuelve vacío", () => {
-    expect(ventana(serie(dias(4), dias(4)), "mes")).toEqual([]);
+  it("ventana conserva los marcadores y devuelve vacío si hay menos de dos puntos", () => {
+    const s = serie([0, 2, 1], [0, 1, 1], [1, 1, 2]);
+    const v = ventana(s, "total");
+    expect(v.map((p) => p.jornada)).toEqual([1, 1, 2]);
+    expect(ventana(serie([0], [0]), "total")).toEqual([]);
+  });
+
+  it("puntosDia convierte porcentajes y descarta desconocidos sin inventar ceros", () => {
+    const puntos = puntosDia({
+      d: ["2026-12-24", "2026-12-24", "2026-12-24"],
+      t: ["09:30", "11:00", "16:00"],
+      e: ["0", "1.2", ""],
+      s: ["0", "0.4", "0.9"],
+    });
+    expect(puntos).toHaveLength(2);
+    expect(puntos[0]!.hora).toBe("09:30");
+    expect(puntos[1]!.estrategia).toBeCloseTo(1.2, 6);
   });
 });
 

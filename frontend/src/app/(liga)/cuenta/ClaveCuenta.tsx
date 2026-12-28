@@ -52,9 +52,16 @@ export function ClaveCuenta() {
     avisar(t("account_clave_cambiada"));
   };
 
-  const campo = (clave: "nueva" | "repite", texto: string, valor: string, poner: (v: string) => void) => (
+  const campo = (
+    clave: "nueva" | "repite",
+    texto: string,
+    valor: string,
+    poner: (v: string) => void,
+    segunda = false,
+  ) => (
     <CampoCuenta
       inputRef={clave === "repite" ? segundo : undefined}
+      className={segunda ? "cu-campo-repite" : undefined}
       type={ver[clave] ? "text" : "password"}
       value={valor}
       placeholder={texto}
@@ -92,8 +99,8 @@ export function ClaveCuenta() {
       <CuerpoCuenta>
         <div className="cu-bloque">
           {campo("nueva", t("account_clave_nueva"), nueva, setNueva)}
-          {campo("repite", t("account_clave_repite"), repite, setRepite)}
           <p className="cu-mini">{t("auth_clave_requisitos")}</p>
+          {campo("repite", t("account_clave_repite"), repite, setRepite, true)}
           {error && (
             <p className="cu-error" role="alert">
               {error}

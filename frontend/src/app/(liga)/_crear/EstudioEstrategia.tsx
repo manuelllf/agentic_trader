@@ -10,7 +10,7 @@ import type {
   EmpresaMuro,
   Mercado,
 } from "@/lib/liga/api";
-import { BarraPestanas } from "../_ui";
+import { BarraPestanas, CabeceraApp } from "../_ui";
 import { BarraInferior } from "./BarraInferior";
 import { BloqueBuscaEmpresa } from "./BloqueBuscaEmpresa";
 import { BloqueElige } from "./BloqueElige";
@@ -37,7 +37,7 @@ import {
   type EstadoGuia,
   type PasoGuia,
 } from "./guia";
-import { AvisoCrear, IconoAtras, IconoInfo } from "./piezas";
+import { AvisoCrear, IconoInfo } from "./piezas";
 import { cifra } from "./reglaTexto";
 import { useEstadoEstudio } from "./useEstadoEstudio";
 import { usePropuesta } from "./usePropuesta";
@@ -203,34 +203,29 @@ export function EstudioEstrategia({
         aria-hidden="true"
       />
 
-      <header className="cr-est-cab">
-        <button
-          type="button"
-          className="cr-est-cab-btn"
-          disabled={est.ocupado}
-          aria-label={t("app_crear_volver")}
-          onClick={alPulsarIzquierda}
-        >
-          {mostrarCerrar ? (
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          ) : (
-            <IconoAtras />
-          )}
-        </button>
-        <h1 className="cr-est-cab-titulo">{tituloCabecera}</h1>
-        <button
-          type="button"
-          className="cr-est-cab-btn"
-          aria-label={t("builder_ayuda_paso_aria")}
-          aria-haspopup="dialog"
-          onClick={() => setHojaAyuda(true)}
-        >
-          <IconoInfo />
-        </button>
-      </header>
+      <CabeceraApp
+        className="cr-est-cab"
+        sinCampana
+        titulo={tituloCabecera}
+        volver={{
+          etiqueta: t("app_crear_volver"),
+          onClick: alPulsarIzquierda,
+          icono: mostrarCerrar ? "cerrar" : "atras",
+          desactivado: est.ocupado,
+          className: "cr-est-cab-btn",
+        }}
+        derecha={(
+          <button
+            type="button"
+            className="cab-icono cr-est-cab-btn"
+            aria-label={t("builder_ayuda_paso_aria")}
+            aria-haspopup="dialog"
+            onClick={() => setHojaAyuda(true)}
+          >
+            <IconoInfo />
+          </button>
+        )}
+      />
 
       {est.fase === "texto" ? (
         <div className="cr-est-rejilla">
@@ -255,8 +250,9 @@ export function EstudioEstrategia({
                 {textoBotonPrincipal}
               </button>
             </div>
-            <MuroEmpresas conocidas={est.previa?.conocidas} elegidas={elegidas} alTocar={alTocarMuro} />
-            <div className="cr-velo-fijo" aria-hidden="true" />
+            <section className="cr-muro-card">
+              <MuroEmpresas conocidas={est.previa?.conocidas} elegidas={elegidas} alTocar={alTocarMuro} />
+            </section>
           </div>
 
           <div className="cr-est-controles">

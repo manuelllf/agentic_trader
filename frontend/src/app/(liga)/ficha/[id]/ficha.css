@@ -53,29 +53,47 @@ html[data-theme="dark"] .lg .fi .fi-halo {
 .lg .fi .fi-cab-btn:disabled { opacity: 0.4; cursor: default; }
 .lg .fi .fi-cab-etiq { display: none; }
 
-/* El nombre aparece en la barra cuando el grande sale por arriba. */
-.lg .fi .cab-titulo { opacity: 0; transition: opacity 0.2s; }
-html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
+/* En escritorio y sin sesión, el nombre aparece en la barra cuando el grande sale por arriba. */
+@media (min-width: 1024px) {
+  .lg .fi .cab-titulo { opacity: 0; transition: opacity 0.2s; }
+  html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
+}
 
 /* Cabeza: escudo 58, nombre y cifra horizontal frente al S&P. */
 .lg .fi .fi-movil { display: flex; flex-direction: column; gap: 16px; }
-.lg .fi .fi-cabeza-bloque { display: flex; flex-direction: column; gap: 14px; margin-top: 6px; }
-.lg .fi .fi-cabeza { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 14px; }
-.lg .fi .fi-cabeza-txt { min-width: 0; }
+.lg .fi .fi-cabeza-bloque { display: flex; flex-direction: column; }
+.lg .fi .fi-cabeza { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; }
+.lg .fi .fi-cabeza-txt { min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .lg .fi .fi-cabeza h1 {
-  margin: 0; font-size: 28px; line-height: 33px; font-weight: 700; letter-spacing: -0.02em;
+  margin: 0; font-size: 24px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em;
   color: var(--ink); overflow-wrap: anywhere;
 }
-.lg .fi .fi-autor { margin-top: 2px; font-size: 14px; line-height: 18px; color: var(--muted); }
+.lg .fi .fi-autor { margin: 0; font-size: 15px; line-height: 20px; color: var(--muted); }
 
-.lg .fi .fi-cifra { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-top: -2px; }
-.lg .fi .fi-cifra b {
-  font-size: 48px; line-height: 50px; font-weight: 700; letter-spacing: -0.035em; color: var(--ink);
+.lg .fi .fi-cifra {
+  display: flex; align-items: baseline; margin: 16px 0 0; height: 52px;
+  font-size: 56px; line-height: 52px; font-weight: 700; letter-spacing: -0.025em; color: var(--ink);
 }
-.lg .fi .fi-cifra.compacta b { font-size: 44px; line-height: 46px; letter-spacing: -0.03em; }
-.lg .fi .fi-cifra-meta { display: flex; flex-direction: column; gap: 1px; padding-bottom: 5px; }
+.lg .fi .fi-cif-dec { font-size: 32px; line-height: 32px; letter-spacing: -0.015em; }
+.lg .fi .fi-cif-unidad { font-size: 17px; line-height: 20px; font-weight: 400; letter-spacing: 0; margin-left: 6px; color: var(--ink2); }
+/* Hoja de empresa: la misma clase con la cifra en <b> y la meta en columna, a 44 y 15 px. */
+.lg .fi .fi-cifra.compacta {
+  align-items: flex-end; align-content: flex-end; flex-wrap: wrap; gap: 12px;
+  height: auto; margin: 0; font-size: 44px; line-height: 46px; letter-spacing: -0.03em;
+}
+.lg .fi .fi-cifra.compacta b { font-size: 44px; line-height: 46px; font-weight: 700; letter-spacing: -0.03em; color: var(--ink); }
+.lg .fi .fi-cifra-meta { display: flex; flex-direction: column; gap: 1px; letter-spacing: 0; padding-bottom: 5px; }
 .lg .fi .fi-cifra-sub { font-size: 15px; line-height: 19px; color: var(--muted); }
 .lg .fi .fi-cifra-dif { font-size: 15px; line-height: 19px; font-weight: 600; }
+.lg .fi .fi-flecha { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 15px; line-height: 20px; font-weight: 500; }
+.lg .fi .fi-flecha svg { flex: none; }
+.lg .fi .fi-flecha svg.arriba { transform: rotate(180deg); }
+.lg .fi .fi-leyenda { display: flex; gap: 16px; margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--ink2); }
+.lg .fi .fi-ley-item { display: inline-flex; align-items: center; }
+.lg .fi .fi-ley-punto { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-right: 6px; }
+.lg .fi .fi-ley-punto.propia { background: var(--fi-linea, var(--ink)); }
+.lg .fi .fi-ley-punto.sp { background: var(--fi-sp, var(--muted)); }
+.lg .fi .fi-ley-item b { margin-left: 6px; font-weight: 400; }
 .lg .fi .fi-frase { font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink2); }
 
 .lg .fi .bien-t { color: var(--good); font-weight: 600; }
@@ -103,7 +121,7 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
 }
 .lg .fi .fi-lista-cab { font-size: 13px; line-height: 18px; color: var(--muted); }
 .lg .fi .fi-cab-ciclo {
-  flex: none; min-height: 36px; padding-left: 8px; font-size: 15px; font-weight: 600; color: var(--accent);
+  flex: none; min-height: 36px; padding-left: 0; font-size: 15px; font-weight: 600; color: var(--accent);
 }
 .lg .fi .fi-cab-ciclo:active { opacity: 0.6; }
 .lg .fi .fi-cab-fijo { font-size: 15px; font-weight: 600; color: var(--ink2); }
@@ -189,21 +207,14 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
   position: relative; z-index: 1; padding: 7px 10px; font-size: 15px; line-height: 20px; color: var(--ink2);
 }
 
-/* Gráfica limpia de Resultados y selector de periodo en pastillas. */
+/* La gráfica vive en _ui/grafica.css (componente compartido); aquí solo su bloque en Resultados. */
 .lg .fi .fi-serie-bloque { display: flex; flex-direction: column; gap: 14px; }
-.lg .fi .fi-graf-bloque { display: flex; flex-direction: column; gap: 8px; }
-.lg .fi .fi-graf-cab { display: flex; flex-direction: column; gap: 2px; min-height: 22px; }
-.lg .fi .fi-graf-cab small { font-size: 13px; line-height: 18px; color: var(--muted); }
-.lg .fi .fi-graf-cab p { font-size: 15px; line-height: 20px; color: var(--ink2); }
-.lg .fi .fi-graf-cab p b { color: var(--ink); font-weight: 700; }
-.lg .fi .fi-graf { position: relative; margin: 4px 0; touch-action: pan-y; }
-.lg .fi .fi-graf svg { display: block; width: 100%; height: 196px; overflow: visible; }
-.lg .fi .fi-periodos { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
-.lg .fi .fi-periodo-btn {
-  min-width: 52px; min-height: 36px; padding: 0 12px; border-radius: 18px;
-  font-size: 14px; font-weight: 600; color: var(--muted); text-align: center;
-}
-.lg .fi .fi-periodo-btn.activo { background: var(--surface2); color: var(--ink); }
+
+/* Primera línea de Resultados: la semana cerrada, en el eje del contenido. */
+.lg .fi .fi-cerrada { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.lg .fi .fi-cerrada b { font-size: 24px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.lg .fi .fi-cerrada-etiq { font-size: 15px; line-height: 20px; color: var(--muted); }
+.lg .fi .fi-cerrada-dif { font-size: 15px; line-height: 20px; font-weight: 600; }
 
 /* 8 métricas en cuadrícula plana de 2 columnas con divisores horizontales finos. */
 .lg .fi .fi-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; margin-top: 4px; }
@@ -252,7 +263,7 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
 
 .lg .fi .fi-hoja-lista { display: flex; flex-direction: column; padding: 4px 16px 8px; }
 .lg .fi .fi-hoja-opcion {
-  display: flex; align-items: center; width: 100%; min-height: 52px; padding: 10px 4px;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 4px;
   border-top: 1px solid var(--line); font-size: 17px; font-weight: 500; color: var(--ink); text-align: left;
 }
 .lg .fi .fi-hoja-opcion:first-child { border-top: 0; }
@@ -357,8 +368,6 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
   .lg .fi .fi-cab-btn:hover:not(:disabled) { background: var(--surface2); }
   .lg .fi .fi-cab-btn + .fi-cab-btn::before { display: none; }
   .lg .fi .fi-cab-etiq { display: inline; }
-  .lg .fi .fi-accion { background: var(--btn, var(--accent)); border-color: transparent; color: var(--btn-ink, #fff); }
-  .lg .fi .fi-accion:hover { opacity: 0.9; background: var(--btn, var(--accent)); }
 
   .lg .fi .fi-desk {
     display: grid; grid-template-columns: minmax(360px, 460px) minmax(0, 1fr); gap: 32px; align-items: start;
@@ -366,10 +375,6 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
   .lg .fi .fi-desk-izq {
     position: sticky; top: 24px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line);
     padding: 24px; overflow: hidden;
-  }
-  .lg .fi .fi-desk-halo {
-    position: absolute; top: 0; left: 0; right: 0; height: 220px; pointer-events: none; z-index: 0;
-    background: radial-gradient(ellipse 90% 80% at 50% 0%, color-mix(in srgb, var(--fi-halo, var(--accent)) 22%, transparent), transparent 76%);
   }
   .lg .fi .fi-desk-izq-contenido { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 20px; }
   .lg .fi .fi-desk-izq .fi-cabeza-bloque { margin-top: 0; }
@@ -387,12 +392,12 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
   }
   .lg .fi .fi-tc-cab,
   .lg .fi .fi-tc-fila {
-    display: grid; grid-template-columns: minmax(180px, 1fr) 118px 82px 96px 96px;
+    display: grid; grid-template-columns: minmax(180px, 1fr) 82px 96px 96px;
     align-items: center; column-gap: 14px; padding: 0 18px; width: 100%;
   }
   .lg .fi .fi-tabla-cartera.sin-extra .fi-tc-cab,
   .lg .fi .fi-tabla-cartera.sin-extra .fi-tc-fila {
-    grid-template-columns: minmax(180px, 1fr) 118px 82px 96px;
+    grid-template-columns: minmax(180px, 1fr) 82px 96px;
   }
   .lg .fi .fi-tc-cab {
     min-height: 40px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--muted);
@@ -433,6 +438,7 @@ html[data-titulo] .lg .fi .cab-titulo { opacity: 1; }
 }
 
 /* Qué movió el resultado: aporte de cada empresa con una barra centrada en el cero. */
+.lg .fi .fi-aportes .fi-emp-izq small { white-space: normal; }
 .lg .fi .fi-aporte { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; width: 92px; flex: none; }
 .lg .fi .fi-aporte b { font-size: 15px; }
 .lg .fi .fi-aporte b.up { color: var(--good); }

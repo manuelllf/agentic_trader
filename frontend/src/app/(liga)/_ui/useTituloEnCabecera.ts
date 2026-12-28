@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from "react";
 
 /** Como en la maqueta: al subir, el título grande sale de la cabecera y esta enseña «Liga». */
-export function useTituloEnCabecera(titulo: RefObject<HTMLHeadingElement | null>) {
+export function useTituloEnCabecera(titulo: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const raiz = document.documentElement;
     const marcar = () => {

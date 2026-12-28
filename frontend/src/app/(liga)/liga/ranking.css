@@ -42,6 +42,11 @@ html[data-theme="dark"] .lg .lv-pagina {
 html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
 
 .lg .lv-titulo { margin: 4px 0 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+.lg .lv-titulo-escritorio { display: none; }
+@media (min-width: 1024px) {
+  .lg .lv-titulo-movil { display: none; }
+  .lg .lv-titulo-escritorio { display: inline; }
+}
 .lg .lv-sub { margin-top: 2px; font-size: 15px; line-height: 20px; color: var(--muted); }
 .lg .lv-escritorio-grid { display: block; }
 .lg .lv-principal, .lg .lv-aside { min-width: 0; }
@@ -95,15 +100,6 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
 .lg .lv-jornadas-leyenda .raya { width: 14px; height: 3px; border-radius: 2px; background: var(--muted); }
 
 /* Cabecera de la lista: qué mide la columna de píldoras ahora; tocarla cambia el dato. */
-.lg .lv-lista-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 16px 0 4px; font-size: 13px; line-height: 18px; color: var(--muted); }
-.lg .lv-lista-cab b { font-weight: 600; color: var(--ink2); }
-.lg .lv-lista-cab .lv-cab-ciclo {
-  flex: none; min-height: 32px; padding: 0 0 0 8px; border: 0; background: none; appearance: none;
-  font: inherit; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--accent); cursor: pointer;
-}
-.lg .lv-lista-cab .lv-cab-ciclo b { font-weight: 600; color: inherit; }
-.lg .lv-lista-cab .lv-cab-ciclo:active { opacity: .6; }
-.lg .lv-lista-cab > span:last-child:not(:first-child) { width: 74px; text-align: center; }
 
 /* Filas sin cajas, con separador ancho como FilaLiga en la app; la estrategia propia va tintada. */
 .lg .lv-lista { list-style: none; margin: 0 calc(-1 * var(--page-gutter)); padding: 0; }
@@ -124,16 +120,27 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
 .lg .lv-pos .lv-sube { color: var(--good); }
 .lg .lv-pos .lv-baja { color: var(--bad); }
 .lg .lv-nombre { min-width: 0; }
-.lg .lv-nombre b { display: block; font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lg .lv-nombre b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink); }
 .lg .lv-nombre small { display: block; font-size: 15px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lg .lv-grafica { display: block; width: 58px; height: 28px; overflow: visible; }
 
-/* Píldora: verde, roja o neutra según la cifra mostrada; tocarla cambia el dato de toda la lista. */
+/* Las dos cifras siempre visibles: rentabilidad en tinta y diferencia frente al S&P en su color. */
+.lg .lv-cifras {
+  display: flex; flex-direction: column; align-items: flex-end; justify-self: end;
+  min-width: 88px; text-align: right;
+}
+.lg .lv-c-rent { font-size: 17px; line-height: 22px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lg .lv-c-vs { font-size: 13px; line-height: 18px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lg .lv-c-vs.bien { color: var(--good); }
+.lg .lv-c-vs.mal { color: var(--bad); }
+
+/* Píldora de cifra: caja de v16 (32 px, radio 16) sobre los tonos de cada página. */
 .lg .lv-pildora {
-  justify-self: end; min-width: 68px; height: 34px; padding: 0 9px; border: 0; border-radius: 9px;
+  flex: none; justify-self: end; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 64px; height: 32px; padding: 0 8px; border: 0; border-radius: 16px;
   appearance: none; box-shadow: none; font-family: inherit;
-  background: var(--surface2); color: var(--ink); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
-  text-align: center; white-space: nowrap; transition: transform .15s;
+  background: var(--surface2); color: var(--ink); font-size: 15px; line-height: 24px; font-weight: 600;
+  font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; transition: transform .15s;
 }
 .lg .lv-pildora:active { transform: scale(.97); }
 .lg .lv-pildora.bien { background: var(--pill-good); color: var(--pill-ink); }
@@ -144,6 +151,34 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
 .lg .lv-fila.tuya::before, .lg .lv-fila.tuya + .lv-fila::before { display: none; }
 
 .lg .lv-hueco { padding: 10px 16px; font-size: 15px; color: var(--muted); text-align: center; }
+
+/* La barra del S&P solo se ve con sesión en la Liga con luz (luz.css la enciende); sin sesión la regula su bloque. */
+.lg .lv-fila-sp { display: none; }
+/* Sin sesión (tema antiguo): aire entre el selector y la primera fila y barra del S&P intercalada. */
+html[data-sin-sesion] .lg .lv-pagina .lv-bloque { margin-top: 16px; }
+html[data-sin-sesion] .lg .lv-pagina .lv-fila-sp {
+  display: grid; grid-template-columns: 40px auto minmax(16px, 1fr) auto; column-gap: 8px; align-items: center;
+  height: 40px; margin: 12px 0; padding: 0 16px;
+}
+html[data-sin-sesion] .lg .lv-pagina .lv-fila-sp > span:first-child,
+html[data-sin-sesion] .lg .lv-pagina .lv-fila-sp .lv-grafica {
+  display: block; width: 100%; height: 6px;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 46%, transparent) 1.25px, transparent 1.6px);
+  background-size: 7px 6px; background-repeat: repeat-x; background-position: left center;
+}
+html[data-sin-sesion] .lg .lv-pagina .lv-sp-nom,
+html[data-sin-sesion] .lg .lv-pagina .lv-sp-cif {
+  font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); white-space: nowrap;
+}
+html[data-sin-sesion] .lg .lv-pagina .lv-sp-cif { text-align: right; font-variant-numeric: tabular-nums; }
+@media (min-width: 1024px) {
+  html[data-sin-sesion] .lg .lv-pagina .lv-fila-sp { padding: 0 14px; }
+}
+/* En móvil el escudo y la curva no dejan sitio al nombre: manda el nombre. */
+@media (max-width: 479px) {
+  html[data-sin-sesion] .lg .lv-pagina .lv-fila-abre { grid-template-columns: 24px 34px minmax(0, 1fr); }
+  html[data-sin-sesion] .lg .lv-pagina .lv-fila-abre .lv-grafica { display: none; }
+}
 
 /* Reorden animado: la lista es el origen de los fantasmas que salen y se desvanecen. */
 .lg .lv-tabla { position: relative; }
@@ -168,7 +203,6 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
 /* En móvil y tablet la cabecera ya trae su propio aire arriba: la página no añade el suyo. */
 @media (max-width: 1023px) {
   .lg main.scroll.lv-pagina { padding-top: 0; }
-  .lg .lv-tabla-cab, .lg .lv-celda { display: none; }
 }
 
 @media (min-width: 1024px) {
@@ -182,39 +216,20 @@ html[data-theme="dark"] .lg:has(.lv-pagina) { --bg: #000000; }
   .lg .lv-escritorio-grid.con-jornadas > .lv-aside { grid-column: 2; grid-row: 1; position: sticky; top: 24px; }
   .lg .lv-escritorio-grid.con-jornadas .lv-seg { margin-top: 0; }
   .lg .lv-escritorio-grid.con-jornadas .lv-jornadas { margin-top: 0; padding: 8px 16px 16px; border-radius: 16px; border: 1px solid var(--line); }
+  /* Con ficha elegida las dos columnas viven en la luz (ámbito firmado): lista y ficha, cada una con su scroll. */
   .lg .lv-seg { max-width: 360px; }
   .lg .lv-seg[data-n="5"] { max-width: 520px; }
   .lg .lv-seg[data-n="5"] button { padding: 0 8px; font-size: 14px; }
   /* El margen de escritorio no es el de móvil: la lista sangra solo su relleno y el texto cuadra con el título. */
   .lg .lv-lista, .lg .lv-actividad { margin-left: -14px; margin-right: -14px; }
-  /* Tabla de escritorio: puesto, escudo, nombre, gráfica y cifras en columnas alineadas con pastilla vs S&P. */
-  .lg .lv-cab-movil, .lg .lv-tabla .lv-pildora { display: none; }
-  .lg .lv-tabla-cab, .lg .lv-tabla .lv-fila {
-    display: grid; grid-template-columns: minmax(0, 1fr) 112px 100px 84px; align-items: center; column-gap: 16px;
+  /* Tabla de escritorio: abre a la izquierda y las dos cifras apiladas a la derecha. */
+  .lg .lv-tabla .lv-fila {
+    display: grid; grid-template-columns: minmax(0, 1fr) 118px; align-items: center; column-gap: 16px;
   }
-  .lg .lv-tabla-cab.sin-pts, .lg .lv-tabla.sin-pts .lv-fila { grid-template-columns: minmax(0, 1fr) 112px 100px; }
-  .lg .lv-tabla-cab {
-    margin: 18px -14px 4px; padding: 0 14px 10px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--muted);
-    text-align: right; border-bottom: 1px solid var(--line);
-  }
-  .lg .lv-tabla-cab .lv-c-nombre { text-align: left; font-weight: 500; }
-  .lg .lv-tabla-cab .lv-c-nombre b { font-weight: 600; color: var(--ink2); }
   .lg .lv-tabla .lv-fila { min-height: 60px; padding: 8px 14px; border-radius: 12px; transition: background-color 140ms; }
   .lg .lv-tabla .lv-fila + .lv-fila::before { left: 14px; right: 14px; }
   .lg .lv-tabla .lv-fila.tuya { margin: 2px 0; padding: 8px 14px; border-radius: 14px; }
   .lg .lv-tabla .lv-fila-abre { grid-template-columns: 24px 34px minmax(0, 1fr) 64px; gap: 12px; min-width: 0; }
-  .lg .lv-celda { font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); white-space: nowrap; }
-  .lg .lv-c-rent { font-weight: 600; }
-  .lg .lv-c-rent.bien { color: var(--good); }
-  .lg .lv-c-rent.mal { color: var(--bad); }
-  .lg .lv-c-vs {
-    justify-self: end; display: inline-flex; align-items: center; justify-content: center;
-    min-width: 68px; height: 32px; padding: 0 9px; border-radius: 9px;
-    background: var(--surface2); color: var(--ink); font-size: 15px; font-weight: 600;
-  }
-  .lg .lv-c-vs.bien { background: var(--pill-good); color: var(--pill-ink); }
-  .lg .lv-c-vs.mal { background: var(--pill-bad); color: var(--pill-ink); }
-  .lg .lv-c-pts { color: var(--ink2); font-weight: 600; }
   .lg .lv-pie { text-align: left; }
 }
 @media (min-width: 1280px) {

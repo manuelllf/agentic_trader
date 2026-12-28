@@ -4,20 +4,25 @@ import { fetchPrivado } from "@/lib/liga/avisoAal2";
 import { browserLocale } from "@/i18n/locale";
 import { browserText } from "@/i18n/browser";
 import { sesionCaducada, tokenSesion } from "@/lib/liga/supabase";
+import { PERIODOS, type Periodo } from "@/lib/liga/grafica";
 
 // Cliente de Seguimiento propio: carteras, listas, compras e importación de operaciones.
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export type SeguimientoResumen = components["schemas"]["app__liga__rutas_seguimiento__SeguimientoOut"];
-export type CarteraResumen = components["schemas"]["CarteraResumenOut"];
+export type CarteraResumen = components["schemas"]["CarteraResumenOut"] & { dia_usd?: string | null };
 export type ListaResumen = components["schemas"]["ListaResumenOut"];
-export type CarteraDetalle = components["schemas"]["CarteraDetalleOut"];
-export type Posicion = components["schemas"]["PosicionSeguimientoOut"];
+export type Posicion = components["schemas"]["PosicionSeguimientoOut"] & { dia_usd?: string | null };
+export type CarteraDetalle = Omit<components["schemas"]["CarteraDetalleOut"], "posiciones"> & {
+  dia_usd?: string | null;
+  posiciones: Posicion[];
+};
 export type Compra = components["schemas"]["CompraOut"];
-export type SerieCartera = components["schemas"]["SerieOut"];
+export type SerieCartera = components["schemas"]["SerieOut"] & { t?: string[]; ganancia?: string | null };
 export type ImportarResultado = components["schemas"]["ImportarOut"];
 export type RechazoImportacion = components["schemas"]["RechazoOut"];
-export type PeriodoSerie = "total" | "semana" | "mes";
+export type PeriodoSerie = Periodo;
+export const PERIODOS_SERIE: readonly PeriodoSerie[] = PERIODOS;
 export type TipoMovimiento = "compra" | "venta" | "dividendo";
 export type Coincidencias = components["schemas"]["CoincidenciasOut"];
 export type CoincidenciaFila = components["schemas"]["CoincidenciaFilaOut"];
@@ -52,12 +57,98 @@ export type EmpresaBusquedaSeguimiento = {
   sector: string | null;
 };
 
+export type HistoriaEmpresa = "lista" | "cargando" | "no_disponible";
+
+export type PuntoSerieEmpresa = { dia: string; cierre: string | number };
+
+export type SerieEmpresaApi = {
+  d: string[];
+  t: string[];
+  p: string[];
+  previo: string | null;
+  sesion: string | null;
+};
+
+export type RangoEmpresa = {
+  minimo: string | number | null;
+  maximo: string | number | null;
+  posicion_pct: string | number | null;
+};
+
+export type MediasEmpresa = {
+  media_50: string | number | null;
+  dif_50_pct: string | number | null;
+  media_200: string | number | null;
+  dif_200_pct: string | number | null;
+};
+
+export type NotasEmpresa = {
+  negocio: string | number | null;
+  precio: string | number | null;
+  deuda: string | number | null;
+  pronto: string | number | null;
+  dia: string | null;
+};
+
+export type MetricaEmpresa = {
+  valor: string | number | null;
+  sector: string | number | null;
+};
+
+export const CLAVES_METRICAS_EMPRESA = [
+  "per", "per_previsto", "valor_contable",
+  "margen_neto", "roe", "crecimiento_ventas",
+  "deuda_capital", "liquidez",
+  "dividendo", "reparto",
+  "beta",
+  "capitalizacion", "margen_bruto", "margen_operativo",
+  "crecimiento_beneficios", "caja_libre", "peg", "ev_ebitda", "beneficio_accion",
+] as const;
+
+export type ClaveMetricaEmpresa = (typeof CLAVES_METRICAS_EMPRESA)[number];
+
+export type EmpresaFichaSeguimiento = {
+  ticker: string;
+  nombre: string | null;
+  corto: string | null;
+  sector: string | null;
+  precio: string | number | null;
+  precio_dia: string | null;
+  historia: HistoriaEmpresa;
+  serie: PuntoSerieEmpresa[];
+  rango: RangoEmpresa | null;
+  medias: MediasEmpresa | null;
+  notas: NotasEmpresa | null;
+  fundamentales_dia: string | null;
+  metricas: Partial<Record<ClaveMetricaEmpresa, MetricaEmpresa | null>>;
+};
+
 /** Buscador del catálogo comprable: lo que ofrece se puede guardar después. */
 export function buscarEmpresaSeguimiento(
   q: string, senal?: AbortSignal,
 ): Promise<EmpresaBusquedaSeguimiento[] | string> {
   return llamar<EmpresaBusquedaSeguimiento[]>(
     `/liga/yo/seguimiento/empresas/buscar?q=${encodeURIComponent(q)}`, { signal: senal },
+  );
+}
+
+/** Ficha de empresa en Seguimiento: histórico, notas y fundamentales con mediana sectorial. */
+export function getEmpresaSeguimiento(
+  ticker: string, senal?: AbortSignal,
+): Promise<EmpresaFichaSeguimiento | string> {
+  return llamar<EmpresaFichaSeguimiento>(
+    `/liga/yo/seguimiento/empresas/${encodeURIComponent(ticker.trim().toUpperCase())}`,
+    { signal: senal },
+  );
+}
+
+/** Serie de precio de una empresa: intradía del día o histórico mensual completo. */
+export function getSerieEmpresa(
+  ticker: string, per: "dia" | "total", senal?: AbortSignal,
+): Promise<SerieEmpresaApi | string> {
+  return llamar<SerieEmpresaApi>(
+    `/liga/yo/seguimiento/empresas/${encodeURIComponent(ticker.trim().toUpperCase())}/serie?per=${per}`,
+    { signal: senal },
   );
 }
 

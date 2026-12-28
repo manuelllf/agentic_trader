@@ -41,7 +41,7 @@ export function HojaPrioridad({ abierta, catalogo, pesos, alCambiar, alCerrar }:
   const prioridad = prioridadDe(pesos);
 
   return (
-    <Hoja abierta={abierta} titulo={t("app_crear_elige_prioridad")} accion={t("app_crear_listo")} onCerrar={alCerrar}>
+    <Hoja abierta={abierta} titulo={t("app_crear_elige_prioridad")} cancelar={t("app_crear_cancelar")} accion={t("app_crear_listo")} onCerrar={alCerrar}>
       <div className="cr-hoja-pad cr-hoja-prioridad">
         <p className="cr-hoja-regla-sub">{t("builder_criterios_bajada")}</p>
 

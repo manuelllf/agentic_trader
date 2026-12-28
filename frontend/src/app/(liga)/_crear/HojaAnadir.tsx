@@ -174,7 +174,7 @@ export function HojaAnadir({
     <Hoja
       abierta={abierta}
       titulo={t(modoMedida ? "app_crear_sugerir_medida" : "builder_anadir_titulo")}
-      accion={t("app_crear_listo")}
+      cancelar={t("app_crear_cancelar")} accion={t("app_crear_listo")}
       atras={modoMedida ? { texto: t("app_crear_volver"), onAtras: () => setModoMedida(false) } : undefined}
       onCerrar={cerrarTodo}
     >

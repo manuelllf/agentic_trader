@@ -88,28 +88,27 @@ function base(extra: Partial<Ficha> = {}): Ficha {
 it("cambia el dato de toda la lista con la píldora y enseña nombre y subtítulo como la app", () => {
   const c = pintar(base());
   const pildoras = () => Array.from(c.querySelectorAll<HTMLButtonElement>(".lv-pildora"));
-  expect(c.querySelector(".fi-lista-cab")?.textContent).toContain("1 por encima del S&P");
-  expect(c.querySelector(".fi-cab-ciclo")?.textContent).toBe("Semana");
-  expect(pildoras().map((p) => p.className)).toEqual(["lv-pildora bien", "lv-pildora mal"]);
-  expect(c.querySelector(".fi-emp-abre b")?.textContent).toBe("Alpha Corp");
-  expect(c.querySelector(".fi-emp-abre small")?.textContent).toBe("AAA, 498,12\u00A0$");
-  act(() => pildoras()[0]!.click());
   expect(c.querySelector(".fi-cab-ciclo")?.textContent).toBe("Peso");
   expect(pildoras().map((p) => p.textContent)).toEqual(["60,0\u00A0%", "40,0\u00A0%"]);
   expect(pildoras().every((p) => p.className === "lv-pildora")).toBe(true);
+  expect(c.querySelector(".fi-emp-abre b")?.textContent).toBe("AAA");
+  expect(c.querySelector(".fi-emp-abre small")?.textContent).toBe("Alpha Corp");
+  act(() => pildoras()[0]!.click());
+  expect(c.querySelector(".fi-cab-ciclo")?.textContent).toBe("Semana");
+  expect(pildoras().map((p) => p.className)).toEqual(["lv-pildora bien", "lv-pildora mal"]);
   act(() => pildoras()[0]!.click());
   expect(c.querySelector(".fi-cab-ciclo")?.textContent).toBe("vs S&P");
   expect(pildoras().map((p) => p.textContent)).toEqual(["+2,0", "−1,0"]);
   expect(pildoras().map((p) => p.className)).toEqual(["lv-pildora bien", "lv-pildora mal"]);
   act(() => pildoras()[0]!.click());
-  expect(c.querySelector(".fi-cab-ciclo")?.textContent).toBe("Semana");
+  expect(c.querySelector(".fi-cab-ciclo")?.textContent).toBe("Peso");
 });
 
 it("marca la empresa nueva en petróleo con el texto de la app", () => {
   const c = pintar(base(), ["BBB"]);
   const filas = c.querySelectorAll(".fi-emp-fila");
   expect(filas[1]!.querySelector("small")?.className).toBe("nuevo");
-  expect(filas[1]!.querySelector("small")?.textContent).toBe("BBB, entra esta jornada");
+  expect(filas[1]!.querySelector("small")?.textContent).toBe("Beta Inc, entra esta jornada");
   expect(filas[0]!.querySelector("small")?.className).toBe("");
 });
 
@@ -125,7 +124,6 @@ it("en Omega el tercer dato es Desde la compra y respeta el signo", () => {
     casa: "omega", rendimiento: null,
     posiciones: [{ ticker: "AAA", nombre: "Alpha Corp", peso: 20, precio: 11, retorno: 12.5, entrada_dia: "2026-11-04", entrada_precio: 9.8 }],
   }));
-  expect(c.querySelector(".fi-lista-cab")?.textContent).toContain("1 empresa");
   const pildora = c.querySelector<HTMLButtonElement>(".lv-pildora")!;
   act(() => pildora.click());
   act(() => pildora.click());
@@ -188,5 +186,4 @@ it("muestra la fila de Caja cuando las posiciones suman menos de 100 % y la ocul
 
   const conCaja = pintar(base({ rendimiento: null, posiciones: [{ ticker: "AAA", nombre: "Alpha Corp", peso: 60 }] }));
   expect(conCaja.textContent).toContain("Caja");
-  expect(conCaja.textContent).toContain("Sin invertir · 0 %");
 });

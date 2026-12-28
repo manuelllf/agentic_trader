@@ -1,15 +1,18 @@
 "use client";
 
-// Cabecera de la ficha como la app: botón atrás circular, título al bajar y cápsula de acciones sin tres puntos.
+// Cabecera de la ficha como v16: botón atrás circular, título al bajar y cápsula con «···» y compartir.
 
 import { useState } from "react";
 import Link from "@/components/Enlace";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { rutaEnIdioma } from "@/i18n/rutas";
+import { hayOrigenInterno } from "@/lib/liga/origen";
 import { leerVolver } from "@/lib/liga/volver";
 import { useMontado } from "@/lib/montado";
+import { CabeceraApp } from "../../_ui/CabeceraApp";
+import { Hoja } from "../../_ui/Hoja";
 
 type Props = {
   nombre: string;
@@ -20,6 +23,8 @@ type Props = {
   onCopiar: () => void;
   onReportar: () => void;
   onCompartir?: () => void;
+  /** Columna de escritorio en Liga: la × cierra la ficha y vuelve a la lista ancha. */
+  alCerrar?: () => void;
   /** Mientras carga la ficha: solo el botón de volver. */
   sinAcciones?: boolean;
 };
@@ -49,6 +54,21 @@ const ICONO_COPIAR = (
   </svg>
 );
 
+const ICONO_MAS = (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="5" cy="12" r="1.8" />
+    <circle cx="12" cy="12" r="1.8" />
+    <circle cx="19" cy="12" r="1.8" />
+  </svg>
+);
+
+const ICONO_CERRAR = (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
 const ICONO_REPORTAR = (
   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -65,10 +85,12 @@ export function CabeceraFicha({
   onCopiar,
   onReportar,
   onCompartir,
+  alCerrar,
   sinAcciones = false,
 }: Props) {
   const t = useTranslations();
   const router = useRouter();
+  const pathname = usePathname();
   const [volver, setVolver] = useState<{ texto: string; ruta: string } | null>(null);
 
   // sessionStorage solo existe en el navegador: la vuelta se lee ya montado, una vez por ficha.
@@ -82,81 +104,110 @@ export function CabeceraFicha({
   const destino = volver?.texto ?? t("ficha_volver_liga");
   const idioma = normalizeLocale(useLocale()) ?? "es";
   const atras = () => {
-    if (window.history.length > 1) router.back();
+    if (pathname && hayOrigenInterno(pathname)) router.back();
     else router.push(rutaEnIdioma(volver?.ruta ?? "/liga", idioma));
   };
 
-  const hayAcciones = !sinAcciones && (Boolean(onCompartir) || esDueno || puedeCopiar || true);
+  const [menuAbierto, setMenuAbierto] = useState(false);
+  const hayAcciones = !sinAcciones;
 
   return (
-    <header className="cab centrada fi-cab">
-      <button
-        type="button"
-        className="fi-atras"
-        aria-label={t("ficha_volver_aria", { destino })}
-        onClick={atras}
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"
-          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M19 12H5M11 6l-6 6 6 6" />
-        </svg>
-        <span className="fi-atras-txt">{destino}</span>
-      </button>
-
-      <p className="cab-titulo">{nombre}</p>
-
-      {!sinAcciones && hayAcciones ? (
-        <div className="cab-der fi-capsula">
-          {onCompartir && (
+    <>
+      <CabeceraApp
+        className="fi-cab"
+        classDerecha="fi-capsula"
+        sinCampana
+        comoTitulo="p"
+        titulo={nombre}
+        volver={{
+          etiqueta: t("ficha_volver_aria", { destino }),
+          onClick: atras,
+          className: "fi-atras",
+          texto: destino,
+        }}
+        derecha={!sinAcciones && hayAcciones ? (
+          <>
             <button
               type="button"
-              className="fi-cab-btn fi-compartir"
-              aria-label={t("ficha_compartir_aria", { name: nombre })}
-              onClick={onCompartir}
+              className="fi-cab-btn fi-mas"
+              aria-label={t("app_ficha_mas_aria")}
+              onClick={() => setMenuAbierto(true)}
             >
-              {ICONO_COMPARTIR}
-              <span className="fi-cab-etiq">{t("mias_compartir")}</span>
+              {ICONO_MAS}
+              <span className="fi-cab-etiq">{t("app_ficha_mas_aria")}</span>
             </button>
-          )}
-          {esDueno ? (
-            <Link
-              className="fi-cab-btn fi-accion"
-              href={`/crear/${idEstrategia}`}
-              aria-label={t("app_ficha_editar")}
-            >
-              {ICONO_EDITAR}
-              <span className="fi-cab-etiq">{t("app_ficha_editar")}</span>
-            </Link>
-          ) : (
-            <>
-              {puedeCopiar && (
-                <button
-                  type="button"
-                  className="fi-cab-btn fi-copiar"
-                  disabled={ocupado}
-                  aria-label={t("strategies_copy_adjust")}
-                  onClick={onCopiar}
-                >
-                  {ICONO_COPIAR}
-                  <span className="fi-cab-etiq">{t("strategies_copy_adjust")}</span>
-                </button>
-              )}
+            {onCompartir && (
               <button
                 type="button"
-                className="fi-cab-btn fi-reportar"
+                className="fi-cab-btn fi-compartir"
+                aria-label={t("ficha_compartir_aria", { name: nombre })}
+                onClick={onCompartir}
+              >
+                {ICONO_COMPARTIR}
+                <span className="fi-cab-etiq">{t("mias_compartir")}</span>
+              </button>
+            )}
+            {alCerrar && (
+              <button
+                type="button"
+                className="fi-cab-btn fi-cerrar"
+                aria-label={t("app_ficha_cerrar_aria")}
+                onClick={alCerrar}
+              >
+                {ICONO_CERRAR}
+                <span className="fi-cab-etiq">{t("app_ficha_cerrar_aria")}</span>
+              </button>
+            )}
+          </>
+        ) : undefined}
+      />
+      {!sinAcciones && hayAcciones && (
+        <Hoja
+          abierta={menuAbierto}
+          titulo={nombre}
+          accion={t("app_mias_menu_cancelar")}
+          onCerrar={() => setMenuAbierto(false)}
+        >
+          <div className="fi-hoja-lista">
+            {esDueno && (
+              <Link
+                replace
+                className="fi-hoja-opcion"
+                href={`/crear/${idEstrategia}`}
+                aria-label={t("app_ficha_editar")}
+                onClick={() => setMenuAbierto(false)}
+              >
+                {ICONO_EDITAR}
+                {t("app_ficha_editar")}
+              </Link>
+            )}
+            {!esDueno && puedeCopiar && (
+              <button
+                type="button"
+                className="fi-hoja-opcion"
+                disabled={ocupado}
+                aria-label={t("strategies_copy_adjust")}
+                onClick={() => { setMenuAbierto(false); onCopiar(); }}
+              >
+                {ICONO_COPIAR}
+                {t("strategies_copy_adjust")}
+              </button>
+            )}
+            {!esDueno && (
+              <button
+                type="button"
+                className="fi-hoja-opcion"
                 disabled={ocupado}
                 aria-label={t("app_ficha_reportar")}
-                onClick={onReportar}
+                onClick={() => { setMenuAbierto(false); onReportar(); }}
               >
                 {ICONO_REPORTAR}
-                <span className="fi-cab-etiq">{t("app_ficha_reportar")}</span>
+                {t("app_ficha_reportar")}
               </button>
-            </>
-          )}
-        </div>
-      ) : (
-        <span aria-hidden="true" />
+            )}
+          </div>
+        </Hoja>
       )}
-    </header>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-// Resultados de la ficha como en la app: gráfica limpia, 8 métricas planas, quitadas y jornadas.
+// Resultados de la ficha como v16: semana cerrada primero, 8 métricas planas, quitadas y jornadas. La gráfica vive fuera de las pestañas.
 
 import { useState } from "react";
 import Link from "@/components/Enlace";
@@ -11,7 +11,7 @@ import { porcentaje, signo } from "@vennett/liga-dominio";
 import { OBSERVACIONES_MINIMAS } from "@/lib/liga/grafica";
 import { claseDe } from "../../liga/ListaRanking";
 import { AportesFicha } from "./AportesFicha";
-import { GraficaRendimiento } from "./GraficaRendimiento";
+import { cifraSemana } from "./CabezaFicha";
 import { BloquePrivado } from "./MetodologiaFicha";
 
 type Quitada = {
@@ -49,8 +49,34 @@ const Chevron = () => (
   </svg>
 );
 
-/** Gráfica diaria y las 8 métricas clave; se reutiliza en móvil y en la columna izquierda de escritorio. */
-export function BloqueSerieFicha({ ficha }: { ficha: Ficha }) {
+/** Primera línea de Resultados: la semana en curso o la última cerrada con su diferencia. */
+export function BloqueCerradaFicha({ ficha }: { ficha: Ficha }) {
+  const t = useTranslations();
+  const locale = normalizeLocale(useLocale()) ?? "es";
+  const c = cifraSemana(ficha);
+  if (!c) {
+    return (
+      <p className="fi-frase">
+        {t(ficha.estado === "proxima" || ficha.estado === "apuntada" ? "app_ficha_cartera_prox" : "app_ficha_cartera_hoy")}
+      </p>
+    );
+  }
+  const clase = claseDe(c.dif);
+  return (
+    <div className="fi-cerrada">
+      <b className="num">{porcentaje(c.valor, 1, locale)}</b>
+      <span className="fi-cerrada-etiq">{t(c.clave)}</span>
+      {c.dif != null && (
+        <span className={`fi-cerrada-dif num ${clase || "igual"}-t`}>
+          {t("app_ficha_frente_sp_linea", { dif: signo(c.dif, 1, locale) })}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Las 8 métricas clave y la nota de la serie; se reutiliza en móvil y en escritorio. */
+export function BloqueMetricasFicha({ ficha }: { ficha: Ficha }) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
   const rendimiento = ficha.rendimiento ?? null;
@@ -82,16 +108,20 @@ export function BloqueSerieFicha({ ficha }: { ficha: Ficha }) {
     [t("ficha_mayor_peso"), hayCartera ? `${numero(Math.max(...pesos), 1, locale)}${ESPACIO_DURO}%` : "-"],
   ];
 
+  const conEfectivo = hayCartera && efectivo > 0.1;
+  const textoPocas = pocas ? t("app_ficha_pocas_sesiones", { min: OBSERVACIONES_MINIMAS }) : null;
+  const notaPocas = textoPocas && conEfectivo
+    ? textoPocas.replace(/\s*(Dividendos incluidos|Dividends included)\.\s*$/i, "").trim()
+    : textoPocas;
   const pieSerie = [
-    pocas ? t("app_ficha_pocas_sesiones", { min: OBSERVACIONES_MINIMAS }) : null,
-    hayCartera && efectivo > 0.1 ? t("app_ficha_con_dividendos", { cash: numero(efectivo, 1, locale) }) : null,
+    notaPocas,
+    conEfectivo ? t("app_ficha_con_dividendos", { cash: numero(efectivo, 1, locale) }) : null,
     rendimiento.provisional_hasta ? t("app_ficha_provisional") : null,
     rendimiento.incompleta ? t("strategies_incomplete_series_note") : null,
   ].filter(Boolean).join(" ") || rendimiento.metodologia;
 
   return (
     <div className="fi-serie-bloque">
-      <GraficaRendimiento serie={serie} metricas={metricas} locale={locale} />
       <div className="fi-datos">
         {datos.map(([etiqueta, valor]) => (
           <div className="fi-metrica" key={etiqueta}>
@@ -327,7 +357,8 @@ export function ResultadosFicha({ ficha }: { ficha: Ficha }) {
 
   return (
     <div className="fi-resultados">
-      <BloqueSerieFicha ficha={ficha} />
+      <BloqueCerradaFicha ficha={ficha} />
+      <BloqueMetricasFicha ficha={ficha} />
       <BloqueJornadasFicha ficha={ficha} />
     </div>
   );

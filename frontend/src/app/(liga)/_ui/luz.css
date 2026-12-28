@@ -1,0 +1,1370 @@
+/* Luz v13 solo dentro de sesión: una sola materia por tono, paneles translúcidos sobre ella y cristal solo en lo flotante.
+   Acotada a las cinco pestañas con sesión; lo público y /admin conservan sus tokens base sin tocar. */
+
+@property --luz-cfbase { syntax: "<color>"; inherits: true; initial-value: #0B6E68; }
+@property --luz-cf2 { syntax: "<color>"; inherits: true; initial-value: #35B8A6; }
+@property --luz-page { syntax: "<color>"; inherits: true; initial-value: #DFEEE9; }
+@property --luz-deep { syntax: "<color>"; inherits: true; initial-value: #CFE3DC; }
+@property --mi-luz-color { syntax: "<color>"; inherits: true; initial-value: #0B6E68; }
+
+/* Tokens de la luz: los hereda todo lo de dentro, incluido el lateral, que va fuera del main. */
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+  --luz-page: #DFEEE9; --luz-deep: #CFE3DC;
+  --luz-card: rgba(255, 255, 255, .64); --luz-card2: rgba(14, 42, 38, .075);
+  --luz-track: rgba(14, 42, 38, .085); --luz-thumb: rgba(255, 255, 255, .92);
+  --luz-sheet: #FFFFFF;
+  --luz-glass: rgba(246, 252, 250, .72); --luz-glass2: rgba(248, 253, 251, .76);
+  --luz-chip: rgba(255, 255, 255, .72); --luz-circ: rgba(255, 255, 255, .88); --luz-solid: #EDF5F1;
+  --luz-radius: 24px; --luz-ease: cubic-bezier(.22, 1, .36, 1);
+  --luz-sombra-cristal: 0 4px 16px rgba(4, 24, 20, .10), 0 1px 3px rgba(4, 24, 20, .08), inset 0 1px 0 rgba(255, 255, 255, .28);
+  --esp-pagina: 16px; --esp-tarjeta-x: 16px; --esp-entre-tarjetas: 16px; --esp-hero-tarjeta: 24px;
+  --esp-titulo-contenido: 12px; --alto-fila-1: 52px; --alto-fila-2: 64px; --chev-opt: -5px; --cab-aire: 24px;
+  --titulo-tarjeta-fs: 17px; --titulo-tarjeta-lh: 22px; --titulo-tarjeta-fw: 600;
+  --ink2: rgba(14, 23, 22, .84); --muted: rgba(14, 23, 22, .84);
+  --good: #075229; --bad: #91201A; --punto-gris: #5C6B67;
+  --jor-punto-gana: #0B6E68; --jor-marca-nula: #5C6B67; --jor-marca-bien: #0A6A37; --jor-marca-mal: #B42318;
+  --luz-sep: rgba(17, 19, 21, .07);
+  --luz-sep: color-mix(in srgb, var(--ink) 7%, transparent); --luz-sep-grosor: 1px;
+}
+@media (min-resolution: 2dppx), (-webkit-min-device-pixel-ratio: 2) {
+  html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+    --luz-sep-grosor: 0.5px;
+  }
+}
+/* El main redeclaraba los tokens base en ranking.css: aquí mandan los de la luz. */
+html:not([data-sin-sesion]) .lg main.lv-pagina:is(.liga-escritorio, .mi, .cu-pagina, .pv, .cr, .fi) {
+  --ink2: rgba(14, 23, 22, .84); --muted: rgba(14, 23, 22, .84);
+  --good: #075229; --bad: #91201A; --seg-pulgar: #FFFFFF; --punto-gris: #5C6B67;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+    --luz-page: #061A18; --luz-deep: #031110;
+    --luz-card: rgba(255, 255, 255, .085); --luz-card2: rgba(255, 255, 255, .10);
+    --luz-track: rgba(255, 255, 255, .10); --luz-thumb: rgba(255, 255, 255, .16);
+    --luz-sheet: #151B1A;
+    --luz-glass: rgba(12, 34, 31, .68); --luz-glass2: rgba(16, 42, 39, .72);
+    --luz-chip: rgba(14, 34, 31, .72); --luz-circ: rgba(255, 255, 255, .11); --luz-solid: #0C201D;
+    --luz-sombra-cristal: 0 4px 16px rgba(0, 0, 0, .35), 0 1px 3px rgba(0, 0, 0, .30), inset 0 1px 0 rgba(255, 255, 255, .14);
+    --ink2: rgba(242, 247, 246, .88); --muted: rgba(242, 247, 246, .84);
+    --good: #6BE098; --bad: #FFB4A8; --pill-good: #137636; --punto-gris: #C0D2CE;
+    --jor-punto-gana: #5CE0A0; --jor-marca-nula: #C2D3D0; --jor-marca-bien: #6BE098; --jor-marca-mal: #FF9E92;
+    --luz-sep: rgba(243, 244, 244, .09);
+    --luz-sep: color-mix(in srgb, var(--ink) 9%, transparent);
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg main.lv-pagina:is(.liga-escritorio, .mi, .cu-pagina, .pv, .cr, .fi) {
+    --ink2: rgba(242, 247, 246, .88); --muted: rgba(242, 247, 246, .84);
+    --good: #6BE098; --bad: #FFB4A8; --pill-good: #137636; --seg-pulgar: rgba(255, 255, 255, .16); --punto-gris: #C0D2CE;
+  }
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+  --luz-page: #061A18; --luz-deep: #031110;
+  --luz-card: rgba(255, 255, 255, .085); --luz-card2: rgba(255, 255, 255, .10);
+  --luz-track: rgba(255, 255, 255, .10); --luz-thumb: rgba(255, 255, 255, .16);
+  --luz-sheet: #151B1A;
+  --luz-glass: rgba(12, 34, 31, .68); --luz-glass2: rgba(16, 42, 39, .72);
+  --luz-chip: rgba(14, 34, 31, .72); --luz-circ: rgba(255, 255, 255, .11); --luz-solid: #0C201D;
+  --luz-sombra-cristal: 0 4px 16px rgba(0, 0, 0, .35), 0 1px 3px rgba(0, 0, 0, .30), inset 0 1px 0 rgba(255, 255, 255, .14);
+  --ink2: rgba(242, 247, 246, .88); --muted: rgba(242, 247, 246, .84);
+  --good: #6BE098; --bad: #FFB4A8; --pill-good: #137636; --punto-gris: #C0D2CE;
+  --jor-punto-gana: #5CE0A0; --jor-marca-nula: #C2D3D0; --jor-marca-bien: #6BE098; --jor-marca-mal: #FF9E92;
+  --luz-sep: rgba(243, 244, 244, .09);
+  --luz-sep: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg main.lv-pagina:is(.liga-escritorio, .mi, .cu-pagina, .pv, .cr, .fi) {
+  --ink2: rgba(242, 247, 246, .88); --muted: rgba(242, 247, 246, .84);
+  --good: #6BE098; --bad: #FFB4A8; --pill-good: #137636; --seg-pulgar: rgba(255, 255, 255, .16); --punto-gris: #C0D2CE;
+}
+
+/* El rebote del scroll enseña el body: con sesión lleva el tono profundo de la página. */
+html:not([data-sin-sesion]) body:has(> .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi)) { background: #CFE3DC; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) body:has(> .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi)) { background: #031110; }
+}
+html[data-theme="dark"]:not([data-sin-sesion]) body:has(> .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi)) { background: #031110; }
+
+/* Luz de página literal de la maqueta: escena suave en las pestañas y fuerte en Liga, sobre el tono de la pantalla.
+   Los radios van en % de la caja 390x760 (o 390x520 en la suave) para que el móvil clavado mida igual; la profunda sube con el scroll. */
+.lg .luz-fondo { display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .luz-fondo { display: block; }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) { background-color: var(--luz-page); }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+  --luz-cf2: #35B8A6; --luz-cfbase: #0B6E68;
+  /* Tono del fundido bajo la cabecera: el verde claro que la página enseña arriba. */
+  --cab-fondo: #ACCFCA;
+  --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 24%, var(--luz-page));
+}
+/* Mías > Estrategias tiñe la misma luz de FondoLuz con el color del escudo activo. */
+html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+  --luz-cfbase: var(--mi-luz-color, #0B6E68);
+  --luz-cf2: #4F9792;
+  --luz-cf2: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 72%, white);
+  --luz-page: #D7E5E3;
+  --luz-page: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 10%, #EEF2F1);
+  --luz-deep: #C5D8D6;
+  --luz-deep: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 13%, #E1E8E6);
+  --cab-fondo: #C4DCDB;
+  --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 24%, white);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+    --luz-cfbase: var(--mi-luz-color, #0B6E68);
+    --luz-cf2: #3D8B86;
+    --luz-cf2: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 76%, #DCE8E6);
+    --luz-page: #081C1B;
+    --luz-page: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 16%, #070C0C);
+    --luz-deep: #061716;
+    --luz-deep: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 14%, #050909);
+    --cab-fondo: #072221;
+    --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 25%, #050909);
+  }
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+  --luz-cfbase: var(--mi-luz-color, #0B6E68);
+  --luz-cf2: #3D8B86;
+  --luz-cf2: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 76%, #DCE8E6);
+  --luz-page: #081C1B;
+  --luz-page: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 16%, #070C0C);
+  --luz-deep: #061716;
+  --luz-deep: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 14%, #050909);
+  --cab-fondo: #072221;
+  --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 25%, #050909);
+}
+@media (min-width: 1024px) {
+  html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+    transition: --mi-luz-color .3s ease, --luz-cfbase .3s ease, --luz-cf2 .3s ease, --luz-page .3s ease, --luz-deep .3s ease;
+  }
+  html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) .luz-fondo-base {
+    transition: --luz-cfbase .3s ease, --luz-cf2 .3s ease, --luz-page .3s ease;
+  }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]),
+  html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) .luz-fondo-base { transition: none; }
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .luz-fondo-base {
+  top: -180px; left: 0; right: 0; bottom: auto; height: 520px;
+  background-color: var(--luz-page); background-repeat: no-repeat;
+  background-image:
+    radial-gradient(61.5% 26.9% at 44.1% 47.1%, rgba(255, 255, 255, .32) 0%, rgba(255, 255, 255, .10) 50%, transparent 84%),
+    radial-gradient(89.7% 40.4% at 84.1% 57.7%, color-mix(in srgb, var(--luz-cf2) 34%, transparent) 0%, color-mix(in srgb, var(--luz-cf2) 15%, transparent) 48%, transparent 82%),
+    radial-gradient(89.7% 40.4% at 9.2% 33.7%, color-mix(in srgb, var(--luz-cfbase) 34%, transparent) 0%, color-mix(in srgb, var(--luz-cfbase) 14%, transparent) 52%, transparent 86%),
+    linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 24%, white) 0%, color-mix(in srgb, var(--luz-cfbase) 24%, white) 34.6%, color-mix(in srgb, var(--luz-cfbase) 11%, transparent) 53.8%, color-mix(in srgb, var(--luz-cf2) 6%, transparent) 73.1%, transparent 93.3%);
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio) .luz-fondo-base {
+  top: -180px; height: 760px;
+  background-image:
+    radial-gradient(71.8% 27.6% at 44.1% 38.2%, rgba(255, 255, 255, .46) 0%, rgba(255, 255, 255, .15) 50%, transparent 84%),
+    radial-gradient(105.1% 43.4% at 84.1% 51.6%, color-mix(in srgb, var(--luz-cf2) 58%, transparent) 0%, color-mix(in srgb, var(--luz-cf2) 28%, transparent) 48%, transparent 82%),
+    radial-gradient(105.1% 44.7% at 9.2% 22.6%, color-mix(in srgb, var(--luz-cfbase) 56%, transparent) 0%, color-mix(in srgb, var(--luz-cfbase) 26%, transparent) 52%, transparent 86%),
+    linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 40%, white) 0%, color-mix(in srgb, var(--luz-cfbase) 40%, white) 23.7%, color-mix(in srgb, var(--luz-cfbase) 20%, transparent) 43.4%, color-mix(in srgb, var(--luz-cf2) 13%, transparent) 65.8%, transparent 88.9%);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .luz-fondo-base {
+    background-image:
+      radial-gradient(56.4% 25% at 53.3% 47.1%, color-mix(in srgb, var(--luz-cf2) 13%, rgba(255, 255, 255, .06)) 0%, color-mix(in srgb, var(--luz-cf2) 5%, transparent) 52%, transparent 84%),
+      radial-gradient(84.6% 37.5% at 85.6% 57.7%, color-mix(in srgb, var(--luz-cf2) 22%, transparent) 0%, color-mix(in srgb, var(--luz-cf2) 9%, transparent) 48%, transparent 82%),
+      radial-gradient(92.3% 41.3% at 8.2% 33.7%, color-mix(in srgb, var(--luz-cfbase) 38%, transparent) 0%, color-mix(in srgb, var(--luz-cfbase) 15%, transparent) 52%, transparent 86%),
+      linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 25%, #050909) 0%, color-mix(in srgb, var(--luz-cfbase) 25%, #050909) 34.6%, color-mix(in srgb, var(--luz-cfbase) 12%, transparent) 54.8%, color-mix(in srgb, var(--luz-cf2) 5%, transparent) 74%, transparent 93.3%);
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio) .luz-fondo-base {
+    background-image:
+      radial-gradient(64.1% 25% at 53.3% 37.6%, color-mix(in srgb, var(--luz-cf2) 14%, rgba(255, 255, 255, .05)) 0%, color-mix(in srgb, var(--luz-cf2) 5%, transparent) 52%, transparent 84%),
+      radial-gradient(97.4% 39.5% at 85.6% 49.7%, color-mix(in srgb, var(--luz-cf2) 22%, transparent) 0%, color-mix(in srgb, var(--luz-cf2) 9%, transparent) 48%, transparent 82%),
+      radial-gradient(107.7% 46.1% at 8.2% 22.9%, color-mix(in srgb, var(--luz-cfbase) 38%, transparent) 0%, color-mix(in srgb, var(--luz-cfbase) 16%, transparent) 52%, transparent 86%),
+      linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 26%, #050909) 0%, color-mix(in srgb, var(--luz-cfbase) 26%, #050909) 23.7%, color-mix(in srgb, var(--luz-cfbase) 14%, transparent) 44.7%, color-mix(in srgb, var(--luz-cf2) 6%, transparent) 65.8%, transparent 88.2%);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+    --cab-fondo: #072221;
+    --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 25%, #050909);
+  }
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+  --cab-fondo: #072221;
+  --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 25%, #050909);
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .luz-fondo-base {
+  background-image:
+    radial-gradient(56.4% 25% at 53.3% 47.1%, color-mix(in srgb, var(--luz-cf2) 13%, rgba(255, 255, 255, .06)) 0%, color-mix(in srgb, var(--luz-cf2) 5%, transparent) 52%, transparent 84%),
+    radial-gradient(84.6% 37.5% at 85.6% 57.7%, color-mix(in srgb, var(--luz-cf2) 22%, transparent) 0%, color-mix(in srgb, var(--luz-cf2) 9%, transparent) 48%, transparent 82%),
+    radial-gradient(92.3% 41.3% at 8.2% 33.7%, color-mix(in srgb, var(--luz-cfbase) 38%, transparent) 0%, color-mix(in srgb, var(--luz-cfbase) 15%, transparent) 52%, transparent 86%),
+    linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 25%, #050909) 0%, color-mix(in srgb, var(--luz-cfbase) 25%, #050909) 34.6%, color-mix(in srgb, var(--luz-cfbase) 12%, transparent) 54.8%, color-mix(in srgb, var(--luz-cf2) 5%, transparent) 74%, transparent 93.3%);
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio) .luz-fondo-base {
+  background-image:
+    radial-gradient(64.1% 25% at 53.3% 37.6%, color-mix(in srgb, var(--luz-cf2) 14%, rgba(255, 255, 255, .05)) 0%, color-mix(in srgb, var(--luz-cf2) 5%, transparent) 52%, transparent 84%),
+    radial-gradient(97.4% 39.5% at 85.6% 49.7%, color-mix(in srgb, var(--luz-cf2) 22%, transparent) 0%, color-mix(in srgb, var(--luz-cf2) 9%, transparent) 48%, transparent 82%),
+    radial-gradient(107.7% 46.1% at 8.2% 22.9%, color-mix(in srgb, var(--luz-cfbase) 38%, transparent) 0%, color-mix(in srgb, var(--luz-cfbase) 16%, transparent) 52%, transparent 86%),
+    linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 26%, #050909) 0%, color-mix(in srgb, var(--luz-cfbase) 26%, #050909) 23.7%, color-mix(in srgb, var(--luz-cfbase) 14%, transparent) 44.7%, color-mix(in srgb, var(--luz-cf2) 6%, transparent) 65.8%, transparent 88.2%);
+}
+@media (min-width: 1024px) {
+  /* La luz vive dentro del marco, arriba, y se ha fundido antes de que empiece la lista. */
+  html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .luz-fondo-base {
+    top: 0; height: 100dvh; background-color: transparent;
+    background-image:
+      radial-gradient(52% 300px at 30% -70px, color-mix(in srgb, var(--luz-cfbase) 30%, transparent) 0%, transparent 78%),
+      radial-gradient(44% 264px at 64% -53px, color-mix(in srgb, var(--luz-cf2) 34%, transparent) 0%, transparent 80%),
+      radial-gradient(34% 185px at 46% 0, rgba(255, 255, 255, .34) 0%, transparent 78%),
+      linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 18%, white) 0%, transparent 92%);
+  }
+}
+@media (min-width: 1024px) and (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .luz-fondo-base {
+    background-color: #0D1112;
+    background-image:
+      radial-gradient(46% 308px at 28% -62px, color-mix(in srgb, var(--luz-cfbase) 38%, transparent) 0%, transparent 78%),
+      radial-gradient(40% 273px at 62% -44px, color-mix(in srgb, var(--luz-cf2) 28%, transparent) 0%, transparent 82%),
+      radial-gradient(32% 194px at 46% 0, color-mix(in srgb, var(--luz-cf2) 10%, rgba(255, 255, 255, .08)) 0%, transparent 82%),
+      linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 22%, #050909) 0%, transparent 92%);
+  }
+}
+@media (min-width: 1024px) {
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .luz-fondo-base {
+    background-color: #0D1112;
+    background-image:
+      radial-gradient(46% 308px at 28% -62px, color-mix(in srgb, var(--luz-cfbase) 38%, transparent) 0%, transparent 78%),
+      radial-gradient(40% 273px at 62% -44px, color-mix(in srgb, var(--luz-cf2) 28%, transparent) 0%, transparent 82%),
+      radial-gradient(32% 194px at 46% 0, color-mix(in srgb, var(--luz-cf2) 10%, rgba(255, 255, 255, .08)) 0%, transparent 82%),
+      linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 22%, #050909) 0%, transparent 92%);
+  }
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .luz-fondo-profundo {
+  background: var(--luz-deep); opacity: 0;
+}
+/* Con la luz puesta, el halo base ya no tiñe: manda el degradado de la página. */
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) > .halo-ambiental.base { display: none; }
+
+/* Paneles: una sola capa translúcida sobre la luz, sin borde ni sombra; las hojas quedan opacas como hasta ahora. */
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) :is(.tarjeta, .empty, .callout, .q, .code, .cu-grupo) {
+  background: var(--luz-card);
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) :is(.tarjeta, .empty, .cu-grupo) {
+  border-radius: var(--luz-radius);
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .cu-grupo > li:first-child > .cu-celda { border-radius: var(--luz-radius) var(--luz-radius) 0 0; }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .cu-grupo > li:last-child > .cu-celda { border-radius: 0 0 var(--luz-radius) var(--luz-radius); }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .cu-grupo > li:only-child > .cu-celda { border-radius: var(--luz-radius); }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) :is(button.cu-celda:active:not(:disabled), a.cu-celda:active) { background: var(--luz-card2); }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) :is(.esqueleto-bloque, .cu-esq) { background: var(--luz-card2); }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .btn:not(.pri):not(.discreto) { background: var(--luz-card); }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .chip { background: var(--luz-chip); }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .inp { background: var(--luz-card2); }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .seg { background: var(--luz-track); border-radius: 999px; }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .seg button[aria-pressed="true"] { background: var(--luz-thumb); }
+/* Las filas de una tarjeta no llevan filete entre sí: el panel ya las junta. */
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .cu-grupo > li + li::before { display: none; }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .campana-caja { width: 48px; height: 48px; }
+
+/* Cristal solo en lo que flota: cápsula de pestañas (dos estados por clase) y controles en reposo. */
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar .barra-fondo {
+  background: var(--cab-capsula-bg, var(--luz-glass));
+  -webkit-backdrop-filter: blur(28px) saturate(1.75); backdrop-filter: blur(28px) saturate(1.75);
+  box-shadow: var(--luz-sombra-cristal);
+  transform: scale(1, 1);
+  transition: transform 260ms ease-out;
+  will-change: transform;
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar.capsula-compacta .barra-fondo {
+  transform: scale(.8715, .8571);
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar a {
+  transform: translateX(0);
+  transition: transform 260ms ease-out;
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar.capsula-compacta a {
+  transform: translateX(calc((2 - var(--ti, 2)) * 8px));
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar a:active {
+  transform: scale(.97);
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar.capsula-compacta a:active {
+  transform: translateX(calc((2 - var(--ti, 2)) * 8px)) scale(.97);
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar .tab-texto {
+  opacity: 1;
+  transition: opacity 260ms ease-out;
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar.capsula-compacta .tab-texto {
+  opacity: 0;
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar a[aria-current="page"] { color: var(--ink); }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar a.bajo-pastilla { color: var(--ink); }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar.deslizando .barra-pastilla {
+  background: var(--luz-thumb);
+  background: color-mix(in srgb, var(--luz-thumb) 88%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(1.75); backdrop-filter: blur(28px) saturate(1.75);
+  box-shadow: var(--luz-sombra-cristal);
+  transition: none;
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar .barra-pastilla {
+  background: var(--luz-thumb);
+  transform: translateX(0) scale(1, 1);
+  transition: transform 260ms ease-out;
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar.capsula-compacta .barra-pastilla {
+  transform: translateX(calc((2 - var(--indice, 0)) * 8px)) scale(.90, .92);
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar svg {
+  transform: translateY(0);
+  transition: transform 260ms ease-out;
+}
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar.capsula-compacta svg {
+  transform: translateY(9px);
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .tabbar :is(.barra-fondo, .barra-pastilla, a, svg, .tab-texto) {
+    transition: none;
+  }
+}
+
+/* Sin cristal en el navegador: lo flotante se vuelve sólido y los paneles opacos, para que el texto nunca quede sobre el scroll. */
+  @supports not (backdrop-filter: blur(1px)) {
+    html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) :is(.tabbar .barra-fondo, .rl) {
+      background: var(--luz-solid);
+      -webkit-backdrop-filter: none; backdrop-filter: none;
+    }
+  }
+@media (prefers-reduced-transparency: reduce) {
+  html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+    --luz-card: #FFFFFF; --luz-glass: #F8FCFB; --luz-glass2: #F8FCFB; --luz-chip: #FFFFFF;
+  }
+  html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) :is(.tabbar .barra-fondo, .rl) {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
+@media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+    --luz-card: #152523; --luz-glass: #10201D; --luz-glass2: #122622; --luz-chip: #152523;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+    --luz-card: #152523; --luz-glass: #10201D; --luz-glass2: #122622; --luz-chip: #152523;
+  }
+}
+
+/* Escritorio: el menú lateral y el marco son los de producción (lateral.css), sin tocar.
+   Los tokens de texto de la luz quedan acotados a main; en .lg vuelve el valor de producción que hereda el menú. */
+@media (min-width: 1024px) {
+  html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+    --ink2: #41464C; --muted: #606A72; --good: #12804A; --bad: #B93427; --pill-good: #12804A;
+    background-color: transparent;
+  }
+  html:not([data-sin-sesion]) body:has(> .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi)) {
+    background: var(--rl-ventana);
+  }
+  /* El halo de producción vuelve en escritorio y la luz de la página se recorta al marco: nunca tiñe el menú ni el anillo. */
+  html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) > .halo-ambiental.base { display: block; }
+  html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .luz-fondo {
+    clip-path: inset(8px 8px 8px var(--rail-ancho));
+    transition: clip-path 200ms cubic-bezier(.32, .72, 0, 1);
+  }
+}
+@media (min-width: 1024px) and (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+    --ink2: #C9CDD1; --muted: #9AA1A8; --good: #5CC98A; --bad: #F08A7E; --pill-good: #1F9D45;
+  }
+}
+@media (min-width: 1024px) {
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+    --ink2: #C9CDD1; --muted: #9AA1A8; --good: #5CC98A; --bad: #F08A7E; --pill-good: #1F9D45;
+  }
+}
+
+/* Escritorio: superficies que se distinguen. Página neutra bajo la luz, paneles sólidos con sombra suave
+   y textos con contraste medido; todo acotado a main, el móvil no se toca. */
+@media (min-width: 1024px) {
+  html:not([data-sin-sesion]) .lg main.lv-pagina:is(.liga-escritorio, .mi, .cu-pagina, .pv, .cr, .fi) {
+    --luz-card: #FFFFFF; --luz-card2: rgba(14, 42, 38, .07); --luz-page: #E9EDEB; --luz-deep: #DEE5E1;
+    --ink2: #202824; --muted: #3D4542; --good: #075229; --bad: #91201A; --seg-pulgar: #FFFFFF; --punto-gris: #6E7A75; --luz-circ: #EDF1EF;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina:is(.liga-escritorio, .mi, .cu-pagina, .pv, .cr, .fi) :is(.lv-tabla, .fi-tarjeta) {
+    box-shadow: 0 1px 2px rgba(16, 24, 20, .05), 0 12px 32px rgba(16, 24, 20, .08);
+  }
+}
+@media (min-width: 1024px) and (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg main.lv-pagina:is(.liga-escritorio, .mi, .cu-pagina, .pv, .cr, .fi) {
+    --luz-card: #262F30; --luz-card2: #2D3638; --luz-page: #0D1112; --luz-deep: #0D1112;
+    --ink2: rgba(242, 247, 246, .92); --muted: rgba(242, 247, 246, .88); --good: #6BE098; --bad: #FFB4A8;
+    --pill-good: #137636; --seg-pulgar: rgba(255, 255, 255, .22); --punto-gris: #C0D2CE; --luz-circ: rgba(255, 255, 255, .11);
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg main.lv-pagina:is(.liga-escritorio, .mi, .cu-pagina, .pv, .cr, .fi) :is(.lv-tabla, .fi-tarjeta) {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .35);
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg main.lv-pagina:is(.liga-escritorio, .mi, .cu-pagina, .pv, .cr, .fi) .lv-fila.sel {
+    background: rgba(11, 110, 104, .18);
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+}
+@media (min-width: 1024px) {
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg main.lv-pagina:is(.liga-escritorio, .mi, .cu-pagina, .pv, .cr, .fi) {
+    --luz-card: #262F30; --luz-card2: #2D3638; --luz-page: #0D1112; --luz-deep: #0D1112;
+    --ink2: rgba(242, 247, 246, .92); --muted: rgba(242, 247, 246, .88); --good: #6BE098; --bad: #FFB4A8;
+    --pill-good: #137636; --seg-pulgar: rgba(255, 255, 255, .22); --punto-gris: #C0D2CE; --luz-circ: rgba(255, 255, 255, .11);
+  }
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg main.lv-pagina:is(.liga-escritorio, .mi, .cu-pagina, .pv, .cr, .fi) :is(.lv-tabla, .fi-tarjeta) {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .35);
+  }
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg main.lv-pagina:is(.liga-escritorio, .mi, .cu-pagina, .pv, .cr, .fi) .lv-fila.sel {
+    background: rgba(11, 110, 104, .18);
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+}
+
+/* Cabecera compartida: las capas de la cápsula móvil solo viven por debajo de 1024 px con sesión. */
+.lg :is(.cab-velo, .cab-capsula-fondo, .cab-titulo-capsula, .cab-cifra) { display: none; }
+.lg .cab-volver {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; justify-self: start;
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.lg .cab-volver svg { flex: none; width: 20px; height: 20px; }
+.lg .cab-volver:disabled { opacity: .4; cursor: default; }
+
+/* Cápsula flotante de cristal (<1024, con sesión): la misma geometría en todas las pantallas.
+   La fila siempre mide safe + 64 px (sin saltos al bajar); solo cambian opacidad y transform. */
+@media (max-width: 1023px) {
+  html:not([data-sin-sesion]) .lg {
+    --cab-capsula-bg: rgba(237, 245, 241, .96);
+    --cab-capsula-bg: color-mix(in srgb, var(--luz-solid, #EDF5F1) 96%, transparent);
+    --cab-capsula-solida: var(--luz-solid, #EDF5F1);
+    --cab-capsula-sombra: 0 4px 16px rgba(4, 24, 20, .10), 0 1px 3px rgba(4, 24, 20, .08);
+    --cab-capsula-filo: linear-gradient(135deg, rgba(255, 255, 255, .82) 0%, rgba(255, 255, 255, .06) 38%, rgba(255, 255, 255, .04) 62%, rgba(255, 255, 255, .58) 100%);
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]):not([data-sin-sesion]) .lg {
+      --cab-capsula-bg: #0C211E;
+      --cab-capsula-bg: color-mix(in srgb, var(--luz-solid, #0C201D) 97%, #17342F);
+      --cab-capsula-solida: #0D211E;
+      --cab-capsula-solida: color-mix(in srgb, var(--luz-solid, #0C201D) 96%, #1D3D38);
+      --cab-capsula-sombra: 0 8px 24px rgba(0, 0, 0, .42);
+      --cab-capsula-filo: linear-gradient(135deg, rgba(255, 255, 255, .36) 0%, rgba(255, 255, 255, .03) 38%, rgba(255, 255, 255, .02) 62%, rgba(255, 255, 255, .22) 100%);
+    }
+  }
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg {
+    --cab-capsula-bg: #0C211E;
+    --cab-capsula-bg: color-mix(in srgb, var(--luz-solid, #0C201D) 97%, #17342F);
+    --cab-capsula-solida: #0D211E;
+    --cab-capsula-solida: color-mix(in srgb, var(--luz-solid, #0C201D) 96%, #1D3D38);
+    --cab-capsula-sombra: 0 8px 24px rgba(0, 0, 0, .42);
+    --cab-capsula-filo: linear-gradient(135deg, rgba(255, 255, 255, .36) 0%, rgba(255, 255, 255, .03) 38%, rgba(255, 255, 255, .02) 62%, rgba(255, 255, 255, .22) 100%);
+  }
+  html:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="alpha"], main.fi[data-casa-fi="omega"], main.fi[data-casa-fi="lambda"]) {
+    --cab-fondo: #ACCFCA;
+    --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 24%, var(--luz-page));
+    --cab-capsula-bg: #E1EFEA;
+    --cab-capsula-bg: color-mix(in srgb, var(--luz-page) 95%, #FFFFFF);
+    --cab-capsula-solida: #E2EFEB;
+    --cab-capsula-solida: color-mix(in srgb, var(--luz-page) 92%, #FFFFFF);
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="alpha"], main.fi[data-casa-fi="omega"], main.fi[data-casa-fi="lambda"]) {
+      --cab-fondo: #083331;
+      --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 42%, #050909);
+      --cab-capsula-bg: #071A18;
+      --cab-capsula-bg: color-mix(in srgb, var(--luz-page) 94%, #1C1C1C);
+      --cab-capsula-solida: #081A18;
+      --cab-capsula-solida: color-mix(in srgb, var(--luz-page) 92%, #1C1C1C);
+    }
+  }
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="alpha"], main.fi[data-casa-fi="omega"], main.fi[data-casa-fi="lambda"]) {
+    --cab-fondo: #083331;
+    --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 42%, #050909);
+    --cab-capsula-bg: #071A18;
+    --cab-capsula-bg: color-mix(in srgb, var(--luz-page) 94%, #1C1C1C);
+    --cab-capsula-solida: #081A18;
+    --cab-capsula-solida: color-mix(in srgb, var(--luz-page) 92%, #1C1C1C);
+  }
+  /* Liga en móvil lleva un degradado más intenso arriba: el fundido copia ese tono exacto. */
+  html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio) {
+    --cab-fondo: #9DC5C3;
+    --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 40%, white);
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio) {
+      --cab-fondo: #072322;
+      --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 26%, #050909);
+    }
+  }
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio) {
+    --cab-fondo: #072322;
+    --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 26%, #050909);
+  }
+
+  /* Contenedor común: 16 px a los lados, 8 px bajo safe-area y 48 px de fila interior fija. */
+  html:not([data-sin-sesion]) .lg :is(.cab.cab-sello, .cab.centrada) {
+    position: sticky; top: 0; z-index: 20;
+    height: calc(env(safe-area-inset-top) + 64px);
+    min-height: 0; margin: 0 calc(-1 * var(--page-gutter));
+    padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+    background: transparent; box-shadow: none; border: 0;
+    transition: none;
+  }
+  html:not([data-sin-sesion]) .lg .cab.centrada.grande { min-height: 0; }
+  html:not([data-sin-sesion]) .lg .cab.cab-sello {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px;
+  }
+  html:not([data-sin-sesion]) .lg .cab.centrada.grande {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  }
+  html:not([data-sin-sesion]) .lg .cab.centrada.interior,
+  html:not([data-sin-sesion]) .lg .cab.centrada:not(.grande) {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  }
+  /* Sin botón atrás en una subpantalla sin volver (p. ej. Seguimiento escritorio/sin volver). */
+  html:not([data-sin-sesion]) .lg .cab.centrada:not(.grande):not(.interior) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  html:not([data-sin-sesion]) .lg .cab.centrada:not(.grande):not(.interior) > .cab-titulo {
+    grid-column: 1; padding-left: calc(var(--cab-p, 0) * 16px);
+  }
+  html:not([data-sin-sesion]) .lg main.mi:has(.sg-sub) > :is(.cab, .mi-filtro, .tabbar) { display: none; }
+  html:not([data-sin-sesion]) .lg main.mi .sg-pag .cab { margin-bottom: var(--esp-entre-tarjetas); }
+  html:not([data-sin-sesion]) .lg main.fi .fi-cab { margin-bottom: var(--esp-entre-tarjetas); }
+  html:not([data-sin-sesion]) .lg main.cu-pagina.cu-sub .cab { margin-bottom: var(--esp-entre-tarjetas); }
+
+  /* Velo superior: funde al color de la página desde y=0 hasta detrás de la cápsula, sin banda ni corte. */
+  html:not([data-sin-sesion]) .lg .cab > .cab-velo {
+    display: block; position: absolute; top: 0; left: 50%; width: 100vw; transform: translateX(-50%);
+    height: calc(env(safe-area-inset-top) + 66px);
+    z-index: 0; pointer-events: none;
+    opacity: clamp(0, calc(var(--cab-p, 0) * 6), 1);
+    background: linear-gradient(
+      180deg,
+      var(--cab-fondo, var(--luz-page)) 0%,
+      var(--cab-fondo, var(--luz-page)) 54%,
+      var(--cab-fondo, var(--luz-page)) 72%,
+      transparent 100%
+    );
+    background: linear-gradient(
+      180deg,
+      var(--cab-fondo, var(--luz-page)) 0%,
+      var(--cab-fondo, var(--luz-page)) 54%,
+      color-mix(in srgb, var(--cab-fondo, var(--luz-page)) 92%, transparent) 72%,
+      color-mix(in srgb, var(--cab-fondo, var(--luz-page)) 36%, transparent) 90%,
+      transparent 100%
+    );
+  }
+
+  /* Cápsula flotante única: cierra rápido al hacer scroll para que no se lea el texto por debajo. */
+  html:not([data-sin-sesion]) .lg .cab > .cab-capsula-fondo {
+    display: block; position: absolute;
+    left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 8px); height: 48px;
+    border-radius: 999px; z-index: 1; pointer-events: none;
+    background: var(--cab-capsula-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(1.75); backdrop-filter: blur(28px) saturate(1.75);
+    box-shadow: var(--cab-capsula-sombra);
+    opacity: clamp(0, calc(var(--cab-p, 0) * 6), 1);
+    transform: translate3d(0, calc((1 - var(--cab-p, 0)) * -4px), 0) scale(calc(0.97 + var(--cab-p, 0) * 0.03));
+    will-change: opacity, transform;
+  }
+  html:not([data-sin-sesion]) .lg .cab > .cab-capsula-fondo::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: var(--cab-capsula-filo);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+
+  /* Contenido por encima del velo y de la cápsula. */
+  html:not([data-sin-sesion]) .lg .cab > :not(.cab-velo, .cab-capsula-fondo) { position: relative; z-index: 2; }
+
+  /* Botones en reposo: su cristal propio se apaga con --cab-p mientras nace la cápsula única. */
+  html:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver) {
+    position: relative; background: transparent; border: 0; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  html:not([data-sin-sesion]) .lg .cab .cab-der {
+    grid-column: 3; grid-row: 1; justify-self: end;
+    display: flex; align-items: center; gap: 0; height: 48px; padding: 0 4px 0 2px; border-radius: 999px;
+  }
+  html:not([data-sin-sesion]) .lg .cab.centrada.grande .cab-der,
+  html:not([data-sin-sesion]) .lg .cab.centrada:not(.grande):not(.interior) .cab-der { grid-column: 2; }
+  html:not([data-sin-sesion]) .lg .cab.cab-sello > .campana-caja {
+    grid-column: 3; grid-row: 1; justify-self: end;
+    display: grid; place-items: center; width: 48px; height: 48px; margin-right: 2px; border-radius: 999px;
+    padding-right: 2px;
+  }
+  html:not([data-sin-sesion]) .lg .cab.cab-sello > .entrar-cabecera { grid-column: 3; grid-row: 1; justify-self: end; }
+  html:not([data-sin-sesion]) .lg .cab .cab-volver {
+    grid-column: 1; grid-row: 1; justify-self: start;
+    display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0;
+    border-radius: 999px; color: var(--ink);
+    transform: translate3d(calc(var(--cab-p, 0) * 4px), 0, 0);
+  }
+  html:not([data-sin-sesion]) .lg .cab .cab-volver-txt { display: none; }
+  html:not([data-sin-sesion]) .lg .cab .cab-volver:active:not(:disabled) { opacity: .6; }
+  html:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver)::before {
+    content: ""; position: absolute; inset: 0; border-radius: 999px; z-index: -1; pointer-events: none;
+    background: var(--cab-capsula-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(1.75); backdrop-filter: blur(28px) saturate(1.75);
+    box-shadow: var(--cab-capsula-sombra);
+    opacity: calc(1 - var(--cab-p, 0));
+  }
+  html:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver)::after {
+    content: ""; position: absolute; inset: 0; border-radius: 999px; padding: 1px; z-index: -1; pointer-events: none;
+    background: var(--cab-capsula-filo);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: calc(1 - var(--cab-p, 0));
+  }
+  /* Todos los iconos dentro de la cabecera: solo icono, área táctil de 44×44, sin círculo propio. */
+  html:not([data-sin-sesion]) .lg .cab :is(.cab-icono, .campana, .fi-cab-btn, .sg-barra-btn, .sg-more, .cr-est-cab-btn) {
+    position: relative; display: grid; place-items: center;
+    width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0;
+    border: 0; border-radius: 999px; background: transparent; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--ink);
+  }
+  html:not([data-sin-sesion]) .lg .cab .fi-cab-btn + .fi-cab-btn::before { display: none; }
+  html:not([data-sin-sesion]) .lg .cab .campana svg,
+  html:not([data-sin-sesion]) .lg .cab .cab-icono svg,
+  html:not([data-sin-sesion]) .lg .cab .fi-cab-btn svg,
+  html:not([data-sin-sesion]) .lg .cab .sg-barra-btn svg,
+  html:not([data-sin-sesion]) .lg .cab .sg-more svg,
+  html:not([data-sin-sesion]) .lg .cab .cab-volver svg { width: 21px; height: 21px; flex: none; }
+  html:not([data-sin-sesion]) .lg .cab .campana-punto { top: 9px; right: 9px; width: 7px; height: 7px; }
+  html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .cab .cab-der .campana-caja,
+  html:not([data-sin-sesion]) .lg .cab .cab-der .campana-caja { width: 44px; height: 44px; margin: 0; padding: 0; }
+  html:not([data-sin-sesion]) .lg .cab .cab-der .campana-caja::before,
+  html:not([data-sin-sesion]) .lg .cab .cab-der .campana-caja::after { display: none; }
+  html:not([data-sin-sesion]) .lg .cab .cab-der:empty,
+  html:not([data-sin-sesion]) .lg .cab .cab-der:not(:has(button:not(.puntos), a)) { display: none; }
+  html:not([data-sin-sesion]) .lg .cab.cab-sello > .campana-caja { padding: 0; margin-right: 2px; width: 44px; height: 44px; }
+  html:not([data-sin-sesion]) .lg .cab.cab-sello > .campana-caja::before,
+  html:not([data-sin-sesion]) .lg .cab.cab-sello > .campana-caja::after { inset: -2px; }
+  html:not([data-sin-sesion]) .lg .cab .cab-volver::before,
+  html:not([data-sin-sesion]) .lg .cab .cab-volver::after { inset: -2px; }
+
+  /* Títulos en las pestañas grandes: grande en reposo, 17/22 600 dentro de la cápsula al bajar. */
+  html:not([data-sin-sesion]) .lg .cab.centrada.grande > .cab-titulo {
+    grid-column: 1; grid-row: 1; justify-self: start; text-align: left;
+    min-width: 0; max-width: 100%; margin: 0;
+    font-size: 34px; line-height: 40px; font-weight: 700; letter-spacing: -.02em; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transform-origin: left center;
+    opacity: calc(1 - var(--cab-p, 0));
+    transform: translate3d(0, calc(var(--cab-p, 0) * -4px), 0);
+  }
+  @media (max-width: 389px) {
+    html:not([data-sin-sesion]) .lg .cab.centrada.grande > .cab-titulo {
+      font-size: 27px; line-height: 34px;
+    }
+  }
+  html:not([data-sin-sesion]) .lg .cab.centrada.grande > .cab-titulo-capsula {
+    display: block; grid-column: 1; grid-row: 1; justify-self: start; align-self: center;
+    min-width: 0; max-width: 100%; margin: 0; padding-left: 16px;
+    font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -.01em; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+    opacity: var(--cab-p, 0);
+    transform: translate3d(0, calc((1 - var(--cab-p, 0)) * 4px), 0);
+  }
+
+  /* Pantallas interiores: título a la izquierda junto al botón de volver, con elipsis. */
+  html:not([data-sin-sesion]) .lg .cab.centrada.interior > .cab-titulo,
+  html:not([data-sin-sesion]) .lg .cab.centrada:not(.grande) > .cab-titulo {
+    grid-column: 2; grid-row: 1; justify-self: start; text-align: left;
+    min-width: 0; max-width: 100%; margin: 0; padding-left: 8px; box-sizing: border-box; opacity: 1;
+    font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -.01em; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transform: translate3d(calc(var(--cab-p, 0) * 4px), 0, 0);
+  }
+  html:not([data-sin-sesion]) .lg .cab.centrada.interior:not(:has(.cab-der button:not(.puntos), .cab-der a)) > .cab-titulo {
+    padding-right: 16px;
+  }
+
+  /* Liga: marca grande + año en reposo; marca pequeña (sin año) + rentabilidad S&P en cápsula al bajar. */
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .sello {
+    grid-column: 1; grid-row: 1; justify-self: start; align-items: center; gap: 8px; opacity: 1;
+    transform-origin: left center;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .sello .marca {
+    height: 24px; transform-origin: left center;
+    transform: translate3d(calc(var(--cab-p, 0) * 16px), 0, 0) scale(calc(1 - var(--cab-p, 0) * 0.3333));
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .sello i { display: none; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .sello b {
+    font-weight: 400; color: var(--ink2);
+    color: color-mix(in srgb, var(--ink) 62%, transparent);
+    opacity: calc(1 - var(--cab-p, 0));
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .cab-cifra {
+    display: block; grid-column: 2; grid-row: 1; justify-self: end;
+    font-size: 15px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums;
+    white-space: nowrap; color: var(--ink2); opacity: var(--cab-p, 0);
+    transform: translate3d(0, calc((1 - var(--cab-p, 0)) * 4px), 0);
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .cab-cifra.bien { color: var(--good); }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .cab-cifra.mal { color: var(--bad); }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-escritorio-grid { margin-top: var(--cab-aire); }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .titulo-barra { display: none; }
+  html[data-titulo]:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .sello { opacity: 1; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-titulo {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+
+  /* Sin backdrop-filter: cápsula opaca para que nunca se lea el texto por debajo. */
+  @supports not (backdrop-filter: blur(1px)) {
+    html:not([data-sin-sesion]) .lg .cab > .cab-capsula-fondo,
+    html:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver)::before {
+      background: var(--cab-capsula-solida);
+      -webkit-backdrop-filter: none; backdrop-filter: none;
+    }
+  }
+}
+
+/* Movimiento reducido: cambio directo sin transformaciones ni fundido intermedio. */
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+  html:not([data-sin-sesion]) .lg .cab > :is(.cab-velo, .cab-capsula-fondo),
+  html:not([data-sin-sesion]) .lg .cab.centrada.grande > :is(.cab-titulo, .cab-titulo-capsula),
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio :is(.sello .marca, .sello b, .cab-cifra),
+  html:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver),
+  html:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver)::before,
+  html:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver)::after,
+  html:not([data-sin-sesion]) .lg .cab.centrada.interior > .cab-titulo {
+    transform: none !important; transition: none !important;
+  }
+  html:not([data-sin-sesion]) .lg .cab > :is(.cab-velo, .cab-capsula-fondo),
+  html:not([data-sin-sesion]) .lg .cab.centrada.grande > .cab-titulo-capsula,
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .cab-cifra { opacity: 0; }
+  html:not([data-sin-sesion]) .lg .cab.centrada.grande > .cab-titulo,
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .sello b,
+  html:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver)::before,
+  html:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver)::after { opacity: 1; }
+  html[data-cab-fija]:not([data-sin-sesion]) .lg .cab > :is(.cab-velo, .cab-capsula-fondo),
+  html[data-cab-fija]:not([data-sin-sesion]) .lg .cab.centrada.grande > .cab-titulo-capsula,
+  html[data-cab-fija]:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .cab-cifra { opacity: 1; }
+  html[data-cab-fija]:not([data-sin-sesion]) .lg .cab.centrada.grande > .cab-titulo,
+  html[data-cab-fija]:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .sello b,
+  html[data-cab-fija]:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver)::before,
+  html[data-cab-fija]:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver)::after { opacity: 0; }
+}
+@media (max-width: 1023px) and (prefers-reduced-transparency: reduce) {
+  html:not([data-sin-sesion]) .lg .cab > .cab-capsula-fondo,
+  html:not([data-sin-sesion]) .lg .cab :is(.cab-der, .campana-caja, .cab-volver)::before {
+    background: var(--cab-capsula-solida);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
+
+/* Liga: el contenedor apila los bloques con la separación común y las tarjetas ya no llevan margen propio. */
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-principal {
+  display: flex; flex-direction: column; gap: var(--esp-entre-tarjetas);
+}
+/* El `!important` vence el marginTop inline de los envoltorios de carga: manda el hueco del contenedor. */
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-principal > * { margin-top: 0 !important; }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-escritorio-grid {
+  display: flex; flex-direction: column; gap: var(--esp-entre-tarjetas);
+}
+@media (min-width: 1024px) {
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha {
+    display: grid; height: 100dvh; padding-top: var(--vi-marg); padding-bottom: 0; max-width: none; padding-inline: var(--vi-marg);
+    grid-template-columns: clamp(368px, 41%, 520px) minmax(0, 1fr);
+    grid-template-areas: "titulo ficha" "sub ficha" "rejilla ficha";
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: clamp(20px, calc(20px + (100vw - 1024px) * .048), 40px); align-items: stretch;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha .lv-titulo { grid-area: titulo; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha .anio-escritorio { grid-area: titulo; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha :is(.lv-sub, .lv-sub-escritorio) { grid-area: sub; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha .lv-escritorio-grid {
+    grid-area: rejilla; min-height: 0; overflow: hidden; align-items: stretch;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha .lv-principal {
+    overflow-y: auto; min-height: 0; scrollbar-width: none;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha .lv-col-ficha {
+    grid-area: ficha; overflow-y: auto; min-height: 0; scrollbar-width: none;
+    animation: lv-ficha-entra .2s ease-out;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha .lv-col-ficha.saliendo {
+    animation: lv-ficha-sale .2s ease-in forwards;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha .lv-seg { height: 44px; margin-top: 0; flex: none; max-width: none; }
+  /* Desde 1280 el ranking ocupa de 440 a 560, la ficha el resto hasta 920 y el bloque se centra si sobra ancho. */
+  @media (min-width: 1280px) {
+    html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha {
+      grid-template-columns: clamp(440px, calc(440px + (100vw - 1280px) * .15), 560px) minmax(0, 920px);
+      column-gap: 40px; justify-content: center;
+    }
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha .lv-titulo { margin-top: 0; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha .lv-escritorio-grid { margin-top: 16px; }
+}
+@keyframes lv-ficha-entra { from { opacity: 0; transform: translateX(16px); } }
+@keyframes lv-ficha-sale { to { opacity: 0; transform: translateX(16px); } }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.con-ficha .lv-col-ficha { animation: none; }
+}
+/* Liga ancha sin ficha elegida: una columna de 960 a 1120 con la banda de jornadas arriba y filas de 64. */
+@media (min-width: 1024px) {
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha > .lv-titulo,
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha > .lv-sub,
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-escritorio-grid {
+    width: min(1120px, 100%); margin-inline: auto;
+  }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha {
+    padding-top: var(--vi-marg);
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha > .lv-titulo { margin-top: 0; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-seg { max-width: none; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-escritorio-grid { align-items: stretch; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha :is(.lv-principal, .lv-aside) { width: 100%; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-jornadas {
+    display: grid; grid-template-columns: minmax(0, 1fr) 480px; column-gap: 48px; align-items: start;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-jor-cabecera { display: contents; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-jor-cifra { grid-column: 1; grid-row: 1; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-jor-caption { grid-column: 1; grid-row: 2; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-jor-sub { grid-column: 1; grid-row: 3; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-jor-caption { margin-top: 8px; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-jornadas-cols { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-jornadas-leyenda { grid-column: 2; grid-row: 3; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-jornadas-cab {
+    position: static; grid-column: 2; grid-row: 3; justify-self: end; align-self: center;
+    display: flex; align-items: center; justify-content: flex-end;
+    width: 44px; height: 44px; min-height: 44px; margin-right: 0;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-tabla.ancha .lv-fila {
+    grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; min-height: var(--alto-fila-2); padding: 6px var(--esp-tarjeta-x);
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-tabla.ancha .lv-fila.tuya { min-height: var(--alto-fila-2); padding-inline: var(--esp-tarjeta-x); }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-fila-abre {
+    grid-template-columns: 40px minmax(0, 1fr) 160px; gap: 16px;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-grafica { width: 160px; height: 36px; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-fila-sp {
+    grid-template-columns: 40px auto minmax(16px, 1fr) 76px 112px; column-gap: 20px; padding-inline: 16px;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-cifras {
+    flex-direction: row; align-items: baseline; gap: 20px;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-c-rent {
+    font-size: 19px; line-height: 24px; min-width: 76px; text-align: right;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-c-vs {
+    font-size: 14px; line-height: 20px; min-width: 112px; text-align: right;
+  }
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-sub { margin-bottom: 24px; }
+@media (min-width: 1024px) {
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-escritorio-grid.con-jornadas > .lv-aside { position: static; }
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-seg {
+  height: 44px; padding: 4px; background: var(--luz-track);
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-seg button {
+  font-size: 15px; line-height: 20px; font-weight: 400; color: var(--ink2);
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-seg button[aria-pressed="true"] {
+  font-weight: 500; color: var(--ink);
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-pulgar {
+  top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n, 3));
+  background: var(--luz-thumb); box-shadow: 0 1px 4px rgba(4, 24, 20, .08);
+  transition: transform .3s var(--luz-ease);
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-nota { margin-top: 0; }
+
+/* Resumen de jornadas en tarjeta de cristal, igual que la clasificación, con contraste medido. */
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas {
+  margin-top: 0; padding: var(--esp-tarjeta-x); border-radius: var(--luz-radius); background: var(--luz-card);
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-cabecera {
+  position: relative; display: flex; flex-direction: column; gap: 6px; padding-right: 32px;
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas-cab {
+  position: absolute; top: -12px; right: 0; width: 44px; height: 44px; min-height: 44px;
+  display: flex; align-items: center; justify-content: flex-end; padding: 0; color: var(--ink);
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas-cab svg {
+  width: 15px; height: 10px; stroke-width: 2; flex: none;
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-cifra {
+  font-size: 56px; line-height: 52px; font-weight: 700; letter-spacing: -.025em;
+  color: var(--ink); font-variant-numeric: tabular-nums;
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-dec {
+  font-size: 30px; letter-spacing: -.02em;
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-caption {
+  font-size: 15px; line-height: 20px; color: var(--ink);
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-sub { margin-top: var(--esp-titulo-contenido); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-sub .lv-sub {
+  margin: 0; font-size: 13px; line-height: 18px; color: var(--ink2);
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas-cols { margin-top: var(--esp-titulo-contenido); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-sub + .lv-jornadas-cols { margin-top: var(--esp-titulo-contenido); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornada-col { color: var(--ink2); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornada-col.elegida { background: transparent; color: var(--ink); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornada-col.elegida .num {
+  font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px;
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornada-col .lv-col-puntos i { background: var(--punto-gris); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornada-col .lv-col-puntos i.gana { background: var(--jor-punto-gana); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornada-col .marca { background: var(--jor-marca-nula); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornada-col .marca.bien { background: var(--jor-marca-bien); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornada-col .marca.mal { background: var(--jor-marca-mal); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas-leyenda {
+  margin-top: var(--esp-titulo-contenido); color: var(--ink2);
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas-leyenda .punto { background: var(--jor-punto-gana); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas-leyenda .raya { background: var(--jor-marca-nula); }
+@media (min-width: 1024px) {
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-cifra { font-size: 56px; line-height: 52px; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-dec { font-size: 30px; }
+}
+
+/* Ficha: escena completa con fondo de la casa (la de usuario, el petrol de la Liga) y tarjeta de pestañas. */
+html:not([data-sin-sesion]) .lg:has(main.fi) { --fi-linea: #0B6E68; --fi-sp: rgba(20, 30, 28, .48); }
+html:not([data-sin-sesion]) .lg:has(.fi-col) { --fi-linea: #0B6E68; --fi-sp: rgba(20, 30, 28, .48); }
+html:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="alpha"]) {
+  --luz-page: #DFEDE6; --luz-deep: #CFE2D9; --luz-cfbase: #0F6B57; --luz-cf2: #3FA077; --fi-linea: #0F6B57;
+}
+html:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="omega"]) {
+  --luz-page: #F4E6DC; --luz-deep: #EBD6C7; --luz-cfbase: #B5602A; --luz-cf2: #E6A160; --fi-linea: #B5602A;
+}
+html:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="lambda"]) {
+  --luz-page: #ECEDEF; --luz-deep: #E0E2E5; --luz-cfbase: #7E8184; --luz-cf2: #C8CACD; --fi-linea: #3C3E42;
+}
+html:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="alpha"] { --fi-linea: #0F6B57; }
+html:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="omega"] { --fi-linea: #B5602A; }
+html:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="lambda"] { --fi-linea: #3C3E42; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.fi) { --fi-linea: #4FA39D; --fi-sp: rgba(240, 246, 244, .52); }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(.fi-col) { --fi-linea: #4FA39D; --fi-sp: rgba(240, 246, 244, .52); }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="alpha"]) {
+    --luz-page: #071913; --luz-deep: #04100C;
+    --luz-glass: rgba(11, 33, 25, .72); --luz-glass2: rgba(15, 41, 31, .76); --luz-chip: rgba(11, 31, 24, .74);
+    --luz-cfbase: #0F6B57; --luz-cf2: #3A9E74; --fi-linea: #5DC297;
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="omega"]) {
+    --luz-page: #1C1009; --luz-deep: #130A05;
+    --luz-glass: rgba(42, 24, 14, .72); --luz-glass2: rgba(50, 30, 18, .76); --luz-chip: rgba(38, 22, 12, .74);
+    --luz-cfbase: #B5602A; --luz-cf2: #E29A58; --fi-linea: #F4A162;
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="lambda"]) {
+    --luz-page: #141517; --luz-deep: #0D0E10;
+    --luz-glass: rgba(28, 30, 33, .74); --luz-glass2: rgba(34, 36, 39, .78); --luz-chip: rgba(28, 30, 33, .76);
+    --luz-cfbase: #7A7D80; --luz-cf2: #C2C5C8; --fi-linea: #ECEEF0;
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg .fi-col[data-casa-fi="alpha"] { --fi-linea: #5DC297; }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg .fi-col[data-casa-fi="omega"] { --fi-linea: #F4A162; }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg .fi-col[data-casa-fi="lambda"] { --fi-linea: #ECEEF0; }
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.fi) { --fi-linea: #4FA39D; --fi-sp: rgba(240, 246, 244, .52); }
+html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(.fi-col) { --fi-linea: #4FA39D; --fi-sp: rgba(240, 246, 244, .52); }
+html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="alpha"]) {
+  --luz-page: #071913; --luz-deep: #04100C;
+  --luz-glass: rgba(11, 33, 25, .72); --luz-glass2: rgba(15, 41, 31, .76); --luz-chip: rgba(11, 31, 24, .74);
+  --luz-cfbase: #0F6B57; --luz-cf2: #3A9E74; --fi-linea: #5DC297;
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="omega"]) {
+  --luz-page: #1C1009; --luz-deep: #130A05;
+  --luz-glass: rgba(42, 24, 14, .72); --luz-glass2: rgba(50, 30, 18, .76); --luz-chip: rgba(38, 22, 12, .74);
+  --luz-cfbase: #B5602A; --luz-cf2: #E29A58; --fi-linea: #F4A162;
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="lambda"]) {
+  --luz-page: #141517; --luz-deep: #0D0E10;
+  --luz-glass: rgba(28, 30, 33, .74); --luz-glass2: rgba(34, 36, 39, .78); --luz-chip: rgba(28, 30, 33, .76);
+  --luz-cfbase: #7A7D80; --luz-cf2: #C2C5C8; --fi-linea: #ECEEF0;
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="alpha"] { --fi-linea: #5DC297; }
+html[data-theme="dark"]:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="omega"] { --fi-linea: #F4A162; }
+html[data-theme="dark"]:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="lambda"] { --fi-linea: #ECEEF0; }
+@media (max-width: 1023px) {
+  html:not([data-sin-sesion]) .lg:has(main.fi) .luz-fondo-base {
+    top: -180px; height: 760px;
+    background-image:
+      radial-gradient(105.1% 44.7% at 85.6% 41.1%, color-mix(in srgb, var(--luz-cf2) 13%, rgba(255, 255, 255, .06)) 0%, color-mix(in srgb, var(--luz-cf2) 5%, transparent) 52%, transparent 84%),
+      radial-gradient(105.1% 43.4% at 84.1% 51.6%, color-mix(in srgb, var(--luz-cf2) 58%, transparent) 0%, color-mix(in srgb, var(--luz-cf2) 28%, transparent) 48%, transparent 82%),
+      radial-gradient(105.1% 44.7% at 9.2% 22.6%, color-mix(in srgb, var(--luz-cfbase) 56%, transparent) 0%, color-mix(in srgb, var(--luz-cfbase) 26%, transparent) 52%, transparent 86%),
+      linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 40%, white) 0%, color-mix(in srgb, var(--luz-cfbase) 40%, white) 23.7%, color-mix(in srgb, var(--luz-cfbase) 20%, transparent) 43.4%, color-mix(in srgb, var(--luz-cf2) 13%, transparent) 65.8%, transparent 88.9%);
+  }
+  html:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="lambda"]) .luz-fondo-base {
+    background-image:
+      radial-gradient(79.5% 27.6% at 47.2% 32.6%, rgba(255, 255, 255, .94) 0%, rgba(250, 251, 252, .48) 48%, transparent 84%),
+      radial-gradient(107.7% 42.1% at 84.1% 48.4%, rgba(206, 208, 212, .60) 0%, rgba(206, 208, 212, .24) 48%, transparent 82%),
+      radial-gradient(102.6% 43.4% at 10.8% 23.2%, rgba(144, 147, 150, .46) 0%, rgba(144, 147, 150, .18) 52%, transparent 86%),
+      linear-gradient(180deg, #CFD1D4 0px, #DBDDDF 23.7%, rgba(226, 228, 230, .52) 44.7%, rgba(232, 233, 235, .18) 67.1%, transparent 88.9%);
+  }
+}
+@media (max-width: 1023px) and (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.fi) .luz-fondo-base {
+    background-image:
+      radial-gradient(64.1% 25% at 53.3% 37.6%, color-mix(in srgb, var(--luz-cf2) 22%, rgba(255, 255, 255, .10)) 0%, color-mix(in srgb, var(--luz-cf2) 8%, transparent) 52%, transparent 84%),
+      radial-gradient(97.4% 39.5% at 85.6% 49.7%, color-mix(in srgb, var(--luz-cf2) 38%, transparent) 0%, color-mix(in srgb, var(--luz-cf2) 15%, transparent) 48%, transparent 82%),
+      radial-gradient(107.7% 46.1% at 8.2% 22.9%, color-mix(in srgb, var(--luz-cfbase) 62%, transparent) 0%, color-mix(in srgb, var(--luz-cfbase) 26%, transparent) 52%, transparent 86%),
+      linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 42%, #050909) 0%, color-mix(in srgb, var(--luz-cfbase) 42%, #050909) 23.7%, color-mix(in srgb, var(--luz-cfbase) 22%, transparent) 44.7%, color-mix(in srgb, var(--luz-cf2) 9%, transparent) 65.8%, transparent 88.2%);
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="lambda"]) .luz-fondo-base {
+    background-image:
+      radial-gradient(74.4% 25% at 49.7% 32.9%, rgba(242, 244, 246, .30) 0%, rgba(206, 209, 212, .11) 50%, transparent 84%),
+      radial-gradient(102.6% 39.5% at 84.6% 47.4%, rgba(186, 189, 192, .32) 0%, rgba(154, 157, 160, .12) 48%, transparent 82%),
+      radial-gradient(105.1% 44.7% at 9.2% 23.2%, rgba(138, 141, 144, .52) 0%, rgba(108, 111, 114, .20) 52%, transparent 86%),
+      linear-gradient(180deg, #434649 0px, #35383B 23.7%, rgba(72, 75, 78, .36) 44.7%, rgba(52, 55, 58, .14) 67.1%, transparent 88.2%);
+  }
+}
+@media (max-width: 1023px) {
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.fi) .luz-fondo-base {
+    background-image:
+      radial-gradient(64.1% 25% at 53.3% 37.6%, color-mix(in srgb, var(--luz-cf2) 22%, rgba(255, 255, 255, .10)) 0%, color-mix(in srgb, var(--luz-cf2) 8%, transparent) 52%, transparent 84%),
+      radial-gradient(97.4% 39.5% at 85.6% 49.7%, color-mix(in srgb, var(--luz-cf2) 38%, transparent) 0%, color-mix(in srgb, var(--luz-cf2) 15%, transparent) 48%, transparent 82%),
+      radial-gradient(107.7% 46.1% at 8.2% 22.9%, color-mix(in srgb, var(--luz-cfbase) 62%, transparent) 0%, color-mix(in srgb, var(--luz-cfbase) 26%, transparent) 52%, transparent 86%),
+      linear-gradient(180deg, color-mix(in srgb, var(--luz-cfbase) 42%, #050909) 0%, color-mix(in srgb, var(--luz-cfbase) 42%, #050909) 23.7%, color-mix(in srgb, var(--luz-cfbase) 22%, transparent) 44.7%, color-mix(in srgb, var(--luz-cf2) 9%, transparent) 65.8%, transparent 88.2%);
+  }
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="lambda"]) .luz-fondo-base {
+    background-image:
+      radial-gradient(74.4% 25% at 49.7% 32.9%, rgba(242, 244, 246, .30) 0%, rgba(206, 209, 212, .11) 50%, transparent 84%),
+      radial-gradient(102.6% 39.5% at 84.6% 47.4%, rgba(186, 189, 192, .32) 0%, rgba(154, 157, 160, .12) 48%, transparent 82%),
+      radial-gradient(105.1% 44.7% at 9.2% 23.2%, rgba(138, 141, 144, .52) 0%, rgba(108, 111, 114, .20) 52%, transparent 86%),
+      linear-gradient(180deg, #434649 0px, #35383B 23.7%, rgba(72, 75, 78, .36) 44.7%, rgba(52, 55, 58, .14) 67.1%, transparent 88.2%);
+  }
+}
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-halo { display: none; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-tarjeta {
+  background: var(--luz-card); border-radius: 24px; padding: 16px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+/* Las pestañas van agrupadas a la izquierda con su hueco de 24, no repartidas: columnas al tamaño del texto. */
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-tarjeta .lv-seg {
+  background: transparent; box-shadow: none; margin: 0; max-width: none; gap: 24px; justify-content: flex-start;
+  grid-template-columns: repeat(var(--n, 3), auto); height: 24px; padding: 0;
+}
+/* Los iconos de la cabecera miden 20 px: el atributo del svg no basta si la cápsula los encoge. */
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-cab-btn svg { width: 20px; height: 20px; flex: none; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-col .fi-cab { height: 44px; min-height: 44px; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-col .fi-cifra { margin-top: 20px; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-tarjeta .lv-pulgar { opacity: 0; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-tarjeta .lv-seg button {
+  flex: none; padding: 0; min-height: 24px; height: 24px; text-align: left; font-size: 17px; line-height: 24px; color: var(--ink2); font-weight: 400;
+}
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-tarjeta .fi-cab-ciclo { min-height: 24px; height: 24px; padding-top: 0; padding-bottom: 0; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-flecha { font-weight: 500; }
+@media (max-width: 1023px) {
+  html:not([data-sin-sesion]) .lg main.fi .fi-cab { margin-bottom: 16px; }
+}
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-tarjeta .lv-seg button[aria-pressed="true"] {
+  color: var(--ink); font-weight: 500;
+}
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-resultados { gap: 24px; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-tarjeta .sep { border-top: 0; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-tarjeta .fi-lista-cab { min-height: 24px; padding-bottom: 0; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-tarjeta :is(.fi-emp-abre b, .fi-tc-emp b) { font-weight: 500; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-movil { gap: 0; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-graf-zona { margin-top: 24px; margin-inline: -16px; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-movil .fi-tarjeta { margin-top: 24px; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-col .fi-atras { display: none; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-col .cab-titulo { display: none; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-cab-etiq { display: none; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-col { position: relative; padding: 0 18px 40px; }
+html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-col .fi-cab { position: absolute; top: 0; right: 18px; z-index: 3; height: 44px; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio, main.mi) .fi-periodo-pill { background: rgba(255, 255, 255, .16); }
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio, main.mi) .fi-periodo-pill { background: rgba(255, 255, 255, .16); }
+@media (min-width: 1024px) {
+  html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-graf-zona { margin-inline: 0; }
+  html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) :is(.fi-graf-fechas, .fi-periodos) { padding-inline: 0; }
+  html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-capsula {
+    background: transparent; box-shadow: none; backdrop-filter: none; gap: 8px;
+  }
+  html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-cab-btn {
+    width: 40px; height: 40px; padding: 0; border-radius: 50%; background: var(--luz-glass2);
+    border: 1px solid rgba(17, 19, 21, .08);
+    border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); backdrop-filter: blur(20px) saturate(1.5);
+  }
+  html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-desk-izq {
+    background: transparent; border: 0; padding: 0; overflow: visible;
+  }
+  html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-desk-der .fi-tarjeta { margin-top: 0; }
+  html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-desk-pila { gap: 16px; }
+}
+/* La columna de escritorio lleva la luz de su casa como un resplandor suave sin borde en ningún lado (v16):
+   un radial que se funde en la página antes de llegar a cualquier edge; las casas de usuario no llevan halo. */
+html:not([data-sin-sesion]) .lg .fi-col::before {
+  content: ""; position: absolute; z-index: 0; pointer-events: none;
+  top: calc(-1 * clamp(24px, calc(24px + (100vw - 1024px) * .058), 48px)); left: -18px; right: -18px; height: 320px;
+  background: var(--fi-luz, transparent);
+}
+html:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="alpha"] {
+  --luz-page: #DFEDE6; --luz-deep: #CFE2D9; --luz-cfbase: #0F6B57; --luz-cf2: #3FA077;
+  --fi-luz: radial-gradient(46% 132px at 48% 138px, rgba(15, 107, 87, .16) 0%, rgba(63, 160, 119, .06) 46%, transparent 92%);
+}
+html:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="omega"] {
+  --luz-page: #F4E6DC; --luz-deep: #EBD6C7; --luz-cfbase: #B5602A; --luz-cf2: #E6A160;
+  --fi-luz: radial-gradient(46% 132px at 48% 138px, rgba(181, 96, 42, .17) 0%, rgba(230, 161, 96, .07) 46%, transparent 92%);
+}
+html:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="lambda"] {
+  --luz-page: #ECEDEF; --luz-deep: #E0E2E5; --luz-cfbase: #7E8184; --luz-cf2: #C8CACD;
+  --fi-luz: radial-gradient(48% 138px at 48% 132px, rgba(144, 147, 150, .22) 0%, rgba(206, 208, 212, .10) 46%, transparent 92%);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg .fi-col[data-casa-fi="alpha"] {
+    --luz-page: #071913; --luz-deep: #04100C; --luz-cfbase: #0F6B57; --luz-cf2: #3A9E74;
+    --fi-luz: radial-gradient(46% 132px at 48% 138px, rgba(22, 126, 98, .18) 0%, rgba(58, 158, 116, .06) 46%, transparent 92%);
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg .fi-col[data-casa-fi="omega"] {
+    --luz-page: #1C1009; --luz-deep: #130A05; --luz-cfbase: #B5602A; --luz-cf2: #E29A58;
+    --fi-luz: radial-gradient(46% 132px at 48% 138px, rgba(212, 118, 56, .20) 0%, rgba(226, 154, 88, .07) 46%, transparent 92%);
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg .fi-col[data-casa-fi="lambda"] {
+    --luz-page: #141517; --luz-deep: #0D0E10; --luz-cfbase: #7A7D80; --luz-cf2: #C2C5C8;
+    --fi-luz: radial-gradient(48% 138px at 48% 132px, rgba(196, 199, 202, .22) 0%, rgba(138, 141, 144, .08) 46%, transparent 92%);
+  }
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="alpha"] {
+  --luz-page: #071913; --luz-deep: #04100C; --luz-cfbase: #0F6B57; --luz-cf2: #3A9E74;
+  --fi-luz: radial-gradient(46% 132px at 48% 138px, rgba(22, 126, 98, .18) 0%, rgba(58, 158, 116, .06) 46%, transparent 92%);
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="omega"] {
+  --luz-page: #1C1009; --luz-deep: #130A05; --luz-cfbase: #B5602A; --luz-cf2: #E29A58;
+  --fi-luz: radial-gradient(46% 132px at 48% 138px, rgba(212, 118, 56, .20) 0%, rgba(226, 154, 88, .07) 46%, transparent 92%);
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg .fi-col[data-casa-fi="lambda"] {
+  --luz-page: #141517; --luz-deep: #0D0E10; --luz-cfbase: #7A7D80; --luz-cf2: #C2C5C8;
+  --fi-luz: radial-gradient(48% 138px at 48% 132px, rgba(196, 199, 202, .22) 0%, rgba(138, 141, 144, .08) 46%, transparent 92%);
+}
+/* La fila elegida se distingue de la propia con contorno inset del acento. */
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-fila.sel {
+  margin-inline: 8px; padding-inline: 8px; border-radius: 16px;
+  background: rgba(11, 110, 104, .10);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+/* Filas del ranking: tarjeta elevada más suave para la propia y separador compartido en rankings y Seguimiento. */
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-lista { margin-inline: 0; }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-tabla {
+  background: var(--luz-card); border-radius: var(--luz-radius); padding: 8px 0; overflow: hidden;
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila {
+  position: relative; min-height: var(--alto-fila-2); padding: 6px var(--esp-tarjeta-x); gap: 8px;
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila::before { display: none; }
+/* Separador único compartido: 1 px físico (0,5 px en retina), nunca toca la primera, la última, filas propias ni el S&P. */
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila:not(.tuya):not(.sel) + .lv-fila:not(.tuya):not(.sel)::before,
+html:not([data-sin-sesion]) .lg main.mi .sg-lista .lv-fila:not(:has(.activa)) + .lv-fila:not(:has(.activa))::before {
+  content: ""; display: block; position: absolute; top: 0;
+  left: var(--luz-sep-izq, 64px); right: var(--luz-sep-der, var(--esp-tarjeta-x));
+  height: var(--luz-sep-grosor, 1px); background: var(--luz-sep); pointer-events: none;
+}
+html:not([data-sin-sesion]) .lg main.mi .sg-lista .lv-fila {
+  position: relative; --luz-sep-izq: 52px; --luz-sep-der: var(--esp-tarjeta-x);
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila:active { background: var(--luz-card2); }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya {
+  height: auto; min-height: var(--alto-fila-2); margin: 4px 8px; padding: 6px 8px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .52), 0 1px 3px rgba(6, 36, 32, .035), 0 4px 10px rgba(6, 36, 32, .04);
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya.sel {
+  margin-inline: 8px; padding-inline: 8px; border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px var(--accent), 0 1px 3px rgba(6, 36, 32, .035), 0 4px 10px rgba(6, 36, 32, .04);
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya + .lv-fila.tuya { margin-top: 8px; }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya .lv-nombre b { font-weight: 600; }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya .lv-c-rent { font-weight: 600; }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya .lv-pos { background: var(--accent); color: #FFFFFF; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya {
+    background: rgba(255, 255, 255, .11);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 2px 6px rgba(0, 0, 0, .16), 0 5px 11px rgba(0, 0, 0, .12);
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya.sel {
+    box-shadow: inset 0 0 0 1.5px var(--accent), 0 2px 6px rgba(0, 0, 0, .16), 0 5px 11px rgba(0, 0, 0, .12);
+  }
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya .lv-pos { color: #061A18; }
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya {
+  background: rgba(255, 255, 255, .11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 2px 6px rgba(0, 0, 0, .16), 0 5px 11px rgba(0, 0, 0, .12);
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya.sel {
+  box-shadow: inset 0 0 0 1.5px var(--accent), 0 2px 6px rgba(0, 0, 0, .16), 0 5px 11px rgba(0, 0, 0, .12);
+}
+html[data-theme="dark"]:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya .lv-pos { color: #061A18; }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila-abre {
+  position: relative; grid-template-columns: 40px minmax(0, 1fr) 48px; gap: 8px;
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-pos {
+  position: relative; width: 40px; height: 40px; border-radius: 50%; background: var(--luz-circ);
+  display: grid; place-items: center; text-align: center;
+  font-size: 15px; line-height: 20px; font-weight: 500; color: var(--ink);
+  box-shadow: 0 1px 2px rgba(6, 36, 32, .05);
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-pos.primero { color: var(--ink); }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-pos small {
+  position: absolute; top: -4px; right: -8px; display: block; padding: 0 4px; border-radius: 999px;
+  background: var(--luz-circ); font-size: 11px; line-height: 14px;
+}
+/* El escudo de cada estrategia va como insignia de 20 px sobre la esquina del círculo, con su dibujo real. */
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila-abre > .crest {
+  position: absolute; left: 23px; top: 23px; width: 20px; height: 20px;
+  filter: drop-shadow(2px 0 0 var(--luz-card)) drop-shadow(-2px 0 0 var(--luz-card)) drop-shadow(0 2px 0 var(--luz-card)) drop-shadow(0 -2px 0 var(--luz-card));
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila-abre > .crest:not(.crest-casa) text { display: none; }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-nombre b { font-size: 16.5px; line-height: 20px; font-weight: 500; letter-spacing: -.015em; }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-nombre small {
+  font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ink2);
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-grafica { width: 48px; height: 28px; }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-cifras { min-width: 88px; }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-c-rent {
+  font-size: 17px; line-height: 22px; font-weight: 500; color: var(--ink);
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-c-vs {
+  font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ink2);
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-c-vs.bien { color: var(--good); }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-c-vs.mal { color: var(--bad); }
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila-sp {
+  display: grid; grid-template-columns: 40px auto minmax(16px, 1fr) auto; column-gap: 8px; align-items: center;
+  height: 40px; margin: 0; padding: 0 var(--esp-tarjeta-x);
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila-sp > span:first-child,
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila-sp .lv-grafica {
+  display: block; width: 100%; height: 6px;
+  background-image: radial-gradient(circle, rgba(17, 19, 21, .46) 1.25px, transparent 1.6px);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 46%, transparent) 1.25px, transparent 1.6px);
+  background-size: 7px 6px; background-repeat: repeat-x; background-position: left center;
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-sp-nom {
+  font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); white-space: nowrap;
+}
+html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-sp-cif {
+  font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); text-align: right;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+@media (min-width: 1024px) {
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-tabla .lv-fila,
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-tabla.sin-pts .lv-fila {
+    grid-template-columns: minmax(0, 1fr) 88px; min-height: var(--alto-fila-2); padding: 6px var(--esp-tarjeta-x);
+    --luz-sep-izq: 68px;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-tabla.ancha .lv-fila {
+    --luz-sep-izq: 72px;
+  }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila-abre {
+    grid-template-columns: 40px minmax(0, 1fr) 96px; gap: 12px;
+  }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-grafica { width: 96px; height: 32px; }
+  /* La elegida y la propia elevada van inset con el mismo eje interior de 16 px. */
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-tabla .lv-fila.sel {
+    margin-inline: 8px; padding-inline: 8px;
+  }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-tabla .lv-fila.tuya {
+    min-height: var(--alto-fila-2); margin: 4px 8px; padding: 6px 8px;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-tabla.ancha .lv-fila.tuya {
+    padding-inline: 8px;
+  }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-tabla .lv-fila.tuya.sel {
+    padding-inline: 8px;
+  }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-nombre { padding-right: 12px; }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-cifras { grid-column: 2; min-width: 0; }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila-sp {
+    grid-template-columns: 40px auto minmax(16px, 1fr) auto; padding: 0 var(--esp-tarjeta-x);
+  }
+}
+@media (min-width: 1024px) {
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .anio-escritorio { display: none; }
+}
+@media (max-width: 375px) {
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila { padding: 6px var(--esp-tarjeta-x); }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila.tuya { margin: 4px 8px; padding: 6px 8px; }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-fila-sp { padding: 0 var(--esp-tarjeta-x); }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-cifras { min-width: 80px; }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-nombre b { font-size: 15px; line-height: 19px; }
+  html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv-c-vs { font-size: 12px; line-height: 16px; }
+}
+
+/* Sin color-mix (iOS Safari 16.0 y 16.1): valores planos equivalentes para los tokens dependientes. */
+@supports not (color: color-mix(in srgb, #000 50%, #fff)) {
+  html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+    --luz-sep: rgba(17, 19, 21, .07);
+    --cab-fondo: #ACCFCA;
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+      --luz-sep: rgba(243, 244, 244, .09);
+      --cab-fondo: #072221;
+    }
+  }
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) {
+    --luz-sep: rgba(243, 244, 244, .09);
+    --cab-fondo: #072221;
+  }
+  html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+    --luz-cf2: #4F9792;
+    --luz-page: #D7E5E3;
+    --luz-deep: #C5D8D6;
+    --cab-fondo: #C4DCDB;
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+      --luz-cf2: #3D8B86;
+      --luz-page: #081C1B;
+      --luz-deep: #061716;
+      --cab-fondo: #072221;
+    }
+  }
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+    --luz-cf2: #3D8B86;
+    --luz-page: #081C1B;
+    --luz-deep: #061716;
+    --cab-fondo: #072221;
+  }
+  @media (max-width: 1023px) {
+    html:not([data-sin-sesion]) .lg {
+      --cab-capsula-bg: rgba(237, 245, 241, .96);
+    }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]):not([data-sin-sesion]) .lg {
+        --cab-capsula-bg: #0C211E;
+        --cab-capsula-solida: #0D211E;
+      }
+    }
+    html[data-theme="dark"]:not([data-sin-sesion]) .lg {
+      --cab-capsula-bg: #0C211E;
+      --cab-capsula-solida: #0D211E;
+    }
+    html:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="alpha"], main.fi[data-casa-fi="omega"], main.fi[data-casa-fi="lambda"]) {
+      --cab-fondo: #ACCFCA;
+      --cab-capsula-bg: #E1EFEA;
+      --cab-capsula-solida: #E2EFEB;
+    }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="alpha"], main.fi[data-casa-fi="omega"], main.fi[data-casa-fi="lambda"]) {
+        --cab-fondo: #083331;
+        --cab-capsula-bg: #071A18;
+        --cab-capsula-solida: #081A18;
+      }
+    }
+    html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.fi[data-casa-fi="alpha"], main.fi[data-casa-fi="omega"], main.fi[data-casa-fi="lambda"]) {
+      --cab-fondo: #083331;
+      --cab-capsula-bg: #071A18;
+      --cab-capsula-solida: #081A18;
+    }
+    html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio) {
+      --cab-fondo: #9DC5C3;
+    }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio) {
+        --cab-fondo: #072322;
+      }
+    }
+    html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio) {
+      --cab-fondo: #072322;
+    }
+  }
+}

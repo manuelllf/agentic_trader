@@ -5,6 +5,7 @@ import estrategiasEs from "@vennett/textos/messages/es/strategies.json";
 import { TarjetaResultado } from "./HojaCompartir";
 import { nombreArchivoTarjeta } from "./dibujarTarjeta";
 import { extraerDatosTarjeta, modosDisponibles, puedeCompartirFicha } from "./tarjetaDatos";
+import { CERRADA } from "@vennett/liga-dominio/serieJornada.prueba";
 
 const catalogo = estrategiasEs as Record<string, string>;
 function t(clave: string, valores?: Record<string, string | number>): string {
@@ -145,5 +146,18 @@ describe("tarjetaDatos y TarjetaResultado", () => {
   it("limpia el nombre del archivo PNG al descargar", () => {
     expect(nombreArchivoTarjeta("Calidad sin deuda (2026)")).toBe("vennett-calidad-sin-deuda-2026.png");
     expect(nombreArchivoTarjeta("Acción y Márgenes")).toBe("vennett-accion-y-margenes.png");
+  });
+});
+
+describe("minigráfica semanal de la tarjeta", () => {
+  it("acaba en la misma cifra que da el servidor para la jornada", () => {
+    const ficha: Ficha = {
+      ...fichaBase,
+      jornadas: [{ numero: 2, jornada_total: 12, rentabilidad: 11.1594, sp500: 1.9417 }],
+      rendimiento: { ...fichaBase.rendimiento!, serie: CERRADA },
+    };
+    const fin = extraerDatosTarjeta(ficha, "semana", "es", t)!.puntos.at(-1)!;
+    expect(fin.estrategia).toBeCloseTo(11.1594, 4);
+    expect(fin.sp500).toBeCloseTo(1.9417, 4);
   });
 });

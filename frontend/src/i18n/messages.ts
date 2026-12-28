@@ -75,8 +75,13 @@ export const MESSAGE_SCOPES = {
   },
   avisosAlta: { domains: ["auth", "account"] },
   cuenta: { domains: CUENTA_DOMAINS, keys: CUENTA_KEYS },
-  liga: { domains: [...CUENTA_DOMAINS, "strategies"], keys: CUENTA_KEYS },
-  mias: { domains: [...CUENTA_DOMAINS, "appCrear", "appMias", "builder", "strategies", "seguimiento"], keys: CUENTA_KEYS },
+  // La Liga monta la ficha en columna (escritorio): sus dominios van con los de la cuenta.
+  liga: { domains: [...CUENTA_DOMAINS, "appCrear", "appFicha", "appMias", "builder", "strategies"], keys: CUENTA_KEYS },
+  mias: {
+    domains: [...CUENTA_DOMAINS, "appCrear", "appMias", "builder", "strategies", "seguimiento"],
+    keys: { ...CUENTA_KEYS, appFicha: ["app_ficha_graf_lectura"], pantallas: ["pantalla_sin_dato"] },
+    patterns: { pantallas: [/^pantalla_sector_/] },
+  },
   crear: { domains: [...CUENTA_DOMAINS, "appCrear", "builder", "strategies"], keys: CUENTA_KEYS },
   ficha: { domains: ["app", "appCrear", "appFicha", "appLiga", "appMias", "builder", "league", "strategies"] },
   privadas: { domains: [...CUENTA_DOMAINS, "privateLeagues", "strategies"], keys: CUENTA_KEYS },

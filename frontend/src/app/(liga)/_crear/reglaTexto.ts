@@ -5,7 +5,7 @@ import type { Locale } from "@/i18n/locale";
 // Reglas cuyo único parámetro es un techo; el resto pide un mínimo.
 export const MAXIMOS = new Set(["barata", "pb", "ev_ebitda", "deuda", "deuda_pn", "payout", "beta", "cortos"]);
 export const PORCENTAJES = new Set([
-  "fcf", "rentables", "roa", "margen", "margen_neto", "crecen", "deuda_pn",
+  "fcf", "rentables", "roa", "roe", "margen", "margen_neto", "crecen", "deuda_pn",
   "dividendo", "payout", "castigadas_pct", "fuerza_sp", "directivos", "cortos",
 ]);
 

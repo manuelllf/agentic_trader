@@ -128,9 +128,10 @@ describe("PlanCuentaVista", () => {
   it("sin plan conserva las cuatro opciones de compra", () => {
     const el = montar(null, { ...yo, plan: "gratis", plan_pago: null,
       plan_pago_hasta: null, puede_crear_liga: false, pase_liga: false });
-    expect(el.querySelector("h2")?.textContent).toBe("Gratis");
+    expect(el.querySelector("h2")?.textContent).toBe("Elige un plan");
+    expect(el.querySelector(".cu-badge-plan")?.textContent).toBe("Plan actual: Gratis");
     expect([...el.querySelectorAll("button")].map((b) => b.textContent))
-      .toEqual(["Elegir", "Elegir", "Elegir", "Elegir"]);
+      .toEqual(["Elegir", "Elegir", "Elegir", "Comprar pase de liga"]);
     expect(el.querySelector(".cuenta-plan-pago")).toBeNull();
     expect(el.querySelectorAll("a")).toHaveLength(0);
   });

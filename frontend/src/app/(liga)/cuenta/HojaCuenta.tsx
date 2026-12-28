@@ -20,6 +20,7 @@ import {
 } from "./marco";
 import { PANTALLAS } from "./pantallas";
 import { ContextoHojaCuenta } from "./hojaContexto";
+import { bloquearScrollFondo } from "../_ui/bloqueoScroll";
 import "../_ui/hoja.css";
 import "../liga/ranking.css";
 import "../_ui/grupos.css";
@@ -87,6 +88,10 @@ export function ProveedorHojaCuenta({ children }: { children: ReactNode }) {
   useEffect(() => {
     const d = dialogoRef.current;
     if (abierta && d && !d.open) d.showModal();
+  }, [abierta]);
+  useEffect(() => {
+    if (!abierta) return;
+    return bloquearScrollFondo();
   }, [abierta]);
 
   const nav: NavCuenta = {

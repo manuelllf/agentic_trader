@@ -2,8 +2,9 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { Campana } from "../_avisos/Campana";
-import { Sesion } from "../_sesion/Sesion";
+import { CabeceraApp } from "../_ui/CabeceraApp";
+import { PuntosPaginador } from "../_ui/PuntosPaginador";
+import { usePaginadorHorizontal } from "../_ui/usePaginadorHorizontal";
 import { ErrorLiga, HaloAmbiental } from "../_ui";
 import { EsqueletoRanking } from "../liga/ListaRanking";
 import { HojaElegirLiga } from "./Hojas";
@@ -40,13 +41,13 @@ function MenuMas({
     <div className="pv-menu-raiz" ref={raiz}>
       <button
         type="button"
-        className="pv-mas"
+        className="cab-icono"
         aria-label={t("private_leagues_add_menu")}
         aria-haspopup="menu"
         aria-expanded={abierto}
         onClick={() => setAbierto((a) => !a)}
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
           strokeLinecap="round" aria-hidden="true">
           <path d="M12 4.5v15M4.5 12h15" />
         </svg>
@@ -94,9 +95,6 @@ export function PaginaOtraLiga({
       <h2 id={tieneLigas ? "pv-otra-titulo" : "pv-vacio-titulo"} className="pv-otra-titulo">
         {tieneLigas ? t("private_leagues_other_title") : t("private_leagues_hero_title")}
       </h2>
-      <p className="pv-otra-texto">
-        {tieneLigas ? t("private_leagues_other_text") : t("private_leagues_hero_text")}
-      </p>
       <div className="pv-otra-acciones">
         {puedeCrear && (
           <button type="button" className="pv-boton" onClick={alCrear}>
@@ -115,52 +113,42 @@ export function PaginaOtraLiga({
 export function PaginadorLigas({ idInicial }: { idInicial?: string }) {
   const t = useTranslations();
   const ctx = usePrivadas();
-  const paginadorRef = useRef<HTMLDivElement>(null);
   // null: aún en la liga con la que se entró; se coloca una sola vez para no pisar el deslizamiento.
   const [pagina, setPagina] = useState<number | null>(null);
   const [hojaLigas, setHojaLigas] = useState(false);
-  const colocado = useRef(false);
 
   const lista = Array.isArray(ctx?.ligas) ? ctx.ligas : [];
   const totalPaginas = lista.length + 1;
   const inicial = Math.max(0, lista.findIndex((l) => l.id === idInicial));
   const paginaSegura = Math.max(0, Math.min(pagina ?? inicial, totalPaginas - 1));
+  const [idInicialPrevio, setIdInicialPrevio] = useState<string | undefined>(idInicial);
+  // Si idInicial cambia por fuera (aviso, enlace o atras), se sincroniza por valor.
+  if (idInicial !== idInicialPrevio && (lista.length > 0 || !idInicial)) {
+    setIdInicialPrevio(idInicial);
+    const destinoIdx = idInicial ? lista.findIndex((l) => l.id === idInicial) : 0;
+    if (destinoIdx >= 0 && destinoIdx !== paginaSegura) {
+      setPagina(destinoIdx);
+    }
+  }
   const ligaActiva = lista[paginaSegura] ?? null;
 
-  const irAPagina = (idx: number, suave = true) => {
-    const seguro = Math.max(0, Math.min(idx, totalPaginas - 1));
-    setPagina(seguro);
-    const el = paginadorRef.current;
-    if (el && el.clientWidth > 0) {
-      el.scrollTo({ left: seguro * el.clientWidth, behavior: suave ? "smooth" : "auto" });
-    }
-    const destino = lista[seguro];
+  const reemplazarUrl = (idx: number) => {
+    const destino = lista[idx];
     try {
       window.history.replaceState(null, "", destino ? `/privadas/${destino.id}` : "/privadas");
     } catch { /* sin historial en pruebas */ }
   };
 
-  useEffect(() => {
-    if (colocado.current || lista.length === 0) return;
-    const el = paginadorRef.current;
-    if (el && el.clientWidth > 0) {
-      el.scrollTo({ left: inicial * el.clientWidth, behavior: "auto" });
-      colocado.current = true;
-    }
-  }, [lista.length, inicial]);
-
-  const alDesplazar = () => {
-    const el = paginadorRef.current;
-    if (!el || el.clientWidth <= 0) return;
-    const idx = Math.max(0, Math.min(totalPaginas - 1, Math.round(el.scrollLeft / el.clientWidth)));
-    if (idx !== paginaSegura) {
+  const { paginadorRef, progreso, irAPagina, alScroll: alDesplazar } = usePaginadorHorizontal({
+    activo: lista.length > 0,
+    total: totalPaginas,
+    pagina: paginaSegura,
+    onPagina: (idx) => {
       setPagina(idx);
-      const destino = lista[idx];
-      try {
-        window.history.replaceState(null, "", destino ? `/privadas/${destino.id}` : "/privadas");
-      } catch { /* sin historial en pruebas */ }
-    }
-  };
+      reemplazarUrl(idx);
+    },
+  });
+  const progresoSeguro = Math.max(0, Math.min(progreso, Math.max(0, totalPaginas - 1)));
 
   const sesionLista = ctx ? ctx.estado !== "cargando" : true;
   const fallo = ctx?.fallo || typeof ctx?.ligas === "string";
@@ -168,19 +156,10 @@ export function PaginadorLigas({ idInicial }: { idInicial?: string }) {
   const puedeCrear = Boolean(ctx?.puedeCrear);
   const abrirUnirse = ctx?.abrirUnirse ?? (() => {});
   const abrirCrear = ctx?.abrirCrear ?? (() => {});
-
-
   return (
     <div className="pv-movil">
-      <header className="cab centrada pv-cab-movil">
-        <Sesion />
-        {/* Como la app: título fijo; se cambia de liga deslizando o con los puntos de abajo. */}
-        <h1 className="cab-titulo">{t("private_leagues_title")}</h1>
-        <div className="cab-der">
-          <MenuMas puedeCrear={puedeCrear} alUnirse={abrirUnirse} alCrear={abrirCrear} />
-          <Campana variante="cabecera" />
-        </div>
-      </header>
+      <CabeceraApp grande titulo={t("private_leagues_title")}
+        derecha={<MenuMas puedeCrear={puedeCrear} alUnirse={abrirUnirse} alCrear={abrirCrear} />} />
 
       {cargando ? (
         <div className="pv-movil-pad"><EsqueletoRanking filas={4} /></div>
@@ -192,30 +171,15 @@ export function PaginadorLigas({ idInicial }: { idInicial?: string }) {
         />
       ) : (
         <>
-          {totalPaginas > 1 && (
-            <div
-              className="pv-puntos"
-              role="tablist"
-              aria-label={t("private_leagues_page_of", { current: paginaSegura + 1, total: totalPaginas })}
-            >
-              {Array.from({ length: totalPaginas }, (_, i) => {
-                const l = lista[i];
-                const etiqueta = l ? l.nombre : t("private_leagues_other_title");
-                return (
-                  <button
-                    key={l?.id ?? "otra"}
-                    type="button"
-                    role="tab"
-                    aria-selected={i === paginaSegura}
-                    aria-label={etiqueta}
-                    className={`pv-punto${i === paginaSegura ? " activo" : ""}`}
-                    onClick={() => irAPagina(i)}
-                  />
-                );
-              })}
-            </div>
-          )}
-
+          <PuntosPaginador
+            className="pv-puntos"
+            total={totalPaginas}
+            activa={paginaSegura}
+            progreso={progresoSeguro}
+            etiquetaGrupo={t("private_leagues_page_of", { current: paginaSegura + 1, total: totalPaginas })}
+            etiquetaPunto={(i) => lista[i]?.nombre ?? t("private_leagues_other_title")}
+            onIr={irAPagina}
+          />
           <div className="pv-paginador" ref={paginadorRef} onScroll={alDesplazar}>
             {/* Solo la liga visible y sus vecinas piden su detalle; las demás se cargan al acercarse. */}
             {lista.map((liga, i) => (

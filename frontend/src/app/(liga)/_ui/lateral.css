@@ -37,7 +37,7 @@
     --bg: var(--rl-bg-base); --surface: var(--rl-surface-base);
   }
   /* Dentro de la superficie no hay más tarjetas: los bloques son zonas de tono, sin borde. */
-  .lg:has(.rl) .scroll :is(.lv-jornadas, .mi-maestro, .mi-detalle, .cu-detalle, .fi-desk-izq, .pv-lateral, .cr-cab-icono, .pv-maestro .pv-grupo-lista, .cu-sin-sesion, .cr-est-muro-bloque, .cr-est-cab-btn, .cr-firmar-lateral .cr-panel-derecho) {
+  .lg:has(.rl) .scroll :is(.lv-jornadas, .mi-maestro, .mi-detalle, .fi-desk-izq, .pv-lateral, .cab-icono, .pv-maestro .pv-grupo-lista, .cu-sin-sesion, .cr-est-muro-bloque, .cr-est-cab-btn, .cr-firmar-lateral .cr-panel-derecho) {
     border-color: transparent !important;
   }
   .lg:has(.rl) .cu-dividida > .cu-dos { margin-top: 12px; }

@@ -5,14 +5,17 @@
 // ve sin cuenta). Sin temporada todavía (hoy: todos los campos de `/liga/publico/portada` son `null`) se
 // enseña un estado vacío honesto en vez de inventar filas.
 
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import type { Locale } from "@/i18n/locale";
 import { rutaEnIdioma } from "@/i18n/rutas";
 import { Actividad, BarraPestanas, CabeceraApp, Cargando, ErrorLiga, Vacio } from "../_ui";
+import { claseRetorno } from "../_ui/claseRetorno";
 import { useTituloEnCabecera } from "../_ui/useTituloEnCabecera";
+import { useMedia } from "../_ui/useMedia";
+import dynamic from "next/dynamic";
 import { guardarVolver } from "@/lib/liga/volver";
 import { irAPagina } from "@/lib/navegar";
 import {
@@ -20,7 +23,7 @@ import {
   type Clasificacion, type JornadaDetalle, type Portada, type SignosJornada,
 } from "@/lib/liga/api";
 import { TarjetaJornadas, type Signo, type VistaJornadaTarjeta } from "./TarjetaJornadas";
-import { fecha, jornadaEmpezada } from "@vennett/liga-dominio";
+import { fecha, jornadaEmpezada, porcentaje } from "@vennett/liga-dominio";
 import { useSesion } from "../_sesion/SesionContext";
 import { useCache, useCacheLectura } from "@/lib/liga/cache";
 import { anioDeLiga } from "@/lib/liga/anio";
@@ -34,6 +37,11 @@ import { EsqueletoRanking, ListaRanking } from "./ListaRanking";
 import { cabeceraDeJornada, entradasDeJornada, pieDeJornada, semanaVisible } from "./VistaJornada";
 import "../_ui/grupos.css";
 import "../_ui/paginas.css";
+
+const FichaContenido = dynamic(
+  () => import("../ficha/[id]/FichaContenido").then((m) => m.FichaContenido),
+  { ssr: false },
+);
 
 type Vista = "semana" | "tabla" | "actividad";
 
@@ -101,14 +109,22 @@ function LigaContenido() {
   const parametros = useSearchParams();
   const { yo, estado } = useSesion();
   const ahora = useAhora();
-  const titulo = useRef<HTMLHeadingElement>(null);
+  const titulo = useRef<HTMLElement | null>(null);
   const [principal, setPrincipal] = useState<HTMLDivElement | null>(null);
+  const [jornadaElegida, setJornadaElegida] = useState<number | null>(null);
   useGomaEscritorio(principal);
   useTituloEnCabecera(titulo);
   // La actividad es solo para el admin: a los demás, la pestaña no existe y la vista cae a «Esta semana».
   const admin = yo?.admin === true;
   const pedida = parametros.get("vista");
   const vista: Vista = pedida === "tabla" ? "tabla" : pedida === "actividad" && admin ? "actividad" : "semana";
+  const escritorio = useMedia("(min-width: 1024px)");
+  const fichaParam = parametros.get("ficha");
+  const [saliendo, setSaliendo] = useState<string | null>(null);
+  const fichaMostrada = fichaParam ?? saliendo;
+  const fichaEnSalida = saliendo !== null && fichaMostrada === saliendo;
+  const dosColumnas = escritorio && fichaMostrada !== null && vista !== "actividad" && estado === "dentro";
+  const ancha = escritorio && fichaParam === null && saliendo === null && vista !== "actividad";
   const setVista = (valor: Vista) => {
     const query = new URLSearchParams(parametros.toString());
     if (valor !== "semana") query.set("vista", valor); else query.delete("vista");
@@ -218,19 +234,119 @@ function LigaContenido() {
         diaInicio: enJuego.dia_inicio, signos,
         ganan: signos.filter((s) => s === "+").length, total: signos.length, sp: sp == null ? null : Number(sp) });
     }
-    return lista.slice(-10);
+    return lista.sort((a, b) => a.numero - b.numero).slice(-10);
   })();
+  // Con sesión, la cabecera enseña la cifra compacta de la jornada elegida al subir el resumen; sin sesión, el título de siempre.
+  const selCabecera = jornadasTarjeta.find((j) => j.id === jornadaElegida)
+    ?? jornadasTarjeta.find((j) => j.enJuego) ?? jornadasTarjeta[jornadasTarjeta.length - 1];
+  const tituloBarra = estado === "dentro" && selCabecera && !selCabecera.pendiente && selCabecera.sp !== null
+    ? porcentaje(selCabecera.sp, 1, locale) : t("league_titulo");
+  const spCabecera = estado === "dentro" && selCabecera && !selCabecera.pendiente && selCabecera.sp !== null
+    ? selCabecera.sp : null;
+  const cifraBarra = spCabecera !== null ? porcentaje(spCabecera, 1, locale) : null;
+  const tonoCrudo = claseRetorno(spCabecera, 1);
+  const cifraBarraTono = spCabecera === null ? undefined : (tonoCrudo || "neutro");
+  const cerrarFicha = () => {
+    if (!fichaParam) return;
+    const query = new URLSearchParams(parametros.toString());
+    query.delete("ficha");
+    const url = rutaEnIdioma(`/liga${query.size ? `?${query}` : ""}`, locale);
+    const reducido = typeof window !== "undefined" && typeof window.matchMedia === "function"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducido) {
+      router.push(url, { scroll: false });
+      return;
+    }
+    // La propia salida desmonta a los 200 ms en su efecto; aquí solo se marca.
+    setSaliendo(fichaParam);
+  };
+
+  // A los 200 ms de fundido, la URL deja de llevar ?ficha= y la columna se desmonta.
+  // Si entre medias se navegó por detrás (atrás/adelante), no se empuja nada: solo se desmonta.
+  useEffect(() => {
+    if (!saliendo) return;
+    const query = new URLSearchParams(parametros.toString());
+    query.delete("ficha");
+    const url = rutaEnIdioma(`/liga${query.size ? `?${query}` : ""}`, locale);
+    const temporizador = window.setTimeout(() => {
+      setSaliendo(null);
+      if (new URLSearchParams(window.location.search).get("ficha") === saliendo) {
+        router.push(url, { scroll: false });
+      }
+    }, 200);
+    return () => window.clearTimeout(temporizador);
+  }, [saliendo, parametros, router, locale]);
+
+  // Escape cierra la ficha abierta en escritorio, salvo con una hoja por encima.
+  useEffect(() => {
+    if (!dosColumnas || !fichaParam) return;
+    const alPulsar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      cerrarFicha();
+    };
+    window.addEventListener("keydown", alPulsar);
+    return () => window.removeEventListener("keydown", alPulsar);
+  });
+
+  // Al elegir, la fila se queda a la misma altura en pantalla aunque la lista pase a su columna.
+  const [yFilaElegida, setYFilaElegida] = useState<number | null>(null);
+  // Al cerrar, el foco vuelve a la fila que estaba abierta.
+  const fichaPrevia = useRef<string | null>(null);
+  useEffect(() => {
+    const previa = fichaPrevia.current;
+    fichaPrevia.current = fichaParam;
+    if (previa !== null && previa !== fichaParam && escritorio && principal) {
+      if (fichaParam !== null && yFilaElegida !== null) {
+        const y0 = yFilaElegida;
+        const id = fichaParam;
+        const raf = requestAnimationFrame(() => {
+          setYFilaElegida(null);
+          const fila = principal.querySelector<HTMLElement>(`[data-clave=${JSON.stringify(id)}]`);
+          if (fila) principal.scrollTop += fila.getBoundingClientRect().top - y0;
+        });
+        return () => cancelAnimationFrame(raf);
+      }
+      if (fichaParam === null && saliendo === null) {
+        principal.querySelector<HTMLButtonElement>(`[data-clave=${JSON.stringify(previa)}] button`)?.focus();
+      }
+    }
+  }, [fichaParam, escritorio, principal, saliendo, yFilaElegida]);
 
   const abrir = (id: string | null) => {
-    if (id) guardarVolver(t("ficha_volver_liga"), `/liga${vista !== "semana" ? `?vista=${vista}` : ""}`, id);
-    router.push(id ? `/ficha/${id}` : rutaEnIdioma(`/entrar?next=${encodeURIComponent("/liga")}`, locale));
+    if (!id) {
+      router.push(rutaEnIdioma(`/entrar?next=${encodeURIComponent("/liga")}`, locale));
+      return;
+    }
+    if (escritorio && estado === "dentro") {
+      // Tocar otra vez la fila abierta la cierra; si estaba saliendo, la reabre.
+      if (fichaParam === id) {
+        if (saliendo !== null) { setSaliendo(null); return; }
+        cerrarFicha();
+        return;
+      }
+      if (saliendo !== null) setSaliendo(null);
+      const fila = principal?.querySelector<HTMLElement>(`[data-clave=${JSON.stringify(id)}]`);
+      setYFilaElegida(fila ? fila.getBoundingClientRect().top : null);
+      const query = new URLSearchParams(parametros.toString());
+      query.set("ficha", id);
+      router.push(rutaEnIdioma(`/liga?${query}`, locale), { scroll: false });
+      return;
+    }
+    guardarVolver(t("ficha_volver_liga"), `/liga${vista !== "semana" ? `?vista=${vista}` : ""}`, id);
+    router.push(`/ficha/${id}`);
   };
+
+
+  const conSesion = estado === "dentro";
+  const tituloPagina = conSesion
+    ? <><span className="lv-titulo-movil">{t("league_titulo")}</span><span className="lv-titulo-escritorio">{t("app_liga_titulo_escritorio", { anio })}</span></>
+    : t("league_titulo");
 
   if (cargandoPortada) {
     return (
-      <main className="scroll liga-escritorio lv-pagina">
-        <CabeceraApp anio={anio} tituloBarra={t("league_titulo")} />
-        <h1 ref={titulo} className="lv-titulo">{t("league_titulo")}</h1>
+      <main className={`scroll liga-escritorio lv-pagina${ancha ? " lv-ancha" : ""}`}>
+        <CabeceraApp anio={anio} tituloBarra={tituloBarra} cifraBarra={cifraBarra} cifraBarraTono={cifraBarraTono} />
+        <h1 ref={(el) => { titulo.current = el; }} className="lv-titulo">{tituloPagina}</h1>
         <p className="meta anio-escritorio">{anio}</p>
         <div style={{ marginTop: 20 }}><EsqueletoRanking filas={6} /></div>
         <BarraPestanas />
@@ -240,9 +356,9 @@ function LigaContenido() {
 
   if (typeof portada === "string") {
     return (
-      <main className="scroll liga-escritorio lv-pagina">
-        <CabeceraApp anio={anio} tituloBarra={t("league_titulo")} />
-        <h1 ref={titulo} className="lv-titulo">{t("league_titulo")}</h1>
+      <main className={`scroll liga-escritorio lv-pagina${ancha ? " lv-ancha" : ""}`}>
+        <CabeceraApp anio={anio} tituloBarra={tituloBarra} cifraBarra={cifraBarra} cifraBarraTono={cifraBarraTono} />
+        <h1 ref={(el) => { titulo.current = el; }} className="lv-titulo">{tituloPagina}</h1>
         <p className="meta anio-escritorio">{anio}</p>
         <ErrorLiga titulo={t("league_error_portada")} mensaje={portada}
                    accion={{ texto: t("league_reintentar"), onClick: refrescarPortada }} />
@@ -269,6 +385,7 @@ function LigaContenido() {
     ? entradasDeClasificacion({ clasificacion: tablaVisible, miAlias, onAbrir: abrir }, textosHuecosClasificacion(tablaVisible, traducir))
     : null;
   const rankingDeVista = entradasTabla && tablaVisible ? {
+    spBar: tablaVisible.sp_temporada,
     entradas: entradasTabla,
     cabecera: cabeceraDeClasificacion(tablaVisible, traducir, locale),
     pie: t("league_pie_orden"),
@@ -278,6 +395,7 @@ function LigaContenido() {
       </p>
     ) : null,
   } : entradasSemana && entradasSemana.length > 0 && typeof jornadaMuestra === "object" && jornadaMuestra ? {
+    spBar: jornadaMuestra.jornada.sp_rentabilidad,
     entradas: entradasSemana,
     cabecera: cabeceraDeJornada(jornadaMuestra, traducir, locale),
     pie: pieDeJornada(jornadaMuestra, traducir, locale),
@@ -286,9 +404,9 @@ function LigaContenido() {
   const jornadaSubtitulo = (typeof jornadaMuestra === "object" && jornadaMuestra ? jornadaMuestra.jornada : null)
     ?? portada.en_juego ?? portada.ultima_cerrada?.jornada ?? null;
   return (
-    <main className={`scroll liga-escritorio lv-pagina${jornadaSubtitulo ? " con-temporada-jornada" : " sin-jornada-subtitulo"}`}>
-      <CabeceraApp anio={anio} tituloBarra={t("league_titulo")} />
-      <h1 ref={titulo} className="lv-titulo">{t("league_titulo")}</h1>
+    <main className={`scroll liga-escritorio lv-pagina${jornadaSubtitulo ? " con-temporada-jornada" : " sin-jornada-subtitulo"}${dosColumnas ? " con-ficha" : ""}${ancha ? " lv-ancha" : ""}`}>
+      <CabeceraApp anio={anio} tituloBarra={tituloBarra} cifraBarra={cifraBarra} cifraBarraTono={cifraBarraTono} />
+      <h1 ref={(el) => { titulo.current = el; }} className="lv-titulo">{tituloPagina}</h1>
       <p className="meta anio-escritorio">{anio}</p>
 
       {temporada === null ? (
@@ -303,7 +421,7 @@ function LigaContenido() {
         />
       ) : (
         <>
-          {jornadaSubtitulo ? (
+          {(!conSesion || jornadasTarjeta.length === 0) && (jornadaSubtitulo ? (
             <>
               <p className="lv-sub lv-sub-movil">
                 {t("league_jornada_de", { round: jornadaSubtitulo.numero, total: temporada.n_jornadas })}
@@ -316,11 +434,17 @@ function LigaContenido() {
             <p className="lv-sub">
               {resumenJuego(portada, (key, values) => t(key, values))}
             </p>
-          )}
+          ))}
           <div className={`lv-escritorio-grid${jornadasTarjeta.length > 0 ? " con-jornadas" : ""}`}>
             {jornadasTarjeta.length > 0 && (
-              <aside className="lv-aside">
-                <TarjetaJornadas jornadas={jornadasTarjeta} />
+              <aside className="lv-aside" ref={conSesion ? (el) => { titulo.current = el; } : undefined}>
+                <TarjetaJornadas jornadas={jornadasTarjeta} cabecera={conSesion}
+                  elegidaId={jornadaElegida} onElegir={setJornadaElegida}
+                  subtitulo={!conSesion || jornadaSubtitulo ? undefined : (
+                    <p className="lv-sub">
+                      {resumenJuego(portada, (key, values) => t(key, values))}
+                    </p>
+                  )} />
               </aside>
             )}
             <div className="lv-principal" ref={setPrincipal}>
@@ -333,15 +457,17 @@ function LigaContenido() {
                                accion={{ texto: t("league_reintentar"), onClick: refrescarActividad }} />
                   ) : <Actividad items={actividad.items} />
               ) : rankingDeVista ? (
-                <>
+                <div className="lv-bloque">
                   {rankingDeVista.nota}
                   <ListaRanking
                     cabecera={rankingDeVista.cabecera}
-                    modos={["rent", "vs"]}
-                    etiquetas={{ vs: t("league_modo_vs"), rent: t("league_orden_rentabilidad") }}
+                    spBar={rankingDeVista.spBar}
+                    ancha={ancha}
+                    seleccionada={dosColumnas ? fichaParam : null}
+                    planaSinSerie={vista === "semana"}
                     entradas={rankingDeVista.entradas} />
                   {rankingDeVista.pie && <p className="lv-pie">{rankingDeVista.pie}</p>}
-                </>
+                </div>
               ) : vista === "tabla" ? (
                 errorVisible ? (
                   <ErrorLiga titulo={t("league_error_clasificacion")} mensaje={errorVisible}
@@ -369,6 +495,11 @@ function LigaContenido() {
               )}
             </div>
           </div>
+          {dosColumnas && fichaMostrada && (
+            <div className={`lv-col-ficha${fichaEnSalida ? " saliendo" : ""}`} key={fichaMostrada}>
+              <FichaContenido id={fichaMostrada} variante="columna" alCerrar={cerrarFicha} />
+            </div>
+          )}
         </>
       )}
 

@@ -23,7 +23,7 @@ export function HojaCarteraViva({ abierta, previa, sectores, nEmpresas, alAbrirE
   const huecos = elegidas.length > 0 ? Math.max(0, nEmpresas - elegidas.length) : 0;
 
   return (
-    <Hoja abierta={abierta} titulo={t("app_crear_dock_sub")} accion={t("app_crear_listo")} onCerrar={alCerrar}>
+    <Hoja abierta={abierta} titulo={t("app_crear_dock_sub")} cancelar={t("app_crear_cancelar")} accion={t("app_crear_listo")} onCerrar={alCerrar}>
       <div className="cr-hoja-pad cr-hoja-cartera">
         {elegidas.length === 0 ? (
           <p className="cr-hoy-vacio">{t("builder_cartera_viva_vacia")}</p>

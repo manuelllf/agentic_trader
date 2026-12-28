@@ -124,7 +124,6 @@ html[data-theme="dark"] .lg {
 }
 /* Si la pantalla pinta su propio halo teñido (Privadas o Mías) o es la portada, el halo base se aparta. */
 .lg:has(.halo-ambiental.propio) > .halo-ambiental.base,
-.lg:has(.mi-halo) > .halo-ambiental.base,
 .lg:has(.portada) > .halo-ambiental.base { display: none; }
 .lg *, .lg *::before, .lg *::after { box-sizing: border-box; }
 .lg h1, .lg h2, .lg h3, .lg p, .lg ul { margin: 0; }
@@ -146,18 +145,42 @@ html[data-theme="dark"] .lg {
 .lg .wordmark svg { display: block; height: 24px; width: auto; }
 
 :is(.lg, .salas) .pwa-install {
-  position: fixed; z-index: 50; bottom: calc(80px + env(safe-area-inset-bottom));
-  left: 12px; right: 12px; max-width: 440px; margin: auto;
-  display: flex; align-items: center; gap: 10px; padding: 12px;
-  border: 1px solid var(--line2, #3A3E43); border-top: 3px solid #0B6E68;
-  background: var(--bg, #0E0F10); color: var(--ink, #F3F4F4);
-  font-size: 13px; line-height: 1.4;
+  --pwa-fondo: #EDF5F1; --pwa-tinta: #101415; --pwa-suave: #4A5556; --pwa-accion: #0B6E68; --pwa-accion-tinta: #FFFFFF;
+  position: fixed; z-index: 50; bottom: calc(92px + env(safe-area-inset-bottom));
+  left: 16px; right: 16px; max-width: 420px; margin: auto;
+  display: flex; align-items: center; gap: 12px; padding: 12px 4px 12px 12px; border-radius: 28px;
+  background: var(--pwa-fondo); color: var(--pwa-tinta);
+  box-shadow: 0 2px 6px rgba(6, 36, 32, .08), 0 14px 34px rgba(6, 36, 32, .18);
+  animation: pwa-entra 260ms ease-out;
 }
-:is(.lg, .salas) .pwa-install p { margin: 0; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) :is(.lg, .salas) .pwa-install {
+    --pwa-fondo: #10211F; --pwa-tinta: #F2F7F5; --pwa-suave: #B3C2BE; --pwa-accion: #4FA39D; --pwa-accion-tinta: #061A18;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 14px 34px rgba(0, 0, 0, .5);
+  }
+}
+html[data-theme="dark"] .lg .pwa-install, .salas .pwa-install {
+  --pwa-fondo: #10211F; --pwa-tinta: #F2F7F5; --pwa-suave: #B3C2BE; --pwa-accion: #4FA39D; --pwa-accion-tinta: #061A18;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 14px 34px rgba(0, 0, 0, .5);
+}
+:is(.lg, .salas) .pwa-install img { flex: none; }
+:is(.lg, .salas) .pwa-install p { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; }
+:is(.lg, .salas) .pwa-install strong { font-size: 16px; line-height: 22px; font-weight: 600; }
+:is(.lg, .salas) .pwa-install span { font-size: 13px; line-height: 18px; color: var(--pwa-suave); }
+:is(.lg, .salas) .pwa-install button { flex: none; min-height: 44px; border: 0; font: inherit; cursor: pointer; }
 :is(.lg, .salas) .pwa-install-action {
-  margin-left: auto; min-height: 44px; padding: 0 12px; border: 0;
-  background: var(--btn, #4FA39D); color: var(--btn-ink, #0E0F10);
-  font: inherit; font-weight: 700; cursor: pointer;
+  padding: 0 16px; border-radius: 999px; background: var(--pwa-accion); color: var(--pwa-accion-tinta);
+  font-size: 15px; font-weight: 600;
+}
+:is(.lg, .salas) .pwa-install-cerrar {
+  display: grid; place-items: center; width: 44px; margin-left: -8px; padding: 0; background: none; color: var(--pwa-suave);
+}
+@keyframes pwa-entra { from { opacity: 0; transform: translateY(12px); } }
+@media (min-width: 1024px) {
+  :is(.lg, .salas) .pwa-install { left: auto; right: 24px; bottom: 24px; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.lg, .salas) .pwa-install { animation: none; }
 }
 
 .lg .btn {
@@ -306,8 +329,19 @@ html[data-theme="dark"] .lg {
 .lg .cab { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; height: 52px; }
 /* Columnas iguales a cada lado para que el título quede centrado aunque la derecha lleve dos botones. */
 .lg .cab.centrada { grid-template-columns: 88px minmax(0, 1fr) 88px; }
-.lg .cab-titulo { grid-column: 2; margin: 0; text-align: center; font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lg .cab-titulo { grid-column: 2; margin: 0; text-align: center; font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .lg .cab-der { position: relative; display: flex; align-items: center; justify-self: end; }
+/* Título grande a la izquierda y cápsula a la derecha. */
+.lg .cab.centrada.grande { display: flex; align-items: center; gap: 8px; }
+.lg .cab.centrada.grande > :not(.cab-titulo, .cab-der, .cab-velo, .cab-capsula-fondo, .cab-titulo-capsula) { display: none; }
+.lg .cab.centrada.grande .cab-titulo { flex: 1; min-width: 0; text-align: left; font-size: 34px; line-height: 40px; font-weight: 700; letter-spacing: -.02em; }
+.lg .cab.centrada.grande .cab-der { flex: none; }
+/* Sin campana la cápsula mide menos: la cabecera sigue en 64. */
+@media (max-width: 1023px) { .lg .cab.centrada.grande { min-height: 64px; } }
+/* Botón de icono de una cabecera: el mismo blanco de 48 que la campana. */
+.lg .cab-icono { display: grid; place-items: center; width: 48px; height: 48px; color: var(--ink); transition: opacity .15s; }
+.lg .cab-icono svg { width: 22px; height: 22px; }
+.lg .cab-icono:active { opacity: .7; }
 .lg .cab .cuenta { position: relative; justify-self: start; }.lg .cuenta-boton {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px 0 12px;
   min-width: 0; max-width: 100%; border: 0; background: transparent; color: var(--ink2); font: inherit; font-size: 16px;
@@ -375,8 +409,6 @@ html[data-theme="dark"] .lg {
   .lg .cab.cab-sello, .lg .cab.centrada { position: sticky; top: 0; z-index: 10; gap: 10px; height: auto; min-height: 52px;
     margin: 0 calc(-1 * var(--page-gutter)); padding: calc(8px + env(safe-area-inset-top)) var(--page-gutter) 8px;
     transition: background-color .25s cubic-bezier(.32, .72, 0, 1); }
-  html[data-superado] .lg .cab.cab-sello, html[data-superado] .lg .cab.centrada { background: color-mix(in srgb, var(--bg) 88%, transparent);
-    -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
   .lg .cab .puntos { width: 44px; height: 44px; margin-left: -12px; border: 0; border-radius: 0; background: none; color: var(--accent); }
   .lg .cab .puntos svg { width: 22px; height: 22px; }
   .lg .cab .campana { color: var(--accent); }
@@ -435,19 +467,32 @@ html[data-theme="dark"] .lg {
 @media (max-width: 1023px) {
   .lg .tabbar {
     left: 16px; right: 16px; bottom: calc(10px + env(safe-area-inset-bottom)); transform: none; width: auto;
-    max-width: 528px; margin: 0 auto; height: 58px; padding: 4px; border: 0; border-radius: 999px;
+    max-width: 528px; margin: 0 auto; height: 58px; padding: 4px; border: 0; border-radius: 999px; background: none;
+    /* Bloquea el scroll vertical y el menú contextual desde touchstart; los bordes de pantalla quedan libres. */
+    touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+  }
+  /* El fondo va en su capa: la cápsula puede encogerse sin encoger los objetivos táctiles. */
+  .lg .tabbar .barra-fondo {
+    position: absolute; inset: 0; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
     background: color-mix(in srgb, var(--surface) 80%, transparent);
     -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 4px 18px rgba(0, 0, 0, .14);
   }
   /* Cinco pestañas como la app: tinta clara en reposo, petróleo la activa sobre una pastilla más oscura que el cristal. */
-  .lg .tabbar { grid-template-columns: repeat(5, 1fr); border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+  .lg .tabbar { grid-template-columns: repeat(5, 1fr); }
   .lg .tabbar button, .lg .tabbar a { min-height: 0; gap: 2px; border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--ink); }
   .lg .tabbar button[aria-current="page"], .lg .tabbar a[aria-current="page"] { color: var(--accent); }
-  .lg .tabbar a { position: relative; z-index: 1; transition: transform .15s; }
+  .lg .tabbar a { position: relative; z-index: 1; transition: transform .15s; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
   .lg .tabbar a:active { transform: scale(.97); }
   .lg .tabbar svg { stroke-width: 1.7; }
   .lg .tabbar a[aria-current="page"] svg .relleno { fill: currentColor; }
   .lg .tabbar a[aria-current="page"] svg .hueco { stroke: var(--surface); stroke-width: 2; }
+  /* Al deslizar, solo la pestaña bajo la pastilla lleva aspecto activo sin tocar aria-current. */
+  .lg .tabbar.deslizando a[aria-current="page"]:not(.bajo-pastilla) { color: var(--ink); }
+  .lg .tabbar.deslizando a[aria-current="page"]:not(.bajo-pastilla) svg .relleno { fill: none; }
+  .lg .tabbar.deslizando a[aria-current="page"]:not(.bajo-pastilla) svg .hueco { stroke: currentColor; stroke-width: 1.7; }
+  .lg .tabbar a.bajo-pastilla { color: var(--accent); }
+  .lg .tabbar a.bajo-pastilla svg .relleno { fill: currentColor; }
+  .lg .tabbar a.bajo-pastilla svg .hueco { stroke: var(--surface); stroke-width: 2; }
   .lg .tabbar .barra-pastilla { position: absolute; top: 4px; bottom: 4px; z-index: 0; border-radius: 999px;
     background: color-mix(in srgb, var(--bg) 55%, transparent); left: calc(4px + var(--indice, 0) * (100% - 8px) / 5); width: calc((100% - 8px) / 5);
     view-transition-name: barra-pastilla; }
@@ -481,6 +526,8 @@ html[data-theme="dark"] .lg {
     --ancho-lectura: 720px;
     --ancho-formulario: 480px;
     --margen-escritorio: 40px;
+    /* Margen de las pantallas con sesión: el mismo en todas, para que el título no salte al cambiar. */
+    --vi-marg: clamp(24px, calc(24px + (100vw - 1024px) * .058), 48px);
   }
   @media (min-width: 1440px) { .lg { --ancho-app: 1360px; } }
   .lg:has(.rl) .halo-ambiental { left: var(--rail-ancho); transition: left 200ms, background 280ms ease; }
@@ -674,7 +721,6 @@ html[data-theme="dark"] .lg {
 .lg .review h3 { font-size: 17px; font-weight: 700; }
 .lg .review p { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 16px; line-height: 1.5; color: var(--ink2); }
 
-.lg .cta { display: grid; gap: 10px; margin-top: 24px; }
 
 /* ---- «Si jugara hoy»: filas `.pick` -------------------------------------------------------------- */
 
@@ -813,23 +859,6 @@ html[data-theme="dark"] .lg {
 
 .lg .legend { display: grid; gap: 8px; margin-top: 16px; font-size: 15px; line-height: 1.5; color: var(--ink2); }
 
-.lg .sheet {
-  position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--bg);
-}
-.lg .sheet-h {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 14px 6px 6px;
-  border-bottom: 1px solid var(--line);
-}
-.lg .back {
-  display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 10px;
-  border: 0; background: none; font: inherit; font-size: 16px; font-weight: 700; color: var(--ink);
-  cursor: pointer; text-decoration: none;
-}
-.lg .sheet-b { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 18px 16px 32px; }
-.lg .sheet-f {
-  display: flex; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line); background: var(--bg);
-}
 
 .lg .story { margin-top: 20px; font-size: 18px; line-height: 1.35; font-weight: 700; color: var(--ink); }
 .lg .story .num { font-weight: 700; }
@@ -861,8 +890,6 @@ html[data-theme="dark"] .lg {
   border-top: 2.4px solid var(--accent);
 }
 .lg .rend-lectura .sec-2 small::before { border-top: 1.6px solid var(--muted); }
-.lg .rend-periodos { margin-top: 12px; }
-.lg .rend-periodos button { min-width: 0; min-height: 44px; padding: 0 2px; font-size: clamp(13px, 3.9vw, 15px); }
 .lg .rend-lectura b { display: block; font-size: 24px; line-height: 1.15; letter-spacing: -.01em; color: var(--ink); }
 .lg .rend-lectura .sec-2 b { font-size: 19px; font-weight: var(--w-strong); color: var(--ink2); }
 .lg .rend-lectura .dif b { font-size: 19px; font-weight: var(--w-strong); }
@@ -1169,11 +1196,7 @@ html[data-theme="dark"] .lg {
    delante para ganar a `.lg .sencilla-cuerpo p`. */
 .lg .sencilla-cuerpo.arriba > #plan { width: 100%; max-width: 28rem; }
 .lg .cuenta-plan { padding-top: 18px; border-top: 1px solid var(--line); }
-.lg .cuenta-plan .cuenta-plan-etiqueta { margin: 0; font-size: 15px; line-height: 20px; color: var(--muted); }
-.lg .cuenta-plan .cuenta-plan-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .lg .cuenta-plan .cuenta-plan-titulo { margin: 0; font-size: 20px; font-weight: var(--w-num); letter-spacing: -.01em; color: var(--ink); }
-.lg .cuenta-plan .cuenta-plan-subtitulo { margin: 0; font-size: 16px; font-weight: var(--w-strong); color: var(--ink); }
-.lg .cuenta-plan .cuenta-plan-precio { font-size: 16px; font-weight: var(--w-strong); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lg .cuenta-plan .cuenta-plan-nota { margin: 0; font-size: 15px; line-height: 1.45; color: var(--muted); }
 .lg .cuenta-plan .cuenta-plan-lista { list-style: none; margin: 0; padding: 0; }
 .lg .cuenta-plan .cuenta-plan-fila { display: flex; align-items: center; gap: 12px; min-height: 68px; border-top: 1px solid var(--line); }
@@ -1203,8 +1226,6 @@ html[data-theme="dark"] .lg {
 .lg .interruptor:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .lg .interruptor::before, .lg .interruptor::after { transition: none; } }
 
-.lg .cartera-hoja-velo { position: fixed; inset: 0; z-index: 20; background: var(--shadow); }
-.lg .sheet.cartera-hoja { top: auto; max-height: 85dvh; border-radius: var(--radius-card) var(--radius-card) 0 0; padding-bottom: env(safe-area-inset-bottom); }
 
 @media (min-width: 1024px) {
   .lg .sencilla:not(.con-barra):not(.acc) {

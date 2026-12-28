@@ -2,11 +2,10 @@
 
 import Link from "@/components/Enlace";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { normalizeLocale } from "@/i18n/locale";
 import { crearLiga, unirseLiga, type LigaDetalle, type LigaResumen } from "@/lib/liga/api";
 import { invalidar } from "@/lib/liga/cache";
-import { fecha } from "@vennett/liga-dominio";
 import { Hoja } from "../_ui/Hoja";
 
 // Letras y cifras que admite el código: sin I, O, 0 ni 1, como en el servidor.
@@ -24,15 +23,34 @@ export function HojaUnirse({ abierta, onCerrar, onUnida }: {
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ocupada, setOcupada] = useState(false);
+  const campo = useRef<HTMLInputElement>(null);
+  const turno = useRef(0);
 
-  const cerrar = () => { setCodigo(""); setError(null); onCerrar(); };
+  useEffect(() => {
+    if (!abierta) return;
+    const id = window.setTimeout(() => campo.current?.focus(), 60);
+    return () => window.clearTimeout(id);
+  }, [abierta]);
+
+  useEffect(() => {
+    if (!abierta) turno.current += 1;
+  }, [abierta]);
+
+  useEffect(() => () => { turno.current += 1; }, []);
+
+  const cerrar = () => { turno.current += 1; setCodigo(""); setError(null); setOcupada(false); onCerrar(); };
   const enviar = async () => {
+    const mio = turno.current;
     setOcupada(true);
     setError(null);
     const r = await unirseLiga(codigo);
-    setOcupada(false);
-    if (typeof r === "string") { setError(r); return; }
+    if (typeof r === "string") {
+      if (mio === turno.current) { setOcupada(false); setError(r); }
+      return;
+    }
     invalidar("mis-ligas");
+    if (mio !== turno.current) return;
+    setOcupada(false);
     setCodigo("");
     onUnida(r.id);
   };
@@ -42,7 +60,7 @@ export function HojaUnirse({ abierta, onCerrar, onUnida }: {
       accion={t("private_leagues_join_short")} accionDesactivada={ocupada || codigo.length !== LONGITUD_CODIGO}
       onAccion={enviar} onCerrar={cerrar}>
       <div className="pv-hoja-pad">
-        <input className={`pv-campo codigo${error ? " error" : ""}`} value={codigo} maxLength={LONGITUD_CODIGO}
+        <input ref={campo} className={`pv-campo codigo${error ? " error" : ""}`} value={codigo} maxLength={LONGITUD_CODIGO}
           inputMode="text" autoCapitalize="characters" autoComplete="off" spellCheck={false}
           placeholder={t("private_leagues_invite_code")} aria-label={t("private_leagues_invite_code")}
           aria-invalid={error ? true : undefined}
@@ -61,17 +79,36 @@ export function HojaCrear({ abierta, onCerrar, onCreada }: {
   const [nombre, setNombre] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ocupada, setOcupada] = useState(false);
+  const campo = useRef<HTMLInputElement>(null);
+  const turno = useRef(0);
 
-  const cerrar = () => { setNombre(""); setError(null); onCerrar(); };
+  useEffect(() => {
+    if (!abierta) return;
+    const id = window.setTimeout(() => campo.current?.focus(), 60);
+    return () => window.clearTimeout(id);
+  }, [abierta]);
+
+  useEffect(() => {
+    if (!abierta) turno.current += 1;
+  }, [abierta]);
+
+  useEffect(() => () => { turno.current += 1; }, []);
+
+  const cerrar = () => { turno.current += 1; setNombre(""); setError(null); setOcupada(false); onCerrar(); };
   const enviar = async () => {
     const limpio = nombre.trim();
     if (!limpio) return;
+    const mio = turno.current;
     setOcupada(true);
     setError(null);
     const r = await crearLiga(limpio);
-    setOcupada(false);
-    if (typeof r === "string") { setError(r); return; }
+    if (typeof r === "string") {
+      if (mio === turno.current) { setOcupada(false); setError(r); }
+      return;
+    }
     invalidar("mis-ligas");
+    if (mio !== turno.current) return;
+    setOcupada(false);
     setNombre("");
     onCreada(r.id);
   };
@@ -81,11 +118,12 @@ export function HojaCrear({ abierta, onCerrar, onCreada }: {
       accion={t("private_leagues_create_short")} accionDesactivada={ocupada || !nombre.trim()}
       onAccion={enviar} onCerrar={cerrar}>
       <div className="pv-hoja-pad">
-        <input className={`pv-campo${error ? " error" : ""}`} value={nombre} maxLength={40} autoComplete="off"
+        <p className="pv-nota">{t("private_leagues_create_note")}</p>
+        <input ref={campo} className={`pv-campo${error ? " error" : ""}`} value={nombre} maxLength={40} autoComplete="off"
           placeholder={t("private_leagues_name_placeholder")} aria-label={t("private_leagues_name")}
+          aria-invalid={error ? true : undefined}
           onChange={(e) => setNombre(e.target.value)} />
         {error && <p className="pv-error" role="alert">{error}</p>}
-        <p className="pv-nota">{t("private_leagues_create_note")}</p>
       </div>
     </Hoja>
   );
@@ -102,10 +140,10 @@ export function HojaMetodo({ abierta, onCerrar, consultado }: {
         <p>{t("app_liga_privadas_compara_p1")}</p>
         <p>{t("app_liga_privadas_compara_p2")}</p>
         <p>{t("app_liga_privadas_compara_p3")}</p>
-        {consultado && <p>{t("private_leagues_market_checked", {
+        {consultado && <p className="pv-texto-mercado">{t("private_leagues_market_checked", {
           time: new Date(consultado).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }),
         })}</p>}
-        <p><Link className="pv-enlace" href="/como-funciona">{t("private_leagues_view_rules")}</Link></p>
+        <p className="pv-texto-enlace"><Link className="pv-enlace" href="/como-funciona" replace>{t("private_leagues_view_rules")}</Link></p>
       </div>
     </Hoja>
   );
@@ -131,15 +169,13 @@ export function HojaInvitar({ abierta, onCerrar, liga, copiado, aviso, onCopiar,
         </button>
         <p className="pv-nota centrada">{t("private_leagues_share_code_note")}</p>
         {aviso && <p className="pv-error" role="alert">{aviso}</p>}
-        <div className="pv-grupo">
-          <button type="button" className="pv-celda accion" onClick={onRotar}>{t("private_leagues_change_code")}</button>
-        </div>
+        <button type="button" className="pv-enlace pv-invitar-cambiar" onClick={onRotar}>{t("private_leagues_change_code")}</button>
       </div>
     </Hoja>
   );
 }
 
-/** Miembros: quién está en la liga y, para quien organiza, expulsar. */
+/** Miembros: solo el nombre y, para quien organiza, expulsar a los demás. */
 export function HojaMiembros({ abierta, onCerrar, liga, aviso, onExpulsar }: {
   abierta: boolean;
   onCerrar: () => void;
@@ -148,7 +184,6 @@ export function HojaMiembros({ abierta, onCerrar, liga, aviso, onExpulsar }: {
   onExpulsar: (alias: string) => void;
 }) {
   const t = useTranslations();
-  const locale = normalizeLocale(useLocale()) ?? "es";
   return (
     <Hoja abierta={abierta} titulo={t("private_leagues_members_button")} accion={t("private_leagues_done")} onCerrar={onCerrar}>
       <div className="pv-hoja-pad">
@@ -156,10 +191,7 @@ export function HojaMiembros({ abierta, onCerrar, liga, aviso, onExpulsar }: {
           {liga.miembros.map((m) => (
             <div className="pv-celda pv-miembro" key={m.alias}>
               <span className="lv-nombre">
-                <b>{m.es_yo ? `${m.alias} (${t("app_liga_privadas_tu_min")})` : m.alias}</b>
-                <small>{m.es_yo && liga.es_dueno
-                  ? t("app_liga_privadas_organizas")
-                  : t("app_liga_privadas_desde", { fecha: fecha(m.unido.slice(0, 10), new Date(), locale) })}</small>
+                <b>{m.alias}</b>
               </span>
               {liga.es_dueno && !m.es_yo && (
                 <button type="button" className="pv-quitar" onClick={() => onExpulsar(m.alias)}>{t("private_leagues_remove")}</button>

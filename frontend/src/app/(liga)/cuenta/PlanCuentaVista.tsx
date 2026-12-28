@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import type { Yo } from "@/lib/liga/api";
 import type { ProductoPago, Suscripcion } from "@/lib/liga/pagos";
-import { CLAVE_PLAN as CLAVE, ListaPlanes, PLANES_PRO, type PlanPro as Pro } from "../_ui/ListaPlanes";
+import { CLAVE_PLAN as CLAVE, PLANES_PRO, type PlanPro as Pro } from "../_ui/ListaPlanes";
 
 function esPro(producto: string | null | undefined): producto is Pro {
   return PLANES_PRO.includes(producto as Pro);
@@ -52,37 +52,50 @@ export function PlanCuentaVista({ yo, suscripcion, comprar: pedirCompra }: Props
 
   return (
     <section className="form cuenta-plan" aria-labelledby={`${base}-titulo`}>
-      <p className="cuenta-plan-etiqueta">{t("planes_plan_actual")}</p>
-
       {yo.plan === "gratis" ? (
         <>
-          <h2 id={`${base}-titulo`} className="cuenta-plan-titulo">{t("planes_gratis")}</h2>
-          <h3 className="cuenta-plan-subtitulo">{t("planes_elige")}</h3>
+          <span className="cu-badge-plan">{`${t("planes_plan_actual")}: ${t("planes_gratis")}`}</span>
+          <h2 id={`${base}-titulo`} className="cuenta-plan-titulo">{t("planes_elige")}</h2>
           <p className="cuenta-plan-nota">{t("planes_intro")}</p>
-          <ListaPlanes accion={(producto) => (
-            <button type="button" className="btn small" disabled={comprando !== null}
-              onClick={() => comprar(producto)}>
-              {comprando === producto ? t("planes_cargando") : t("planes_elegir")}
-            </button>
-          )} />
+          <div className="cu-plan-cards">
+            {PLANES_PRO.map((p) => (
+              <section className="cu-card cu-plan-card" key={p}>
+                <div className="cu-plan-cab">
+                  <h3 className="cu-plan-nombre">{nombre(p)}</h3>
+                  <b className="cu-plan-precio num">{t(`planes_${CLAVE[p]}_precio` as Parameters<typeof t>[0])}</b>
+                </div>
+                <p className="cu-plan-detalle">{t(`planes_${CLAVE[p]}_detalle` as Parameters<typeof t>[0])}</p>
+                <button type="button" className="cu-btn-app" disabled={comprando !== null}
+                  onClick={() => void comprar(p)}>
+                  {comprando === p ? t("planes_cargando") : t("planes_elegir")}
+                </button>
+              </section>
+            ))}
+            <section className="cu-card cu-plan-card">
+              <div className="cu-plan-cab">
+                <h3 className="cu-plan-nombre">{t("planes_liga_nombre")}</h3>
+                <b className="cu-plan-precio num">{t("planes_liga_precio")}</b>
+              </div>
+              <p className="cu-plan-detalle">{t("planes_pase_detalle")}</p>
+              <button type="button" className="cu-btn-app neutro" disabled={comprando !== null}
+                onClick={() => void comprar("pack_liga")}>
+                {comprando === "pack_liga" ? t("planes_cargando") : t("planes_comprar_pase")}
+              </button>
+            </section>
+          </div>
         </>
       ) : (
         <>
-          <div className="cuenta-plan-cabeza">
-            <h2 id={`${base}-titulo`} className="cuenta-plan-titulo">
-              {actual ? t("planes_pro_titulo", { duracion: nombre(actual) }) : t("planes_pro")}
-            </h2>
-            {actual && (
-              <span className="cuenta-plan-precio">
-                {t(`planes_${CLAVE[actual]}_precio` as Parameters<typeof t>[0])}{" "}
-                {t(`planes_${CLAVE[actual]}_periodo` as Parameters<typeof t>[0])}
-              </span>
-            )}
-          </div>
+          <h2 id={`${base}-titulo`} className="cuenta-plan-titulo">
+            {actual ? t("planes_pro_titulo", { duracion: nombre(actual) }) : t("planes_pro")}
+          </h2>
           {actual && activa && (
-            <p className="cuenta-plan-nota">
-              {fecha && t("planes_renueva", { fecha })} {t("planes_pro_dos_ligas")}
-            </p>
+            <>
+              <p className="cuenta-plan-nota">
+                {`${t(`planes_${CLAVE[actual]}_precio` as Parameters<typeof t>[0])} ${t(`planes_${CLAVE[actual]}_periodo` as Parameters<typeof t>[0])}${fecha ? ` · ${t("planes_renueva", { fecha })}` : ""}`}
+              </p>
+              <p className="cuenta-plan-nota">{t("planes_pro_dos_ligas")}</p>
+            </>
           )}
           {proDelAdmin && <p className="cuenta-plan-nota">{t("planes_pro_admin")}</p>}
           {actual && cancelada && (
@@ -101,33 +114,38 @@ export function PlanCuentaVista({ yo, suscripcion, comprar: pedirCompra }: Props
             </>
           )}
 
-          {actual && suscripcion && (
-            <section className="cuenta-plan-pago" aria-labelledby={`${base}-pago`}>
-              <h3 id={`${base}-pago`} className="cuenta-plan-subtitulo">
-                {t("planes_suscripcion")}
-              </h3>
-              {suscripcion.tarjeta_marca && suscripcion.tarjeta_ultimos4 && (
-                <p className="cuenta-plan-nota">{t("planes_tarjeta", {
-                  marca: suscripcion.tarjeta_marca, ultimos: suscripcion.tarjeta_ultimos4,
-                })}</p>
-              )}
-              <p className="cuenta-plan-nota">{t("planes_gestion_ayuda")}</p>
-              {suscripcion.portal_url && (
-                <a className="btn pri" href={suscripcion.portal_url} target="_blank"
-                  rel="noopener noreferrer">{t("planes_gestionar")}</a>
-              )}
-            </section>
-          )}
+          <div className="cu-plan-cards">
+            {actual && suscripcion && (
+              <section className="cu-card cuenta-plan-pago" aria-labelledby={`${base}-pago`}>
+                <h3 id={`${base}-pago`} className="cu-plan-nombre">
+                  {t("planes_suscripcion")}
+                </h3>
+                {suscripcion.tarjeta_marca && suscripcion.tarjeta_ultimos4 && (
+                  <p className="cu-plan-detalle">{t("planes_tarjeta", {
+                    marca: suscripcion.tarjeta_marca, ultimos: suscripcion.tarjeta_ultimos4,
+                  })}</p>
+                )}
+                <p className="cu-plan-detalle">{t("planes_gestion_ayuda")}</p>
+                {suscripcion.portal_url && (
+                  <a className="btn pri" href={suscripcion.portal_url} target="_blank"
+                    rel="noopener noreferrer">{t("planes_gestionar")}</a>
+                )}
+              </section>
+            )}
 
-          <section className="cuenta-plan-pase" aria-labelledby={`${base}-pase`}>
-            <h3 id={`${base}-pase`} className="cuenta-plan-subtitulo">{t("planes_liga_nombre")}</h3>
-            {yo.pase_liga && <p className="cuenta-plan-nota">{t("planes_pase_tienes")}</p>}
-            <p className="cuenta-plan-nota">{t("planes_pase_detalle")}</p>
-            <button type="button" className="btn small wide" disabled={comprando !== null}
-              onClick={() => comprar("pack_liga")}>
-              {comprando === "pack_liga" ? t("planes_cargando") : t("planes_comprar_pase")}
-            </button>
-          </section>
+            <section className="cu-card cuenta-plan-pase" aria-labelledby={`${base}-pase`}>
+              <div className="cu-plan-cab">
+                <h3 id={`${base}-pase`} className="cu-plan-nombre">{t("planes_liga_nombre")}</h3>
+                <b className="cu-plan-precio num">{t("planes_liga_precio")}</b>
+              </div>
+              {yo.pase_liga && <p className="cu-plan-detalle">{t("planes_pase_tienes")}</p>}
+              <p className="cu-plan-detalle">{t("planes_pase_detalle")}</p>
+              <button type="button" className="cu-btn-app neutro" disabled={comprando !== null}
+                onClick={() => void comprar("pack_liga")}>
+                {comprando === "pack_liga" ? t("planes_cargando") : t("planes_comprar_pase")}
+              </button>
+            </section>
+          </div>
         </>
       )}
       {aviso && <p className="aviso" role="alert">{aviso}</p>}

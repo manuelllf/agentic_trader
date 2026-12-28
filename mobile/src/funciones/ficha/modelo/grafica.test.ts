@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CERRADA, RECIEN, VIVA } from "@vennett/liga-dominio/serieJornada.prueba";
 import { indiceCercano, inicioPeriodo, periodosDisponibles, ventana } from "./grafica";
 import type { PuntoSerie } from "./tipos";
 
@@ -37,5 +38,23 @@ describe("grafica de rendimiento", () => {
     expect(indiceCercano(250, 0, 200, 10)).toBe(9);
     expect(indiceCercano(100, 0, 200, 10)).toBe(5);
     expect(indiceCercano(Number.NaN, 0, 200, 10)).toBe(0);
+  });
+});
+
+describe("periodo «Jornada» de la ficha", () => {
+  const fin = (serie: PuntoSerie[]) => ventana(serie, "jornada").at(-1)!;
+
+  it("con la jornada cerrada o en juego acaba en la cifra del servidor", () => {
+    expect(fin(CERRADA).estrategia).toBeCloseTo(11.1594, 4);
+    expect(fin(VIVA).estrategia).toBeCloseTo(2.8077, 4);
+  });
+
+  it("recién empezada no lo ofrece", () => {
+    expect(inicioPeriodo(RECIEN, "jornada")).toBeNull();
+  });
+
+  it("al volver a la jornada 1 con la temporada nueva no salta a la anterior", () => {
+    const otra = VIVA.map((p) => (p.jornada === 3 ? { ...p, jornada: 1 } : p));
+    expect(fin(otra).estrategia).toBeCloseTo(2.8077, 4);
   });
 });

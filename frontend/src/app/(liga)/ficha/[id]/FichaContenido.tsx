@@ -3,9 +3,10 @@
 // La API proyecta la ficha según permisos; la interfaz nunca reconstruye una receta privada.
 // En móvil y tablet calca PantallaFicha de la app; en escritorio reparte resumen y gráfico a la izquierda y tablas a la derecha.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
 import { BarraPestanas, escudoCasa } from "../../_ui";
 import { Hoja } from "../../_ui/Hoja";
 import { useMedia } from "../../_ui/useMedia";
@@ -28,7 +29,10 @@ import { CabeceraFicha } from "./CabeceraFicha";
 import { CabezaFicha } from "./CabezaFicha";
 import { CarteraFicha } from "./CarteraFicha";
 import { MetodologiaFicha } from "./MetodologiaFicha";
-import { BloqueJornadasFicha, BloqueSerieFicha, ResultadosFicha } from "./ResultadosFicha";
+import { BloqueJornadasFicha, BloqueMetricasFicha, ResultadosFicha } from "./ResultadosFicha";
+import { GraficaRendimiento } from "../../_ui/GraficaRendimiento";
+import { useDiaFicha } from "../../_ui/useDiaFicha";
+import { ventana, type Periodo, type PuntoSerie } from "@/lib/liga/grafica";
 import { HojaCompartir } from "./HojaCompartir";
 import { PorQueFicha } from "./PorQueFicha";
 import { puedeCompartirFicha } from "./tarjetaDatos";
@@ -51,7 +55,7 @@ function EsqueletoFicha() {
   return (
     <div role="status" aria-label={t("common_cargando")} className="fi-esq-bloque">
       <div className="fi-cabeza">
-        <span className="fi-esq" style={{ width: 58, height: 58, borderRadius: 14 }} />
+        <span className="fi-esq" style={{ width: 40, height: 40, borderRadius: 12 }} />
         <div>
           <span className="fi-esq" style={{ width: "68%", height: 28 }} />
           <span className="fi-esq" style={{ width: "36%", height: 14, marginTop: 8 }} />
@@ -79,10 +83,12 @@ function leerParamInicial(clave: string): string | null {
   return new URLSearchParams(window.location.search).get(clave);
 }
 
-export function FichaContenido({ id }: { id: string }) {
+export function FichaContenido({ id, variante = "pagina", alCerrar }: { id: string; variante?: "pagina" | "columna"; alCerrar?: () => void }) {
   const t = useTranslations();
   const router = useRouter();
-  const escritorio = useMedia("(min-width: 1024px)");
+  const escritorioVista = useMedia("(min-width: 1024px)");
+  const esColumna = variante === "columna";
+  const escritorio = escritorioVista && !esColumna;
   const { estado } = useSesionRequerida(`/ficha/${id}`);
   const sesionLista = estado !== "cargando";
 
@@ -138,6 +144,26 @@ export function FichaContenido({ id }: { id: string }) {
 
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; error: boolean } | null>(null);
+  const locale = normalizeLocale(useLocale()) ?? "es";
+  const [periodo, setPeriodo] = useState<Periodo>("total");
+  const serie = useMemo<PuntoSerie[]>(() => lista?.rendimiento?.serie ?? [], [lista]);
+  const hayHistorial = serie.length >= 2;
+  const diaHook = useDiaFicha(id, hayHistorial && periodo === "dia");
+  const puntosBase = useMemo(
+    () => (periodo === "dia" ? (diaHook.serie ?? []) : ventana(serie, periodo)),
+    [periodo, diaHook.serie, serie],
+  );
+  const [ultimaVista, setUltimaVista] = useState<{ id: string; puntos: PuntoSerie[] } | null>(null);
+  const cargandoGrafica = periodo === "dia" && hayHistorial && diaHook.error === null && !diaHook.serie;
+  const puntosListos = puntosBase.length >= 2 ? puntosBase : null;
+  if (puntosListos && (ultimaVista?.id !== id || ultimaVista.puntos !== puntosListos)) {
+    setUltimaVista({ id, puntos: puntosListos });
+  }
+  const puntosMostrados = puntosListos
+    ?? (cargandoGrafica && ultimaVista?.id === id ? ultimaVista.puntos : []);
+  const ultimoP = puntosMostrados[puntosMostrados.length - 1];
+  const cifraPeriodo = puntosMostrados.length >= 2 && ultimoP
+    ? { dif: ultimoP.estrategia - ultimoP.sp500, propio: ultimoP.estrategia, sp: ultimoP.sp500 } : null;
   const [vista, setVista] = useState<VistaMovil>("cartera");
   const [vistaEscritorio, setVistaEscritorio] = useState<VistaEscritorio>("resumen");
   const [compartirAbierto, setCompartirAbierto] = useState(() => leerParamInicial("compartir") === "1");
@@ -187,11 +213,8 @@ export function FichaContenido({ id }: { id: string }) {
     />
   ) : null;
 
-  return (
-    <main className="scroll lv-pagina fi">
-      {colorHalo && !escritorio && (
-        <div className="fi-halo" style={{ "--fi-halo": colorHalo } as React.CSSProperties} aria-hidden="true" />
-      )}
+  const cuerpo = (
+    <>
 
       {lista ? (
         <CabeceraFicha
@@ -203,6 +226,7 @@ export function FichaContenido({ id }: { id: string }) {
           onCopiar={alCopiar}
           onReportar={() => setMotivosAbiertos(true)}
           onCompartir={puedeCompartir ? () => setCompartirAbierto(true) : undefined}
+          alCerrar={alCerrar}
         />
       ) : (
         <CabeceraFicha
@@ -230,18 +254,26 @@ export function FichaContenido({ id }: { id: string }) {
       ) : lista ? (
         escritorio ? (
           <div className="fi-llega fi-desk">
-            <aside
-              className="fi-desk-izq"
-              style={colorHalo ? ({ "--fi-halo": colorHalo } as React.CSSProperties) : undefined}
-            >
-              <div className="fi-desk-halo" aria-hidden="true" />
+            <aside className="fi-desk-izq">
               <div className="fi-desk-izq-contenido">
-                <CabezaFicha ficha={lista} />
-                <BloqueSerieFicha ficha={lista} />
+                <CabezaFicha ficha={lista} cifra={cifraPeriodo} />
+                <GraficaRendimiento
+                  serie={serie}
+                  serieDia={periodo === "dia" ? puntosMostrados : undefined}
+                  locale={locale}
+                  periodo={periodo}
+                  onPeriodo={setPeriodo}
+                  alto={264}
+                  puntosFinales
+                  cargando={periodo === "dia" && cargandoGrafica}
+                  error={periodo === "dia" ? diaHook.error : null}
+                  onReintentar={diaHook.reintentar}
+                />
               </div>
             </aside>
 
             <section className="fi-desk-der">
+              <div className="fi-tarjeta">
               <SegmentoLiga
                 className="fi-seg-app fi-seg-desk"
                 etiquetaGrupo={t("strategies_detail_tabs")}
@@ -263,6 +295,7 @@ export function FichaContenido({ id }: { id: string }) {
                     tickerInicial={empresaInicial}
                   />
                   {buscador}
+                  <BloqueMetricasFicha ficha={lista} />
                   <BloqueJornadasFicha ficha={lista} escritorio />
                 </div>
               ) : (
@@ -279,11 +312,27 @@ export function FichaContenido({ id }: { id: string }) {
                   {aviso.texto}
                 </p>
               )}
+              </div>
             </section>
           </div>
         ) : (
           <div className="fi-llega fi-movil">
-            <CabezaFicha ficha={lista} />
+            <CabezaFicha ficha={lista} cifra={cifraPeriodo} />
+            <div className="fi-graf-zona">
+              <GraficaRendimiento
+                serie={serie}
+                serieDia={periodo === "dia" ? puntosMostrados : undefined}
+                locale={locale}
+                periodo={periodo}
+                onPeriodo={setPeriodo}
+                alto={escritorioVista ? 264 : 176}
+                puntosFinales={escritorioVista}
+                cargando={periodo === "dia" && cargandoGrafica}
+                error={periodo === "dia" ? diaHook.error : null}
+                onReintentar={diaHook.reintentar}
+              />
+            </div>
+            <div className="fi-tarjeta">
             <SegmentoLiga
               className="fi-seg-app"
               etiquetaGrupo={t("strategies_detail_tabs")}
@@ -319,11 +368,10 @@ export function FichaContenido({ id }: { id: string }) {
                 {aviso.texto}
               </p>
             )}
+            </div>
           </div>
         )
       ) : null}
-
-      <BarraPestanas />
 
       {lista && puedeCompartir && (
         <HojaCompartir ficha={lista} abierta={compartirAbierto} onCerrar={() => setCompartirAbierto(false)} />
@@ -349,6 +397,23 @@ export function FichaContenido({ id }: { id: string }) {
           ))}
         </div>
       </Hoja>
+    </>
+  );
+
+  if (esColumna) {
+    return (
+      <div className="fi fi-col" data-casa-fi={lista?.casa ?? undefined}>
+        {cuerpo}
+      </div>
+    );
+  }
+  return (
+    <main className="scroll lv-pagina fi" data-casa-fi={lista?.casa ?? undefined}>
+      {colorHalo && !escritorioVista && (
+        <div className="fi-halo" style={{ "--fi-halo": colorHalo } as React.CSSProperties} aria-hidden="true" />
+      )}
+      {cuerpo}
+      <BarraPestanas />
     </main>
   );
 }

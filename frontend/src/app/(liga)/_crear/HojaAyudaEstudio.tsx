@@ -16,7 +16,7 @@ export function HojaAyudaEstudio({ abierta, alCerrar }: Props) {
   const t = useTranslations();
 
   return (
-    <Hoja abierta={abierta} titulo={t("app_crear_ayuda_titulo")} accion={t("app_crear_listo")} onCerrar={alCerrar}>
+    <Hoja abierta={abierta} titulo={t("app_crear_ayuda_titulo")} cancelar={t("app_crear_cancelar")} accion={t("app_crear_listo")} onCerrar={alCerrar}>
       <div className="cr-hoja-pad cr-ayuda-estudio">
         {PUNTOS.map((n) => (
           <div key={n} className="cr-ayuda-punto">
@@ -24,7 +24,7 @@ export function HojaAyudaEstudio({ abierta, alCerrar }: Props) {
             <p>{t(`app_crear_ayuda_${n}_d`)}</p>
           </div>
         ))}
-        <Link href="/aprender/crear-tu-estrategia" className="cr-enlace cr-ayuda-enlace" onClick={alCerrar}>
+        <Link href="/aprender/crear-tu-estrategia" replace className="cr-enlace cr-ayuda-enlace" onClick={alCerrar}>
           {t("app_crear_ayuda_guia")}
         </Link>
       </div>

@@ -46,11 +46,13 @@ export default function Privadas() {
 
   if (ctx.fallo || typeof ctx.ligas === "string") {
     return (
-      <ErrorLiga
-        titulo={t("private_leagues_load_error")}
-        mensaje={typeof ctx.ligas === "string" ? ctx.ligas : t("private_leagues_retry_later")}
-        accion={{ texto: t("private_leagues_retry"), onClick: ctx.recargar }}
-      />
+      <div className="pv-vacio-esc">
+        <ErrorLiga
+          titulo={t("private_leagues_load_error")}
+          mensaje={typeof ctx.ligas === "string" ? ctx.ligas : t("private_leagues_retry_later")}
+          accion={{ texto: t("private_leagues_retry"), onClick: ctx.recargar }}
+        />
+      </div>
     );
   }
 

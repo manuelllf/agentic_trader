@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CERRADA, RECIEN, VIVA } from "@vennett/liga-dominio/serieJornada.prueba";
 import appFichaEs from "@vennett/textos/messages/es/appFicha.json";
 import type { FichaApi } from "./tipos";
 import {
@@ -98,5 +99,38 @@ describe("tarjeta compartible (mobile)", () => {
     expect(sp).toHaveLength(2);
     expect(est[1]?.y).toBeLessThan(yCero);
     expect(nombreArchivoTarjeta("Acción y Márgenes")).toBe("vennett-accion-y-margenes.png");
+  });
+});
+
+describe("minigráfica semanal de la tarjeta", () => {
+  const con = (serie: unknown, numero: number, rentabilidad: number, sp500: number) =>
+    ({
+      ...fichaBase,
+      jornadas: [{ numero, jornada_total: 12, rentabilidad, sp500 }],
+      rendimiento: { ...fichaBase.rendimiento, serie },
+    }) as unknown as FichaApi;
+  const puntos = (ficha: FichaApi) => extraerDatosTarjeta(ficha, "semana", "es", t)!.puntos;
+
+  it("con la jornada cerrada acaba en la cifra de liga.resultados", () => {
+    const fin = puntos(con(CERRADA, 2, 11.1594, 1.9417)).at(-1)!;
+    expect(fin.estrategia).toBeCloseTo(11.1594, 4);
+    expect(fin.sp500).toBeCloseTo(1.9417, 4);
+  });
+
+  it("con la jornada en juego acaba en la cifra del ranking", () => {
+    const fin = puntos(con(VIVA, 3, 2.8077, 0.5714)).at(-1)!;
+    expect(fin.estrategia).toBeCloseTo(2.8077, 4);
+    expect(fin.sp500).toBeCloseTo(0.5714, 4);
+  });
+
+  it("recién empezada no dibuja la semana anterior", () => {
+    expect(puntos(con(RECIEN, 3, 0, 0))).toEqual([]);
+  });
+
+  it("al volver a la jornada 1 con la temporada nueva no arranca en la anterior", () => {
+    const otra = VIVA.map((p) => (p.jornada === 3 ? { ...p, jornada: 1 } : p));
+    const fin = puntos(con(otra, 1, 2.8077, 0.5714)).at(-1)!;
+    expect(fin.estrategia).toBeCloseTo(2.8077, 4);
+    expect(fin.sp500).toBeCloseTo(0.5714, 4);
   });
 });

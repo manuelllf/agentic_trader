@@ -14,6 +14,7 @@
   "planes_temporada_periodo": "por 12 meses",
   "planes_temporada_detalle": "49 € por 12 meses · 4,08 € al mes",
   "planes_liga_nombre": "Pase de liga",
+  "planes_liga_precio": "25 €",
   "planes_liga_detalle": "25 € por 12 meses · suma una liga privada",
   "planes_pro": "Pro",
   "planes_pro_titulo": "Pro · {duracion}",

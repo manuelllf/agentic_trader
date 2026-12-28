@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HojaUnirse } from "./Hojas";
+import { invalidar } from "@/lib/liga/cache";
+import { HojaUnirse, HojaMiembros, HojaCrear } from "./Hojas";
 
 const unirseLiga = vi.fn();
-vi.mock("@/lib/liga/api", () => ({ unirseLiga: (...a: unknown[]) => unirseLiga(...a), crearLiga: vi.fn() }));
+const crearLiga = vi.fn();
+vi.mock("@/lib/liga/api", () => ({
+  unirseLiga: (...a: unknown[]) => unirseLiga(...a),
+  crearLiga: (...a: unknown[]) => crearLiga(...a),
+}));
 vi.mock("@/lib/liga/cache", () => ({ invalidar: vi.fn() }));
 vi.mock("next/link", async () => {
   const react = await import("react");
@@ -34,6 +39,8 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   unirseLiga.mockReset();
+  crearLiga.mockReset();
+  vi.mocked(invalidar).mockReset();
 });
 
 afterEach(() => {
@@ -54,6 +61,12 @@ function pintar() {
   act(() => {
     root.render(<HojaUnirse abierta onCerrar={() => {}} onUnida={() => {}} />);
   });
+}
+
+function diferida<T>() {
+  let resolver!: (valor: T) => void;
+  const promesa = new Promise<T>((r) => { resolver = r; });
+  return { promesa, resolver };
 }
 
 describe("HojaUnirse", () => {
@@ -78,5 +91,76 @@ describe("HojaUnirse", () => {
     await act(async () => { boton("Unirme").click(); });
     expect(container.textContent).toContain("Ese código no existe.");
     expect(entrada().value).toBe("ABCD2345");
+  });
+
+  it("cancelar mientras envia no navega despues y refresca la lista", async () => {
+    const d = diferida<{ id: string } | string>();
+    unirseLiga.mockReturnValue(d.promesa);
+    const onUnida = vi.fn();
+    function Envoltorio() {
+      const [abierta, setAbierta] = useState(true);
+      return <HojaUnirse abierta={abierta} onCerrar={() => setAbierta(false)} onUnida={onUnida} />;
+    }
+    act(() => { root.render(<Envoltorio />); });
+    act(() => escribir("ABCD2345"));
+    await act(async () => { boton("Unirme").click(); });
+    expect(unirseLiga).toHaveBeenCalledWith("ABCD2345");
+    act(() => boton("Cancelar").click());
+    await act(async () => {
+      d.resolver({ id: "liga-9" });
+      await d.promesa;
+      await Promise.resolve();
+    });
+    expect(onUnida).not.toHaveBeenCalled();
+    expect(vi.mocked(invalidar)).toHaveBeenCalledWith("mis-ligas");
+  });
+});
+
+describe("HojaCrear", () => {
+  it("cancelar mientras envia no navega despues y refresca la lista", async () => {
+    const d = diferida<{ id: string } | string>();
+    crearLiga.mockReturnValue(d.promesa);
+    const onCreada = vi.fn();
+    function Envoltorio() {
+      const [abierta, setAbierta] = useState(true);
+      return <HojaCrear abierta={abierta} onCerrar={() => setAbierta(false)} onCreada={onCreada} />;
+    }
+    act(() => { root.render(<Envoltorio />); });
+    act(() => escribir("Mi liga"));
+    await act(async () => { boton("Crear").click(); });
+    expect(crearLiga).toHaveBeenCalledWith("Mi liga");
+    act(() => boton("Cancelar").click());
+    await act(async () => {
+      d.resolver({ id: "liga-10" });
+      await d.promesa;
+      await Promise.resolve();
+    });
+    expect(onCreada).not.toHaveBeenCalled();
+    expect(vi.mocked(invalidar)).toHaveBeenCalledWith("mis-ligas");
+  });
+});
+
+describe("HojaMiembros", () => {
+  it("solo muestra el nombre y, si organizas, expulsar a los demás", () => {
+    const liga = {
+      id: "liga-1", nombre: "Los del martes", codigo: "K7M2QXP4", es_dueno: true, n_miembros: 2,
+      miembros: [
+        { alias: "ana", es_yo: true, unido: "2026-01-01T00:00:00Z", estrategia: { nombre: "Estrella" } },
+        { alias: "luis", es_yo: false, unido: "2026-01-02T00:00:00Z", estrategia: { nombre: "Otra" } },
+      ],
+    };
+    act(() => {
+      root.render(<HojaMiembros abierta onCerrar={() => {}} liga={liga as never} aviso={null} onExpulsar={() => {}} />);
+    });
+    expect(container.textContent).toContain("ana");
+    expect(container.textContent).toContain("luis");
+    expect(container.textContent).not.toContain("Estrella");
+    expect(container.textContent).not.toContain("Otra");
+    expect(container.textContent).not.toContain("(tú)");
+    expect(container.textContent).not.toContain("Organizas");
+    expect(container.textContent).not.toContain("Desde el");
+    const expulsar = [...container.querySelectorAll("button")].filter((b) => b.textContent === "Expulsar");
+    expect(expulsar).toHaveLength(1);
+    expect(expulsar[0].closest(".pv-miembro")?.textContent).toContain("luis");
   });
 });

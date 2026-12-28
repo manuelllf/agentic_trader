@@ -33,7 +33,6 @@ import {
   dolares,
   dolaresConSigno,
   fechaCorta,
-  fechaLarga,
   fechaEsValida,
   fechaNoFutura,
   hoyNY,
@@ -109,58 +108,6 @@ function ErrorLinea({ texto }: { texto: string | null }) {
   return <p className="cu-error sg-error" role="alert">{texto}</p>;
 }
 
-/** Hoja «Periodo de la curva»: inicio, último mes o última semana, con la elegida marcada. */
-export function HojaPeriodo({
-  abierta, onCerrar, periodo, fechaInicio, onElegir,
-}: {
-  abierta: boolean;
-  onCerrar: () => void;
-  periodo: "total" | "mes" | "semana";
-  fechaInicio: string | null;
-  onElegir: (periodo: "total" | "mes" | "semana") => void;
-}) {
-  const t = useTranslations();
-  const locale = normalizeLocale(useLocale()) ?? "es";
-  const opciones: { valor: "total" | "mes" | "semana"; titulo: string; sub: string }[] = [
-    {
-      valor: "total",
-      titulo: t("seguimiento_periodo_inicio"),
-      sub: fechaInicio
-        ? t("seguimiento_periodo_inicio_sub", { fecha: fechaLarga(fechaInicio, locale) })
-        : t("seguimiento_periodo_inicio_sub_todo"),
-    },
-    { valor: "mes", titulo: t("seguimiento_periodo_mes"), sub: t("seguimiento_periodo_mes_sub") },
-    { valor: "semana", titulo: t("seguimiento_periodo_semana"), sub: t("seguimiento_periodo_semana_sub") },
-  ];
-  return (
-    <Hoja abierta={abierta} titulo={t("seguimiento_periodo_titulo")} accion={t("seguimiento_cerrar")} onCerrar={onCerrar}>
-      <div className="cu sg-form">
-        <ul className="cu-grupo">
-          {opciones.map((op) => (
-            <li key={op.valor}>
-              <button
-                type="button"
-                className="cu-celda sg-op"
-                aria-pressed={periodo === op.valor}
-                onClick={() => { onElegir(op.valor); onCerrar(); }}
-              >
-                <span className="t">
-                  <b>{op.titulo}</b>
-                  <small>{op.sub}</small>
-                </span>
-                <span className="sg-ok" aria-hidden="true">
-                  {periodo === op.valor && <IconoSeguimiento glifo="check" tamano={20} grosor={2.2} />}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="cu-pie">{t("seguimiento_periodo_pie")}</p>
-      </div>
-    </Hoja>
-  );
-}
-
 /** Hoja «¿Qué quieres crear?» con cartera, lista o importar. */
 export function HojaCrear({
   abierta, onCerrar, onElegir,
@@ -175,7 +122,7 @@ export function HojaCrear({
     onElegir(tipo);
   };
   return (
-    <Hoja abierta={abierta} titulo={t("seguimiento_que_crear")} accion={t("seguimiento_cerrar")} onCerrar={onCerrar}>
+    <Hoja abierta={abierta} titulo={t("seguimiento_que_crear")} accion={t("common_listo")} onCerrar={onCerrar}>
       <div className="cu sg-form">
         <ul className="cu-grupo">
           <li>
@@ -203,7 +150,6 @@ export function HojaCrear({
               <TileSeguimiento tipo="importar" tamano={34} />
               <span className="t">
                 <b>{t("seguimiento_importar_titulo")}</b>
-                <small>{t("seguimiento_importar_sub")}</small>
               </span>
               <span />
             </button>
@@ -217,14 +163,12 @@ export function HojaCrear({
 function FilaEstrategia({
   estrategia, seleccionada, onElegir,
 }: { estrategia: Estrategia; seleccionada: boolean; onElegir: () => void }) {
-  const t = useTranslations();
   return (
     <li>
       <button type="button" className="cu-celda sg-op" aria-pressed={seleccionada} onClick={onElegir}>
         <Escudo valor={estrategia.escudo} baldosa tamano={34} etiqueta={estrategia.nombre} />
         <span className="t">
           <b>{estrategia.nombre}</b>
-          <small>{t("seguimiento_tuya")}</small>
         </span>
         <span className="sg-ok" aria-hidden="true">
           {seleccionada && <IconoSeguimiento glifo="check" tamano={20} grosor={2.2} />}
@@ -242,7 +186,6 @@ function FilaSoloSp({ seleccionada, onElegir }: { seleccionada: boolean; onElegi
         <span />
         <span className="t">
           <b>{t("seguimiento_solo_sp500")}</b>
-          <small>{t("seguimiento_sin_estrategia")}</small>
         </span>
         <span className="sg-ok" aria-hidden="true">
           {seleccionada && <IconoSeguimiento glifo="check" tamano={20} grosor={2.2} />}
@@ -343,8 +286,8 @@ export function HojaCartera({
         <ul className="cu-grupo">
           <li>
             <label className="cu-celda dato">
-              <span>{t("seguimiento_nombre")}</span>
               <input
+                aria-label={t("seguimiento_nombre")}
                 className="sg-in sg-in-izq"
                 type="text"
                 maxLength={60}
@@ -454,8 +397,8 @@ export function HojaLista({
         <ul className="cu-grupo">
           <li>
             <label className="cu-celda dato">
-              <span>{t("seguimiento_nombre")}</span>
               <input
+                aria-label={t("seguimiento_nombre")}
                 className="sg-in sg-in-izq"
                 type="text"
                 maxLength={60}
@@ -528,7 +471,7 @@ export function HojaComparar({
   };
 
   return (
-    <Hoja abierta={abierta} titulo={t("seguimiento_comparar_con")} accion={t("seguimiento_cerrar")} onCerrar={onCerrar}>
+    <Hoja abierta={abierta} titulo={t("seguimiento_comparar_con")} accion={t("common_listo")} onCerrar={onCerrar}>
       <div className="cu sg-form">
         <ul className="cu-grupo sg-estrategias">
           {estrategias.filter((e) => e.estado !== "borrador").map((e) => (
@@ -1018,13 +961,13 @@ export function HojaMovimiento({
                 </li>
               </ul>
             )}
-            <p className="cu-pie">
-              {tipo === "venta"
-                ? (accionesDisponibles != null && accionesDisponibles > 0
-                  ? t("seguimiento_venta_ayuda", { acciones: accionesTexto(accionesDisponibles, locale) })
-                  : t("seguimiento_venta_sin_acciones"))
-                : t("seguimiento_compra_ayuda")}
-            </p>
+            {tipo === "venta" && (
+              <p className="cu-pie">
+                {accionesDisponibles != null && accionesDisponibles > 0
+                  ? t("seguimiento_venta_disponibles", { acciones: accionesTexto(accionesDisponibles, locale) })
+                  : t("seguimiento_venta_sin_acciones")}
+              </p>
+            )}
           </>
         )}
         {superaVenta && accionesDisponibles != null && (
@@ -1220,7 +1163,7 @@ export function HojaAnadirEmpresa({
     <Hoja
       abierta={abierta}
       titulo={t("seguimiento_anadir_empresa")}
-      accion={t("seguimiento_cerrar")}
+      accion={t("common_listo")}
       onCerrar={onCerrar}
     >
       <div className="cu sg-form">
@@ -1346,7 +1289,7 @@ export function HojaImportar({
       abierta={abierta}
       titulo={t("seguimiento_importar_titulo")}
       cancelar={t("seguimiento_cancelar")}
-      accion={resultado ? t("seguimiento_cerrar") : t("seguimiento_importar_accion")}
+      accion={resultado ? t("common_listo") : t("seguimiento_importar_accion")}
       accionDesactivada={!resultado && (!puedeImportar || enviando)}
       onAccion={resultado ? onCerrar : () => void confirmar()}
       onCerrar={onCerrar}
@@ -1403,7 +1346,6 @@ export function HojaImportar({
           </div>
         ) : (
           <>
-            <p className="cu-frase sg-frase">{t("seguimiento_importar_frase_v3")}</p>
             <input
               id={fileId}
               type="file"
@@ -1417,7 +1359,6 @@ export function HojaImportar({
               <span className="sg-op-ico"><TileSeguimiento tipo="importar" tamano={34} /></span>
               <span className="t">
                 <b>{archivo ? archivo.name : t("seguimiento_importar_elegir")}</b>
-                <small>{t("seguimiento_importar_fichero")}</small>
               </span>
               <span />
             </label>

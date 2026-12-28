@@ -87,9 +87,10 @@ describe("PlanCuenta", () => {
   it("sin plan enseña las cuatro opciones y compra la que se elige", async () => {
     const el = await montar({ ...proMensual, plan: "gratis", plan_pago: null, plan_pago_hasta: null,
       puede_crear_liga: false });
-    expect(el.querySelector("h2")?.textContent).toBe("Gratis");
+    expect(el.querySelector("h2")?.textContent).toBe("Elige un plan");
+    expect(el.querySelector(".cu-badge-plan")?.textContent).toBe("Plan actual: Gratis");
     const botones = [...el.querySelectorAll<HTMLButtonElement>("button")];
-    expect(botones.map((b) => b.textContent)).toEqual(["Elegir", "Elegir", "Elegir", "Elegir"]);
+    expect(botones.map((b) => b.textContent)).toEqual(["Elegir", "Elegir", "Elegir", "Comprar pase de liga"]);
     expect(pagos.leerSuscripcion).not.toHaveBeenCalled();
     expect(el.querySelector(".cuenta-plan-pago")).toBeNull();
     await act(async () => { botones[0].click(); });

@@ -30,8 +30,8 @@ describe("temaDeRuta", () => {
 
   it("deja las pantallas de dentro según la sesión y solo el panel en modo del sistema", () => {
     const segun = [
-      "/cuenta", "/cuenta/asistentes", "/cuenta/clave", "/crear", "/crear/1", "/mias",
-      "/privadas", "/privadas/1", "/cuenta/", "/en/cuenta", "/en/mias",
+      "/cuenta/asistentes", "/cuenta/clave", "/crear", "/crear/1", "/mias",
+      "/privadas", "/privadas/1", "/en/mias",
     ];
     for (const ruta of segun) {
       expect(temaDeRuta(ruta), ruta).toBe("segunSesion");
@@ -40,6 +40,13 @@ describe("temaDeRuta", () => {
     }
     for (const ruta of ["/admin", "/admin/liga/ajustes"]) {
       expect(temaDeRuta(ruta), ruta).toBe("sistema");
+      expect(atributoTema(ruta, false), ruta).toBeNull();
+      expect(atributoTema(ruta, true), ruta).toBeNull();
+    }
+  });
+
+  it("Cuenta sin sesión sigue al sistema, como la app", () => {
+    for (const ruta of ["/cuenta", "/cuenta/", "/en/cuenta"]) {
       expect(atributoTema(ruta, false), ruta).toBeNull();
       expect(atributoTema(ruta, true), ruta).toBeNull();
     }
@@ -101,6 +108,11 @@ describe("temaDeRuta", () => {
         Object.defineProperty(globalThis, "localStorage", { value: originalStorage, configurable: true });
       }
     };
+    for (const ruta of ["/cuenta", "/en/cuenta", "/cuenta/"]) {
+      expect(ejecutar(ruta, null).has("data-theme"), ruta).toBe(false);
+      expect(ejecutar(ruta, null).has("data-sin-sesion"), ruta).toBe(true);
+    }
+    expect(ejecutar("/mias", null).get("data-theme")).toBe("light");
     expect(ejecutar("/liga", "contraida").get("data-barra")).toBe("contraida");
     expect(ejecutar("/en/mias", "contraida").get("data-barra")).toBe("contraida");
     expect(ejecutar("/estrategias", "contraida").has("data-barra")).toBe(false);
@@ -134,9 +146,14 @@ describe("aplicarTema", () => {
       expect(metas[0].media).toBe("all");
       expect(metas[1].media).toBe("not all");
 
-      aplicarTema("/cuenta", false);
+      aplicarTema("/crear", false);
       expect(atributos.get("data-theme")).toBe("light");
       expect(atributos.has("data-sin-sesion")).toBe(true);
+
+      aplicarTema("/cuenta", false);
+      expect(atributos.has("data-theme")).toBe(false);
+      expect(atributos.has("data-sin-sesion")).toBe(true);
+      expect(metas[1].media).toBe("(prefers-color-scheme: dark)");
 
       aplicarTema("/cuenta", true);
       expect(atributos.has("data-theme")).toBe(false);

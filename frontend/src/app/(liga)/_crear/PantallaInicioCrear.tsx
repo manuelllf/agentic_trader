@@ -190,12 +190,13 @@ export function PantallaInicioCrear({
   return (
     <main className="scroll lv-pagina cr cr-inicio">
       <CabeceraApp
+        grande
         titulo={t("builder_new_title")}
         comoTitulo="p"
         derecha={
           <button
             type="button"
-            className="cr-cab-icono"
+            className="cab-icono"
             aria-label={t("builder_ayuda_paso_aria")}
             aria-haspopup="dialog"
             onClick={() => setVerAyuda(true)}
@@ -268,64 +269,67 @@ export function PantallaInicioCrear({
           </section>
         ) : (
           <div className="cr-bloque-idea cr-bloque-inicio">
-            <div>
-              <CajaPalabras
-                id="idea-frase"
-                valor={idea}
-                alCambiar={(v) => {
-                  setIdeaEditada(v);
-                  limpiarError();
-                }}
-                placeholder={placeholderIdea}
-                textoBoton={t("app_crear_proponer")}
-                alEnviar={() => void proponer(idea)}
-                quedan={quedan}
-              />
-            </div>
-
-            {error && <p className="cr-error-inline" role="alert">{error}</p>}
-
-            <div className="cr-estilos-cab">
-              <h2 className="cr-h2">{t("app_crear_o_estilo")}</h2>
-              {mercado && <span className="cr-mini">{t("app_crear_pasan_hoy")}</span>}
-            </div>
-
-            <div className="cr-carril">
-              {catalogo.estilos.map((e) => {
-                const n = mercado?.estilos[e.clave]?.pasan;
-                return (
-                  <button
-                    type="button"
-                    key={e.clave}
-                    className="cr-estilo-card idea-estilo"
-                    aria-haspopup="dialog"
-                    onClick={() => setEstiloAbierto(e.clave)}
-                  >
-                    <b className="cr-estilo-titulo">{t(`builder_style_${e.clave}_titulo`)}</b>
-                    <span className="cr-estilo-num num idea-recuento">
-                      {n !== undefined ? cifra(n, locale) : ""}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="cr-inicio-acciones">
-              <button type="button" className="cr-enlace cr-desde-cero" onClick={abrirDeCero}>
-                {t("app_crear_desde_cero")}
-              </button>
-              {hayBorradorConReglas && (
-                <button
-                  type="button"
-                  className="cr-enlace cr-desde-cero"
-                  onClick={() => {
-                    completarPaso("paso_ejemplo");
-                    alAbrirEstudio(null);
+            <div className="cr-inicio-rejilla">
+              <div className="cr-inicio-col-caja">
+                <CajaPalabras
+                  id="idea-frase"
+                  valor={idea}
+                  alCambiar={(v) => {
+                    setIdeaEditada(v);
+                    limpiarError();
                   }}
-                >
-                  {t("app_crear_seguir_borrador")}
-                </button>
-              )}
+                  placeholder={placeholderIdea}
+                  textoBoton={t("app_crear_proponer")}
+                  alEnviar={() => void proponer(idea)}
+                  quedan={quedan}
+                />
+
+                {error && <p className="cr-error-inline" role="alert">{error}</p>}
+
+                <div className="cr-inicio-acciones">
+                  <button type="button" className="cr-enlace cr-desde-cero" onClick={abrirDeCero}>
+                    {t("app_crear_desde_cero")}
+                  </button>
+                  {hayBorradorConReglas && (
+                    <button
+                      type="button"
+                      className="cr-enlace cr-desde-cero"
+                      onClick={() => {
+                        completarPaso("paso_ejemplo");
+                        alAbrirEstudio(null);
+                      }}
+                    >
+                      {t("app_crear_seguir_borrador")}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="cr-inicio-col-estilos">
+                <div className="cr-estilos-cab">
+                  <h2 className="cr-h2">{t("app_crear_o_estilo")}</h2>
+                </div>
+
+                <div className="cr-carril">
+                  {catalogo.estilos.map((e) => {
+                    const n = mercado?.estilos[e.clave]?.pasan;
+                    return (
+                      <button
+                        type="button"
+                        key={e.clave}
+                        className="cr-estilo-card idea-estilo"
+                        aria-haspopup="dialog"
+                        onClick={() => setEstiloAbierto(e.clave)}
+                      >
+                        <b className="cr-estilo-titulo">{t(`builder_style_${e.clave}_titulo`)}</b>
+                        <span className="cr-estilo-num num idea-recuento">
+                          {n !== undefined ? `${cifra(n, locale)} ${t("app_crear_estilo_empresas")}` : ""}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
         )}
