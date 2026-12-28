@@ -32,6 +32,7 @@ def entorno(monkeypatch):  # noqa: ANN001, ANN201
     # rutas usarían además `app.liga.db.SessionLocal`, aquí no hace falta pero se parchea igual
     # por si algún camino la usa.
     monkeypatch.setattr(app_db, "SessionLocal", fabrica_sesion)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica_sesion)
     monkeypatch.setattr(liga_db, "SessionLocal", fabrica_sesion)
 
     cx = psycopg.connect(URL, autocommit=True)

@@ -5,8 +5,8 @@ ese día y el factor de split que entra en vigor ese día. Nada ajustado: una se
 atrás cambia con cada dividendo nuevo, y guardarla es guardar algo que caduca. La rentabilidad
 total (con dividendos) se calcula al leer.
 
-Solo se guardan los tickers de alguna cartera (libros de Alpha, posiciones de Omega, liga) y el
-SPY, nunca el universo entero.
+Solo se guardan los tickers de alguna cartera (libros de Alpha, posiciones de Omega, liga), los
+que alguien abre en su ficha de empresa y el SPY, nunca el universo entero.
 """
 
 from __future__ import annotations
@@ -14,10 +14,10 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
@@ -93,6 +93,87 @@ def descargar(tickers: list[str], desde: date) -> dict[str, list[Cierre]]:
     return out
 
 
+def descargar_mensual(tickers: list[str]) -> dict[str, list[Cierre]]:
+    """Barras mensuales de Yahoo, ajustadas por splits y sin ajustar por dividendos.
+
+    El Close mensual ya viene en las unidades de hoy (como el diario antes de deshacer el
+    ajuste): aqui no se deshace nada, porque es solo para mostrar."""
+    import math
+
+    import yfinance as yf
+
+    tickers = list(dict.fromkeys(t for t in tickers if t))
+    if not tickers:
+        return {}
+    try:
+        df = yf.download(tickers, period="max", interval="1mo", auto_adjust=False,
+                         actions=True, group_by="ticker", threads=True, progress=False,
+                         timeout=10)
+    except Exception:
+        logger.exception("Yahoo no devolvió mensuales para %d tickers", len(tickers))
+        return {}
+    multi = getattr(df.columns, "nlevels", 1) > 1
+    out: dict[str, list[Cierre]] = {}
+    for t in tickers:
+        try:
+            sub = df[t] if multi else df
+        except KeyError:
+            continue
+        filas = []
+        for idx, r in sub.iterrows():
+            cierre = float(r.get("Close", float("nan")))
+            if math.isnan(cierre) or cierre <= 0:
+                continue
+            split = float(r.get("Stock Splits", 0) or 0)
+            filas.append(Cierre(idx.date(), cierre, 0.0, 0.0 if math.isnan(split) else split))
+        if filas:
+            out[t] = sorted(filas, key=lambda c: c.dia)
+    return out
+
+
+def descargar_intradia(tickers: list[str], sesion: date) -> dict[str, dict[str, float]]:
+    """Barras de 5 minutos de horario regular de una sesion: ticker -> hora NY -> cierre."""
+    import math
+
+    import yfinance as yf
+
+    tickers = list(dict.fromkeys(t for t in tickers if t))
+    if not tickers:
+        return {}
+    try:
+        df = yf.download(tickers, start=sesion, end=sesion + timedelta(days=1),
+                         interval="5m", auto_adjust=False, group_by="ticker",
+                         threads=True, progress=False, timeout=10)
+    except Exception:
+        logger.exception("Yahoo no devolvio barras intradia para %d tickers", len(tickers))
+        return {}
+    if df is None or df.empty:
+        return {}
+    multi = getattr(df.columns, "nlevels", 1) > 1
+    out: dict[str, dict[str, float]] = {}
+    for t in tickers:
+        try:
+            sub = df[t] if multi else df
+        except KeyError:
+            continue
+        barras: dict[str, float] = {}
+        for idx, r in sub.iterrows():
+            try:
+                local = idx.astimezone(_TZ_BOLSA) if idx.tzinfo else idx.replace(tzinfo=_TZ_BOLSA)
+            except Exception:
+                continue
+            minutos = local.hour * 60 + local.minute
+            if local.date() != sesion or not 570 <= minutos <= 960:
+                continue
+            precio = float(r.get("Close", float("nan")))
+            if math.isnan(precio) or precio <= 0:
+                continue
+            barras[local.strftime("%H:%M")] = precio
+        if barras:
+            out[t] = barras
+    return out
+
+
 def guardar(db: Session, ticker: str, cierres: list[Cierre], fuente: str = FUENTE) -> int:
     """Upsert por (ticker, día): el día en curso se reescribe con el cierre definitivo."""
     from app.models import PrecioCierre
@@ -113,6 +194,15 @@ def guardar(db: Session, ticker: str, cierres: list[Cierre], fuente: str = FUENT
     db.execute(stmt)
     db.commit()
     return len(filas)
+
+
+def corregir_splits(db: Session, ticker: str, splits: list[tuple[date, float]]) -> None:
+    """Pone el split que faltaba en días ya guardados, sin tocar su cierre ni su dividendo."""
+    if not splits:
+        return
+    db.execute(text("update precio_cierre set split = :s where ticker = :t and dia = :d"),
+               [{"s": split, "t": ticker, "d": dia} for dia, split in splits])
+    db.commit()
 
 
 def al_dia(db: Session, inicio: dict[str, date]) -> int:

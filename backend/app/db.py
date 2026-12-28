@@ -32,12 +32,23 @@ connect_args = (
     {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
 )
 
-# Las peticiones de IA retienen su conexión durante minutos; con las 5+10 por defecto unas pocas
-# dejaban sin conexión al resto. Los límites de `liga.acceso` acotan cuántas hay a la vez.
-_pool = {} if settings.database_url.startswith("sqlite") else {"pool_size": 10, "max_overflow": 10}
+# Dos pools sobre la misma BD: quien retiene una conexion de usuario puede esperar una de sistema,
+# nunca al reves. Suman 10 de las 15 de Supabase: las otras 5 son para los candados de procesos.
+LIMITE_POOL_USUARIO = {"pool_size": 6, "max_overflow": 0, "pool_timeout": 10}
+LIMITE_POOL_SISTEMA = {"pool_size": 4, "max_overflow": 0, "pool_timeout": 10}
+_pool = {} if settings.database_url.startswith("sqlite") else LIMITE_POOL_USUARIO
 engine = create_engine(settings.database_url, connect_args=connect_args, pool_pre_ping=True,
                        **_pool)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+if ":memory:" in settings.database_url:
+    # En memoria cada motor seria otra BD: comparten el del usuario.
+    engine_sistema = engine
+else:
+    _pool_sistema = {} if settings.database_url.startswith("sqlite") else LIMITE_POOL_SISTEMA
+    engine_sistema = create_engine(settings.database_url, connect_args=connect_args,
+                                   pool_pre_ping=True, **_pool_sistema)
+SessionLocalSistema = sessionmaker(bind=engine_sistema, autoflush=False,
+                                   expire_on_commit=False)
 
 
 @event.listens_for(Session, "after_begin")

@@ -113,6 +113,7 @@ def api(monkeypatch):
     fabrica = sessionmaker(bind=motor)
     monkeypatch.setattr(liga_db, "SessionLocal", fabrica)
     monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica)
 
     def cab(uid, aal="aal1", email=None):
         ahora = int(time.time())

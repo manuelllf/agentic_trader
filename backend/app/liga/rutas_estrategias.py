@@ -32,6 +32,7 @@ from app.liga import (
     nombres,
     rendimiento,
 )
+from app.liga import rutas_seguimiento as rs
 from app.liga.auth import Identidad, require_jugador, require_usuario
 from app.liga.db import db_anon, db_usuario
 from app.liga.ia import comun, moderacion, precios
@@ -317,6 +318,13 @@ class FichaOut(BaseModel):
     mercado: dict | None = None
     casa_metodologia: dict | None = None   # solo equipos de la casa; sin pasos si no es en directo
     cada_dia_1: str | None = None   # solo si la receta es visible para quien mira
+
+
+class DiaFichaOut(BaseModel):
+    d: list[str] = []
+    t: list[str] = []
+    e: list[str] = []
+    s: list[str] = []
 
 
 # ---- Ayudas de conversión ------------------------------------------------------------------------
@@ -800,9 +808,9 @@ def ficha(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
             oficiales = estrategias.nombres_de_la_foto(nombradas)
             receta_out.nombres = {t: corto(t, oficiales.get(t)) for t in nombradas}
     pro = bool(db.execute(text("select liga.es_pro()")).scalar())
-    en_directo = (f.dueno == ident.uid or (f.tipo == "usuario" and f.visibilidad == "publicada")
-                  or (pro and f.tipo == "casa"))
-    con_retraso = f.tipo == "casa" and not en_directo   # sin Pro: al cerrar la jornada
+    _vis = rs._visibilidad_desde_fila(f, ident.uid, pro)
+    en_directo = _vis == "directo"
+    con_retraso = _vis == "cerrado"   # sin Pro: al cerrar la jornada
     ins = db.execute(text("""
         select i.id, j.id as jornada_id, j.estado as jornada_estado, j.dia_base
         from liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id
@@ -867,6 +875,111 @@ def ficha(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
         casa_metodologia=(casas_metodologia.metodologia(f.casa_clave, completa=en_directo)
                           if f.tipo == "casa" else None),
         cada_dia_1=f.cada_dia_1 if receta_out is not None else None)
+
+
+def _dos_puntos_ficha(db: Session, estrategia_id: str, tickers_ficha,
+                      solo_cerradas: bool) -> DiaFichaOut:  # noqa: ANN001
+    # Ultima sesion cerrada de la serie diaria: dos puntos, nunca el dia de hoy.
+    if tickers_ficha is None:
+        return DiaFichaOut()
+    try:
+        series = rs._cierres(db, tickers_ficha[0], tickers_ficha[1], rs._hoy_ny())
+        datos = rendimiento.datos_ficha(
+            db, estrategia_id, solo_cerradas=solo_cerradas,
+            series_precargadas=series, base_precargada=tickers_ficha[2])
+    except Exception:
+        return DiaFichaOut()
+    serie = datos.get("serie") or []
+    if len(serie) < 2:
+        return DiaFichaOut()
+    primero, ultimo = serie[-2], serie[-1]
+    return DiaFichaOut(
+        d=[primero["dia"], ultimo["dia"]], t=["09:30", "16:00"],
+        e=[rs._fmt_pct(rs._decimal_de(primero["estrategia"])),
+           rs._fmt_pct(rs._decimal_de(ultimo["estrategia"]))],
+        s=[rs._fmt_pct(rs._decimal_de(primero["sp500"])),
+           rs._fmt_pct(rs._decimal_de(ultimo["sp500"]))])
+
+
+def _dos_puntos_omega(estrategia_id: str, solo_cerradas: bool) -> DiaFichaOut:
+    # Omega como su ficha: dia vivo si se ve en directo; si no, su ultima sesion cerrada.
+    _cartera_o, salida = omega.datos_ficha(estrategia_id, solo_cerradas)
+    serie = salida.get("serie") or []
+    if len(serie) < 2:
+        return DiaFichaOut()
+    primero, ultimo = serie[-2], serie[-1]
+
+    def _dia_txt(fila):  # noqa: ANN001, ANN202
+        dia = fila["dia"]
+        return dia if isinstance(dia, str) else dia.isoformat()
+
+    return DiaFichaOut(
+        d=[_dia_txt(primero), _dia_txt(ultimo)], t=["09:30", "16:00"],
+        e=[rs._fmt_pct(rs._decimal_de(primero["estrategia"])),
+           rs._fmt_pct(rs._decimal_de(ultimo["estrategia"]))],
+        s=[rs._fmt_pct(rs._decimal_de(primero["sp500"])),
+           rs._fmt_pct(rs._decimal_de(ultimo["sp500"]))])
+
+
+@router.get("/fichas/{id}/dia", response_model=DiaFichaOut)
+def ficha_dia(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
+              db: Session = Depends(db_usuario)) -> DiaFichaOut:
+    """Intradia de hoy de la estrategia, con la misma visibilidad que la ficha."""
+    f = db.execute(text("""
+        select e.id::text as eid, e.nombre, e.forma, e.dibujo, e.color1, e.color2, e.iniciales,
+               e.casa_clave, e.visibilidad, e.dueno_id::text as dueno, e.estado, e.receta_id,
+               e.tipo, e.cada_dia_1, p.alias
+        from liga.estrategias e left join liga.perfiles p on p.id = e.dueno_id
+        where e.id = :i
+    """), {"i": id}).one_or_none()
+    if f is None:
+        raise HTTPException(404, "No existe esa estrategia.")
+    pro = bool(db.execute(text("select liga.es_pro()")).scalar())
+    vis = rs._visibilidad_desde_fila(f, ident.uid, pro)
+    en_directo = vis == "directo"
+    con_retraso = vis == "cerrado"
+    if vis == "nada":
+        return DiaFichaOut()
+    precargadas = None
+    tickers_ficha = None
+    try:
+        if en_directo:
+            precargadas = rs._posiciones_vigentes(
+                db, f.eid, rs._ultima_sesion(rs._ahora_ny())[0])
+        tickers_ficha = rendimiento.tickers_ficha(db, f.eid, solo_cerradas=con_retraso)
+    except (rs.DBAPIError, rs.TimeoutError):
+        raise
+    except Exception:
+        precargadas = None
+        tickers_ficha = None
+    rs._liberar_conexion(db)
+    if f.casa_clave == "omega":
+        if en_directo:
+            ahora_o = rs._ahora_ny()
+            sesion_o, _previa_o = rs._ultima_sesion(ahora_o)
+            curva_o = rs._curva_intradia_estrategia(
+                db, f.eid, sesion_o, None, precargadas, ahora_o)
+            if curva_o is None:
+                curva_o = rs._curva_intradia_omega(db, f.eid, sesion_o, None, ahora_o)
+            if curva_o is not None:
+                tiempos_o, valores_o, valores_so = curva_o
+                return DiaFichaOut(
+                    d=[sesion_o.isoformat()] * len(tiempos_o), t=list(tiempos_o),
+                    e=[rs._fmt_pct(v) for v in valores_o],
+                    s=[rs._fmt_pct(v) if v is not None else "" for v in valores_so])
+        return _dos_puntos_omega(f.eid, solo_cerradas=con_retraso)
+    if con_retraso:
+        return _dos_puntos_ficha(db, f.eid, tickers_ficha, solo_cerradas=True)
+    ahora = rs._ahora_ny()
+    sesion, _previa = rs._ultima_sesion(ahora)
+    curva = rs._curva_intradia_estrategia(db, f.eid, sesion, None, precargadas, ahora)
+    if curva is not None:
+        tiempos, valores_e, valores_s = curva
+        return DiaFichaOut(
+            d=[sesion.isoformat()] * len(tiempos), t=list(tiempos),
+            e=[rs._fmt_pct(v) for v in valores_e],
+            s=[rs._fmt_pct(v) if v is not None else "" for v in valores_s])
+    return _dos_puntos_ficha(db, f.eid, tickers_ficha, solo_cerradas=False)
 
 
 @router.get("/fichas/{id}/empresas/{ticker}", response_model=NotasEmpresaOut)

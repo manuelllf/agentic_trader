@@ -15,7 +15,7 @@ from fastapi import Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db import SessionLocal
+from app.db import SessionLocal, SessionLocalSistema
 from app.supabase_auth import Identidad, identidad_opcional
 
 logger = logging.getLogger(__name__)
@@ -77,7 +77,7 @@ def db_usuario(ident: Identidad | None = Depends(identidad_opcional)) -> Iterato
 
 def db_sistema() -> Iterator[Session]:
     """Dueño de la BD (sin RLS). Nunca en una ruta de usuario: lo vigila un test."""
-    db = SessionLocal()
+    db = SessionLocalSistema()
     try:
         yield db
     finally:

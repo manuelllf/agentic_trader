@@ -46,6 +46,7 @@ def api(monkeypatch):
     fabrica = sessionmaker(bind=motor)
     monkeypatch.setattr(liga_db, "SessionLocal", fabrica)
     monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica)
     monkeypatch.setattr(rutas_blog, "_limite", acceso.LimiteFrecuencia(10, 900))
 
     def cab(uid, aal="aal1", email=None):

@@ -28,6 +28,7 @@ def api(monkeypatch):
     # E4: la puerta aal2 de require_usuario abre su propia sesión sobre la misma BD.
     monkeypatch.setattr(liga_db, "SessionLocal", fabrica)
     monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica)
     from app import supabase_auth
 
     falso = lambda token: auth.Identidad(uid=token, aal="aal1", claims={})  # noqa: E731

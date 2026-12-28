@@ -28,6 +28,7 @@ def entorno(monkeypatch):  # noqa: ANN001, ANN201
     motor = create_engine(URL.replace("postgresql://", "postgresql+psycopg://", 1))
     fabrica_sesion = sessionmaker(bind=motor)
     monkeypatch.setattr(app_db, "SessionLocal", fabrica_sesion)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica_sesion)
 
     cx = psycopg.connect(URL, autocommit=True)
     uid = uuid.uuid4()

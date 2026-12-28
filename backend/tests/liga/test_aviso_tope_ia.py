@@ -26,6 +26,7 @@ def entorno(monkeypatch):  # noqa: ANN001, ANN201
         pytest.skip("Sin BD de pruebas (LIGA_TEST_DATABASE_URL)")
     motor = create_engine(URL.replace("postgresql://", "postgresql+psycopg://", 1))
     monkeypatch.setattr(app_db, "SessionLocal", sessionmaker(bind=motor))
+    monkeypatch.setattr(app_db, "SessionLocalSistema", sessionmaker(bind=motor))
     enviados = []
     monkeypatch.setattr(avisos_admin, "por_correo",
                         lambda *args, **kwargs: enviados.append((args, kwargs)))

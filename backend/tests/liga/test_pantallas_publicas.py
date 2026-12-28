@@ -1069,6 +1069,7 @@ def test_el_nombre_cortado_se_muestra_completo_desde_la_referencia(monkeypatch) 
             assert p._cargar_fundamentales(db, fid)["TSMX"]["nombre"] == (
                 "Taiwan Semiconductor Manufacturing")
         monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+        monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica)
         assert estrategias.nombres_de_la_foto(["TSMX"]) == {
             "TSMX": "Taiwan Semiconductor Manufacturing"}
     finally:

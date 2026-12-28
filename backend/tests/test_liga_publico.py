@@ -32,6 +32,7 @@ def liga(monkeypatch):  # noqa: ANN001, ANN201
     # `exigir_visible` (plan §14) y otros servicios de sistema abren su sesión con
     # `app.db.SessionLocal` directamente (`fabrica_sistema`), no con la de `app.liga.db`.
     monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica)
     app = FastAPI()
     app.include_router(router)
     cx = psycopg.connect(URL, autocommit=True)

@@ -40,6 +40,7 @@ def bd(monkeypatch):
     fabrica = sessionmaker(bind=motor)
     monkeypatch.setattr(liga_db, "SessionLocal", fabrica)
     monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica)
     cx = psycopg.connect(URL, autocommit=True, connect_timeout=5,
                          options="-c statement_timeout=10000")
     cx.execute("delete from liga.avisos_admin")

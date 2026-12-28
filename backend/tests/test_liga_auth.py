@@ -90,7 +90,8 @@ def test_sin_cabecera_es_anonimo_y_con_token_malo_401() -> None:
 
 def test_las_salas_abren_con_la_sesion_de_admin_y_con_nada_mas(monkeypatch) -> None:  # noqa: ANN001
     vistos = []
-    monkeypatch.setattr(auth_salas, "comprobar_admin", lambda ident: vistos.append(ident.uid))
+    monkeypatch.setattr(auth_salas, "comprobar_admin",
+                        lambda ident, db=None: vistos.append(ident.uid))
     uid = str(uuid.uuid4())
     asyncio.run(auth_salas.require_auth(f"Bearer {_token(sub=uid, aal='aal2')}"))
     assert vistos == [uid]
@@ -117,8 +118,8 @@ def test_token_de_cliente_oauth_solo_puede_leer_liga_mcp(monkeypatch) -> None:  
 
     from app.agente import api as agente_api
 
-    monkeypatch.setattr(auth, "comprobar_admin", lambda ident: ident)
-    monkeypatch.setattr(auth_salas, "comprobar_admin", lambda ident: ident)
+    monkeypatch.setattr(auth, "comprobar_admin", lambda ident, db=None: ident)
+    monkeypatch.setattr(auth_salas, "comprobar_admin", lambda ident, db=None: ident)
 
     app = FastAPI()
 
@@ -286,6 +287,7 @@ def bd(monkeypatch):  # noqa: ANN001, ANN201
     # Los servicios de sistema (p. ej. `limites`, plan §14) abren su sesión con
     # `app.db.SessionLocal` directamente (`fabrica_sistema`), no con la de `app.liga.db`.
     monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica)
     cx = psycopg.connect(URL, autocommit=True)
     creados: list[uuid.UUID] = []
 

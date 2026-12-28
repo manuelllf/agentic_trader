@@ -124,7 +124,7 @@ def token_admin(monkeypatch) -> str:  # noqa: ANN001
 
     monkeypatch.setattr(auth.settings, "supabase_url", "https://pruebas.supabase.co")
     monkeypatch.setattr(auth, "verificar", verificar)
-    monkeypatch.setattr(auth, "comprobar_admin", lambda ident: ident)
+    monkeypatch.setattr(auth, "comprobar_admin", lambda ident, db=None: ident)
     return TOKEN_ADMIN
 
 @pytest.fixture(autouse=True)

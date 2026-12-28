@@ -1225,6 +1225,40 @@
       },
       "CarteraDetalleOut": {
         "properties": {
+          "dia_fecha": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia Fecha"
+          },
+          "dia_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia Pct"
+          },
+          "dia_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia Usd"
+          },
           "estrategia_id": {
             "anyOf": [
               {
@@ -1333,6 +1367,45 @@
       },
       "CarteraResumenOut": {
         "properties": {
+          "contra_estrategia": {
+            "default": false,
+            "title": "Contra Estrategia",
+            "type": "boolean"
+          },
+          "dia_fecha": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia Fecha"
+          },
+          "dia_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia Pct"
+          },
+          "dia_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia Usd"
+          },
           "dif": {
             "anyOf": [
               {
@@ -1374,6 +1447,17 @@
             },
             "title": "Posiciones",
             "type": "array"
+          },
+          "rentabilidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rentabilidad"
           },
           "valor": {
             "title": "Valor",
@@ -2769,6 +2853,44 @@
         "title": "DiaCosteIA",
         "type": "object"
       },
+      "DiaFichaOut": {
+        "properties": {
+          "d": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "D",
+            "type": "array"
+          },
+          "e": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "E",
+            "type": "array"
+          },
+          "s": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "S",
+            "type": "array"
+          },
+          "t": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "T",
+            "type": "array"
+          }
+        },
+        "title": "DiaFichaOut",
+        "type": "object"
+      },
       "DiaPanel": {
         "properties": {
           "dia": {
@@ -3146,6 +3268,131 @@
           "porque"
         ],
         "title": "EmpresaElegidaOut",
+        "type": "object"
+      },
+      "EmpresaHojaOut": {
+        "properties": {
+          "corto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corto"
+          },
+          "fundamentales_dia": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fundamentales Dia"
+          },
+          "historia": {
+            "enum": [
+              "lista",
+              "cargando",
+              "no_disponible"
+            ],
+            "title": "Historia",
+            "type": "string"
+          },
+          "medias": {
+            "$ref": "#/components/schemas/MediasOut",
+            "default": {}
+          },
+          "metricas": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricaOut"
+            },
+            "default": {},
+            "title": "Metricas",
+            "type": "object"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotasOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio"
+          },
+          "precio_dia": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Dia"
+          },
+          "rango": {
+            "$ref": "#/components/schemas/RangoOut",
+            "default": {}
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "serie": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PuntoSerieOut"
+            },
+            "title": "Serie",
+            "type": "array"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "historia"
+        ],
+        "title": "EmpresaHojaOut",
         "type": "object"
       },
       "EmpresaPreviewOut": {
@@ -6376,6 +6623,56 @@
         "title": "McpPermisoOut",
         "type": "object"
       },
+      "MediasOut": {
+        "properties": {
+          "dif_200_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dif 200 Pct"
+          },
+          "dif_50_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dif 50 Pct"
+          },
+          "media_200": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media 200"
+          },
+          "media_50": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media 50"
+          }
+        },
+        "title": "MediasOut",
+        "type": "object"
+      },
       "MercadoAprenderOut": {
         "properties": {
           "foto_id": {
@@ -6396,6 +6693,34 @@
           "roe"
         ],
         "title": "MercadoAprenderOut",
+        "type": "object"
+      },
+      "MetricaOut": {
+        "properties": {
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          }
+        },
+        "title": "MetricaOut",
         "type": "object"
       },
       "MetricasAcumuladasMcp": {
@@ -6824,6 +7149,46 @@
           "notas"
         ],
         "title": "NotasEmpresaOut",
+        "type": "object"
+      },
+      "NotasOut": {
+        "properties": {
+          "deuda": {
+            "title": "Deuda",
+            "type": "integer"
+          },
+          "dia": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia"
+          },
+          "negocio": {
+            "title": "Negocio",
+            "type": "integer"
+          },
+          "precio": {
+            "title": "Precio",
+            "type": "integer"
+          },
+          "pronto": {
+            "title": "Pronto",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "negocio",
+          "precio",
+          "deuda",
+          "pronto"
+        ],
+        "title": "NotasOut",
         "type": "object"
       },
       "NovedadesOut": {
@@ -7860,6 +8225,28 @@
             ],
             "title": "Coste Restante"
           },
+          "dia_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia Pct"
+          },
+          "dia_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia Usd"
+          },
           "dividendos": {
             "anyOf": [
               {
@@ -8826,6 +9213,25 @@
         "title": "PuntoAcumulado",
         "type": "object"
       },
+      "PuntoSerieOut": {
+        "properties": {
+          "cierre": {
+            "title": "Cierre",
+            "type": "string"
+          },
+          "dia": {
+            "format": "date",
+            "title": "Dia",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dia",
+          "cierre"
+        ],
+        "title": "PuntoSerieOut",
+        "type": "object"
+      },
       "QuitadaOut": {
         "properties": {
           "corto": {
@@ -8860,6 +9266,45 @@
           "nombre"
         ],
         "title": "QuitadaOut",
+        "type": "object"
+      },
+      "RangoOut": {
+        "properties": {
+          "maximo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximo"
+          },
+          "minimo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimo"
+          },
+          "posicion_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posicion Pct"
+          }
+        },
+        "title": "RangoOut",
         "type": "object"
       },
       "RecetaIn": {
@@ -10279,6 +10724,59 @@
         "title": "SemanaOut",
         "type": "object"
       },
+      "SerieEmpresaOut": {
+        "properties": {
+          "d": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "D",
+            "type": "array"
+          },
+          "p": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "P",
+            "type": "array"
+          },
+          "previo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previo"
+          },
+          "sesion": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sesion"
+          },
+          "t": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "T",
+            "type": "array"
+          }
+        },
+        "title": "SerieEmpresaOut",
+        "type": "object"
+      },
       "SerieOut": {
         "properties": {
           "c": {
@@ -10311,6 +10809,17 @@
             "title": "Excluidas",
             "type": "array"
           },
+          "ganancia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ganancia"
+          },
           "inicio": {
             "anyOf": [
               {
@@ -10327,6 +10836,14 @@
               "type": "string"
             },
             "title": "S",
+            "type": "array"
+          },
+          "t": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "T",
             "type": "array"
           }
         },
@@ -17874,6 +18391,61 @@
         ]
       }
     },
+    "/liga/fichas/{id}/dia": {
+      "get": {
+        "description": "Intradia de hoy de la estrategia, con la misma visibilidad que la ficha.",
+        "operationId": "ficha_dia_liga_fichas__id__dia_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiaFichaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ficha Dia",
+        "tags": [
+          "liga",
+          "liga-estrategias"
+        ]
+      }
+    },
     "/liga/fichas/{id}/empresas/{ticker}": {
       "get": {
         "description": "Solo si la cartera que tiene la empresa es visible para quien pregunta: `liga.posiciones`\nya filtra por RLS, así que aquí no se repiten las reglas de plan.",
@@ -22063,9 +22635,12 @@
             "schema": {
               "default": "total",
               "enum": [
-                "total",
+                "dia",
                 "semana",
-                "mes"
+                "mes",
+                "ano",
+                "lustro",
+                "total"
               ],
               "title": "Per",
               "type": "string"
@@ -22164,6 +22739,128 @@
           }
         },
         "summary": "Buscar Empresas",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/empresas/{ticker}": {
+      "get": {
+        "description": "La hoja de una empresa: con historia al día hasta 5 años; si falta o está vieja, lo que\nhaya con `historia: cargando` y la descarga lanzada en segundo plano.",
+        "operationId": "empresa_hoja_liga_yo_seguimiento_empresas__ticker__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "title": "Ticker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmpresaHojaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Empresa Hoja",
+        "tags": [
+          "liga",
+          "liga-seguimiento"
+        ]
+      }
+    },
+    "/liga/yo/seguimiento/empresas/{ticker}/serie": {
+      "get": {
+        "description": "Serie para el grafico de la empresa: intradia de la sesion o mensual completa.",
+        "operationId": "empresa_serie_liga_yo_seguimiento_empresas__ticker__serie_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "title": "Ticker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per",
+            "required": false,
+            "schema": {
+              "default": "dia",
+              "enum": [
+                "dia",
+                "total"
+              ],
+              "title": "Per",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SerieEmpresaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Empresa Serie",
         "tags": [
           "liga",
           "liga-seguimiento"

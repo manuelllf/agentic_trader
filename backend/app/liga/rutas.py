@@ -22,6 +22,7 @@ from app.liga import (
     cuenta,
     dispositivos,
     gestion,
+    hoja_empresa,
     lemon_suscripciones,
     limites,
     pagos,
@@ -50,6 +51,7 @@ from app.liga.procesos import premio
 router = APIRouter(prefix="/liga", tags=["liga"])
 router.include_router(rutas_publicas.router)
 router.include_router(rutas_seguimiento.router)
+router.include_router(hoja_empresa.router)
 router.include_router(rutas_aprender.router)
 router.include_router(rutas_estrategias.router)
 router.include_router(rutas_avisos.router)

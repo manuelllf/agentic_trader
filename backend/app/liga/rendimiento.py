@@ -166,10 +166,8 @@ def _cierres(tickers: list[str], desde: date) -> dict:
         db.close()
 
 
-def datos_ficha(db: Session,estrategia_id: str, usuario_id: str | None = None,
-                solo_cerradas: bool = False) -> dict:
-    """Serie pública según jornadas guardadas, con jornada abierta marcada como provisional.
-    `solo_cerradas`: lo que ve quien aún no puede seguir la cartera en directo."""
+def _ficha_base(db: Session, estrategia_id: str, solo_cerradas: bool = False):
+    """Jornadas, rondas y tickers de la hoja: solo SQL del usuario, sin red ni sistema."""
     jornadas = db.execute(text("""
         select j.id as jornada_id, j.numero as jornada_numero, j.dia_base, j.dia_fin,
                j.estado as estado_jornada, j.foto_id, j.scan_run_id,
@@ -183,9 +181,6 @@ def datos_ficha(db: Session,estrategia_id: str, usuario_id: str | None = None,
         order by j.dia_base, j.id
     """), {"e": estrategia_id,
            "estados": ["cerrada"] if solo_cerradas else ["formada", "cerrada"]}).mappings().all()
-    if not jornadas:
-        return _sin_datos()
-
     by_round: list[tuple[date, date, bool, list[tuple[str, Decimal]]]] = []
     tickers: set[str] = {precios.REFERENCIA}
     for j in jornadas:
@@ -195,7 +190,28 @@ def datos_ficha(db: Session,estrategia_id: str, usuario_id: str | None = None,
         holdings = [(t, Decimal(str(w))) for t, w in posiciones]
         tickers.update(t for t, _ in holdings)
         by_round.append((j["dia_base"], j["dia_fin"], j["estado_jornada"] == "cerrada", holdings))
-    series = _cierres(sorted(tickers), min(r[0] for r in by_round))
+    return jornadas, by_round, tickers
+
+
+def tickers_ficha(db: Session, estrategia_id: str, solo_cerradas: bool = False):
+    """Tickers, primer dia base y base de la hoja, para cerrarla tras soltar la conexion."""
+    base = _ficha_base(db, estrategia_id, solo_cerradas)
+    if not base[1]:
+        return None
+    return sorted(base[2]), min(r[0] for r in base[1]), base
+
+
+def datos_ficha(db: Session, estrategia_id: str, usuario_id: str | None = None,
+                solo_cerradas: bool = False, series_precargadas: dict | None = None,
+                base_precargada=None) -> dict:  # noqa: ANN001
+    """Serie pública según jornadas guardadas, con jornada abierta marcada como provisional.
+    `solo_cerradas`: lo que ve quien aún no puede seguir la cartera en directo."""
+    jornadas, by_round, tickers = (base_precargada if base_precargada is not None
+                                   else _ficha_base(db, estrategia_id, solo_cerradas))
+    if not jornadas:
+        return _sin_datos()
+    series = series_precargadas if series_precargadas is not None else _cierres(
+        sorted(tickers), min(r[0] for r in by_round))
     as_of = precios.fecha_mercado(datetime.now(UTC))
     market_end = max(fin if oficial else min(fin, as_of)
                      for _, fin, oficial, _ in by_round)

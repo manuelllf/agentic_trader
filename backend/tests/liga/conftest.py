@@ -77,11 +77,12 @@ def activos_fabrica():  # noqa: ANN201
 
 @pytest.fixture
 def activos_datos(activos_fabrica, monkeypatch) -> DatosActivos:  # noqa: ANN001
-    """Los servicios de sistema abren su sesión con `app.db.SessionLocal`: apunta a la de prueba."""
+    """Los servicios de sistema abren su sesión con las fábricas de `app.db`."""
     import app.db as app_db
     from app.liga import activos
 
     monkeypatch.setattr(app_db, "SessionLocal", activos_fabrica)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", activos_fabrica)
     monkeypatch.setattr(activos, "hoy", lambda: date(2026, 12, 15))
     activos.olvidar()
     yield DatosActivos(activos_fabrica)

@@ -48,6 +48,7 @@ def api(monkeypatch):  # noqa: ANN001, ANN201
     factory = sessionmaker(bind=engine)
     monkeypatch.setattr(liga_db, "SessionLocal", factory)
     monkeypatch.setattr(app_db, "SessionLocal", factory)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", factory)
 
     def headers(uid: str) -> dict[str, str]:
         now = int(time.time())

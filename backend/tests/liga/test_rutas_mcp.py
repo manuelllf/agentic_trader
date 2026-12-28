@@ -541,6 +541,7 @@ def api_mcp(monkeypatch):  # noqa: ANN001, ANN201
     fabrica = sessionmaker(bind=motor)
     monkeypatch.setattr(liga_db, "SessionLocal", fabrica)
     monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica)
 
     app = FastAPI()
     app.include_router(liga_router)

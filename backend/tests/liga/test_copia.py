@@ -56,6 +56,7 @@ def bd_origen(monkeypatch):  # noqa: ANN001, ANN201
 
     motor = create_engine(URL.replace("postgresql://", "postgresql+psycopg://", 1))
     monkeypatch.setattr(app_db, "SessionLocal", sessionmaker(bind=motor))
+    monkeypatch.setattr(app_db, "SessionLocalSistema", sessionmaker(bind=motor))
 
     cx = psycopg.connect(URL, autocommit=True)
     uid = uuid.uuid4()

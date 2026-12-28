@@ -47,6 +47,7 @@ def api(monkeypatch):  # noqa: ANN001, ANN201
     factory = sessionmaker(bind=engine)
     monkeypatch.setattr(liga_db, "SessionLocal", factory)
     monkeypatch.setattr(app_db, "SessionLocal", factory)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", factory)
     reales = {"_tickers_validos": rs._tickers_validos,
               "_es_ticker_valido": rs._es_ticker_valido,
               "_leer_cierres": rs._leer_cierres,
@@ -134,9 +135,16 @@ def test_f8_snapshot_completo_valida_busca_y_nombra(api, monkeypatch) -> None:  
                 "values (%s, now(), %s, %s, 1000, %s, 'Finanzas')",
                 (ticker, nombre, moneda, foto_id))
         # Solo se pregunta por los tickers pedidos, no se cargan los 5692.
-        assert rs._tickers_validos(None, ["COIN", "EURUSD=X", "SPY", "NOPE"]) == {"COIN", "SPY"}
-        assert rs._es_ticker_valido(None, "ZZZZ")
-        assert not rs._es_ticker_valido(None, "EURUSD=X")
+        from app.liga.procesos.comun import fabrica_sistema
+
+        sistema = fabrica_sistema()
+        try:
+            assert rs._tickers_validos(sistema, ["COIN", "EURUSD=X", "SPY", "NOPE"]) == {
+                "COIN", "SPY"}
+            assert rs._es_ticker_valido(sistema, "ZZZZ")
+            assert not rs._es_ticker_valido(sistema, "EURUSD=X")
+        finally:
+            sistema.close()
         with TestClient(app, raise_server_exceptions=False) as c:
             cab = headers(uid)
             creada = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Completa"},
@@ -599,3 +607,477 @@ def test_rev5_pendiente_orden_mismo_dia_real(api) -> None:  # noqa: ANN001
             " order by creada_en desc limit 1", (cartera_id,)).fetchone()[0]
         nvda = next(p for p in version if p["ticker"] == "NVDA")
         assert nvda["acciones"] == "2", version
+
+
+def test_resumen_rentabilidad_es_la_total_de_la_ficha(api, monkeypatch) -> None:  # noqa: ANN001
+    from fastapi.testclient import TestClient
+
+    from app.liga import rutas_seguimiento as rs
+
+    app, headers, user, cx, reales = api
+    monkeypatch.setattr(rs, "_leer_cierres", reales["_leer_cierres"])
+    cab = headers(user())
+
+    def cierre(dia: str, nvda: int, dividendo: int = 0) -> None:
+        for ticker, precio, extra in (("NVDA", nvda, dividendo), ("SPY", 600, 0)):
+            cx.execute(
+                "insert into public.precio_cierre (ticker, dia, cierre, dividendo, fuente) "
+                "values (%s, %s, %s, %s, 'prueba_rent')", (ticker, dia, precio, extra))
+
+    try:
+        with TestClient(app, raise_server_exceptions=False) as c:
+            creada = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Total"},
+                            headers=cab)
+            assert creada.status_code == 201, creada.text
+            cartera_id = creada.json()["id"]
+            compra = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+                "ticker": "NVDA", "acciones": "10", "precio": "100",
+                "fecha": "2026-12-15"}, headers=cab)
+            assert compra.status_code == 201, compra.text
+
+            def resumen() -> dict:
+                respuesta = c.get("/liga/yo/seguimiento", headers=cab)
+                assert respuesta.status_code == 200, respuesta.text
+                return respuesta.json()["carteras"][0]
+
+            assert resumen()["rentabilidad"] is None, "sin cierres no hay cifra"
+            cierre("2026-12-15", 100)
+            assert resumen()["rentabilidad"] is None, "solo la base: aun no hay resultado"
+            # Precio plano con 2 de dividendo: la total sube un 2 %.
+            cierre("2026-12-16", 100, dividendo=2)
+            fila = resumen()
+            assert abs(float(fila["rentabilidad"]) - 2.0) < 0.01, fila
+            assert fila["contra_estrategia"] is False
+            detalle = c.get(f"/liga/yo/seguimiento/carteras/{cartera_id}", headers=cab)
+            serie = c.get(f"/liga/yo/seguimiento/carteras/{cartera_id}/serie?per=total",
+                          headers=cab)
+            assert fila["rentabilidad"] == detalle.json()["serie"]["c"][-1]
+            assert fila["rentabilidad"] == serie.json()["c"][-1]
+    finally:
+        cx.execute("delete from public.precio_cierre where fuente = 'prueba_rent'")
+
+
+def test_pool_uno_recorre_todas_las_rutas(api, monkeypatch) -> None:  # noqa: ANN001
+    """Con una sola conexion en el pool, cada ruta termina y lo escrito queda guardado.
+
+    Recorre los routers de rutas_seguimiento y hoja_empresa enumerados: una ruta
+    nueva sin paso en este recorrido hace fallar el test al final.
+    """
+    from datetime import date
+
+    from fastapi.testclient import TestClient
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import QueuePool
+
+    import app.db as app_db
+    from app.liga import db as liga_db
+    from app.liga import hoja_empresa
+    from app.liga import rutas_seguimiento as rs
+    from app.liga.motor.calendario import dias_de_bolsa
+
+    app, headers, user, cx, reales = api
+    monkeypatch.setattr(rs, "_tickers_validos", reales["_tickers_validos"])
+    monkeypatch.setattr(rs, "_es_ticker_valido", reales["_es_ticker_valido"])
+    monkeypatch.setattr(rs, "_leer_cierres", reales["_leer_cierres"])
+    monkeypatch.setattr(rs, "_nombres_empresas", reales["_nombres_empresas"])
+    monkeypatch.setattr(hoja_empresa, "_descargar_historia", lambda *a, **k: None)
+    monkeypatch.setattr(hoja_empresa.precios, "descargar_mensual", lambda *a, **k: {})
+    from app.liga.procesos import diario as diario_mod
+
+    monkeypatch.setattr(diario_mod, "intradia", lambda *a, **k: {})
+    engine1 = create_engine(
+        URL.replace("postgresql://", "postgresql+psycopg://", 1),
+        poolclass=QueuePool, pool_size=1, max_overflow=0, pool_timeout=2)
+    factory1 = sessionmaker(bind=engine1)
+    engine_sistema1 = create_engine(
+        URL.replace("postgresql://", "postgresql+psycopg://", 1),
+        poolclass=QueuePool, pool_size=1, max_overflow=0, pool_timeout=2)
+    factory_sistema1 = sessionmaker(bind=engine_sistema1)
+    monkeypatch.setattr(liga_db, "SessionLocal", factory1)
+    monkeypatch.setattr(app_db, "SessionLocal", factory1)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", factory_sistema1)
+    uid = user()
+    cab = headers(uid)
+    foto_id = cx.execute(
+        "insert into public.foto (alcance, estado, fin) "
+        "values ('global', 'completa', now()) returning id").fetchone()[0]
+    dias = dias_de_bolsa(date(2021, 12, 20), date.today())
+    try:
+        for ticker, nombre in (("NVDA", "Nvidia Corp"), ("KO", "Coca-Cola Co")):
+            cx.execute(
+                "insert into public.fundamentals_snapshot "
+                "(ticker, captured_at, name, currency, market_cap_usd, foto_id, sector) "
+                "values (%s, now(), %s, 'USD', 1000000000, %s, 'Tech')",
+                (ticker, nombre, foto_id))
+        with cx.cursor() as cur:
+            for ticker in ("NVDA", "KO", "SPY"):
+                cur.executemany(
+                    "insert into public.precio_cierre (ticker, dia, cierre, fuente) "
+                    "values (%s, %s, 100, 'prueba_pool1') on conflict do nothing",
+                    [(ticker, d) for d in dias])
+        pateadas: set[tuple[str, str]] = set()
+
+        def marca(metodo: str, ruta: str) -> None:
+            pateadas.add((metodo, ruta.removeprefix("/yo/seguimiento")))
+
+        with TestClient(app, raise_server_exceptions=False) as c:
+            r = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Pool1"}, headers=cab)
+            marca("POST", "/carteras")
+            assert r.status_code == 201, r.text
+            cartera_id = r.json()["id"]
+            assert cx.execute(
+                "select count(*) from liga.carteras_propias where id = %s",
+                (cartera_id,)).fetchone()[0] == 1
+
+            r = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+                "ticker": "NVDA", "acciones": "10", "precio": "100",
+                "fecha": "2026-12-15"}, headers=cab)
+            marca("POST", "/carteras/{id}/compras")
+            assert r.status_code == 201, r.text
+            compra_id = r.json()["id"]
+            assert cx.execute(
+                "select precio from liga.compras where id = %s", (compra_id,)
+            ).fetchone()[0] == 100
+
+            r = c.patch(
+                f"/liga/yo/seguimiento/carteras/{cartera_id}/compras/{compra_id}",
+                json={"precio": "101"}, headers=cab)
+            marca("PATCH", "/yo/seguimiento/carteras/{id}/compras/{compra_id}")
+            assert r.status_code == 200, r.text
+            assert cx.execute(
+                "select precio from liga.compras where id = %s", (compra_id,)
+            ).fetchone()[0] == 101
+
+            r = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos", json={
+                "tipo": "venta", "ticker": "NVDA", "acciones": "4", "precio": "110",
+                "fecha": "2026-12-16"}, headers=cab)
+            marca("POST", "/yo/seguimiento/carteras/{id}/movimientos")
+            assert r.status_code == 201, r.text
+            venta_id = r.json()["id"]
+
+            r = c.patch(
+                f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos/{venta_id}",
+                json={"precio": "111"}, headers=cab)
+            marca("PATCH", "/yo/seguimiento/carteras/{id}/movimientos/{mov_id}")
+            assert r.status_code == 200, r.text
+
+            r = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos", json={
+                "tipo": "dividendo", "ticker": "NVDA", "importe": "5",
+                "fecha": "2026-12-16"}, headers=cab)
+            assert r.status_code == 201, r.text
+            dividendo_id = r.json()["id"]
+
+            r = c.delete(
+                f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos/{dividendo_id}",
+                headers=cab)
+            marca("DELETE", "/yo/seguimiento/carteras/{id}/movimientos/{mov_id}")
+            assert r.status_code == 200, r.text
+            assert cx.execute(
+                "select count(*) from liga.compras where id = %s", (dividendo_id,)
+            ).fetchone()[0] == 0
+
+            r = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+                "ticker": "KO", "acciones": "1", "precio": "50",
+                "fecha": "2026-12-15"}, headers=cab)
+            assert r.status_code == 201, r.text
+            ko_id = r.json()["id"]
+            r = c.delete(
+                f"/liga/yo/seguimiento/carteras/{cartera_id}/compras/{ko_id}", headers=cab)
+            marca("DELETE", "/yo/seguimiento/carteras/{id}/compras/{compra_id}")
+            assert r.status_code == 200, r.text
+            assert cx.execute(
+                "select count(*) from liga.compras where id = %s", (ko_id,)
+            ).fetchone()[0] == 0
+
+            for metodo, ruta, url in (
+                ("GET", "", "/liga/yo/seguimiento"),
+                ("GET", "/carteras/{id}", f"/liga/yo/seguimiento/carteras/{cartera_id}"),
+                ("GET", "/carteras/{id}/serie",
+                 f"/liga/yo/seguimiento/carteras/{cartera_id}/serie?per=total"),
+                ("GET", "/carteras/{id}/serie",
+                 f"/liga/yo/seguimiento/carteras/{cartera_id}/serie?per=dia"),
+                ("GET", "/carteras/{id}/coincidencias",
+                 f"/liga/yo/seguimiento/carteras/{cartera_id}/coincidencias"),
+                ("GET", "/empresas/buscar", "/liga/yo/seguimiento/empresas/buscar?q=nv"),
+                ("GET", "/empresas/{ticker}", "/liga/yo/seguimiento/empresas/NVDA"),
+                ("GET", "/empresas/{ticker}/serie",
+                 "/liga/yo/seguimiento/empresas/NVDA/serie?per=dia"),
+                ("GET", "/empresas/{ticker}/serie",
+                 "/liga/yo/seguimiento/empresas/NVDA/serie?per=total"),
+            ):
+                r = c.get(url, headers=cab)
+                marca(metodo, ruta)
+                assert r.status_code == 200, (url, r.text)
+
+            r = c.post("/liga/yo/seguimiento/listas", json={"nombre": "L1"}, headers=cab)
+            marca("POST", "/listas")
+            assert r.status_code == 201, r.text
+            lista_id = r.json()["id"]
+            r = c.patch(f"/liga/yo/seguimiento/listas/{lista_id}",
+                        json={"nombre": "L2"}, headers=cab)
+            marca("PATCH", "/listas/{id}")
+            assert r.status_code == 200, r.text
+            r = c.post(f"/liga/yo/seguimiento/listas/{lista_id}/items",
+                       json={"ticker": "NVDA"}, headers=cab)
+            marca("POST", "/listas/{id}/items")
+            assert r.status_code == 201, r.text
+            assert cx.execute(
+                "select count(*) from liga.listas_items where lista_id = %s",
+                (lista_id,)).fetchone()[0] == 1
+            r = c.delete(f"/liga/yo/seguimiento/listas/{lista_id}/items/NVDA", headers=cab)
+            marca("DELETE", "/listas/{id}/items/{ticker}")
+            assert r.status_code == 200, r.text
+            r = c.delete(f"/liga/yo/seguimiento/listas/{lista_id}", headers=cab)
+            marca("DELETE", "/listas/{id}")
+            assert r.status_code == 200, r.text
+
+            r = c.post("/liga/yo/seguimiento/importar/previsualizar",
+                       files={"fichero": ("x.csv", b"ticker,acciones,precio,fecha\n"
+                                                    b"KO,3,50,2026-12-15\n", "text/csv")},
+                       headers=cab)
+            marca("POST", "/importar/previsualizar")
+            assert r.status_code == 200, r.text
+
+            r = c.post("/liga/yo/seguimiento/importar", json={
+                "cartera_id": cartera_id,
+                "filas": [{"ticker": "KO", "acciones": "3", "precio": "50",
+                           "fecha": "2026-12-15"}]}, headers=cab)
+            marca("POST", "/importar")
+            assert r.status_code == 200 and r.json()["importadas"] == 1, r.text
+            assert cx.execute(
+                "select count(*) from liga.compras where cartera_id = %s "
+                "and origen = 'importada'", (cartera_id,)).fetchone()[0] == 1
+
+            r = c.patch(f"/liga/yo/seguimiento/carteras/{cartera_id}",
+                        json={"nombre": "Pool1b"}, headers=cab)
+            marca("PATCH", "/carteras/{id}")
+            assert r.status_code == 200, r.text
+            assert cx.execute(
+                "select nombre from liga.carteras_propias where id = %s", (cartera_id,)
+            ).fetchone()[0] == "Pool1b"
+
+            r = c.delete(f"/liga/yo/seguimiento/carteras/{cartera_id}", headers=cab)
+            marca("DELETE", "/carteras/{id}")
+            assert r.status_code == 200, r.text
+            assert cx.execute(
+                "select count(*) from liga.carteras_propias where id = %s", (cartera_id,)
+            ).fetchone()[0] == 0
+
+        enumeradas = set()
+        for router in (rs.router, hoja_empresa.router):
+            for ruta in router.routes:
+                for metodo in getattr(ruta, "methods", set()) or set():
+                    if metodo in {"GET", "POST", "PATCH", "DELETE", "PUT"}:
+                        enumeradas.add((metodo, ruta.path.removeprefix("/yo/seguimiento")))
+        assert enumeradas == pateadas, enumeradas ^ pateadas
+    finally:
+        cx.execute(
+            "delete from public.precio_cierre where fuente = 'prueba_pool1'")
+        cx.execute("delete from public.fundamentals_snapshot where foto_id = %s", (foto_id,))
+        cx.execute("delete from public.foto where id = %s", (foto_id,))
+        engine1.dispose()
+        engine_sistema1.dispose()
+
+
+def test_serie_empresa_sin_historial_guardado(api, monkeypatch) -> None:  # noqa: ANN001
+    """Ticker nunca abierto: el previo de 1D sale del vivo; en total, previo nulo."""
+    from datetime import date, datetime
+
+    from fastapi.testclient import TestClient
+
+    from app.liga import hoja_empresa
+    from app.liga import rutas_seguimiento as rs
+    from app.liga.procesos import diario as diario_mod
+
+    app, headers, user, cx, reales = api
+    monkeypatch.setattr(rs, "_es_ticker_valido", reales["_es_ticker_valido"])
+    monkeypatch.setattr(rs, "_ahora_ny", lambda: datetime(
+        2026, 12, 21, 10, 0, tzinfo=rs.TZ_NUEVA_YORK))
+    monkeypatch.setattr(rs, "_hoy_ny", lambda: date(2026, 12, 21))
+    monkeypatch.setattr(diario_mod, "vivo_tickers", lambda tickers: {
+        "POOLX": {"precio": 104.0, "hoy_pct": 4.0, "dia": date(2026, 12, 21),
+                  "dividendo": 0.0, "split": 1.0}})
+    monkeypatch.setattr(diario_mod, "intradia", lambda tickers, sesion, ahora=None: {
+        "POOLX": {"09:35": 101.0}})
+    monkeypatch.setattr(hoja_empresa.precios, "descargar_mensual", lambda *a, **k: {})
+    cab = headers(user())
+    foto_id = cx.execute(
+        "insert into public.foto (alcance, estado, fin) "
+        "values ('global', 'completa', now()) returning id").fetchone()[0]
+    try:
+        cx.execute(
+            "insert into public.fundamentals_snapshot "
+            "(ticker, captured_at, name, currency, market_cap_usd, foto_id, sector) "
+            "values ('POOLX', now(), 'Pool X', 'USD', 1000000000, %s, 'Tech')", (foto_id,))
+        with TestClient(app, raise_server_exceptions=False) as c:
+            r = c.get("/liga/yo/seguimiento/empresas/POOLX/serie?per=dia", headers=cab)
+            assert r.status_code == 200, r.text
+            datos = r.json()
+            assert datos["previo"] == "100"
+            assert datos["p"][0] == "100"
+            assert datos["p"] == ["100", "101", "104"]
+            r = c.get("/liga/yo/seguimiento/empresas/POOLX/serie?per=total", headers=cab)
+            assert r.status_code == 200, r.text
+            datos = r.json()
+            assert datos["previo"] is None
+            assert datos["d"] == ["2026-12-21"]
+            assert datos["sesion"] == "2026-12-21"
+    finally:
+        cx.execute(
+            "delete from public.fundamentals_snapshot where foto_id = %s", (foto_id,))
+        cx.execute("delete from public.foto where id = %s", (foto_id,))
+
+
+def test_cuarenta_peticiones_concurrentes(api, monkeypatch) -> None:  # noqa: ANN001
+    """7 de usuario + 5 de sistema con latencia: 40 peticiones sin 5xx ni datos falsos."""
+    import time as tiempo
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import date
+
+    from fastapi.testclient import TestClient
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import QueuePool
+
+    import app.db as app_db
+    from app.liga import db as liga_db
+    from app.liga import hoja_empresa
+    from app.liga import rutas_seguimiento as rs
+    from app.liga.procesos import diario as diario_mod
+
+    app, headers, user, cx, reales = api
+    monkeypatch.setattr(rs, "_tickers_validos", reales["_tickers_validos"])
+    monkeypatch.setattr(rs, "_es_ticker_valido", reales["_es_ticker_valido"])
+    monkeypatch.setattr(rs, "_leer_cierres", reales["_leer_cierres"])
+    monkeypatch.setattr(rs, "_nombres_empresas", reales["_nombres_empresas"])
+    monkeypatch.setattr(hoja_empresa, "_descargar_historia", lambda *a, **k: None)
+    monkeypatch.setattr(hoja_empresa.precios, "descargar_mensual", lambda *a, **k: {})
+    monkeypatch.setattr(diario_mod, "intradia", lambda *a, **k: {})
+    original_foto = rs._foto_completa_id
+
+    def foto_lenta(db):  # noqa: ANN001, ANN202
+        tiempo.sleep(0.2)
+        return original_foto(db)
+
+    monkeypatch.setattr(rs, "_foto_completa_id", foto_lenta)
+    motor_u = create_engine(URL.replace("postgresql://", "postgresql+psycopg://", 1),
+                            poolclass=QueuePool, pool_size=7, max_overflow=0,
+                            pool_timeout=10)
+    motor_s = create_engine(URL.replace("postgresql://", "postgresql+psycopg://", 1),
+                            poolclass=QueuePool, pool_size=5, max_overflow=0,
+                            pool_timeout=10)
+    monkeypatch.setattr(liga_db, "SessionLocal", sessionmaker(bind=motor_u))
+    monkeypatch.setattr(app_db, "SessionLocal", sessionmaker(bind=motor_u))
+    monkeypatch.setattr(app_db, "SessionLocalSistema", sessionmaker(bind=motor_s))
+    uid = user()
+    cab = headers(uid)
+    foto_id = cx.execute(
+        "insert into public.foto (alcance, estado, fin) "
+        "values ('global', 'completa', now()) returning id").fetchone()[0]
+    try:
+        cx.execute(
+            "insert into public.fundamentals_snapshot "
+            "(ticker, captured_at, name, currency, market_cap_usd, foto_id, sector) "
+            "values ('NVDA', now(), 'Nvidia Corp', 'USD', 1000000000, %s, 'Tech')", (foto_id,))
+        with cx.cursor() as cur:
+            cur.executemany(
+                "insert into public.precio_cierre (ticker, dia, cierre, fuente) "
+                "values (%s, %s, 100, 'prueba_conc') on conflict do nothing",
+                [(t, date(2026, 12, d)) for t in ("NVDA", "SPY") for d in (14, 15, 16, 17, 18)])
+        with TestClient(app, raise_server_exceptions=False) as c:
+            r = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Conc"},
+                       headers=cab)
+            assert r.status_code == 201, r.text
+            cartera_id = r.json()["id"]
+            r = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+                "ticker": "NVDA", "acciones": "10", "precio": "100",
+                "fecha": "2026-12-15"}, headers=cab)
+            assert r.status_code == 201, r.text
+        urls = [
+            "/liga/yo/seguimiento/empresas/NVDA",
+            "/liga/yo/seguimiento/empresas/buscar?q=nv",
+            "/liga/yo/seguimiento",
+            f"/liga/yo/seguimiento/carteras/{cartera_id}",
+            f"/liga/yo/seguimiento/carteras/{cartera_id}/serie?per=total",
+            f"/liga/yo/seguimiento/carteras/{cartera_id}/serie?per=dia",
+        ]
+
+        def pide(i):  # noqa: ANN001, ANN202
+            with TestClient(app, raise_server_exceptions=False) as c:
+                r = c.get(urls[i % len(urls)], headers=cab)
+                return i % len(urls), r.status_code, r.text
+
+        with ThreadPoolExecutor(max_workers=40) as pool:
+            resultados = list(pool.map(pide, range(40)))
+        for indice, estado, texto in resultados:
+            assert estado == 200, (urls[indice], texto[:200])
+            if indice == 0:
+                assert '"ticker":"NVDA"' in texto
+            if indice == 2:
+                assert cartera_id in texto
+    finally:
+        cx.execute("delete from public.precio_cierre where fuente = 'prueba_conc'")
+        cx.execute(
+            "delete from public.fundamentals_snapshot where foto_id = %s", (foto_id,))
+        cx.execute("delete from public.foto where id = %s", (foto_id,))
+        motor_u.dispose()
+        motor_s.dispose()
+
+
+def test_dos_patch_simultaneos_de_venta_uno_falla(api, monkeypatch) -> None:  # noqa: ANN001
+    """Ronda 7-6: dos PATCH a la vez sobre la misma venta: uno valido y el otro 422."""
+    import threading
+    import time as _tiempo
+
+    from fastapi.testclient import TestClient
+
+    from app.liga import rutas_seguimiento as _rs
+
+    _original = _rs._splits_escritura
+
+    def _lenta(*a, **k):  # noqa: ANN001, ANN202
+        _tiempo.sleep(0.3)
+        return _original(*a, **k)
+
+    monkeypatch.setattr(_rs, "_splits_escritura", _lenta)
+
+    app, headers, user, cx, _reales = api
+    uid = user()
+    cab = headers(uid)
+    with TestClient(app, raise_server_exceptions=False) as c:
+        r = c.post("/liga/yo/seguimiento/carteras", json={"nombre": "Patch"}, headers=cab)
+        assert r.status_code == 201, r.text
+        cartera_id = r.json()["id"]
+        for acciones, fecha in (("6", "2026-12-11"), ("4", "2026-12-15")):
+            r = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/compras", json={
+                "ticker": "NVDA", "acciones": acciones, "precio": "100", "fecha": fecha},
+                headers=cab)
+            assert r.status_code == 201, r.text
+        r = c.post(f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos", json={
+            "tipo": "venta", "ticker": "NVDA", "acciones": "6", "precio": "100",
+            "fecha": "2026-12-16"}, headers=cab)
+        assert r.status_code == 201, r.text
+        venta_id = r.json()["id"]
+    barrera = threading.Barrier(2)
+    resultados = {}
+
+    def parche(clave, cuerpo):  # noqa: ANN001, ANN202
+        with TestClient(app, raise_server_exceptions=False) as c:
+            barrera.wait(timeout=10)
+            resultados[clave] = c.patch(
+                f"/liga/yo/seguimiento/carteras/{cartera_id}/movimientos/{venta_id}",
+                json=cuerpo, headers=cab).status_code
+
+    hilos = [threading.Thread(target=parche, args=("acciones", {"acciones": "10"})),
+             threading.Thread(target=parche, args=("fecha", {"fecha": "2026-12-14"}))]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join(timeout=30)
+    assert sorted(resultados.values()) == [200, 422], resultados
+    vendido_antes = cx.execute(
+        "select coalesce(sum(acciones), 0) from liga.compras "
+        "where cartera_id = %s and tipo = 'venta' and fecha < '2026-12-15'",
+        (cartera_id,)).fetchone()[0]
+    assert vendido_antes <= 6

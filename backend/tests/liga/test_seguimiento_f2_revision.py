@@ -196,14 +196,16 @@ def test_f2_dif_de_serie_sin_division_por_cero():
     assert rs._dif_de_serie({"c": ["-100", "0"], "s": [], "e": ["10", "20"]}, "e1") is None
 
 
-def test_f2_mes_son_20_sesiones_de_mercado(monkeypatch):
+def test_f2_mes_por_calendario_cartera_joven(monkeypatch):
     dias = [date(2026, 11, 2) + timedelta(days=i) for i in range(25)]
     monkeypatch.setattr(rs, "_serie_cartera", lambda db, *a, **k: (
         dias, [Decimal(i) for i in range(25)], []))
     monkeypatch.setattr(rs, "_serie_referencia", lambda db, *a, **k: (
         [Decimal(0)] * 25, [None] * 25))
     out = rs._series_para(None, dias[0], [{"ticker": "AAPL"}], None, per="mes")
-    assert len(out["c"]) == 21
+    # Ultima sesion 26-nov: hace un mes aun no habia cartera, manda la curva entera.
+    assert len(out["c"]) == 25
+    assert out["d"][0] == "2026-11-02"
     assert Decimal(out["c"][0]) == 0
 
 

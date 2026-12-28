@@ -43,6 +43,7 @@ def api(monkeypatch):  # noqa: ANN001, ANN201
     fabrica_sesion = sessionmaker(bind=motor)
     monkeypatch.setattr(liga_db, "SessionLocal", fabrica_sesion)
     monkeypatch.setattr(app_db, "SessionLocal", fabrica_sesion)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica_sesion)
 
     def cab(uid: str, session_id: uuid.UUID | None = None, aal: str = "aal1") -> dict:
         ahora = int(time.time())

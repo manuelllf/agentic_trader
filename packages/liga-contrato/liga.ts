@@ -1688,6 +1688,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/fichas/{id}/dia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ficha Dia
+         * @description Intradia de hoy de la estrategia, con la misma visibilidad que la ficha.
+         */
+        get: operations["ficha_dia_liga_fichas__id__dia_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/fichas/{id}/empresas/{ticker}": {
         parameters: {
             query?: never;
@@ -3010,6 +3030,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/yo/seguimiento/empresas/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Empresa Hoja
+         * @description La hoja de una empresa: con historia al día hasta 5 años; si falta o está vieja, lo que
+         *     haya con `historia: cargando` y la descarga lanzada en segundo plano.
+         */
+        get: operations["empresa_hoja_liga_yo_seguimiento_empresas__ticker__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/yo/seguimiento/empresas/{ticker}/serie": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Empresa Serie
+         * @description Serie para el grafico de la empresa: intradia de la sesion o mensual completa.
+         */
+        get: operations["empresa_serie_liga_yo_seguimiento_empresas__ticker__serie_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/yo/seguimiento/importar": {
         parameters: {
             query?: never;
@@ -3584,6 +3645,12 @@ export interface components {
         };
         /** CarteraDetalleOut */
         CarteraDetalleOut: {
+            /** Dia Fecha */
+            dia_fecha?: string | null;
+            /** Dia Pct */
+            dia_pct?: string | null;
+            /** Dia Usd */
+            dia_usd?: string | null;
             /** Estrategia Id */
             estrategia_id: string | null;
             /** Hora Consulta */
@@ -3614,6 +3681,17 @@ export interface components {
         };
         /** CarteraResumenOut */
         CarteraResumenOut: {
+            /**
+             * Contra Estrategia
+             * @default false
+             */
+            contra_estrategia: boolean;
+            /** Dia Fecha */
+            dia_fecha?: string | null;
+            /** Dia Pct */
+            dia_pct?: string | null;
+            /** Dia Usd */
+            dia_usd?: string | null;
             /** Dif */
             dif?: string | null;
             /** Empresas */
@@ -3629,6 +3707,8 @@ export interface components {
              * @default []
              */
             posiciones: components["schemas"]["PrecioTickerOut"][];
+            /** Rentabilidad */
+            rentabilidad?: string | null;
             /** Valor */
             valor: string;
         };
@@ -4074,6 +4154,29 @@ export interface components {
             /** Pagado Usd */
             pagado_usd: string;
         };
+        /** DiaFichaOut */
+        DiaFichaOut: {
+            /**
+             * D
+             * @default []
+             */
+            d: string[];
+            /**
+             * E
+             * @default []
+             */
+            e: string[];
+            /**
+             * S
+             * @default []
+             */
+            s: string[];
+            /**
+             * T
+             * @default []
+             */
+            t: string[];
+        };
         /** DiaPanel */
         DiaPanel: {
             /**
@@ -4203,6 +4306,45 @@ export interface components {
             porque: string;
             /** Sector */
             sector: string | null;
+            /** Ticker */
+            ticker: string;
+        };
+        /** EmpresaHojaOut */
+        EmpresaHojaOut: {
+            /** Corto */
+            corto?: string | null;
+            /** Fundamentales Dia */
+            fundamentales_dia?: string | null;
+            /**
+             * Historia
+             * @enum {string}
+             */
+            historia: "lista" | "cargando" | "no_disponible";
+            /** @default {} */
+            medias: components["schemas"]["MediasOut"];
+            /**
+             * Metricas
+             * @default {}
+             */
+            metricas: {
+                [key: string]: components["schemas"]["MetricaOut"];
+            };
+            /** Nombre */
+            nombre?: string | null;
+            notas?: components["schemas"]["NotasOut"] | null;
+            /** Precio */
+            precio?: string | null;
+            /** Precio Dia */
+            precio_dia?: string | null;
+            /** @default {} */
+            rango: components["schemas"]["RangoOut"];
+            /** Sector */
+            sector?: string | null;
+            /**
+             * Serie
+             * @default []
+             */
+            serie: components["schemas"]["PuntoSerieOut"][];
             /** Ticker */
             ticker: string;
         };
@@ -5243,6 +5385,17 @@ export interface components {
             /** Confirmado Aal2 En */
             confirmado_aal2_en?: string | null;
         };
+        /** MediasOut */
+        MediasOut: {
+            /** Dif 200 Pct */
+            dif_200_pct?: string | null;
+            /** Dif 50 Pct */
+            dif_50_pct?: string | null;
+            /** Media 200 */
+            media_200?: string | null;
+            /** Media 50 */
+            media_50?: string | null;
+        };
         /** MercadoAprenderOut */
         MercadoAprenderOut: {
             /** Foto Id */
@@ -5250,6 +5403,13 @@ export interface components {
             roe: components["schemas"]["RoeOut"];
             /** Total */
             total: number;
+        };
+        /** MetricaOut */
+        MetricaOut: {
+            /** Sector */
+            sector?: string | null;
+            /** Valor */
+            valor?: string | null;
         };
         /** MetricasAcumuladasMcp */
         MetricasAcumuladasMcp: {
@@ -5368,6 +5528,19 @@ export interface components {
             } | null;
             /** Ticker */
             ticker: string;
+        };
+        /** NotasOut */
+        NotasOut: {
+            /** Deuda */
+            deuda: number;
+            /** Dia */
+            dia?: string | null;
+            /** Negocio */
+            negocio: number;
+            /** Precio */
+            precio: number;
+            /** Pronto */
+            pronto: number;
         };
         /** NovedadesOut */
         NovedadesOut: {
@@ -5708,6 +5881,10 @@ export interface components {
             compras: components["schemas"]["CompraOut"][];
             /** Coste Restante */
             coste_restante?: string | null;
+            /** Dia Pct */
+            dia_pct?: string | null;
+            /** Dia Usd */
+            dia_usd?: string | null;
             /** Dividendos */
             dividendos?: string | null;
             /** Hoy Pct */
@@ -5998,6 +6175,16 @@ export interface components {
             /** Sp */
             sp: string;
         };
+        /** PuntoSerieOut */
+        PuntoSerieOut: {
+            /** Cierre */
+            cierre: string;
+            /**
+             * Dia
+             * Format: date
+             */
+            dia: string;
+        };
         /** QuitadaOut */
         QuitadaOut: {
             /** Corto */
@@ -6006,6 +6193,15 @@ export interface components {
             nombre: string | null;
             /** Ticker */
             ticker: string;
+        };
+        /** RangoOut */
+        RangoOut: {
+            /** Maximo */
+            maximo?: string | null;
+            /** Minimo */
+            minimo?: string | null;
+            /** Posicion Pct */
+            posicion_pct?: string | null;
         };
         /** RecetaIn */
         RecetaIn: {
@@ -6504,6 +6700,28 @@ export interface components {
             /** Sp500 */
             sp500: string | null;
         };
+        /** SerieEmpresaOut */
+        SerieEmpresaOut: {
+            /**
+             * D
+             * @default []
+             */
+            d: string[];
+            /**
+             * P
+             * @default []
+             */
+            p: string[];
+            /** Previo */
+            previo?: string | null;
+            /** Sesion */
+            sesion?: string | null;
+            /**
+             * T
+             * @default []
+             */
+            t: string[];
+        };
         /** SerieOut */
         SerieOut: {
             /** C */
@@ -6520,10 +6738,17 @@ export interface components {
              * @default []
              */
             excluidas: string[];
+            /** Ganancia */
+            ganancia?: string | null;
             /** Inicio */
             inicio?: string | null;
             /** S */
             s: string[];
+            /**
+             * T
+             * @default []
+             */
+            t: string[];
         };
         /** Sesion */
         Sesion: {
@@ -10703,6 +10928,39 @@ export interface operations {
             };
         };
     };
+    ficha_dia_liga_fichas__id__dia_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaFichaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     notas_empresa_liga_fichas__id__empresas__ticker__get: {
         parameters: {
             query?: never;
@@ -13300,7 +13558,7 @@ export interface operations {
     serie_cartera_liga_yo_seguimiento_carteras__id__serie_get: {
         parameters: {
             query?: {
-                per?: "total" | "semana" | "mes";
+                per?: "dia" | "semana" | "mes" | "ano" | "lustro" | "total";
             };
             header?: {
                 authorization?: string;
@@ -13352,6 +13610,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmpresaBusquedaSeguimientoOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    empresa_hoja_liga_yo_seguimiento_empresas__ticker__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmpresaHojaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    empresa_serie_liga_yo_seguimiento_empresas__ticker__serie_get: {
+        parameters: {
+            query?: {
+                per?: "dia" | "total";
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerieEmpresaOut"];
                 };
             };
             /** @description Validation Error */

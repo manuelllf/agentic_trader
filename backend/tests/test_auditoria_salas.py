@@ -28,6 +28,7 @@ def sesion(monkeypatch):  # noqa: ANN001, ANN201
     motor = create_engine(URL.replace("postgresql://", "postgresql+psycopg://", 1))
     fabrica = sessionmaker(bind=motor, autoflush=False, expire_on_commit=False)
     monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica)
     yield fabrica
     app_db._actor.set(None)  # noqa: SLF001 -- no dejar el actor puesto para el siguiente test
 
@@ -45,7 +46,7 @@ def test_una_identidad_de_admin_deja_su_uid_como_actor(monkeypatch, sesion) -> N
 
     monkeypatch.setattr(auth.settings, "supabase_url", "https://pruebas.supabase.co")
     monkeypatch.setattr(auth, "verificar", verificar)
-    monkeypatch.setattr(auth, "comprobar_admin", lambda ident: ident)
+    monkeypatch.setattr(auth, "comprobar_admin", lambda ident, db=None: ident)
 
     from fastapi import Depends, FastAPI
     from fastapi.testclient import TestClient

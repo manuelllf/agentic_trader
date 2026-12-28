@@ -3,12 +3,15 @@ listas de empresas y series de comparación contra el S&P 500 o una estrategia e
 
 from __future__ import annotations
 
+import calendar
 import json
+import logging
 import math
 import threading
 import time as tiempo
 import uuid
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
+from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from typing import Any, Literal
@@ -17,7 +20,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError, TimeoutError
 from sqlalchemy.orm import Session
 
 from app import precios
@@ -25,10 +28,12 @@ from app.i18n import translate
 from app.liga import rendimiento
 from app.liga.auth import Identidad, require_usuario
 from app.liga.db import db_usuario
-from app.liga.motor.rentabilidad import rentabilidad_sp
+from app.liga.motor import calendario
+from app.liga.motor.rentabilidad import rentabilidad_cartera, rentabilidad_sp
 from app.liga.procesos import diario
 from app.liga.procesos.comun import fabrica_sistema
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/yo/seguimiento", tags=["liga-seguimiento"])
 
 TZ_NUEVA_YORK = ZoneInfo("America/New_York")
@@ -65,6 +70,11 @@ class CarteraResumenOut(BaseModel):
     empresas: int
     valor: str
     dif: str | None = None
+    rentabilidad: str | None = None
+    dia_pct: str | None = None
+    dia_fecha: date | None = None
+    dia_usd: str | None = None
+    contra_estrategia: bool = False
     posiciones: list[PrecioTickerOut] = []
 
 
@@ -110,6 +120,8 @@ class PosicionSeguimientoOut(BaseModel):
     precio: str | None = None
     valor: str | None
     hoy_pct: str | None
+    dia_pct: str | None = None
+    dia_usd: str | None = None
     total_pct: str | None
     peso: str | None = None
     realizado: str | None = None
@@ -126,7 +138,9 @@ class SerieOut(BaseModel):
     e: list[str]
     excluidas: list[str] = []
     d: list[str] = []
+    t: list[str] = []
     inicio: str | None = None
+    ganancia: str | None = None
 
 
 class EmpresaBusquedaSeguimientoOut(BaseModel):
@@ -142,6 +156,9 @@ class CarteraDetalleOut(BaseModel):
     estrategia_id: str | None
     valor: str
     hora_consulta: str
+    dia_pct: str | None = None
+    dia_fecha: date | None = None
+    dia_usd: str | None = None
     posiciones: list[PosicionSeguimientoOut]
     serie: SerieOut
 
@@ -378,51 +395,39 @@ def _variantes_ticker(limpio: str) -> list[str]:
 
 def _es_ticker_valido(db: Session, ticker: str) -> bool:
     # F8: vale cualquier empresa USD del snapshot completo, mas SPY; se pregunta solo por este.
+    # Usa la sesion recibida: abrir otra retiene dos conexiones y un timeout no es un invalido.
     limpio = str(ticker).strip().upper()
     if not limpio:
         return False
     if limpio == "SPY":
         return True
-    sistema = fabrica_sistema()
-    try:
-        foto_id = _foto_completa_id(sistema)
-        if foto_id is None:
-            return False
-        return sistema.execute(text(
-            _SNAPSHOT + " and upper(s.ticker) = :t limit 1"),
-            {"f": foto_id, "t": limpio}).one_or_none() is not None
-    except Exception:
+    foto_id = _foto_completa_id(db)
+    if foto_id is None:
         return False
-    finally:
-        sistema.close()
+    return db.execute(text(
+        _SNAPSHOT + " and upper(s.ticker) = :t limit 1"),
+        {"f": foto_id, "t": limpio}).one_or_none() is not None
 
 
 def _tickers_validos(db: Session, tickers: list[str] | None = None) -> set[str]:
     # Sin lista devuelve el conjunto entero (solo para quien de verdad lo necesita);
-    # con lista, la pregunta va en SQL acotada a esos tickers (F8).
-    del db
-    sistema = fabrica_sistema()
-    try:
-        foto_id = _foto_completa_id(sistema)
-        if foto_id is None:
-            return {"SPY"}
-        if tickers is None:
-            filas = sistema.execute(text(_SNAPSHOT), {"f": foto_id}).all()
-            return {"SPY"} | {str(f.ticker).upper() for f in filas}
-        pedidos = sorted({str(t).strip().upper() for t in tickers if str(t).strip()})
-        salida = {"SPY"} & set(pedidos)
-        if pedidos:
-            # Se pregunta por las variantes (BRK.B tambien vive en el snapshot como BRK-B).
-            expandidas = sorted({v for t in pedidos for v in _variantes_ticker(t)})
-            filas = sistema.execute(text(
-                _SNAPSHOT + " and upper(s.ticker) = any(:ts)"),
-                {"f": foto_id, "ts": expandidas}).all()
-            salida |= {str(f.ticker).upper() for f in filas}
-        return salida
-    except Exception:
-        return {"SPY"} & {str(t).strip().upper() for t in (tickers or [])}
-    finally:
-        sistema.close()
+    # con lista, la pregunta va en SQL acotada a esos tickers (F8), en la sesion recibida.
+    foto_id = _foto_completa_id(db)
+    if foto_id is None:
+        return {"SPY"}
+    if tickers is None:
+        filas = db.execute(text(_SNAPSHOT), {"f": foto_id}).all()
+        return {"SPY"} | {str(f.ticker).upper() for f in filas}
+    pedidos = sorted({str(t).strip().upper() for t in tickers if str(t).strip()})
+    salida = {"SPY"} & set(pedidos)
+    if pedidos:
+        # Se pregunta por las variantes (BRK.B tambien vive en el snapshot como BRK-B).
+        expandidas = sorted({v for t in pedidos for v in _variantes_ticker(t)})
+        filas = db.execute(text(
+            _SNAPSHOT + " and upper(s.ticker) = any(:ts)"),
+            {"f": foto_id, "ts": expandidas}).all()
+        salida |= {str(f.ticker).upper() for f in filas}
+    return salida
 
 
 class _NombresImportacion(dict):
@@ -454,8 +459,6 @@ def _cargar_snapshot_importacion() -> tuple[set[str], _NombresImportacion]:
         if foto_id is None:
             return {"SPY"}, _NombresImportacion(dict(exactos_spy), [])
         filas = sistema.execute(text(_SNAPSHOT), {"f": foto_id}).all()
-    except Exception:
-        return {"SPY"}, _NombresImportacion(dict(exactos_spy), [])
     finally:
         sistema.close()
     validos = {"SPY"}
@@ -495,6 +498,8 @@ def _nombres_empresas(tickers: list[str]) -> dict[str, str]:
             if nombre:
                 salida[ticker] = nombre
         return salida
+    except (DBAPIError, TimeoutError):
+        raise
     except Exception:
         return salida
     finally:
@@ -536,8 +541,6 @@ def _buscar_en_snapshot(termino: str) -> list[dict]:
                 corto_nombre = _nombre_corto(str(fila.ticker).upper(), fila.name)
                 salida.append({"ticker": str(fila.ticker).upper(), "nombre": corto_nombre,
                                "corto": corto_nombre, "sector": fila.sector})
-    except Exception:
-        salida = []
     finally:
         sistema.close()
     if "SPY" not in {e["ticker"] for e in salida}:
@@ -557,6 +560,50 @@ def _ticker_valido(ticker: str | None, validos: set[str]) -> str:
         if variante in validos:
             return variante
     raise HTTPException(422, translate("api_error_seg_ticker"))
+
+
+def _ticker_valido_sistema(ticker: str | None) -> str:
+    # Validez como sistema y sin conexion de usuario retenida (fase previa a la escritura).
+    sistema = fabrica_sistema()
+    try:
+        return _ticker_valido_db(sistema, ticker)
+    finally:
+        sistema.close()
+
+
+def _tickers_validos_sistema(tickers: list[str]) -> set[str]:
+    sistema = fabrica_sistema()
+    try:
+        return _tickers_validos(sistema, tickers)
+    finally:
+        sistema.close()
+
+
+def _tickers_cartera(db: Session, cartera_id: str) -> tuple[list[str], date | None]:
+    # Misma lectura que _actualizar_pendiente: tickers y fecha mas vieja para precargar splits.
+    filas = db.execute(text(f"""
+        select ticker, acciones, fecha, tipo from liga.compras
+        where cartera_id = cast(:c as uuid) order by ticker, {_ORDEN_MOVS}
+    """), {"c": cartera_id}).all()
+    tickers = sorted({str(f.ticker).upper() for f in filas})
+    desde = min((f.fecha for f in filas if f.fecha is not None), default=None)
+    return tickers, desde
+
+
+def _splits_escritura(tickers, desde: date | None) -> dict:
+    # Splits como sistema antes de la transaccion, con margen ante una edicion a la vez;
+    # el split de hoy llega del vivo o de la fila ya guardada, como el resto de la peticion.
+    if not tickers:
+        return {}
+    ordenados = sorted(tickers)
+    hoy = _hoy_ny()
+    splits = _splits_por_ticker(ordenados, (desde or hoy) - timedelta(days=366))
+    try:
+        vivo, _hora = _filas_vivas(None, ordenados)
+    except Exception:
+        vivo = {}
+    recientes = _leer_cierres(ordenados, hoy - timedelta(days=7), hoy)
+    return _splits_efectivos(splits, vivo, recientes, hoy)
 
 
 def _ticker_valido_db(db: Session, ticker: str | None) -> str:
@@ -692,6 +739,11 @@ def _filas_vivas(db: Session, tickers: list[str]) -> tuple[dict[str, dict], str 
         salida[ticker] = {
             "precio": _decimal_de(datos["precio"]),
             "hoy_pct": hoy_pct,
+            "dia": dia_dato,
+            "dividendo": _decimal_de(datos["dividendo"])
+            if dia_dato in (None, hoy) and datos.get("dividendo") is not None else None,
+            "split": _decimal_de(datos["split"])
+            if dia_dato in (None, hoy) and datos.get("split") is not None else None,
         }
     faltan = [t for t in tickers if t not in salida]
     if faltan:
@@ -710,6 +762,9 @@ def _filas_vivas(db: Session, tickers: list[str]) -> tuple[dict[str, dict], str 
             salida[ticker] = {
                 "precio": _decimal_de(ultimo.cierre),
                 "hoy_pct": hoy_pct,
+                "dia": ultimo.dia,
+                "dividendo": _decimal_de(ultimo.dividendo) if ultimo.dia == hoy else None,
+                "split": _decimal_de(ultimo.split) if ultimo.dia == hoy else None,
             }
     return salida, (_hora_actual() if salida else None)
 
@@ -809,6 +864,8 @@ def _splits_por_ticker(tickers: list[str], desde: date) -> dict[str, list[tuple[
         lectura_desde = desde - timedelta(days=15)
         try:
             cierres = _leer_cierres_por_tandas(faltan, lectura_desde, hoy)
+        except (DBAPIError, TimeoutError):
+            raise
         except Exception:
             cierres = {}
         for ticker in faltan:
@@ -824,6 +881,43 @@ def _splits_por_ticker(tickers: list[str], desde: date) -> dict[str, list[tuple[
             if not serie or serie[0].dia > desde:
                 por_descargar.append(ticker)
     _lanzar_descarga_splits_lote(por_descargar, desde)
+    return salida
+
+
+def _splits_vivos(splits: dict | None, vivo: dict | None, dia: date) -> dict[str, list]:
+    # El split de hoy puede venir solo en el vivo: se suma copiando, sin duplicar el guardado.
+    salida = {t: list(ev) for t, ev in (splits or {}).items()}
+    for ticker, dato in (vivo or {}).items():
+        crudo = dato.get("split") if isinstance(dato, dict) else None
+        if crudo is None:
+            continue
+        factor = _decimal_de(crudo)
+        if factor == 1:
+            continue
+        eventos = salida.setdefault(ticker, [])
+        if not any(d == dia for d, _f in eventos):
+            eventos.append((dia, factor))
+            eventos.sort(key=lambda e: e[0])
+    return salida
+
+
+def _splits_efectivos(splits: dict | None, vivo: dict | None, cierres: dict | None,
+                      dia: date) -> dict[str, list]:
+    # Una sola fuente por peticion: cache de BD, split vivo de hoy y splits ya guardados
+    # en las filas de hoy leidas en esta misma peticion (la cache puede ir por detras).
+    salida = _splits_vivos(splits, vivo, dia)
+    for ticker, filas in (cierres or {}).items():
+        eventos = list(salida.get(ticker, []))
+        nuevos = [e for e in eventos]
+        for c in filas or []:
+            if not c.split or c.split == 1.0:
+                continue
+            factor = _decimal_de(c.split)
+            if not any(d == c.dia for d, _f in nuevos):
+                nuevos.append((c.dia, factor))
+        if len(nuevos) != len(eventos):
+            nuevos.sort(key=lambda e: e[0])
+            salida[ticker] = nuevos
     return salida
 
 
@@ -866,7 +960,8 @@ def _objetivo_cambios(ahora: datetime) -> date:
     return hoy + timedelta(days=dias_hasta_lunes)
 
 
-def _actualizar_pendiente(db: Session, cartera_id: str) -> None:
+def _actualizar_pendiente(db: Session, cartera_id: str,
+                          splits_precargados: dict | None = None) -> None:
     """La versión de comparación solo cambia el lunes a las 09:00 de Nueva York: los cambios de la
     semana se acumulan en una versión pendiente creada hoy, sin reescribir el pasado."""
     ahora = _ahora_ny()
@@ -877,9 +972,10 @@ def _actualizar_pendiente(db: Session, cartera_id: str) -> None:
     """), {"c": cartera_id}).all()
     # Lotes crudos: los splits se aplican al leer la curva, cuando ya han llegado (no al guardar).
     # La venta consume los lotes mas viejos primero, convertida a las unidades de cada lote.
-    splits_pend = _splits_por_ticker(
-        sorted({str(f.ticker).upper() for f in filas}),
-        min((f.fecha for f in filas), default=objetivo)) if filas else {}
+    splits_pend = splits_precargados if splits_precargados is not None else (
+        _splits_por_ticker(
+            sorted({str(f.ticker).upper() for f in filas}),
+            min((f.fecha for f in filas), default=objetivo)) if filas else {})
     por_ticker: dict[str, dict] = {}
     for f in filas:
         entrada = por_ticker.setdefault(
@@ -977,7 +1073,8 @@ def _movimiento_dict(fila: Any) -> dict:
     }
 
 
-def _hesion_cartera(db: Session, compras: list[Any]) -> list[dict]:
+def _hesion_cartera(db: Session, compras: list[Any], vivo: dict | None = None,
+                    cierres: dict | None = None) -> list[dict]:
     # Coste medio ponderado: la venta descuenta al precio medio vigente en su fecha
     # y lo realizado queda fijado; los splits ajustan acciones y precio medio a la vez.
     por_ticker: dict[str, list[Any]] = {}
@@ -986,7 +1083,8 @@ def _hesion_cartera(db: Session, compras: list[Any]) -> list[dict]:
     splits: dict[str, list[tuple[date, Decimal]]] = {}
     if compras:
         desde = min(c.fecha for c in compras if getattr(c, "fecha", None) is not None)
-        splits = _splits_por_ticker(sorted(por_ticker), desde)
+        splits = _splits_efectivos(
+            _splits_por_ticker(sorted(por_ticker), desde), vivo, cierres, _hoy_ny())
     posiciones = []
     for ticker in sorted(por_ticker):
         grupo = sorted(por_ticker[ticker], key=lambda c: (
@@ -1086,10 +1184,13 @@ def _hay_negativos(movs: list[dict], splits: dict[str, list]) -> bool:
 
 
 def _comprobar_sin_negativos(db: Session, cartera_id: str, ticker: str,
-                               movs: list[dict]) -> None:
+                               movs: list[dict],
+                               splits_precargados: dict | None = None) -> None:
+    del db
     if not movs:
         return
-    splits = _splits_por_ticker([ticker], min(m["fecha"] for m in movs))
+    splits = splits_precargados if splits_precargados is not None else _splits_por_ticker(
+        [ticker], min(m["fecha"] for m in movs))
     con_ticker = [{**m, "ticker": ticker} for m in movs]
     if _hay_negativos(con_ticker, splits):
         raise HTTPException(422, translate("api_error_seg_venta_supera"))
@@ -1360,6 +1461,12 @@ def _serie_referencia(db: Session, estrategia_id: str | None, dias: list[date],
     # La ficha de la estrategia se pide una vez por resumen, no por cartera.
     if cache_estrategia is not None and estrategia_id in cache_estrategia:
         datos = cache_estrategia[estrategia_id]
+    elif _es_omega(estrategia_id):
+        from app.liga.procesos import omega as omega_proceso
+
+        datos = omega_proceso.datos_ficha(estrategia_id, False)[1]
+        if cache_estrategia is not None:
+            cache_estrategia[estrategia_id] = datos
     else:
         datos = rendimiento.datos_ficha(db, estrategia_id)
         if cache_estrategia is not None:
@@ -1397,31 +1504,745 @@ def _serie_referencia(db: Session, estrategia_id: str | None, dias: list[date],
     return s, e
 
 
-def _series_para(db: Session, desde: date, posiciones: list[dict],
-                 estrategia_id: str | None, per: str,
-                 cierres_precargados: dict | None = None,
-                 splits_precargados: dict | None = None,
-                 cache_estrategia: dict | None = None) -> dict:
+def _objetivo_ventana(ultimo: date, per: str) -> date:
+    # La ventana se cuenta en dias de calendario desde la ultima sesion, no en sesiones.
+    if per == "semana":
+        return ultimo - timedelta(days=7)
+    if per == "mes":
+        anio, mes = (ultimo.year - 1, 12) if ultimo.month == 1 else (ultimo.year, ultimo.month - 1)
+        return date(anio, mes, min(ultimo.day, calendar.monthrange(anio, mes)[1]))
+    if per in ("ano", "lustro"):
+        anos = 1 if per == "ano" else 5
+        try:
+            return ultimo.replace(year=ultimo.year - anos)
+        except ValueError:
+            return ultimo.replace(year=ultimo.year - anos, day=28)
+    return ultimo
+
+
+def _valor_en_fecha(movs: list[dict], eventos: list, serie: list, dia: date) -> Decimal | None:
+    # Valor a una fecha con el ultimo cierre en o antes de ella, en las unidades de ese dia.
+    cierre = next((c for c in reversed(serie) if c.dia <= dia), None)
+    if cierre is None:
+        return None
+    factor = _factor_splits(eventos, cierre.dia, dia)
+    if factor == 0:
+        return None
+    return _acciones_en_cierre(movs, eventos, dia) * (_decimal_de(cierre.cierre) / factor)
+
+
+def _ganancia_periodo(db: Session, posiciones: list[dict], per: str, base_dia: date,
+                      end_dia: date, desde: date, cierres_precargados: dict | None,
+                      splits_precargados: dict | None, vivo: dict | None = None,
+                      sesion_viva: date | None = None) -> Decimal | None:
+    """Dinero del tramo: valor final menos base y flujos cobrados o pagados tras la base."""
+    movs_por_ticker: dict[str, list[dict]] = {}
+    for p in posiciones:
+        for m in p.get("movimientos") or []:
+            movs_por_ticker.setdefault(str(p["ticker"]).upper(), []).append(m)
+    if not movs_por_ticker:
+        return None
+    tickers = sorted(movs_por_ticker)
+    cierres = cierres_precargados
+    if cierres is None:
+        try:
+            cierres = _cierres(db, [*tickers, "SPY"], desde, end_dia)
+        except (DBAPIError, TimeoutError):
+            raise
+        except Exception:
+            return None
+    splits = splits_precargados
+    if splits is None:
+        desde_movs = min(m["fecha"] for ms in movs_por_ticker.values() for m in ms
+                         if m.get("fecha") is not None)
+        try:
+            splits = _splits_por_ticker(tickers, desde_movs)
+        except (DBAPIError, TimeoutError):
+            raise
+        except Exception:
+            return None
+    splits = _splits_efectivos(splits, vivo if sesion_viva is not None else None,
+                               cierres, sesion_viva or end_dia)
+    total = Decimal(0)
+    contado = False
+    for ticker in tickers:
+        movs = movs_por_ticker[ticker]
+        eventos = splits.get(ticker, [])
+        serie = cierres.get(ticker, []) or []
+
+        if per == "total":
+            valor_base = Decimal(0)
+        else:
+            valor_base = _valor_en_fecha(movs, eventos, serie, base_dia)
+            if valor_base is None:
+                if _acciones_en_cierre(movs, eventos, base_dia) > Decimal("0.000000001"):
+                    return None
+                valor_base = Decimal(0)
+        valor_fin = None
+        if sesion_viva is not None and vivo is not None:
+            # Con el punto de hoy, el valor final es el vivo: lo comprado hoy ya esta dentro.
+            dato_vivo = vivo.get(ticker) or {}
+            dia_precio = dato_vivo.get("dia")
+            if isinstance(dia_precio, datetime):
+                dia_precio = dia_precio.date()
+            if dato_vivo.get("precio") is not None and (
+                    dia_precio == sesion_viva
+                    or (dia_precio is None and dato_vivo.get("hoy_pct") is not None)):
+                valor_fin = _acciones_en_cierre(movs, eventos, sesion_viva) * _decimal_de(
+                    dato_vivo["precio"])
+        if valor_fin is None:
+            valor_fin = _valor_en_fecha(movs, eventos, serie, end_dia)
+        if valor_fin is None:
+            continue
+        contado = True
+        compras = ventas = dividendos = Decimal(0)
+        for m in movs:
+            fecha = m.get("fecha")
+            if fecha is None or fecha > end_dia:
+                continue
+            if per != "total" and fecha <= base_dia:
+                continue
+            if m.get("tipo") == "dividendo":
+                if m.get("importe") is not None:
+                    dividendos += _decimal_de(m["importe"])
+            elif m.get("acciones") is not None and m.get("precio") is not None:
+                caja = _decimal_de(m["acciones"]) * _decimal_de(m["precio"])
+                if m.get("tipo") == "venta":
+                    ventas += caja
+                else:
+                    compras += caja
+        total += valor_fin - valor_base - compras + ventas + dividendos
+    # Sin ningun ticker con precio no hay cifra que ensenar, no un cero inventado.
+    return total if contado else None
+
+
+def _encadenar_pct(ultimo: Decimal, retorno: Decimal) -> Decimal:
+    with localcontext() as ctx:
+        ctx.prec = 28
+        return ((Decimal(1) + ultimo / Decimal(100))
+                * (Decimal(1) + retorno / Decimal(100)) - Decimal(1)) * Decimal(100)
+
+
+def _posiciones_estrategia(
+        db: Session, estrategia_id: str) -> tuple[list[tuple[str, Decimal]], date] | None:
+    # Las de la ultima jornada formada o cerrada con su dia base, como en las coincidencias.
+    filas = db.execute(text("""
+        select p.ticker, p.peso, j.dia_base
+        from liga.posiciones p
+        join liga.inscripciones i on i.id = p.inscripcion_id
+        join liga.jornadas j on j.id = i.jornada_id
+        where i.estrategia_id = cast(:e as uuid)
+          and i.jornada_id = (select max(i2.jornada_id) from liga.inscripciones i2
+                              join liga.jornadas j2 on j2.id = i2.jornada_id
+                              where i2.estrategia_id = cast(:e as uuid)
+                                and j2.estado in ('formada', 'cerrada'))
+        order by p.ticker
+    """), {"e": str(estrategia_id)}).all()
+    posiciones = [(str(f.ticker).upper(), _decimal_de(f.peso)) for f in filas
+                  if _decimal_de(f.peso) > 0]
+    if not posiciones:
+        return None
+    dia_base = filas[0].dia_base
+    return posiciones, dia_base.date() if isinstance(dia_base, datetime) else dia_base
+
+
+def _posiciones_vigentes(
+        db: Session, estrategia_id: str,
+        sesion: date) -> tuple[list[tuple[str, Decimal]], date] | None:
+    # Solo la ronda en curso (formada con base anterior a la sesion): entre rondas no hay vigente.
+    filas = db.execute(text("""
+        select p.ticker, p.peso, j.dia_base
+        from liga.posiciones p
+        join liga.inscripciones i on i.id = p.inscripcion_id
+        join liga.jornadas j on j.id = i.jornada_id
+        where i.estrategia_id = cast(:e as uuid)
+          and i.jornada_id = (select max(i2.jornada_id) from liga.inscripciones i2
+                              join liga.jornadas j2 on j2.id = i2.jornada_id
+                              where i2.estrategia_id = cast(:e as uuid)
+                                and j2.estado = 'formada' and j2.dia_base < :s)
+        order by p.ticker
+    """), {"e": str(estrategia_id), "s": sesion}).all()
+    posiciones = [(str(f.ticker).upper(), _decimal_de(f.peso)) for f in filas
+                  if _decimal_de(f.peso) > 0]
+    if not posiciones:
+        return None
+    dia_base = filas[0].dia_base
+    return posiciones, dia_base.date() if isinstance(dia_base, datetime) else dia_base
+
+
+def _visibilidad_desde_fila(fila, uid: str, pro: bool) -> str:
+    # La unica regla de visibilidad de una estrategia: directo, cerrado o nada.
+    if fila is None:
+        return "nada"
+    en_directo = (fila.dueno == uid
+                  or (fila.tipo == "usuario" and fila.visibilidad == "publicada")
+                  or (pro and fila.tipo == "casa"))
+    if en_directo:
+        return "directo"
+    return "cerrado" if fila.tipo == "casa" else "nada"
+
+
+def _visibilidad_estrategia(db: Session, estrategia_id: str, uid: str) -> str:
+    fila = db.execute(text("""
+        select e.dueno_id::text as dueno, e.tipo, e.visibilidad, e.casa_clave
+        from liga.estrategias e where e.id = cast(:e as uuid)
+    """), {"e": str(estrategia_id)}).one_or_none()
+    if fila is None:
+        return "nada"
+    pro = bool(db.execute(text("select liga.es_pro()")).scalar_one())
+    return _visibilidad_desde_fila(fila, uid, pro)
+
+
+def _visibilidad_segura(db: Session, estrategia_id: str, uid: str) -> str:
+    # Un fallo que no es de BD no debe tumbar la serie: se mira en directo, como siempre.
+    try:
+        return _visibilidad_estrategia(db, estrategia_id, uid)
+    except (DBAPIError, TimeoutError):
+        raise
+    except Exception:
+        return "directo"
+
+
+def _liberar_conexion(db: Session) -> None:
+    # Devuelve la conexion al pool antes de la red: despues solo sesiones del sistema.
+    try:
+        db.rollback()
+    except Exception:
+        pass
+
+
+@contextmanager
+def _escritura(ident):  # noqa: ANN001, ANN202
+    # La escritura abre su propia sesion de usuario tras soltar la primera: una transaccion sola,
+    # con la puerta aal2 comprobada dentro (503 si no se puede comprobar, 403 si no pasa).
+    from app.liga.auth import _exigir_segundo_paso
+    from app.liga.db import sesion_como
+
+    puerta = True
+    try:
+        with sesion_como(ident) as db:
+            _exigir_segundo_paso(db, ident)
+            puerta = False
+            yield db
+    except HTTPException:
+        raise
+    except Exception:
+        if puerta:
+            raise HTTPException(
+                503, "No se pudo comprobar la sesión. Prueba en un momento.") from None
+        raise
+
+
+def _precargar_estrategia_usuario(db: Session, ids,
+                                   visibilidad_por_id: dict | None = None) -> tuple[dict, dict]:  # noqa: ANN001
+    # Solo SQL del usuario: posiciones y tickers de la hoja, antes de soltar la conexion.
+    posiciones: dict = {}
+    tickers_ficha: dict = {}
+    for eid in ids:
+        if not eid:
+            continue
+        try:
+            posiciones[eid] = _posiciones_vigentes(db, eid, _ultima_sesion(_ahora_ny())[0])
+        except (DBAPIError, TimeoutError):
+            raise
+        except Exception:
+            posiciones[eid] = None
+        try:
+            tickers_ficha[eid] = rendimiento.tickers_ficha(
+                db, eid, solo_cerradas=(visibilidad_por_id or {}).get(eid, "directo") != "directo")
+        except (DBAPIError, TimeoutError):
+            raise
+        except Exception:
+            tickers_ficha[eid] = None
+    return posiciones, tickers_ficha
+
+
+def _completar_estrategia(db: Session, tickers_ficha: dict,
+                           visibilidad_por_id: dict | None = None) -> dict:  # noqa: ANN001
+    # Cierres como sistema y hoja en memoria: ya sin conexion de usuario retenida.
+    cache: dict = {}
+    hasta = _hoy_ny()
+    omegas = _casas_omega(tickers_ficha.keys())
+    for eid, datos_tickers in tickers_ficha.items():
+        if eid in omegas:
+            try:
+                from app.liga.procesos import omega as omega_proceso
+
+                cache[eid] = omega_proceso.datos_ficha(
+                    eid, (visibilidad_por_id or {}).get(eid, "directo") != "directo")[1]
+            except (DBAPIError, TimeoutError):
+                raise
+            except Exception:
+                cache[eid] = {}
+            continue
+        if datos_tickers is None:
+            cache[eid] = {}
+            continue
+        try:
+            series = _cierres(db, datos_tickers[0], datos_tickers[1], hasta)
+            cache[eid] = rendimiento.datos_ficha(
+                db, eid, series_precargadas=series, base_precargada=datos_tickers[2],
+                solo_cerradas=(visibilidad_por_id or {}).get(eid, "directo") != "directo")
+        except (DBAPIError, TimeoutError):
+            raise
+        except Exception:
+            cache[eid] = {}
+    return cache
+
+
+def _retorno_estrategia_hoy(db: Session, estrategia_id: str, sesion: date,
+                            vivo: dict, precargadas: tuple | None) -> Decimal | None:
+    """Retorno de hoy con la misma cuenta de la liga: pesos del dia base y vivo superpuesto."""
+    if not precargadas:
+        return None
+    posiciones, dia_base = precargadas
+    if not posiciones or dia_base > sesion:
+        return None
+    tickers = sorted({t for t, _peso in posiciones})
+    faltan = [t for t in tickers if (vivo.get(t) or {}).get("precio") is None]
+    if faltan:
+        try:
+            extra, _hora = _filas_vivas(db, faltan)
+            vivo = {**vivo, **extra}
+        except (DBAPIError, TimeoutError):
+            raise
+        except Exception:
+            return None
+    try:
+        cierres_db = _cierres(db, tickers, dia_base, sesion)
+    except (DBAPIError, TimeoutError):
+        raise
+    except Exception:
+        return None
+    cotizaciones: dict[str, list] = {}
+    for t in tickers:
+        dato = vivo.get(t) or {}
+        dia_precio = dato.get("dia")
+        if isinstance(dia_precio, datetime):
+            dia_precio = dia_precio.date()
+        if dato.get("precio") is not None and (
+                dia_precio == sesion
+                or (dia_precio is None and dato.get("hoy_pct") is not None)):
+            cotizaciones[t] = [precios.Cierre(
+                sesion, float(_decimal_de(dato["precio"])),
+                float(_decimal_de(dato.get("dividendo") or 0)),
+                float(_decimal_de(dato.get("split") or 1)))]
+    cierres_mix = diario.superponer(cierres_db, cotizaciones, dia_base, sesion)
+    if any(not any(c.dia == sesion for c in cierres_mix.get(t, [])) for t in tickers):
+        return None
+    try:
+        r_hoy = rentabilidad_cartera(posiciones, cierres_mix, dia_base, sesion)
+        if dia_base >= sesion:
+            return Decimal(0)
+        r_prev = rentabilidad_cartera(
+            posiciones, cierres_mix, dia_base, _sesion_previa(sesion))
+    except Exception:
+        return None
+    with localcontext() as ctx:
+        ctx.prec = 28
+        denominador = Decimal(1) + r_prev / Decimal(100)
+        if denominador == 0:
+            return None
+        return ((Decimal(1) + r_hoy / Decimal(100)) / denominador - Decimal(1)) * Decimal(100)
+
+
+def _curva_intradia_estrategia(db: Session, estrategia_id: str, sesion: date,
+                               vivo: dict | None, precargadas: tuple | None,
+                               ahora: datetime | None = None):
+    """Curva intradia de la estrategia: pesos del dia base derivados al cierre previo."""
+    if not precargadas:
+        return None
+    posiciones, dia_base = precargadas
+    if not posiciones or dia_base >= sesion:
+        return None
+    ahora = ahora or _ahora_ny()
+    hoy = _hoy_ny()
+    previa = _sesion_previa(sesion)
+    tickers = sorted({t for t, _peso in posiciones})
+    if vivo is None:
+        try:
+            vivo, _hora_v = _filas_vivas(db, [*tickers, "SPY"])
+        except (DBAPIError, TimeoutError):
+            raise
+        except Exception:
+            vivo = {}
+    try:
+        cierres_db = _cierres(db, [*tickers, "SPY"], dia_base, sesion)
+        splits_db = _splits_por_ticker(tickers, dia_base)
+    except (DBAPIError, TimeoutError):
+        raise
+    except Exception:
+        return None
+    splits = _splits_efectivos(splits_db, vivo, cierres_db, sesion)
+    pesos: dict[str, Decimal] = {}
+    cierre_previo: dict[str, Decimal] = {}
+    div_ex: dict[str, Decimal] = {}
+    for ticker, peso in posiciones:
+        eventos = splits.get(ticker, [])
+        precio_previa = _cierre_en_o_antes(cierres_db.get(ticker, []), previa)
+        factor_previa = _factor_splits(eventos, previa, sesion)
+        if precio_previa is None or not factor_previa:
+            return None
+        # El peso deriva con el dividendo reinvertido, como la serie oficial de la liga.
+        niveles = precios.indice([c for c in cierres_db.get(ticker, []) if c.dia <= previa])
+        if not niveles:
+            return None
+        cierre_previo[ticker] = precio_previa / factor_previa
+        pesos[ticker] = _decimal_de(peso) * _decimal_de(niveles[max(niveles)]) \
+            / cierre_previo[ticker]
+        dato_vivo = (vivo.get(ticker) or {}).get("dividendo") if sesion == hoy else None
+        div_ex[ticker] = _dividendo_ex(cierres_db.get(ticker, []), sesion, dato_vivo)
+    caja = Decimal(100) - sum((_decimal_de(p) for _t, p in posiciones), Decimal(0))
+    if caja > 0:
+        pesos["CAJA"] = caja
+        cierre_previo["CAJA"] = Decimal(1)
+        div_ex["CAJA"] = Decimal(0)
+    spy_previo = _cierre_en_o_antes(cierres_db.get("SPY", []), previa)
+    splits_spy = _splits_efectivos(
+        _splits_por_ticker(["SPY"], previa) if previa else {}, vivo, cierres_db, sesion)
+    factor_spy = _factor_splits(splits_spy.get("SPY", []), previa, sesion) if previa else Decimal(1)
+    spy_div = _dividendo_ex(cierres_db.get("SPY", []), sesion,
+                            (vivo.get("SPY") or {}).get("dividendo") if sesion == hoy else None)
+    try:
+        barras_raw = diario.intradia(sorted([*pesos, "SPY"]), sesion, ahora)
+    except Exception:
+        barras_raw = {}
+    barras = {t: {h: _decimal_de(p) for h, p in barras_raw.get(t, {}).items()} for t in pesos}
+    barras_spy = {h: _decimal_de(p) for h, p in barras_raw.get("SPY", {}).items()}
+    cierre_hora = diario.cierre_sesion(sesion)
+    hora_vivo = ahora.strftime("%H:%M") \
+        if sesion == hoy and time(9, 30) <= ahora.time() < cierre_hora else None
+    hora_fin = cierre_hora.strftime("%H:%M") if sesion < hoy or ahora.time() >= cierre_hora \
+        else (hora_vivo or ahora.strftime("%H:%M"))
+    dia_pct = _retorno_estrategia_hoy(db, estrategia_id, sesion, vivo, precargadas)
+    spy_ret_guardado = None
+    cierre_spy_sesion = next(
+        (c for c in cierres_db.get("SPY", []) if c.dia == sesion), None)
+    if cierre_spy_sesion is not None and spy_previo is not None and factor_spy:
+        spy_ret_guardado = ((_decimal_de(cierre_spy_sesion.cierre) + spy_div)
+                            / (spy_previo / factor_spy) - Decimal(1)) * Decimal(100)
+    valores_c, valores_s, tiempos = _curva_intradia(
+        pesos, cierre_previo, div_ex, barras, barras_spy,
+        (spy_previo / factor_spy if spy_previo is not None else None), spy_div,
+        dia_pct, hora_vivo, hora_fin,
+        spy_retorno_vivo=_pct_de((vivo.get("SPY") or {}).get("hoy_pct"))
+        if sesion == hoy else None,
+        spy_retorno_guardado=spy_ret_guardado)
+    if not tiempos:
+        return None
+    return tiempos, valores_c, valores_s
+
+
+def _curva_intradia_omega(db: Session, estrategia_id: str, sesion: date,
+                          vivo: dict | None, ahora: datetime | None = None):
+    """Curva intradia de Omega desde sus huecos (`liga.omega_operaciones`), con el motor.
+
+    Devuelve (tiempos, valores, valores_sp) como `_curva_intradia_estrategia`, o None si la
+    estrategia no es Omega o no tiene ronda formada en curso."""
+    from types import SimpleNamespace
+
+    from app.liga.motor.omega_huecos import rentabilidad_mes
+    from app.liga.motor.rentabilidad import rentabilidad_sp
+    from app.liga.procesos import omega as omega_proceso
+
+    ahora = ahora or _ahora_ny()
+    hoy = _hoy_ny()
+    previa = _sesion_previa(sesion)
+    sistema = fabrica_sistema()
+    try:
+        fila = sistema.execute(text("""
+            select j.id, j.dia_base, j.temporada_id from liga.jornadas j
+            where j.id in (select jornada_id from liga.inscripciones
+                           where estrategia_id = cast(:e as uuid))
+              and j.estado = 'formada'
+              and exists (select 1 from liga.estrategias o
+                          where o.id = cast(:e as uuid) and o.casa_clave = 'omega')
+            order by j.dia_base desc, j.id desc limit 1
+        """), {"e": str(estrategia_id)}).one_or_none()
+        if fila is None:
+            return None
+        dia_base = fila.dia_base.date() if isinstance(fila.dia_base, datetime) else fila.dia_base
+        if dia_base >= sesion:
+            return None
+        jornada = SimpleNamespace(id=fila.id, dia_base=dia_base, temporada_id=fila.temporada_id)
+        ops = [o for o in omega_proceso.operaciones(sistema, jornada) if o.entrada_dia <= sesion]
+        if not ops:
+            return None
+        tickers = sorted({o.ticker for o in ops})
+        desde = min(min(o.entrada_dia for o in ops), dia_base)
+        cierres_db = precios.series(sistema, [*tickers, "SPY"], desde, sesion)
+    except (DBAPIError, TimeoutError):
+        raise
+    except Exception:
+        return None
+    finally:
+        sistema.close()
+    # Una cartera trae solo el precio vivo de sus empresas: aqui se piden las que falten.
+    faltan = [t for t in [*tickers, "SPY"] if t not in (vivo or {})]
+    if faltan:
+        try:
+            vivo = {**(vivo or {}), **_filas_vivas(db, faltan)[0]}
+        except (DBAPIError, TimeoutError):
+            raise
+        except Exception:
+            vivo = dict(vivo or {})
+    try:
+        barras_raw = diario.intradia(sorted([*tickers, "SPY"]), sesion, ahora)
+    except Exception:
+        barras_raw = {}
+    barras = {t: {h: _decimal_de(p) for h, p in barras_raw.get(t, {}).items()}
+              for t in [*tickers, "SPY"]}
+    cierre_hora = diario.cierre_sesion(sesion)
+    hora_vivo = ahora.strftime("%H:%M") \
+        if sesion == hoy and time(9, 30) <= ahora.time() < cierre_hora else None
+    hora_fin = cierre_hora.strftime("%H:%M") if sesion < hoy or ahora.time() >= cierre_hora \
+        else (hora_vivo or ahora.strftime("%H:%M"))
+
+    def _precio_en(t: str, hora: str):
+        dato = vivo.get(t) or {}
+        dia_dato = dato.get("dia")
+        if isinstance(dia_dato, datetime):
+            dia_dato = dia_dato.date()
+        en_vivo = hora == hora_vivo or (hora_vivo is None and hora == hora_fin)
+        if en_vivo and sesion == hoy and dato.get("precio") is not None \
+                and dia_dato in (None, sesion):
+            return _decimal_de(dato["precio"])
+        previas_b = [h for h in barras.get(t, {}) if h <= hora]
+        if previas_b:
+            return barras[t][max(previas_b)]
+        guardado = next((c for c in cierres_db.get(t, []) if c.dia == sesion), None)
+        if guardado is not None:
+            return _decimal_de(guardado.cierre)
+        previo = _cierre_en_o_antes(cierres_db.get(t, []), previa)
+        if previo is not None:
+            return previo
+        entradas = [o.entrada_precio for o in ops if o.ticker == t and o.entrada_dia == sesion]
+        return _decimal_de(entradas[0]) if entradas else None
+
+    def _mix(hora: str):
+        mezcla: dict[str, list] = {}
+        for t in [*tickers, "SPY"]:
+            precio = _precio_en(t, hora)
+            if precio is None:
+                return None
+            guardado = next((c for c in cierres_db.get(t, []) if c.dia == sesion), None)
+            if guardado is not None:
+                dividendo, split = float(guardado.dividendo or 0), float(guardado.split or 1)
+            elif sesion == hoy:
+                dato = vivo.get(t) or {}
+                dividendo = float(_decimal_de(dato.get("dividendo") or 0))
+                split = float(_decimal_de(dato.get("split") or 1))
+            else:
+                dividendo, split = 0.0, 1.0
+            mezcla[t] = [c for c in cierres_db.get(t, []) if c.dia < sesion] + [
+                precios.Cierre(sesion, float(precio), dividendo, split)]
+        return mezcla
+
+    horas = sorted({"09:30", hora_fin, *(h for bh in barras.values() for h in bh)})
+    # El motor da el acumulado de la ronda: el dia es ese acumulado frente al del cierre previo.
+    valores_e: list = []
+    valores_s: list = []
+    try:
+        base_e = Decimal(1) + rentabilidad_mes(ops, cierres_db, dia_base, previa) / 100
+        base_s = Decimal(1) + rentabilidad_sp(cierres_db.get("SPY", []), dia_base, previa) / 100
+        for hora in horas:
+            mezcla = {} if hora == "09:30" else _mix(hora)
+            if mezcla is None:
+                return None
+            if not mezcla:
+                valores_e.append(Decimal(0))
+                valores_s.append(Decimal(0))
+                continue
+            acum_e = Decimal(1) + rentabilidad_mes(ops, mezcla, dia_base, sesion) / 100
+            acum_s = Decimal(1) + rentabilidad_sp(mezcla["SPY"], dia_base, sesion) / 100
+            valores_e.append((acum_e / base_e - 1) * 100)
+            valores_s.append((acum_s / base_s - 1) * 100)
+    except Exception:
+        logger.exception("No se pudo calcular el dia de Omega")
+        return None
+    return horas, valores_e, valores_s
+
+
+def _es_omega(estrategia_id: str) -> bool:
+    sistema = fabrica_sistema()
+    if sistema.get_bind().dialect.name != "postgresql":
+        sistema.close()
+        return False
+    try:
+        fila = sistema.execute(text(
+            "select casa_clave from liga.estrategias where id = cast(:e as uuid)"),
+            {"e": str(estrategia_id)}).one_or_none()
+    except (DBAPIError, TimeoutError):
+        raise
+    except Exception:
+        return False
+    finally:
+        sistema.close()
+    return bool(fila is not None and fila.casa_clave == "omega")
+
+
+def _casas_omega(ids) -> set[str]:  # noqa: ANN001
+    lista = [str(i) for i in ids if i]
+    if not lista:
+        return set()
+    sistema = fabrica_sistema()
+    if sistema.get_bind().dialect.name != "postgresql":
+        sistema.close()
+        return set()
+    try:
+        return {str(f.id) for f in sistema.execute(text(
+            "select id::text as id from liga.estrategias "
+            "where casa_clave = 'omega' and id = any(cast(:ids as uuid[]))"),
+            {"ids": lista})}
+    except (DBAPIError, TimeoutError):
+        raise
+    except Exception:
+        return set()
+    finally:
+        sistema.close()
+
+
+def _calcular_series_para(db: Session, desde: date, posiciones: list[dict],
+                          estrategia_id: str | None, per: str,
+                          cierres_precargados: dict | None = None,
+                          splits_precargados: dict | None = None,
+                          cache_estrategia: dict | None = None,
+                          vivo: dict | None = None,
+                          posiciones_estrategia_pre: dict | None = None,
+                          visibilidad: str = "directo",
+                          ) -> tuple[dict, list[date], list[Decimal]]:
     hasta = _hoy_ny()
     if desde > hasta or not posiciones:
         return {"c": [], "s": [], "e": [], "excluidas": [], "d": [],
-                "inicio": desde.isoformat()}
+                "inicio": desde.isoformat()}, [], []
+    # Fase de usuario primero: posiciones y tickers de la hoja; el resto ya es sistema o red.
+    posiciones_est = None
+    tickers_ficha = None
+    if estrategia_id:
+        if posiciones_estrategia_pre is not None:
+            posiciones_est = posiciones_estrategia_pre.get(estrategia_id)
+        else:
+            try:
+                posiciones_est = _posiciones_vigentes(
+                    db, estrategia_id, _ultima_sesion(_ahora_ny())[0])
+            except (DBAPIError, TimeoutError):
+                raise
+            except Exception:
+                posiciones_est = None
+        if cache_estrategia is None or estrategia_id not in cache_estrategia:
+            try:
+                tickers_ficha = rendimiento.tickers_ficha(
+                    db, estrategia_id, solo_cerradas=visibilidad != "directo")
+            except (DBAPIError, TimeoutError):
+                raise
+            except Exception:
+                tickers_ficha = None
+    _liberar_conexion(db)
+    if estrategia_id and (cache_estrategia is None or estrategia_id not in cache_estrategia):
+        if cache_estrategia is None:
+            cache_estrategia = {}
+        if tickers_ficha is None:
+            cache_estrategia[estrategia_id] = {}
+        elif _es_omega(estrategia_id):
+            try:
+                from app.liga.procesos import omega as omega_proceso
+
+                cache_estrategia[estrategia_id] = omega_proceso.datos_ficha(
+                    estrategia_id, visibilidad != "directo")[1]
+            except (DBAPIError, TimeoutError):
+                raise
+            except Exception:
+                cache_estrategia[estrategia_id] = {}
+        else:
+            try:
+                series_f = _cierres(db, tickers_ficha[0], tickers_ficha[1], hasta)
+                cache_estrategia[estrategia_id] = rendimiento.datos_ficha(
+                    db, estrategia_id, series_precargadas=series_f,
+                    base_precargada=tickers_ficha[2],
+                    solo_cerradas=visibilidad != "directo")
+            except (DBAPIError, TimeoutError):
+                raise
+            except Exception:
+                cache_estrategia[estrategia_id] = {}
     dias, c, excluidas = _serie_cartera(db, desde, posiciones, hasta,
                                         cierres_precargados, splits_precargados)
     if not dias:
+        # Sin curva guardada (primera compra hoy): la ganancia es la acumulada en vivo.
+        _liberar_conexion(db)
+        vivo_g = vivo
+        if vivo_g is None:
+            try:
+                vivo_g, _hora_g = _filas_vivas(
+                    db, sorted({str(p["ticker"]).upper() for p in posiciones} | {"SPY"}))
+            except Exception:
+                vivo_g = {}
+        ganancia_dec = _ganancia_periodo(
+            db, posiciones, "total", hasta, hasta, desde,
+            cierres_precargados, splits_precargados, vivo=vivo_g, sesion_viva=hasta)
         return {"c": [], "s": [], "e": [], "excluidas": excluidas, "d": [],
-                "inicio": desde.isoformat()}
+                "inicio": desde.isoformat(),
+                "ganancia": (_fmt_importe(ganancia_dec)
+                               if ganancia_dec is not None else None)}, [], []
     s, e = _serie_referencia(db, estrategia_id, dias, hasta,
                              cierres_precargados, cache_estrategia)
-    dias_txt = [d.isoformat() for d in dias]
-    # "Mes" son las ultimas 4 semanas de mercado (unas 20 sesiones), no 8 puntos.
-    cortes = {"semana": -6, "mes": -21}
-    if per in cortes and len(c) > 1:
-        # La ventana necesita el cierre anterior como base y volver a cero (B2).
-        corte = cortes[per] if len(c) >= -cortes[per] else None
-        ventana_c = c[corte:] if corte else c
-        ventana_s = s[corte:] if corte and s else s
-        ventana_e = e[corte:] if corte and e else e
+    # Punto de hoy encadenado si la diaria es de una sesion aun sin guardar en cierres.
+    # No vuelve en dias/c: la diaria de cierre usa los dos ultimos dias guardados.
+    viva: tuple[date, Decimal, dict] | None = None
+    vivo_g = vivo
+    splits_g = splits_precargados
+    cierres_g = cierres_precargados
+    movs_vivos: dict[str, list[dict]] = {}
+    for p in posiciones:
+        for m in p.get("movimientos") or []:
+            movs_vivos.setdefault(str(p["ticker"]).upper(), []).append(m)
+    if movs_vivos and per != "dia":
+        tickers_vivos = sorted(movs_vivos)
+        if vivo_g is None:
+            try:
+                vivo_g, _hora_viva = _filas_vivas(db, [*tickers_vivos, "SPY"])
+            except Exception:
+                vivo_g = {}
+        if splits_g is None:
+            desde_movs = min(m["fecha"] for ms in movs_vivos.values() for m in ms
+                             if m.get("fecha") is not None)
+            try:
+                splits_g = _splits_por_ticker(tickers_vivos, desde_movs)
+            except Exception:
+                splits_g = {}
+        if cierres_g is None:
+            try:
+                cierres_g = _cierres(db, [*tickers_vivos, "SPY"], desde, hasta)
+            except Exception:
+                cierres_g = {}
+        dia_txt_v, dia_fecha_v, _pp, _pu, _pt = _calcular_diaria(
+            movs_vivos, vivo_g, splits_g, hasta, dias, c, cierres_g, con_por_pos=False)
+        if dia_txt_v is not None and dia_fecha_v is not None and dia_fecha_v > dias[-1]:
+            viva = (dia_fecha_v, _pct_de(dia_txt_v), vivo_g)
+    dias_ext, c_ext, s_ext, e_ext = dias, c, s, e
+    if viva is not None:
+        fecha_v, dia_dec, vivo_g = viva
+        dias_ext = [*dias, fecha_v]
+        c_ext = [*c, _encadenar_pct(c[-1], dia_dec)]
+        if len(s) == len(dias):
+            spy_dec = _pct_de((vivo_g.get("SPY") or {}).get("hoy_pct"))
+            s_ext = [*s, _encadenar_pct(s[-1], spy_dec)
+                     if spy_dec is not None and s[-1] is not None else None]
+        if estrategia_id and len(e) == len(dias) and visibilidad == "directo":
+            est_dec = _retorno_estrategia_hoy(db, estrategia_id, fecha_v, vivo_g, posiciones_est)
+            e_ext = [*e, _encadenar_pct(e[-1], est_dec)
+                     if est_dec is not None and e[-1] is not None else None]
+    if visibilidad == "nada":
+        e_ext = []
+    s, e = s_ext, e_ext
+    dias_txt = [d.isoformat() for d in dias_ext]
+    c_formatear = c_ext
+    corte = 0
+    if per in ("semana", "mes", "ano", "lustro") and len(c_ext) > 1:
+        # Base: ultimo cierre en o antes del mismo dia de hace una semana, un mes o un ano.
+        corte = max(0, bisect_right(dias_ext, _objetivo_ventana(dias_ext[-1], per)) - 1)
+        ventana_c = c_ext[corte:]
+        ventana_s = s_ext[corte:] if s_ext else s_ext
+        ventana_e = e_ext[corte:] if e_ext else e_ext
 
         def _rebasar(valores: list) -> list:
             base = next((v for v in valores if v is not None), None)
@@ -1436,16 +2257,415 @@ def _series_para(db: Session, desde: date, posiciones: list[dict],
                          (Decimal(1) + base / Decimal(100)) - Decimal(1)) * Decimal(100)
                         for v in valores]
 
-        c, s, e = _rebasar(ventana_c), _rebasar(ventana_s), _rebasar(ventana_e)
+        c_formatear, s, e = _rebasar(ventana_c), _rebasar(ventana_s), _rebasar(ventana_e)
         dias_txt = dias_txt[corte:] if corte else dias_txt
-    return {
-        "c": [_fmt_pct(v) for v in c],
-        "s": [_fmt_pct(v) for v in s],
+    ganancia_dec = _ganancia_periodo(
+        db, posiciones, per, dias_ext[corte], dias_ext[-1], desde, cierres_g, splits_g,
+        vivo=(viva[2] if viva is not None else None),
+        sesion_viva=(viva[0] if viva is not None else None)) if per != "dia" else None
+    serie = {
+        "c": [_fmt_pct(v) for v in c_formatear],
+        "s": [(_fmt_pct(v) if v is not None else "") for v in s],
         # Sin valor (la estrategia aun no habia empezado) viaja "" para no romper a las apps.
         "e": [(_fmt_pct(v) if v is not None else "") for v in e] if estrategia_id else [],
         "excluidas": excluidas,
         "d": dias_txt,
         "inicio": dias_txt[0] if dias_txt else desde.isoformat(),
+        "ganancia": _fmt_importe(ganancia_dec) if ganancia_dec is not None else None,
+    }
+    return serie, dias, c
+
+
+def _series_para(db: Session, desde: date, posiciones: list[dict],
+                 estrategia_id: str | None, per: str,
+                 cierres_precargados: dict | None = None,
+                 splits_precargados: dict | None = None,
+                 cache_estrategia: dict | None = None,
+                 vivo: dict | None = None,
+                 posiciones_estrategia_pre: dict | None = None,
+                 visibilidad: str = "directo") -> dict:
+    serie, _dias, _c = _calcular_series_para(
+        db, desde, posiciones, estrategia_id, per,
+        cierres_precargados, splits_precargados, cache_estrategia, vivo=vivo,
+        posiciones_estrategia_pre=posiciones_estrategia_pre, visibilidad=visibilidad)
+    return serie
+
+
+def _acciones_en_cierre(movs: list[dict], eventos: list[tuple[date, Decimal]],
+                        dia: date) -> Decimal:
+    total = Decimal(0)
+    for m in movs:
+        fecha = m.get("fecha")
+        if fecha is None or fecha > dia or m.get("tipo") == "dividendo":
+            continue
+        if m.get("acciones") is None:
+            continue
+        cantidad = _decimal_de(m["acciones"]) * _factor_splits(eventos, fecha, dia)
+        total += cantidad if m.get("tipo", "compra") == "compra" else -cantidad
+    return total
+
+
+def _ponderar(pesos: dict[str, Decimal], retornos: dict[str, Decimal]) -> Decimal | None:
+    # Media ponderada por el valor al cierre previo: la misma cuenta para la diaria y su curva.
+    total = sum(pesos.values(), Decimal(0))
+    if total <= 0:
+        return None
+    with localcontext() as ctx:
+        ctx.prec = 28
+        return sum(pesos[t] * retornos[t] for t in pesos) / total
+
+
+def _sesion_previa(dia: date) -> date:
+    # El cierre previo es la sesion bursatil anterior, no el dia de calendario de ayer.
+    todas = calendario.sesiones()
+    i = bisect_left(todas, dia) - 1
+    return todas[i] if i >= 0 else dia - timedelta(days=1)
+
+
+def _calcular_diaria(
+    movs_por_ticker: dict[str, list[dict]],
+    vivo: dict[str, dict],
+    splits: dict[str, list[tuple[date, Decimal]]],
+    hoy: date,
+    dias_serie: list[date],
+    niveles_serie: list[Decimal],
+    cierres: dict[str, list],
+    *,
+    con_por_pos: bool = True,
+) -> tuple[str | None, date | None, dict[str, str], dict[str, Decimal], Decimal | None]:
+    """Diaria compartida con su dinero: porcentaje y dolares salen de los mismos pesos."""
+    splits = _splits_efectivos(splits, vivo, cierres, hoy)
+    previa = _sesion_previa(hoy)
+    prev_abiertas: dict[str, Decimal] = {}
+    abiertas_hoy: set[str] = set()
+    for ticker, movs in movs_por_ticker.items():
+        acc = _acciones_en_cierre(movs, splits.get(ticker, []), previa)
+        if acc > Decimal("0.000000001"):
+            prev_abiertas[ticker] = acc
+        if _acciones_en_cierre(movs, splits.get(ticker, []), hoy) > Decimal("0.000000001"):
+            abiertas_hoy.add(ticker)
+    # La barra de hoy manda si la tiene cualquier abierta hoy o al cierre previo.
+    hay_barra_hoy = any(
+        (vivo.get(t) or {}).get("hoy_pct") is not None
+        for t in set(prev_abiertas) | abiertas_hoy
+    )
+    with localcontext() as ctx:
+        ctx.prec = 28
+        if hay_barra_hoy:
+            pesos_d: dict[str, Decimal] = {}
+            retornos_d: dict[str, Decimal] = {}
+            usd_d: dict[str, Decimal] = {}
+            por_pos: dict[str, str] = {}
+            for ticker, acc_prev in prev_abiertas.items():
+                dato = vivo.get(ticker) or {}
+                precio = dato.get("precio")
+                if precio is None:
+                    continue
+                hoy_pct = dato.get("hoy_pct")
+                cambio = Decimal(0) if hoy_pct is None else _decimal_de(hoy_pct)
+                por_pos[ticker] = _fmt_pct(cambio)
+                factor = Decimal(1) + cambio / Decimal(100)
+                if factor <= 0:
+                    continue
+                # A las unidades del precio: el split convierte solo si el precio ya lo lleva.
+                dia_precio = dato.get("dia") or (hoy if hoy_pct is not None else previa)
+                if isinstance(dia_precio, datetime):
+                    dia_precio = dia_precio.date()
+                en_unidad_precio = acc_prev * _factor_a_base(
+                    splits.get(ticker, []), previa, dia_precio)
+                # El dividendo que va ex hoy entra en el precio previo: peso y dinero a la vez.
+                div_precio = dato.get("dividendo") \
+                    if dia_precio == hoy and dato.get("dividendo") is not None else None
+                precio_previo = _decimal_de(precio) + (
+                    _decimal_de(div_precio) if div_precio is not None else Decimal(0))
+                pesos_d[ticker] = en_unidad_precio * (precio_previo / factor)
+                retornos_d[ticker] = cambio
+                usd_d[ticker] = pesos_d[ticker] * cambio / Decimal(100)
+            for ticker in movs_por_ticker:
+                if ticker in por_pos:
+                    continue
+                hoy_pct = (vivo.get(ticker) or {}).get("hoy_pct")
+                if hoy_pct is not None:
+                    # Sin acciones al cierre previo hay titulo en movimiento, pero sin dinero.
+                    por_pos[ticker] = _fmt_pct(_decimal_de(hoy_pct))
+            media = _ponderar(pesos_d, retornos_d)
+            if media is None:
+                return None, None, por_pos, usd_d, None
+            return _fmt_pct(media), hoy, por_pos, usd_d, sum(usd_d.values(), Decimal(0))
+        if len(dias_serie) < 2 or len(niveles_serie) < 2:
+            return None, None, {}, {}, None
+        prev_dia, ult_dia = dias_serie[-2], dias_serie[-1]
+        base = Decimal(1) + niveles_serie[-2] / Decimal(100)
+        fin = Decimal(1) + niveles_serie[-1] / Decimal(100)
+        pct_dec = (fin / base - Decimal(1)) * Decimal(100) if base != 0 else None
+        dia_pct = _fmt_pct(pct_dec) if pct_dec is not None else None
+        if not con_por_pos:
+            # Sin reparto: el dinero sale del valor previo total por la diaria de la curva.
+            total_previo = Decimal(0)
+            for ticker, movs in movs_por_ticker.items():
+                acc_prev = _acciones_en_cierre(movs, splits.get(ticker, []), prev_dia)
+                if acc_prev <= Decimal("0.000000001"):
+                    continue
+                cierre_previo = _cierre_en_o_antes(cierres.get(ticker, []), prev_dia)
+                if cierre_previo is not None:
+                    total_previo += acc_prev * cierre_previo
+            usd_total = total_previo * pct_dec / Decimal(100) if pct_dec is not None else None
+            return dia_pct, (ult_dia if dia_pct is not None else None), {}, {}, usd_total
+        por_pos_cierre: dict[str, str] = {}
+        usd_cierre: dict[str, Decimal] = {}
+        for ticker in movs_por_ticker:
+            con_base = _con_base(cierres.get(ticker, []), dias_serie[0])
+            if not con_base or not any(c.dia <= prev_dia for c in con_base):
+                continue
+            niveles = sorted(precios.indice(con_base, dividendos=1.0).items())
+            n_prev = _decimal_de(_nivel_en(niveles, prev_dia))
+            n_ult = _decimal_de(_nivel_en(niveles, ult_dia))
+            if n_prev != 0:
+                por_pos_cierre[ticker] = _fmt_pct((n_ult / n_prev - Decimal(1)) * Decimal(100))
+                acc_prev = _acciones_en_cierre(
+                    movs_por_ticker[ticker], splits.get(ticker, []), prev_dia)
+                cierre_previo = precios.cierre_en(con_base, prev_dia)
+                if acc_prev > Decimal("0.000000001") and cierre_previo is not None:
+                    usd_cierre[ticker] = acc_prev * _decimal_de(cierre_previo) * (
+                        n_ult / n_prev - Decimal(1))
+        usd_total = sum(usd_cierre.values(), Decimal(0)) if dia_pct is not None else None
+        return (dia_pct, (ult_dia if dia_pct is not None else None), por_pos_cierre,
+                usd_cierre, usd_total)
+
+
+def _diaria_cartera(
+    movs_por_ticker: dict[str, list[dict]],
+    vivo: dict[str, dict],
+    splits: dict[str, list[tuple[date, Decimal]]],
+    hoy: date,
+    dias_serie: list[date],
+    niveles_serie: list[Decimal],
+    cierres: dict[str, list],
+    *,
+    con_por_pos: bool = True,
+) -> tuple[str | None, date | None, dict[str, str]]:
+    """Rentabilidad diaria compartida por resumen y detalle: barra de hoy o ultimo cierre."""
+    pct, fecha, por_pos, _usd_pos, _usd_total = _calcular_diaria(
+        movs_por_ticker, vivo, splits, hoy, dias_serie, niveles_serie, cierres,
+        con_por_pos=con_por_pos)
+    return pct, fecha, por_pos
+
+
+def _ultima_sesion(ahora: datetime) -> tuple[date, date | None]:
+    # Con el mercado ya abierto manda hoy; antes de abrir, la ultima sesion de bolsa.
+    hoy = ahora.date()
+    todas = calendario.sesiones()
+    if calendario.es_dia_de_bolsa(hoy) and ahora.time() >= time(9, 30):
+        sesion = hoy
+    else:
+        i = bisect_left(todas, hoy) - 1
+        sesion = todas[i] if i >= 0 else hoy
+    j = bisect_left(todas, sesion) - 1
+    return sesion, (todas[j] if j >= 0 else None)
+
+
+def _cierre_en_o_antes(serie: list, dia: date) -> Decimal | None:
+    previos = [c for c in serie if c.dia <= dia]
+    return _decimal_de(previos[-1].cierre) if previos else None
+
+
+def _dividendo_ex(serie: list, sesion: date, vivo_div: Decimal | None) -> Decimal:
+    # El dividendo que va ex hoy suma en la rentabilidad del dia, como en la diaria.
+    if vivo_div is not None:
+        return vivo_div
+    cierre = next((c for c in serie if c.dia == sesion), None)
+    return _decimal_de(cierre.dividendo) if cierre else Decimal(0)
+
+
+def _curva_intradia(
+    pesos: dict[str, Decimal],
+    cierre_previo: dict[str, Decimal],
+    dividendo_ex: dict[str, Decimal],
+    barras: dict[str, dict[str, Decimal]],
+    barras_spy: dict[str, Decimal],
+    cierre_previo_spy: Decimal | None,
+    dividendo_spy: Decimal,
+    dia_pct: Decimal | None,
+    hora_vivo: str | None,
+    hora_fin: str,
+    *,
+    spy_retorno_vivo: Decimal | None = None,
+    spy_retorno_guardado: Decimal | None = None,
+) -> tuple[list[Decimal], list[Decimal | None], list[str]]:
+    """Curva del dia desde el cierre previo: abre en cero y cierra en la diaria compartida."""
+    tickers = [t for t in pesos if cierre_previo.get(t, Decimal(0)) > 0]
+    if not tickers:
+        return [], [], []
+    horas = sorted({h for t in tickers for h in barras.get(t, {})} | set(barras_spy))
+    horas = [h for h in horas if "09:30" <= h <= "16:00"]
+    actuales = {t: cierre_previo[t] for t in tickers}
+    spy_actual = cierre_previo_spy
+    pesos_previos = {t: pesos[t] * cierre_previo[t] for t in tickers}
+    valores_c: list[Decimal] = [Decimal(0)]
+    valores_s: list[Decimal | None] = [Decimal(0)]
+    tiempos: list[str] = ["09:30"]
+
+    def _punto(hora: str) -> None:
+        nonlocal spy_actual
+        for t in tickers:
+            precio = barras.get(t, {}).get(hora)
+            if precio is not None:
+                actuales[t] = precio
+        precio_spy = barras_spy.get(hora)
+        if precio_spy is not None:
+            spy_actual = precio_spy
+        retornos = {t: (actuales[t] + dividendo_ex.get(t, Decimal(0)))
+                    / cierre_previo[t] * Decimal(100) - Decimal(100) for t in tickers}
+        valores_c.append(_ponderar(pesos_previos, retornos) or Decimal(0))
+        if barras_spy and cierre_previo_spy:
+            valores_s.append((spy_actual + dividendo_spy) / cierre_previo_spy
+                             * Decimal(100) - Decimal(100))
+        elif barras_spy:
+            valores_s.append(Decimal(0))
+        else:
+            # Sin barras del SPY no hay curva suya: el cierre diario va al ultimo punto.
+            valores_s.append(None)
+        tiempos.append(hora)
+
+    for hora in horas:
+        if hora != "09:30":
+            _punto(hora)
+        else:
+            for t in tickers:
+                precio = barras.get(t, {}).get(hora)
+                if precio is not None:
+                    actuales[t] = precio
+            if barras_spy.get(hora) is not None:
+                spy_actual = barras_spy[hora]
+    if len(valores_c) == 1:
+        if dia_pct is None:
+            return [], [], []
+        fin_s = spy_retorno_vivo if spy_retorno_vivo is not None else spy_retorno_guardado
+        return [Decimal(0), dia_pct], [Decimal(0), fin_s], ["09:30", hora_fin]
+    if not barras_spy:
+        valores_s[-1] = spy_retorno_vivo if spy_retorno_vivo is not None else spy_retorno_guardado
+    if dia_pct is not None:
+        if hora_vivo is not None and hora_vivo > tiempos[-1]:
+            valores_c.append(dia_pct)
+            valores_s.append(valores_s[-1])
+            tiempos.append(hora_vivo)
+        else:
+            valores_c[-1] = dia_pct
+    return valores_c, valores_s, tiempos
+
+
+def _serie_dia_cartera(db: Session, agrupadas: list[dict],
+                       estrategia_id: str | None,
+                       precargadas_estrategia: tuple | None = None,
+                       visibilidad: str = "directo") -> dict:
+    # Solo pesa lo abierto al cierre previo: lo comprado o vendido hoy cuenta desde manana.
+    ahora = _ahora_ny()
+    hoy = ahora.date()
+    sesion, previa = _ultima_sesion(ahora)
+    vacia = {"c": [], "s": [], "e": [], "excluidas": [], "d": [], "t": [],
+             "inicio": sesion.isoformat(), "ganancia": None}
+    if previa is None:
+        return vacia
+    desde, posiciones_serie = _serie_desde_movimientos(agrupadas)
+    if desde is None:
+        return {**vacia, "inicio": _objetivo_cambios(ahora).isoformat()}
+    movs: dict[str, list[dict]] = {p["ticker"]: p.get("movimientos", []) for p in agrupadas}
+    splits: dict[str, list] = {p["ticker"]: p.get("splits", []) for p in agrupadas}
+    tickers = sorted(movs)
+    try:
+        cierres = _leer_cierres([*tickers, "SPY"], min(desde, previa - timedelta(days=30)), hoy)
+    except (DBAPIError, TimeoutError):
+        raise
+    except Exception:
+        cierres = {}
+    vivo, _hora = _filas_vivas(db, [*tickers, "SPY"])
+    splits = _splits_efectivos(splits, vivo, cierres, hoy)
+    # La estrategia no hace falta para la curva guardada del dia: sin su hoja ni su SQL.
+    _serie_total, dias_s, niveles_c = _calcular_series_para(
+        db, desde, posiciones_serie, None, "total", cierres, splits, vivo=vivo)
+    dia_pct_txt, fecha_dia, _por_pos, _usd_pos, usd_total = _calcular_diaria(
+        movs, vivo, splits, hoy, dias_s, niveles_c, cierres, con_por_pos=False)
+    dia_pct = _pct_de(dia_pct_txt)
+    # Recien abierto puede no haber precio de hoy: la sesion es la de la diaria, no la del reloj.
+    if fecha_dia is not None and fecha_dia != sesion:
+        sesion, previa = fecha_dia, _sesion_previa(fecha_dia)
+    pesos: dict[str, Decimal] = {}
+    cierre_previo: dict[str, Decimal] = {}
+    div_ex: dict[str, Decimal] = {}
+    excluidas: list[str] = []
+    for ticker in tickers:
+        en_previa = _acciones_en_cierre(movs.get(ticker, []), splits.get(ticker, []), previa)
+        if en_previa <= Decimal("0.000000001"):
+            continue
+        factor = _factor_splits(splits.get(ticker, []), previa, sesion)
+        previo = _cierre_en_o_antes(cierres.get(ticker, []), previa)
+        if previo is None or factor == 0:
+            excluidas.append(ticker)
+            continue
+        pesos[ticker] = en_previa * factor
+        cierre_previo[ticker] = previo / factor
+        dato_vivo = (vivo.get(ticker) or {}).get("dividendo") if sesion == hoy else None
+        div_ex[ticker] = _dividendo_ex(cierres.get(ticker, []), sesion, dato_vivo)
+    spy_previo = _cierre_en_o_antes(cierres.get("SPY", []), previa)
+    cierre_spy_sesion = next((c for c in cierres.get("SPY", []) if c.dia == sesion), None)
+    factor_spy = _decimal_de(cierre_spy_sesion.split) \
+        if cierre_spy_sesion and cierre_spy_sesion.split else Decimal(1)
+    spy_vivo = (vivo.get("SPY") or {}).get("dividendo") if sesion == hoy else None
+    spy_div = _dividendo_ex(cierres.get("SPY", []), sesion, spy_vivo)
+    try:
+        barras_raw = diario.intradia(sorted([*pesos, "SPY"]), sesion, ahora)
+    except Exception:
+        barras_raw = {}
+    barras = {t: {h: _decimal_de(p) for h, p in barras_raw.get(t, {}).items()} for t in pesos}
+    barras_spy = {h: _decimal_de(p) for h, p in barras_raw.get("SPY", {}).items()}
+    # El cierre real manda: en dias cortos la sesion acaba a las 13:00, no a las 16:00.
+    cierre_hora = diario.cierre_sesion(sesion)
+    hora_vivo = ahora.strftime("%H:%M") \
+        if sesion == hoy and time(9, 30) <= ahora.time() < cierre_hora else None
+    hora_fin = cierre_hora.strftime("%H:%M") if sesion < hoy or ahora.time() >= cierre_hora \
+        else (hora_vivo or ahora.strftime("%H:%M"))
+    spy_ret_vivo = _pct_de((vivo.get("SPY") or {}).get("hoy_pct")) if sesion == hoy else None
+    spy_ret_guardado = None
+    if cierre_spy_sesion is not None and spy_previo is not None and factor_spy:
+        spy_ret_guardado = ((_decimal_de(cierre_spy_sesion.cierre) + spy_div)
+                            / (spy_previo / factor_spy) - Decimal(1)) * Decimal(100)
+    valores_c, valores_s, horas = _curva_intradia(
+        pesos, cierre_previo, div_ex, barras, barras_spy,
+        (spy_previo / factor_spy if spy_previo is not None else None), spy_div,
+        dia_pct, hora_vivo, hora_fin,
+        spy_retorno_vivo=spy_ret_vivo, spy_retorno_guardado=spy_ret_guardado)
+    valores_e: list[str] = []
+    if estrategia_id and visibilidad != "nada":
+        if visibilidad == "cerrado":
+            valores_e = [""] * len(horas)
+        else:
+            curva_e = _curva_intradia_estrategia(
+                db, str(estrategia_id), sesion, vivo, precargadas_estrategia, ahora)
+            if curva_e is None:
+                curva_e = _curva_intradia_omega(
+                    db, str(estrategia_id), sesion, vivo, ahora)
+            if curva_e is not None:
+                tiempos_e, lista_e, _lista_s = curva_e
+                # Ultimo valor conocido en o antes de cada hora; el ultimo punto es siempre
+                # el retorno diario de la estrategia cuando se conoce.
+                alineados: list[str] = []
+                for h in horas:
+                    idx = bisect_right(tiempos_e, h) - 1
+                    alineados.append(_fmt_pct(lista_e[idx]) if idx >= 0 else "")
+                if alineados and lista_e:
+                    alineados[-1] = _fmt_pct(lista_e[-1])
+                valores_e = alineados
+            else:
+                valores_e = [""] * len(horas)
+    return {
+        "c": [_fmt_pct(v) for v in valores_c],
+        "s": [(_fmt_pct(v) if v is not None else "") for v in valores_s],
+        "e": valores_e,
+        "excluidas": excluidas,
+        "d": [sesion.isoformat()] * len(valores_c),
+        "t": horas,
+        "inicio": sesion.isoformat(),
+        "ganancia": _fmt_importe(usd_total) if usd_total is not None else None,
     }
 
 
@@ -1541,7 +2761,6 @@ def _dif_cartera(db: Session, cartera_id: str, estrategia_id: str | None) -> str
 @router.get("", response_model=SeguimientoOut)
 def resumen_seguimiento(ident: Identidad = Depends(require_usuario),
                         db: Session = Depends(db_usuario)) -> SeguimientoOut:
-    del ident
     carteras = db.execute(text("""
         select id::text as id, nombre, estrategia_id::text as estrategia_id
         from liga.carteras_propias
@@ -1555,28 +2774,10 @@ def resumen_seguimiento(ident: Identidad = Depends(require_usuario),
         where c.usuario_id = (select auth.uid())
         order by p.cartera_id, p.ticker, p.fecha, p.creada_en
     """)).all() if carteras else []
-    por_cartera: dict[str, dict[str, Decimal]] = {}
     movs_resumen: dict[str, dict[str, list[dict]]] = {}
-    splits_resumen: dict[str, list[tuple[date, Decimal]]] = {}
-    if posiciones:
-        splits_resumen = _splits_por_ticker(
-            sorted({f.ticker for f in posiciones}), min(f.fecha for f in posiciones))
     for fila in posiciones:
-        tipo = _tipo_movimiento(fila)
         movs_resumen.setdefault(fila.cartera_id, {}).setdefault(
             fila.ticker, []).append(_movimiento_dict(fila))
-        if tipo == "dividendo" or fila.acciones is None:
-            continue
-        ajustadas = _decimal_de(fila.acciones) * _factor_splits(
-            splits_resumen.get(fila.ticker, []), fila.fecha)
-        destino = por_cartera.setdefault(fila.cartera_id, {})
-        if tipo == "venta":
-            destino[fila.ticker] = destino.get(fila.ticker, Decimal(0)) - ajustadas
-        else:
-            destino[fila.ticker] = destino.get(fila.ticker, Decimal(0)) + ajustadas
-    # Mismo umbral de polvo que en la posicion (1e-9): si no, el resumen y el detalle difieren.
-    por_cartera = {cid: {t: v for t, v in ps.items() if v > Decimal("0.000000001")}
-                   for cid, ps in por_cartera.items()}
     listas = db.execute(text("""
         select id::text as id, nombre from liga.listas_seguimiento
         where usuario_id = (select auth.uid()) order by creada_en, id
@@ -1590,11 +2791,44 @@ def resumen_seguimiento(ident: Identidad = Depends(require_usuario),
     por_lista: dict[str, list[str]] = {}
     for fila in items:
         por_lista.setdefault(fila.lista_id, []).append(fila.ticker)
-    tickers = sorted({t for ps in por_cartera.values() for t in ps}
+    hoy = _hoy_ny()
+    tickers = sorted({f.ticker for f in posiciones}
                      | {t for suyos in por_lista.values() for t in suyos})
-    vivo, hora = _filas_vivas(db, tickers) if tickers else ({}, None)
+    # SQL del usuario terminado: precarga de estrategia y conexion suelta antes de la red.
+    vis_resumen = {eid: _visibilidad_segura(db, eid, ident.uid)
+                   for eid in {c.estrategia_id for c in carteras if c.estrategia_id}}
+    posiciones_pre, tickers_resumen = _precargar_estrategia_usuario(
+        db, set(vis_resumen), visibilidad_por_id=vis_resumen)
+    _liberar_conexion(db)
+    cache_estrategia = _completar_estrategia(db, tickers_resumen, visibilidad_por_id=vis_resumen)
+    vivo, hora = _filas_vivas(db, sorted({*tickers, "SPY"})) if tickers else ({}, None)
     nombres = _nombres_empresas(tickers) if tickers else {}
     # Cierres y splits se piden una vez para todas las carteras.
+    # Cierres y splits una sola vez para todas las carteras, ya fusionados con el vivo:
+    # la misma fuente alimenta las posiciones del resumen y las series del lote.
+    precargados: dict[str, list] = {}
+    splits_precargados: dict[str, list[tuple[date, Decimal]]] = {}
+    if posiciones:
+        desde_min = min(f.fecha for f in posiciones)
+        tickers_movs = sorted({f.ticker for f in posiciones})
+        precargados = _leer_cierres([*tickers_movs, "SPY"], desde_min, hoy)
+        splits_precargados = _splits_efectivos(
+            _splits_por_ticker(tickers_movs, desde_min), vivo, precargados, hoy)
+    por_cartera: dict[str, dict[str, Decimal]] = {}
+    for fila in posiciones:
+        tipo = _tipo_movimiento(fila)
+        if tipo == "dividendo" or fila.acciones is None:
+            continue
+        ajustadas = _decimal_de(fila.acciones) * _factor_splits(
+            splits_precargados.get(fila.ticker, []), fila.fecha)
+        destino = por_cartera.setdefault(fila.cartera_id, {})
+        if tipo == "venta":
+            destino[fila.ticker] = destino.get(fila.ticker, Decimal(0)) - ajustadas
+        else:
+            destino[fila.ticker] = destino.get(fila.ticker, Decimal(0)) + ajustadas
+    # Mismo umbral de polvo que en la posicion (1e-9): si no, el resumen y el detalle difieren.
+    por_cartera = {cid: {t: v for t, v in ps.items() if v > Decimal("0.000000001")}
+                   for cid, ps in por_cartera.items()}
     datos_movs: dict[str, tuple[date, list[dict]]] = {}
     for cid, por_ticker_movs in movs_resumen.items():
         agrupadas = [{"ticker": t, "acciones": por_cartera.get(cid, {}).get(t, Decimal(0)),
@@ -1602,30 +2836,28 @@ def resumen_seguimiento(ident: Identidad = Depends(require_usuario),
         desde, posiciones_serie = _serie_desde_movimientos(agrupadas)
         if desde is not None:
             datos_movs[cid] = (desde, posiciones_serie)
-    precargados: dict[str, list] = {}
-    splits_precargados: dict[str, list[tuple[date, Decimal]]] = {}
-    if datos_movs:
-        union = sorted({str(p["ticker"]).upper()
-                        for _desde, ps in datos_movs.values() for p in ps})
-        desde_min = min(desde for desde, _ps in datos_movs.values())
-        try:
-            precargados = _leer_cierres([*union, "SPY"], desde_min, _hoy_ny())
-        except Exception:
-            precargados = {}
-        if union:
-            try:
-                splits_precargados = _splits_por_ticker(union, desde_min)
-            except Exception:
-                splits_precargados = {}
-    cache_estrategia: dict[str, Any] = {}
-
-    def _dif_batch(cartera_id: str, estrategia_id: str | None) -> str | None:
+    def _cifras_batch(cartera_id: str, estrategia_id: str | None) -> dict[str, Any]:
         datos = datos_movs.get(cartera_id)
         if datos is None:
-            return None
-        serie = _series_para(db, datos[0], datos[1], estrategia_id, "total",
-                             precargados, splits_precargados, cache_estrategia)
-        return _dif_de_serie(serie, estrategia_id)
+            return {"dif": None, "rentabilidad": None, "dia_pct": None, "dia_fecha": None,
+                    "dia_usd": None}
+        serie, dias_s, niveles_c = _calcular_series_para(
+            db, datos[0], datos[1], estrategia_id, "total",
+            precargados, splits_precargados, cache_estrategia, vivo=vivo,
+            posiciones_estrategia_pre=posiciones_pre,
+            visibilidad=vis_resumen.get(estrategia_id, "directo"))
+        # Un solo punto es la base de la curva: todavia no hay resultado que ensenar.
+        total = _pct_de(serie["c"][-1]) if len(serie["c"]) > 1 else None
+        # Sin sesiones de la estrategia la diferencia es contra el S&P 500.
+        contra = bool(estrategia_id) and any(_pct_de(v) is not None for v in serie.get("e") or [])
+        # El resumen no reparte por posicion: calcularlo seria trabajo tirado por cartera.
+        dia_pct, dia_fecha, _dia_pos, _usd_pos, usd_total = _calcular_diaria(
+            movs_resumen.get(cartera_id, {}), vivo, splits_precargados,
+            hoy, dias_s, niveles_c, precargados, con_por_pos=False)
+        return {"dif": _dif_de_serie(serie, estrategia_id), "contra_estrategia": contra,
+                "rentabilidad": None if total is None else _fmt_pct(total),
+                "dia_pct": dia_pct, "dia_fecha": dia_fecha,
+                "dia_usd": _fmt_importe(usd_total) if usd_total is not None else None}
 
     def _precio_out(ticker: str) -> PrecioTickerOut:
         dato = vivo.get(ticker) or {}
@@ -1643,7 +2875,7 @@ def resumen_seguimiento(ident: Identidad = Depends(require_usuario),
         carteras_out.append(CarteraResumenOut(
             id=cartera.id, nombre=cartera.nombre, estrategia_id=cartera.estrategia_id,
             empresas=len(ps), valor=_fmt_importe(valor),
-            dif=_dif_batch(cartera.id, cartera.estrategia_id),
+            **_cifras_batch(cartera.id, cartera.estrategia_id),
             posiciones=[_precio_out(t) for t in sorted(ps)],
         ))
     listas_out = []
@@ -1727,16 +2959,30 @@ def borrar_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
 @router.get("/carteras/{id}", response_model=CarteraDetalleOut)
 def detalle_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
                     db: Session = Depends(db_usuario)) -> CarteraDetalleOut:
-    del ident
     cartera = _cartera_propia(db, id)
     compras = db.execute(text("""
         select id::text as id, ticker, acciones, precio, fecha, origen, tipo, importe
         from liga.compras where cartera_id = cast(:c as uuid)
         order by creada_en, id
     """), {"c": str(id)}).all()
-    agrupadas = _hesion_cartera(db, compras)
+    # SQL del usuario terminado: precarga de estrategia y conexion suelta antes de la red.
+    vis_detalle = _visibilidad_segura(db, cartera.estrategia_id, ident.uid) \
+        if cartera.estrategia_id else "directo"
+    posiciones_pre, tickers_detalle = _precargar_estrategia_usuario(
+        db, [cartera.estrategia_id] if cartera.estrategia_id else [],
+        visibilidad_por_id={cartera.estrategia_id: vis_detalle} if cartera.estrategia_id else None)
+    _liberar_conexion(db)
+    tickers_todos = sorted({str(f.ticker).upper() for f in compras})
+    vivo, hora = _filas_vivas(db, sorted({*tickers_todos, "SPY"})) \
+        if tickers_todos else ({}, None)
+    desde_min = min((f.fecha for f in compras if f.fecha is not None), default=None)
+    cierres_detalle = _cierres(db, [*tickers_todos, "SPY"], desde_min, _hoy_ny()) \
+        if desde_min is not None else {}
+    agrupadas = _hesion_cartera(db, compras, vivo, cierres_detalle)
     tickers = [p["ticker"] for p in agrupadas]
-    vivo, hora = _filas_vivas(db, tickers) if tickers else ({}, None)
+    cache_estrategia_pre = _completar_estrategia(
+        db, tickers_detalle,
+        visibilidad_por_id={cartera.estrategia_id: vis_detalle} if cartera.estrategia_id else None)
     nombres = _nombres_empresas(tickers) if tickers else {}
     calculadas = []
     valor_total = Decimal(0)
@@ -1799,35 +3045,81 @@ def detalle_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
             movimientos=[_salida_mov(m) for m in grupo["movimientos"]],
         ))
     desde_serie, posiciones_serie = _serie_desde_movimientos(agrupadas)
+    hoy = _hoy_ny()
+    splits_detalle = {p["ticker"]: p.get("splits", []) for p in agrupadas}
+    movs_detalle = {p["ticker"]: p.get("movimientos", []) for p in agrupadas}
     if desde_serie is None:
         serie = {"c": [], "s": [], "e": [], "d": [],
                  "inicio": _objetivo_cambios(_ahora_ny()).isoformat()}
+        dias_s, niveles_c = [], []
     else:
-        serie = _series_para(db, desde_serie, posiciones_serie,
-                             cartera.estrategia_id, "total")
+        serie, dias_s, niveles_c = _calcular_series_para(
+            db, desde_serie, posiciones_serie, cartera.estrategia_id, "total",
+            cierres_detalle, splits_detalle, cache_estrategia_pre, vivo=vivo,
+            posiciones_estrategia_pre=posiciones_pre, visibilidad=vis_detalle)
+    dia_pct, dia_fecha, dia_por_pos, dia_usd_pos, dia_usd_total = _calcular_diaria(
+        movs_detalle, vivo, splits_detalle, hoy, dias_s, niveles_c, cierres_detalle)
+    posiciones = [
+        p.model_copy(update={
+            "dia_pct": dia_por_pos.get(p.ticker),
+            "dia_usd": _fmt_importe(dia_usd_pos[p.ticker]) if p.ticker in dia_usd_pos else None})
+        for p in posiciones
+    ]
     return CarteraDetalleOut(
         id=cartera.id, nombre=cartera.nombre, estrategia_id=cartera.estrategia_id,
         valor=_fmt_importe(valor_total), hora_consulta=hora or "",
+        dia_pct=dia_pct, dia_fecha=dia_fecha,
+        dia_usd=_fmt_importe(dia_usd_total) if dia_usd_total is not None else None,
         posiciones=posiciones, serie=SerieOut(**serie),
     )
 
 
 @router.get("/carteras/{id}/serie", response_model=SerieOut)
-def serie_cartera(id: uuid.UUID, per: Literal["total", "semana", "mes"] = Query("total"),
+def serie_cartera(id: uuid.UUID,
+                  per: Literal["dia", "semana", "mes", "ano", "lustro", "total"] = Query("total"),
                   ident: Identidad = Depends(require_usuario),
                   db: Session = Depends(db_usuario)) -> SerieOut:
-    del ident
     cartera = _cartera_propia(db, id)
     compras = db.execute(text("""
         select id::text as id, ticker, acciones, precio, fecha, origen, tipo, importe
         from liga.compras where cartera_id = cast(:c as uuid)
         order by creada_en, id
     """), {"c": str(id)}).all()
-    desde, posiciones = _serie_desde_movimientos(_hesion_cartera(db, compras))
-    if desde is None:
-        return SerieOut(c=[], s=[], e=[], d=[],
+    desde_preliminar = min((f.fecha for f in compras if f.fecha is not None), default=None)
+    if desde_preliminar is None:
+        return SerieOut(c=[], s=[], e=[], d=[], t=[],
                         inicio=_objetivo_cambios(_ahora_ny()).isoformat())
-    serie = _series_para(db, desde, posiciones, cartera.estrategia_id, per)
+    # SQL del usuario terminado: precarga salvo la hoja en dia y conexion suelta antes de la red.
+    vis_serie = _visibilidad_segura(db, cartera.estrategia_id, ident.uid) \
+        if cartera.estrategia_id else "directo"
+    posiciones_pre, tickers_serie = _precargar_estrategia_usuario(
+        db, [cartera.estrategia_id]
+        if per != "dia" and cartera.estrategia_id else [],
+        visibilidad_por_id={cartera.estrategia_id: vis_serie} if cartera.estrategia_id else None)
+    precargadas_dia = None
+    if per == "dia" and cartera.estrategia_id and vis_serie == "directo":
+        try:
+            precargadas_dia = _posiciones_vigentes(
+                db, cartera.estrategia_id, _ultima_sesion(_ahora_ny())[0])
+        except (DBAPIError, TimeoutError):
+            raise
+        except Exception:
+            precargadas_dia = None
+    _liberar_conexion(db)
+    agrupadas = _hesion_cartera(db, compras)
+    desde, posiciones = _serie_desde_movimientos(agrupadas)
+    if desde is None:
+        return SerieOut(c=[], s=[], e=[], d=[], t=[],
+                        inicio=_objetivo_cambios(_ahora_ny()).isoformat())
+    cache_estrategia_pre = _completar_estrategia(
+        db, tickers_serie,
+        visibilidad_por_id={cartera.estrategia_id: vis_serie} if cartera.estrategia_id else None)
+    if per == "dia":
+        return SerieOut(**_serie_dia_cartera(db, agrupadas, cartera.estrategia_id,
+                                            precargadas_dia, visibilidad=vis_serie))
+    serie = _series_para(db, desde, posiciones, cartera.estrategia_id, per,
+                         cache_estrategia=cache_estrategia_pre,
+                         posiciones_estrategia_pre=posiciones_pre, visibilidad=vis_serie)
     return SerieOut(**serie)
 
 
@@ -1844,8 +3136,6 @@ def coincidencias_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usua
         from liga.compras where cartera_id = cast(:c as uuid)
         order by creada_en, id
     """), {"c": str(id)}).all()
-    agrupadas = _hesion_cartera(db, compras)
-    abiertas = {p["ticker"]: p for p in agrupadas if not p.get("cerrada")}
     # La ultima jornada ya formada o cerrada manda: una aun en registro no.
     filas_est = db.execute(text("""
         select p.ticker, p.peso, e.nombre as estrategia_nombre
@@ -1859,6 +3149,7 @@ def coincidencias_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usua
                                 and j.estado in ('formada', 'cerrada'))
         order by p.ticker
     """), {"e": str(cartera.estrategia_id)}).all()
+    _liberar_conexion(db)
     nombre_est = str(filas_est[0].estrategia_nombre) if filas_est else None
     sumas = sum((_decimal_de(f.peso) for f in filas_est), Decimal(0))
     peso_est: dict[str, Decimal] = {}
@@ -1866,8 +3157,11 @@ def coincidencias_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usua
         peso_est[str(f.ticker).upper()] = (
             _decimal_de(f.peso) / sumas * Decimal(100) if sumas > 0
             else Decimal(100) / max(len(filas_est), 1))
+    vivo, _hora = _filas_vivas(
+        db, sorted({str(f.ticker).upper() for f in compras} | set(peso_est)))
+    agrupadas = _hesion_cartera(db, compras, vivo)
+    abiertas = {p["ticker"]: p for p in agrupadas if not p.get("cerrada")}
     todos = sorted({*abiertas, *peso_est})
-    vivo, _hora = _filas_vivas(db, todos) if todos else ({}, None)
     nombres = _nombres_empresas(todos) if todos else {}
     valor_total = Decimal(0)
     valores: dict[str, Decimal] = {}
@@ -1908,41 +3202,44 @@ def coincidencias_cartera(id: uuid.UUID, ident: Identidad = Depends(require_usua
 def crear_compra(id: uuid.UUID, body: CompraIn, ident: Identidad = Depends(require_usuario),
                  db: Session = Depends(db_usuario)) -> IdOut:
     _cartera_propia(db, id)
-    ticker = _ticker_valido_db(db, body.ticker)
     acciones = _numero_positivo(body.acciones)
     precio = _numero_positivo(body.precio)
     # Sin fecha se apunta el ultimo dia de bolsa, no un fin de semana imposible de guardar.
     fecha = _ultimo_dia_laborable(_hoy_ny()) if body.fecha is None else _fecha_valida(body.fecha)
+    tickers_pre, desde_pre = _tickers_cartera(db, str(id))
+    _liberar_conexion(db)
+    ticker = _ticker_valido_sistema(body.ticker)
+    splits_pre = _splits_escritura(
+        {*tickers_pre, ticker}, min([d for d in (desde_pre, fecha) if d is not None]))
     # El conteo y la insercion van bajo el mismo candado que la importacion: sin el,
     # dos peticiones a la vez se cuelan por encima del tope.
-    _candado_usuario(db, f"cartera:{ident.uid}")
-    _cartera_propia(db, id)
-    total = db.execute(text(
-        "select count(*) from liga.compras where cartera_id = cast(:c as uuid)"
-    ), {"c": str(id)}).scalar_one()
-    if int(total) >= MAX_COMPRAS:
-        raise _error_limite()
-    try:
-        fila = db.execute(text("""
-            insert into liga.compras
-              (cartera_id, ticker, acciones, precio, fecha, origen, hash_fila)
-            values (cast(:c as uuid), :ticker, :acciones, :precio, :fecha, 'manual', null)
-            returning id::text as id
-        """), {"c": str(id), "ticker": ticker, "acciones": acciones, "precio": precio,
-               "fecha": fecha}).one()
-    except IntegrityError:
-        db.rollback()
-        raise _no_existe() from None
-    _actualizar_pendiente(db, str(id))
-    return IdOut(id=fila.id)
+    with _escritura(ident) as db:
+        _candado_usuario(db, f"cartera:{ident.uid}")
+        _cartera_propia(db, id)
+        total = db.execute(text(
+            "select count(*) from liga.compras where cartera_id = cast(:c as uuid)"
+        ), {"c": str(id)}).scalar_one()
+        if int(total) >= MAX_COMPRAS:
+            raise _error_limite()
+        try:
+            fila = db.execute(text("""
+                insert into liga.compras
+                  (cartera_id, ticker, acciones, precio, fecha, origen, hash_fila)
+                values (cast(:c as uuid), :ticker, :acciones, :precio, :fecha, 'manual', null)
+                returning id::text as id
+            """), {"c": str(id), "ticker": ticker, "acciones": acciones, "precio": precio,
+                   "fecha": fecha}).one()
+        except IntegrityError:
+            db.rollback()
+            raise _no_existe() from None
+        _actualizar_pendiente(db, str(id), splits_pre)
+        return IdOut(id=fila.id)
 
 
 @router.patch("/carteras/{id}/compras/{compra_id}", response_model=OkOut)
 def editar_compra(id: uuid.UUID, compra_id: uuid.UUID, body: CompraPatch,
                   ident: Identidad = Depends(require_usuario),
                   db: Session = Depends(db_usuario)) -> OkOut:
-    # Mismo candado que al crear: editar no se cuela entre el conteo y la insercion.
-    _candado_usuario(db, f"cartera:{ident.uid}")
     _cartera_propia(db, id)
     actual = _fila_movimiento(db, str(id), str(compra_id))
     # /compras solo toca compras: una venta o dividendo aqui es inexistente, no un 500.
@@ -1950,8 +3247,6 @@ def editar_compra(id: uuid.UUID, compra_id: uuid.UUID, body: CompraPatch,
         raise _no_existe()
     cambios = body.model_dump(exclude_unset=True)
     sets: dict[str, Any] = {}
-    if "ticker" in cambios:
-        sets["ticker"] = _ticker_valido_db(db, cambios["ticker"])
     if "acciones" in cambios:
         sets["acciones"] = _numero_positivo(cambios["acciones"])
     if "precio" in cambios:
@@ -1959,60 +3254,92 @@ def editar_compra(id: uuid.UUID, compra_id: uuid.UUID, body: CompraPatch,
     if "fecha" in cambios:
         sets["fecha"] = _fecha_valida(cambios["fecha"])
     ticker_viejo = str(actual.ticker).upper()
-    ticker_nuevo = str(sets.get("ticker", actual.ticker)).upper()
     fecha_nueva = sets.get("fecha", actual.fecha)
-    acciones_nuevas = sets.get("acciones", _decimal_de(actual.acciones))
-    propuesta = {"id": str(compra_id), "tipo": "compra", "fecha": fecha_nueva,
-                 "acciones": acciones_nuevas}
-    previos = [m for m in _movs_ticker_cartera(db, str(id), ticker_viejo)
-               if m["id"] != str(compra_id)]
-    # Se valida una sola vez el estado resultante, con la fila ya editada dentro:
-    # sin ella, editar solo el precio de una compra con venta detras fallaria.
-    if ticker_nuevo != ticker_viejo:
-        _comprobar_sin_negativos(db, str(id), ticker_viejo, previos)
-        destino = _movs_ticker_cartera(db, str(id), ticker_nuevo) + [propuesta]
-        _comprobar_sin_negativos(db, str(id), ticker_nuevo, destino)
-    else:
-        _comprobar_sin_negativos(db, str(id), ticker_viejo, previos + [propuesta])
-    params: dict[str, Any] = {"id": str(id), "compra_id": str(compra_id)}
-    if sets:
-        sql_sets = ", ".join(f"{campo} = :{campo}" for campo in sets)
-        params.update(sets)
-        fila = db.execute(text(f"""
-            update liga.compras set {sql_sets}
-            where id = cast(:compra_id as uuid) and cartera_id = cast(:id as uuid)
-            returning id
-        """), params).one_or_none()
-    else:
-        fila = _fila_movimiento(db, str(id), str(compra_id))
-    if fila is None:
-        raise _no_existe()
-    _actualizar_pendiente(db, str(id))
-    return OkOut(ok=True)
+    tickers_pre, desde_pre = _tickers_cartera(db, str(id))
+    previos_pre = [m for m in _movs_ticker_cartera(db, str(id), ticker_viejo)
+                   if m["id"] != str(compra_id)]
+    _liberar_conexion(db)
+    if "ticker" in cambios:
+        sets["ticker"] = _ticker_valido_sistema(cambios["ticker"])
+    ticker_nuevo = str(sets.get("ticker", actual.ticker)).upper()
+    desde_splits = min([fecha_nueva, desde_pre]
+                       + [m["fecha"] for m in previos_pre if m.get("fecha") is not None])
+    splits_pre = _splits_escritura({*tickers_pre, ticker_viejo, ticker_nuevo}, desde_splits)
+    # Mismo candado que al crear: editar no se cuela entre el conteo y la insercion.
+    with _escritura(ident) as db:
+        _candado_usuario(db, f"cartera:{ident.uid}")
+        _cartera_propia(db, id)
+        actual = _fila_movimiento(db, str(id), str(compra_id))
+        if actual is None or _tipo_movimiento(actual) != "compra":
+            raise _no_existe()
+        # Con el candado puesto: lo que otro PATCH simultaneo haya dejado es lo que vale.
+        ticker_viejo = str(actual.ticker).upper()
+        ticker_nuevo = str(sets.get("ticker", actual.ticker)).upper()
+        propuesta = {"id": str(compra_id), "tipo": "compra",
+                     "fecha": sets.get("fecha", actual.fecha),
+                     "acciones": sets.get("acciones", _decimal_de(actual.acciones))}
+        previos = [m for m in _movs_ticker_cartera(db, str(id), ticker_viejo)
+                   if m["id"] != str(compra_id)]
+        # Se valida una sola vez el estado resultante, con la fila ya editada dentro:
+        # sin ella, editar solo el precio de una compra con venta detras fallaria.
+        if ticker_nuevo != ticker_viejo:
+            _comprobar_sin_negativos(db, str(id), ticker_viejo, previos, splits_pre)
+            destino = _movs_ticker_cartera(db, str(id), ticker_nuevo) + [propuesta]
+            _comprobar_sin_negativos(db, str(id), ticker_nuevo, destino, splits_pre)
+        else:
+            _comprobar_sin_negativos(db, str(id), ticker_viejo, previos + [propuesta],
+                                     splits_pre)
+        params: dict[str, Any] = {"id": str(id), "compra_id": str(compra_id)}
+        if sets:
+            sql_sets = ", ".join(f"{campo} = :{campo}" for campo in sets)
+            params.update(sets)
+            fila = db.execute(text(f"""
+                update liga.compras set {sql_sets}
+                where id = cast(:compra_id as uuid) and cartera_id = cast(:id as uuid)
+                returning id
+            """), params).one_or_none()
+        else:
+            fila = _fila_movimiento(db, str(id), str(compra_id))
+        if fila is None:
+            raise _no_existe()
+        _actualizar_pendiente(db, str(id), splits_pre)
+        return OkOut(ok=True)
 
 
 @router.delete("/carteras/{id}/compras/{compra_id}", response_model=OkOut)
 def borrar_compra(id: uuid.UUID, compra_id: uuid.UUID,
                   ident: Identidad = Depends(require_usuario),
                   db: Session = Depends(db_usuario)) -> OkOut:
-    # Mismo candado que al crear y editar: el borrado tampoco se cuela.
-    _candado_usuario(db, f"cartera:{ident.uid}")
     _cartera_propia(db, id)
     actual = _fila_movimiento(db, str(id), str(compra_id))
     if actual is None or _tipo_movimiento(actual) != "compra":
         raise _no_existe()
-    movs = [m for m in _movs_ticker_cartera(db, str(id), str(actual.ticker))
-            if m["id"] != str(compra_id)]
-    _comprobar_sin_negativos(db, str(id), str(actual.ticker), movs)
-    fila = db.execute(text("""
-        delete from liga.compras
-        where id = cast(:compra_id as uuid) and cartera_id = cast(:id as uuid)
-        returning id
-    """), {"id": str(id), "compra_id": str(compra_id)}).one_or_none()
-    if fila is None:
-        raise _no_existe()
-    _actualizar_pendiente(db, str(id))
-    return OkOut(ok=True)
+    tickers_pre, desde_pre = _tickers_cartera(db, str(id))
+    movs_pre = [m for m in _movs_ticker_cartera(db, str(id), str(actual.ticker))
+                if m["id"] != str(compra_id)]
+    _liberar_conexion(db)
+    desde_splits = min([desde_pre] + [m["fecha"] for m in movs_pre
+                                      if m.get("fecha") is not None])
+    splits_pre = _splits_escritura({*tickers_pre, str(actual.ticker).upper()}, desde_splits)
+    # Mismo candado que al crear y editar: el borrado tampoco se cuela.
+    with _escritura(ident) as db:
+        _candado_usuario(db, f"cartera:{ident.uid}")
+        _cartera_propia(db, id)
+        actual = _fila_movimiento(db, str(id), str(compra_id))
+        if actual is None or _tipo_movimiento(actual) != "compra":
+            raise _no_existe()
+        movs = [m for m in _movs_ticker_cartera(db, str(id), str(actual.ticker))
+                if m["id"] != str(compra_id)]
+        _comprobar_sin_negativos(db, str(id), str(actual.ticker), movs, splits_pre)
+        fila = db.execute(text("""
+            delete from liga.compras
+            where id = cast(:compra_id as uuid) and cartera_id = cast(:id as uuid)
+            returning id
+        """), {"id": str(id), "compra_id": str(compra_id)}).one_or_none()
+        if fila is None:
+            raise _no_existe()
+        _actualizar_pendiente(db, str(id), splits_pre)
+        return OkOut(ok=True)
 
 
 @router.post("/carteras/{id}/movimientos", response_model=IdOut, status_code=201)
@@ -2020,7 +3347,6 @@ def crear_movimiento(id: uuid.UUID, body: MovimientoIn,
                      ident: Identidad = Depends(require_usuario),
                      db: Session = Depends(db_usuario)) -> IdOut:
     _cartera_propia(db, id)
-    ticker = _ticker_valido_db(db, body.ticker)
     fecha = _ultimo_dia_laborable(_hoy_ny()) if body.fecha is None else _fecha_valida(body.fecha)
     acciones = precio = importe = None
     if body.tipo == "dividendo":
@@ -2028,39 +3354,46 @@ def crear_movimiento(id: uuid.UUID, body: MovimientoIn,
     else:
         acciones = _numero_positivo(body.acciones)
         precio = _numero_positivo(body.precio)
-    _candado_usuario(db, f"cartera:{ident.uid}")
-    _cartera_propia(db, id)
-    total = db.execute(text(
-        "select count(*) from liga.compras where cartera_id = cast(:c as uuid)"
-    ), {"c": str(id)}).scalar_one()
-    if int(total) >= MAX_COMPRAS:
-        raise _error_limite()
-    if body.tipo == "venta":
-        assert acciones is not None
-        movs = _movs_ticker_cartera(db, str(id), ticker)
-        movs.append({"id": None, "tipo": "venta", "fecha": fecha, "acciones": acciones})
-        _comprobar_sin_negativos(db, str(id), ticker, movs)
-    try:
-        fila = db.execute(text("""
-            insert into liga.compras
-              (cartera_id, ticker, tipo, acciones, precio, importe, fecha, origen, hash_fila)
-            values (cast(:c as uuid), :ticker, :tipo, :acciones, :precio, :importe,
-                    :fecha, 'manual', null)
-            returning id::text as id
-        """), {"c": str(id), "ticker": ticker, "tipo": body.tipo, "acciones": acciones,
-               "precio": precio, "importe": importe, "fecha": fecha}).one()
-    except IntegrityError:
-        db.rollback()
-        raise _no_existe() from None
-    _actualizar_pendiente(db, str(id))
-    return IdOut(id=fila.id)
+    tickers_pre, desde_pre = _tickers_cartera(db, str(id))
+    _liberar_conexion(db)
+    ticker = _ticker_valido_sistema(body.ticker)
+    desde_splits = min([d for d in (desde_pre, fecha) if d is not None])
+    splits_pre = _splits_escritura({*tickers_pre, ticker}, desde_splits)
+    with _escritura(ident) as db:
+        _candado_usuario(db, f"cartera:{ident.uid}")
+        _cartera_propia(db, id)
+        total = db.execute(text(
+            "select count(*) from liga.compras where cartera_id = cast(:c as uuid)"
+        ), {"c": str(id)}).scalar_one()
+        if int(total) >= MAX_COMPRAS:
+            raise _error_limite()
+        if body.tipo == "venta":
+            assert acciones is not None
+            movs = _movs_ticker_cartera(db, str(id), ticker)
+            movs.append({"id": None, "tipo": "venta", "fecha": fecha,
+                         "acciones": acciones})
+            _comprobar_sin_negativos(db, str(id), ticker, movs, splits_pre)
+        try:
+            fila = db.execute(text("""
+                insert into liga.compras
+                  (cartera_id, ticker, tipo, acciones, precio, importe, fecha, origen,
+                   hash_fila)
+                values (cast(:c as uuid), :ticker, :tipo, :acciones, :precio, :importe,
+                        :fecha, 'manual', null)
+                returning id::text as id
+            """), {"c": str(id), "ticker": ticker, "tipo": body.tipo, "acciones": acciones,
+                   "precio": precio, "importe": importe, "fecha": fecha}).one()
+        except IntegrityError:
+            db.rollback()
+            raise _no_existe() from None
+        _actualizar_pendiente(db, str(id), splits_pre)
+        return IdOut(id=fila.id)
 
 
 @router.patch("/carteras/{id}/movimientos/{mov_id}", response_model=OkOut)
 def editar_movimiento(id: uuid.UUID, mov_id: uuid.UUID, body: MovimientoPatch,
                       ident: Identidad = Depends(require_usuario),
                       db: Session = Depends(db_usuario)) -> OkOut:
-    _candado_usuario(db, f"cartera:{ident.uid}")
     _cartera_propia(db, id)
     actual = _fila_movimiento(db, str(id), str(mov_id))
     if actual is None:
@@ -2069,59 +3402,85 @@ def editar_movimiento(id: uuid.UUID, mov_id: uuid.UUID, body: MovimientoPatch,
     cambios = body.model_dump(exclude_unset=True)
     sets: dict[str, Any] = {}
     fecha_nueva = actual.fecha
-    acciones_nuevas = _decimal_de(actual.acciones) if actual.acciones is not None else Decimal(0)
     if tipo == "dividendo":
         if "importe" in cambios:
             sets["importe"] = _numero_positivo(cambios["importe"])
     else:
         if "acciones" in cambios:
             sets["acciones"] = _numero_positivo(cambios["acciones"])
-            acciones_nuevas = sets["acciones"]
         if "precio" in cambios:
             sets["precio"] = _numero_positivo(cambios["precio"])
     if "fecha" in cambios:
         fecha_nueva = _fecha_valida(cambios["fecha"])
         sets["fecha"] = fecha_nueva
-    if tipo != "dividendo":
-        # Vale para ventas y para compras editadas: ninguna fecha puede quedar negativa.
-        movs = _movs_ticker_cartera(db, str(id), str(actual.ticker))
-        movs = [{**m, "fecha": fecha_nueva, "acciones": acciones_nuevas}
-                if m["id"] == str(mov_id) else m for m in movs]
-        _comprobar_sin_negativos(db, str(id), str(actual.ticker), movs)
-    if sets:
-        sql_sets = ", ".join(f"{campo} = :{campo}" for campo in sets)
-        params = {"id": str(id), "mov_id": str(mov_id), **sets}
-        db.execute(text(f"""
-            update liga.compras set {sql_sets}
-            where id = cast(:mov_id as uuid) and cartera_id = cast(:id as uuid)
-        """), params)
-    _actualizar_pendiente(db, str(id))
-    return OkOut(ok=True)
+    tickers_pre, desde_pre = _tickers_cartera(db, str(id))
+    _liberar_conexion(db)
+    desde_splits = min([d for d in (desde_pre, fecha_nueva) if d is not None])
+    splits_pre = _splits_escritura({*tickers_pre, str(actual.ticker).upper()}, desde_splits)
+    with _escritura(ident) as db:
+        _candado_usuario(db, f"cartera:{ident.uid}")
+        _cartera_propia(db, id)
+        fila_tx = _fila_movimiento(db, str(id), str(mov_id))
+        if fila_tx is None:
+            raise _no_existe()
+        # Con el candado puesto: la validacion usa la fila tal como quedo tras el otro PATCH.
+        tipo_tx = _tipo_movimiento(fila_tx)
+        ticker_tx = str(fila_tx.ticker).upper()
+        fecha_tx = sets.get("fecha", fila_tx.fecha)
+        acciones_tx = sets.get("acciones", _decimal_de(fila_tx.acciones)
+                               if fila_tx.acciones is not None else Decimal(0))
+        if tipo_tx != "dividendo":
+            # Vale para ventas y para compras editadas: ninguna fecha puede quedar negativa.
+            movs = _movs_ticker_cartera(db, str(id), ticker_tx)
+            movs = [{**m, "fecha": fecha_tx, "acciones": acciones_tx}
+                    if m["id"] == str(mov_id) else m for m in movs]
+            _comprobar_sin_negativos(db, str(id), ticker_tx, movs, splits_pre)
+        if sets:
+            sql_sets = ", ".join(f"{campo} = :{campo}" for campo in sets)
+            params = {"id": str(id), "mov_id": str(mov_id), **sets}
+            db.execute(text(f"""
+                update liga.compras set {sql_sets}
+                where id = cast(:mov_id as uuid) and cartera_id = cast(:id as uuid)
+            """), params)
+        _actualizar_pendiente(db, str(id), splits_pre)
+        return OkOut(ok=True)
 
 
 @router.delete("/carteras/{id}/movimientos/{mov_id}", response_model=OkOut)
 def borrar_movimiento(id: uuid.UUID, mov_id: uuid.UUID,
                       ident: Identidad = Depends(require_usuario),
                       db: Session = Depends(db_usuario)) -> OkOut:
-    _candado_usuario(db, f"cartera:{ident.uid}")
     _cartera_propia(db, id)
     actual = _fila_movimiento(db, str(id), str(mov_id))
     if actual is None:
         raise _no_existe()
-    if _tipo_movimiento(actual) != "dividendo":
-        # Borrar una compra no puede dejar una venta sin acciones en su fecha.
-        movs = [m for m in _movs_ticker_cartera(db, str(id), str(actual.ticker))
+    tickers_pre, desde_pre = _tickers_cartera(db, str(id))
+    movs_pre = [m for m in _movs_ticker_cartera(db, str(id), str(actual.ticker))
                 if m["id"] != str(mov_id)]
-        _comprobar_sin_negativos(db, str(id), str(actual.ticker), movs)
-    fila = db.execute(text("""
-        delete from liga.compras
-        where id = cast(:mov_id as uuid) and cartera_id = cast(:id as uuid)
-        returning id
-    """), {"id": str(id), "mov_id": str(mov_id)}).one_or_none()
-    if fila is None:
-        raise _no_existe()
-    _actualizar_pendiente(db, str(id))
-    return OkOut(ok=True)
+    _liberar_conexion(db)
+    desde_splits = min([desde_pre] + [m["fecha"] for m in movs_pre
+                                      if m.get("fecha") is not None])
+    splits_pre = _splits_escritura({*tickers_pre, str(actual.ticker).upper()}, desde_splits)
+    with _escritura(ident) as db:
+        _candado_usuario(db, f"cartera:{ident.uid}")
+        _cartera_propia(db, id)
+        actual = _fila_movimiento(db, str(id), str(mov_id))
+        if actual is None:
+            raise _no_existe()
+        if _tipo_movimiento(actual) != "dividendo":
+            # Borrar una compra no puede dejar una venta sin acciones en su fecha.
+            movs = [m for m in _movs_ticker_cartera(db, str(id), str(actual.ticker))
+                    if m["id"] != str(mov_id)]
+            _comprobar_sin_negativos(db, str(id), str(actual.ticker), movs, splits_pre)
+        fila = db.execute(text("""
+            delete from liga.compras
+            where id = cast(:mov_id as uuid) and cartera_id = cast(:id as uuid)
+            returning id
+        """), {"id": str(id), "mov_id": str(mov_id)}).one_or_none()
+        if fila is None:
+            raise _no_existe()
+        _actualizar_pendiente(db, str(id), splits_pre)
+        return OkOut(ok=True)
 
 
 # --- Listas -------------------------------------------------------------------------------------
@@ -2175,24 +3534,26 @@ def borrar_lista(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
 @router.post("/listas/{id}/items", response_model=OkOut, status_code=201)
 def anadir_item(id: uuid.UUID, body: ItemIn, ident: Identidad = Depends(require_usuario),
                 db: Session = Depends(db_usuario)) -> OkOut:
-    del ident
     _lista_propia(db, id)
-    ticker = _ticker_valido_db(db, body.ticker)
-    existe = db.execute(text("""
-        select id from liga.listas_items
-        where lista_id = cast(:id as uuid) and ticker = :ticker
-    """), {"id": str(id), "ticker": ticker}).one_or_none()
-    if existe is not None:
-        raise HTTPException(422, translate("api_error_seg_duplicada"))
-    total = db.execute(text(
-        "select count(*) from liga.listas_items where lista_id = cast(:id as uuid)"
-    ), {"id": str(id)}).scalar_one()
-    if int(total) >= MAX_ITEMS:
-        raise _error_limite()
-    db.execute(text("""
-        insert into liga.listas_items (lista_id, ticker) values (cast(:id as uuid), :ticker)
-    """), {"id": str(id), "ticker": ticker})
-    return OkOut(ok=True)
+    _liberar_conexion(db)
+    ticker = _ticker_valido_sistema(body.ticker)
+    with _escritura(ident) as db:
+        _lista_propia(db, id)
+        existe = db.execute(text("""
+            select id from liga.listas_items
+            where lista_id = cast(:id as uuid) and ticker = :ticker
+        """), {"id": str(id), "ticker": ticker}).one_or_none()
+        if existe is not None:
+            raise HTTPException(422, translate("api_error_seg_duplicada"))
+        total = db.execute(text(
+            "select count(*) from liga.listas_items where lista_id = cast(:id as uuid)"
+        ), {"id": str(id)}).scalar_one()
+        if int(total) >= MAX_ITEMS:
+            raise _error_limite()
+        db.execute(text("""
+            insert into liga.listas_items (lista_id, ticker) values (cast(:id as uuid), :ticker)
+        """), {"id": str(id), "ticker": ticker})
+        return OkOut(ok=True)
 
 
 @router.delete("/listas/{id}/items/{ticker}", response_model=OkOut)
@@ -2211,8 +3572,10 @@ def borrar_item(id: uuid.UUID, ticker: str, ident: Identidad = Depends(require_u
 
 @router.get("/empresas/buscar", response_model=list[EmpresaBusquedaSeguimientoOut])
 def buscar_empresas(q: str = Query(min_length=1, max_length=60),
-                    ident: Identidad = Depends(require_usuario)) -> list[dict]:
+                    ident: Identidad = Depends(require_usuario),
+                    db: Session = Depends(db_usuario)) -> list[dict]:
     del ident
+    _liberar_conexion(db)
     # F8: filtra y limita en SQL sobre el snapshot completo; nunca carga miles por tecla.
     return _buscar_en_snapshot(q.strip().lower())
 
@@ -2297,6 +3660,15 @@ def previsualizar_importacion(fichero: UploadFile = File(...),
                        "acciones": _decimal_de(f.get("acciones") or 0)}
                       for i, f in enumerate(resultado.get("filas_ok", []))]
         fechas = [m["fecha"] for m in existentes + propuestas]
+        hashes_pre = None
+        if resultado.get("filas_ok"):
+            hashes_pre = {f.hash_fila for f in db.execute(text("""
+                select p.hash_fila from liga.compras p
+                join liga.carteras_propias c on c.id = p.cartera_id
+                where c.usuario_id = (select auth.uid()) and p.origen = 'importada'
+                  and p.hash_fila is not null
+            """)).all()}
+        _liberar_conexion(db)
         # Splits para todo lo que se repasa, tambien lo ya existente: sin ellos,
         # una venta ajena al import puede parecer negativa y tapar la cascada.
         splits = _splits_por_ticker(
@@ -2316,13 +3688,7 @@ def previsualizar_importacion(fichero: UploadFile = File(...),
             resultado["filas_ok"] = quedan
             resultado["filas_error"].sort(key=lambda e: e["fila"])
     if not resultado.get("error") and resultado.get("filas_ok"):
-        existentes = db.execute(text("""
-            select p.hash_fila from liga.compras p
-            join liga.carteras_propias c on c.id = p.cartera_id
-            where c.usuario_id = (select auth.uid()) and p.origen = 'importada'
-              and p.hash_fila is not null
-        """)).all()
-        hashes = {f.hash_fila for f in existentes}
+        hashes = hashes_pre or set()
         resultado["ya_importadas"] = [
             fila["fila"] for fila in resultado["filas_ok"]
             if _huella_fila_import(fila) in hashes
@@ -2341,12 +3707,22 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
 
     # Con cartera_id se importa en una cartera propia ya existente (F5).
     destino_id: str | None = None
+    previos_pre: list = []
     if body.cartera_id is not None:
         destino_id = _cartera_propia(db, body.cartera_id).id
         nombre = ""
+        previos_pre = db.execute(text(f"""
+            select ticker, tipo, acciones, fecha from liga.compras
+            where cartera_id = cast(:c as uuid) order by {_ORDEN_MOVS}
+        """), {"c": destino_id}).all()
     else:
         nombre = _nombre_valido(body.nombre)
-    validos = _tickers_validos(db, [(f.ticker or "") for f in body.filas])
+    existentes_pre = [
+        {"ticker": str(p.ticker).upper(), "tipo": _tipo_movimiento(p), "fecha": p.fecha,
+         "acciones": _decimal_de(p.acciones)}
+        for p in previos_pre if p.acciones is not None]
+    _liberar_conexion(db)
+    validos = _tickers_validos_sistema([(f.ticker or "") for f in body.filas])
     rechazadas: list[dict] = []
     omitidas: list[dict] = []
     validas: list[dict] = []
@@ -2414,99 +3790,100 @@ def confirmar_importacion(body: ImportarIn, ident: Identidad = Depends(require_u
         return ImportarOut(cartera_id=destino_id, importadas=0, omitidas=omitidas_out,
                            rechazadas=[RechazoOut(**r) for r in sorted(
                                rechazadas, key=lambda r: r["fila"])])
-    # Hashes, cupo y tope de carteras se leen ya con el candado puesto: fuera de el,
-    # dos importaciones a la vez duplican fichas o se pasan del tope.
-    _candado_usuario(db, f"cartera:{ident.uid}")
-    if destino_id is not None:
-        _cartera_propia(db, uuid.UUID(destino_id))
-    existentes = db.execute(text("""
-        select p.hash_fila from liga.compras p
-        join liga.carteras_propias c on c.id = p.cartera_id
-        where c.usuario_id = (select auth.uid()) and p.origen = 'importada'
-          and p.hash_fila is not null
-    """)).all()
-    hashes = {f.hash_fila for f in existentes}
-    # Primero duplicadas y cupo: la venta solo se valida sobre lo que de verdad entrara,
-    # nunca contra una compra que luego se descarta.
-    cupo = MAX_COMPRAS
-    if destino_id is not None:
-        ya = db.execute(text(
-            "select count(*) from liga.compras where cartera_id = cast(:c as uuid)"
-        ), {"c": destino_id}).scalar_one()
-        cupo = max(0, MAX_COMPRAS - int(ya))
-    aceptadas: list[dict] = []
-    for valida in validas:
-        if valida["huella"] in hashes or valida.get("huella_legada") in hashes:
-            rechazadas.append({"fila": valida["fila"], "motivo": "duplicada",
-                               "contenido": valida["contenido"]})
-            continue
-        if len(aceptadas) >= cupo:
-            rechazadas.append({"fila": valida["fila"], "motivo": "limite",
-                               "contenido": valida["contenido"]})
-            continue
-        aceptadas.append(valida)
-    # La venta se contrasta con lo que ya habia en la cartera destino y con lo que
-    # entra ahora, en orden de fecha y con splits: sin acciones abiertas, no entra.
-    existentes_previos: list[dict] = []
-    if destino_id is not None:
-        previos = db.execute(text(f"""
-            select ticker, tipo, acciones, fecha from liga.compras
-            where cartera_id = cast(:c as uuid) order by {_ORDEN_MOVS}
-        """), {"c": destino_id}).all()
-        existentes_previos = [
-            {"ticker": str(p.ticker).upper(), "tipo": _tipo_movimiento(p), "fecha": p.fecha,
-             "acciones": _decimal_de(p.acciones)}
-            for p in previos if p.acciones is not None]
-    todas_fechas = [m["fecha"] for m in existentes_previos] + \
-        [v["fecha"] for v in aceptadas if v["acciones"] is not None]
-    splits_imp = _splits_por_ticker(
-        sorted({v["ticker"] for v in aceptadas} | {m["ticker"] for m in existentes_previos}),
-        min(todas_fechas) if todas_fechas else date.today())
-    bajas = _filtrar_ventas_invalidas(existentes_previos, aceptadas, splits_imp)
-    if bajas:
-        for valida in aceptadas:
-            if valida.get("_pos", valida["fila"]) in bajas:
-                rechazadas.append({"fila": valida["fila"], "motivo": "venta_supera",
+    todas_pre = [m["fecha"] for m in existentes_pre] + \
+        [v["fecha"] for v in validas if v["acciones"] is not None]
+    splits_pre = _splits_escritura(
+        {v["ticker"] for v in validas} | {m["ticker"] for m in existentes_pre},
+        min(todas_pre) if todas_pre else date.today())
+    with _escritura(ident) as db:
+        # Hashes, cupo y tope de carteras se leen ya con el candado puesto: fuera de el,
+        # dos importaciones a la vez duplican fichas o se pasan del tope.
+        _candado_usuario(db, f"cartera:{ident.uid}")
+        if destino_id is not None:
+            _cartera_propia(db, uuid.UUID(destino_id))
+        existentes = db.execute(text("""
+            select p.hash_fila from liga.compras p
+            join liga.carteras_propias c on c.id = p.cartera_id
+            where c.usuario_id = (select auth.uid()) and p.origen = 'importada'
+              and p.hash_fila is not null
+        """)).all()
+        hashes = {f.hash_fila for f in existentes}
+        # Primero duplicadas y cupo: la venta solo se valida sobre lo que de verdad entrara,
+        # nunca contra una compra que luego se descarta.
+        cupo = MAX_COMPRAS
+        if destino_id is not None:
+            ya = db.execute(text(
+                "select count(*) from liga.compras where cartera_id = cast(:c as uuid)"
+            ), {"c": destino_id}).scalar_one()
+            cupo = max(0, MAX_COMPRAS - int(ya))
+        aceptadas: list[dict] = []
+        for valida in validas:
+            if valida["huella"] in hashes or valida.get("huella_legada") in hashes:
+                rechazadas.append({"fila": valida["fila"], "motivo": "duplicada",
                                    "contenido": valida["contenido"]})
-        aceptadas = [v for v in aceptadas if v.get("_pos", v["fila"]) not in bajas]
-    if not aceptadas:
-        return ImportarOut(cartera_id=destino_id, importadas=0, omitidas=omitidas_out,
-                           rechazadas=[RechazoOut(**r) for r in sorted(
-                               rechazadas, key=lambda r: r["fila"])])
-    if destino_id is not None:
-        cartera_id_final = destino_id
-    else:
-        total_carteras = db.execute(text(
-            "select count(*) from liga.carteras_propias where usuario_id = (select auth.uid())"
-        )).scalar_one()
-        if int(total_carteras) >= MAX_CARTERAS:
-            raise _error_limite()
-        cartera = db.execute(text("""
-            insert into liga.carteras_propias (usuario_id, nombre, estrategia_id)
-            values (cast(:u as uuid), :nombre, null) returning id::text as id
-        """), {"u": ident.uid, "nombre": nombre}).one()
-        cartera_id_final = cartera.id
-    # La compra guarda la huella de siempre; venta y dividendo, la suya con tipo.
-    params = [{"c": cartera_id_final, "ticker": v["ticker"], "tipo": v["tipo"],
-               "acciones": v["acciones"], "precio": v["precio"], "importe": v["importe"],
-               "fecha": v["fecha"], "huella": v.get("huella_legada") or v["huella"]}
-              for v in aceptadas]
-    try:
-        db.execute(text("""
-            insert into liga.compras
-              (cartera_id, ticker, tipo, acciones, precio, importe, fecha, origen, hash_fila)
-            values (cast(:c as uuid), :ticker, :tipo, :acciones, :precio, :importe,
-                    :fecha, 'importada', :huella)
-        """), params)
-    except IntegrityError:
-        db.rollback()
-        raise _no_existe() from None
-    _actualizar_pendiente(db, cartera_id_final)
-    db.commit()
-    return ImportarOut(
-        cartera_id=cartera_id_final, importadas=len(aceptadas), omitidas=omitidas_out,
-        rechazadas=[RechazoOut(**r) for r in sorted(rechazadas, key=lambda r: r["fila"])],
-    )
+                continue
+            if len(aceptadas) >= cupo:
+                rechazadas.append({"fila": valida["fila"], "motivo": "limite",
+                                   "contenido": valida["contenido"]})
+                continue
+            aceptadas.append(valida)
+        # La venta se contrasta con lo que ya habia en la cartera destino y con lo que
+        # entra ahora, en orden de fecha y con splits: sin acciones abiertas, no entra.
+        existentes_previos: list[dict] = []
+        if destino_id is not None:
+            previos = db.execute(text(f"""
+                select ticker, tipo, acciones, fecha from liga.compras
+                where cartera_id = cast(:c as uuid) order by {_ORDEN_MOVS}
+            """), {"c": destino_id}).all()
+            existentes_previos = [
+                {"ticker": str(p.ticker).upper(), "tipo": _tipo_movimiento(p), "fecha": p.fecha,
+                 "acciones": _decimal_de(p.acciones)}
+                for p in previos if p.acciones is not None]
+        splits_imp = splits_pre
+        bajas = _filtrar_ventas_invalidas(existentes_previos, aceptadas, splits_imp)
+        if bajas:
+            for valida in aceptadas:
+                if valida.get("_pos", valida["fila"]) in bajas:
+                    rechazadas.append({"fila": valida["fila"], "motivo": "venta_supera",
+                                       "contenido": valida["contenido"]})
+            aceptadas = [v for v in aceptadas if v.get("_pos", v["fila"]) not in bajas]
+        if not aceptadas:
+            return ImportarOut(cartera_id=destino_id, importadas=0, omitidas=omitidas_out,
+                               rechazadas=[RechazoOut(**r) for r in sorted(
+                                   rechazadas, key=lambda r: r["fila"])])
+        if destino_id is not None:
+            cartera_id_final = destino_id
+        else:
+            total_carteras = db.execute(text(
+                "select count(*) from liga.carteras_propias where usuario_id = (select auth.uid())"
+            )).scalar_one()
+            if int(total_carteras) >= MAX_CARTERAS:
+                raise _error_limite()
+            cartera = db.execute(text("""
+                insert into liga.carteras_propias (usuario_id, nombre, estrategia_id)
+                values (cast(:u as uuid), :nombre, null) returning id::text as id
+            """), {"u": ident.uid, "nombre": nombre}).one()
+            cartera_id_final = cartera.id
+        # La compra guarda la huella de siempre; venta y dividendo, la suya con tipo.
+        params = [{"c": cartera_id_final, "ticker": v["ticker"], "tipo": v["tipo"],
+                   "acciones": v["acciones"], "precio": v["precio"], "importe": v["importe"],
+                   "fecha": v["fecha"], "huella": v.get("huella_legada") or v["huella"]}
+                  for v in aceptadas]
+        try:
+            db.execute(text("""
+                insert into liga.compras
+                  (cartera_id, ticker, tipo, acciones, precio, importe, fecha, origen, hash_fila)
+                values (cast(:c as uuid), :ticker, :tipo, :acciones, :precio, :importe,
+                        :fecha, 'importada', :huella)
+            """), params)
+        except IntegrityError:
+            db.rollback()
+            raise _no_existe() from None
+        _actualizar_pendiente(db, cartera_id_final, splits_pre)
+        return ImportarOut(
+            cartera_id=cartera_id_final, importadas=len(aceptadas), omitidas=omitidas_out,
+            rechazadas=[RechazoOut(**r) for r in sorted(rechazadas, key=lambda r: r["fila"])],
+        )
 
 
 def _numero_import(valor: Any) -> tuple[Decimal | None, str | None]:

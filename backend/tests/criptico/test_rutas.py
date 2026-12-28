@@ -35,6 +35,7 @@ def api(monkeypatch, request):
     fabrica = sessionmaker(bind=motor)
     monkeypatch.setattr(liga_db, "SessionLocal", fabrica)
     monkeypatch.setattr(app_db, "SessionLocal", fabrica)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica)
     monkeypatch.setattr(rutas, "_limite", acceso.LimiteFrecuencia(10, 900))
     mensajes = []
     monkeypatch.setattr(correo, "enviar", lambda *args: mensajes.append(args) or True)

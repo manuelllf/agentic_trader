@@ -63,6 +63,9 @@ ALIAS: dict[str, str] = {
 CONOCIDAS = ("AAPL", "KO", "TSLA", "MSFT", "DIS", "NVDA", "JPM", "NFLX", "PFE", "AMZN", "NKE",
              "PEP", "META", "MCD", "CVX", "GOOGL", "BA", "ADBE", "XOM", "QCOM", "MRK", "ACN")
 
+_CORTA_EN = re.compile(
+    r"\s+-\s+(?=(class|series|new york|nasdaq|nyse|adr|ads|common|preferred|depositary)\b)",
+    re.IGNORECASE)
 _COLAS = re.compile(
     r"(,?\s+(inc|incorporated|corp|corporation|co|company|companies|plc|ltd|limited|llc|lp|l\.p|"
     r"n\.?v|s\.?a|a\.?g|a/s|s\.?e|ab|asa|oyj|holdings?|group|trust|\(the\)|the|class [a-c]|"
@@ -81,6 +84,7 @@ def corto(ticker: str, nombre: str | None) -> str:
     limpio = (nombre or "").strip()
     if not _tiene_letras(limpio):
         return ticker
+    limpio = _CORTA_EN.split(limpio)[0]
     recortado = _COLAS.sub("", re.sub(r"^the\s+", "", limpio, flags=re.I)).strip(" ,&")
     return recortado if len(recortado) > 1 and _tiene_letras(recortado) else limpio
 

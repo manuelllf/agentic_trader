@@ -97,6 +97,7 @@ def api(monkeypatch):  # noqa: ANN001, ANN201
     fabrica_sesion = sessionmaker(bind=motor)
     monkeypatch.setattr(liga_db, "SessionLocal", fabrica_sesion)
     monkeypatch.setattr(app_db, "SessionLocal", fabrica_sesion)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", fabrica_sesion)
 
     def token(uid: str, aal: str = "aal1", extra: dict | None = None) -> str:
         ahora = int(time.time())

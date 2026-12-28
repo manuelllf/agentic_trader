@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import sys
 import types
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -49,6 +49,10 @@ class _Db:
         self.llamadas: list[tuple[str, object]] = []
         self.reglas: list[tuple[str, object]] = []
         self.commits = 0
+        self.released = False
+
+    def rollback(self) -> None:
+        self.released = True
 
     def poner(self, fragmento: str, valor: object) -> None:
         self.reglas.insert(0, (fragmento.lower(), valor))
@@ -56,7 +60,7 @@ class _Db:
     def execute(self, sql, params=None):  # noqa: ANN001, ANN201
         norm = " ".join(str(sql).split()).lower()
         self.llamadas.append((norm, params))
-        if "pg_advisory_xact_lock" in norm:
+        if "pg_advisory_xact_lock" in norm or "set_config" in norm:
             return _Resp([])
         for fragmento, valor in self.reglas:
             if fragmento in norm:
@@ -81,6 +85,8 @@ def entorno(monkeypatch):  # noqa: ANN001
                         lambda db, tickers=None: todos
                         if tickers is None else todos & set(tickers))
     monkeypatch.setattr(rs, "_splits_por_ticker", lambda tickers, desde: {})
+    monkeypatch.setattr(rs, "_leer_cierres", lambda tickers, desde, hasta: {})
+    monkeypatch.setattr(rs.diario, "vivo_tickers", lambda tickers: {})
     monkeypatch.setattr(rs, "_nombres_empresas", lambda tickers: {})
     monkeypatch.setattr(rs, "_es_ticker_valido",
                         lambda db, t: str(t).upper() in {"NVDA", "AAPL", "MSFT", "SPY", "KO"})
@@ -88,8 +94,17 @@ def entorno(monkeypatch):  # noqa: ANN001
 
 
 @pytest.fixture
-def cliente(entorno):  # noqa: ANN001
+def cliente(entorno, monkeypatch):  # noqa: ANN001
     db = _Db()
+    db.poner("select ticker, acciones, fecha, tipo from liga.compras", [])
+    from contextlib import contextmanager
+
+    @contextmanager
+    def escritura_falsa(ident):  # noqa: ANN001, ANN202
+        yield db
+        db.commit()
+
+    monkeypatch.setattr(rs, "_escritura", lambda ident: escritura_falsa(ident))
     app = FastAPI()
     app.include_router(rutas.router)
     app.dependency_overrides[require_usuario] = lambda: Identidad(UID, "aal1", {})
@@ -167,7 +182,9 @@ def test_resumen_forma_con_vivo_una_llamada(cliente, monkeypatch) -> None:  # no
         return {"NVDA": {"precio": Decimal("101.5"), "hoy_pct": Decimal("1.25"),
                          "dia": date(2026, 12, 18)},
                 "AAPL": {"precio": Decimal("200"), "hoy_pct": Decimal("-1"),
-                         "dia": date(2026, 12, 18)}}
+                         "dia": date(2026, 12, 18)},
+                "SPY": {"precio": Decimal("100"), "hoy_pct": Decimal("0"),
+                        "dia": date(2026, 12, 18)}}
 
     monkeypatch.setattr(diario, "vivo_tickers", vivo_tickers)
     llamadas_cierres = []
@@ -177,14 +194,18 @@ def test_resumen_forma_con_vivo_una_llamada(cliente, monkeypatch) -> None:  # no
         return {}
 
     monkeypatch.setattr(rs, "_leer_cierres", cierres_falsos)
-    monkeypatch.setattr(rs, "_series_para",
-                        lambda *a: {"c": ["5.0000"], "s": ["2.5000"], "e": []})
+    monkeypatch.setattr(rs, "_calcular_series_para",
+                        lambda *a, **k: ({"c": ["0.0000", "5.0000"],
+                                          "s": ["0.0000", "2.5000"], "e": []}, [], []))
     respuesta = c.get("/liga/yo/seguimiento")
     assert respuesta.status_code == 200
     datos = respuesta.json()
     assert datos == {
         "carteras": [{"id": CARTERA, "nombre": "Mi cartera", "estrategia_id": None,
                       "empresas": 1, "valor": "1015", "dif": "2.5000",
+                      "rentabilidad": "5.0000", "dia_pct": "1.2500",
+                      "dia_fecha": "2026-12-18", "dia_usd": "12.53",
+                      "contra_estrategia": False,
                       "posiciones": [{"ticker": "NVDA", "nombre": None,
                                        "precio": "101.5", "hoy_pct": "1.2500"}]}],
         "listas": [{"id": LISTA, "nombre": "Tech", "empresas": 2, "items": ["NVDA", "AAPL"],
@@ -197,7 +218,7 @@ def test_resumen_forma_con_vivo_una_llamada(cliente, monkeypatch) -> None:  # no
         "hora_consulta": "10:00",
     }
     assert re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", datos["hora_consulta"])
-    assert llamadas_vivo == [["AAPL", "NVDA"]]
+    assert llamadas_vivo == [["AAPL", "NVDA", "SPY"]]
     # Una sola precarga de cierres (cartera + SPY); F2 ya no lee versiones para la curva.
     assert llamadas_cierres == [(["NVDA", "SPY"], date(2026, 12, 15), date(2026, 12, 18))]
     assert sum("distinct on (cartera_id)" in s for s, _ in db.llamadas) == 0
@@ -234,7 +255,7 @@ def test_resumen_cae_a_cierres_sin_vivo(
     assert datos["hora_consulta"] == "10:00"
     assert re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", datos["hora_consulta"])
     # Una lectura para el precio vivo y una sola precarga para todas las series.
-    assert llamadas_cierres == [["NVDA"], ["NVDA", "SPY"]]
+    assert llamadas_cierres == [["NVDA", "SPY"], ["NVDA", "SPY"]]
     filas, hora = rs._filas_vivas(None, ["NVDA"])
     assert filas["NVDA"]["precio"] == Decimal("100")
     assert filas["NVDA"]["hoy_pct"] == Decimal("11.1111")
@@ -362,8 +383,8 @@ def test_detalle_precio_medio_y_porcentajes(cliente, monkeypatch) -> None:  # no
               posiciones=[{"ticker": "NVDA", "acciones": "20"}])])
     monkeypatch.setattr(rs, "_filas_vivas", lambda db_, tickers: (
         {"NVDA": {"precio": Decimal("126.5"), "hoy_pct": Decimal("2.1")}}, "11:30"))
-    monkeypatch.setattr(rs, "_series_para", lambda *a, **k: {
-        "c": ["1.0000"], "s": ["0.5000"], "e": []})
+    monkeypatch.setattr(rs, "_calcular_series_para", lambda *a, **k: (
+        {"c": ["1.0000"], "s": ["0.5000"], "e": []}, [], []))
 
     respuesta = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}")
     assert respuesta.status_code == 200
@@ -381,7 +402,8 @@ def test_detalle_precio_medio_y_porcentajes(cliente, monkeypatch) -> None:  # no
     assert posicion["peso"] == "100.0000"
     assert [compra["id"] for compra in posicion["compras"]] == ["c1", "c2"]
     assert datos["serie"] == {"c": ["1.0000"], "s": ["0.5000"], "e": [],
-                              "excluidas": [], "d": [], "inicio": None}
+                              "excluidas": [], "d": [], "t": [], "inicio": None,
+                              "ganancia": None}
 
 
 def test_editar_compra_recalcula_y_actualiza_pendiente(cliente) -> None:  # noqa: ANN001
@@ -637,8 +659,9 @@ def test_importar_cero_validas_no_crea_cartera(cliente) -> None:  # noqa: ANN001
     assert db.commits == 0
 
 
-def test_serie_alineada_y_semana_ultimas_cinco(cliente, monkeypatch) -> None:  # noqa: ANN001
+def test_serie_alineada_y_semana_cartera_joven(cliente, monkeypatch) -> None:  # noqa: ANN001
     c, db = cliente
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, tickers: ({}, None))
     _cartera_propia(db, estrategia_id=ESTRATEGIA)
     db.poner("from liga.compras where cartera_id", [
         _fila(id="c1", ticker="NVDA", acciones=Decimal("10"), precio=Decimal("100"),
@@ -661,16 +684,53 @@ def test_serie_alineada_y_semana_ultimas_cinco(cliente, monkeypatch) -> None:  #
     semana = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=semana")
     assert semana.status_code == 200
     datos_semana = semana.json()
-    # Semana: base en el cierre anterior a las ultimas cinco sesiones y vuelta a cero.
+    # Cartera mas joven que una semana: la curva entera desde la primera compra.
+    assert len(datos_semana["c"]) == 7
     assert datos_semana["c"][0] == "0.0000"
-    assert Decimal(datos_semana["c"][-1]) == Decimal("4.9505")
-    assert datos_semana["s"][0] == "0.0000"
-    assert datos_semana["e"][0] == "0.0000"
-    assert Decimal(datos_semana["c"][-1]) - Decimal(datos_semana["s"][-1]) > 0
+    assert datos_semana["c"][-1] == "6.0000"
+    assert datos_semana["s"][-1] == "3.0000"
+    assert datos_semana["e"][-1] == "12.0000"
+
+
+def test_ventanas_semana_y_mes_por_calendario(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, tickers: ({}, None))
+    _cartera_propia(db, estrategia_id=None)
+    db.poner("from liga.compras where cartera_id", [
+        _fila(id="c1", ticker="NVDA", acciones=Decimal("10"), precio=Decimal("100"),
+              fecha=date(2025, 11, 20), origen="manual")])
+    dias = [date(2025, 11, 20) + timedelta(days=i) for i in range(35)]
+    monkeypatch.setattr(rs, "_serie_cartera", lambda *a: (
+        dias, [Decimal(i) for i in range(35)], []))
+    monkeypatch.setattr(rs, "_serie_referencia", lambda *a: (
+        [Decimal(i) / Decimal(2) for i in range(35)], []))
+
+    mes = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=mes").json()
+    # Ultima sesion 24-dic: la base del mes es el cierre del 24-nov, rebasado a cero.
+    assert mes["d"][0] == "2025-11-24"
+    assert mes["c"][0] == "0.0000"
+    esperado = ((Decimal(1) + Decimal(34) / 100) / (Decimal(1) + Decimal(4) / 100)
+                - Decimal(1)) * Decimal(100)
+    assert Decimal(mes["c"][-1]) == esperado.quantize(Decimal("0.0001"))
+    assert mes["s"][0] == "0.0000"
+
+    semana = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=semana").json()
+    assert semana["d"][0] == "2025-12-17"
+    assert semana["c"][0] == "0.0000"
+    assert len(semana["c"]) == 8
+
+
+def test_objetivo_ventana_fechas_limite() -> None:
+    assert rs._objetivo_ventana(date(2025, 12, 24), "semana") == date(2025, 12, 17)
+    assert rs._objetivo_ventana(date(2025, 12, 24), "mes") == date(2025, 11, 24)
+    assert rs._objetivo_ventana(date(2025, 3, 31), "mes") == date(2025, 2, 28)
+    assert rs._objetivo_ventana(date(2024, 2, 29), "ano") == date(2023, 2, 28)
 
 
 def test_serie_sin_estrategia_devuelve_e_vacio(cliente, monkeypatch) -> None:  # noqa: ANN001
     c, db = cliente
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, tickers: ({}, None))
+    monkeypatch.setattr(rs, "_leer_cierres", lambda *a: {})
     _cartera_propia(db, estrategia_id=None)
     db.poner("from liga.compras where cartera_id", [
         _fila(id="c1", ticker="NVDA", acciones=Decimal("10"), precio=Decimal("100"),
@@ -684,7 +744,8 @@ def test_serie_sin_estrategia_devuelve_e_vacio(cliente, monkeypatch) -> None:  #
     assert respuesta.status_code == 200
     assert respuesta.json() == {"c": ["0.0000", "1.0000"],
                                 "s": ["0.0000", "2.0000"], "e": [], "excluidas": [],
-                                "d": ["2026-12-10", "2026-12-11"], "inicio": "2026-12-10"}
+                                "d": ["2026-12-10", "2026-12-11"], "t": [],
+                                "inicio": "2026-12-10", "ganancia": None}
 
 
 def test_b4_split_ajusta_acciones_y_precio_medio(cliente, monkeypatch) -> None:  # noqa: ANN001
@@ -792,7 +853,7 @@ def test_b19_b21_resumen_incluye_precios_de_listas_y_sin_divisa(cliente, monkeyp
     monkeypatch.setattr(rs, "_nombres_empresas",
                         lambda tickers: {"KO": "Coca-Cola", "NVDA": "Nvidia"})
     datos = c.get("/liga/yo/seguimiento").json()
-    assert pedidos == [["KO", "NVDA"]]
+    assert pedidos == [["KO", "NVDA", "SPY"]]
     assert datos["carteras"][0]["posiciones"] == [
         {"ticker": "NVDA", "nombre": "Nvidia", "precio": "100", "hoy_pct": "1.0000"}]
     lista = datos["listas"][0]
@@ -1121,8 +1182,7 @@ def test_tickers_validos_y_valido_resuelven_variantes_brk(monkeypatch) -> None: 
         def close(self):  # noqa: ANN202
             return None
 
-    monkeypatch.setattr(rs, "fabrica_sistema", lambda: _Sistema())
-    assert rs._tickers_validos(None, ["BRK.B", "BRK/B", "ZZZZ"]) == {"BRK-B"}
+    assert rs._tickers_validos(_Sistema(), ["BRK.B", "BRK/B", "ZZZZ"]) == {"BRK-B"}
     assert rs._ticker_valido("BRK.B", {"BRK-B"}) == "BRK-B"
     assert rs._ticker_valido("BRK/B", {"BRK-B"}) == "BRK-B"
 
@@ -1682,3 +1742,1482 @@ def test_fin2_fila_repetida_no_tumba_la_compra(cliente, monkeypatch) -> None:  #
     movs = [{"ticker": p["ticker"], "tipo": p["tipo"], "fecha": p["fecha"],
              "acciones": p["acciones"]} for p in params]
     assert not rs._hay_negativos(movs, {})
+
+
+def test_diaria_cartera_casos_trabajados() -> None:
+    hoy = date(2026, 12, 18)
+    ayer = date(2026, 12, 17)
+    base_movs = {
+        "AAPL": [{"tipo": "compra", "acciones": Decimal("10"), "fecha": ayer}],
+        "MSFT": [{"tipo": "compra", "acciones": Decimal("10"), "fecha": ayer}],
+    }
+    vivo = {
+        "AAPL": {"precio": Decimal("110"), "hoy_pct": Decimal("10")},
+        "MSFT": {"precio": Decimal("95"), "hoy_pct": Decimal("-5")},
+    }
+    # Caso 1: pesos previos 1000 y 1000 -> +2,5 %
+    pct, fecha, por_pos = rs._diaria_cartera(base_movs, vivo, {}, hoy, [], [], {})
+    assert (pct, fecha) == ("2.5000", hoy)
+    assert por_pos == {"AAPL": "10.0000", "MSFT": "-5.0000"}
+
+    # Caso 2: +100 acciones compradas hoy no alteran la ponderacion del cierre previo.
+    con_hoy = {
+        "AAPL": [*base_movs["AAPL"], {"tipo": "compra", "acciones": Decimal("100"), "fecha": hoy}],
+        "MSFT": base_movs["MSFT"],
+    }
+    pct2, fecha2, _ = rs._diaria_cartera(con_hoy, vivo, {}, hoy, [], [], {})
+    assert (pct2, fecha2) == ("2.5000", hoy)
+
+    # Caso 3: B con precio y sin barra hoy cuenta como 0 % -> +5 %
+    vivo_sin_b = {
+        "AAPL": {"precio": Decimal("110"), "hoy_pct": Decimal("10")},
+        "MSFT": {"precio": Decimal("100"), "hoy_pct": None},
+    }
+    pct3, fecha3, por_pos3 = rs._diaria_cartera(base_movs, vivo_sin_b, {}, hoy, [], [], {})
+    assert (pct3, fecha3) == ("5.0000", hoy)
+    assert por_pos3["MSFT"] == "0.0000"
+
+    # Caso 4: sin barra hoy usa el ultimo paso sin redondear de la curva total (0, 10, 4.5 -> -5 %).
+    dias = [date(2026, 12, 15), date(2026, 12, 16), date(2026, 12, 17)]
+    niveles = [Decimal("0"), Decimal("10"), Decimal("4.5")]
+    cierres = {
+        "AAPL": [
+            precios.Cierre(dias[0], 100.0),
+            precios.Cierre(dias[1], 110.0),
+            precios.Cierre(dias[2], 103.5, dividendo=1.0),
+        ],
+        "MSFT": [
+            precios.Cierre(dias[0], 100.0),
+            precios.Cierre(dias[1], 110.0),
+            precios.Cierre(dias[2], 104.5),
+        ],
+    }
+    pct4, fecha4, por_pos4 = rs._diaria_cartera(base_movs, {}, {}, hoy, dias, niveles, cierres)
+    assert (pct4, fecha4) == ("-5.0000", date(2026, 12, 17))
+    # Dividendo incluido: (103.5 + 1.0) / 110 - 1 = -5 %.
+    assert por_pos4["AAPL"] == "-5.0000"
+    assert por_pos4["MSFT"] == "-5.0000"
+
+    # Caso 5: todo comprado hoy devuelve None.
+    solo_hoy = {"AAPL": [{"tipo": "compra", "acciones": Decimal("5"), "fecha": hoy}]}
+    pct5, fecha5, _ = rs._diaria_cartera(solo_hoy, vivo, {}, hoy, [hoy], [Decimal("0")], {})
+    assert (pct5, fecha5) == (None, None)
+
+
+def test_diaria_resumen_y_detalle_coinciden(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    d1, d2, d3 = date(2026, 12, 15), date(2026, 12, 16), date(2026, 12, 17)
+    compras_res = [_fila(cartera_id=CARTERA, id=COMPRA, ticker="AAPL", tipo="compra",
+                         acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+                         fecha=d1, origen="manual")]
+    db.poner("from liga.carteras_propias where usuario_id", [
+        _fila(id=CARTERA, nombre="Mi cartera", estrategia_id=None)])
+    db.poner("from liga.carteras_propias where id = cast(:id as uuid)", [
+        _fila(id=CARTERA, nombre="Mi cartera", estrategia_id=None)])
+    db.poner("from liga.compras p join liga.carteras_propias c", compras_res)
+    db.poner("from liga.compras where cartera_id = cast(:c as uuid)", compras_res)
+    db.poner("from liga.listas_seguimiento", [])
+    cierres = {
+        "AAPL": [precios.Cierre(d1, 100.0), precios.Cierre(d2, 110.0), precios.Cierre(d3, 104.5)],
+        "SPY": [precios.Cierre(d1, 100.0), precios.Cierre(d2, 100.0), precios.Cierre(d3, 100.0)],
+    }
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        t: cierres[t] for t in ts if t in cierres})
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, ts: (
+        {"AAPL": {"precio": Decimal("104.5"), "hoy_pct": None}}, "10:00"))
+    r_res = c.get("/liga/yo/seguimiento")
+    r_det = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}")
+    assert r_res.status_code == 200, r_res.text
+    assert r_det.status_code == 200, r_det.text
+    cartera_res = r_res.json()["carteras"][0]
+    det = r_det.json()
+    assert cartera_res["dia_pct"] == det["dia_pct"] == "-5.0000"
+    assert cartera_res["dia_fecha"] == det["dia_fecha"] == "2026-12-17"
+    assert det["posiciones"][0]["dia_pct"] == "-5.0000"
+    assert det["posiciones"][0]["hoy_pct"] is None
+
+
+def test_diaria_cartera_split_el_mismo_dia_no_cambia_el_peso() -> None:
+    hoy, ayer = date(2026, 12, 18), date(2026, 12, 17)
+    movs = {
+        "AAPL": [{"tipo": "compra", "acciones": Decimal("1"), "fecha": ayer}],
+        "MSFT": [{"tipo": "compra", "acciones": Decimal("10"), "fecha": ayer}],
+    }
+    vivo = {
+        "AAPL": {"precio": Decimal("110"), "hoy_pct": Decimal("10")},
+        "MSFT": {"precio": Decimal("95"), "hoy_pct": Decimal("-5")},
+    }
+    pct, fecha, _ = rs._diaria_cartera(
+        movs, vivo, {"AAPL": [(hoy, Decimal("10"))]}, hoy, [], [], {})
+    assert (pct, fecha) == ("2.5000", hoy)
+
+
+def test_diaria_previo_es_sesion_anterior_no_ayer() -> None:
+    # 25-dic-2026 es festivo: el cierre previo del lunes 28 es el jueves 24, no el 27.
+    hoy = date(2026, 12, 28)
+    movs = {
+        "AAPL": [{"tipo": "compra", "acciones": Decimal("10"), "fecha": date(2026, 12, 23)}],
+        "MSFT": [{"tipo": "compra", "acciones": Decimal("10"), "fecha": date(2026, 12, 25)}],
+    }
+    vivo = {"AAPL": {"precio": Decimal("110"), "hoy_pct": Decimal("10")},
+            "MSFT": {"precio": Decimal("95"), "hoy_pct": Decimal("-5")}}
+    pct, fecha, _ = rs._diaria_cartera(movs, vivo, {}, hoy, [], [], {})
+    # Al cierre del 24 solo existia AAPL: +10 %, no la media con la compra fechada el 25.
+    assert (pct, fecha) == ("10.0000", hoy)
+
+
+def test_diaria_barra_de_compra_de_hoy_manda_el_dia() -> None:
+    hoy = date(2026, 12, 18)
+    movs = {
+        "AAPL": [{"tipo": "compra", "acciones": Decimal("10"), "fecha": date(2026, 12, 16)}],
+        "MSFT": [{"tipo": "compra", "acciones": Decimal("10"), "fecha": hoy}],
+    }
+    vivo = {"AAPL": {"precio": Decimal("100"), "hoy_pct": None},
+            "MSFT": {"precio": Decimal("50"), "hoy_pct": Decimal("1")}}
+    pct, fecha, _ = rs._diaria_cartera(movs, vivo, {}, hoy, [], [], {})
+    # Hay barra de hoy en una posicion abierta hoy: manda hoy, y lo previo no se movio.
+    assert (pct, fecha) == ("0.0000", hoy)
+
+
+def test_diaria_split_de_hoy_sin_barra_no_convierte_el_precio() -> None:
+    hoy, previa = date(2026, 12, 18), date(2026, 12, 17)
+    movs = {
+        "AAPL": [{"tipo": "compra", "acciones": Decimal("1"), "fecha": date(2026, 12, 16)}],
+        "MSFT": [{"tipo": "compra", "acciones": Decimal("10"), "fecha": date(2026, 12, 16)}],
+    }
+    # Sin barra hoy, el precio de AAPL es el cierre previo (1000, unidades de ayer).
+    vivo = {"AAPL": {"precio": Decimal("1000"), "hoy_pct": None, "dia": previa},
+            "MSFT": {"precio": Decimal("110"), "hoy_pct": Decimal("10"), "dia": hoy}}
+    pct, fecha, _ = rs._diaria_cartera(
+        movs, vivo, {"AAPL": [(hoy, Decimal("10"))]}, hoy, [], [], {})
+    # Pesos previos 1000 y 1000, retornos 0 y +10: +5 %, sin inflar AAPL con el split.
+    assert (pct, fecha) == ("5.0000", hoy)
+
+
+def test_diaria_sin_por_posicion_no_reparte_en_cierre() -> None:
+    hoy = date(2026, 12, 18)
+    movs = {"AAPL": [{"tipo": "compra", "acciones": Decimal("10"), "fecha": date(2026, 12, 17)}]}
+    dias = [date(2026, 12, 15), date(2026, 12, 16), date(2026, 12, 17)]
+    niveles = [Decimal("0"), Decimal("10"), Decimal("4.5")]
+    cierres = {"AAPL": [precios.Cierre(dias[0], 100.0), precios.Cierre(dias[1], 110.0),
+                        precios.Cierre(dias[2], 103.5, dividendo=1.0)]}
+    pct, fecha, por_pos = rs._diaria_cartera(
+        movs, {}, {}, hoy, dias, niveles, cierres, con_por_pos=False)
+    assert (pct, fecha) == ("-5.0000", date(2026, 12, 17))
+    assert por_pos == {}
+
+
+def test_serie_dia_festivo_entre_semana(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    _cartera_propia(db, estrategia_id=None)
+    db.poner("from liga.compras where cartera_id = cast(:c as uuid)", [
+        _fila(id="c1", cartera_id=CARTERA, ticker="AAPL", tipo="compra",
+              acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+              fecha=date(2026, 12, 23), origen="manual"),
+        _fila(id="c2", cartera_id=CARTERA, ticker="MSFT", tipo="compra",
+              acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+              fecha=date(2026, 12, 25), origen="manual")])
+    dias = [date(2026, 12, 23), date(2026, 12, 24)]
+    cierres = {t: [precios.Cierre(d, 100.0) for d in dias] for t in ("AAPL", "MSFT", "SPY")}
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        t: cierres[t] for t in ts if t in cierres})
+    vivo = {"AAPL": {"precio": Decimal("110"), "hoy_pct": Decimal("10")},
+            "MSFT": {"precio": Decimal("95"), "hoy_pct": Decimal("-5")},
+            "SPY": {"precio": Decimal("103"), "hoy_pct": Decimal("3")}}
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, ts: (vivo, "10:00"))
+    monkeypatch.setattr(rs, "_ahora_ny",
+                        lambda: datetime(2026, 12, 28, 10, 0, tzinfo=rs.TZ_NUEVA_YORK))
+    sesiones_pedidas = []
+
+    def intradia(tickers, sesion, ahora=None):  # noqa: ANN001, ANN202
+        sesiones_pedidas.append(sesion)
+        return {"AAPL": {"09:35": 105.0}, "MSFT": {"09:35": 90.0}, "SPY": {"09:35": 101.0}}
+
+    monkeypatch.setattr(rs.diario, "intradia", intradia)
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia").json()
+    assert sesiones_pedidas == [date(2026, 12, 28)]
+    # Al cierre previo (24-dic) solo pesaba AAPL: la curva y la diaria cierran en +10 %.
+    assert datos["t"] == ["09:30", "09:35", "10:00"]
+    assert datos["c"] == ["0.0000", "5.0000", "10.0000"]
+    assert datos["s"] == ["0.0000", "1.0000", "1.0000"]
+    assert datos["d"] == ["2026-12-28"] * 3
+
+
+def test_curva_dia_casos_trabajados() -> None:
+    pesos = {"AAPL": Decimal(10), "MSFT": Decimal(10)}
+    previo = {"AAPL": Decimal(100), "MSFT": Decimal(100)}
+    barras = {"AAPL": {"10:00": Decimal(102), "16:00": Decimal(110)},
+              "MSFT": {"16:00": Decimal(95)}}
+    spy = {"10:00": Decimal(101), "16:00": Decimal(103)}
+    c, s, t = rs._curva_intradia(pesos, previo, {}, barras, spy, Decimal(100),
+                                 Decimal(0), Decimal("2.5000"), "16:00", "16:00")
+    assert t == ["09:30", "10:00", "16:00"]
+    assert c[0] == Decimal(0)
+    # A las 10:00, B sin barra usa su cierre previo: (102 + 100) / 200 - 1 = +1 %.
+    assert c[1] == Decimal("1.0")
+    # A las 16:00 la curva cierra en la diaria compartida: +2,5 %.
+    assert c[-1] == Decimal("2.5000")
+    assert s[1] == Decimal("1.0") and s[-1] == Decimal("3.0")
+
+
+def test_curva_dia_split_y_dividendo_ex() -> None:
+    # Split 10 hoy: 1 accion previa de 1000 pasa a 10 de 100 en unidades de hoy.
+    c, s, t = rs._curva_intradia(
+        {"AAPL": Decimal(10)}, {"AAPL": Decimal(100)}, {"AAPL": Decimal(5)},
+        {"AAPL": {"10:00": Decimal(110)}}, {}, None, Decimal(0), None, None, "16:00")
+    assert t == ["09:30", "10:00"]
+    # (110 + 5 de dividendo ex) / 100 - 1 = +15 %.
+    assert c[-1] == Decimal("15.0")
+    assert s == [Decimal(0), None]
+
+
+def test_curva_dia_sin_barras_dos_puntos() -> None:
+    c, s, t = rs._curva_intradia(
+        {"AAPL": Decimal(10)}, {"AAPL": Decimal(100)}, {},
+        {"AAPL": {}}, {}, Decimal(100), Decimal(0), Decimal("2.5000"), None, "16:00")
+    assert c == [Decimal(0), Decimal("2.5000")]
+    # Sin barras ni retorno diario conocido, el SPY queda vacio: nunca un cero falso.
+    assert s == [Decimal(0), None]
+    assert t == ["09:30", "16:00"]
+    c2, s2, _t2 = rs._curva_intradia(
+        {"AAPL": Decimal(10)}, {"AAPL": Decimal(100)}, {},
+        {"AAPL": {}}, {}, Decimal(100), Decimal(0), Decimal("2.5000"), None, "16:00",
+        spy_retorno_vivo=Decimal(3))
+    assert c2 == c
+    assert s2 == [Decimal(0), Decimal(3)]
+
+
+def _dia_setup(cliente, monkeypatch, *, con_hoy_extra: bool = False):  # noqa: ANN001, ANN202
+    c, db = cliente
+    _cartera_propia(db, estrategia_id=None)
+    compras = [
+        _fila(id="c1", cartera_id=CARTERA, ticker="AAPL", tipo="compra",
+              acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+              fecha=date(2026, 12, 15), origen="manual"),
+        _fila(id="c2", cartera_id=CARTERA, ticker="MSFT", tipo="compra",
+              acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+              fecha=date(2026, 12, 15), origen="manual")]
+    if con_hoy_extra:
+        compras.append(_fila(id="c3", cartera_id=CARTERA, ticker="AAPL", tipo="compra",
+                             acciones=Decimal("100"), precio=Decimal("105"), importe=None,
+                             fecha=date(2026, 12, 18), origen="manual"))
+    db.poner("from liga.compras where cartera_id = cast(:c as uuid)", compras)
+    dias = [date(2026, 12, 15), date(2026, 12, 16), date(2026, 12, 17)]
+    cierres = {
+        "AAPL": [precios.Cierre(d, 100.0) for d in dias],
+        "MSFT": [precios.Cierre(d, 100.0) for d in dias],
+        "SPY": [precios.Cierre(d, 100.0) for d in dias],
+    }
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        t: cierres[t] for t in ts if t in cierres})
+    vivo = {"AAPL": {"precio": Decimal("110"), "hoy_pct": Decimal("10"), "dividendo": None},
+            "MSFT": {"precio": Decimal("95"), "hoy_pct": Decimal("-5"), "dividendo": None},
+            "SPY": {"precio": Decimal("103"), "hoy_pct": Decimal("3"), "dividendo": None}}
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, ts: (vivo, "10:00"))
+    return c, db, vivo
+
+
+def test_serie_dia_minuto_final_iguala_a_la_diaria(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, _db, _vivo = _dia_setup(cliente, monkeypatch, con_hoy_extra=True)
+    detalle = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}").json()
+    assert detalle["dia_pct"] == "2.5000"
+    pedidos = []
+
+    def intradia(tickers, sesion, ahora=None):  # noqa: ANN001, ANN202
+        pedidos.append((list(tickers), sesion))
+        return {"AAPL": {"09:35": 101.0}, "MSFT": {"09:35": 100.0}, "SPY": {"09:35": 100.5}}
+
+    monkeypatch.setattr(rs.diario, "intradia", intradia)
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia").json()
+    # Una sola descarga agrupada, solo lo abierto al cierre previo mas el SPY.
+    assert pedidos == [(["AAPL", "MSFT", "SPY"], date(2026, 12, 18))]
+    assert datos["e"] == []
+    assert datos["d"] == ["2026-12-18"] * len(datos["c"])
+    assert len(datos["t"]) == len(datos["c"]) == len(datos["s"])
+    # Lo comprado hoy no pesa: a las 09:35 la curva vale +0,5 % con las 10 acciones previas.
+    assert datos["t"] == ["09:30", "09:35", "10:00"]
+    assert datos["c"] == ["0.0000", "0.5000", "2.5000"]
+    assert datos["c"][-1] == detalle["dia_pct"]
+    assert datos["s"] == ["0.0000", "0.5000", "0.5000"]
+
+
+def test_serie_dia_proveedor_caido_dos_puntos(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, _db, _vivo = _dia_setup(cliente, monkeypatch)
+    monkeypatch.setattr(rs.diario, "intradia", lambda tickers, sesion, ahora=None: {})
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia").json()
+    assert datos["c"] == ["0.0000", "2.5000"]
+    assert datos["t"] == ["09:30", "10:00"]
+    # Sin intradia, el SPY usa su retorno diario vivo de la sesion: +3 %, nunca un cero falso.
+    assert datos["s"] == ["0.0000", "3.0000"]
+    assert datos["d"] == ["2026-12-18", "2026-12-18"]
+
+
+def test_serie_dia_mercado_cerrado_ultima_sesion(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db, vivo = _dia_setup(cliente, monkeypatch)
+    # Sabado 19-dic al mediodia de Nueva York: la sesion con datos es la del viernes 18.
+    monkeypatch.setattr(rs, "_ahora_ny",
+                        lambda: datetime(2026, 12, 19, 12, 0, tzinfo=rs.TZ_NUEVA_YORK))
+    dias = [date(2026, 12, 15), date(2026, 12, 16), date(2026, 12, 17), date(2026, 12, 18)]
+    cierres = {
+        "AAPL": [precios.Cierre(d, 110.0 if d.day == 18 else 100.0) for d in dias],
+        "MSFT": [precios.Cierre(d, 95.0 if d.day == 18 else 100.0) for d in dias],
+        "SPY": [precios.Cierre(d, 103.0 if d.day == 18 else 100.0) for d in dias],
+    }
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        t: cierres[t] for t in ts if t in cierres})
+    for dato in vivo.values():
+        dato["hoy_pct"] = None
+    sesiones_pedidas = []
+
+    def intradia(tickers, sesion, ahora=None):  # noqa: ANN001, ANN202
+        sesiones_pedidas.append(sesion)
+        return {"AAPL": {"15:55": 110.0}, "MSFT": {"15:55": 95.0}, "SPY": {"15:55": 103.0}}
+
+    monkeypatch.setattr(rs.diario, "intradia", intradia)
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia").json()
+    assert sesiones_pedidas == [date(2026, 12, 18)]
+    assert datos["d"] == ["2026-12-18"] * len(datos["c"])
+    assert datos["t"] == ["09:30", "15:55"]
+    assert datos["c"] == ["0.0000", "2.5000"]
+    assert datos["s"] == ["0.0000", "3.0000"]
+    assert datos["inicio"] == "2026-12-18"
+
+
+def test_serie_dia_recien_abierto_sin_precio_de_hoy(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, _db, vivo = _dia_setup(cliente, monkeypatch)
+    # Lunes 21-dic a las 09:31: el SPY ya cotiza hoy, las posiciones aun no.
+    monkeypatch.setattr(rs, "_ahora_ny",
+                        lambda: datetime(2026, 12, 21, 9, 31, tzinfo=rs.TZ_NUEVA_YORK))
+    dias = [date(2026, 12, 15), date(2026, 12, 16), date(2026, 12, 17), date(2026, 12, 18)]
+    finales = {"AAPL": 110.0, "MSFT": 95.0, "SPY": 103.0}
+    cierres = {t: [precios.Cierre(d, fin if d.day == 18 else 100.0) for d in dias]
+               for t, fin in finales.items()}
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        t: cierres[t] for t in ts if t in cierres})
+    vivo["AAPL"]["hoy_pct"] = vivo["MSFT"]["hoy_pct"] = None
+    barras = {date(2026, 12, 18): {"AAPL": {"15:55": 110.0}, "MSFT": {"15:55": 95.0},
+                                   "SPY": {"15:55": 103.0}},
+              date(2026, 12, 21): {"SPY": {"09:30": 102.0}}}
+    monkeypatch.setattr(rs.diario, "intradia",
+                        lambda tickers, sesion, ahora=None: barras[sesion])
+    detalle = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}").json()
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia").json()
+    # Cartera, S&P 500 y horas son de la misma sesion: la ultima completa.
+    assert detalle["dia_fecha"] == datos["inicio"] == "2026-12-18"
+    assert datos["d"] == ["2026-12-18"] * 2
+    assert datos["t"] == ["09:30", "15:55"]
+    assert datos["c"] == ["0.0000", detalle["dia_pct"]] == ["0.0000", "2.5000"]
+    assert datos["s"] == ["0.0000", "3.0000"]
+
+
+def test_ventana_ano_cartera_de_seis_semanas(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, tickers: ({}, None))
+    _cartera_propia(db, estrategia_id=None)
+    db.poner("from liga.compras where cartera_id", [
+        _fila(id="c1", ticker="NVDA", acciones=Decimal("10"), precio=Decimal("100"),
+              fecha=date(2025, 11, 12), origen="manual")])
+    dias = [date(2025, 11, 12) + timedelta(days=i) for i in range(43)]
+    monkeypatch.setattr(rs, "_serie_cartera", lambda *a: (
+        dias, [Decimal(i) for i in range(43)], []))
+    monkeypatch.setattr(rs, "_serie_referencia", lambda *a: (
+        [Decimal(i) / Decimal(2) for i in range(43)], []))
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=ano").json()
+    # Seis semanas de cartera: el ano devuelve la curva entera desde la primera compra.
+    assert len(datos["c"]) == 43
+    assert datos["d"][0] == "2025-11-12"
+    assert datos["d"][-1] == "2025-12-24"
+    assert datos["c"][-1] == "42.0000"
+    assert datos["t"] == []
+
+
+def test_intradia_cache_agrupada_y_tiempos(monkeypatch) -> None:  # noqa: ANN001
+    desde = diario.precios
+    pedidos = []
+
+    def descargar_intradia(tickers, sesion):  # noqa: ANN001, ANN202
+        pedidos.append((list(tickers), sesion))
+        return {t: {"10:00": 101.0} for t in tickers}
+
+    monkeypatch.setattr(desde, "descargar_intradia", descargar_intradia)
+    diario.olvidar_vivo()
+    reloj = [1000.0]
+    abierto = datetime(2026, 12, 18, 10, 0, tzinfo=diario.calendario.TZ_NUEVA_YORK)
+    sesion = date(2026, 12, 18)
+    diario.intradia(["AAPL", "MSFT", "SPY"], sesion, ahora=abierto, reloj=lambda: reloj[0])
+    diario.intradia(["AAPL", "MSFT"], sesion, ahora=abierto, reloj=lambda: reloj[0])
+    assert pedidos == [(["AAPL", "MSFT", "SPY"], sesion)]
+    reloj[0] += 61
+    diario.intradia(["AAPL"], sesion, ahora=abierto, reloj=lambda: reloj[0])
+    assert len(pedidos) == 2
+    cerrado = datetime(2026, 12, 18, 17, 0, tzinfo=diario.calendario.TZ_NUEVA_YORK)
+    reloj[0] += 100000
+    diario.intradia(["AAPL"], sesion, ahora=cerrado, reloj=lambda: reloj[0])
+    diario.intradia(["AAPL"], sesion, ahora=cerrado, reloj=lambda: reloj[0] + 100000)
+    assert len(pedidos) == 3
+    diario.intradia(["AAPL"], date(2026, 12, 21), ahora=cerrado, reloj=lambda: reloj[0])
+    assert len(pedidos) == 4
+
+
+def test_intradia_proveedor_roto_no_lanza(monkeypatch) -> None:  # noqa: ANN001
+    def roto(tickers, sesion):  # noqa: ANN001, ANN202
+        raise RuntimeError("sin red")
+
+    monkeypatch.setattr(diario.precios, "descargar_intradia", roto)
+    diario.olvidar_vivo()
+    assert diario.intradia(["AAPL"], date(2026, 12, 18)) == {}
+
+
+def test_dia_usd_casos_trabajados(cliente, monkeypatch) -> None:  # noqa: ANN001
+    # A 10 a 110 (+10 %) y B 10 a 95 (-5 %): +100, -50, cartera +50 con dia_pct +2,5.
+    # Las 100 acciones de A compradas hoy no cuentan, como en la diaria.
+    c, db, _vivo = _dia_setup(cliente, monkeypatch, con_hoy_extra=True)
+    detalle = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}").json()
+    assert detalle["dia_pct"] == "2.5000"
+    assert detalle["dia_usd"] == "50"
+    por_ticker = {p["ticker"]: p for p in detalle["posiciones"]}
+    assert por_ticker["AAPL"]["dia_pct"] == "10.0000"
+    assert por_ticker["AAPL"]["dia_usd"] == "100"
+    assert por_ticker["MSFT"]["dia_pct"] == "-5.0000"
+    assert por_ticker["MSFT"]["dia_usd"] == "-50"
+    # La serie del detalle (total) ya incluye hoy: valor vivo 13.050 menos compras 12.500.
+    assert detalle["serie"]["ganancia"] == "550"
+    assert detalle["serie"]["c"][-1] == "2.5000"
+    assert detalle["serie"]["d"][-1] == "2026-12-18"
+    db.poner("from liga.carteras_propias where usuario_id", [
+        _fila(id=CARTERA, nombre="Mi cartera", estrategia_id=None)])
+    db.poner("from liga.compras p join liga.carteras_propias c", [
+        _fila(id="c1", cartera_id=CARTERA, ticker="AAPL", tipo="compra",
+              acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+              fecha=date(2026, 12, 15), origen="manual"),
+        _fila(id="c2", cartera_id=CARTERA, ticker="MSFT", tipo="compra",
+              acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+              fecha=date(2026, 12, 15), origen="manual"),
+        _fila(id="c3", cartera_id=CARTERA, ticker="AAPL", tipo="compra",
+              acciones=Decimal("100"), precio=Decimal("105"), importe=None,
+              fecha=date(2026, 12, 18), origen="manual")])
+    db.poner("from liga.listas_seguimiento", [])
+    resumen = c.get("/liga/yo/seguimiento").json()
+    assert resumen["carteras"][0]["dia_usd"] == "50"
+    monkeypatch.setattr(rs.diario, "intradia", lambda tickers, sesion, ahora=None: {
+        "AAPL": {"09:35": 101.0}, "MSFT": {"09:35": 100.0}, "SPY": {"09:35": 100.5}})
+    serie_dia = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia").json()
+    assert serie_dia["ganancia"] == "50"
+    serie_total = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=total").json()
+    assert serie_total["ganancia"] == "550"
+    assert serie_total["c"][-1] == "2.5000"
+
+
+def test_dia_usd_mercado_cerrado_ultima_sesion(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    _cartera_propia(db, estrategia_id=None)
+    db.poner("from liga.compras where cartera_id = cast(:c as uuid)", [
+        _fila(id="c1", cartera_id=CARTERA, ticker="AAPL", tipo="compra",
+              acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+              fecha=date(2026, 12, 15), origen="manual")])
+    dias = [date(2026, 12, 15), date(2026, 12, 16), date(2026, 12, 17)]
+    cierres = {
+        "AAPL": [precios.Cierre(dias[0], 100.0), precios.Cierre(dias[1], 110.0),
+                 precios.Cierre(dias[2], 104.5)],
+        "SPY": [precios.Cierre(d, 100.0) for d in dias],
+    }
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        t: cierres[t] for t in ts if t in cierres})
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, ts: (
+        {"AAPL": {"precio": Decimal("104.5"), "hoy_pct": None}}, "10:00"))
+    detalle = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}").json()
+    # Ultima sesion: 10 a 110 el dia previo y -5 % el ultimo: -55 de dinero.
+    assert detalle["dia_pct"] == "-5.0000"
+    assert detalle["dia_usd"] == "-55"
+    assert detalle["posiciones"][0]["dia_usd"] == "-55"
+
+
+def test_dia_usd_nulo_si_dia_pct_nulo(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    _cartera_propia(db, estrategia_id=None)
+    db.poner("from liga.compras where cartera_id = cast(:c as uuid)", [
+        _fila(id="c1", cartera_id=CARTERA, ticker="AAPL", tipo="compra",
+              acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+              fecha=date(2026, 12, 18), origen="manual")])
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        "SPY": [precios.Cierre(date(2026, 12, 17), 100.0)]})
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, ts: (
+        {"AAPL": {"precio": Decimal("110"), "hoy_pct": Decimal("10")}}, "10:00"))
+    detalle = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}").json()
+    # Todo comprado hoy: sin cierre previo no hay diaria ni dinero del dia.
+    assert detalle["dia_pct"] is None
+    assert detalle["dia_usd"] is None
+    assert detalle["posiciones"][0]["dia_pct"] == "10.0000"
+    assert detalle["posiciones"][0]["dia_usd"] is None
+
+
+def _pos_ganancia(ticker, movs):  # noqa: ANN001, ANN202
+    return {"ticker": ticker, "acciones": "0", "movimientos": [
+        {"tipo": t, "fecha": f, "acciones": Decimal(str(a)) if a is not None else None,
+         "precio": Decimal(str(p)) if p is not None else None,
+         "importe": Decimal(str(p)) if t == "dividendo" else None}
+        for t, f, a, p in movs]}
+
+
+def _serie_ganancia(monkeypatch, posiciones, cierres, per, splits=None):  # noqa: ANN001, ANN202
+    monkeypatch.setattr(rs, "_hoy_ny", lambda: date(2026, 12, 21))
+    dias = [date(2026, 12, 14) + timedelta(days=i) for i in range(8)]
+    con_spy = {**cierres, "SPY": [precios.Cierre(d, 100.0) for d in dias]}
+    return rs._series_para(None, dias[0], posiciones, None, per=per,
+                           cierres_precargados=con_spy,
+                           splits_precargados=splits or {})
+
+
+def _cierres_dias(valores):  # noqa: ANN001, ANN202
+    return [precios.Cierre(date(2026, 12, 14) + timedelta(days=i), v)
+            for i, v in enumerate(valores)]
+
+
+def test_ganancia_semana_compra_tras_la_base(monkeypatch) -> None:  # noqa: ANN001
+    # Base 1000, compra 500 mas en la ventana, valor final 1600: +100.
+    posiciones = [_pos_ganancia("AAPL", [
+        ("compra", date(2026, 12, 14), 10, 100), ("compra", date(2026, 12, 17), 10, 50)])]
+    cierres = {"AAPL": _cierres_dias([100, 100, 100, 100, 100, 100, 100, 80])}
+    out = _serie_ganancia(monkeypatch, posiciones, cierres, "semana")
+    assert out["ganancia"] == "100"
+
+
+def test_ganancia_semana_venta_en_la_ventana(monkeypatch) -> None:  # noqa: ANN001
+    # Base 1000, venta de 300 en la ventana, valor final 800: +100.
+    posiciones = [_pos_ganancia("AAPL", [
+        ("compra", date(2026, 12, 14), 10, 100), ("venta", date(2026, 12, 17), 2, 150)])]
+    cierres = {"AAPL": _cierres_dias([100] * 8)}
+    out = _serie_ganancia(monkeypatch, posiciones, cierres, "semana")
+    assert out["ganancia"] == "100"
+
+
+def test_ganancia_semana_dividendo_en_la_ventana(monkeypatch) -> None:  # noqa: ANN001
+    # Sin cambios de precio: el dividendo de 10 de la ventana es toda la ganancia.
+    posiciones = [_pos_ganancia("AAPL", [
+        ("compra", date(2026, 12, 14), 10, 100),
+        ("dividendo", date(2026, 12, 17), None, 10)])]
+    cierres = {"AAPL": _cierres_dias([100] * 8)}
+    out = _serie_ganancia(monkeypatch, posiciones, cierres, "semana")
+    assert out["ganancia"] == "10"
+
+
+def test_ganancia_total_iguala_la_suma_de_resultados(monkeypatch) -> None:  # noqa: ANN001
+    posiciones = [
+        _pos_ganancia("AAPL", [
+            ("compra", date(2026, 12, 14), 10, 100), ("venta", date(2026, 12, 17), 4, 120),
+            ("dividendo", date(2026, 12, 18), None, 15),
+            ("compra", date(2026, 12, 19), 2, 90)]),
+        _pos_ganancia("MSFT", [("compra", date(2026, 12, 14), 5, 20)]),
+    ]
+    # AAPL: 8 a 110 = 880 - 1180 de compras + 480 de ventas + 15 = +195. MSFT: +50.
+    cierres = {"AAPL": _cierres_dias([100, 100, 100, 100, 100, 100, 100, 110]),
+               "MSFT": _cierres_dias([20, 20, 20, 20, 20, 20, 20, 30])}
+    out = _serie_ganancia(monkeypatch, posiciones, cierres, "total")
+    assert out["ganancia"] == "245"
+
+
+def test_ganancia_split_en_la_ventana(monkeypatch) -> None:  # noqa: ANN001
+    posiciones = [_pos_ganancia("AAPL", [("compra", date(2026, 12, 14), 10, 100)])]
+    # Split 2:1 el 17: el cierre pasa de 100 a 50 y acaba en 55; 20 a 55 = 1100.
+    cierres = {"AAPL": _cierres_dias([100, 100, 100, 50, 50, 50, 50, 55])}
+    out = _serie_ganancia(monkeypatch, posiciones, cierres, "semana",
+                          splits={"AAPL": [(date(2026, 12, 17), Decimal(2))]})
+    assert out["ganancia"] == "100"
+
+
+def test_ganancia_sin_cierre_base_de_lo_tenido_es_nula(monkeypatch) -> None:  # noqa: ANN001
+    posiciones = [_pos_ganancia("AAPL", [("compra", date(2026, 12, 14), 10, 100)])]
+    # AAPL sale a bolsa el 17: tenida en la base sin cierre en la base, sin inventar.
+    cierres = {"AAPL": [precios.Cierre(date(2026, 12, 17) + timedelta(days=i), 100.0)
+                        for i in range(5)]}
+    out = _serie_ganancia(monkeypatch, posiciones, cierres, "semana")
+    assert out["ganancia"] is None
+
+
+def test_ganancia_ticker_sin_precio_queda_fuera(monkeypatch) -> None:  # noqa: ANN001
+    posiciones = [
+        _pos_ganancia("AAPL", [
+            ("compra", date(2026, 12, 14), 10, 100), ("compra", date(2026, 12, 17), 10, 50)]),
+        _pos_ganancia("MSFT", [("compra", date(2026, 12, 17), 10, 100)]),
+    ]
+    cierres = {"AAPL": _cierres_dias([100, 100, 100, 100, 100, 100, 100, 80]), "MSFT": []}
+    out = _serie_ganancia(monkeypatch, posiciones, cierres, "semana")
+    # MSFT no tiene precio: fuera de los dos lados, la ganancia sigue siendo la de AAPL.
+    assert out["ganancia"] == "100"
+    assert "MSFT" in out["excluidas"]
+
+
+def _vivo_hoy(precio, hoy_pct, dia, dividendo=None):  # noqa: ANN001, ANN202
+    return {"precio": Decimal(str(precio)),
+            "hoy_pct": Decimal(str(hoy_pct)) if hoy_pct is not None else None,
+            "dia": dia, "dividendo": Decimal(str(dividendo)) if dividendo is not None else None}
+
+
+def _serie_viva(monkeypatch, posiciones, cierres, vivo, per="total", estrategia_id=None,  # noqa: ANN001, ANN202
+                splits=None):
+    # Curva guardada hasta el 20-dic; hoy es el 21 con mercado abierto.
+    monkeypatch.setattr(rs, "_hoy_ny", lambda: date(2026, 12, 21))
+    dias = [date(2026, 12, 14) + timedelta(days=i) for i in range(7)]
+    con_spy = dict(cierres)
+    if not con_spy.get("SPY"):
+        con_spy["SPY"] = [precios.Cierre(d, 100.0) for d in dias]
+    return rs._series_para(None, dias[0], posiciones, estrategia_id, per=per,
+                           cierres_precargados=con_spy, splits_precargados=splits or {},
+                           vivo=vivo)
+
+
+def _cierres_hasta_20(valores):  # noqa: ANN001, ANN202
+    return [precios.Cierre(date(2026, 12, 14) + timedelta(days=i), v)
+            for i, v in enumerate(valores)]
+
+
+def test_hoy_en_total_encadena_c_s_y_ganancia(monkeypatch) -> None:  # noqa: ANN001
+    # Caso 1: cierre 110 (+10 %) y vivo 121 (+10 % hoy): ALL cierra en +21 % y gana 210.
+    posiciones = [_pos_ganancia("AAPL", [("compra", date(2026, 12, 14), 10, 100)])]
+    cierres = {"AAPL": _cierres_hasta_20([100, 102, 104, 106, 108, 109, 110]),
+               "SPY": []}
+    spy_cierres = [precios.Cierre(date(2026, 12, 14) + timedelta(days=i), 100.0)
+                   for i in range(6)] + [precios.Cierre(date(2026, 12, 20), 102.0)]
+    cierres["SPY"] = spy_cierres
+    vivo = {"AAPL": _vivo_hoy(121, 10, date(2026, 12, 21)),
+            "SPY": _vivo_hoy("103.02", 1, date(2026, 12, 21))}
+    monkeypatch.setattr(rs, "_hoy_ny", lambda: date(2026, 12, 21))
+    dias = [date(2026, 12, 14) + timedelta(days=i) for i in range(7)]
+    out = rs._series_para(None, dias[0], posiciones, None, per="total",
+                          cierres_precargados=cierres, splits_precargados={}, vivo=vivo)
+    assert len(out["c"]) == 8
+    assert out["d"][-1] == "2026-12-21"
+    assert out["c"][-2] == "10.0000"
+    assert out["c"][-1] == "21.0000"
+    # SPY guardado +2 % y hoy +1 %: 1,02 x 1,01 - 1 = 3,0200.
+    assert out["s"][-1] == "3.0200"
+    assert out["ganancia"] == "210"
+    semana = rs._series_para(None, dias[0], posiciones, None, per="semana",
+                             cierres_precargados=cierres, splits_precargados={}, vivo=vivo)
+    assert semana["c"][-1] == "21.0000"
+    assert semana["ganancia"] == "210"
+
+
+def test_hoy_ya_guardado_no_se_cuenta_dos_veces(monkeypatch) -> None:  # noqa: ANN001
+    # Caso 2: el cierre de hoy ya esta guardado; el punto de hoy sale una sola vez.
+    posiciones = [_pos_ganancia("AAPL", [("compra", date(2026, 12, 14), 10, 100)])]
+    cierres = {"AAPL": _cierres_hasta_20([100, 102, 104, 106, 108, 109, 110])
+               + [precios.Cierre(date(2026, 12, 21), 121.0)],
+               "SPY": [precios.Cierre(date(2026, 12, 14) + timedelta(days=i), 100.0)
+                       for i in range(6)]
+               + [precios.Cierre(date(2026, 12, 20), 102.0),
+                  precios.Cierre(date(2026, 12, 21), 103.02)]}
+    vivo = {"AAPL": _vivo_hoy(121, 10, date(2026, 12, 21)),
+            "SPY": _vivo_hoy("103.02", 1, date(2026, 12, 21))}
+    monkeypatch.setattr(rs, "_hoy_ny", lambda: date(2026, 12, 21))
+    dias = [date(2026, 12, 14) + timedelta(days=i) for i in range(7)]
+    out = rs._series_para(None, dias[0], posiciones, None, per="total",
+                          cierres_precargados=cierres, splits_precargados={}, vivo=vivo)
+    assert len(out["c"]) == 8
+    assert out["c"][-1] == "21.0000"
+    assert out["s"][-1] == "3.0200"
+    assert out["ganancia"] == "210"
+
+
+def test_hoy_sin_barra_viva_no_anade_punto(monkeypatch) -> None:  # noqa: ANN001
+    # Caso 3: sin barra de hoy en lo tenido, la salida es la guardada de siempre.
+    posiciones = [_pos_ganancia("AAPL", [("compra", date(2026, 12, 14), 10, 100)])]
+    cierres = {"AAPL": _cierres_hasta_20([100, 102, 104, 106, 108, 109, 110])}
+    vivo = {"AAPL": _vivo_hoy(110, None, date(2026, 12, 20)),
+            "SPY": _vivo_hoy(102, None, date(2026, 12, 20))}
+    out = _serie_viva(monkeypatch, posiciones, cierres, vivo)
+    assert len(out["c"]) == 7
+    assert out["d"][-1] == "2026-12-20"
+    assert out["c"][-1] == "10.0000"
+    assert out["ganancia"] == "100"
+
+
+def test_hoy_comprado_hoy_suma_en_ganancia_sin_pesar_en_c(monkeypatch) -> None:  # noqa: ANN001
+    # Caso 4: 5 de B compradas hoy a 50 y vivas a 55: +25 en ganancia, nada en la curva de hoy.
+    posiciones = [
+        _pos_ganancia("AAPL", [("compra", date(2026, 12, 14), 10, 100)]),
+        _pos_ganancia("MSFT", [("compra", date(2026, 12, 21), 5, 50)]),
+    ]
+    cierres = {"AAPL": _cierres_hasta_20([100, 102, 104, 106, 108, 109, 110]), "MSFT": []}
+    vivo = {"AAPL": _vivo_hoy(121, 10, date(2026, 12, 21)),
+            "MSFT": _vivo_hoy(55, 10, date(2026, 12, 21)),
+            "SPY": _vivo_hoy("103.02", 1, date(2026, 12, 21))}
+    out = _serie_viva(monkeypatch, posiciones, cierres, vivo)
+    assert out["c"][-1] == "21.0000"
+    assert out["ganancia"] == "235"
+
+
+def test_hoy_exdividendo_hoy_cero_y_ganancia_como_en_posiciones(monkeypatch) -> None:  # noqa: ANN001
+    # Caso 5: ex-div 1 hoy, vivo 109 tras cierre 110: hoy 0 % por la diaria con dividendo.
+    # Ganancia: 1090 - 1000 = +90, sin contar el dividendo no anotado, como en posiciones.
+    posiciones = [_pos_ganancia("AAPL", [("compra", date(2026, 12, 14), 10, 100)])]
+    cierres = {"AAPL": _cierres_hasta_20([100, 102, 104, 106, 108, 109, 110])}
+    vivo = {"AAPL": _vivo_hoy(109, 0, date(2026, 12, 21), dividendo=1),
+            "SPY": _vivo_hoy(102, 0, date(2026, 12, 21))}
+    out = _serie_viva(monkeypatch, posiciones, cierres, vivo)
+    assert out["c"][-1] == out["c"][-2] == "10.0000"
+    assert out["ganancia"] == "90"
+
+
+def test_hoy_split_hoy_cero_y_ganancia_igual(monkeypatch) -> None:  # noqa: ANN001
+    # Caso 6: split 2:1 hoy, vivo 55 tras cierre 110: hoy 0 % y la ganancia no se mueve.
+    posiciones = [_pos_ganancia("AAPL", [("compra", date(2026, 12, 14), 10, 100)])]
+    cierres = {"AAPL": _cierres_hasta_20([100, 102, 104, 106, 108, 109, 110])}
+    vivo = {"AAPL": _vivo_hoy(55, 0, date(2026, 12, 21)),
+            "SPY": _vivo_hoy(102, 0, date(2026, 12, 21))}
+    out = _serie_viva(monkeypatch, posiciones, cierres, vivo,
+                      splits={"AAPL": [(date(2026, 12, 21), Decimal(2))]})
+    assert out["c"][-1] == out["c"][-2] == "10.0000"
+    assert out["ganancia"] == "100"
+
+
+def test_hoy_vendido_todo_ayer_no_anade_punto(monkeypatch) -> None:  # noqa: ANN001
+    # Caso 7: venta total en la ultima sesion guardada; hoy no hay nada que encadenar.
+    posiciones = [_pos_ganancia("AAPL", [
+        ("compra", date(2026, 12, 14), 10, 100), ("venta", date(2026, 12, 20), 10, 110)])]
+    cierres = {"AAPL": _cierres_hasta_20([100, 102, 104, 106, 108, 109, 110])}
+    vivo = {"AAPL": _vivo_hoy(110, None, date(2026, 12, 20)),
+            "SPY": _vivo_hoy(102, None, date(2026, 12, 20))}
+    out = _serie_viva(monkeypatch, posiciones, cierres, vivo)
+    assert len(out["c"]) == 7
+    assert out["c"][-1] == "10.0000"
+    assert out["ganancia"] == "100"
+
+
+def test_hoy_estrategia_sin_precio_vivo_e_vacia(monkeypatch) -> None:  # noqa: ANN001
+    # Caso 8: sin precio vivo de la estrategia, su ultimo punto va vacio; c y s si van.
+    posiciones = [_pos_ganancia("AAPL", [("compra", date(2026, 12, 14), 10, 100)])]
+    cierres = {"AAPL": _cierres_hasta_20([100, 102, 104, 106, 108, 109, 110]),
+               "SPY": [precios.Cierre(date(2026, 12, 14) + timedelta(days=i), 100.0)
+                       for i in range(6)] + [precios.Cierre(date(2026, 12, 20), 102.0)]}
+    vivo = {"AAPL": _vivo_hoy(121, 10, date(2026, 12, 21)),
+            "SPY": _vivo_hoy("103.02", 1, date(2026, 12, 21))}
+    monkeypatch.setattr(rs, "_serie_referencia", lambda *a, **k: (
+        [Decimal(0)] * 6 + [Decimal(2)], [Decimal(i * 3) for i in range(7)]))
+    monkeypatch.setattr(rs, "_posiciones_estrategia", lambda db, e: (
+        [("AAPL", Decimal(50)), ("NVDA", Decimal(50))], date(2026, 12, 18)))
+    monkeypatch.setattr(rs, "_posiciones_vigentes", lambda db, e, sesion: (
+        [("AAPL", Decimal(50)), ("NVDA", Decimal(50))], date(2026, 12, 18)))
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        "AAPL": [precios.Cierre(date(2026, 12, 18), 110.0)],
+        "NVDA": [precios.Cierre(date(2026, 12, 18), 110.0)]})
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, tickers: (dict(vivo), "10:00"))
+    out = _serie_viva(monkeypatch, posiciones, cierres, vivo, estrategia_id="est1")
+    assert out["c"][-1] == "21.0000"
+    assert out["s"][-1] == "3.0200"
+    assert len(out["e"]) == len(out["c"]) == 8
+    assert out["e"][-1] == ""
+
+
+def test_hoy_estrategia_con_precio_vivo_encadena(monkeypatch) -> None:  # noqa: ANN001
+    posiciones = [_pos_ganancia("AAPL", [("compra", date(2026, 12, 14), 10, 100)])]
+    cierres = {"AAPL": _cierres_hasta_20([100, 102, 104, 106, 108, 109, 110])}
+    vivo = {"AAPL": _vivo_hoy(121, 10, date(2026, 12, 21)),
+            "NVDA": _vivo_hoy(121, 10, date(2026, 12, 21)),
+            "SPY": _vivo_hoy("103.02", 1, date(2026, 12, 21))}
+    monkeypatch.setattr(rs, "_serie_referencia", lambda *a, **k: (
+        [Decimal(i) for i in range(7)], [Decimal(20)] * 7))
+    monkeypatch.setattr(rs, "_posiciones_estrategia", lambda db, e: (
+        [("AAPL", Decimal(50)), ("NVDA", Decimal(50))], date(2026, 12, 18)))
+    monkeypatch.setattr(rs, "_posiciones_vigentes", lambda db, e, sesion: (
+        [("AAPL", Decimal(50)), ("NVDA", Decimal(50))], date(2026, 12, 18)))
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        "AAPL": [precios.Cierre(date(2026, 12, 18), 110.0)],
+        "NVDA": [precios.Cierre(date(2026, 12, 18), 110.0)]})
+    out = _serie_viva(monkeypatch, posiciones, cierres, vivo, estrategia_id="est1")
+    # Estrategia guardada en +20 % y hoy +10 % en sus dos tickers: 1,20 x 1,10 - 1 = 32 %.
+    assert out["e"][-1] == "32.0000"
+
+
+def test_cierre_sesion_real_y_horario_de_mercado() -> None:
+    assert diario.cierre_sesion(date(2026, 11, 27)) == time(13, 0)
+    assert diario.cierre_sesion(date(2026, 12, 24)) == time(13, 0)
+    assert diario.cierre_sesion(date(2026, 12, 18)) == time(16, 0)
+    assert diario.cierre_sesion(date(2026, 12, 25)) == time(16, 0)
+    ny = diario.calendario.TZ_NUEVA_YORK
+    assert diario._horario_de_mercado(datetime(2026, 11, 27, 12, 0, tzinfo=ny))
+    assert not diario._horario_de_mercado(datetime(2026, 11, 27, 14, 0, tzinfo=ny))
+    assert diario._horario_de_mercado(datetime(2026, 12, 18, 15, 0, tzinfo=ny))
+    assert not diario._horario_de_mercado(datetime(2026, 12, 18, 17, 0, tzinfo=ny))
+
+
+def test_serie_dia_jornada_corta_sin_punto_extra(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    _cartera_propia(db, estrategia_id=None)
+    db.poner("from liga.compras where cartera_id = cast(:c as uuid)", [
+        _fila(id="c1", cartera_id=CARTERA, ticker="AAPL", tipo="compra",
+              acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+              fecha=date(2026, 11, 25), origen="manual"),
+        _fila(id="c2", cartera_id=CARTERA, ticker="MSFT", tipo="compra",
+              acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+              fecha=date(2026, 11, 25), origen="manual")])
+    dias = [date(2026, 11, 25), date(2026, 11, 26)]
+    cierres = {t: [precios.Cierre(d, 100.0) for d in dias] for t in ("AAPL", "MSFT", "SPY")}
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        t: cierres[t] for t in ts if t in cierres})
+    vivo = {"AAPL": _vivo_hoy(110, 10, date(2026, 11, 27)),
+            "MSFT": _vivo_hoy(95, -5, date(2026, 11, 27)),
+            "SPY": _vivo_hoy(103, 3, date(2026, 11, 27))}
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, ts: (vivo, "14:00"))
+    # 27-nov-2026 cierra a las 13:00 NY: a las 14:00 la sesion ya termino.
+    monkeypatch.setattr(rs, "_ahora_ny",
+                        lambda: datetime(2026, 11, 27, 14, 0, tzinfo=rs.TZ_NUEVA_YORK))
+    barras = {"AAPL": {"12:55": 110.0}, "MSFT": {"12:55": 95.0}, "SPY": {"12:55": 103.0}}
+    monkeypatch.setattr(rs.diario, "intradia", lambda tickers, sesion, ahora=None: barras)
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia").json()
+    assert datos["t"] == ["09:30", "12:55"]
+    assert datos["c"] == ["0.0000", "2.5000"]
+    assert datos["s"] == ["0.0000", "3.0000"]
+    assert datos["d"] == ["2026-11-27"] * 2
+    # Sin barras, la hora final es el cierre real de la sesion corta: 13:00.
+    barras.clear()
+    datos2 = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia").json()
+    assert datos2["t"] == ["09:30", "13:00"]
+    assert datos2["c"] == ["0.0000", "2.5000"]
+    assert datos2["s"] == ["0.0000", "3.0000"]
+
+
+def test_serie_dia_sin_barras_spy_desde_el_cierre_guardado(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db, vivo = _dia_setup(cliente, monkeypatch)
+    monkeypatch.setattr(rs, "_ahora_ny",
+                        lambda: datetime(2026, 12, 19, 12, 0, tzinfo=rs.TZ_NUEVA_YORK))
+    dias = [date(2026, 12, 15), date(2026, 12, 16), date(2026, 12, 17), date(2026, 12, 18)]
+    cierres = {
+        "AAPL": [precios.Cierre(d, 110.0 if d.day == 18 else 100.0) for d in dias],
+        "MSFT": [precios.Cierre(d, 95.0 if d.day == 18 else 100.0) for d in dias],
+        "SPY": [precios.Cierre(d, 103.0 if d.day == 18 else 100.0) for d in dias],
+    }
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        t: cierres[t] for t in ts if t in cierres})
+    for dato in vivo.values():
+        dato["hoy_pct"] = None
+    monkeypatch.setattr(rs.diario, "intradia", lambda tickers, sesion, ahora=None: {})
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia").json()
+    # Mercado cerrado: el SPY sale de su cierre guardado del viernes (+3 %), no de un cero.
+    assert datos["c"] == ["0.0000", "2.5000"]
+    assert datos["s"] == ["0.0000", "3.0000"]
+    assert datos["t"] == ["09:30", "16:00"]
+
+
+def test_serie_dia_sin_barras_spy_desconocido_vacio(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, _db, vivo = _dia_setup(cliente, monkeypatch)
+    vivo["SPY"]["hoy_pct"] = None
+    monkeypatch.setattr(rs.diario, "intradia", lambda tickers, sesion, ahora=None: {})
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia").json()
+    # Ni retorno vivo ni cierre guardado de hoy para el SPY: vacio, nunca 0,0000 falso.
+    assert datos["c"] == ["0.0000", "2.5000"]
+    assert datos["s"] == ["0.0000", ""]
+
+
+def test_serie_dia_suelta_conexion_antes_de_la_red(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db, vivo = _dia_setup(cliente, monkeypatch)
+    estados = []
+
+    def filas(db_, tickers):  # noqa: ANN001, ANN202
+        estados.append(("vivo", db_.released))
+        return vivo, "10:00"
+
+    monkeypatch.setattr(rs, "_filas_vivas", filas)
+
+    def intradia(tickers, sesion, ahora=None):  # noqa: ANN001, ANN202
+        estados.append(("intradia", db.released))
+        return {}
+
+    monkeypatch.setattr(rs.diario, "intradia", intradia)
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia").json()
+    assert datos["c"] == ["0.0000", "2.5000"]
+    assert estados == [("vivo", True), ("intradia", True)]
+
+
+def test_detalle_suelta_conexion_antes_de_vivo(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, _db, vivo = _dia_setup(cliente, monkeypatch)
+    sueltos = []
+
+    def filas(db_, tickers):  # noqa: ANN001, ANN202
+        sueltos.append(db_.released)
+        return vivo, "10:00"
+
+    monkeypatch.setattr(rs, "_filas_vivas", filas)
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}").json()
+    assert datos["dia_pct"] == "2.5000"
+    assert sueltos == [True]
+
+
+def test_resumen_suelta_conexion_antes_de_vivo(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    db.poner("from liga.carteras_propias where usuario_id", [
+        _fila(id=CARTERA, nombre="Mi cartera", estrategia_id=None)])
+    db.poner("from liga.compras p join liga.carteras_propias c", [
+        _fila(cartera_id=CARTERA, ticker="NVDA", acciones=Decimal("10"),
+              fecha=date(2026, 12, 15))])
+    db.poner("from liga.listas_seguimiento", [])
+    sueltos = []
+
+    def vivo_tickers(tickers):  # noqa: ANN001, ANN202
+        sueltos.append(db.released)
+        return {"NVDA": {"precio": Decimal("101.5"), "hoy_pct": Decimal("1.25"),
+                         "dia": date(2026, 12, 18)},
+                "SPY": {"precio": Decimal("100"), "hoy_pct": Decimal("0"),
+                        "dia": date(2026, 12, 18)}}
+
+    monkeypatch.setattr(diario, "vivo_tickers", vivo_tickers)
+    monkeypatch.setattr(rs, "_leer_cierres", lambda *a: {})
+    datos = c.get("/liga/yo/seguimiento").json()
+    assert datos["carteras"][0]["id"] == CARTERA
+    assert sueltos == [True]
+
+
+def _estrategia_hoy(monkeypatch, est_posiciones, est_cierres, vivo_est):  # noqa: ANN001, ANN202
+    # Cartera propia con punto vivo de hoy; lo que manda es el retorno de la estrategia.
+    posiciones = [_pos_ganancia("AAPL", [("compra", date(2026, 12, 14), 10, 100)])]
+    cierres = {"AAPL": _cierres_hasta_20([100] * 7)}
+    vivo = {"AAPL": _vivo_hoy(121, 10, date(2026, 12, 21)),
+            "SPY": _vivo_hoy(102, 0, date(2026, 12, 21)), **vivo_est}
+    monkeypatch.setattr(rs, "_serie_referencia", lambda *a, **k: (
+        [Decimal(0)] * 7, [Decimal(0)] * 7))
+    monkeypatch.setattr(rs, "_posiciones_estrategia", lambda db, e: est_posiciones)
+    monkeypatch.setattr(rs, "_posiciones_vigentes", lambda db, e, sesion: est_posiciones)
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        t: est_cierres[t] for t in ts if t in est_cierres})
+    return _serie_viva(monkeypatch, posiciones, cierres, vivo, estrategia_id="est1")
+
+
+def test_estrategia_hoy_pondera_por_valor_real(monkeypatch) -> None:  # noqa: ANN001
+    # A 50 % con previo 1000 (+10 %) y B 50 % con previo 10 (+2 %), base ayer: 6,0000 y no 9,9208.
+    out = _estrategia_hoy(
+        monkeypatch,
+        ([("AAPL", Decimal(50)), ("MSFT", Decimal(50))], date(2026, 12, 18)),
+        {"AAPL": [precios.Cierre(date(2026, 12, 18), 1000.0)],
+         "MSFT": [precios.Cierre(date(2026, 12, 18), 10.0)]},
+        {"AAPL": _vivo_hoy(1100, 10, date(2026, 12, 21)),
+         "MSFT": _vivo_hoy("10.2", 2, date(2026, 12, 21))})
+    assert out["e"][-1] == "6.0000"
+
+
+def test_estrategia_hoy_caja_rinde_cero(monkeypatch) -> None:  # noqa: ANN001
+    # 40/40 con 20 de caja: la caja no se normaliza, rinde 0 % y el retorno es 4,8000.
+    out = _estrategia_hoy(
+        monkeypatch,
+        ([("AAPL", Decimal(40)), ("MSFT", Decimal(40))], date(2026, 12, 18)),
+        {"AAPL": [precios.Cierre(date(2026, 12, 18), 1000.0)],
+         "MSFT": [precios.Cierre(date(2026, 12, 18), 10.0)]},
+        {"AAPL": _vivo_hoy(1100, 10, date(2026, 12, 21)),
+         "MSFT": _vivo_hoy("10.2", 2, date(2026, 12, 21))})
+    assert out["e"][-1] == "4.8000"
+
+
+def test_estrategia_hoy_deriva_desde_la_base(monkeypatch) -> None:  # noqa: ANN001
+    # A de 100 en la base a 200 al previo: pesa el doble hoy; 50/50 con A +3 % y B 0 da 2,0000.
+    out = _estrategia_hoy(
+        monkeypatch,
+        ([("AAPL", Decimal(50)), ("MSFT", Decimal(50))], date(2026, 12, 14)),
+        {"AAPL": _cierres_dias([100, 120, 140, 160, 200, 200, 200, 200]),
+         "MSFT": _cierres_dias([100] * 8)},
+        {"AAPL": _vivo_hoy(206, 3, date(2026, 12, 21)),
+         "MSFT": _vivo_hoy(100, 0, date(2026, 12, 21))})
+    assert out["e"][-1] == "2.0000"
+
+
+def test_estrategia_hoy_sin_cierre_base_vacia(monkeypatch) -> None:  # noqa: ANN001
+    # A un ticker le falta el cierre del dia base: retorno desconocido, vacio y nunca parcial.
+    out = _estrategia_hoy(
+        monkeypatch,
+        ([("AAPL", Decimal(50)), ("NVDA", Decimal(50))], date(2026, 12, 18)),
+        {"AAPL": [precios.Cierre(date(2026, 12, 18), 110.0)],
+         "NVDA": [precios.Cierre(date(2026, 12, 21), 121.0)]},
+        {"NVDA": _vivo_hoy(121, 10, date(2026, 12, 21))})
+    assert out["e"][-1] == ""
+
+
+def test_diaria_usd_nulo_sin_acciones_al_cierre_previo() -> None:
+    hoy = date(2026, 12, 18)
+    movs = {
+        "AAPL": [{"tipo": "compra", "acciones": Decimal("10"), "fecha": date(2026, 12, 15)},
+                 {"tipo": "venta", "acciones": Decimal("10"), "fecha": date(2026, 12, 17)}],
+        "MSFT": [{"tipo": "compra", "acciones": Decimal("10"), "fecha": date(2026, 12, 15)}],
+    }
+    vivo = {"AAPL": {"precio": Decimal("110"), "hoy_pct": Decimal("10")},
+            "MSFT": {"precio": Decimal("95"), "hoy_pct": Decimal("-5")}}
+    _pct, _fecha, por_pos, por_usd, total = rs._calcular_diaria(
+        movs, vivo, {}, hoy, [], [], {})
+    # Vendida antes del cierre previo: su dia_pct es el del titulo, su dinero es nulo.
+    assert por_pos["AAPL"] == "10.0000"
+    assert "AAPL" not in por_usd
+    assert por_usd["MSFT"] == Decimal("-50")
+    assert total == Decimal("-50")
+
+
+def test_ganancia_primera_compra_hoy_en_todos_los_periodos(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    _cartera_propia(db, estrategia_id=None)
+    db.poner("from liga.compras where cartera_id = cast(:c as uuid)", [
+        _fila(id="c1", cartera_id=CARTERA, ticker="MSFT", tipo="compra",
+              acciones=Decimal("10"), precio=Decimal("100"), importe=None,
+              fecha=date(2026, 12, 18), origen="manual")])
+    # Sin cierre de hoy en BD: la curva guardada esta vacia, pero la ganancia es la acumulada.
+    monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
+        "SPY": [precios.Cierre(date(2026, 12, 17), 100.0)]})
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, ts: (
+        {"MSFT": _vivo_hoy(110, 10, date(2026, 12, 18))}, "10:00"))
+    detalle = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}").json()
+    assert detalle["serie"]["c"] == []
+    assert detalle["serie"]["ganancia"] == "100"
+    for per in ("total", "semana", "mes", "ano"):
+        datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per={per}").json()
+        assert datos["c"] == []
+        assert datos["ganancia"] == "100"
+
+
+def _split_hoy_fixture(monkeypatch):  # noqa: ANN001, ANN202
+    # AAPL 10 a 100 el 14-dic, hoy 21-dic con split 2:1 a 55 (+0 %); MSFT 10 a 100, hoy 110 (+10 %).
+    manana = datetime(2026, 12, 21, 11, 0, tzinfo=rs.TZ_NUEVA_YORK)
+    monkeypatch.setattr(rs, "_ahora_ny", lambda: manana)
+    dias = [date(2026, 12, 14), date(2026, 12, 15), date(2026, 12, 16),
+            date(2026, 12, 17), date(2026, 12, 18)]
+    cierres = {
+        "AAPL": [precios.Cierre(d, 100 if i == 0 else 110) for i, d in enumerate(dias)],
+        "MSFT": [precios.Cierre(d, 100) for d in dias],
+        "SPY": [precios.Cierre(d, 100) for d in dias],
+    }
+    posiciones = [
+        {"ticker": "AAPL", "fecha": date(2026, 12, 14), "acciones": Decimal(10),
+         "precio": Decimal(100),
+         "movimientos": [{"tipo": "compra", "fecha": date(2026, 12, 14),
+                          "acciones": Decimal(10), "precio": Decimal(100)}]},
+        {"ticker": "MSFT", "fecha": date(2026, 12, 14), "acciones": Decimal(10),
+         "precio": Decimal(100),
+         "movimientos": [{"tipo": "compra", "fecha": date(2026, 12, 14),
+                          "acciones": Decimal(10), "precio": Decimal(100)}]},
+    ]
+    vivo = {
+        "AAPL": {"precio": Decimal(55), "hoy_pct": Decimal(0),
+                 "dia": date(2026, 12, 21), "split": Decimal(2)},
+        "MSFT": {"precio": Decimal(110), "hoy_pct": Decimal(10),
+                 "dia": date(2026, 12, 21)},
+    }
+    return cierres, posiciones, vivo
+
+
+def test_split_de_hoy_llega_desde_el_vivo(monkeypatch) -> None:  # noqa: ANN001
+    cierres, posiciones, vivo = _split_hoy_fixture(monkeypatch)
+    serie, _dias, _niveles = rs._calcular_series_para(
+        _Db(), date(2026, 12, 14), posiciones, None, "total", cierres, {},
+        cache_estrategia={}, vivo=vivo)
+    assert serie["c"][-1] == "10.0000"
+    assert serie["ganancia"] == "200"
+    # Con la fila de hoy ya guardada el split no se aplica dos veces.
+    serie2, _d2, _n2 = rs._calcular_series_para(
+        _Db(), date(2026, 12, 14), posiciones, None, "total", cierres,
+        {"AAPL": [(date(2026, 12, 21), Decimal(2))]}, cache_estrategia={}, vivo=vivo)
+    assert serie2["c"][-1] == "10.0000"
+    assert serie2["ganancia"] == "200"
+
+
+def test_splits_vivos_fusiona_sin_mutar_ni_duplicar() -> None:
+    hoy = date(2026, 12, 21)
+    guardados = {"AAPL": [(hoy, Decimal(2))], "MSFT": []}
+    fusion = rs._splits_vivos(guardados, {
+        "AAPL": {"split": Decimal(2)}, "MSFT": {"split": Decimal("0.1")},
+        "KO": {"split": Decimal(1)}}, hoy)
+    assert fusion["AAPL"] == [(hoy, Decimal(2))]
+    assert fusion["MSFT"] == [(hoy, Decimal("0.1"))]
+    assert "KO" not in fusion
+    assert guardados == {"AAPL": [(hoy, Decimal(2))], "MSFT": []}
+
+
+def test_retorno_estrategia_con_split_de_hoy_vivo(monkeypatch) -> None:  # noqa: ANN001
+    _cierres_f, _pos_f, vivo = _split_hoy_fixture(monkeypatch)
+    monkeypatch.setattr(rs, "_leer_cierres", lambda tickers, desde, hasta: {
+        "AAPL": [precios.Cierre(date(2026, 12, 18), 110)],
+        "MSFT": [precios.Cierre(date(2026, 12, 18), 100)]})
+    precargadas = ([("AAPL", Decimal(50)), ("MSFT", Decimal(50))], date(2026, 12, 18))
+    retorno = rs._retorno_estrategia_hoy(
+        _Db(), "e1", date(2026, 12, 21), vivo, precargadas)
+    assert retorno == Decimal("5")
+
+
+def test_filas_vivas_pasa_el_split_de_hoy(monkeypatch) -> None:  # noqa: ANN001
+    manana = datetime(2026, 12, 21, 11, 0, tzinfo=rs.TZ_NUEVA_YORK)
+    monkeypatch.setattr(rs, "_ahora_ny", lambda: manana)
+    monkeypatch.setattr(rs.diario, "vivo_tickers", lambda tickers: {
+        "AAPL": {"precio": Decimal(55), "hoy_pct": Decimal(0),
+                 "dia": date(2026, 12, 21), "split": 2.0}})
+    salida, _hora = rs._filas_vivas(None, ["AAPL"])
+    assert salida["AAPL"]["split"] == Decimal(2)
+
+
+def test_es_ticker_valido_usa_la_sesion_recibida(monkeypatch) -> None:  # noqa: ANN001
+    class _RespMinima:
+        def scalar(self):  # noqa: ANN202
+            return 7
+
+        def one_or_none(self):  # noqa: ANN202
+            return object()
+
+    class _DbMinima:
+        def __init__(self) -> None:
+            self.llamadas = 0
+
+        def execute(self, sql, params=None):  # noqa: ANN001, ANN202
+            self.llamadas += 1
+            return _RespMinima()
+
+    def prohibida():  # noqa: ANN202
+        raise AssertionError("abrio otra sesion")
+
+    monkeypatch.setattr(rs, "fabrica_sistema", prohibida)
+    db = _DbMinima()
+    assert rs._es_ticker_valido(db, "NVDA") is True
+    assert db.llamadas >= 2
+
+    class _DbRota(_DbMinima):
+        def execute(self, sql, params=None):  # noqa: ANN001, ANN202
+            raise TimeoutError("pool agotado")
+
+    with pytest.raises(TimeoutError):
+        rs._es_ticker_valido(_DbRota(), "NVDA")
+
+
+def test_intradia_vacia_cerrada_reintenta_en_60s(monkeypatch) -> None:  # noqa: ANN001
+    pedidos = []
+    respuestas = [{}, {"AAPL": {"10:00": 101.0}}]
+
+    def descargar_intradia(tickers, sesion):  # noqa: ANN001, ANN202
+        pedidos.append(list(tickers))
+        return respuestas[min(len(pedidos) - 1, 1)]
+
+    monkeypatch.setattr(diario.precios, "descargar_intradia", descargar_intradia)
+    diario.olvidar_vivo()
+    reloj = [5000.0]
+    cerrado = datetime(2026, 12, 18, 17, 0, tzinfo=diario.calendario.TZ_NUEVA_YORK)
+    sesion = date(2026, 12, 18)
+    assert diario.intradia(["AAPL"], sesion, ahora=cerrado, reloj=lambda: reloj[0]) == {}
+    assert diario.intradia(["AAPL"], sesion, ahora=cerrado, reloj=lambda: reloj[0]) == {}
+    assert len(pedidos) == 1
+    reloj[0] += 61
+    assert diario.intradia(["AAPL"], sesion, ahora=cerrado,
+                           reloj=lambda: reloj[0]) == {"AAPL": {"10:00": 101.0}}
+    assert len(pedidos) == 2
+
+
+def test_ventana_lustro_cartera_de_seis_semanas(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, tickers: ({}, None))
+    _cartera_propia(db, estrategia_id=None)
+    db.poner("from liga.compras where cartera_id", [
+        _fila(id="c1", ticker="NVDA", acciones=Decimal("10"), precio=Decimal("100"),
+              fecha=date(2025, 11, 12), origen="manual")])
+    dias = [date(2025, 11, 12) + timedelta(days=i) for i in range(43)]
+    monkeypatch.setattr(rs, "_serie_cartera", lambda *a: (
+        dias, [Decimal(i) for i in range(43)], []))
+    monkeypatch.setattr(rs, "_serie_referencia", lambda *a: (
+        [Decimal(i) / Decimal(2) for i in range(43)], []))
+    datos = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=lustro").json()
+    assert len(datos["c"]) == 43
+    assert datos["c"][-1] == "42.0000"
+    assert rs._objetivo_ventana(date(2028, 2, 29), "lustro") == date(2023, 2, 28)
+
+
+def _estrategia_intradia_mocks(monkeypatch, ahora, barras, vivo):  # noqa: ANN001, ANN202
+    monkeypatch.setattr(rs, "_ahora_ny", lambda: ahora)
+    monkeypatch.setattr(rs, "_splits_por_ticker", lambda tickers, desde: {})
+    monkeypatch.setattr(rs.diario, "intradia",
+                        lambda tickers, sesion, ahora_=None: barras)
+    monkeypatch.setattr(rs, "_leer_cierres", lambda tickers, desde, hasta: {
+        "AAPL": [precios.Cierre(date(2026, 12, 17), 100), precios.Cierre(date(2026, 12, 18), 110)],
+        "MSFT": [precios.Cierre(date(2026, 12, 17), 100), precios.Cierre(date(2026, 12, 18), 110)],
+        "SPY": [precios.Cierre(date(2026, 12, 17), 100), precios.Cierre(date(2026, 12, 18), 100)]})
+    return vivo
+
+
+def test_curva_intradia_estrategia_en_sesion(monkeypatch) -> None:  # noqa: ANN001
+    # A 50 % y B 50 % iguales al cierre previo; a las 09:35 A va +2 % y B aun no tiene barra.
+    ahora = datetime(2026, 12, 21, 10, 5, tzinfo=rs.TZ_NUEVA_YORK)
+    vivo = _estrategia_intradia_mocks(monkeypatch, ahora, {"AAPL": {"09:35": 112.2}}, {
+        "AAPL": {"precio": Decimal("113.3"), "hoy_pct": Decimal(3),
+                 "dia": date(2026, 12, 21)},
+        "MSFT": {"precio": Decimal(110), "hoy_pct": Decimal(0),
+                 "dia": date(2026, 12, 21)},
+        "SPY": {"precio": Decimal(100), "hoy_pct": Decimal(0),
+                "dia": date(2026, 12, 21)}})
+    precargadas = ([("AAPL", Decimal(50)), ("MSFT", Decimal(50))], date(2026, 12, 17))
+    tiempos, valores_e, _valores_s = rs._curva_intradia_estrategia(
+        _Db(), "e1", date(2026, 12, 21), vivo, precargadas, ahora)
+    assert tiempos[0] == "09:30"
+    assert valores_e[tiempos.index("09:35")] == Decimal("1")
+    assert tiempos[-1] == "10:05"
+    assert valores_e[-1] == Decimal("1.5")
+
+
+def test_curva_intradia_estrategia_al_cierre(monkeypatch) -> None:  # noqa: ANN001
+    # Al cierre A +4 % y B -1 %: 1.5, el retorno de hoy de la diaria.
+    ahora = datetime(2026, 12, 21, 17, 0, tzinfo=rs.TZ_NUEVA_YORK)
+    vivo = _estrategia_intradia_mocks(
+        monkeypatch, ahora,
+        {"AAPL": {"15:55": 114.4}, "MSFT": {"15:55": 108.9}, "SPY": {"15:55": 100.0}}, {
+            "AAPL": {"precio": Decimal("114.4"), "hoy_pct": Decimal(4),
+                     "dia": date(2026, 12, 21)},
+            "MSFT": {"precio": Decimal("108.9"), "hoy_pct": Decimal(-1),
+                     "dia": date(2026, 12, 21)},
+            "SPY": {"precio": Decimal(100), "hoy_pct": Decimal(0),
+                    "dia": date(2026, 12, 21)}})
+    precargadas = ([("AAPL", Decimal(50)), ("MSFT", Decimal(50))], date(2026, 12, 17))
+    tiempos, valores_e, _valores_s = rs._curva_intradia_estrategia(
+        _Db(), "e1", date(2026, 12, 21), vivo, precargadas, ahora)
+    assert valores_e[-1] == Decimal("1.5")
+
+
+def test_serie_dia_rellena_e_de_la_estrategia(monkeypatch) -> None:  # noqa: ANN001
+    ahora = datetime(2026, 12, 21, 10, 5, tzinfo=rs.TZ_NUEVA_YORK)
+    monkeypatch.setattr(rs, "_ahora_ny", lambda: ahora)
+    monkeypatch.setattr(rs, "_splits_por_ticker", lambda tickers, desde: {})
+    monkeypatch.setattr(rs.diario, "intradia",
+                        lambda tickers, sesion, ahora_=None: {"AAPL": {"09:35": 112.2}})
+    monkeypatch.setattr(rs, "_leer_cierres", lambda tickers, desde, hasta: {
+        "NVDA": [precios.Cierre(date(2026, 12, 17), 100), precios.Cierre(date(2026, 12, 18), 110)],
+        "AAPL": [precios.Cierre(date(2026, 12, 17), 100), precios.Cierre(date(2026, 12, 18), 110)],
+        "MSFT": [precios.Cierre(date(2026, 12, 17), 100), precios.Cierre(date(2026, 12, 18), 110)],
+        "SPY": [precios.Cierre(date(2026, 12, 17), 100), precios.Cierre(date(2026, 12, 18), 100)]})
+    vivo = {
+        "NVDA": {"precio": Decimal(110), "hoy_pct": Decimal(0), "dia": date(2026, 12, 21)},
+        "AAPL": {"precio": Decimal("113.3"), "hoy_pct": Decimal(3), "dia": date(2026, 12, 21)},
+        "MSFT": {"precio": Decimal(110), "hoy_pct": Decimal(0), "dia": date(2026, 12, 21)},
+        "SPY": {"precio": Decimal(100), "hoy_pct": Decimal(0), "dia": date(2026, 12, 21)}}
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db, tickers: (vivo, "10:05"))
+    agrupadas = [{"ticker": "NVDA", "acciones": Decimal(10),
+                  "movimientos": [{"tipo": "compra", "fecha": date(2026, 12, 17),
+                                   "acciones": Decimal(10)}],
+                  "splits": []}]
+    precargadas = ([("AAPL", Decimal(50)), ("MSFT", Decimal(50))], date(2026, 12, 17))
+    serie = rs._serie_dia_cartera(_Db(), agrupadas, "e1",
+                                  precargadas_estrategia=precargadas)
+    assert len(serie["e"]) == len(serie["t"])
+    assert Decimal(serie["e"][0]) == 0
+    assert Decimal(serie["e"][-1]) == Decimal("1.5")
+
+
+def test_hesion_ajusta_las_posiciones_con_el_split_de_hoy(monkeypatch) -> None:  # noqa: ANN001
+    monkeypatch.setattr(rs, "_splits_por_ticker", lambda tickers, desde: {})
+    compras = [_fila(id="c1", ticker="NVDA", tipo="compra", acciones=Decimal(10),
+                     precio=Decimal(100), fecha=date(2026, 12, 14), importe=None,
+                     origen="manual")]
+    vivo = {"NVDA": {"precio": Decimal(55), "hoy_pct": Decimal(0),
+                     "dia": date(2026, 12, 21), "split": Decimal(2)}}
+    posiciones = rs._hesion_cartera(_Db(), compras, vivo)
+    assert posiciones[0]["acciones"] == Decimal(20)
+    assert posiciones[0]["precio_medio"] == Decimal(50)
+
+
+def test_ganancia_con_split_guardado_hoy_y_cache_vieja(monkeypatch) -> None:  # noqa: ANN001
+    # Por la tarde ya hay fila de hoy con split=2, pero la cache de splits es de antes.
+    cierres, posiciones, vivo = _split_hoy_fixture(monkeypatch)
+    cierres["AAPL"] = [*cierres["AAPL"], precios.Cierre(date(2026, 12, 21), 55.0, split=2.0)]
+    cierres["MSFT"] = [*cierres["MSFT"], precios.Cierre(date(2026, 12, 21), 110.0)]
+    cierres["SPY"] = [*cierres["SPY"], precios.Cierre(date(2026, 12, 21), 100.0)]
+    monkeypatch.setattr(rs, "_ahora_ny", lambda: datetime(
+        2026, 12, 21, 17, 0, tzinfo=rs.TZ_NUEVA_YORK))
+    serie, _dias, _niveles = rs._calcular_series_para(
+        _Db(), date(2026, 12, 14), posiciones, None, "total", cierres, {},
+        cache_estrategia={}, vivo={})
+    assert serie["ganancia"] == "200"
+
+
+def test_venta_de_hoy_se_valida_en_unidades_nuevas(monkeypatch) -> None:  # noqa: ANN001
+    monkeypatch.setattr(rs, "_splits_por_ticker", lambda tickers, desde: {})
+    monkeypatch.setattr(rs, "_leer_cierres", lambda tickers, desde, hasta: {})
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db, tickers: (
+        {"NVDA": {"precio": Decimal(55), "hoy_pct": Decimal(0),
+                  "dia": date(2026, 12, 21), "split": Decimal(2)}}, "10:00"))
+    monkeypatch.setattr(rs, "_hoy_ny", lambda: date(2026, 12, 21))
+    splits = rs._splits_escritura({"NVDA"}, date(2026, 12, 14))
+    movs = [{"id": "c1", "tipo": "compra", "fecha": date(2026, 12, 14),
+             "acciones": Decimal(10)},
+            {"id": None, "tipo": "venta", "fecha": date(2026, 12, 21),
+             "acciones": Decimal(20)}]
+    rs._comprobar_sin_negativos(_Db(), "c1", "NVDA", movs, splits)
+
+
+def test_error_de_bd_no_devuelve_datos_falsos(monkeypatch) -> None:  # noqa: ANN001
+    from sqlalchemy.exc import TimeoutError as ErrorPool
+
+    def rota(*a, **k):  # noqa: ANN001, ANN202
+        raise ErrorPool("pool agotado")
+
+    monkeypatch.setattr(rs, "fabrica_sistema", rota)
+    monkeypatch.setattr(rs, "_SPLITS_DESCARGA_FONDO", False)
+    with pytest.raises(ErrorPool):
+        rs._buscar_en_snapshot("nv")
+    with pytest.raises(ErrorPool):
+        rs._cargar_snapshot_importacion()
+    with pytest.raises(ErrorPool):
+        rs._nombres_empresas(["NVDA"])
+    monkeypatch.setattr(rs, "_leer_cierres_por_tandas", rota)
+    rs._CACHE_SPLITS.pop("NVDA", None)
+    with pytest.raises(ErrorPool):
+        rs._splits_por_ticker(["NVDA"], date(2026, 12, 14))
+    monkeypatch.setattr(rs, "_cierres", rota)
+    with pytest.raises(ErrorPool):
+        rs._completar_estrategia(_Db(), {"e1": (["NVDA"], date(2026, 12, 14), None)})
+
+
+def test_curva_estrategia_deriva_con_dividendos_reinvertidos(monkeypatch) -> None:  # noqa: ANN001
+    """Ronda 7-4: A paga 10 de dividendo y cae a 90; su peso a la previa sigue siendo 50 %."""
+    from datetime import date as _d
+    from datetime import datetime as _dt
+
+    from app import precios
+    manana = _d(2026, 12, 21)
+    monkeypatch.setattr(rs, "_ahora_ny", lambda: _dt(2026, 12, 21, 15, 0, tzinfo=rs.TZ_NUEVA_YORK))
+    monkeypatch.setattr(rs, "_hoy_ny", lambda: manana)
+    cierres = {
+        "AAA": [precios.Cierre(_d(2026, 12, 16), 100.0),
+                precios.Cierre(_d(2026, 12, 17), 90.0, dividendo=10.0),
+                precios.Cierre(_d(2026, 12, 18), 90.0)],
+        "BBB": [precios.Cierre(_d(2026, 12, 16), 100.0), precios.Cierre(_d(2026, 12, 17), 100.0),
+                precios.Cierre(_d(2026, 12, 18), 100.0)],
+        "SPY": [precios.Cierre(_d(2026, 12, 16), 100.0), precios.Cierre(_d(2026, 12, 18), 100.0)],
+    }
+    monkeypatch.setattr(rs, "_leer_cierres", lambda *a, **k: cierres)
+    monkeypatch.setattr(rs.diario, "intradia", lambda tickers, dia, ahora=None: {
+        "AAA": {"09:35": 91.8}})
+    monkeypatch.setattr(rs.diario, "vivo_tickers", lambda tickers: {
+        "AAA": {"precio": 91.8, "hoy_pct": 2.0, "dia": manana},
+        "BBB": {"precio": 100.0, "hoy_pct": 0.0, "dia": manana},
+        "SPY": {"precio": 100.0, "hoy_pct": 0.0, "dia": manana}})
+    salida = rs._curva_intradia_estrategia(
+        _Db(), "e1", manana, None,
+        ([("AAA", Decimal(50)), ("BBB", Decimal(50))], _d(2026, 12, 16)),
+        _dt(2026, 12, 21, 15, 0, tzinfo=rs.TZ_NUEVA_YORK))
+    assert salida is not None
+    assert salida[0][:2] == ["09:30", "09:35"]
+    assert salida[1][1] == Decimal("1")
+
+
+def test_serie_dia_cartera_alinea_por_ultimo_valor_conocido(monkeypatch) -> None:  # noqa: ANN001
+    """Ronda 7-5: sin barras de la estrategia, ultimo valor conocido y el diario al final."""
+    monkeypatch.setattr(rs, "_ahora_ny", lambda: datetime(
+        2026, 12, 21, 17, 0, tzinfo=rs.TZ_NUEVA_YORK))
+    monkeypatch.setattr(rs.diario, "intradia",
+                        lambda tickers, sesion, ahora=None: {
+                            "NVDA": {"09:35": 100.0, "15:55": 104.0}})
+    monkeypatch.setattr(rs, "_leer_cierres", lambda tickers, desde, hasta: {
+        t: [precios.Cierre(date(2026, 12, 17), 100), precios.Cierre(date(2026, 12, 18), 110)]
+        for t in tickers})
+    vivo = {
+        "NVDA": {"precio": Decimal(110), "hoy_pct": Decimal(0), "dia": date(2026, 12, 21)},
+        "AAA": {"precio": Decimal("113.3"), "hoy_pct": Decimal(3), "dia": date(2026, 12, 21)},
+        "BBB": {"precio": Decimal(110), "hoy_pct": Decimal(0), "dia": date(2026, 12, 21)},
+        "SPY": {"precio": Decimal(100), "hoy_pct": Decimal(0), "dia": date(2026, 12, 21)}}
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db, tickers: (vivo, "17:00"))
+    agrupadas = [{"ticker": "NVDA", "acciones": Decimal(10),
+                  "movimientos": [{"tipo": "compra", "fecha": date(2026, 12, 17),
+                                   "acciones": Decimal(10)}],
+                  "splits": []}]
+    precargadas = ([("AAA", Decimal(50)), ("BBB", Decimal(50))], date(2026, 12, 17))
+    serie = rs._serie_dia_cartera(_Db(), agrupadas, "e1",
+                                  precargadas_estrategia=precargadas)
+    assert serie["t"] == ["09:30", "09:35", "15:55"]
+    assert serie["e"] == ["0.0000", "0.0000", "1.5000"]
+
+def _vis_cartera_dia(monkeypatch, fila_est, pro, vigentes):  # noqa: ANN001, ANN202
+    """Entorno de la serie dia de una cartera enlazada, con la fila de estrategia dada."""
+    from datetime import date as _d
+    from datetime import datetime as _dt
+    monkeypatch.setattr(rs, "_ahora_ny", lambda: _dt(2026, 12, 21, 10, 0, tzinfo=rs.TZ_NUEVA_YORK))
+    monkeypatch.setattr(rs, "_hoy_ny", lambda: _d(2026, 12, 21))
+    monkeypatch.setattr(rs, "_leer_cierres", lambda *a, **k: {
+        t: [precios.Cierre(_d(2026, 12, 17), 100), precios.Cierre(_d(2026, 12, 18), 100)]
+        for t in ("NVDA", "AAA", "BBB", "SPY")})
+    monkeypatch.setattr(rs.diario, "intradia", lambda tickers, dia, ahora=None: {
+        "NVDA": {"09:35": 101.0}})
+    monkeypatch.setattr(rs.diario, "vivo_tickers", lambda tickers: {
+        "NVDA": {"precio": 110.0, "hoy_pct": 0.0, "dia": _d(2026, 12, 21)},
+        "AAA": {"precio": 113.3, "hoy_pct": 1.5, "dia": _d(2026, 12, 21)},
+        "BBB": {"precio": 102.0, "hoy_pct": 0.5, "dia": _d(2026, 12, 21)},
+        "SPY": {"precio": 100.0, "hoy_pct": 0.0, "dia": _d(2026, 12, 21)}})
+    return fila_est, pro
+
+
+def _poner_cartera_enlazada(db, monkeypatch, fila_est, pro, vigentes):  # noqa: ANN001, ANN202
+    from datetime import date as _d
+    _cartera_propia(db, estrategia_id=ESTRATEGIA)
+    db.poner("from liga.estrategias e", [fila_est])
+    db.poner("liga.es_pro()", pro)
+    db.poner("from liga.compras", [_fila(
+        id=COMPRA, cartera_id=CARTERA, ticker="NVDA", acciones=Decimal(10),
+        precio=Decimal(100), fecha=_d(2026, 12, 14), tipo="compra", importe=Decimal(1000),
+        dividendo=None)])
+    monkeypatch.setattr(rs, "_posiciones_vigentes", lambda db2, eid, sesion: vigentes)
+
+
+def test_cartera_dia_e_privada_ajena_vacio(cliente, monkeypatch) -> None:  # noqa: ANN001
+    """Ronda 7-2: estrategia privada ajena enlazada: la cartera no inventa su e del dia."""
+    from types import SimpleNamespace as _NS
+    _, db = cliente
+    fila_est = _NS(dueno="99999999-9999-9999-9999-999999999999", tipo="usuario",
+                   visibilidad="privada", casa_clave="valor")
+    _poner_cartera_enlazada(db, monkeypatch, fila_est, True,
+                            ([("AAA", Decimal(50)), ("BBB", Decimal(50))],
+                             __import__("datetime").date(2026, 12, 17)))
+    _vis_cartera_dia(monkeypatch, fila_est, True, None)
+    c, _ = cliente
+    r = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia")
+    assert r.status_code == 200, r.text
+    assert r.json()["e"] == []
+
+
+def test_cartera_dia_e_casa_sin_pro_no_vivo(cliente, monkeypatch) -> None:  # noqa: ANN001
+    """Ronda 7-2: casa sin Pro: el e del dia no es el vivo, es desconocido por punto."""
+    from datetime import date as _d
+    from types import SimpleNamespace as _NS
+    _, db = cliente
+    fila_est = _NS(dueno="99999999-9999-9999-9999-999999999999", tipo="casa",
+                   visibilidad="privada", casa_clave="valor")
+    _poner_cartera_enlazada(db, monkeypatch, fila_est, False,
+                            ([("AAA", Decimal(50)), ("BBB", Decimal(50))], _d(2026, 12, 17)))
+    _vis_cartera_dia(monkeypatch, fila_est, False, None)
+    c, _ = cliente
+    r = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia")
+    assert r.status_code == 200, r.text
+    datos = r.json()
+    assert datos["e"] == [""] * len(datos["t"])
+
+
+def test_cartera_dia_e_casa_pro_vivo(cliente, monkeypatch) -> None:  # noqa: ANN001
+    """Ronda 7-2: casa con Pro: el e del dia es el intradia vivo de la estrategia."""
+    from datetime import date as _d
+    from types import SimpleNamespace as _NS
+    _, db = cliente
+    fila_est = _NS(dueno="99999999-9999-9999-9999-999999999999", tipo="casa",
+                   visibilidad="privada", casa_clave="valor")
+    _poner_cartera_enlazada(db, monkeypatch, fila_est, True,
+                            ([("AAA", Decimal(50)), ("BBB", Decimal(50))], _d(2026, 12, 17)))
+    _vis_cartera_dia(monkeypatch, fila_est, True, None)
+    c, _ = cliente
+    r = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=dia")
+    assert r.status_code == 200, r.text
+    assert r.json()["e"][-1] == "7.6500"
+
+
+def test_cerrado_precarga_y_completa_solo_cerradas(monkeypatch) -> None:  # noqa: ANN001
+    """Ronda 8-5: casa sin Pro pide la hoja solo cerrada; nada de serie plana al 0 %."""
+    capturado = {"tickers": None, "datos": None}
+
+    def tickers_ficha(db, eid, solo_cerradas=False):  # noqa: ANN001, ANN202
+        capturado["tickers"] = solo_cerradas
+        return (["AAA"], date(2026, 12, 14), None)
+
+    def datos_ficha(db, eid, **kwargs):  # noqa: ANN001, ANN202
+        capturado["datos"] = kwargs.get("solo_cerradas")
+        return {}
+
+    monkeypatch.setattr(rs, "_posiciones_vigentes", lambda db, e, sesion: None)
+    monkeypatch.setattr(rs.rendimiento, "tickers_ficha", tickers_ficha)
+    monkeypatch.setattr(rs.rendimiento, "datos_ficha", datos_ficha)
+    monkeypatch.setattr(rs, "_cierres", lambda db, ts, desde, hasta: {})
+    posiciones, tickers = rs._precargar_estrategia_usuario(
+        _Db(), [ESTRATEGIA], visibilidad_por_id={ESTRATEGIA: "cerrado"})
+    assert capturado["tickers"] is True
+    rs._completar_estrategia(_Db(), tickers, visibilidad_por_id={ESTRATEGIA: "cerrado"})
+    assert capturado["datos"] is True
+    assert posiciones == {ESTRATEGIA: None}

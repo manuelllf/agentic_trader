@@ -3,6 +3,7 @@ cierre, no espera al cierre de la jornada, y se guarda unos minutos en memoria. 
 
 from __future__ import annotations
 
+import threading
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -163,6 +164,54 @@ def test_cotizaciones_recientes_deduplica_y_respeta_ttl(monkeypatch) -> None:  #
     diario.cotizaciones_recientes(["NVDA"])
     assert pedidos[-1] == (["NVDA"], hoy - timedelta(days=7))
     assert len(pedidos) == 3
+    diario.olvidar_vivo()
+
+
+def _dos_a_la_vez(pedir, empezada, seguir):  # noqa: ANN001, ANN202
+    salidas: list[dict] = [{}, {}]
+
+    def pide(i: int) -> None:
+        salidas[i] = pedir()
+
+    primero = threading.Thread(target=pide, args=(0,))
+    primero.start()
+    assert empezada.wait(5)
+    segundo = threading.Thread(target=pide, args=(1,))
+    segundo.start()
+    segundo.join(0.2)
+    seguir.set()
+    primero.join(5)
+    segundo.join(5)
+    return salidas
+
+
+def test_dos_visitas_a_la_vez_reciben_los_mismos_precios(monkeypatch) -> None:  # noqa: ANN001
+    empezada, seguir, descargas = threading.Event(), threading.Event(), []
+
+    def lenta(valor):  # noqa: ANN001, ANN202
+        def descargar(tickers, _desde):  # noqa: ANN001, ANN202
+            descargas.append(list(tickers))
+            empezada.set()
+            seguir.wait(5)
+            return {t: valor for t in tickers}
+        return descargar
+
+    cierre = [precios.Cierre(date(2026, 12, 28), 10.0)]
+    monkeypatch.setattr(diario.precios, "descargar", lenta(cierre))
+    diario.olvidar_vivo()
+    salidas = _dos_a_la_vez(lambda: diario.cotizaciones_recientes(["NVDA"]), empezada, seguir)
+    assert salidas == [{"NVDA": cierre}] * 2
+    assert descargas == [["NVDA"]]
+
+    empezada.clear()
+    seguir.clear()
+    descargas.clear()
+    barras = {"10:00": 101.0}
+    monkeypatch.setattr(diario.precios, "descargar_intradia", lenta(barras))
+    salidas = _dos_a_la_vez(
+        lambda: diario.intradia(["NVDA"], date(2026, 12, 28)), empezada, seguir)
+    assert salidas == [{"NVDA": barras}] * 2
+    assert descargas == [["NVDA"]]
     diario.olvidar_vivo()
 
 

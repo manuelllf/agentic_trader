@@ -30,6 +30,25 @@ def test_validar_nombre_rechaza_reservado_con_422() -> None:
     assert exc.value.status_code == 422
 
 
+@pytest.mark.parametrize("ticker,nombre,esperado", [
+    ("ASML", "ASML Holding N.V. - New York Re", "ASML"),
+    ("KO", "Coca-Cola Company (The)", "Coca-Cola"),
+    ("TSM", "Taiwan Semiconductor ADR", "Taiwan Semiconductor"),
+    ("BRK-B", "Berkshire Hathaway Inc. - Class B", "Berkshire Hathaway"),
+    ("NVO", "Novo Nordisk A/S", "Novo Nordisk"),
+    ("XXXX", "Taiwan Semiconductor Manufacturing Company Ltd. ADR",
+     "Taiwan Semiconductor Manufacturing"),
+    ("XXXX", "Berkshire Hathaway Inc. - Class B", "Berkshire Hathaway"),
+    ("XXXX", "Novo Nordisk A/S", "Novo Nordisk"),
+    ("XXXX", "Apple Inc.", "Apple"),
+    ("XXXX", "Microsoft Corporation", "Microsoft"),
+])
+def test_corto_quita_colas_legales_y_de_clase(ticker: str, nombre: str, esperado: str) -> None:
+    from app.liga.nombres_empresas import corto
+
+    assert corto(ticker, nombre) == esperado
+
+
 def test_validar_nombre_nfkc_normaliza_lo_que_deja_pasar() -> None:
     # U+FB01 (ligadura "fi") se descompone a "fi" con NFKC.
     assert validar_nombre("ﬁesta") == "fiesta"

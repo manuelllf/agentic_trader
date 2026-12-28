@@ -138,6 +138,7 @@ def test_no_abre_sesion_de_bd_al_validar(
         raise AssertionError("No debe abrir ninguna sesión de BD")
 
     monkeypatch.setattr(app_db, "SessionLocal", _prohibida)
+    monkeypatch.setattr(app_db, "SessionLocalSistema", _prohibida)
     monkeypatch.setattr(liga_db, "SessionLocal", _prohibida)
 
     r = cliente.post(RUTA, json=RECETA_VALIDA, headers=ip)

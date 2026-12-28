@@ -184,6 +184,8 @@ _VIVO_TTL = 120.0   # segundos: la tabla pública no recalcula en cada visita
 _vivo_cache: dict[int, tuple[float, dict | None]] = {}
 _cache_tickers: dict[str, tuple[float, list[precios.Cierre]]] = {}
 _vivo_candado = threading.Lock()
+_vivo_listo = threading.Condition(_vivo_candado)
+_ESPERA_VUELO = 15.0   # segundos: tope para esperar la descarga que ya hizo otra visita
 _vivo_en_vuelo: set[int] = set()
 _tickers_en_vuelo: set[str] = set()
 _vivo_generacion = 0
@@ -197,7 +199,7 @@ def cotizaciones_recientes(tickers: list[str]) -> dict[str, list[precios.Cierre]
         return {}
     hoy = datetime.now(UTC).astimezone(calendario.TZ_NUEVA_YORK).date()
     # La red va sin candado: con el cerrojo puesto, una descarga lenta paraba a todos.
-    # Lo ya en vuelo lo devuelve la primera llamada; esta no duplica la descarga.
+    # Lo ya en vuelo no se descarga otra vez: sin dato fresco se espera a esa descarga.
     with _vivo_candado:
         ahora = time.monotonic()
         faltan = [t for t in unicos
@@ -215,7 +217,12 @@ def cotizaciones_recientes(tickers: list[str]) -> dict[str, list[precios.Cierre]
             for t in faltan:
                 _cache_tickers[t] = (marca, nuevas.get(t, []))
                 _tickers_en_vuelo.discard(t)
+            _vivo_listo.notify_all()
     with _vivo_candado:
+        _vivo_listo.wait_for(lambda: not any(
+            t in _tickers_en_vuelo and (
+                t not in _cache_tickers or ahora - _cache_tickers[t][0] >= 2 * _VIVO_TTL)
+            for t in unicos), timeout=_ESPERA_VUELO)
         return {t: _cache_tickers[t][1] for t in unicos if t in _cache_tickers}
 
 
@@ -240,10 +247,63 @@ def vivo_tickers(tickers: list[str]) -> dict[str, dict]:
             if len(validos) >= 2:
                 anterior = validos[-2]
                 hoy_pct = rentabilidad_sp(ordenada, anterior.dia, ultimo.dia)
-            salida[ticker] = {"precio": ultimo.cierre, "hoy_pct": hoy_pct, "dia": ultimo.dia}
+            salida[ticker] = {"precio": ultimo.cierre, "hoy_pct": hoy_pct, "dia": ultimo.dia,
+                              "dividendo": ultimo.dividendo, "split": ultimo.split}
         except Exception:
             logger.exception("No se pudo calcular el precio de %s", ticker)
     return salida
+
+
+# --- Barras intradia de la sesion (seguimiento, periodo dia) -------------------------------------
+
+_INTRA_TTL_ABIERTO = 60.0
+_INTRA_MAX = 256
+_cache_intradia: dict[str, tuple[float, date, dict[str, float]]] = {}
+_intra_en_vuelo: set[str] = set()
+_intra_candado = threading.Lock()
+_intra_listo = threading.Condition(_intra_candado)
+
+
+def intradia(tickers: list[str], sesion: date, ahora: datetime | None = None,
+             reloj=time.monotonic) -> dict[str, dict[str, float]]:  # noqa: ANN001
+    """Barras de 5 minutos de la sesion por ticker, en cache compartida; nunca lanza.
+    Con el mercado abierto la cache dura 60 s; cerrado, hasta la sesion siguiente."""
+    unicos = sorted({t for t in tickers if t})
+    if not unicos:
+        return {}
+    abierto = _horario_de_mercado(ahora or datetime.now(UTC))
+    # La red va sin candado y a lo sumo una descarga por ticker esta en vuelo.
+    with _intra_candado:
+        marca = reloj()
+        faltan = [t for t in unicos
+                  if not (_cache_intradia.get(t) and _cache_intradia[t][1] == sesion
+                          and marca < _cache_intradia[t][0])
+                  and t not in _intra_en_vuelo]
+        _intra_en_vuelo.update(faltan)
+    if faltan:
+        nuevas: dict[str, dict[str, float]] = {}
+        try:
+            nuevas = precios.descargar_intradia(faltan, sesion)
+        except Exception:
+            logger.exception("No se pudieron descargar las barras intradia")
+        with _intra_candado:
+            for t in faltan:
+                # Vacia no se guarda para siempre: con el mercado cerrado se reintenta pronto.
+                caduca = (reloj() + _INTRA_TTL_ABIERTO if abierto or not nuevas.get(t)
+                          else float("inf"))
+                _cache_intradia[t] = (caduca, sesion, dict(nuevas.get(t, {})))
+                _intra_en_vuelo.discard(t)
+            _intra_listo.notify_all()
+            while len(_cache_intradia) > _INTRA_MAX:
+                _cache_intradia.pop(next(iter(_cache_intradia)))
+    with _intra_candado:
+        _intra_listo.wait_for(lambda: not any(
+            t in _intra_en_vuelo and (
+                t not in _cache_intradia or _cache_intradia[t][1] != sesion)
+            for t in unicos), timeout=_ESPERA_VUELO)
+        return {t: dict(_cache_intradia[t][2]) for t in unicos
+                if t in _cache_intradia and _cache_intradia[t][1] == sesion
+                and _cache_intradia[t][2]}
 
 
 def superponer(cierres: dict[str, list[precios.Cierre]],
@@ -315,11 +375,20 @@ def _actualizar_cotizaciones(jornada_id: int, fabrica: Fabrica, generacion: int)
 CLAVE_PRECIOS_EN_LOTE = "liga.precios_en_lote"
 
 
+def cierre_sesion(dia: date) -> hora_del_dia:
+    """Cierre real de la sesion en Nueva York: 13:00 en dias cortos y 16:00 el resto."""
+    try:
+        cierre = calendario.calendario().schedule.loc[str(dia), "close"]
+        return cierre.astimezone(calendario.TZ_NUEVA_YORK).time()
+    except Exception:
+        return hora_del_dia(16, 0)
+
+
 def _horario_de_mercado(ahora: datetime) -> bool:
-    """Día de bolsa y entre las 9:30 y las 16:00 de Nueva York (hora del mercado)."""
+    """Dia de bolsa y entre la apertura y el cierre real de Nueva York (hora del mercado)."""
     local = ahora.astimezone(calendario.TZ_NUEVA_YORK)
     return (calendario.es_dia_de_bolsa(local.date())
-            and hora_del_dia(9, 30) <= local.time() < hora_del_dia(16, 0))
+            and hora_del_dia(9, 30) <= local.time() < cierre_sesion(local.date()))
 
 
 def _tickers_seguimiento(db: Session) -> list[str]:
@@ -403,6 +472,9 @@ def olvidar_vivo() -> None:
         _vivo_cache.clear()
         _cache_tickers.clear()
         _tickers_en_vuelo.clear()
+    with _intra_candado:
+        _cache_intradia.clear()
+        _intra_en_vuelo.clear()
 
 
 # --- El proceso ----------------------------------------------------------------------------------
@@ -523,12 +595,15 @@ def ejecutar(fabrica: Fabrica = fabrica_sistema, actor: str | None = None) -> di
             filas = precios.al_dia(db, inicio) if inicio else 0
             huecos = [omega.sincronizar(db, j, ultimo, actor) for j in _formadas(db)
                       if (ultimo := ultimo_dia(db, j)) is not None]
-            catalogo = _recargar_catalogo(fabrica, set(inicio))
+            db.commit()
+        # El catalogo va en su sesion y con la de la liga ya suelta: nunca dos a la vez.
+        catalogo = _recargar_catalogo(fabrica, set(inicio))
+        with sesion(fabrica) as db:
             auditar(db, "proceso.diario", None,
                     {"tickers": len(inicio), "filas": filas, "catalogo": catalogo}, actor)
             db.commit()
-            resultado = {"tickers": len(inicio), "filas": filas, "omega": huecos,
-                         "catalogo": catalogo}
+        resultado = {"tickers": len(inicio), "filas": filas, "omega": huecos,
+                     "catalogo": catalogo}
         # Lote aparte para la última cerrada: si un ticker suyo murió, el lote normal ya quedó.
         inicio_cerrada: dict[str, date] = {}
         try:
