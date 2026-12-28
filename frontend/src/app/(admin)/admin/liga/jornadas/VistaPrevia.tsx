@@ -11,6 +11,9 @@ const campos: Record<string, [string, string][]> = {
   formar: [["foto_id", "foto"], ["scan_run_id", "escaneo"], ["plan_b", "plan_b"], ["empresas", "empresas"], ["con_notas", "notas"], ["n_estrategias", "estrategias"], ["inscripciones", "estrategias"], ["n_omitidas", "omitidas"], ["tickers", "valores"], ["sin_precio", "sin_precio"], ["casa_por_crear", "casas"], ["pregunta_pendientes", "preguntas"], ["pregunta_coste_estimado_usd", "coste"]],
   diario: [["activo", "automatico"], ["n_tickers", "actualizar"], ["tickers", "actualizar"]],
   cerrar: [["filas", "cierran"], ["sp_rentabilidad", "sp"], ["faltan_cierres", "sin_cierre"]],
+  precios: [["tickers", "tickers"], ["ya_cargados", "ya_cargados"], ["pendientes", "pendientes"],
+            ["filas_guardadas", "guardadas"], ["filas_estimadas", "estimadas"],
+            ["en_marcha", "en_marcha"], ["tanda", "tanda"], ["tandas", "tandas"]],
 };
 /** Un valor más largo que esto baja a la segunda línea de la celda en vez de apretar el título. */
 const LARGO = 24;

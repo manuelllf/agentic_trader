@@ -111,6 +111,8 @@
   "admin_setting_auto_close_help": "Cierra la jornada al disponer de todos los cierres de bolsa necesarios.",
   "admin_setting_auto_form_title": "Formar la jornada sola",
   "admin_setting_auto_form_help": "Forma la jornada tras el corte de inscripción, con su foto y escaneo.",
+  "admin_setting_auto_prices_title": "Precios de todas las empresas al día",
+  "admin_setting_auto_prices_help": "Trae cada día los últimos cierres de las empresas que no están en la liga.",
   "admin_setting_auto_indexnow_title": "Avisar a Bing de las páginas nuevas",
   "admin_setting_auto_indexnow_help": "Avisa por IndexNow a Bing y otros buscadores al publicar un artículo o un acertijo.",
   "admin_setting_assets_calculator_title": "Calculadora de activos",
@@ -359,5 +361,17 @@
   "admin_pnl_aviso_agente_tarea_fallida": "Una tarea del agente ha fallado",
   "admin_pnl_aviso_fx_tasas_atrasadas": "Las tasas de cambio llevan dos días sin actualizarse",
   "admin_pnl_aviso_otro": "Aviso: {tipo}",
-  "admin_pnl_aviso_nuevo": "nuevo"
+  "admin_pnl_aviso_nuevo": "nuevo",
+  "admin_liga_process_prices": "precios de todas las empresas",
+  "admin_liga_prices_title": "Precios de todas las empresas",
+  "admin_liga_prices_running": "En marcha: tanda {tanda} de {tandas}",
+  "admin_liga_prices_note": "Baja 5 años de cierres de la última foto; corre en segundo plano y se puede relanzar.",
+  "admin_previa_tickers": "Empresas",
+  "admin_previa_ya_cargados": "Ya cargadas",
+  "admin_previa_pendientes": "Pendientes",
+  "admin_previa_guardadas": "Filas guardadas",
+  "admin_previa_estimadas": "Filas estimadas",
+  "admin_previa_en_marcha": "En marcha",
+  "admin_previa_tanda": "Tanda",
+  "admin_previa_tandas": "Tandas"
 }

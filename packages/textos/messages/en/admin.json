@@ -111,6 +111,8 @@
   "admin_setting_auto_close_help": "Closes the round once all required market closing prices are available.",
   "admin_setting_auto_form_title": "Form rounds automatically",
   "admin_setting_auto_form_help": "Forms the round after registration closes, using its snapshot and scan.",
+  "admin_setting_auto_prices_title": "Keep prices of all companies up to date",
+  "admin_setting_auto_prices_help": "Fetches the latest closes every day for companies outside the league.",
   "admin_setting_auto_indexnow_title": "Notify Bing of new pages",
   "admin_setting_auto_indexnow_help": "Notifies Bing and other IndexNow search engines when a post or puzzle is published.",
   "admin_setting_assets_calculator_title": "Asset calculator",
@@ -359,5 +361,17 @@
   "admin_pnl_aviso_agente_tarea_fallida": "An agent task failed",
   "admin_pnl_aviso_fx_tasas_atrasadas": "Exchange rates have not updated for two days",
   "admin_pnl_aviso_otro": "Alert: {tipo}",
-  "admin_pnl_aviso_nuevo": "new"
+  "admin_pnl_aviso_nuevo": "new",
+  "admin_liga_process_prices": "prices for all companies",
+  "admin_liga_prices_title": "Prices for all companies",
+  "admin_liga_prices_running": "Running: batch {tanda} of {tandas}",
+  "admin_liga_prices_note": "Downloads 5 years of closes for the latest snapshot; runs in the background and can be relaunched.",
+  "admin_previa_tickers": "Companies",
+  "admin_previa_ya_cargados": "Already loaded",
+  "admin_previa_pendientes": "Pending",
+  "admin_previa_guardadas": "Rows stored",
+  "admin_previa_estimadas": "Estimated rows",
+  "admin_previa_en_marcha": "Running",
+  "admin_previa_tanda": "Batch",
+  "admin_previa_tandas": "Batches"
 }

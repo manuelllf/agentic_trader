@@ -34,6 +34,9 @@ from app.liga.procesos import (  # noqa: I001
     premio,
     temporadas,
 )
+from app.liga.procesos import (
+    precios as proceso_precios,
+)
 from app.liga.procesos.comun import ErrorProceso
 
 router = APIRouter(prefix="/liga/admin", tags=["liga-admin"])
@@ -154,6 +157,21 @@ def diario_tabla(jornada_id: int, hasta: date | None = None) -> dict:
 
 
 # ---- Cerrar la jornada --------------------------------------------------------------------------
+
+@_procesos.get("/precios/estado", dependencies=ADMIN)
+def precios_estado() -> dict:
+    return _llamar(proceso_precios.estado)
+
+
+@_procesos.get("/precios/vista-previa", dependencies=ADMIN)
+def precios_vista_previa() -> dict:
+    return _llamar(proceso_precios.vista_previa)
+
+
+@_procesos.post("/precios/ejecutar", dependencies=ADMIN)
+def precios_ejecutar(ident: Identidad = Depends(require_admin)) -> dict:
+    return _llamar(proceso_precios.ejecutar, actor=ident.uid)
+
 
 @_procesos.get("/cerrar/estado", dependencies=ADMIN)
 def cerrar_estado(jornada_id: int) -> dict:

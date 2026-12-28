@@ -6,6 +6,7 @@ import { claveTituloAjuste } from "./etiquetas";
 describe("claveTituloAjuste", () => {
   it.each([
     ["calculadora.activos.activa", "admin_setting_assets_calculator_title", "admin_setting_assets_calculator_help"],
+    ["procesos.precios.auto", "admin_setting_auto_prices_title", "admin_setting_auto_prices_help"],
     ["procesos.indexnow.auto", "admin_setting_auto_indexnow_title", "admin_setting_auto_indexnow_help"],
   ])("resuelve título y ayuda en es y en para %s", (clave, titulo, ayuda) => {
     expect(claveTituloAjuste(clave)).toBe(titulo);

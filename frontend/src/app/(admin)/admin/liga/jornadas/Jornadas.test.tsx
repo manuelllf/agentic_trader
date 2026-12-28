@@ -69,6 +69,26 @@ describe("Jornadas", () => {
     expect(hoja().textContent).toContain("Todavía no"); expect(hoja().textContent).toContain("Aún no ha terminado la jornada.");
     expect(boton("Ejecutar", hoja())?.disabled).toBe(true);
   });
+  it("el cargador de precios pide su vista previa y lanza la carga en segundo plano", async () => {
+    vi.mocked(get).mockImplementation(async (ruta: string) => {
+      if (ruta.includes("precios/estado")) return { en_marcha: false } as never;
+      if (ruta.includes("precios/vista-previa")) return {
+        tickers: 5700, ya_cargados: 10, pendientes: 5690, filas_guardadas: 100,
+        filas_estimadas: 7000000, desde: "2021-12-28", esperada: "2026-12-24",
+      } as never;
+      if (ruta.includes("diario/estado")) return {} as never;
+      return { diario_activo: true, temporadas: [{ id: 1, nombre: "Temporada 1", cuenta: true, n_jornadas: 12, jornadas: [j] }], ultimo_intento: { foto: null } } as never;
+    });
+    vi.mocked(post).mockResolvedValue({ en_marcha: true, tanda: 1, tandas: 114 } as never);
+    vista = document.createElement("div"); document.body.append(vista); raiz = createRoot(vista);
+    await act(async () => { raiz.render(<NextIntlClientProvider locale="es" messages={mensajes}><JornadasAdmin /></NextIntlClientProvider>); });
+    await act(async () => { celda("Precios de todas las empresas")!.click(); });
+    const previa = hoja();
+    expect(previa.textContent).toContain("Ya cargadas");
+    expect(previa.textContent).toContain("5690");
+    await act(async () => { boton("Ejecutar", previa)!.click(); });
+    expect(post).toHaveBeenLastCalledWith("/liga/admin/procesos/precios/ejecutar", {}, 90000);
+  });
   it("lista el último intento de cada proceso y el cierre diario", async () => {
     await pintar({ ultimo_intento: { foto: null, cerrar: { cuando: "2026-11-13T17:42:00Z", ok: false, objeto: null, detalle: null } } });
     expect(vista.textContent).toContain("Cerrar jornada"); expect(vista.textContent).toContain("nunca"); expect(vista.textContent).toContain("falló");

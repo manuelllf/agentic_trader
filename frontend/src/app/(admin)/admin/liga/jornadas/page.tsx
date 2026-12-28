@@ -27,6 +27,8 @@ type Estado = {
 };
 // Catálogo de la calculadora de activos (`diario/estado`): campos aditivos, opcionales por si el backend es antiguo.
 type CatalogoEstado = { ultimo_cierre_catalogo?: string | null; tickers_catalogo_al_dia?: number };
+// Estado del cargador de precios (`precios/estado`): corre en un hilo cuando la web lo lanza.
+type PreciosEstado = { en_marcha: boolean; tanda?: number | null; tandas?: number | null; error?: string | null };
 type Accion = { proceso: string; titulo: string; cuerpo: Record<string, unknown> };
 
 const error = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
@@ -46,6 +48,7 @@ export default function JornadasAdmin() {
   const errorText = useCallback((e: unknown) => error(e, t("admin_generic_error")), [t]);
   const [estado, setEstado] = useState<Estado | null>(null);
   const [catalogo, setCatalogo] = useState<CatalogoEstado | null>(null);
+  const [preciosEstado, setPreciosEstado] = useState<PreciosEstado | null>(null);
   const [fallo, setFallo] = useState("");
   const [accion, setAccion] = useState<Accion | null>(null);
   const [previa, setPrevia] = useState<unknown>(null);
@@ -64,6 +67,7 @@ export default function JornadasAdmin() {
     get<Estado>("/liga/admin/procesos/estado").then(setEstado).catch((e) => setFallo(errorText(e)));
     // Dato secundario: si falla, el panel sigue sin esa fila.
     get<CatalogoEstado>("/liga/admin/procesos/diario/estado").then(setCatalogo).catch(() => setCatalogo(null));
+    get<PreciosEstado>("/liga/admin/procesos/precios/estado").then(setPreciosEstado).catch(() => setPreciosEstado(null));
   }, [errorText]);
   useEffect(cargar, [cargar]);
 
@@ -71,7 +75,9 @@ export default function JornadasAdmin() {
     setAccion(a); setPrevia(null); setHecho(null); setFalloHoja(""); setOcupado(true);
     setAceptarSinCierre(false);
     try {
-      setPrevia(await post(`/liga/admin/procesos/${a.proceso}/vista-previa`, a.cuerpo, 90_000));
+      setPrevia(a.proceso === "precios"
+        ? await get(`/liga/admin/procesos/precios/vista-previa`)
+        : await post(`/liga/admin/procesos/${a.proceso}/vista-previa`, a.cuerpo, 90_000));
     } catch (e) { setFalloHoja(errorText(e)); } finally { setOcupado(false); }
   };
 
@@ -189,6 +195,12 @@ export default function JornadasAdmin() {
               onClick={() => void abrir({ proceso: "diario", titulo: t("admin_liga_process_title_daily"), cuerpo: {} })} />
             <Celda titulo={t("admin_liga_dividend_check")} tono="accion" deshabilitada={ocupado}
               onClick={() => void abrir({ proceso: "dividendo", titulo: t("admin_liga_dividend_check"), cuerpo: {} })} />
+            <Celda titulo={t("admin_liga_prices_title")} tono="accion" deshabilitada={ocupado || preciosEstado?.en_marcha === true}
+              subtitulo={preciosEstado?.en_marcha
+                ? t("admin_liga_prices_running", { tanda: preciosEstado.tanda ?? 0, tandas: preciosEstado.tandas ?? 0 })
+                : preciosEstado?.error ?? t("admin_liga_prices_note")}
+              valor={preciosEstado?.en_marcha ? t("admin_liga_prices_running", { tanda: preciosEstado.tanda ?? 0, tandas: preciosEstado.tandas ?? 0 }) : undefined}
+              onClick={() => void abrir({ proceso: "precios", titulo: t("admin_liga_prices_title"), cuerpo: {} })} />
             <Celda titulo={t("admin_liga_resumen_probar_mensual")} tono="accion" deshabilitada={resumenOcupado} onClick={() => void probarResumen()} />
           </Grupo>
           {resumenError && <p className="pnl-solo-lector" role="alert">{resumenMensaje}</p>}

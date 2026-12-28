@@ -57,7 +57,8 @@ def deshacer_ajuste(filas: list[tuple[date, float, float, float]]) -> list[Cierr
     return sorted(out, key=lambda c: c.dia)
 
 
-def descargar(tickers: list[str], desde: date) -> dict[str, list[Cierre]]:
+def descargar(tickers: list[str], desde: date,
+              hilos: int | None = None) -> dict[str, list[Cierre]]:
     """Cierres, dividendos y splits de Yahoo desde `desde` hasta hoy, en bruto."""
     import math
 
@@ -68,7 +69,8 @@ def descargar(tickers: list[str], desde: date) -> dict[str, list[Cierre]]:
         return {}
     try:
         df = yf.download(tickers, start=desde, interval="1d", auto_adjust=False, actions=True,
-                         group_by="ticker", threads=True, progress=False, timeout=10)
+                         group_by="ticker", threads=True if hilos is None else hilos,
+                         progress=False, timeout=10)
     except Exception:
         logger.exception("Yahoo no devolvió cierres para %d tickers", len(tickers))
         return {}
@@ -194,6 +196,49 @@ def guardar(db: Session, ticker: str, cierres: list[Cierre], fuente: str = FUENT
     db.execute(stmt)
     db.commit()
     return len(filas)
+
+
+def guardar_lote(db: Session, filas: list[tuple[str, Cierre]]) -> int:
+    """Inserta muchas filas nuevas por COPY a una temporal, sin pisar dias ya guardados.
+
+    No confirma: la transaccion es de quien llama (una por tanda). Devuelve las insertadas."""
+    if not filas:
+        return 0
+    es_pg = db.get_bind().dialect.name == "postgresql"
+    db.execute(text(
+        "create temp table if not exists tmp_precios_carga ("
+        "ticker varchar(16) not null, dia date not null, cierre numeric(14,4) not null, "
+        "dividendo numeric(12,6) not null, split numeric(10,6) not null, "
+        "fuente varchar(16) not null)"))
+    db.execute(text("truncate tmp_precios_carga" if es_pg else "delete from tmp_precios_carga"))
+    if es_pg:
+        conn = db.connection().connection
+        cur = conn.cursor()
+        with cur.copy("COPY tmp_precios_carga (ticker, dia, cierre, dividendo, split, fuente) "
+                      "FROM STDIN") as copia:
+            for ticker, c in filas:
+                copia.write_row([ticker, c.dia.isoformat(), round(c.cierre, 4),
+                                 round(c.dividendo, 6), round(c.split, 6), FUENTE])
+    else:
+        db.execute(text(
+            "insert into tmp_precios_carga (ticker, dia, cierre, dividendo, split, fuente) "
+            "values (:t, :d, :c, :v, :s, :f)"),
+            [{"t": ticker, "d": c.dia, "c": round(c.cierre, 4), "v": round(c.dividendo, 6),
+              "s": round(c.split, 6), "f": FUENTE} for ticker, c in filas])
+    verbo = "insert" if es_pg else "insert or ignore"
+    cur = db.execute(text(
+        f"{verbo} into precio_cierre (ticker, dia, cierre, dividendo, split, fuente) "
+        "select ticker, dia, cierre, dividendo, split, fuente from tmp_precios_carga "
+        + ("on conflict (ticker, dia) do nothing" if es_pg else "")))
+    db.execute(text("truncate tmp_precios_carga" if es_pg else "delete from tmp_precios_carga"))
+    return cur.rowcount or 0
+
+
+def corregir_splits_lote(db: Session, arreglos: list[tuple[str, date, float]]) -> None:
+    """Pone splits en dias ya guardados, sin confirmar (la transaccion es del llamante)."""
+    if arreglos:
+        db.execute(text("update precio_cierre set split = :s where ticker = :t and dia = :d"),
+                   [{"s": s, "t": t, "d": d} for t, d, s in arreglos])
 
 
 def corregir_splits(db: Session, ticker: str, splits: list[tuple[date, float]]) -> None:

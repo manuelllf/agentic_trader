@@ -831,19 +831,20 @@ def empresa_hoja(ticker: str,
         intento_sesion = _historia_intento_en.get(valida) == esperada
         fallo_hasta = _historia_fallo_hasta.get(valida)
     fallo_vigente = fallo_hasta is not None and rs._ahora_ny() < fallo_hasta
+    # Con 5 anos ya en BD (del cargador global) el refresco no es descarga de 5 anos.
+    cargada_5a = bool(cierres) and min(c.dia for c in cierres) \
+        <= _menos_anos(rs._hoy_ny(), 5) + timedelta(days=10)
     completa = (ultima_dia is not None and ultima_dia >= esperada
-                and (pedida_5a
-                     or min(c.dia for c in cierres)
-                     <= _menos_anos(rs._hoy_ny(), 5) + timedelta(days=10)))
+                and (pedida_5a or cargada_5a))
     if completa:
         historia: Literal["lista", "cargando", "no_disponible"] = "lista"
     elif intento_sesion and (pedida_5a or fallo_vigente):
         historia = "lista" if cierres else "no_disponible"
-    elif not pedida_5a and _cupo_agotado():
+    elif not pedida_5a and not cargada_5a and _cupo_agotado():
         historia = "no_disponible"
     else:
         historia = "cargando"
-        _lanzar_historia(valida, esperada, cuenta_tope=not pedida_5a)
+        _lanzar_historia(valida, esperada, cuenta_tope=not pedida_5a and not cargada_5a)
 
     escaneo = _escaneo_en_juego()
     notas: NotasOut | None = None

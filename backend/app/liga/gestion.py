@@ -163,6 +163,11 @@ CATALOGO["procesos.indexnow.auto"] = AjusteMeta(
           "buscadores que usan IndexNow para que lo lean al momento. Google no lo usa. Apagado: "
           "no avisa y se enteran solos, más despacio.",
     tipo="interruptor", unidad=None, minimo=None, maximo=None, defecto=True)
+CATALOGO["procesos.precios.auto"] = AjusteMeta(
+    grupo="Procesos", titulo="Precios de todas las empresas al día",
+    ayuda="Cada día de bolsa, a las 19:00 de Nueva York, trae los últimos cierres de las empresas "
+          "que no están en la liga. Apagado: se quedan como estaban; la liga no se ve afectada.",
+    tipo="interruptor", unidad=None, minimo=None, maximo=None, defecto=True)
 CATALOGO["calculadora.activos.activa"] = AjusteMeta(
     grupo="Procesos", titulo="Calculadora de activos",
     ayuda="Deja usar la calculadora pública de activos y recarga cada día los cierres de su "

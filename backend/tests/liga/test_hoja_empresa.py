@@ -1084,3 +1084,15 @@ def test_serie_dia_un_solo_precio_conocido(cliente, entorno, monkeypatch) -> Non
     datos = _serie_empresa(cliente, entorno, monkeypatch, [], {}, {})
     assert datos["previo"] is None
     assert datos["p"] == ["101"]
+def test_historia_ya_cargada_no_cuenta_para_el_cupo(cliente, entorno, monkeypatch) -> None:  # noqa: ANN001
+    """Ronda E: si la historia de 5 anos ya esta en BD (cargador global), el refresco de la
+    ficha no es una descarga de 5 anos ni consume el cupo diario de 300."""
+    c, estado = cliente
+    lanzadas = []
+    monkeypatch.setattr(hoja, "_lanzar_historia",
+                        lambda ticker, esperada, cuenta_tope: lanzadas.append(cuenta_tope))
+    estado["cierres"] = {"KO": [precios.Cierre(date(2021, 12, 20), 10.0),
+                                precios.Cierre(date(2026, 12, 16), 100.0)]}
+    datos = c.get("/liga/yo/seguimiento/empresas/KO").json()
+    assert datos["historia"] == "cargando"
+    assert lanzadas == [False]

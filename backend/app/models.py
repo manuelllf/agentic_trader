@@ -1042,7 +1042,7 @@ class EquitySnapshot(Base):
 class PrecioCierre(Base):
     """Cierre de un ticker un día de bolsa, tal como se negoció, con el dividendo de fecha ex y el
     split que entra en vigor ese día. Nada ajustado: la rentabilidad se calcula al leer (ver
-    `app/precios.py`). Solo tickers de alguna cartera y el SPY."""
+    `app/precios.py`)."""
 
     __tablename__ = "precio_cierre"
 

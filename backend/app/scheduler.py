@@ -392,6 +392,14 @@ def _liga_avisos_cambios_job() -> None:
     avisos.job_empieza()
 
 
+@recursos.medido("mantenimiento de precios")
+def _liga_precios_mantenimiento_job() -> None:
+    """Ultimos dias de todas las empresas con historia, tras el cierre diario de la liga."""
+    from app.liga.procesos import precios
+
+    precios.job()
+
+
 @recursos.medido("precios en lote de la liga")
 def _liga_precios_job() -> None:
     """Cada 2 minutos en horario de mercado, si el interruptor de precios en lote está encendido."""
@@ -512,6 +520,14 @@ def start_scheduler() -> None:
     # Liga: el premio anual, una sola vez, cuando se cierra la última jornada de la temporada.
     scheduler.add_job(_liga_avisos_cambios_job, "interval", minutes=5, id="liga_avisos_cambios",
                       replace_existing=True, coalesce=True)
+    # Liga: mantenimiento de precios de todas las empresas, 19:00 ET (tras el diario de
+    # las 17:15, que incluye el dividendo tardio, y la foto de las 16:30).
+    scheduler.add_job(
+        _liga_precios_mantenimiento_job,
+        CronTrigger(day_of_week="mon-fri", hour=19, minute=0, timezone="America/New_York"),
+        id="liga_precios_mantenimiento", replace_existing=True, misfire_grace_time=3600,
+        coalesce=True,
+    )
     scheduler.add_job(_liga_precios_job, "interval", minutes=2, id="liga_precios_lote",
                       replace_existing=True, coalesce=True)
     # Premio de temporada apagado a mano: sin esto, cada 30 min calcularía premios pendientes.
