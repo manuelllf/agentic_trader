@@ -60,7 +60,8 @@ html[data-theme="dark"]:not([data-sin-sesion]) .lg main.pv { --accent: #63B8B1; 
 .lg .pv .pv-puntos { margin-top: var(--cab-aire, 24px); }
 /* Paginador horizontal */
 .lg .pv .pv-paginador {
-  display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
   scrollbar-width: none; margin: 8px 0 0; padding: 0;
 }
 .lg .pv .pv-paginador::-webkit-scrollbar { display: none; }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { crearAlturaPaginador } from "./alturaPaginador";
 
 /** Paginador horizontal nativo: la pagina de la prop manda si cambia por fuera, sin cortar el gesto ni saltar atras. */
 export function usePaginadorHorizontal({
@@ -43,6 +44,22 @@ export function usePaginadorHorizontal({
   const destinoProgramaticoRef = useRef<number | null>(null);
   const dedoAbajoRef = useRef(false);
   const pendienteExternaRef = useRef<number | null>(null);
+  const [altura] = useState(crearAlturaPaginador);
+  const montadoRef = useRef<{ el: HTMLElement; total: number } | null>(null);
+
+  // Sin dependencias a propósito: el paginador puede montarse después (al terminar una carga) sin que cambie nada más.
+  useLayoutEffect(() => {
+    const el = paginadorRef.current;
+    if (!activo || !el || total <= 0) {
+      if (montadoRef.current) altura.soltar();
+      montadoRef.current = null;
+      return;
+    }
+    if (montadoRef.current?.el === el && montadoRef.current.total === total) return;
+    montadoRef.current = { el, total };
+    altura.colocar(el, Math.max(0, Math.min(total - 1, pagina)));
+  });
+  useEffect(() => () => altura.soltar(), [altura]);
 
   useEffect(() => {
     colocadoRef.current = false;
@@ -152,6 +169,7 @@ export function usePaginadorHorizontal({
     const el = paginadorRef.current;
     if (!activo || !el || el.clientWidth <= 0 || total <= 0) return;
     colocadoRef.current = true;
+    altura.mover(el);
     const destino = destinoProgramaticoRef.current;
     if (destino !== null) {
       if (Math.abs(el.scrollLeft - destino * el.clientWidth) <= 1) {
@@ -170,7 +188,7 @@ export function usePaginadorHorizontal({
     } else {
       setEstado((prev) => ({ ...prev, progreso: pos }));
     }
-  }, [activo, total, onPagina]);
+  }, [activo, total, onPagina, altura]);
 
   return { paginadorRef, progreso: progresoVisible ?? pagina, irAPagina, alScroll };
 }

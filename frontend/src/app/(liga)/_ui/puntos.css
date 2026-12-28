@@ -41,3 +41,5 @@
 @media (prefers-reduced-motion: reduce) {
   .lg .pg-punto-pill { transition: none; }
 }
+/* Páginas del paginador que no están a la vista (alturaPaginador.ts): sin altura propia, visibles al deslizar. */
+.lg [data-pagina-aparte] { height: 0; position: relative; top: var(--pagina-desfase, 0px); }
