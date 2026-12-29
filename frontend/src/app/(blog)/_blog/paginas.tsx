@@ -50,11 +50,10 @@ export async function metadataBlog(idioma: Locale, slug?: string): Promise<Metad
   let tieneAlternativo = true;
   if (slug) {
     const otro: Locale = idioma === "es" ? "en" : "es";
-    try {
-      const [actual, alterno] = await Promise.all([leerPublicado(slug, idioma), leerPublicado(slug, otro).catch(() => null)]);
-      articulo = actual;
-      tieneAlternativo = alterno !== null;
-    } catch { return { title: textos.seo, description: textos.error, robots: { index: false } }; }
+    // Si falla el artículo principal, se propaga para responder 5xx y no cachear un 200 con noindex.
+    const [actual, alterno] = await Promise.all([leerPublicado(slug, idioma), leerPublicado(slug, otro).catch(() => null)]);
+    articulo = actual;
+    tieneAlternativo = alterno !== null;
     if (!articulo) notFound();
   }
   const title = articulo?.titulo ?? textos.seo;
@@ -83,16 +82,15 @@ export async function metadataBlog(idioma: Locale, slug?: string): Promise<Metad
 
 export async function Listado({ idioma }: { idioma: Locale }) {
   const textos = await textosBlog(idioma);
-  let articulos;
-  try { articulos = await listarPublicados(idioma); } catch { articulos = null; }
-  const [destacado, ...resto] = articulos ?? [];
+  const articulos = await listarPublicados(idioma);
+  const [destacado, ...resto] = articulos;
   const datos = { "@context": "https://schema.org", "@type": "Blog", name: textos.title, url: `${URL_PUBLICA}${rutaBlog(idioma)}`,
     inLanguage: idioma, publisher: { "@type": "Organization", name: "Vennett", url: URL_PUBLICA } };
   return <main lang={idioma} className="blog-listado">
     <script type="application/ld+json">{escaparJsonLd(datos)}</script>
     <h1 className="blog-titulo-grande">{textos.title}</h1>
     <Formulario idioma={idioma} titulo="blog_newsletter_title" />
-    {articulos === null ? <p role="alert">{textos.error}</p> : articulos.length === 0 ? <p>{textos.empty}</p> : <>
+    {articulos.length === 0 ? <p>{textos.empty}</p> : <>
       {destacado && <Destacado articulo={destacado} idioma={idioma} textos={textos} />}
       {resto.length > 0 && <ul className="blog-lista">{resto.map(articulo => <Fila key={articulo.slug} articulo={articulo} idioma={idioma} textos={textos} />)}</ul>}
     </>}
@@ -101,9 +99,8 @@ export async function Listado({ idioma }: { idioma: Locale }) {
 
 export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }) {
   const textos = await textosBlog(idioma);
-  let articulo;
-  try { articulo = await leerPublicado(slug, idioma); }
-  catch { return <main lang={idioma}><VolverALista idioma={idioma} textos={textos} /><p role="alert">{textos.error}</p></main>; }
+  // Los vecinos son secundarios; si falla el artículo principal se propaga para responder 5xx.
+  const articulo = await leerPublicado(slug, idioma);
   if (!articulo) notFound();
   let articulos;
   try { articulos = await listarPublicados(idioma); } catch { articulos = null; }
@@ -137,8 +134,8 @@ export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }
       <Formulario idioma={idioma} titulo="blog_newsletter_article_title" />
       {articulos === null && <p role="alert">{textos.error}</p>}
       <nav className="blog-vecinos">
-        {anterior && <Link href={rutaBlog(idioma, anterior.slug)}><span className="blog-etiqueta">{textos.previous}</span><span className="blog-vecino-titulo">{anterior.titulo}</span></Link>}
-        {siguiente && <Link href={rutaBlog(idioma, siguiente.slug)}><span className="blog-etiqueta">{textos.next}</span><span className="blog-vecino-titulo">{siguiente.titulo}</span></Link>}
+        {anterior && <Link prefetch={false} href={rutaBlog(idioma, anterior.slug)}><span className="blog-etiqueta">{textos.previous}</span><span className="blog-vecino-titulo">{anterior.titulo}</span></Link>}
+        {siguiente && <Link prefetch={false} href={rutaBlog(idioma, siguiente.slug)}><span className="blog-etiqueta">{textos.next}</span><span className="blog-vecino-titulo">{siguiente.titulo}</span></Link>}
       </nav>
       <script type="application/ld+json">{escaparJsonLd(datos)}</script>
     </article></main>;

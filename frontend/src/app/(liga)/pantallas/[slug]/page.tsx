@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props) {
   const p = pantallaPorSlug(slug);
   if (!p) notFound();
   const [t, idioma, detalle] = await Promise.all([
-    getTranslations(), getLocale(), leerDetallePantalla(p.slug).catch(() => null),
+    getTranslations(), getLocale(), leerDetallePantalla(p.slug),
   ]);
   const loc = normalizeLocale(idioma) ?? "es";
   const iso = detalle?.snapshot?.scan_fecha ?? null;
@@ -216,8 +216,9 @@ export default async function DetallePantalla({ params }: Props) {
   const p = pantallaPorSlug(slug);
   if (!p) notFound();
   const [tRaw, locale, detalle, indice] = await Promise.all([
-    getTranslations(), getLocale(), leerDetallePantalla(p.slug), leerIndicePantallas(),
+    getTranslations(), getLocale(), leerDetallePantalla(p.slug), leerIndicePantallas().catch(() => null),
   ]);
+  if (!detalle) notFound();
   const t: Traductor = (clave, valores) => tRaw(clave, valores);
   const idioma = normalizeLocale(locale) ?? "es";
   const meta = detalle?.pantalla ?? null;
@@ -333,9 +334,9 @@ export default async function DetallePantalla({ params }: Props) {
         <div className="sg-wrap">
           <JsonLd datos={datos} />
           <nav className="calc-migas" aria-label={t("pantallas_migas_aria")}>
-            <Link href="/">{t("pantallas_migas_inicio")}</Link>
+            <Link prefetch={false} href="/">{t("pantallas_migas_inicio")}</Link>
             <span aria-hidden="true">{"/"}</span>
-            <Link href="/screener">{t("pantallas_indice_titulo")}</Link>
+            <Link prefetch={false} href="/screener">{t("pantallas_indice_titulo")}</Link>
             <span aria-hidden="true">{"/"}</span>
             <span>{t(claveCorto(p.id))}</span>
           </nav>
@@ -401,7 +402,7 @@ export default async function DetallePantalla({ params }: Props) {
               <aside className="sg-cta-box" aria-label={t("pantalla_cta_titulo")}>
                 <h2>{t("pantalla_cta_titulo")}</h2>
                 <p>{t("pantalla_cta_texto")}</p>
-                <Link className="btn pri sg-cta-btn" href="/registrar?next=/crear">
+                <Link prefetch={false} className="btn pri sg-cta-btn" href="/registrar?next=/crear">
                   {t("pantalla_cta_estrategia")}
                 </Link>
               </aside>

@@ -109,7 +109,7 @@ export default async function PaginaEstrategia({ params }: Props) {
           <ul className="cu-grupo est-otras">
             {otrasEstrategias(e.slug).map(o => (
               <li key={o.slug}>
-                <Link className="cu-celda alta" href={`/estrategias/${o.slug}`}>
+                <Link prefetch={false} className="cu-celda alta" href={`/estrategias/${o.slug}`}>
                   <span className="t"><b>{CASA[o.clave].nombre}</b><small>{t(`estr_hub_${o.clave}`)}</small></span>
                   <span className="est-ver-reglas">{t("estr_estilo_ver_reglas")}</span>
                   <Chevron />
@@ -121,7 +121,7 @@ export default async function PaginaEstrategia({ params }: Props) {
           <ul className="cu-grupo est-guias">
             {GUIAS_GENERALES.map(g => (
               <li key={g.slug}>
-                <Link className="cu-celda" href={`/aprender/${g.slug}`}><span>{t(`learn_${g.clave}_t`)}</span><span /><Chevron /></Link>
+                <Link prefetch={false} className="cu-celda" href={`/aprender/${g.slug}`}><span>{t(`learn_${g.clave}_t`)}</span><span /><Chevron /></Link>
               </li>
             ))}
           </ul>

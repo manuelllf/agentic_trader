@@ -17,4 +17,15 @@ const mcp = createMcpHandler(
 
 const handler = conGuardas(mcp, { habilitado: () => process.env.MCP_PUBLIC_ENABLED === "true", porMinutoIp: LIMITES_MINUTO.publicoPorIp });
 
-export { handler as GET, handler as POST };
+// Respuesta ligera en GET: este servidor sin estado no ofrece stream SSE (405 es válido según la spec MCP).
+export function GET(): Response {
+  if (process.env.MCP_PUBLIC_ENABLED !== "true") {
+    return new Response("Not Found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+  return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null }), {
+    status: 405,
+    headers: { Allow: "POST", "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+export { handler as POST };

@@ -43,7 +43,7 @@ export default function Archivo({ idioma, actual, ultimo, fecha, indice, t }: {
       const entrada = indice?.find(e => e.numero === numero);
       const dia = entrada?.fecha ?? fechaDeNumero(fecha, actual, numero);
       const hecho = resueltoLocal(idioma, numero);
-      return <Link key={numero} href={rutaNumero(idioma, numero)}
+      return <Link key={numero} prefetch={false} href={rutaNumero(idioma, numero)}
         aria-current={actual === numero ? "page" : undefined} className={`cr-dia${hecho ? " hecho" : ""}`}
         aria-label={`${fechaCorta(idioma, dia, { dateStyle: "long" })}: ${t(hecho ? "cr_hecho" : "cr_pendiente")}`}>
         <span>{numero === ultimo ? t("cr_hoy") : fechaCorta(idioma, dia, { weekday: "short" })}</span>

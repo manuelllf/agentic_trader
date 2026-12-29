@@ -448,7 +448,7 @@ export function TablaPantalla({ id, familia, filas, resumen }: {
           </div>
         )}
         <span>{t("pantalla_pie_nota_tabla")}</span>
-        <Link href="/aprender">{t("pantalla_pie_como_calcula")}</Link>
+        <Link prefetch={false} href="/aprender">{t("pantalla_pie_como_calcula")}</Link>
       </div>
     </section>
   );

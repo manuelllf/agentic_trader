@@ -46,12 +46,12 @@ export async function metadataArchivoLista(idioma: Idioma): Promise<Metadata> {
     twitter: { card: "summary_large_image", title, description, images: [imagenMarca(idioma)] } };
 }
 
-// La lista llega del servidor con las pistas: así está en el HTML. Si la API falla, la página lo dice y deja reintentar.
+// La lista llega del servidor con las pistas; si la API falla se propaga para responder 5xx.
 export async function paginaArchivo(idioma: Idioma) {
-  const [indice, textos] = await Promise.all([listarPublicados(idioma).catch(() => null), catalogo(idioma)]);
+  const [indice, textos] = await Promise.all([listarPublicados(idioma), catalogo(idioma)]);
   // La lista es la página entera: se declara como colección para que los buscadores la lean así.
   const datos = { "@context": "https://schema.org", "@type": "CollectionPage", name: textos.cr_archivo_h1,
-    url: `${URL_PUBLICA}${rutaArchivo(idioma)}`, inLanguage: idioma, numberOfItems: indice?.length ?? 0 };
+    url: `${URL_PUBLICA}${rutaArchivo(idioma)}`, inLanguage: idioma, numberOfItems: indice.length };
   return <>
     <script type="application/ld+json">{escaparJsonLd(datos)}</script>
     <ArchivoPagina idioma={idioma} textos={textos} indice={indice} />
@@ -60,14 +60,13 @@ export async function paginaArchivo(idioma: Idioma) {
 
 export async function pagina(idioma: Idioma, numero?: string) {
   if (numero !== undefined && (!/^[1-9]\d*$/.test(numero) || !Number.isSafeInteger(Number(numero)))) notFound();
-  // El acertijo y el de hoy se piden a la vez: el navegador los recibe ya listos.
+  // Si falla la entrega principal se propaga (5xx); `hoy` en el archivo solo aporta `ultimo`.
   const [entrega, hoy] = await Promise.all([
-    leerPublicado(idioma, numero).catch(() => undefined),
+    leerPublicado(idioma, numero),
     numero === undefined ? undefined : leerPublicado(idioma).catch(() => undefined),
   ]);
   // Un número sin publicar es un 404; hoy sin acertijo es la página vacía, que deja suscribirse.
   if (entrega === null && numero !== undefined) notFound();
-  // Si la lectura falló, la página lo pide en el navegador y permite reintentar.
   const inicial = entrega ? { entrega, ultimo: hoy?.acertijo.numero ?? entrega.acertijo.numero } : null;
   return <Pagina key={`${idioma}:${numero ?? "hoy"}`} idioma={idioma} textos={await catalogo(idioma)}
     numero={numero === undefined ? undefined : Number(numero)} inicial={inicial} />;

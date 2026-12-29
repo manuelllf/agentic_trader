@@ -12,7 +12,7 @@ import type { ItemDirectorio } from "./_ui/DirectorioFila";
 
 export async function generateMetadata() {
   const [t, idioma, datos] = await Promise.all([
-    getTranslations(), getLocale(), leerIndicePantallas().catch(() => null),
+    getTranslations(), getLocale(), leerIndicePantallas(),
   ]);
   const loc = normalizeLocale(idioma) ?? "es";
   const iso = datos?.ultimo_escaneo ?? null;
@@ -97,7 +97,7 @@ export default async function IndicePantallas() {
         <div className="sg-wrap">
           <script type="application/ld+json">{escaparJsonLd(datosJson)}</script>
           <nav className="calc-migas" aria-label={t("pantallas_migas_aria")}>
-            <Link href="/">{t("pantallas_migas_inicio")}</Link>
+            <Link prefetch={false} href="/">{t("pantallas_migas_inicio")}</Link>
             <span aria-hidden="true">{"/"}</span>
             <span>{t("pantallas_indice_titulo")}</span>
           </nav>
@@ -118,13 +118,13 @@ export default async function IndicePantallas() {
                 <dd>{t("pantalla_como_nota_texto")}</dd>
               </div>
             </dl>
-            <Link className="sg-guia-link" href="/aprender">{t("pantalla_como_enlace")}</Link>
+            <Link prefetch={false} className="sg-guia-link" href="/aprender">{t("pantalla_como_enlace")}</Link>
           </section>
           <div className="sg-indice-cta">
             <div>
               <p>{t("pantalla_indice_cta_titulo")}<span>{t("pantalla_indice_cta_texto")}</span></p>
             </div>
-            <Link className="btn pri sg-cta-btn" href="/registrar?next=/crear">
+            <Link prefetch={false} className="btn pri sg-cta-btn" href="/registrar?next=/crear">
               {t("pantalla_cta_estrategia")}
             </Link>
           </div>

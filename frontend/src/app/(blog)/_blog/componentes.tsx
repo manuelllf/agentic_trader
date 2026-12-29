@@ -11,7 +11,7 @@ export const rutaBlog = (idioma: Locale, slug?: string) => `${idioma === "en" ? 
 
 // Volver a la lista desde un artículo. La cabecera y el pie son los de todo el sitio (layout).
 export function VolverALista({ idioma, textos }: { idioma: Locale; textos: Textos }) {
-  return <Link href={rutaBlog(idioma)} className="blog-atras"><span aria-hidden="true">‹</span> {textos.title}</Link>;
+  return <Link prefetch={false} href={rutaBlog(idioma)} className="blog-atras"><span aria-hidden="true">‹</span> {textos.title}</Link>;
 }
 
 // En las listas, solo la fecha corta; en el artículo, la fecha completa y el tiempo de lectura.
@@ -25,7 +25,7 @@ export function Fecha({ articulo, idioma, textos, corta = false }: { articulo: A
 
 export function Destacado({ articulo, idioma, textos }: { articulo: ArticuloResumen; idioma: Locale; textos: Textos }) {
   const minutos = String(Math.max(1, Math.round(articulo.palabras / 200)));
-  return <Link className="blog-destacado" href={rutaBlog(idioma, articulo.slug)}>
+  return <Link prefetch={false} className="blog-destacado" href={rutaBlog(idioma, articulo.slug)}>
     <div className="blog-destacado-cuerpo">
       <h2 className="blog-titulo">{articulo.titulo}</h2>
       <p className="blog-resumen">{articulo.resumen}</p>
@@ -42,7 +42,7 @@ export function Destacado({ articulo, idioma, textos }: { articulo: ArticuloResu
 }
 
 export function Fila({ articulo, idioma, textos }: { articulo: ArticuloResumen; idioma: Locale; textos: Textos }) {
-  return <li className="blog-fila"><Link href={rutaBlog(idioma, articulo.slug)}>
+  return <li className="blog-fila"><Link prefetch={false} href={rutaBlog(idioma, articulo.slug)}>
     <h2 className="blog-titulo">{articulo.titulo}</h2>
     <p className="blog-resumen">{articulo.resumen}</p>
     <Fecha articulo={articulo} idioma={idioma} textos={textos} corta />
@@ -100,7 +100,7 @@ export function Cuerpo({ cuerpo, idioma = "es" }: { cuerpo: string; idioma?: Loc
       a: ({ href, children }) => {
         const ruta = rutaInterna(href);
         return ruta
-          ? <Link href={rutaEnIdioma(ruta, idioma)}>{children}</Link>
+          ? <Link prefetch={false} href={rutaEnIdioma(ruta, idioma)}>{children}</Link>
           : <a href={href} rel={href && /^(https?:)?[\\/][\\/]/i.test(href) ? "noopener noreferrer" : undefined}>{children}</a>;
       },
       img: ({ src, alt, title }) => <Medio src={typeof src === "string" ? src : undefined} alt={alt} title={title} />,

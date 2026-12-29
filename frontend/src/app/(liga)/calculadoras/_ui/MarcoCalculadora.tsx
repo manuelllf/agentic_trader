@@ -113,7 +113,7 @@ export function MarcoCalculadora({
       <div className="calc-contenedor">
         <JsonLd datos={datos} />
         <nav className="calc-migas" aria-label={t("calc_migas_aria")}>
-          <Link href="/calculadoras">{t("calc_indice_titulo")}</Link>
+          <Link prefetch={false} href="/calculadoras">{t("calc_indice_titulo")}</Link>
           <span aria-hidden="true">/</span>
           <span>{t(calculadora.claveMiga)}</span>
         </nav>

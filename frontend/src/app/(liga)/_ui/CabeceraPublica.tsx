@@ -64,7 +64,7 @@ export function CabeceraPublica({ conSesion = false, enLiga = false }: { conSesi
     : { href: rutaEnIdioma("/entrar", idioma), etiqueta: t("account_entrar") };
   const crear = { href: rutaEnIdioma("/registrar?next=/crear", idioma), etiqueta: t("publico_crear") };
   const enlace = (m: (typeof MENU_PUBLICO)[number], clase?: string) => (
-    <Link key={m.id} className={clase} href={hrefPublico(m.ruta, idioma)}
+    <Link key={m.id} prefetch={false} className={clase} href={hrefPublico(m.ruta, idioma)}
       aria-current={m.id === activa ? "page" : undefined}>{clase ? <strong>{t(m.etiqueta)}</strong> : t(m.etiqueta)}</Link>
   );
   const deLiga = enLiga ? " cp-liga" : "";
@@ -72,14 +72,14 @@ export function CabeceraPublica({ conSesion = false, enLiga = false }: { conSesi
   return <>
     <header className={`cp-cab${deLiga}${hoja.abierta ? " cp-abierta" : ""}`}>
       <div className="cp-dentro">
-        <Link className="wordmark cp-marca" href={hrefPublico("/", idioma)} aria-label={t("publico_inicio_aria")}><Marca /></Link>
+        <Link prefetch={false} className="wordmark cp-marca" href={hrefPublico("/", idioma)} aria-label={t("publico_inicio_aria")}><Marca /></Link>
         <nav className="cp-nav" aria-label={t("publico_nav_aria")}>
           {MENU_PUBLICO.map((m) => enlace(m))}
         </nav>
         <div className="cp-der">
           <span className="cp-idioma"><SelectorIdioma actual={idioma} etiqueta={t("common_idioma")} enlaces={enlacesIdioma} /></span>
-          <Link className="btn small cp-acceso" href={acceso.href}>{acceso.etiqueta}</Link>
-          <Link className="btn pri small cp-crear" href={crear.href}>{crear.etiqueta}</Link>
+          <Link prefetch={false} className="btn small cp-acceso" href={acceso.href}>{acceso.etiqueta}</Link>
+          <Link prefetch={false} className="btn pri small cp-crear" href={crear.href}>{crear.etiqueta}</Link>
           <button ref={boton} type="button" className="cp-menu-btn" aria-expanded={hoja.abierta} aria-controls="cp-hoja"
             aria-label={t(hoja.abierta ? "publico_menu_cerrar" : "publico_menu_abrir")} onClick={hoja.alternar}>
             <IconoMenu cerrar={hoja.abierta} />
@@ -92,8 +92,8 @@ export function CabeceraPublica({ conSesion = false, enLiga = false }: { conSesi
       onClick={(e) => { if ((e.target as HTMLElement).closest("a")) hoja.cerrar(); }}>
       {MENU_PUBLICO.map((m) => enlace(m, "cp-fila"))}
       <div className="cp-hoja-pie">
-        <Link className="btn pri wide" href={crear.href}>{crear.etiqueta}</Link>
-        <Link className="btn wide" href={acceso.href}>{acceso.etiqueta}</Link>
+        <Link prefetch={false} className="btn pri wide" href={crear.href}>{crear.etiqueta}</Link>
+        <Link prefetch={false} className="btn wide" href={acceso.href}>{acceso.etiqueta}</Link>
         <SelectorIdioma actual={idioma} etiqueta={t("common_idioma")} enlaces={enlacesIdioma} />
       </div>
     </div>

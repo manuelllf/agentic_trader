@@ -58,7 +58,7 @@ export default async function IndiceCalculadoras() {
 
         <div className="calc-grid-tarjetas">
           {calculadoras.map((c) => (
-            <Link key={c.slug} className="calc-tarjeta" href={c.ruta}>
+            <Link key={c.slug} prefetch={false} className="calc-tarjeta" href={c.ruta}>
               <span className="calc-tile">
                 <IconoCalculadora />
               </span>

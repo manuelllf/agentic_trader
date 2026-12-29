@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { reglasCachePublica } from "./src/lib/cachePublica";
 
 // Cabeceras base de seguridad para TODAS las rutas (aplican igual en Vercel).
 // La CSP con nonce por petición la añade `src/proxy.ts`. Aquí NO va ninguna `Content-Security-Policy`:
@@ -46,7 +47,7 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [{ source: "/:path*", headers: securityHeaders }, ...reglasCachePublica()];
   },
   // El alias automático de Vercel no admite redirección por su API: va aquí.
   async redirects() {

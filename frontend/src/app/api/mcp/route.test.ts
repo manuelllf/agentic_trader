@@ -42,7 +42,28 @@ describe("MCP público", () => {
   it("está apagado salvo que se encienda", async () => {
     vi.stubEnv("MCP_PUBLIC_ENABLED", "");
     expect((await moderna("server/discover")).status).toBe(404);
-    expect((await GET(new Request("https://vennett.app/api/mcp"))).status).toBe(404);
+    expect((await GET()).status).toBe(404);
+  });
+
+  it("GET ligero devuelve 405 con Allow: POST y el mismo cuerpo JSON-RPC", async () => {
+    const r = await GET();
+    expect(r.status).toBe(405);
+    expect(r.headers.get("allow")).toBe("POST");
+    expect(r.headers.get("content-type")).toContain("application/json");
+    expect(await r.json()).toEqual({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null });
+  });
+
+  it("las herramientas de screener y liga usan AbortSignal.timeout en fetch", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockRejectedValue(new DOMException("timeout", "TimeoutError"));
+    const pantallas = await llamar("list_stock_screens");
+    expect(pantallas.cuerpo.result?.isError).toBe(true);
+    const liga = await llamar("get_league_standings");
+    expect(liga.cuerpo.result?.isError).toBe(true);
+    const hist = await llamar("get_house_round_history");
+    expect(hist.cuerpo.result?.isError).toBe(true);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect((init as RequestInit | undefined)?.signal).toBeInstanceOf(AbortSignal);
+    }
   });
 
   it("se descubre sin handshake y anuncia herramientas", async () => {

@@ -54,7 +54,7 @@ it.each([
   expect(metadata.description).toBeTruthy();
 });
 
-it("la lista del archivo se pinta con lo que da la API y, si falla, con el error", async () => {
+it("la lista del archivo se pinta con lo que da la API y propaga el error si falla el backend", async () => {
   const entrada = { numero: 1, fecha: "2020-01-01", nivel: "facil", longitud: 5, pista: [{ texto: "Pista", papel: null }] };
   vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => [entrada] } as Response);
   // La página es un fragmento: el JSON-LD de colección y, después, la lista.
@@ -63,9 +63,9 @@ it("la lista del archivo se pinta con lo que da la API y, si falla, con el error
   expect(bien.props.children[1].props).toMatchObject({ idioma: "es", indice: [entrada] });
   expect(JSON.parse(bien.props.children[0].props.children)).toMatchObject({ "@type": "CollectionPage", numberOfItems: 1 });
   vi.mocked(fetch).mockResolvedValue({ ok: false, status: 503 } as Response);
-  const mal = await ListaEn() as Fragmento;
-  expect(mal.props.children[1].props).toMatchObject({ idioma: "en", indice: null });
-  expect(JSON.parse(mal.props.children[0].props.children)).toMatchObject({ numberOfItems: 0 });
+  await expect(ListaEn()).rejects.toThrow("Criptico API unavailable");
+  await expect(Hoy()).rejects.toThrow("Criptico API unavailable");
+  await expect(Archivo({ params: Promise.resolve({ numero: "12" }) })).rejects.toThrow("Criptico API unavailable");
 });
 
 it("sin acertijo hoy se indexa; el archivo numerado no se indexa y sin publicar da 404", async () => {

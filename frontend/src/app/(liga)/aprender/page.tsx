@@ -28,11 +28,11 @@ export default async function Aprender() {
     <div className="pg">
       <JsonLd datos={migas} />
       <h1>{t("learn_heading")}</h1>
-      <p className="pg-lead">{t.rich("learn_lead", { link: c => <Link href="/como-funciona">{c}</Link> })}</p>
+      <p className="pg-lead">{t.rich("learn_lead", { link: c => <Link prefetch={false} href="/como-funciona">{c}</Link> })}</p>
       <PrimerosPasos ciclo={ciclo} />
       <p className="cu-cab">{t("learn_guias_titulo")}</p>
       <ul className="cu-grupo numerado ap-guias">{guias.map((g, i) => <li key={g.slug}>
-        <Link className="cu-celda con-n alta" href={`/aprender/${g.slug}`}>
+        <Link prefetch={false} className="cu-celda con-n alta" href={`/aprender/${g.slug}`}>
           <span className="n">{i + 1}</span>
           <span className="t"><b>{t(`learn_${g.clave}_t`)}</b><small>{t(`learn_${g.clave}_desc`)}</small></span>
           <span className="valor">{t("learn_minutos", { n: g.minutos })}</span>
@@ -41,7 +41,7 @@ export default async function Aprender() {
       </li>)}</ul>
       <p className="cu-cab">{t("learn_generales_titulo")}</p>
       <ul className="cu-grupo ap-mas-guias">{GUIAS_GENERALES.map(g => <li key={g.slug}>
-        <Link className="cu-celda alta" href={`/aprender/${g.slug}`}>
+        <Link prefetch={false} className="cu-celda alta" href={`/aprender/${g.slug}`}>
           <span className="t"><b>{t(`learn_${g.clave}_t`)}</b><small>{t(`learn_${g.clave}_desc`)}</small></span>
           <span className="valor">{t("learn_minutos", { n: g.minutos })}</span>
           <Chevron />
@@ -51,7 +51,7 @@ export default async function Aprender() {
         <div className="ap-extra">
           <p className="cu-cab">{t("estr_aprender_titulo")}</p>
           <ul className="cu-grupo"><li>
-            <Link className="cu-celda alta" href="/estrategias">
+            <Link prefetch={false} className="cu-celda alta" href="/estrategias">
               <span className="t"><b>{t("estr_aprender_nombre")}</b><small>{t("estr_aprender_desc")}</small></span>
               <span />
               <Chevron />
@@ -61,7 +61,7 @@ export default async function Aprender() {
         <div className="ap-extra">
           <p className="cu-cab">{t("estr_aprender_estilos_titulo")}</p>
           <ul className="cu-grupo"><li>
-            <Link className="cu-celda alta" href="/estrategias">
+            <Link prefetch={false} className="cu-celda alta" href="/estrategias">
               <span className="t"><b>{t("estr_aprender_estilos_nombre")}</b><small>{t("estr_aprender_estilos_desc")}</small></span>
               <span />
               <Chevron />
@@ -71,7 +71,7 @@ export default async function Aprender() {
         <div className="ap-extra">
           <p className="cu-cab">{t("learn_calc_titulo")}</p>
           <ul className="cu-grupo"><li>
-            <Link className="cu-celda alta" href="/calculadoras">
+            <Link prefetch={false} className="cu-celda alta" href="/calculadoras">
               <span className="t"><b>{t("learn_calc_nombre", { n: conActivos ? 6 : 5 })}</b><small>{t("learn_calc_desc", { activos: conActivos ? "si" : "no" })}</small></span>
               <span />
               <Chevron />

@@ -61,7 +61,7 @@ export default async function PaginaGuia({ params }: Props) {
   return <main className="scroll lv-pagina pg-pagina">
     <div className={general ? "pg" : "pg con-indice"}>
       {!general && <nav className="pg-indice" aria-label={t("learn_guias_titulo")}>
-        {visibles.map((x, j) => <Link key={x.slug} href={`/aprender/${x.slug}`} aria-current={j === indice ? "page" : undefined}><span>{j + 1}</span>{t(`learn_${x.clave}_t`)}</Link>)}
+        {visibles.map((x, j) => <Link key={x.slug} prefetch={false} href={`/aprender/${x.slug}`} aria-current={j === indice ? "page" : undefined}><span>{j + 1}</span>{t(`learn_${x.clave}_t`)}</Link>)}
       </nav>}
       <JsonLd datos={datos} />
       <p className="pg-de">{t("learn_minutos", { n: g.minutos })}</p>
@@ -71,22 +71,22 @@ export default async function PaginaGuia({ params }: Props) {
       {(SCREENER_GUIA[g.clave]?.length ?? 0) > 0 && <>
         <h2 className="pg-sec">{t("learn_screener_titulo")}</h2>
         <ul className="cu-grupo">{(SCREENER_GUIA[g.clave] ?? []).map(id => PANTALLAS.find(p => p.id === id)).filter(Boolean).map(p => <li key={p!.id}>
-          <Link className="cu-celda alta" href={`/screener/${p!.slug}`}><span className="t"><b>{t(claveCorto(p!.id))}</b></span><span /><Chevron /></Link>
+          <Link prefetch={false} className="cu-celda alta" href={`/screener/${p!.slug}`}><span className="t"><b>{t(claveCorto(p!.id))}</b></span><span /><Chevron /></Link>
         </li>)}</ul>
       </>}
       <p className="pg-firma">{t.rich("firma_articulo", { autor: AUTOR_PUBLICO, ...enlacesFirma(normalizeLocale(locale) ?? "es") })}</p>
       {general && <>
         <p className="cu-cab">{t("learn_gen_leer_mas")}</p>
         <ul className="cu-grupo">{GUIAS_GENERALES.filter(x => x.slug !== guia).map(x => <li key={x.slug}>
-          <Link className="cu-celda alta" href={`/aprender/${x.slug}`}><span className="t"><b>{t(`learn_${x.clave}_t`)}</b></span><span /><Chevron /></Link>
+          <Link prefetch={false} className="cu-celda alta" href={`/aprender/${x.slug}`}><span className="t"><b>{t(`learn_${x.clave}_t`)}</b></span><span /><Chevron /></Link>
         </li>)}</ul>
       </>}
       <ul className="cu-grupo"><li>
         {general
-          ? <Link className="cu-celda alta" href="/aprender"><span className="t"><b>{t("learn_gen_volver")}</b></span><span /><Chevron /></Link>
+          ? <Link prefetch={false} className="cu-celda alta" href="/aprender"><span className="t"><b>{t("learn_gen_volver")}</b></span><span /><Chevron /></Link>
           : siguiente
-            ? <Link className="cu-celda alta" href={`/aprender/${siguiente.slug}`}><span className="t"><small>{t("learn_siguiente")}</small><b>{t(`learn_${siguiente.clave}_t`)}</b></span><span /><Chevron /></Link>
-            : <Link className="cu-celda alta" href="/crear"><span className="t"><small>{t("learn_fin_t")}</small><b>{t("learn_fin_accion")}</b></span><span /><Chevron /></Link>}
+            ? <Link prefetch={false} className="cu-celda alta" href={`/aprender/${siguiente.slug}`}><span className="t"><small>{t("learn_siguiente")}</small><b>{t(`learn_${siguiente.clave}_t`)}</b></span><span /><Chevron /></Link>
+            : <Link prefetch={false} className="cu-celda alta" href="/crear"><span className="t"><small>{t("learn_fin_t")}</small><b>{t("learn_fin_accion")}</b></span><span /><Chevron /></Link>}
       </li></ul>
       <p className="cu-pie">{t.rich("learn_ayuda", { correo: () => <Contacto uso="general" /> })}</p>
     </div>

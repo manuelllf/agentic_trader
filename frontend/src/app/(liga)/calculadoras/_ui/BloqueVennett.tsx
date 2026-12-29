@@ -88,10 +88,10 @@ export function BloqueVennett({ datos }: { datos: DatosVennett | null }) {
       <p className="calc-vennett-aviso">{t("calc_vennett_aviso", { fecha })}</p>
 
       <div className="calc-vennett-enlaces">
-        <Link className="calc-btn" href={`/estrategias/${slug}`}>
+        <Link prefetch={false} className="calc-btn" href={`/estrategias/${slug}`}>
           {t("calc_vennett_ver_estilo")}
         </Link>
-        <Link className="calc-btn" href="/crear">
+        <Link prefetch={false} className="calc-btn" href="/crear">
           {t("calc_vennett_probar")}
         </Link>
       </div>

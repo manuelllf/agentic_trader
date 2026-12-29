@@ -116,7 +116,7 @@ export function DirectorioFila({ item }: { item: ItemDirectorio }) {
 
   return (
     <li>
-      <Link className="sg-dir-row" href={`/screener/${item.slug}`}>
+      <Link prefetch={false} className="sg-dir-row" href={`/screener/${item.slug}`}>
         <span className="sg-dir-txt">
           <span className="sg-dir-tit">{t(`pantalla_${item.id}_titulo`)}</span>
           <span className="sg-dir-desc">{t(`pantalla_${item.id}_regla_corta`)}</span>

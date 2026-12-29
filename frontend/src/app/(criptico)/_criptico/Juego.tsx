@@ -203,7 +203,7 @@ export default function Juego({ acertijo: a, textos, ultimoNumero = a.numero, de
           {recientes.length > 0 && <section className="cr-bloque cr-recientes" aria-label={t("cr_archivo")}>
             <div className="cr-encabezado">
               <h2>{t("cr_archivo")}</h2>
-              <Link className="cr-enlace" href={rutaArchivo(a.idioma)}>{t("cr_archivo_titulo")}</Link>
+              <Link prefetch={false} className="cr-enlace" href={rutaArchivo(a.idioma)}>{t("cr_archivo_titulo")}</Link>
             </div>
             <ul className="cr-lista-recientes">
               {recientes.map(item => {
@@ -211,7 +211,7 @@ export default function Juego({ acertijo: a, textos, ultimoNumero = a.numero, de
                 const dia = typeof item === "number" ? fechaDeNumero(a.fecha, a.numero, numero) : item.fecha;
                 const hecho = montado && resueltoLocal(a.idioma, numero);
                 return <li key={numero}>
-                  <Link href={hacia(numero)} aria-current={numero === a.numero ? "page" : undefined}>
+                  <Link prefetch={false} href={hacia(numero)} aria-current={numero === a.numero ? "page" : undefined}>
                     <span className="cr-rec-num">{t("cr_numero", { n: numero })}</span>
                     <span className="cr-rec-pista">{typeof item === "number" ? fechaCorta(dia) : textoDePista(item.pista)}</span>
                     {hecho && <span className="cr-rec-hecho" aria-label={t("cr_hecho")} />}

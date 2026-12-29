@@ -72,7 +72,7 @@ export default function ArchivoPagina({ idioma, textos, indice }: { idioma: Idio
 
   function fila(entrada: EntradaIndice) {
     return <li key={entrada.numero}>
-      <Link href={hacia(entrada.numero)}>
+      <Link prefetch={false} href={hacia(entrada.numero)}>
         <span className="cr-fa-texto">
           <small>
             <span className="cr-fa-num">{t("cr_numero", { n: entrada.numero })}</span>
@@ -150,7 +150,7 @@ export default function ArchivoPagina({ idioma, textos, indice }: { idioma: Idio
                   if (!celda) return <span key={i} className="cr-celda vacia" aria-hidden="true" />;
                   const entrada = porFecha.get(celda.fecha);
                   if (!entrada) return <span key={i} className="cr-celda sin">{celda.dia}</span>;
-                  return <Link key={i} href={hacia(entrada.numero)} aria-label={t("cr_numero", { n: entrada.numero })}
+                  return <Link key={i} prefetch={false} href={hacia(entrada.numero)} aria-label={t("cr_numero", { n: entrada.numero })}
                     className={`cr-celda${estados?.[entrada.numero] ? " hecho" : ""}${entrada.numero === ultimo ? " hoy" : ""}`}>{celda.dia}</Link>;
                 })}
               </div>

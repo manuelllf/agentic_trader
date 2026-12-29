@@ -51,7 +51,7 @@ export default async function Estrategias() {
         <ul className="cu-grupo est-casas">
           {ESTRATEGIAS_CASA.map(e => (
             <li key={e.slug}>
-              <Link className="cu-celda alta" href={`/estrategias/${e.slug}`}>
+              <Link prefetch={false} className="cu-celda alta" href={`/estrategias/${e.slug}`}>
                 <span className="t est-casa-cuerpo">
                   <Escudo valor={escudoCasa(e.clave)} casa={e.clave} etiqueta={t("portada_escudo_casa", { nombre: CASA[e.clave].nombre })} tamano={34} />
                   <span><b>{CASA[e.clave].nombre}</b><small>{t(`estr_hub_${e.clave}`)}</small></span>
@@ -67,7 +67,7 @@ export default async function Estrategias() {
         <ul className="cu-grupo est-estilos">
           {ESTILOS.map(e => (
             <li key={e.clave}>
-              <Link className="cu-celda alta" href={`/estrategias/${slugDeEstilo(e.clave)}`}>
+              <Link prefetch={false} className="cu-celda alta" href={`/estrategias/${slugDeEstilo(e.clave)}`}>
                 <span className="t"><b>{t(`builder_style_${e.clave}_titulo`)}</b><small>{t(`builder_style_${e.clave}_descripcion`)}</small></span>
                 <span className="est-ver-reglas">{t("estr_estilo_ver_reglas")}</span>
                 <Chevron />
@@ -80,7 +80,7 @@ export default async function Estrategias() {
         <ul className="cu-grupo est-guias">
           {GUIAS_GENERALES.map(g => (
             <li key={g.slug}>
-              <Link className="cu-celda" href={`/aprender/${g.slug}`}><span>{t(`learn_${g.clave}_t`)}</span><span /><Chevron /></Link>
+              <Link prefetch={false} className="cu-celda" href={`/aprender/${g.slug}`}><span>{t(`learn_${g.clave}_t`)}</span><span /><Chevron /></Link>
             </li>
           ))}
         </ul>

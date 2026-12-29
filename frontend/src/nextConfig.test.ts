@@ -16,4 +16,28 @@ describe("cabeceras de next.config", () => {
     expect(cabeceras["strict-transport-security"]).toContain("preload");
     expect(cabeceras["cross-origin-opener-policy"]).toBe("same-origin-allow-popups");
   });
+
+  it("manda Vercel-CDN-Cache-Control y Cache-Control público solo en la lista blanca", async () => {
+    const reglas = await configuracion.headers!();
+    const cdn = reglas.filter((r) => r.headers.some((h) => h.key.toLowerCase() === "vercel-cdn-cache-control"));
+    expect(cdn.length).toBeGreaterThan(0);
+    const fuentes = cdn.map((r) => r.source);
+    expect(fuentes).toContain("/");
+    expect(fuentes).toContain("/en");
+    expect(fuentes).toContain("/legal/privacidad");
+    expect(fuentes).toContain("/en/legal/privacy");
+    expect(fuentes).toContain("/criptico");
+    expect(fuentes).not.toContain("/:path*");
+    expect(fuentes).not.toContain("/liga");
+    expect(fuentes).not.toContain("/cuenta");
+    expect(fuentes).not.toContain("/admin");
+    expect(fuentes).not.toContain("/blog/boletin/confirmar");
+    expect(fuentes).not.toContain("/criptico/confirmar");
+    const conCacheControl = reglas.filter((r) => r.headers.some((h) => h.key.toLowerCase() === "cache-control"));
+    expect(conCacheControl.map((r) => r.source)).toEqual(fuentes);
+    for (const regla of conCacheControl) {
+      expect(regla.missing).toEqual([{ type: "header", key: "rsc" }]);
+      expect(regla.headers).toContainEqual({ key: "Cache-Control", value: "public, max-age=0, must-revalidate" });
+    }
+  });
 });

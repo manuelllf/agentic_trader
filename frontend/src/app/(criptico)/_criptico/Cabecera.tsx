@@ -12,7 +12,7 @@ export default function Cabecera({ idioma, t, actual, alAyuda, refAyuda }: {
 }) {
   return <div className="cr-cab">
     <nav>
-      <Link className="cr-icono" href={rutaArchivo(idioma)} aria-label={t("cr_archivo_titulo")}
+      <Link prefetch={false} className="cr-icono" href={rutaArchivo(idioma)} aria-label={t("cr_archivo_titulo")}
         aria-current={actual === "archivo" ? "page" : undefined}>▤</Link>
       <button type="button" ref={refAyuda} className="cr-icono" onClick={alAyuda} aria-label={t("cr_leer")}>?</button>
     </nav>

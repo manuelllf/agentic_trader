@@ -79,23 +79,17 @@ export interface IndicePantallas {
 }
 
 export async function leerIndicePantallas(): Promise<IndicePantallas | null> {
-  try {
-    const r = await fetch(`${API_URL}/liga/publico/pantallas`, { next: { revalidate: 600 } });
-    if (!r.ok) return null;
-    return (await r.json()) as IndicePantallas;
-  } catch {
-    return null;
-  }
+  const r = await fetch(`${API_URL}/liga/publico/pantallas`, { next: { revalidate: 600 } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("Screener API unavailable");
+  return (await r.json()) as IndicePantallas;
 }
 
 export async function leerDetallePantalla(slug: string): Promise<DetallePantalla | null> {
-  try {
-    const r = await fetch(`${API_URL}/liga/publico/pantallas/${encodeURIComponent(slug)}`, {
-      next: { revalidate: 600 },
-    });
-    if (!r.ok) return null;
-    return (await r.json()) as DetallePantalla;
-  } catch {
-    return null;
-  }
+  const r = await fetch(`${API_URL}/liga/publico/pantallas/${encodeURIComponent(slug)}`, {
+    next: { revalidate: 600 },
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("Screener API unavailable");
+  return (await r.json()) as DetallePantalla;
 }

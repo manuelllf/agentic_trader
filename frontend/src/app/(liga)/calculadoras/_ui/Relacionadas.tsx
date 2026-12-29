@@ -20,7 +20,7 @@ export async function Relacionadas({
       <h2>{t("calc_relacionadas_titulo")}</h2>
       <div className="calc-grid-tarjetas">
         {otras.map((c) => (
-          <Link key={c.slug} className="calc-tarjeta" href={c.ruta}>
+          <Link key={c.slug} prefetch={false} className="calc-tarjeta" href={c.ruta}>
             <span className="calc-tile">
               <IconoCalculadora />
             </span>
@@ -31,7 +31,7 @@ export async function Relacionadas({
         ))}
       </div>
       <p className="calc-ver-todas">
-        <Link className="calc-btn" href="/calculadoras">
+        <Link prefetch={false} className="calc-btn" href="/calculadoras">
           {t("calc_ver_todas")}
         </Link>
       </p>

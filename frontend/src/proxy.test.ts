@@ -92,16 +92,37 @@ describe("proxy: redirecciones permanentes 308", () => {
 });
 
 describe("proxy: CSP con nonce", () => {
-  it("añade nonce y Content-Security-Policy-Report-Only en petición y respuesta", () => {
-    const r = pedir("/calculadoras");
-    const nonce = r.headers.get("x-middleware-request-x-nonce");
-    expect(nonce).toBeTruthy();
-    expect(r.headers.get("content-security-policy-report-only")).toContain(`'nonce-${nonce}'`);
-    expect(r.headers.get("x-middleware-request-content-security-policy-report-only")).toContain(`'nonce-${nonce}'`);
+  it("añade nonce y Content-Security-Policy-Report-Only en petición y respuesta en rutas no cacheables", () => {
+    for (const ruta of ["/liga", "/cuenta", "/entrar", "/blog/boletin/confirmar", "/criptico/confirmar"]) {
+      const r = pedir(ruta);
+      const nonce = r.headers.get("x-middleware-request-x-nonce");
+      expect(nonce, ruta).toBeTruthy();
+      expect(r.headers.get("content-security-policy-report-only"), ruta).toContain(`'nonce-${nonce}'`);
+      expect(r.headers.get("x-middleware-request-content-security-policy-report-only"), ruta).toContain(`'nonce-${nonce}'`);
+    }
+  });
+
+  it("en páginas públicas cacheables usa CSP Report-Only constante sin nonce, sin strict-dynamic, sin Vary Cookie ni cabeceras de nonce", () => {
+    for (const ruta of ["/", "/en", "/calculadoras", "/en/calculators", "/legal/privacidad", "/blog/un-articulo", "/criptico", "/criptico/12", "/screener/acciones-per-bajo-eeuu"]) {
+      const r = pedir(ruta, { ...EN, cookie: "vennett_locale=en" });
+      const csp = r.headers.get("content-security-policy-report-only");
+      expect(csp, ruta).toBeTruthy();
+      expect(csp, ruta).not.toContain("'nonce-");
+      expect(csp, ruta).not.toContain("'strict-dynamic'");
+      expect(csp, ruta).toContain("script-src 'self' 'unsafe-inline'");
+      expect(r.headers.get("content-security-policy"), ruta).toBeNull();
+      expect(r.headers.get("x-middleware-request-x-nonce"), ruta).toBeNull();
+      expect(r.headers.get("x-middleware-request-content-security-policy-report-only"), ruta).toBeNull();
+      expect(r.headers.get("x-middleware-request-content-security-policy"), ruta).toBeNull();
+      expect(r.headers.get("vary") ?? "", ruta).not.toContain("Cookie");
+      expect(r.headers.get("vary") ?? "", ruta).not.toContain("Accept-Language");
+      expect(r.headers.get("set-cookie"), ruta).toBeNull();
+      expect(r.headers.get("x-middleware-request-x-vennett-idioma"), ruta).toBe(ruta === "/en" || ruta.startsWith("/en/") ? "en" : "es");
+    }
   });
 
   it("la respuesta no lleva Content-Security-Policy exigida: Next dejaría los scripts sin nonce", () => {
-    const r = pedir("/calculadoras");
+    const r = pedir("/liga");
     expect(r.headers.get("content-security-policy")).toBeNull();
     expect(r.headers.get("content-security-policy-report-only")).toContain("report-uri /api/csp-report");
     expect(r.headers.get("reporting-endpoints")).toContain("/api/csp-report");
@@ -171,16 +192,67 @@ describe("proxy: idioma en las páginas públicas", () => {
   });
 
   it("/en/<página pública> sirve la página española con el idioma marcado como inglés", () => {
-    for (const [ruta, destino] of [["/en", "/"], ["/en/liga", "/liga"], ["/en/legal/terms", "/legal/terminos"],
-      ["/en/learn/what-is-vennett", "/aprender/que-es-vennett"], ["/en/sign-in", "/entrar"],
-      ["/en/about-us", "/quienes-somos"], ["/en/editorial-policy", "/politica-editorial"],
-      ["/en/calculators", "/calculadoras"], ["/en/calculators/compound-interest", "/calculadoras/interes-compuesto"],
-      ["/en/screener", "/pantallas"], ["/en/screener/low-pe-us-stocks", "/pantallas/acciones-per-bajo-eeuu"],
-      ["/en/mcp", "/mcp"]]) {
+    for (const [ruta, destino] of [["/en", "/?_idioma=en"], ["/en/liga", "/liga"], ["/en/legal/terms", "/legal/terminos?_idioma=en"],
+      ["/en/learn/what-is-vennett", "/aprender/que-es-vennett?_idioma=en"], ["/en/sign-in", "/entrar"],
+      ["/en/about-us", "/quienes-somos?_idioma=en"], ["/en/editorial-policy", "/politica-editorial?_idioma=en"],
+      ["/en/calculators", "/calculadoras?_idioma=en"], ["/en/calculators/compound-interest", "/calculadoras/interes-compuesto?_idioma=en"],
+      ["/en/screener", "/pantallas?_idioma=en"], ["/en/screener/low-pe-us-stocks", "/pantallas/acciones-per-bajo-eeuu?_idioma=en"],
+      ["/en/mcp", "/mcp?_idioma=en"]]) {
       const r = pedir(ruta);
-      expect(r.headers.get("x-middleware-rewrite")).toBe(`https://vennett.app${destino}`);
-      expect(r.headers.get("x-middleware-request-x-vennett-idioma")).toBe("en");
-      expect(r.headers.get("content-language")).toBe("en");
+      expect(r.headers.get("x-middleware-rewrite"), ruta).toBe(`https://vennett.app${destino}`);
+      expect(r.headers.get("x-middleware-request-x-vennett-idioma"), ruta).toBe("en");
+      expect(r.headers.get("content-language"), ruta).toBe("en");
+    }
+  });
+
+  it("sobrescribe _idioma si lo envía el visitante en rutas cacheables ES y EN", () => {
+    const es = pedir("/legal/privacidad?_idioma=en");
+    expect(es.headers.get("x-middleware-rewrite")).toBe("https://vennett.app/legal/privacidad");
+    expect(es.headers.get("content-language")).toBe("es");
+
+    const en = pedir("/en/legal/privacy?_idioma=es");
+    expect(en.headers.get("x-middleware-rewrite")).toBe("https://vennett.app/legal/privacidad?_idioma=en");
+    expect(en.headers.get("content-language")).toBe("en");
+
+    const esQuery = pedir("/legal/privacidad?foo=1&_idioma=en");
+    expect(esQuery.headers.get("x-middleware-rewrite")).toBe("https://vennett.app/legal/privacidad?foo=1");
+  });
+
+  it("la URL interna de cada página cacheable en ES y EN siempre es distinta", () => {
+    const pares: [string, string][] = [
+      ["/", "/en"],
+      ["/como-funciona", "/en/how-it-works"],
+      ["/quienes-somos", "/en/about-us"],
+      ["/politica-editorial", "/en/editorial-policy"],
+      ["/contacto", "/en/contact"],
+      ["/mcp", "/en/mcp"],
+      ["/legal/aviso", "/en/legal/notice"],
+      ["/legal/privacidad", "/en/legal/privacy"],
+      ["/legal/terminos", "/en/legal/terms"],
+      ["/legal/cookies", "/en/legal/cookies"],
+      ["/legal/borrar-cuenta", "/en/legal/delete-account"],
+      ["/aprender", "/en/learn"],
+      ["/aprender/que-es-vennett", "/en/learn/what-is-vennett"],
+      ["/calculadoras", "/en/calculators"],
+      ["/calculadoras/fire", "/en/calculators/fire"],
+      ["/estrategias", "/en/strategies"],
+      ["/estrategias/alpha-agente-ia", "/en/strategies/alpha-ai-agent"],
+      ["/estrategias/estrategia-calidad", "/en/strategies/strategy-quality"],
+      ["/screener", "/en/screener"],
+      ["/screener/acciones-per-bajo-eeuu", "/en/screener/low-pe-us-stocks"],
+      ["/blog", "/en/blog"],
+      ["/blog/mi-articulo", "/en/blog/mi-articulo"],
+      ["/criptico", "/en/criptico"],
+      ["/criptico/archivo", "/en/criptico/archive"],
+      ["/criptico/12", "/en/criptico/12"],
+    ];
+    const interna = (ruta: string) => {
+      const rw = pedir(ruta).headers.get("x-middleware-rewrite");
+      const u = new URL(rw ?? `https://vennett.app${ruta}`);
+      return `${u.pathname}${u.search}`;
+    };
+    for (const [es, en] of pares) {
+      expect(interna(es), `${es} vs ${en}`).not.toBe(interna(en));
     }
   });
 

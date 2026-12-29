@@ -82,7 +82,7 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
             {(SCREENER_ESTILO[estilo.clave]?.length ?? 0) > 0 && <>
               <h2 className="pg-sec">{t("learn_screener_titulo")}</h2>
               <ul className="cu-grupo">{(SCREENER_ESTILO[estilo.clave] ?? []).map(id => PANTALLAS.find(p => p.id === id)).filter(Boolean).map(p => <li key={p!.id}>
-                <Link className="cu-celda alta" href={`/screener/${p!.slug}`}><span className="t"><b>{t(claveCorto(p!.id))}</b></span><span /></Link>
+                <Link prefetch={false} className="cu-celda alta" href={`/screener/${p!.slug}`}><span className="t"><b>{t(claveCorto(p!.id))}</b></span><span /></Link>
               </li>)}</ul>
             </>}
           </div>
@@ -99,8 +99,8 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
             <div className="est-cta-caja">
               <h2 className="est-solo-desk">{t("estr_sig_titulo")}</h2>
               <div className="acciones est-acciones-estilo">
-                <Link className="btn pri" href={hrefCrearConEstilo(estilo.clave, idioma)}>{t("estr_estilo_crear")}</Link>
-                <Link className="btn" href="/liga">{t("estr_sig_clasificacion")}</Link>
+                <Link prefetch={false} className="btn pri" href={hrefCrearConEstilo(estilo.clave, idioma)}>{t("estr_estilo_crear")}</Link>
+                <Link prefetch={false} className="btn" href="/liga">{t("estr_sig_clasificacion")}</Link>
               </div>
             </div>
           </aside>
@@ -152,7 +152,7 @@ export async function EstiloPagina({ estilo }: { estilo: Estilo }) {
         <h2 className="pg-sec">{t("estr_estilo_otros")}</h2>
         <div className="grid-tarjetas t3">
           {otros.map((o) => (
-            <Link key={o.clave} className="tarjeta enlace-tarjeta" href={`/estrategias/${slugDeEstilo(o.clave)}`}>
+            <Link key={o.clave} prefetch={false} className="tarjeta enlace-tarjeta" href={`/estrategias/${slugDeEstilo(o.clave)}`}>
               <h3>{t(`builder_style_${o.clave}_titulo`)}</h3>
               <p>{t(`builder_style_${o.clave}_descripcion`)}</p>
               <span className="enlace-texto">{t("estr_estilo_ver_reglas")}</span>

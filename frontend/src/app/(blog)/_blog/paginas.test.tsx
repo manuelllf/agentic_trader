@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { leerPublicado } from "@/lib/blog/publico";
-import { metadataBlog } from "./paginas";
+import { leerPublicado, listarPublicados } from "@/lib/blog/publico";
+import { Leccion, Listado, metadataBlog } from "./paginas";
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
 vi.mock("@/lib/blog/publico", async orig => ({
   ...(await orig<typeof import("@/lib/blog/publico")>()),
   leerPublicado: vi.fn(),
+  listarPublicados: vi.fn(),
 }));
 
 const articulo = {
@@ -15,6 +16,7 @@ const articulo = {
 
 beforeEach(() => {
   vi.mocked(leerPublicado).mockReset();
+  vi.mocked(listarPublicados).mockReset();
 });
 
 describe("metadataBlog", () => {
@@ -32,5 +34,19 @@ describe("metadataBlog", () => {
     vi.mocked(leerPublicado).mockImplementation(async (_slug, idioma) => idioma === "es" ? articulo : null);
     const meta = await metadataBlog("es", "prueba");
     expect(meta.alternates?.languages).toBeUndefined();
+  });
+
+  it("propaga el error si falla el backend en artículo o listado (5xx, no 200 cacheable)", async () => {
+    vi.mocked(leerPublicado).mockRejectedValue(new Error("Blog API unavailable"));
+    vi.mocked(listarPublicados).mockRejectedValue(new Error("Blog API unavailable"));
+    await expect(metadataBlog("es", "prueba")).rejects.toThrow("Blog API unavailable");
+    await expect(Leccion({ idioma: "es", slug: "prueba" })).rejects.toThrow("Blog API unavailable");
+    await expect(Listado({ idioma: "es" })).rejects.toThrow("Blog API unavailable");
+  });
+
+  it("un 404 real sigue llamando a notFound()", async () => {
+    vi.mocked(leerPublicado).mockResolvedValue(null);
+    await expect(metadataBlog("es", "no-existe")).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(Leccion({ idioma: "es", slug: "no-existe" })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });

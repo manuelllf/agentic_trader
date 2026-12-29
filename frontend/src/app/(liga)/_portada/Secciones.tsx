@@ -56,7 +56,7 @@ export function Hero({ total, pasanCalidad, elegidasCalidad, idioma }: {
           </p>
           <div className="acciones">
             <a className="btn pri" href="#tu-idea">{t("portada_cta_probar")}</a>
-            <Link className="btn" href={hrefPublico("/estrategias", idioma)}>{t("portada_cta_estrategias")}</Link>
+            <Link prefetch={false} className="btn" href={hrefPublico("/estrategias", idioma)}>{t("portada_cta_estrategias")}</Link>
           </div>
           <ul className="garantias" aria-label={t("portada_garantias_aria")}>
             <li><Icono nombre="check" />{t("portada_garantia_banco")}</li>
@@ -150,7 +150,7 @@ export function ReferenciasCasa({ casas, idioma }: { casas: CasaAcumulada[]; idi
             const ultimo = serie[serie.length - 1];
             const delante = ultimo ? ultimo.rentabilidad >= ultimo.sp : true;
             return (
-              <Link key={e.slug} className="fila-casa" href={hrefPublico(`/estrategias/${e.slug}`, idioma)}>
+              <Link key={e.slug} prefetch={false} className="fila-casa" href={hrefPublico(`/estrategias/${e.slug}`, idioma)}>
                 <span className="tile"><Icono nombre={ICONO_CASA[e.clave]} /></span>
                 <span className="fc-texto">
                   <b>{CASA[e.clave].nombre}</b>
@@ -190,7 +190,7 @@ export function ReferenciasCasa({ casas, idioma }: { casas: CasaAcumulada[]; idi
 
         <p className="nota nota-casa">
           {hayDatos ? t("portada_casa_nota") : t("portada_casa_nota_sin_datos")}{" "}
-          <Link href={hrefPublico("/liga", idioma)}>{t("portada_casa_clasificacion")}</Link>
+          <Link prefetch={false} href={hrefPublico("/liga", idioma)}>{t("portada_casa_clasificacion")}</Link>
         </p>
       </div>
     </section>
@@ -280,7 +280,7 @@ export function LigaSemana({ idioma }: { idioma: Idioma }) {
             </li>
           ))}
         </ol>
-        <Link className="linea-semana-mas" href={hrefPublico("/como-funciona", idioma)}>
+        <Link prefetch={false} className="linea-semana-mas" href={hrefPublico("/como-funciona", idioma)}>
           {t("portada_liga_como")}
         </Link>
       </div>
@@ -323,7 +323,7 @@ export function BoletinPortadaSeccion({ articulos, idioma }: { articulos: Articu
         </div>
         <div className="grid-tarjetas t3">
           {articulos.map((a) => (
-            <Link key={a.slug} className="tarjeta art" href={`${prefijo}/blog/${a.slug}`}>
+            <Link key={a.slug} prefetch={false} className="tarjeta art" href={`${prefijo}/blog/${a.slug}`}>
               <time className="nota" dateTime={a.publicado_en.slice(0, 10)}>{diaMesCorto(a.publicado_en, idioma)}</time>
               <h3>{a.titulo}</h3>
               <span className="enlace-texto">{t("portada_boletin_leer")}</span>
@@ -331,7 +331,7 @@ export function BoletinPortadaSeccion({ articulos, idioma }: { articulos: Articu
           ))}
         </div>
         <p className="blog-ver-todo">
-          <Link className="btn" href={hrefPublico("/blog", idioma)}>{t("portada_boletin_ver_todo")}</Link>
+          <Link prefetch={false} className="btn" href={hrefPublico("/blog", idioma)}>{t("portada_boletin_ver_todo")}</Link>
         </p>
       </div>
     </section>
@@ -448,8 +448,8 @@ export function Crucigrama({ criptico, idioma }: { criptico: Exclude<EstadoCript
             </>
           )}
           <div className="acciones">
-            <Link className="btn pri" href={hrefPublico("/criptico", idioma)}>{t("portada_ir_crucigrama")}</Link>
-            <Link className="btn" href={hrefPublico("/criptico/archivo", idioma)}>{t("portada_mas_crucigramas")}</Link>
+            <Link prefetch={false} className="btn pri" href={hrefPublico("/criptico", idioma)}>{t("portada_ir_crucigrama")}</Link>
+            <Link prefetch={false} className="btn" href={hrefPublico("/criptico/archivo", idioma)}>{t("portada_mas_crucigramas")}</Link>
           </div>
         </div>
 

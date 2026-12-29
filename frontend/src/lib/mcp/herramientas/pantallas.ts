@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Locale } from "@/i18n/locale";
 import { PANTALLAS } from "@/app/(liga)/pantallas/catalogo";
+import { PLAZO_MS } from "../backend";
 import { idiomaSchema, redondear } from "../comun";
 import { conAviso, urlPublica } from "../descargo";
 import type { DefinicionHerramienta, Resultado } from "../herramienta";
@@ -36,7 +37,7 @@ type DetalleApi = {
 
 async function leerIndice(): Promise<IndiceApi | null> {
   try {
-    const r = await fetch(`${API_URL}/liga/publico/pantallas`, { next: { revalidate: 600 } });
+    const r = await fetch(`${API_URL}/liga/publico/pantallas`, { next: { revalidate: 600 }, signal: AbortSignal.timeout(PLAZO_MS) });
     return r.ok ? ((await r.json()) as IndiceApi) : null;
   } catch {
     return null;
@@ -45,7 +46,7 @@ async function leerIndice(): Promise<IndiceApi | null> {
 
 async function leerDetalle(slugEs: string): Promise<DetalleApi | null> {
   try {
-    const r = await fetch(`${API_URL}/liga/publico/pantallas/${encodeURIComponent(slugEs)}`, { next: { revalidate: 600 } });
+    const r = await fetch(`${API_URL}/liga/publico/pantallas/${encodeURIComponent(slugEs)}`, { next: { revalidate: 600 }, signal: AbortSignal.timeout(PLAZO_MS) });
     return r.ok ? ((await r.json()) as DetalleApi) : null;
   } catch {
     return null;

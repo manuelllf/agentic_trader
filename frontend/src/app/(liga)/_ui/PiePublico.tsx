@@ -15,7 +15,7 @@ export function PiePublico({ conActivos = true }: { conActivos?: boolean }) {
   const grupos = gruposPie(conActivos);
   const [abierto, setAbierto] = useState<string | null>(null);
   const etiqueta = (e: EnlacePublico) => e.traducir ? t(e.etiqueta) : e.etiqueta;
-  const enlace = (e: EnlacePublico) => <Link href={hrefPublico(e.ruta, idioma)}>{etiqueta(e)}</Link>;
+  const enlace = (e: EnlacePublico) => <Link prefetch={false} href={hrefPublico(e.ruta, idioma)}>{etiqueta(e)}</Link>;
   return <footer className="pp">
     <div className="pp-dentro">
       <p className="pp-lema">{t("publico_pie_lema")}</p>
@@ -30,7 +30,7 @@ export function PiePublico({ conActivos = true }: { conActivos?: boolean }) {
       </div>
       <div className="pp-fila-legal">
         <nav className="pp-legal-enlaces" aria-label={t("publico_legal_aria")}>
-          {ENLACES_LEGALES.map((e) => <Link key={e.ruta} href={hrefPublico(e.ruta, idioma)}>{etiqueta(e)}</Link>)}
+          {ENLACES_LEGALES.map((e) => <Link key={e.ruta} prefetch={false} href={hrefPublico(e.ruta, idioma)}>{etiqueta(e)}</Link>)}
         </nav>
         <PieIdiomaPublico />
       </div>

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { acceptLanguage, CABECERA_IDIOMA_RUTA, idiomaDeRuta, LOCALE_COOKIE, normalizeLocale, paginaPublicaIdioma } from "./i18n/locale";
 import { esRutaTraducible, quitarIdioma, rutaCanonicaEnIngles, rutaCanonicaScreener } from "./i18n/rutas";
 import { clasificarBotIA } from "./lib/botsIA";
+import { esPaginaPublicaCacheable, PARAM_IDIOMA_REWRITE } from "./lib/cachePublica";
 import { destinoMarkdown } from "./lib/markdown/rutas";
 
 // CSP con nonce (plan §14/§15, tarea 8.1). La política completa va en modo "solo informe" y los
@@ -101,7 +102,8 @@ export function proxy(request: NextRequest) {
     url.search = request.nextUrl.search;
     return NextResponse.redirect(url, 308);
   }
-  const nonce = generarNonce();
+  const cacheable = esPaginaPublicaCacheable(sinBarra);
+  const nonce = cacheable ? null : generarNonce();
 
   // Orígenes propios de este despliegue (no se puede fijar un solo dominio: local, PRE y PROD
   // usan API y Supabase distintos, y la CSP se calcula en tiempo de petición, no de build).
@@ -110,11 +112,14 @@ export function proxy(request: NextRequest) {
   const supabaseWs = supabaseUrl ? comoWebSocket(supabaseUrl) : null;
   const connectSrc = ["'self'", apiUrl, supabaseUrl, supabaseWs].filter(Boolean).join(" ");
 
+  // Las páginas cacheadas en CDN no pueden llevar nonce: el HTML guardado quedaría desfasado con la cabecera.
+  const scriptSrc = cacheable
+    ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com"
+    : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com`;
+
   const csp = [
     "default-src 'self'",
-    // 'strict-dynamic' + nonce: los scripts que el propio Next inyecta (con el nonce) pueden a su
-    // vez cargar los suyos (chunks) sin tener que listarlos uno a uno.
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com`,
+    scriptSrc,
     // Tailwind v4 compila a CSS de verdad (sin runtime), pero el estilo en línea (`style={{...}}`,
     // usado en Escudo.tsx y otros) va por el atributo `style`, que solo permite 'unsafe-inline'
     // (los nonce de CSP no cubren ese atributo). Google Fonts (Fraunces, salas /admin) carga su
@@ -139,12 +144,18 @@ export function proxy(request: NextRequest) {
   if (idiomaRuta) requestHeaders.set(CABECERA_IDIOMA_RUTA, "en");
   else if (rutaMd || paginaPublicaIdioma(request.nextUrl.pathname)) requestHeaders.set(CABECERA_IDIOMA_RUTA, "es");
   else requestHeaders.delete(CABECERA_IDIOMA_RUTA);
-  requestHeaders.set("x-nonce", nonce);
-  // En petición: de aquí lo lee Next para firmar sus propios scripts inline con este nonce.
-  requestHeaders.set("Content-Security-Policy-Report-Only", csp);
-  // Solo en la petición y con el nombre estándar: en Vercel Next no encuentra el nonce con el nombre
-  // Report-Only y los scripts salían sin él. La respuesta sigue siendo solo informe.
-  requestHeaders.set("Content-Security-Policy", csp);
+  if (cacheable) {
+    requestHeaders.delete("x-nonce");
+    requestHeaders.delete("Content-Security-Policy-Report-Only");
+    requestHeaders.delete("Content-Security-Policy");
+  } else {
+    requestHeaders.set("x-nonce", nonce!);
+    // En petición: de aquí lo lee Next para firmar sus propios scripts inline con este nonce.
+    requestHeaders.set("Content-Security-Policy-Report-Only", csp);
+    // Solo en la petición y con el nombre estándar: en Vercel Next no encuentra el nonce con el nombre
+    // Report-Only y los scripts salían sin él. La respuesta sigue siendo solo informe.
+    requestHeaders.set("Content-Security-Policy", csp);
+  }
 
   // Las páginas públicas con versión en inglés comparten fichero con la española: `/en/liga` sirve `/liga`
   // con el idioma marcado en la cabecera. Lo que no está en la lista da 404 en inglés.
@@ -153,10 +164,18 @@ export function proxy(request: NextRequest) {
   const reescrita = baseReescrita
     ? destinoPantallas(baseReescrita) ?? baseReescrita
     : idiomaRuta ? null : destinoPantallas(pathname);
+  const tieneParamIdioma = cacheable && request.nextUrl.searchParams.has(PARAM_IDIOMA_REWRITE);
   let response: NextResponse;
   if (reescrita) {
     const url = request.nextUrl.clone();
     url.pathname = reescrita;
+    // Evita colisión de caché CDN si la clave usa la URL interna tras el rewrite.
+    if (cacheable && idiomaRuta === "en") url.searchParams.set(PARAM_IDIOMA_REWRITE, "en");
+    else url.searchParams.delete(PARAM_IDIOMA_REWRITE);
+    response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+  } else if (tieneParamIdioma) {
+    const url = request.nextUrl.clone();
+    url.searchParams.delete(PARAM_IDIOMA_REWRITE);
     response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
   } else {
     response = NextResponse.next({ request: { headers: requestHeaders } });
@@ -165,8 +184,8 @@ export function proxy(request: NextRequest) {
     ?? normalizeLocale(request.cookies.get(LOCALE_COOKIE)?.value)
     ?? acceptLanguage(request.headers.get("accept-language"));
   response.headers.set("Content-Language", locale);
-  // Con el idioma fijado por la URL (o un .md) la respuesta no varía por cabecera: así la CDN la comparte.
-  if (!idiomaRuta && !rutaMd && pathname !== "/llms.txt") response.headers.append("Vary", "Accept-Language, Cookie");
+  // En las páginas cacheables o con el idioma fijado por URL no se varía por cookie ni idioma.
+  if (!cacheable && !idiomaRuta && !rutaMd && pathname !== "/llms.txt") response.headers.append("Vary", "Accept-Language, Cookie");
   // En respuesta, de aquí lo lee el navegador: la política completa solo informa.
   response.headers.set("Content-Security-Policy-Report-Only", csp);
   response.headers.set("Reporting-Endpoints", 'csp="/api/csp-report"');

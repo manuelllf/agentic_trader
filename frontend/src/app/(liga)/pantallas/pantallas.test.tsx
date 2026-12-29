@@ -241,13 +241,17 @@ describe("render de servidor", () => {
     expect(html).not.toMatch(/pantalla_[a-z_]+/);
   });
 
-  it("índice sin conexión avisa, mantiene las listas y no inventa cifras", async () => {
-    mocks.indice = null;
+  it("índice con lista vacía avisa, mantiene las listas y no inventa cifras", async () => {
+    mocks.indice = { ultimo_escaneo: null, pantallas: [] };
     const html = renderToStaticMarkup(await IndicePantallas());
-    expect(html).toContain(pantEs.pantallas_indice_sin_conexion);
     expect(html).toContain(pantEs.pantallas_indice_lead_sin_datos);
     expect(html.match(/class="sg-dir-row"/g) ?? []).toHaveLength(PANTALLAS.length);
     expect(html).not.toContain("sg-kpis");
+  });
+
+  it("detalle devuelve 404 cuando el backend no tiene la pantalla (null)", async () => {
+    mocks.detalle = null;
+    await expect(DetallePantalla({ params: Promise.resolve({ slug: pPerBajo.slug }) })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it("detalle de PER bajo pinta respuesta, KPIs, tabla desplegable, cambios y reglas", async () => {

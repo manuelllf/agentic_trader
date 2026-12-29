@@ -1,7 +1,7 @@
 // Lecturas del MCP personal contra el backend, siempre con el token del propio titular:
 // la propiedad de los datos la decide Postgres (RLS) y `/liga/mcp`, no este servidor.
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-const PLAZO_MS = 8_000;
+export const PLAZO_MS = 8_000;
 
 export type LecturaBackend<T> = { ok: true; datos: T } | { ok: false; estado: number; detalle?: string };
 

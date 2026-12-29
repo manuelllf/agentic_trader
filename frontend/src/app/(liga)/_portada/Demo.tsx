@@ -283,10 +283,10 @@ export function Demo({ datos, idioma }: Props) {
               </div>
             </div>
             <p className="demo-acciones">
-              <Link className="btn pri" href={hrefCrearConEstilo(claveActual, idioma)}>
+              <Link prefetch={false} className="btn pri" href={hrefCrearConEstilo(claveActual, idioma)}>
                 {t("portada_criba_crear_estilo")}
               </Link>
-              <Link className="btn" href={hrefPublico(`/estrategias/${slugDeEstilo(claveActual)}`, idioma)}>
+              <Link prefetch={false} className="btn" href={hrefPublico(`/estrategias/${slugDeEstilo(claveActual)}`, idioma)}>
                 {t("portada_criba_ver_estilo")}
               </Link>
             </p>
