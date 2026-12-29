@@ -18,6 +18,7 @@ from datetime import date
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.liga.ia import comun, precios
 from app.liga.models import RespuestaFresca, RespuestaIA
 from app.liga.motor.catalogo import EmpresaFoto
@@ -28,7 +29,6 @@ from app.per import per_conocido
 
 logger = logging.getLogger("app.liga.ia")
 
-_MODELO = "jev-latest"
 # Jev acepta 1.200 peticiones por minuto (20 por segundo). Medido: a 20 a la vez rinde unas 12 por
 # segundo sin un solo error, es decir, todo el universo en unos 4 minutos.
 TRABAJADORES = 20
@@ -142,8 +142,9 @@ def responder_pendientes(*, pregunta: str, foto_id: int, empresas: dict[str, Emp
     def preguntar(ticker: str):  # noqa: ANN202
         with _PUERTA:       # entre todas las peticiones, nunca más de las que Jev admite
             return comun.llamar_ia_jev(
-                finalidad=finalidad, modelo=_MODELO, state=estado_empresa(empresas[ticker]),
-                pregunta=pregunta, fabrica=fabrica, verificar=False)
+                finalidad=finalidad, modelo=settings.jev_model,
+                state=estado_empresa(empresas[ticker]), pregunta=pregunta, fabrica=fabrica,
+                verificar=False)
 
     def guardar(ticker: str, resultado, llamada) -> bool:  # noqa: ANN001
         """Apunta la llamada y guarda su respuesta; `False` si Jev no contestó."""

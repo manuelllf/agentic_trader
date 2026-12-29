@@ -23,6 +23,7 @@ _ENDPOINT = "https://api.typesafe.ai/v1/systemone"
 # USD por 1M de tokens de entrada; salida gratis (docs.typesafe.ai/models).
 _PRICING: dict[str, tuple[float, float]] = {
     "jev-latest": (0.042, 0.0),
+    "jev-1.16.0": (0.042, 0.0),
 }
 
 # Cuatro preguntas sobre el mismo `state`, en una sola llamada. Validadas contra el escaneo 65

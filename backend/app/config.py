@@ -93,7 +93,8 @@ class Settings(BaseSettings):
     # si la key todavía no está puesta en algún entorno, nunca directo a DeepSeek en silencio.
     prescore_provider: str = "jev"       # "deepseek" | "qwen" | "jev"
     typesafe_api_key: str = ""
-    jev_model: str = "jev-latest"
+    # Versión fija y siempre la más nueva: el alias `jev-latest` va por detrás de la última.
+    jev_model: str = "jev-1.16.0"
     # Pesos de las 4 preguntas del prescore de Jev. Iguales: sin datos para estimarlos.
     jev_pesos: dict[str, float] = {"fundamentals": 0.25, "valuation": 0.25, "financing": 0.25,
                                    "catalyst": 0.25}

@@ -160,6 +160,16 @@ def test_account_cobra_solo_la_entrada_salida_es_gratis(monkeypatch) -> None:  #
     assert p.usage["cache_hit_tokens"] == 0   # Jev no expone caché
 
 
+def test_el_modelo_configurado_es_una_version_fija_con_precio() -> None:
+    """Sin precio en la tabla, el escaneo saldría a coste 0 y ningún tope lo vería."""
+    from app.config import Settings
+
+    modelo = Settings.model_fields["jev_model"].default
+
+    assert modelo == "jev-1.16.0"
+    assert jev_mod._PRICING[modelo][0] > 0
+
+
 def test_trazar_guarda_confianza_y_coste(monkeypatch) -> None:  # noqa: ANN001
     traza = LLMTrace()
     _parchear(monkeypatch, _respuesta(score=6.16, confidence=0.71))
