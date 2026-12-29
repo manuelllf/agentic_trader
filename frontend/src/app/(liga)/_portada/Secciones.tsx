@@ -52,7 +52,7 @@ export function Hero({ total, pasanCalidad, elegidasCalidad, idioma }: {
         <div className="hero-texto">
           <h1>{t("portada_promesa")}<span className="punto">.</span></h1>
           <p className="bajada">
-            {total ? t("portada_promesa_sub", { total: miles(total, idioma) }) : t("portada_promesa_sub_sin_datos")}
+            {total ? t("portada_promesa_sub") : t("portada_promesa_sub_sin_datos")}
           </p>
           <div className="acciones">
             <a className="btn pri" href="#tu-idea">{t("portada_cta_probar")}</a>

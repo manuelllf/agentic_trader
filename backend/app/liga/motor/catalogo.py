@@ -163,7 +163,7 @@ class ReglaCatalogo:
         return {p.nombre: p.defecto for p in self.parametros if p.defecto is not None}
 
     def detalle(self, params: Mapping[str, Any] | None = None) -> str:
-        """La regla contada en una línea: «deuda neta de menos de 2 años de beneficio operativo»."""
+        """La regla contada en una línea: «deuda neta inferior a 2 veces el EBITDA»."""
         return self.fn_detalle(self._con_defectos(params))
 
     def evaluar(self, empresa: EmpresaFoto, params: Mapping[str, Any] | None = None) -> str | None:

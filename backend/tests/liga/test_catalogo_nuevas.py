@@ -104,6 +104,16 @@ def test_mensajes_nuevos_con_mismos_parametros_en_ambos_idiomas():
             assert campos[0] == campos[1]
 
 
+def test_frase_de_deuda_usa_veces_de_ebitda():
+    from app.liga import catalogo_ampliado
+
+    es = catalogo_ampliado._extra(CATALOGO["deuda"], "es", {})
+    en = catalogo_ampliado._extra(CATALOGO["deuda"], "en", {})
+    assert es["frase"] == "con deuda neta de menos de {v} veces el EBITDA"
+    assert en["frase"] == "with net debt below {v}x EBITDA"
+    assert es["unidad"] == "" and en["unidad"] == ""
+
+
 def test_receta_antigua_valida_y_selecciona_con_limites_originales():
     reglas = [regla_por_defecto("grandes"), regla_por_defecto("castigadas")]
     receta = Receta(reglas=reglas, pesos={"negocio": 50, "precio": 0, "deuda": 0,

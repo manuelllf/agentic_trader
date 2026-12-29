@@ -27,7 +27,7 @@ import { HojaPrioridad } from "./HojaPrioridad";
 import { HojaRegla } from "./HojaRegla";
 import { ManifiestoEditable } from "./ManifiestoEditable";
 import { MuroEmpresas } from "./MuroEmpresas";
-import { PESO_PREGUNTA, tinteEscudo } from "./cartera";
+import { PESO_PREGUNTA, tinteEscudo, vistaPreviaEstudio } from "./cartera";
 import type { EntradaEstudio, EstadoEstudio } from "./estado";
 import {
   finalizarGuia,
@@ -112,6 +112,13 @@ export function EstudioEstrategia({
 
   const elegidas = est.previa?.elegidas ?? [];
   const cumplen = est.previa?.cumplen_reglas ?? (est.estado.reglas.length === 0 ? (mercado?.n ?? null) : null);
+  const vistaPrevia = vistaPreviaEstudio({
+    hayDatos: est.previa !== null,
+    fallo: est.errorPrevia !== null,
+    estado: est.previa?.estado ?? null,
+    cumplen: est.previa?.cumplen_reglas ?? null,
+    cumplenMercado: est.estado.reglas.length === 0 ? (mercado?.n ?? null) : null,
+  });
   const tienePesos = catalogo.pesos.claves
     .filter((k) => k !== PESO_PREGUNTA)
     .some((k) => (est.estado.pesos[k] ?? 0) > 0);
@@ -232,14 +239,26 @@ export function EstudioEstrategia({
           <div className="cr-est-muro-bloque">
             <div className="cr-est-muro-cab">
               <div className="cr-cifra-fila">
-                <span className="cr-cifra-grande num">
-                  {cumplen !== null ? cifra(cumplen, locale) : "0"}
-                </span>
-                <span className="cr-cifra-texto">
-                  {est.estado.reglas.length > 0
-                    ? t("app_crear_cumplen_estudio", { count: cumplen ?? 0 })
-                    : t("app_crear_en_mercado")}
-                </span>
+                {vistaPrevia === "datos" && cumplen !== null ? (
+                  <>
+                    <span className="cr-cifra-grande num">{cifra(cumplen, locale)}</span>
+                    <span className="cr-cifra-texto">
+                      {est.estado.reglas.length > 0
+                        ? t("app_crear_cumplen_estudio", { count: cumplen })
+                        : t("app_crear_en_mercado")}
+                    </span>
+                  </>
+                ) : vistaPrevia === "error" ? (
+                  <span className="cr-error-inline" role="alert" style={{ marginTop: 0 }}>
+                    {t("app_error_generico")}
+                  </span>
+                ) : (
+                  <>
+                    <span className="cr-esq" aria-hidden="true" style={{ width: 92, height: 42, borderRadius: 8 }} />
+                    <span className="cr-esq" aria-hidden="true" style={{ width: 130, height: 15 }} />
+                    <span className="sr-only" role="status" aria-live="polite">{t("common_cargando")}</span>
+                  </>
+                )}
               </div>
               <button
                 type="button"
@@ -290,6 +309,7 @@ export function EstudioEstrategia({
           <div className={`cr-est-cartera${est.cargandoPrevia ? " cargando" : ""}`}>
             <BloqueHoyEntran
               previa={est.previa}
+              fallo={est.errorPrevia !== null}
               nEmpresas={est.estado.n_empresas}
               sectores={catalogo.sectores}
               excluidas={est.estado.excluidas}
@@ -336,6 +356,7 @@ export function EstudioEstrategia({
       <BarraInferior
         entran={elegidas.length}
         cumplen={cumplen}
+        fallo={vistaPrevia === "error"}
         textoBoton={textoBotonPrincipal}
         deshabilitado={est.fase === "texto" ? !puedeContinuar : est.ocupado || faltaDeclarar}
         alAbrirCartera={() => {

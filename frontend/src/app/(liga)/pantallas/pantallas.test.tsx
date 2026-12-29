@@ -216,7 +216,9 @@ describe("render de servidor", () => {
     const html = renderToStaticMarkup(await IndicePantallas());
     expect(html).toContain('<h1 class="sg-h1">Screener de acciones</h1>');
     expect(html).toContain("<b>18</b>");
-    expect(html).toContain("<b>100</b>");
+    expect(html).toContain("más de 5.000 empresas");
+    expect(html).toContain("sin fondos ni sociedades pantalla");
+    expect(html).not.toContain("<b>100</b>");
     expect(html).toContain("noviembre de 2026");
     expect(html).toContain('"@type":"ItemList"');
     expect(html).toContain('href="/screener/acciones-per-bajo-eeuu"');

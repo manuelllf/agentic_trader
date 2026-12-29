@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { useLocale, useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
-import { cifra, porcentajeSimple } from "./numeros";
+import { cifra, cifraFija, porcentajeSimple } from "./numeros";
 
 export type PerfilCartera = {
   cartera: Record<string, string | number | null>;
@@ -34,7 +34,8 @@ export function FrenteMercado({ perfil, sectores }: Props) {
     const n = Number(valor);
     if (Number.isNaN(n)) return "";
     if (clave === "per" && n > 0 && n < 1) return idioma === "en" ? "n/a" : "n/d";
-    if (clave === "per" || clave === "beta") return cifra(Number(n.toFixed(1)), idioma);
+    if (clave === "per") return cifra(Number(n.toFixed(1)), idioma);
+    if (clave === "beta") return cifraFija(n, 2, idioma);
     return porcentajeSimple(n, idioma);
   };
 

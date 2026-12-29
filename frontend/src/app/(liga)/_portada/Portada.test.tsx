@@ -194,6 +194,8 @@ describe("Portada", () => {
     expect(el.querySelectorAll("footer.pp")).toHaveLength(1);
     expect(el.querySelectorAll("h1")).toHaveLength(1);
     expect(el.querySelectorAll(".garantias li")).toHaveLength(3);
+    const bajada = el.querySelector(".hero-texto .bajada")?.textContent ?? "";
+    expect(bajada).toContain(idioma === "en" ? "more than 5,500 companies" : "más de 5.500 empresas");
     const ctaProbar = el.querySelector('.hero-texto a.btn.pri');
     expect(ctaProbar?.getAttribute("href")).toBe("#tu-idea");
     const ctaEstrategias = el.querySelector('.hero-texto a.btn:not(.pri)');

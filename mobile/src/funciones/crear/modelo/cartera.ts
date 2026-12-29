@@ -42,18 +42,33 @@ export type VistaPreviaEstudio = "cargando" | "error" | "datos";
 
 /**
  * Qué enseñar de la previa. Con cuerpo del servidor solo hay cifra si el servidor contó de
- * verdad: «disponible»/«incompleto» traen `cumplen_reglas` (un 0 ahí sí es un cero) y
- * «sin_datos» lo trae nulo, que es error con reintento, nunca un cero. Sin cuerpo: error o carga.
+ * verdad: «disponible»/«incompleto» traen `cumplen_reglas` y «sin_datos» lo trae nulo.
  */
 export function vistaPreviaEstudio(entrada: {
   hayDatos: boolean;
   fallo: boolean;
   estado?: string | null;
   cumplen?: number | null;
+  cumplenMercado?: number | null;
 }): VistaPreviaEstudio {
-  if (!entrada.hayDatos) return entrada.fallo ? "error" : "cargando";
-  if (entrada.estado === "sin_datos" || entrada.cumplen == null) return "error";
+  if (!entrada.hayDatos) {
+    if (entrada.cumplenMercado != null) return "datos";
+    return entrada.fallo ? "error" : "cargando";
+  }
+  if (entrada.estado === "sin_datos" || entrada.cumplen == null) {
+    return entrada.cumplenMercado != null ? "datos" : "error";
+  }
   return "datos";
+}
+
+/** La lista de «Hoy entran» solo afirma que está vacía cuando la previa trae datos reales. */
+export function vistaListaHoy(
+  previa: { estado?: string | null; cumplen_reglas?: number | null } | null,
+  fallo: boolean,
+): VistaPreviaEstudio {
+  if (previa && previa.estado !== "sin_datos" && previa.cumplen_reglas != null) return "datos";
+  if (!previa && !fallo) return "cargando";
+  return "error";
 }
 
 /** Color de tinte ambiental para el halo a partir del escudo. */

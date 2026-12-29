@@ -87,7 +87,7 @@
   "strategies_showcase_number": "Number",
   "strategies_showcase_card": "Card",
   "strategies_showcase_low_debt": "Low debt",
-  "strategies_showcase_low_debt_note": "net debt below two years of operating profit",
+  "strategies_showcase_low_debt_note": "net debt below 2x EBITDA",
   "strategies_showcase_raised_card": "Raised card",
   "strategies_showcase_raised_card_note": "floats above the background with a shadow",
   "strategies_showcase_standings_row": "Standings (with FilaEquipo)",

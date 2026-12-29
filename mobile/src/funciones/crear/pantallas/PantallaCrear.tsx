@@ -110,7 +110,7 @@ export function PantallaCrear() {
 
   const previa = usePrevia(recetaPrevia, !!recetaPrevia && activas.length > 0, false);
   const cumplenHoy = activas.length === 0
-    ? (mercado.data?.n ?? 0)
+    ? (mercado.data?.n ?? null)
     : (previa.data?.cumplen_reglas ?? propuesta?.cumplen ?? null);
 
   const abrirEstudioConPropuesta = () => {

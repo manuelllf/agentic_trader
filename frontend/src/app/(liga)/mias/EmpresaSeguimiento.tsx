@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { signo } from "@vennett/liga-dominio";
 import { localeTag, normalizeLocale, type Locale } from "@/i18n/locale";
 import { CabeceraApp } from "../_ui/CabeceraApp";
 import { ErrorLiga } from "../_ui/ErrorLiga";
@@ -769,7 +770,7 @@ export function ContenidoEmpresa({
     const betaSub = beta < 0.85
       ? t("seguimiento_emp_beta_menos")
       : beta > 1.15 ? t("seguimiento_emp_beta_mas") : t("seguimiento_emp_beta_igual");
-    const betaTxt = numero(beta, 2, locale);
+    const betaTxt = signo(beta, 2, locale).replace(/^\+/, "");
     const betaDesc = beta < 0.85
       ? t("seguimiento_emp_beta_d_menos", { valor: betaTxt })
       : beta > 1.15

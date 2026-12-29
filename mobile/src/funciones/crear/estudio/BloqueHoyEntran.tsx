@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocale, useTranslations } from "use-intl";
 import { useTema } from "@/compartido/tema/useTema";
+import { Esqueleto } from "@/compartido/ui/Esqueleto";
+import { vistaListaHoy } from "../modelo/cartera";
 import { porcentajeSimple, type Idioma } from "../modelo/receta";
 import type { EmpresaElegida, PreviewSeleccion } from "../modelo/tipos";
 
@@ -23,6 +25,7 @@ function mejorCriterio(e: EmpresaElegida): string | null {
 
 type Props = {
   previa: PreviewSeleccion | null;
+  fallo?: boolean;
   nEmpresas: number;
   sectores: Record<string, string>;
   excluidas: string[];
@@ -35,6 +38,7 @@ type Props = {
 /** Bloques «Hoy entran», huecos en caja, aviso de concentración y «Quitadas por ti» (maqueta). */
 export function BloqueHoyEntran({
   previa,
+  fallo = false,
   nEmpresas,
   sectores,
   excluidas,
@@ -46,6 +50,7 @@ export function BloqueHoyEntran({
   const t = useTranslations();
   const idioma: Idioma = useLocale() === "en" ? "en" : "es";
   const { color } = useTema();
+  const vista = vistaListaHoy(previa, fallo);
   const elegidas = previa?.elegidas ?? [];
   const huecos = elegidas.length > 0 ? Math.max(0, nEmpresas - elegidas.length) : 0;
 
@@ -73,9 +78,9 @@ export function BloqueHoyEntran({
         {t("app_crear_hoy_entran")}
       </Text>
 
-      {elegidas.length === 0 ? (
+      {vista === "datos" && elegidas.length === 0 ? (
         <Text style={[styles.vacio, { color: color.ink2 }]}>{t("app_crear_ninguna_afloja")}</Text>
-      ) : (
+      ) : vista === "datos" ? (
         <View>
           {elegidas.map((e, idx) => {
             const nombre = e.corto ?? e.nombre ?? e.ticker;
@@ -121,6 +126,14 @@ export function BloqueHoyEntran({
               </Text>
             </View>
           ) : null}
+        </View>
+      ) : vista === "error" ? (
+        <Text accessibilityRole="alert" style={[styles.vacio, { color: color.bad }]}>
+          {t("app_error_generico")}
+        </Text>
+      ) : (
+        <View accessible accessibilityLabel={t("common_cargando")} style={{ marginTop: 6 }}>
+          <Esqueleto alto={62} ancho="100%" radio={16} />
         </View>
       )}
 

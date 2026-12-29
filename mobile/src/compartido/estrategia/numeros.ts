@@ -11,3 +11,8 @@ export function cifra(valor: number, idioma: Idioma): string {
   const decimales = Number.isInteger(valor) ? 0 : Number.isInteger(valor * 10) ? 1 : 2;
   return signo(valor, decimales, idioma).replace(/^\+/, "");
 }
+
+/** Número sin signo con los decimales pedidos, siempre completos: «1,20» / «1.20». */
+export function cifraFija(valor: number, decimales: number, idioma: Idioma): string {
+  return signo(valor, decimales, idioma).replace(/^\+/, "");
+}

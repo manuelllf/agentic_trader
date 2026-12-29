@@ -44,7 +44,7 @@ it("con datos: cifras en los pasos y bloques en el orden de la maqueta", async (
   const pasos = Array.from(container.querySelectorAll(".pg-paso"));
   expect(pasos).toHaveLength(5);
   expect(pasos.map((p) => p.querySelector(".n")?.textContent)).toEqual(["1", "2", "3", "4", "5"]);
-  expect(pasos[0].querySelector("p")?.textContent).toContain("5.738");
+  expect(pasos[0].querySelector("p")?.textContent).toContain("más de 5.500 empresas");
   expect(pasos[0].querySelector("small")?.textContent).toContain("5.738");
   expect(pasos[1].querySelector("small")?.textContent).toContain("537");
   expect(pasos[2].querySelector(".extra")).toBeNull();
@@ -63,7 +63,7 @@ it("sin datos: el texto del paso 1 va sin cifra y no hay cifras", async () => {
   cifras.valor = null;
   await pintar();
   const pasos = container.querySelectorAll(".pg-paso");
-  expect(pasos[0].querySelector("p")?.textContent).toBe(help.help_step_1_text_sin_cifra);
+  expect(pasos[0].querySelector("p")?.textContent).toBe(help.help_step_1_text);
   expect(pasos[0].querySelector("small")).toBeNull();
   expect(pasos[1].querySelector("small")).toBeNull();
   expect(pasos).toHaveLength(5);

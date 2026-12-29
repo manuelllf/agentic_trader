@@ -86,6 +86,39 @@ export function posicionHistograma(valor: number, minimo: number, maximo: number
   return Math.max(0, Math.min(1, (transformar(valor) - transformar(minimo)) / amplitud));
 }
 
+export type VistaPreviaEstudio = "cargando" | "error" | "datos";
+
+/**
+ * Qué enseñar de la previa. Con cuerpo del servidor solo hay cifra si el servidor contó de
+ * verdad: «disponible»/«incompleto» traen `cumplen_reglas` y «sin_datos» lo trae nulo.
+ */
+export function vistaPreviaEstudio(entrada: {
+  hayDatos: boolean;
+  fallo: boolean;
+  estado?: string | null;
+  cumplen?: number | null;
+  cumplenMercado?: number | null;
+}): VistaPreviaEstudio {
+  if (!entrada.hayDatos) {
+    if (entrada.cumplenMercado != null) return "datos";
+    return entrada.fallo ? "error" : "cargando";
+  }
+  if (entrada.estado === "sin_datos" || entrada.cumplen == null) {
+    return entrada.cumplenMercado != null ? "datos" : "error";
+  }
+  return "datos";
+}
+
+/** La lista de «Hoy entran» solo afirma que está vacía cuando la previa trae datos reales. */
+export function vistaListaHoy(
+  previa: { estado?: string | null; cumplen_reglas?: number | null } | null,
+  fallo: boolean,
+): VistaPreviaEstudio {
+  if (previa && previa.estado !== "sin_datos" && previa.cumplen_reglas != null) return "datos";
+  if (!previa && !fallo) return "cargando";
+  return "error";
+}
+
 const GRIS_NEUTRO = "#7B8688";
 
 /** Color dominante del escudo para el halo ambiental y el degradado de la curva. */

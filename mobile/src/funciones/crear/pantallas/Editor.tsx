@@ -113,6 +113,7 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion, guiaActiv
     fallo: est.falloPrevia,
     estado: est.previa?.estado ?? null,
     cumplen: est.previa?.cumplen_reglas ?? null,
+    cumplenMercado: est.estado.reglas.length === 0 ? (mercado?.n ?? null) : null,
   });
   const tienePesos = catalogo.pesos.claves
     .filter((k) => k !== PESO_PREGUNTA)
@@ -226,10 +227,14 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion, guiaActiv
           <View style={[styles.fijo, { paddingTop: alturaCabecera + 4, backgroundColor: color.bg }]}>
             <HaloAmbiental />
             <View style={styles.cifraFila}>
-              {vistaPrevia === "cargando" ? (
+              {cumplen !== null ? (
                 <>
-                  <Esqueleto alto={42} ancho={92} />
-                  <Esqueleto alto={15} ancho={130} />
+                  <Text style={[styles.cifraGrande, { color: color.ink }]}>{cifra(cumplen, idioma)}</Text>
+                  <Text style={[styles.cifraTexto, { color: color.muted }]}>
+                    {est.estado.reglas.length > 0
+                      ? t("app_crear_cumplen_estudio", { count: cumplen })
+                      : t("app_crear_en_mercado")}
+                  </Text>
                 </>
               ) : vistaPrevia === "error" ? (
                 <Text accessibilityRole="alert" style={[styles.cifraTexto, { color: color.bad }]}>
@@ -237,12 +242,8 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion, guiaActiv
                 </Text>
               ) : (
                 <>
-                  <Text style={[styles.cifraGrande, { color: color.ink }]}>{cifra(cumplen ?? 0, idioma)}</Text>
-                  <Text style={[styles.cifraTexto, { color: color.muted }]}>
-                    {est.estado.reglas.length > 0
-                      ? t("app_crear_cumplen_estudio", { count: cumplen ?? 0 })
-                      : t("app_crear_en_mercado")}
-                  </Text>
+                  <Esqueleto alto={42} ancho={92} />
+                  <Esqueleto alto={15} ancho={130} />
                 </>
               )}
             </View>
@@ -293,6 +294,7 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion, guiaActiv
             <View style={{ opacity: est.cargandoPrevia ? 0.65 : 1 }}>
               <BloqueHoyEntran
                 previa={est.previa}
+                fallo={est.falloPrevia}
                 nEmpresas={est.estado.n_empresas}
                 sectores={catalogo.sectores}
                 excluidas={est.estado.excluidas}

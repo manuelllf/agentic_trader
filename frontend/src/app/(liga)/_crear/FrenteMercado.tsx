@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import type { PerfilCartera } from "@/lib/liga/api";
-import { porcentajeSimple } from "./frase";
+import { cifraFija, porcentajeSimple } from "./frase";
 import { cifra } from "./reglaTexto";
 
 const METRICAS = ["per", "margen_operativo", "crecimiento", "dividendo_medio", "beta"] as const;
@@ -28,7 +28,8 @@ export function FrenteMercado({ perfil, sectores }: Props) {
     const n = Number(valor);
     if (Number.isNaN(n)) return "";
     if (clave === "per" && n > 0 && n < 1) return locale === "en" ? "n/a" : "n/d";
-    if (clave === "per" || clave === "beta") return cifra(Number(n.toFixed(1)), locale);
+    if (clave === "per") return cifra(Number(n.toFixed(1)), locale);
+    if (clave === "beta") return cifraFija(n, 2, locale);
     return porcentajeSimple(n, locale);
   }
 

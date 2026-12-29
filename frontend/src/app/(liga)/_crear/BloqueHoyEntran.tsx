@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import type { EmpresaElegida, PreviewSeleccion } from "@/lib/liga/api";
+import { vistaListaHoy } from "./cartera";
 import { porcentajeSimple } from "./frase";
 
 const CRITERIO_CORTO: Record<string, string> = {
@@ -24,6 +25,7 @@ function mejorCriterio(e: EmpresaElegida): string | null {
 
 type Props = {
   previa: PreviewSeleccion | null;
+  fallo?: boolean;
   nEmpresas: number;
   sectores: Record<string, string>;
   excluidas: string[];
@@ -36,6 +38,7 @@ type Props = {
 /** Bloques «Hoy entran», huecos en caja, aviso de concentración y «Quitadas por ti». */
 export function BloqueHoyEntran({
   previa,
+  fallo = false,
   nEmpresas,
   sectores,
   excluidas,
@@ -46,6 +49,7 @@ export function BloqueHoyEntran({
 }: Props) {
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
+  const vista = vistaListaHoy(previa, fallo);
   const elegidas = previa?.elegidas ?? [];
   const huecos = elegidas.length > 0 ? Math.max(0, nEmpresas - elegidas.length) : 0;
 
@@ -70,9 +74,9 @@ export function BloqueHoyEntran({
     <section className="cr-hoy" aria-label={t("app_crear_hoy_entran")}>
       <h2 className="cr-h2">{t("app_crear_hoy_entran")}</h2>
 
-      {elegidas.length === 0 ? (
+      {vista === "datos" && elegidas.length === 0 ? (
         <p className="cr-hoy-vacio">{t("app_crear_ninguna_afloja")}</p>
-      ) : (
+      ) : vista === "datos" ? (
         <ul className="cr-hoy-lista">
           {elegidas.map((e) => {
             const nombre = e.corto ?? e.nombre ?? e.ticker;
@@ -108,6 +112,19 @@ export function BloqueHoyEntran({
             </li>
           )}
         </ul>
+      ) : vista === "error" ? (
+        <p className="cr-hoy-vacio" role="alert" style={{ color: "var(--bad)" }}>
+          {t("app_error_generico")}
+        </p>
+      ) : (
+        <div role="status" aria-live="polite">
+          <span className="sr-only">{t("common_cargando")}</span>
+          <span
+            className="cr-esq"
+            aria-hidden="true"
+            style={{ width: "100%", height: 58, borderRadius: 16, marginTop: 6 }}
+          />
+        </div>
       )}
 
       {textoConc && <p className="cr-hoy-conc">{textoConc}</p>}

@@ -2,7 +2,7 @@
   "pantallas_indice_meta_titulo": "Screener de acciones de EE. UU. por sector y PER, Vennett{mes}",
   "pantallas_indice_meta_descripcion": "18 listas con regla fija sobre empresas puntuadas de EE. UU.: PER por sector, ROE, caja, tamaño y notas del S&P 500 en Vennett{fecha}.",
   "pantallas_indice_titulo": "Screener de acciones",
-  "pantallas_indice_lead": "<b>{n}</b> listas con regla fija sobre <b>{total}</b> empresas que cotizan en EE. UU., recalculadas en cada escaneo mensual.",
+  "pantallas_indice_lead": "<b>{n}</b> listas con regla fija sobre más de 5.000 empresas que cotizan en EE. UU., sin fondos ni sociedades pantalla, recalculadas en cada escaneo mensual.",
   "pantallas_indice_lead_sin_datos": "Listas con regla fija sobre las empresas puntuadas de la foto mensual, recalculadas en cada escaneo.",
   "pantallas_indice_meta_line": "Datos del {fecha}. Sin precios en directo, fondos ni sociedades pantalla.",
   "pantallas_indice_aviso_sin_datos": "Todavía no hay datos calculados de las pantallas. Se calcularán desde el siguiente escaneo de decisión.",

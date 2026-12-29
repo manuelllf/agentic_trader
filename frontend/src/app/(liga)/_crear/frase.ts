@@ -27,6 +27,11 @@ export function numeroSimple(valor: number, idioma: Locale): string {
   return signo(valor, decimales, idioma).replace(/^\+/, "");
 }
 
+/** Número sin signo con los decimales pedidos, siempre completos: «1,20» / «1.20». */
+export function cifraFija(valor: number, decimales: number, idioma: Locale): string {
+  return signo(valor, decimales, idioma).replace(/^\+/, "");
+}
+
 export function porcentajeSimple(valor: number, idioma: Locale): string {
   return `${numeroSimple(valor, idioma)}${idioma === "en" ? "%" : `${DURO}%`}`;
 }

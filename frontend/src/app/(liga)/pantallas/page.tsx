@@ -6,7 +6,7 @@ import { escaparJsonLd } from "@/lib/blog/publico";
 import { URL_PUBLICA, metadataCompartir, tituloSeo } from "@/lib/sitio";
 import { FAMILIAS, ORDEN_INDICE, PANTALLAS, claveReglaCorta, claveTexto, type PantallaCatalogo } from "./catalogo";
 import { leerIndicePantallas } from "./datos";
-import { formatearFecha, formatearMesAnio, formatearNumero } from "./_ui/formato";
+import { formatearFecha, formatearMesAnio } from "./_ui/formato";
 import { IndiceCliente } from "./_ui/IndiceCliente";
 import type { ItemDirectorio } from "./_ui/DirectorioFila";
 
@@ -78,12 +78,11 @@ export default async function IndicePantallas() {
       buscar,
     };
   });
-  const totalPuntuadas = items.find((x) => x.resumen)?.resumen?.total_puntuadas ?? null;
+  const hayResumen = items.some((x) => x.resumen !== null);
   const fechaIso = datos?.ultimo_escaneo ?? null;
-  const lead = totalPuntuadas !== null
+  const lead = hayResumen
     ? t.rich("pantallas_indice_lead", {
       n: String(PANTALLAS.length),
-      total: formatearNumero(totalPuntuadas, idioma, 0),
       b: (chunks) => <b>{chunks}</b>,
     })
     : t("pantallas_indice_lead_sin_datos");

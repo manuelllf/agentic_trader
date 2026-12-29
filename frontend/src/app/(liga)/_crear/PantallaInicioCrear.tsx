@@ -128,7 +128,7 @@ export function PantallaInicioCrear({
   }, [clavePrevia, previaCacheada]);
 
   const cumplenHoy = activas.length === 0
-    ? (mercado?.n ?? 0)
+    ? (mercado?.n ?? null)
     : (previaCacheada?.cumplen_reglas
       ?? (activas.length === (propuesta?.items.length ?? 0) ? (propuesta?.cumplen ?? null) : null));
 

@@ -15,7 +15,8 @@ _CLASICAS: dict[str, tuple[str, str, str, str]] = {
                "El tamaño de la empresa en bolsa: precio por acción multiplicado por las acciones "
                "en circulación.",
                "Company size: share price multiplied by shares outstanding."),
-    "deuda": ("con menos de {v} años de deuda", "with less than {v} years of debt",
+    "deuda": ("con deuda neta de menos de {v} veces el EBITDA",
+              "with net debt below {v}x EBITDA",
               "La deuda neta respecto al EBITDA. Si la caja cubre la deuda, pasa.",
               "Net debt relative to EBITDA. If cash covers the debt, it passes."),
     "caja_neta": ("con más caja que deuda", "with more cash than debt",

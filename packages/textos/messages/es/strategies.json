@@ -87,7 +87,7 @@
   "strategies_showcase_number": "Cifra",
   "strategies_showcase_card": "Tarjeta",
   "strategies_showcase_low_debt": "Poca deuda",
-  "strategies_showcase_low_debt_note": "deuda neta de menos de 2 años de beneficio operativo",
+  "strategies_showcase_low_debt_note": "deuda neta de menos de 2 veces el EBITDA",
   "strategies_showcase_raised_card": "Tarjeta elevada",
   "strategies_showcase_raised_card_note": "flota sobre el fondo, con sombra",
   "strategies_showcase_standings_row": "Clasificación (con FilaEquipo)",

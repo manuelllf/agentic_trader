@@ -7,6 +7,7 @@ import { cifra } from "./reglaTexto";
 type Props = {
   entran: number;
   cumplen: number | null;
+  fallo?: boolean;
   textoBoton: string;
   deshabilitado: boolean;
   alAbrirCartera: () => void;
@@ -17,6 +18,7 @@ type Props = {
 export function BarraInferior({
   entran,
   cumplen,
+  fallo = false,
   textoBoton,
   deshabilitado,
   alAbrirCartera,
@@ -34,9 +36,20 @@ export function BarraInferior({
         onClick={alAbrirCartera}
       >
         <b className="num">
-          {cumplen !== null
-            ? t("app_crear_dock_de", { entran, cumplen: cifra(cumplen, locale) })
-            : String(entran)}
+          {cumplen !== null ? (
+            t("app_crear_dock_de", { entran, cumplen: cifra(cumplen, locale) })
+          ) : fallo ? (
+            <span role="alert">{t("app_error_generico")}</span>
+          ) : (
+            <>
+              <span
+                className="cr-esq"
+                aria-hidden="true"
+                style={{ display: "inline-block", width: 72, height: 20, borderRadius: 6, verticalAlign: "middle" }}
+              />
+              <span className="sr-only" role="status" aria-live="polite">{t("common_cargando")}</span>
+            </>
+          )}
         </b>
         <small>{t("app_crear_dock_sub")}</small>
       </button>

@@ -8,6 +8,7 @@ import { BloqueElige } from "./BloqueElige";
 import { BloqueHoyEntran } from "./BloqueHoyEntran";
 import { EstudioEstrategia } from "./EstudioEstrategia";
 import { FaseFirmar } from "./FaseFirmar";
+import { FrenteMercado } from "./FrenteMercado";
 import { HojaAnadir } from "./HojaAnadir";
 import { ManifiestoEditable } from "./ManifiestoEditable";
 import { MuroEmpresas } from "./MuroEmpresas";
@@ -461,6 +462,49 @@ describe("piezas del Estudio", () => {
     expect(excluir).toHaveBeenCalledWith("AAPL", "Apple");
     act(() => div.querySelector<HTMLButtonElement>(".cr-quitadas .cr-hoy-cambiar")?.click());
     expect(recuperar).toHaveBeenCalledWith("MSFT");
+  });
+
+  it("BloqueHoyEntran no afirma que ninguna cumple mientras la previa no ha llegado", () => {
+    const props = {
+      nEmpresas: 5, sectores: CATALOGO.sectores, excluidas: [], nombres: {},
+      alAbrirEmpresa: vi.fn(), alExcluir: vi.fn(), alRecuperar: vi.fn(),
+    };
+    const div = montar(<BloqueHoyEntran previa={null} {...props} />);
+    expect(div.textContent).not.toContain("app_crear_ninguna_afloja");
+    expect(div.textContent).toContain("common_cargando");
+  });
+
+  it("BloqueHoyEntran distingue error y sin_datos de un cero real", () => {
+    const props = {
+      nEmpresas: 5, sectores: CATALOGO.sectores, excluidas: [], nombres: {},
+      alAbrirEmpresa: vi.fn(), alExcluir: vi.fn(), alRecuperar: vi.fn(),
+    };
+    const fallo = montar(<BloqueHoyEntran previa={null} fallo {...props} />);
+    expect(fallo.textContent).not.toContain("app_crear_ninguna_afloja");
+    expect(fallo.textContent).toContain("app_error_generico");
+    act(() => raiz?.unmount());
+    contenedor?.remove();
+    const sinDatos = montar(
+      <BloqueHoyEntran previa={{ ...PREVIA, estado: "sin_datos", cumplen_reglas: null, elegidas: [] }} {...props} />,
+    );
+    expect(sinDatos.textContent).not.toContain("app_crear_ninguna_afloja");
+    expect(sinDatos.textContent).toContain("app_error_generico");
+    act(() => raiz?.unmount());
+    contenedor?.remove();
+    const realCero = montar(<BloqueHoyEntran previa={{ ...PREVIA, elegidas: [] }} {...props} />);
+    expect(realCero.textContent).toContain("app_crear_ninguna_afloja");
+  });
+
+  it("FrenteMercado pinta beta con dos decimales y ceros finales", () => {
+    const perfil = {
+      cartera: { per: 12.3, margen_operativo: 10, crecimiento: 5, dividendo_medio: 2, beta: 1.2 },
+      mercado: { per: 15, margen_operativo: 8, crecimiento: 4, dividendo_medio: 1.5, beta: 1 },
+      tamanos: {},
+      sectores: [],
+    };
+    const div = montar(<FrenteMercado perfil={perfil} sectores={{}} />);
+    expect(div.textContent).toContain("1,20");
+    expect(div.textContent).toContain("1,00");
   });
 
   it("MuroEmpresas y BarraInferior responden a toques", () => {

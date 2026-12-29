@@ -40,8 +40,8 @@ export function FaseFirmar({
   const [editandoEscudo, setEditandoEscudo] = useState(false);
 
   const elegidas = previa?.elegidas ?? [];
-  const total = previa?.evaluadas ?? 0;
-  const cumplen = previa?.cumplen_reglas ?? 0;
+  const total = previa?.evaluadas ?? null;
+  const cumplen = previa?.cumplen_reglas ?? null;
   const listaNombres = enLista(
     elegidas.map((e) => e.corto ?? e.nombre ?? e.ticker),
     idiomaFrase,
@@ -103,7 +103,7 @@ export function FaseFirmar({
         />
       </View>
 
-      {total > 0 ? (
+      {total !== null && cumplen !== null && total > 0 ? (
         <Text style={[styles.embudo, { color: color.ink2 }]}>
           {elegidas.length > 0
             ? t.rich("app_crear_embudo_frase", {
