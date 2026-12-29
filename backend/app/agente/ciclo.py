@@ -500,16 +500,16 @@ def _seguimiento_niveles(s: Session, hoy: date) -> dict:
 
 
 def _sectores_asignados(s: Session, hoy: date) -> list[str]:
-    """Dos sectores distintos por semana, rotando por el número de semana ISO."""
+    """Dos sectores reales distintos por semana, en rotación continua."""
     s.flush()
     sectores = list(s.execute(text(
-        "select distinct sector from agente.universo where sector is not null "
-        "order by sector")).scalars())
+        "select distinct sector from agente.universo "
+        "where trim(sector) not in ('', 'n/d') order by sector")).scalars())
     if not sectores:
         return []
-    iso = hoy.isocalendar()
     n = len(sectores)
-    i = ((iso.year * 52 + iso.week) * 2) % n
+    # Semanas corridas: con el número ISO, un año de 53 semanas repetía sectores.
+    i = ((hoy.toordinal() - 1) // 7 * 2) % n
     return [sectores[i], sectores[(i + 1) % n]]
 
 
