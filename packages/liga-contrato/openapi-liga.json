@@ -19744,6 +19744,59 @@
         ]
       }
     },
+    "/liga/moderacion/descartar": {
+      "post": {
+        "operationId": "descartar_liga_moderacion_descartar_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OcultarIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__liga__rutas_gestion__ReporteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Descartar",
+        "tags": [
+          "liga-moderacion"
+        ]
+      }
+    },
     "/liga/moderacion/ocultar": {
       "post": {
         "operationId": "ocultar_liga_moderacion_ocultar_post",

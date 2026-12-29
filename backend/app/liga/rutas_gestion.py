@@ -577,6 +577,24 @@ def ocultar(body: OcultarIn, ident: Identidad = Depends(require_moderador),
     return ReporteOut(**fila._mapping)
 
 
+@router_moderacion.post("/descartar", response_model=ReporteOut)
+def descartar(body: OcultarIn, ident: Identidad = Depends(require_moderador),
+              db: Session = Depends(db_usuario)) -> ReporteOut:
+    fila = db.execute(text("""
+        update liga.reportes
+        set estado = 'descartado', resuelto_por = cast(:a as uuid), resuelto = now()
+        where id = :i and estado = 'abierto'
+        returning id, autor_id::text as autor_id, tipo, objeto_id, motivo, estado, creado
+    """), {"a": ident.uid, "i": body.reporte_id}).one_or_none()
+    if fila is None:
+        existe = db.execute(text("select 1 from liga.reportes where id = :i"),
+                            {"i": body.reporte_id}).first()
+        if existe is None:
+            raise HTTPException(404, "No existe ese reporte.")
+        raise HTTPException(409, "Ese reporte ya está cerrado.")
+    return ReporteOut(**fila._mapping)
+
+
 class ResumenPruebaIn(BaseModel):
     tipo: Literal["mensual"]
 

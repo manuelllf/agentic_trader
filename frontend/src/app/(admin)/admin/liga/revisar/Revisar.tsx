@@ -95,6 +95,13 @@ export default function Revisar() {
       reportes.recargar(); cerrar();
     } catch (e) { setFallo(textoError(e)); } finally { setOcupado(false); }
   };
+  const descartar = async (r: Reporte) => {
+    setOcupado(true); setFallo("");
+    try {
+      await post("/liga/moderacion/descartar", { reporte_id: r.id });
+      reportes.recargar(); cerrar();
+    } catch (e) { setFallo(textoError(e)); } finally { setOcupado(false); }
+  };
 
   const cuenta = (n?: number) => (n === undefined ? "" : ` (${numero(n, locale)})`);
   const activa = vista === "reportes" ? reportes : vista === "resueltos" ? resueltos : errores;
@@ -126,7 +133,10 @@ export default function Revisar() {
       { etiqueta: t("pnl_contenido_cuando"), valor: hace(r.creado, locale) },
     ]} />
     {fallo && <p className="pc-aviso" role="alert">{fallo}</p>}
-    <div className="pc-botones"><Boton tono="peligro" disabled={ocupado} onClick={() => ocultar(r)}>{t("pnl_contenido_ocultar")}</Boton></div>
+    <div className="pc-botones fila">
+      <Boton tono="sec" disabled={ocupado} onClick={() => descartar(r)}>{t("pnl_contenido_descartar")}</Boton>
+      <Boton tono="peligro" disabled={ocupado} onClick={() => ocultar(r)}>{t("pnl_contenido_ocultar")}</Boton>
+    </div>
   </div>;
 
   return <div className="pnl-llega">

@@ -126,6 +126,7 @@
   "api_error_no_existe_ese_reporte": "This report does not exist.",
   "api_error_el_reporte_no_senala_un_objeto_valido": "The report does not identify a valid object.",
   "api_error_lo_que_denuncia_el_reporte_ya_no_existe": "The reported object no longer exists.",
+  "api_error_ese_reporte_ya_esta_cerrado": "This report is already closed.",
   "api_error_esa_empresa_no_esta_entre_tus_elegidas_ahora_mismo": "This company is not among your current selections.",
   "api_error_no_se_pudo_generar_la_lectura_ahora_prueba_en_un_momento": "Could not generate the report now. Try again shortly.",
   "api_error_no_existe_esa_lectura": "This report does not exist.",

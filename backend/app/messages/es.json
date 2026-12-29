@@ -126,6 +126,7 @@
   "api_error_no_existe_ese_reporte": "No existe ese reporte.",
   "api_error_el_reporte_no_senala_un_objeto_valido": "El reporte no señala un objeto válido.",
   "api_error_lo_que_denuncia_el_reporte_ya_no_existe": "Lo que denuncia el reporte ya no existe.",
+  "api_error_ese_reporte_ya_esta_cerrado": "Ese reporte ya está cerrado.",
   "api_error_esa_empresa_no_esta_entre_tus_elegidas_ahora_mismo": "Esa empresa no está entre tus elegidas ahora mismo.",
   "api_error_no_se_pudo_generar_la_lectura_ahora_prueba_en_un_momento": "No se pudo generar la lectura ahora. Prueba en un momento.",
   "api_error_no_existe_esa_lectura": "No existe esa lectura.",

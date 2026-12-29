@@ -582,6 +582,107 @@ def test_moderador_oculta_una_estrategia_reportada(api) -> None:  # noqa: ANN001
     cx.execute("delete from liga.estrategias where id = %s", (eid,))
 
 
+def test_moderador_descarta_un_reporte_sin_ocultar_lo_denunciado(api) -> None:  # noqa: ANN001
+    cliente, cab, usuario, cx = api
+    moderador = usuario(rol="moderador")
+    autor = usuario()
+    denunciante = usuario()
+
+    eid = cx.execute(
+        "insert into liga.estrategias (nombre, forma, dibujo, color1, color2, dueno_id, estado) "
+        "values ('Inocente', 'escudo', 'liso', '#0B6E68', '#FFFFFF', %s, 'apuntada') returning id",
+        (autor,)).fetchone()[0]
+    rid = cx.execute(
+        "insert into liga.reportes (autor_id, tipo, objeto_id, motivo) values "
+        "(%s, 'estrategia', %s, 'Reporte falso') returning id",
+        (denunciante, str(eid))).fetchone()[0]
+
+    r = cliente.post("/liga/moderacion/descartar", json={"reporte_id": rid},
+                     headers=cab(moderador))
+    assert r.status_code == 200, r.text
+    cuerpo = r.json()
+    assert cuerpo["id"] == rid and cuerpo["estado"] == "descartado"
+
+    fila = cx.execute("select estado, resuelto_por::text, resuelto from liga.reportes "
+                      "where id = %s", (rid,)).fetchone()
+    assert fila[0] == "descartado" and fila[1] == moderador and fila[2] is not None
+
+    oculta = cx.execute("select oculta from liga.estrategias where id = %s",
+                        (eid,)).fetchone()[0]
+    assert oculta is False
+
+    r = cliente.get("/liga/moderacion/reportes", headers=cab(moderador))
+    assert rid not in {f["id"] for f in r.json()["filas"]}
+
+    cx.execute("delete from liga.reportes where id = %s", (rid,))
+    cx.execute("delete from liga.estrategias where id = %s", (eid,))
+
+
+def test_descartar_reporte_cerrado_da_409_y_conserva_la_resolucion(api) -> None:  # noqa: ANN001
+    cliente, cab, usuario, cx = api
+    moderador = usuario(rol="moderador")
+    denunciante = usuario()
+    rid = cx.execute(
+        "insert into liga.reportes (autor_id, tipo, objeto_id, motivo) values "
+        "(%s, 'alias', %s, 'Motivo') returning id",
+        (denunciante, str(uuid.uuid4()))).fetchone()[0]
+
+    r = cliente.post("/liga/moderacion/descartar", json={"reporte_id": rid},
+                     headers=cab(moderador))
+    assert r.status_code == 200, r.text
+    resuelto = cx.execute("select resuelto from liga.reportes where id = %s",
+                          (rid,)).fetchone()[0]
+
+    r = cliente.post("/liga/moderacion/descartar", json={"reporte_id": rid},
+                     headers=cab(moderador))
+    assert r.status_code == 409 and "cerrado" in r.json()["detail"], r.text
+    fila = cx.execute("select estado, resuelto_por::text, resuelto from liga.reportes "
+                      "where id = %s", (rid,)).fetchone()
+    assert fila == ("descartado", moderador, resuelto)
+
+    # Un reporte ya resuelto por /ocultar tampoco se descarta.
+    resuelto_id = cx.execute(
+        "insert into liga.reportes (autor_id, tipo, objeto_id, motivo, estado, "
+        "resuelto_por, resuelto) values (%s, 'alias', %s, 'Motivo', 'resuelto', %s, now()) "
+        "returning id",
+        (denunciante, str(uuid.uuid4()), moderador)).fetchone()[0]
+    antes = cx.execute("select estado, resuelto_por::text, resuelto from liga.reportes "
+                       "where id = %s", (resuelto_id,)).fetchone()
+    r = cliente.post("/liga/moderacion/descartar", json={"reporte_id": resuelto_id},
+                     headers=cab(moderador))
+    assert r.status_code == 409, r.text
+    despues = cx.execute("select estado, resuelto_por::text, resuelto from liga.reportes "
+                         "where id = %s", (resuelto_id,)).fetchone()
+    assert despues == antes
+
+    cx.execute("delete from liga.reportes where id = any(%s)", ([rid, resuelto_id],))
+
+
+def test_descartar_reporte_desconocido_da_404_y_usuario_normal_rechazado(api) -> None:  # noqa: ANN001
+    cliente, cab, usuario, cx = api
+    moderador = usuario(rol="moderador")
+    normal = usuario()
+    denunciante = usuario()
+    rid = cx.execute(
+        "insert into liga.reportes (autor_id, tipo, objeto_id, motivo) values "
+        "(%s, 'alias', %s, 'Motivo') returning id",
+        (denunciante, str(uuid.uuid4()))).fetchone()[0]
+
+    r = cliente.post("/liga/moderacion/descartar", json={"reporte_id": 999999999},
+                     headers=cab(moderador))
+    assert r.status_code == 404 and r.json()["detail"] == "No existe ese reporte."
+
+    ocultar = cliente.post("/liga/moderacion/ocultar", json={"reporte_id": rid},
+                           headers=cab(normal))
+    descartar = cliente.post("/liga/moderacion/descartar", json={"reporte_id": rid},
+                             headers=cab(normal))
+    assert ocultar.status_code == descartar.status_code == 404
+    assert cx.execute("select estado from liga.reportes where id = %s",
+                      (rid,)).fetchone() == ("abierto",)
+
+    cx.execute("delete from liga.reportes where id = %s", (rid,))
+
+
 # ---- avisos de error -----------------------------------------------------------------------------
 
 
