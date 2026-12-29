@@ -621,6 +621,8 @@ def razones(s: Session, hoy: date, ejecucion_id: int, hay_alertas: bool,
         motivos.append("despertar_programado")
     if periodo:
         motivos.append("periodo")
+    if hoy.weekday() == 4:
+        motivos.append("revision_semanal")
     if periodo and gastada_cartera:
         # La cartera gastada no despierta por si sola, pero se ensena en el periodo.
         presentes_cartera = {(x.get("codigo"), x.get("ticker")) for x in detalles["cartera"]}

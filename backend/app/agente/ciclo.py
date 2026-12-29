@@ -44,7 +44,7 @@ from app.agente.models import (
     Seguimiento,
 )
 from app.ledger.money import D
-from app.mercado.calendario import dias_de_bolsa
+from app.mercado.calendario import dias_de_bolsa, es_dia_de_bolsa
 
 logger = logging.getLogger(__name__)
 
@@ -636,6 +636,17 @@ def _bucle(s: Session, g: Presupuesto, llm: Any, ctx: herramientas.Contexto,  # 
     raise Fallo(f"sin decisión tras agotar los pasos; herramientas pedidas: {pedidas}")
 
 
+def _mercado_cerrado(s: Session, hoy: date) -> dict[str, Any] | None:
+    """Datos para avisar al modelo cuando la sesión cae en un festivo."""
+    if es_dia_de_bolsa(hoy):
+        return None
+    s.flush()
+    ultimo = s.execute(text("select max(fecha) from agente.precios where fecha <= :h"),
+                       {"h": hoy}).scalar()
+    return {"today": hoy.isoformat(),
+            "last_close": ultimo.isoformat() if ultimo is not None else None}
+
+
 def _ultimo_cierre(s: Session, ticker: str, hoy: date) -> tuple[Decimal | None, date | None]:
     fila = s.execute(text("select fecha, cierre from agente.precios "
                           "where ticker = :t and fecha <= :d order by fecha desc limit 1"),
@@ -886,7 +897,8 @@ def exploracion(s: Session, hoy: date, ctx: herramientas.Contexto,
             base = prompts.usuario_exploracion(
                 s, hoy, filosofia, memoria.lecciones_aprobadas(s), sectores, sesiones_previas,
                 memoria.rendimiento_resumen(s, hoy), memoria.indice_fichas(s, posee),
-                tesis=tesis.resumen(s), agenda=_agenda_contexto(s))
+                tesis=tesis.resumen(s), agenda=_agenda_contexto(s),
+                mercado_cerrado=_mercado_cerrado(s, hoy))
             rastro: list[dict] = []
             d = _bucle(s, g, llm, ctx, base, rastro, system=prompts.SYSTEM_EXPLORACION)
             if d.tipo not in ("revision", "nada") or d.operaciones:
@@ -925,6 +937,7 @@ def _ciclo(s: Session, hoy: date, g: Presupuesto, llm: Any, revisor_llm: Any,  #
         rendimiento=memoria.rendimiento_resumen(s, hoy),
         tesis=tesis.resumen(s),
         agenda=_agenda_contexto(s),
+        mercado_cerrado=_mercado_cerrado(s, hoy),
     )
     rastro: list[dict] = []
     previas = _fichas_actuales(s)

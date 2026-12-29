@@ -1,5 +1,5 @@
 import type { useTranslations } from "next-intl";
-import type { OperacionCorta, TipoDecision, Veredicto } from "./tipos";
+import type { OperacionCorta, RevisionResumen, TipoDecision, Veredicto } from "./tipos";
 
 export type Traducir = ReturnType<typeof useTranslations>;
 
@@ -26,6 +26,14 @@ export const veredicto = (v: Veredicto | null, t: Traducir) => (v ? t(`pnl_agent
 /** «16 nov · Aprobada · En sombra», la línea de debajo de una decisión. */
 export function subDecision(d: { veredicto: Veredicto | null; sombra: boolean }, t: Traducir, inicio: string): string {
   return [inicio, veredicto(d.veredicto, t), d.sombra ? t("pnl_agente_dec_en_sombra") : ""].filter(Boolean).join(" · ");
+}
+
+/** La línea de debajo de una revisión del cierre sin decisión. */
+export function subRevision(r: RevisionResumen, t: Traducir): string {
+  if (r.tipo === "sin_novedad") return t("pnl_agente_revision_sin_novedad");
+  if (r.tipo === "no_realizada") return t("pnl_agente_revision_no_realizada");
+  if (r.tipo === "decision") return t("pnl_agente_revision_con_decision");
+  return t("pnl_agente_revision_titulo");
 }
 
 /** Día de Nueva York (AAAA-MM-DD) de un instante. */

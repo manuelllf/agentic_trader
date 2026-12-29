@@ -22,6 +22,7 @@ from app.agente.models import Decision, Evento, Informe
 from app.ledger.money import D
 
 TIPO = "decision"
+TIPO_PARTE = "parte_diario"
 _CERO = D("0")
 _UNO = D("1")
 _CIEN = D("100")
@@ -93,6 +94,13 @@ def _cierre_en(s: Session, ticker: str, dia: date) -> tuple[date, Decimal] | Non
     return fila.fecha, D(str(fila.cierre))
 
 
+def _cierre_exacto(s: Session, ticker: str, dia: date) -> Decimal | None:
+    fila = s.execute(text(
+        "select cierre from agente.precios where ticker = :t and fecha = :d"),
+        {"t": ticker, "d": dia}).first()
+    return None if fila is None else D(str(fila.cierre))
+
+
 def _retorno_pct(s: Session, ticker: str, desde: date, hasta: date) -> Decimal | None:
     a = _cierre_en(s, ticker, desde)
     b = _cierre_en(s, ticker, hasta)
@@ -128,19 +136,24 @@ def _cifras_cartera(s: Session, hoy: date) -> dict[str, Any]:
     }
 
 
-def _cifras_tesis(s: Session, hoy: date, decision_id: int) -> dict[str, Any]:
+def _cifras_tesis(s: Session, hoy: date, decision_id: int | None) -> dict[str, Any]:
     registro: dict[str, Any] = {"abiertas": 0, "acertadas": 0, "fallidas": 0,
                                 "caducadas": 0, "total": 0, "acierto_pct": None}
     detalle: list[dict[str, Any]] = []
     resueltas: list[tuple[tuple[date, int], dict[str, Any]]] = []
     if not tesis.existe(s):
         return {**registro, "detalle_abiertas": detalle, "resueltas_recientes": []}
+    filtro = "where d.fecha_ny <= :h"
+    parametros: dict[str, Any] = {"h": hoy}
+    if decision_id is not None:
+        filtro += " and t.decision_id <> :d"
+        parametros["d"] = decision_id
     filas = s.execute(text(
         "select t.id, t.ticker, t.estado, t.objetivo, t.invalidacion, t.fecha_limite, "
         "t.confianza, t.fecha_resolucion, t.retorno_ticker, t.retorno_spy, "
         "t.precio_referencia, d.fecha_ny as decidida "
         "from agente.tesis t join agente.decisiones d on d.id = t.decision_id "
-        "where t.decision_id <> :d order by t.id"), {"d": decision_id}).all()
+        f"{filtro} order by t.id"), parametros).all()
     claves = {"abierta": "abiertas", "acertada": "acertadas",
               "fallida": "fallidas", "caducada": "caducadas"}
     for f in filas:
@@ -432,6 +445,117 @@ def _usuario(cifras: dict[str, Any], contexto: dict[str, Any]) -> str:
         "Write the report body in Spanish, first person, using only figures from the block "
         "above. Do not ask the owner anything or request a decision."
     )
+
+
+def _cifras_dia(s: Session, hoy: date) -> dict[str, Any]:
+    c = libro.cartera(s, hoy)
+    cartera = _cifras_cartera(s, hoy)
+    posiciones = [{
+        "ticker": p.ticker,
+        "acciones": _s(p.acciones, 4),
+        "precio": _s(p.precio, 4),
+        "valor": _s(p.valor, 2),
+        "peso": _s(c.peso(p.ticker) * _CIEN, 2),
+    } for p in c.posiciones]
+    previo = s.execute(text(
+        "select fecha, valor_total from agente.v_valor_diario "
+        "where fecha < :h order by fecha desc limit 1"), {"h": hoy}).first()
+    cambio = spi = diferencia = None
+    fecha_anterior = None
+    if previo is not None and D(previo.valor_total) > _CERO:
+        fecha_anterior = previo.fecha
+        total = D(c.valor_total)
+        cambio = (total / D(previo.valor_total) - _UNO) * _CIEN
+        a = _cierre_exacto(s, "SPY", previo.fecha)
+        b = _cierre_exacto(s, "SPY", hoy)
+        if a is not None and b is not None and a > _CERO:
+            factor = libro.factor_splits(s, "SPY", previo.fecha, hoy)
+            spi = (b * factor / a - _UNO) * _CIEN
+            diferencia = cambio - spi
+    return {
+        "fecha_sesion": hoy.isoformat(),
+        "operaciones": [],
+        "n_operaciones": 0,
+        "n_compras": 0,
+        "n_ventas": 0,
+        "ordenes_no_ejecutadas": [],
+        "n_ordenes_no_ejecutadas": 0,
+        "cartera": cartera,
+        "tesis_anteriores": _cifras_tesis(s, hoy, None),
+        "posiciones": posiciones,
+        "fecha_anterior": fecha_anterior.isoformat() if fecha_anterior else None,
+        "cambio_dia_pct": _s(cambio),
+        "spy_dia_pct": _s(spi),
+        "diferencia_dia_pct": _s(diferencia),
+    }
+
+
+def _linea_dia(cifras: dict[str, Any]) -> str | None:
+    cambio = cifras.get("cambio_dia_pct")
+    if cambio is None:
+        return None
+    texto = f"En el día la cartera cambió un {_es(cambio)} %"
+    spi = cifras.get("spy_dia_pct")
+    if spi is not None:
+        texto += f" frente a un {_es(spi)} % del S&P 500"
+    return texto + "."
+
+
+def _linea_posiciones(cifras: dict[str, Any]) -> str:
+    posiciones = cifras.get("posiciones") or []
+    if not posiciones:
+        return "Sin posiciones abiertas."
+    partes = [
+        f"{p['ticker']} ({_es(p['acciones'])} acciones, {_es(p['valor'])} $, "
+        f"{_es(p['peso'])} %)"
+        for p in posiciones
+    ]
+    return "Posiciones: " + "; ".join(partes) + "."
+
+
+def _cuerpo_parte(cifras: dict[str, Any], motivo: str, detalle: str | None) -> str:
+    fecha = cifras["fecha_sesion"]
+    if motivo == "sin_novedad":
+        cabecera = (
+            f"Revisé el cierre del {fecha} con los precios guardados: niveles de seguimiento, "
+            "movimientos fuertes, resultados, cartera y postmercado. No hubo motivo para actuar.")
+    else:
+        razon = detalle or "el modelo no dejó decisión"
+        cabecera = f"La revisión con el modelo del {fecha} no se pudo hacer: {razon}."
+    lineas = [cabecera, _nota_codigo(cifras)]
+    dia = _linea_dia(cifras)
+    if dia is not None:
+        lineas.append(dia)
+    lineas.append(_linea_posiciones(cifras))
+    return "\n".join(lineas)
+
+
+def generar_parte_diario(s: Session, hoy: date, *, motivo: str = "sin_novedad",
+                         detalle: str | None = None) -> Informe:
+    """Informe de código de la revisión del día, sin modelo y una sola vez por fecha."""
+    s.flush()
+    s.execute(text(
+        "select pg_advisory_xact_lock(hashtext('agente.parte_diario:' || cast(:d as text)))"),
+        {"d": hoy})
+    existente = s.execute(
+        select(Informe).where(Informe.tipo == TIPO_PARTE, Informe.fecha_ny == hoy)
+        .order_by(Informe.id)).scalars().first()
+    if existente is not None:
+        return existente
+    cifras = _cifras_dia(s, hoy)
+    cifras["revision"] = motivo
+    if detalle:
+        cifras["motivo"] = detalle
+    if motivo == "sin_novedad":
+        titulo = f"Cierre del {hoy.isoformat()}: sin novedad"
+    else:
+        titulo = f"Cierre del {hoy.isoformat()}: revisión con el modelo no realizada"
+    fila = Informe(tipo=TIPO_PARTE, fecha_ny=hoy, decision_id=None, estado="publicado",
+                   titulo=titulo, cuerpo=_cuerpo_parte(cifras, motivo, detalle),
+                   cifras=cifras, modelo=None)
+    s.add(fila)
+    s.flush()
+    return fila
 
 
 def generar(s: Session, hoy: date, decision_id: int,

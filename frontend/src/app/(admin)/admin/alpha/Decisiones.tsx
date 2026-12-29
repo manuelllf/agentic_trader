@@ -7,7 +7,7 @@ import { Buscador, Esqueleto, Vacio } from "../_panel/ui";
 import { getAgente } from "./api";
 import { NoDisponible, Pagina } from "./Comun";
 import { fecha, horasNYyES } from "./formato";
-import { subDecision, tituloDecision } from "./textos";
+import { subDecision, subRevision, tituloDecision } from "./textos";
 import type { ListaDecisiones, ResumenDecision } from "./tipos";
 import { useCarga } from "./useCarga";
 
@@ -73,6 +73,8 @@ export default function Decisiones({ buscar = false, embebida = false, seleccion
     () => (consulta ? halladas.datos?.items ?? [] : [...(todas.datos?.items ?? []), ...mas]),
     [consulta, halladas.datos, todas.datos, mas]);
   const proxima = siguiente === undefined ? todas.datos?.siguiente ?? null : siguiente;
+  const revision = !consulta ? todas.datos?.ultima_revision ?? null : null;
+  const revisionSuelta = revision && revision.decision_id === null ? revision : null;
 
   useEffect(() => {
     if (embebida && seleccionada === null && items.length > 0) (onAuto ?? onSeleccionar)?.(items[0].id);
@@ -117,15 +119,32 @@ export default function Decisiones({ buscar = false, embebida = false, seleccion
     );
   };
 
+  const filaRevision = revisionSuelta ? (
+    <li key="revision">
+      {revisionSuelta.informe_id !== null ? (
+        <Link className="pa-fila linea-arriba" href={`/admin/alpha/informes/${revisionSuelta.informe_id}`}>
+          <span className="pa-fecha">{fecha(revisionSuelta.fecha, locale)}</span>
+          <span className="c"><b>{t("pnl_agente_revision_titulo")}</b><small>{subRevision(revisionSuelta, t)}</small></span>
+        </Link>
+      ) : (
+        <div className="pa-fila linea-arriba">
+          <span className="pa-fecha">{fecha(revisionSuelta.fecha, locale)}</span>
+          <span className="c"><b>{t("pnl_agente_revision_titulo")}</b><small>{subRevision(revisionSuelta, t)}</small></span>
+        </div>
+      )}
+    </li>
+  ) : null;
+
   const lista = (
     <>
       {pendiente ? <Esqueleto filas={5} etiqueta={t("pnl_agente_cargando")} />
         : carga.estado === "error" ? <NoDisponible error={carga.error} onReintentar={carga.recargar} />
-        : items.length === 0 ? (consulta
+        : items.length === 0 && !revisionSuelta ? (consulta
           ? <Vacio titulo={t("pnl_agente_dia_nada_titulo", { q: consulta })} texto={t("pnl_agente_decs_nada_texto")} />
           : <Vacio titulo={t("pnl_agente_hoy_ultima_vacio")} texto={t("pnl_agente_hoy_ultima_vacio_texto")} />)
         : (
           <div className="pnl-llega">
+            {filaRevision && <ul className="pa-filas">{filaRevision}</ul>}
             {[...meses].map(([mes, ds]) => (
               <div key={mes}>
                 <h2 className="pa-mes">{new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${mes}-01T00:00:00Z`))}</h2>
@@ -135,9 +154,11 @@ export default function Decisiones({ buscar = false, embebida = false, seleccion
             {!consulta && proxima !== null && (
               <ul className="pa-filas"><li><button type="button" className="pa-fila" onClick={verMas} disabled={pidiendo}><span className="c"><b>{t("pnl_agente_decs_mas")}</b></span></button></li></ul>
             )}
-            <p className="pnl-pie-grupo">
-              {consulta ? t("pnl_agente_decs_pie_q", { n: items.length, q: consulta }) : t("pnl_agente_decs_pie", { n: items.length })}
-            </p>
+            {(items.length > 0 || consulta) && (
+              <p className="pnl-pie-grupo">
+                {consulta ? t("pnl_agente_decs_pie_q", { n: items.length, q: consulta }) : t("pnl_agente_decs_pie", { n: items.length })}
+              </p>
+            )}
           </div>
         )}
     </>

@@ -28,6 +28,11 @@ export interface GastoHoy {
   por_tipo: { tipo: string; usd: string }[];
 }
 
+export type TipoRevision = "decision" | "sin_novedad" | "no_realizada" | "revision";
+export interface RevisionResumen {
+  fecha: string; tipo: TipoRevision; decision_id: number | null; informe_id: number | null; titulo: string | null;
+}
+
 export interface Hoy {
   estado: { parada: boolean; parada_motivo: string | null; modo: ModoCartera | null; ia_activa: boolean; sombra: boolean };
   cartera: CarteraAgente | { error: string };
@@ -36,6 +41,8 @@ export interface Hoy {
   serie_spy?: PuntoSerie[];
   gasto?: GastoHoy | null;
   ultima_decision: ResumenDecision | null;
+  /** Última revisión diaria; puede faltar en versiones anteriores del servicio. */
+  ultima_revision?: RevisionResumen | null;
   decisiones_total: number;
   /** Hoy en Nueva York y el último día anterior con tareas. */
   dia: string;
@@ -54,13 +61,18 @@ export interface EventoDia extends EventoAgente { ejecucion_id: number | null }
 export interface Dia {
   fecha: string; programa: { tarea: Tarea; hora: string }[]; ejecuciones: EjecucionTarea[];
   eventos: EventoDia[]; decisiones: ResumenDecision[]; ordenes_ejecutadas: number;
+  informe?: ResumenInforme | null;
 }
 /** La lista de seguimiento con las líneas de `screen` (columnas separadas por espacios). */
 export interface Seguimiento {
   fecha_precios: string | null; columnas: string; filas: string[]; sin_precios: string[];
   fecha_fundamentales: string | null; lista: { ticker: string; motivo: string; desde: string }[];
+  ultima_revision?: RevisionResumen | null;
 }
-export interface CicloActual { ciclo: string | null; en_curso: boolean; decision_id: number | null; items: LlamadaModelo[] }
+export interface CicloActual {
+  ciclo: string | null; en_curso: boolean; decision_id: number | null; items: LlamadaModelo[];
+  ultima_revision?: RevisionResumen | null;
+}
 
 export interface OperacionPropuesta {
   ticker: string; lado: "compra" | "venta"; importe?: string | number | null; acciones?: string | number | null;
@@ -109,7 +121,9 @@ export interface FuenteItem {
   id: number; url: string; titulo: string; tipo: string; ticker: string | null; leida: string; extracto: string; decision_id: number | null;
 }
 export interface ListaFuentes { items: FuenteItem[] }
-export interface ListaDecisiones { items: ResumenDecision[]; siguiente: number | null }
+export interface ListaDecisiones {
+  items: ResumenDecision[]; siguiente: number | null; ultima_revision?: RevisionResumen | null;
+}
 
 /** Mensaje enviado al modelo, en el formato de la API de chat. */
 export interface MensajeModelo { role: string; content: string; tool_call_id?: string }

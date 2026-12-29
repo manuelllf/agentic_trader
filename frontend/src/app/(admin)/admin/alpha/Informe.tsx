@@ -62,7 +62,9 @@ export default function Informe({ id }: { id: string }) {
                   {r.decision_id !== null && <Celda titulo={t("pnl_agente_inf_ver_decision")} href={`/admin/alpha/decisiones/${r.decision_id}`} />}
                   <Celda titulo={copiado ? t("pnl_agente_inf_copiado") : t("pnl_agente_inf_copiar")} tono="accion" onClick={() => copiar(`${r.titulo}\n\n${r.cuerpo}`)} />
                 </Grupo>
-                <p className="pnl-pie-grupo">{t("pnl_agente_inf_pie_detalle", { modelo: r.modelo ?? "-" })}</p>
+                <p className="pnl-pie-grupo">
+                  {r.modelo ? t("pnl_agente_inf_pie_detalle", { modelo: r.modelo }) : t("pnl_agente_inf_pie_codigo")}
+                </p>
               </>
             );
           }}

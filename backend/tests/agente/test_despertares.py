@@ -423,11 +423,14 @@ def test_el_despertar_programado_gastado_no_despierta_a_diario(
         tareas.hacer_despertar(s, ej, dia, lambda t, desde: {})
         r = despertares.razones_de(s, ej.id)
         esperado = dia in (MARTES, date(2026, 11, 18))
-        assert r["despertar"] is esperado, dia
-        if esperado:
-            assert "despertar_programado" in r["motivos"]
+        if dia == date(2026, 11, 20):
+            assert r["despertar"] is True and r["motivos"] == ["revision_semanal"]
         else:
-            assert r["motivos"] == []
+            assert r["despertar"] is esperado, dia
+            if esperado:
+                assert "despertar_programado" in r["motivos"]
+            else:
+                assert r["motivos"] == []
     assert d.estado == "hecho"
 
 
@@ -441,7 +444,10 @@ def test_el_periodo_gastado_espera_siete_dias_desde_el_ultimo_intento(
                 date(2026, 11, 30)):
         ej = _ej(s, dia)
         r = despertares.razones(s, dia, ej.id, False)
-        assert r["despertar"] is False and r["motivos"] == [], dia
+        if dia.weekday() == 4:
+            assert r["despertar"] is True and r["motivos"] == ["revision_semanal"], dia
+        else:
+            assert r["despertar"] is False and r["motivos"] == [], dia
     ej = _ej(s, date(2026, 12, 1))
     r = despertares.razones(s, date(2026, 12, 1), ej.id, False)
     assert r["motivos"] == ["periodo"] and r["despertar"] is True
@@ -474,7 +480,8 @@ def test_la_presentacion_sec_gastada_no_despierta_a_diario(
     viernes = date(2026, 11, 20)
     ej2 = _ej(s, viernes)
     r2 = despertares.razones(s, viernes, ej2.id, False, sec_nuevos=[item])
-    assert r2["despertar"] is False and r2["motivos"] == []
+    assert r2["despertar"] is True and r2["motivos"] == ["revision_semanal"]
+    assert r2["presentaciones_sec"] == []
 
 
 def test_la_novedad_del_dia_del_reintento_conserva_su_propio_reintento(
@@ -502,7 +509,8 @@ def test_la_novedad_del_dia_del_reintento_conserva_su_propio_reintento(
     ej2 = _ej(s, date(2026, 11, 20))
     r2 = despertares.razones(s, date(2026, 11, 20), ej2.id, True,
                              alertas=[alerta_a, alerta_b], posiciones={"AAA", "BBB"})
-    assert r2["despertar"] is False and r2["motivos"] == [] and r2["nivel_cruzado"] == []
+    assert r2["despertar"] is True and r2["motivos"] == ["revision_semanal"]
+    assert r2["nivel_cruzado"] == []
 
 
 def test_la_alerta_de_una_sesion_sin_decision_no_queda_vista(sesion_agente: Session) -> None:
@@ -552,7 +560,8 @@ def test_nivel_que_vuelve_a_cruzar_tras_agotarse_despierta_de_nuevo(
     r3 = _dia(s, date(2026, 11, 19))
     assert r3["despertar"] is False and r3["motivos"] == []
     r4 = _dia(s, date(2026, 11, 20), alertas=[alerta])
-    assert r4["despertar"] is True and r4["motivos"] == ["nivel_cruzado"]
+    assert r4["despertar"] is True
+    assert r4["motivos"] == ["nivel_cruzado", "revision_semanal"]
     assert r4["reintento_de"] is None
     assert r4["nivel_cruzado"] == [{"ticker": "AAA", "valor": "105"}]
 
@@ -574,7 +583,8 @@ def test_cartera_que_sale_y_vuelve_a_entrar_despierta_de_nuevo(
     r3 = _dia(s, date(2026, 11, 19))
     assert r3["despertar"] is False and r3["motivos"] == []
     r4 = _dia(s, date(2026, 11, 20), alertas=[alerta])
-    assert r4["despertar"] is True and r4["motivos"] == ["cartera"]
+    assert r4["despertar"] is True
+    assert r4["motivos"] == ["cartera", "revision_semanal"]
     assert r4["reintento_de"] is None
 
 
@@ -632,14 +642,15 @@ def test_cada_motivo_gastado_vuelve_a_despertar_al_reaparecer(
     _dia(s, date(2026, 11, 18))
     assert _dia(s, date(2026, 11, 19))["despertar"] is False
     r = _dia(s, date(2026, 11, 20), alertas=[nivel])
-    assert r["motivos"] == ["nivel_cruzado"] and r["reintento_de"] is None
+    assert r["motivos"] == ["nivel_cruzado", "revision_semanal"] and r["reintento_de"] is None
     r = _dia(s, date(2026, 11, 23))
     assert "nivel_cruzado" in r["motivos"]
     r = _dia(s, date(2026, 11, 24), alertas=[cartera])
     assert "cartera" in r["motivos"]
     r = _dia(s, date(2026, 11, 25), alertas=[cartera])
     assert "cartera" in r["motivos"] and r["reintento_de"] == "2026-11-24"
-    assert _dia(s, date(2026, 11, 27), alertas=[cartera])["despertar"] is False
+    r = _dia(s, date(2026, 11, 27), alertas=[cartera])
+    assert r["motivos"] == ["revision_semanal"]
     assert _dia(s, date(2026, 11, 30))["despertar"] is False
     r = _dia(s, date(2026, 12, 1), alertas=[cartera])
     assert "cartera" in r["motivos"] and r["reintento_de"] is None
@@ -647,7 +658,8 @@ def test_cada_motivo_gastado_vuelve_a_despertar_al_reaparecer(
     assert "presentacion_sec" in r["motivos"]
     r = _dia(s, date(2026, 12, 3), sec_nuevos=[sec1])
     assert "presentacion_sec" in r["motivos"] and r["reintento_de"] == "2026-12-02"
-    assert _dia(s, date(2026, 12, 4), sec_nuevos=[sec1])["despertar"] is False
+    r = _dia(s, date(2026, 12, 4), sec_nuevos=[sec1])
+    assert r["motivos"] == ["revision_semanal"]
     r = _dia(s, date(2026, 12, 7), sec_nuevos=[sec2])
     assert r["presentaciones_sec"][0]["accesion"] == "SEC-2"
     d1 = _programar(s, date(2026, 12, 8), hoy=date(2026, 12, 7))
@@ -726,8 +738,11 @@ def test_treinta_dias_fallando_respetan_el_tope_exacto(sesion_agente: Session) -
                  sec_nuevos=datos.get("sec"))
         if r["despertar"]:
             sesiones.append(i)
-    assert sesiones == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 22, 23, 28, 29]
-    assert len(sesiones) == 17
+    viernes = {i for i, dia in enumerate(dias, start=1) if dia.weekday() == 4}
+    esperadas = sorted(set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17,
+                            22, 23, 28, 29]) | viernes)
+    assert sesiones == esperadas
+    assert len(sesiones) == len(esperadas)
     assert d.estado == "hecho"
 
 

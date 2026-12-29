@@ -209,7 +209,8 @@ export function useTareasDelDia(dia: Dia | null) {
         {(cp || sn) && (
           <Grupo cabecera={t("pnl_agente_desp_grupo")}>
             {cp && <Celda titulo={t("pnl_agente_ev_ciclo_pendiente")} subtitulo={textoCicloPendiente(cp.datos, t, locale)} />}
-            {sn && <Celda titulo={t("pnl_agente_ev_sin_novedad")} subtitulo={textoSinNovedad(sn.datos, t, locale)} />}
+            {sn && <Celda titulo={t("pnl_agente_ev_sin_novedad")} subtitulo={textoSinNovedad(sn.datos, t, locale)}
+              href={dia.informe ? `/admin/alpha/informes/${dia.informe.id}` : undefined} />}
           </Grupo>
         )}
         {secs.length > 0 && (

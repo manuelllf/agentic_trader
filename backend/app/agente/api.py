@@ -104,11 +104,60 @@ def _siguiente_dia_de_bolsa(d: date) -> date:
 
 def _despertares(hoy: date) -> list[dict[str, str]]:
     salida = []
-    for dia in (hoy, _siguiente_dia_de_bolsa(hoy)):
+    manana = hoy + timedelta(days=1)
+    dias = [hoy, manana if reloj.programa_del_dia(manana) else _siguiente_dia_de_bolsa(hoy)]
+    for dia in dias:
         for tarea, hora in reloj.programa_del_dia(dia):
             salida.append({"fecha": dia.isoformat(), "tarea": tarea.value,
                            "hora": hora.isoformat()})
     return salida
+
+
+def _ultima_revision(s: Session, hasta: date) -> dict[str, Any] | None:
+    """La última revisión diaria hecha hasta `hasta`, con su informe y su decisión."""
+    s.flush()
+    ej = s.execute(text(
+        "select id, fecha_ny from agente.ejecuciones "
+        "where tarea = 'despertar' and estado = 'hecha' and fecha_ny <= :h "
+        "order by fecha_ny desc, id desc limit 1"), {"h": hasta}).first()
+    if ej is None:
+        return None
+    fecha = ej.fecha_ny
+    dec = s.execute(text(
+        "select d.id from agente.decisiones d where d.fecha_ny = :f "
+        "and not exists (select 1 from agente.ejecuciones x where x.id = d.ejecucion_id "
+        "and x.tarea = 'exploracion') order by d.id desc limit 1"), {"f": fecha}).first()
+    inf = None
+    if dec is not None:
+        inf = s.execute(text(
+            "select id, titulo, estado, cifras from agente.informes "
+            "where fecha_ny = :f and tipo = 'decision' and decision_id = :d "
+            "order by id desc limit 1"), {"f": fecha, "d": dec.id}).first()
+    if inf is None:
+        inf = s.execute(text(
+            "select id, titulo, estado, cifras from agente.informes "
+            "where fecha_ny = :f and tipo in ('decision', 'parte_diario') "
+            "order by id desc limit 1"), {"f": fecha}).first()
+    revision = None
+    if inf is not None and isinstance(inf.cifras, dict):
+        revision = inf.cifras.get("revision")
+    if dec is not None:
+        tipo = "decision"
+    elif revision in ("sin_novedad", "no_realizada"):
+        tipo = revision
+    elif s.execute(text(
+            "select 1 from agente.eventos where ejecucion_id = :e "
+            "and tipo = 'sin_novedad' limit 1"), {"e": ej.id}).first() is not None:
+        tipo = "sin_novedad"
+    else:
+        tipo = "revision"
+    return {
+        "fecha": fecha.isoformat(),
+        "tipo": tipo,
+        "decision_id": int(dec.id) if dec is not None else None,
+        "informe_id": int(inf.id) if inf is not None else None,
+        "titulo": inf.titulo if inf is not None else None,
+    }
 
 
 def _serie_spy(s: Session, serie: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -177,11 +226,13 @@ def hoy(_: Identidad = Depends(admin_agente)) -> dict[str, Any]:
                                   "where fecha_ny < :d"), {"d": dia}).scalar()
         serie_spy = _serie_spy(s, serie)
         gasto = _gasto_hoy(s, dia)
+        ultima_revision = _ultima_revision(s, dia)
         return {
             "estado": {"parada": estado.parada, "parada_motivo": estado.parada_motivo,
                        "modo": modo, "ia_activa": ajustes.ia_activa, "sombra": ajustes.sombra},
             "cartera": cartera, "serie": serie, "serie_spy": serie_spy, "gasto": gasto,
             "ultima_decision": _resumen(ultima[0]) if ultima else None,
+            "ultima_revision": ultima_revision,
             "decisiones_total": total, "dia": dia.isoformat(),
             "dia_anterior": anterior.isoformat() if anterior else None,
             "eventos": eventos, "despertares": _despertares(dia)}
@@ -208,11 +259,13 @@ def dia_de(fecha: date, _: Identidad = Depends(admin_agente)) -> dict[str, Any]:
             "select count(*) from agente.ejecutadas "
             "where (ejecutada_en at time zone 'America/New_York')::date = :d"), {"d": fecha}
         ).scalar_one()
-    programa = [{"tarea": t.value, "hora": h.isoformat()} for t, h in reloj.programa_del_dia(fecha)
-                ] if es_dia_de_bolsa(fecha) else []
+        informe = _filas(
+            s, "select id, tipo, fecha_ny, decision_id, estado, titulo, modelo, creado "
+               "from agente.informes where fecha_ny = :d order by id desc limit 1", d=fecha)
+    programa = [{"tarea": t.value, "hora": h.isoformat()} for t, h in reloj.programa_del_dia(fecha)]
     return {"fecha": fecha.isoformat(), "programa": programa, "ejecuciones": ejecuciones,
             "eventos": eventos, "decisiones": [_resumen(d) for d in decisiones],
-            "ordenes_ejecutadas": ejecutadas}
+            "ordenes_ejecutadas": ejecutadas, "informe": informe[0] if informe else None}
 
 
 @router.get("/seguimiento")
@@ -224,10 +277,12 @@ def seguimiento(_: Identidad = Depends(admin_agente)) -> dict[str, Any]:
         lista = _filas(s, "select ticker, motivo, desde from agente.seguimiento "
                           "where hasta is null order by ticker")
         cierre = s.execute(text("select max(fecha) from agente.precios")).scalar()
+        ultima_revision = _ultima_revision(s, dia)
     return {"fecha_precios": cierre.isoformat() if cierre else None,
             "columnas": cribado["columns"], "filas": cribado["rows"],
             "sin_precios": cribado["without_price_history"],
-            "fecha_fundamentales": cribado["fundamentals_date"], "lista": lista}
+            "fecha_fundamentales": cribado["fundamentals_date"], "lista": lista,
+            "ultima_revision": ultima_revision}
 
 
 @router.get("/ciclo/actual")
@@ -254,33 +309,39 @@ def ciclo_actual(_: Identidad = Depends(admin_agente)) -> dict[str, Any]:
 @router.get("/ciclo/ultimo")
 def ciclo_ultimo(_: Identidad = Depends(admin_agente)) -> dict[str, Any]:
     """El ciclo terminado más reciente: el último que ya dejó una decisión."""
+    dia = datetime.now(TZ_NUEVA_YORK).date()
     with base.sesion() as s:
+        ultima_revision = _ultima_revision(s, dia)
         fila = s.execute(text(
             "select l.ciclo, max(l.id) as ultimo from agente.llamadas_modelo l "
             "where l.ciclo is not null and exists (select 1 from agente.decisiones d "
             "where d.ciclo = l.ciclo) group by l.ciclo order by ultimo desc limit 1")).first()
         if fila is None:
-            return {"ciclo": None, "en_curso": False, "decision_id": None, "items": []}
+            return {"ciclo": None, "en_curso": False, "decision_id": None, "items": [],
+                    "ultima_revision": ultima_revision}
         decision_id = s.execute(text("select id from agente.decisiones where ciclo = :c"),
                                 {"c": fila.ciclo}).scalar()
         items = _con_tickers(_filas(s, f"select {_COLUMNAS_LLAMADA} from "
                                       "agente.llamadas_modelo where ciclo = :c order by id",
                                       c=fila.ciclo))
     return {"ciclo": str(fila.ciclo), "en_curso": False, "decision_id": decision_id,
-            "items": items}
+            "items": items, "ultima_revision": ultima_revision}
 
 
 @router.get("/decisiones")
 def decisiones(limite: int = Query(20, ge=1, le=MAX_PAGINA), antes_de: int | None = None,
                _: Identidad = Depends(admin_agente)) -> dict[str, Any]:
+    dia = datetime.now(TZ_NUEVA_YORK).date()
     with base.sesion() as s:
+        ultima_revision = _ultima_revision(s, dia)
         filas = _filas(
             s, f"select {_COLUMNAS_RESUMEN} from agente.decisiones "
                "where (cast(:a as bigint) is null or id < :a) order by id desc limit :n",
             a=antes_de, n=limite + 1)
     hay_mas = len(filas) > limite
     items = [_resumen(f) for f in filas[:limite]]
-    return {"items": items, "siguiente": items[-1]["id"] if hay_mas else None}
+    return {"items": items, "siguiente": items[-1]["id"] if hay_mas else None,
+            "ultima_revision": ultima_revision}
 
 
 @router.get("/decisiones/{decision_id}")

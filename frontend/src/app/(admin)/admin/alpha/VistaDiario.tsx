@@ -152,7 +152,8 @@ function DiaDelAgente({ hoy, locale, t }: { hoy: Hoy; locale: string; t: Traduci
         clave: `ev-${e.id}`, ms: Date.parse(e.ocurrido), hora: horaNY(e.ocurrido, locale),
         titulo: nombreEvento(e.tipo, t), sub, subMal: mal || undefined,
         alpha: e.tipo === "decision", ejId: e.ejecucion_id ?? undefined,
-        href: e.tipo === "decision" && Number(e.datos.decision_id) ? `/admin/alpha/decisiones/${Number(e.datos.decision_id)}` : undefined,
+        href: e.tipo === "decision" && Number(e.datos.decision_id) ? `/admin/alpha/decisiones/${Number(e.datos.decision_id)}`
+          : e.tipo === "sin_novedad" && dia.informe ? `/admin/alpha/informes/${dia.informe.id}` : undefined,
       });
     });
     dia.ejecuciones.filter(ej => !conEventos.has(ej.id)).forEach(ej => {

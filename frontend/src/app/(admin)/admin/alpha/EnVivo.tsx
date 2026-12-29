@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useMedia } from "@/lib/navegador";
@@ -15,7 +16,7 @@ import {
   ALTO_MARCO, ANCHO_MARCO, dibujarMarco, geometria, paleta, pintar, sesionDe,
   type Sesion, type Textos,
 } from "./lienzo";
-import { diaCorto, enFrase, horaSegNY, lista, tituloDecision } from "./textos";
+import { diaCorto, enFrase, horaSegNY, lista, subRevision, tituloDecision } from "./textos";
 import type { CicloActual, DecisionDetalle, Hoy, ListaDecisiones, LlamadaModelo } from "./tipos";
 import { useCarga } from "./useCarga";
 
@@ -501,10 +502,29 @@ export function ContenidoVivo({ decisionId, alCerrar }: { decisionId?: string; a
     : decisionId ? !id || dec.estado === "cargando" || ll.estado === "cargando"
     : ultimo.estado === "cargando" || respaldoCargando || (necesitaRespaldo && ultimaDec.estado === "cargando"));
   const causa = ses?.pregunta ?? "";
+  const revision = !decisionId && modo === "rep" ? ultimo.datos?.ultima_revision ?? null : null;
+  const revisionSuelta = revision && revision.tipo !== "decision" ? revision : null;
 
   return (
     <>
       {meta && <p className="pa-meta">{meta}</p>}
+      {revisionSuelta && (
+        <ul className="pa-filas" style={{ marginBottom: "var(--s3)" }}>
+          <li>
+            {revisionSuelta.informe_id !== null ? (
+              <Link className="pa-fila linea-arriba" href={`/admin/alpha/informes/${revisionSuelta.informe_id}`}>
+                <span className="pa-fecha">{fecha(revisionSuelta.fecha, locale)}</span>
+                <span className="c"><b>{t("pnl_agente_revision_titulo")}</b><small>{subRevision(revisionSuelta, t)}</small></span>
+              </Link>
+            ) : (
+              <div className="pa-fila linea-arriba">
+                <span className="pa-fecha">{fecha(revisionSuelta.fecha, locale)}</span>
+                <span className="c"><b>{t("pnl_agente_revision_titulo")}</b><small>{subRevision(revisionSuelta, t)}</small></span>
+              </div>
+            )}
+          </li>
+        </ul>
+      )}
       {fallo ? <NoDisponible error={fallo.error} onReintentar={fallo.recargar} />
         : cargando ? <Esqueleto filas={6} etiqueta={t("pnl_agente_cargando")} />
         : !ses ? <Vacio titulo={t("pnl_agente_vivo_vacio")} texto={t("pnl_agente_vivo_vacio_texto")} />

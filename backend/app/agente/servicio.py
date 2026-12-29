@@ -22,7 +22,7 @@ from app.agente.config import AgenteSettings, ajustes
 from app.agente.models import Ejecucion, Estado
 from app.agente.reloj import Tarea
 from app.agente.tareas import correr, liberar_huerfanas
-from app.mercado.calendario import TZ_NUEVA_YORK, es_dia_de_bolsa
+from app.mercado.calendario import TZ_NUEVA_YORK
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,10 @@ def debe_reintentar(tarea: Tarea, ahora: datetime) -> bool:
     return tarea in _TAREAS_EN_PUNTA and reloj.en_hora_punta_deepseek(ahora)
 
 
+def _programada(tarea: Tarea, fecha: date) -> bool:
+    return tarea in {t for t, _ in reloj.programa_del_dia(fecha)}
+
+
 def _reintentar_en_hora_punta(tarea: Tarea, fecha: date) -> None:
     """Espera a que acabe la hora punta el mismo día de Nueva York y corre una vez."""
     for _ in range(REINTENTO_PUNTA_MAXIMO // REINTENTO_PUNTA_MINUTOS):
@@ -47,7 +51,7 @@ def _reintentar_en_hora_punta(tarea: Tarea, fecha: date) -> None:
             return
         if debe_reintentar(tarea, ahora):
             continue
-        if not es_dia_de_bolsa(fecha):
+        if not _programada(tarea, fecha):
             return
         try:
             correr(tarea, fecha, ahora)
@@ -59,7 +63,7 @@ def _reintentar_en_hora_punta(tarea: Tarea, fecha: date) -> None:
 def _trabajo(tarea: Tarea) -> None:
     ahora = datetime.now(TZ_NUEVA_YORK)
     hoy = ahora.date()
-    if not es_dia_de_bolsa(hoy):
+    if not _programada(tarea, hoy):
         return
     try:
         hecha = correr(tarea, hoy, ahora)

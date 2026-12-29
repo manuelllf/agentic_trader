@@ -11,7 +11,7 @@ import { ContenidoVivo } from "./EnVivo";
 import { Grafica, serieComun, ventaja } from "./Grafica";
 import { aNumero, dinero, fecha, horaES, horaNY, peso, razon, tonoDe } from "./formato";
 import { useCarteraEnHoy } from "./preferencias";
-import { subDecision, tituloDecision, type Traducir } from "./textos";
+import { subDecision, subRevision, tituloDecision, type Traducir } from "./textos";
 import type { CarteraAgente, CicloActual, Despertar, Hoy, InformeDetalle, ResumenInforme } from "./tipos";
 import { useCarga } from "./useCarga";
 
@@ -125,28 +125,52 @@ function CarteraLista({ c, hoy, locale, t }: { c: CarteraAgente; hoy: Hoy; local
 
 function Ultima({ hoy, locale, t }: { hoy: Hoy; locale: string; t: Traducir }) {
   const u = hoy.ultima_decision;
+  const rev = hoy.ultima_revision ?? null;
   const tituloU = useMemo(() => (u ? tituloDecision(u.operaciones, u.tipo, t, locale) : ""), [u, t, locale]);
+  const revEsDecision = Boolean(rev && rev.tipo === "decision" && u && rev.decision_id === u.id);
+  const mostrarRev = Boolean(rev && !revEsDecision);
+  const hrefRev = rev
+    ? rev.informe_id !== null ? `/admin/alpha/informes/${rev.informe_id}`
+      : rev.decision_id !== null ? `/admin/alpha/decisiones/${rev.decision_id}` : null
+    : null;
+  const cuerpoRev = rev ? (
+    <span className="c">
+      <b>{t("pnl_agente_revision_titulo")}<i>{fecha(rev.fecha, locale)}</i></b>
+      <small>{subRevision(rev, t)}</small>
+    </span>
+  ) : null;
   return (
     <section className="pa-ultima">
       <div className="pa-h"><h2>{t("pnl_agente_hoy_ultima_cab")}</h2></div>
       <ul className="pa-filas">
-        <li>
-          {u ? (
-            <Link className="pa-fila linea" href={`/admin/alpha/decisiones/${u.id}`}>
-              <span className="c">
-                <b>{tituloU}<i>{fecha(u.fecha, locale)}</i></b>
-                <small>{subDecision(u, t, fecha(u.fecha, locale))}</small>
-              </span>
-            </Link>
-          ) : (
-            <div className="pa-fila linea">
-              <span className="c">
-                <b>{t("pnl_agente_hoy_ultima_vacio")}</b>
-                <small>{t("pnl_agente_hoy_ultima_vacio_texto")}</small>
-              </span>
-            </div>
-          )}
-        </li>
+        {mostrarRev && rev && (
+          <li>
+            {hrefRev ? (
+              <Link className="pa-fila linea" href={hrefRev}>{cuerpoRev}</Link>
+            ) : (
+              <div className="pa-fila linea">{cuerpoRev}</div>
+            )}
+          </li>
+        )}
+        {(u || !mostrarRev) && (
+          <li>
+            {u ? (
+              <Link className="pa-fila linea" href={`/admin/alpha/decisiones/${u.id}`}>
+                <span className="c">
+                  <b>{tituloU}<i>{fecha(u.fecha, locale)}</i></b>
+                  <small>{subDecision(u, t, fecha(u.fecha, locale))}</small>
+                </span>
+              </Link>
+            ) : (
+              <div className="pa-fila linea">
+                <span className="c">
+                  <b>{t("pnl_agente_hoy_ultima_vacio")}</b>
+                  <small>{t("pnl_agente_hoy_ultima_vacio_texto")}</small>
+                </span>
+              </div>
+            )}
+          </li>
+        )}
         <li>
           <Link className="pa-fila" href="/admin/alpha/decisiones">
             <span className="c"><b>{t("pnl_agente_hoy_todas")}</b></span>

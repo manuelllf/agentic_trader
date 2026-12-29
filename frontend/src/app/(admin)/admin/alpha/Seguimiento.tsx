@@ -7,6 +7,7 @@ import { dolares, porcentajeConSigno } from "../_marco/formato";
 import { Buscador, Esqueleto, Hoja, Vacio } from "../_panel/ui";
 import { NoDisponible, Pagina } from "./Comun";
 import { fecha } from "./formato";
+import { subRevision } from "./textos";
 import type { AgenteVista, Hoy, Seguimiento as DatosSeguimiento } from "./tipos";
 import { useCarga } from "./useCarga";
 
@@ -122,6 +123,7 @@ export default function Seguimiento({ embebida = false, buscando = false, onCerr
   const pie = carga.datos?.fecha_precios
     ? t("pnl_agente_seg_pie", { fecha: fecha(carga.datos.fecha_precios, locale) })
     : t("pnl_agente_seg_pie_sin");
+  const revision = carga.datos?.ultima_revision ?? null;
 
   const elegidaCifras = elegida ? cifras.find(c => c.ticker === elegida) : undefined;
   const nivelesCrudos = elegida ? nivelesDe.get(elegida) : undefined;
@@ -198,6 +200,17 @@ export default function Seguimiento({ embebida = false, buscando = false, onCerr
       )}
       {cuerpo}
       {carga.datos && visibles.length > 0 && <p className="pa-pie-line" style={{ marginTop: "var(--s3)" }}>{pie}</p>}
+      {revision && (
+        <p className="pa-pie-line" style={{ marginTop: "var(--s2)" }}>
+          {revision.informe_id !== null ? (
+            <Link href={`/admin/alpha/informes/${revision.informe_id}`}>
+              {t("pnl_agente_revision_titulo")} · {fecha(revision.fecha, locale)} · {subRevision(revision, t)}
+            </Link>
+          ) : (
+            <>{t("pnl_agente_revision_titulo")} · {fecha(revision.fecha, locale)} · {subRevision(revision, t)}</>
+          )}
+        </p>
+      )}
       <Hoja abierta={elegida !== null} titulo={elegida ?? ""} accion={t("admin_pnl_listo")} onCerrar={() => setElegida(null)}>
         <div className="pa-hoja pa-vista">
           {elegidaCifras && (

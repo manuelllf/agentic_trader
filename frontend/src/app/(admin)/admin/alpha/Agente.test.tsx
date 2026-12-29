@@ -197,6 +197,26 @@ describe("Alpha: Hoy", () => {
     expect(t).toContain("en Madrid");
   });
 
+  it("Hoy enseña la última revisión sin novedad y sigue enlazando la última decisión", async () => {
+    const revision = { fecha: "2026-12-28", tipo: "sin_novedad", decision_id: null, informe_id: 12, titulo: "Cierre del 2026-12-28: sin novedad" };
+    const decision = { id: 7, fecha: "2026-12-24", tipo: "nada", sombra: false, veredicto: "aprobada", razonamiento: "r",
+      creado: "2026-12-24T23:00:00Z", operaciones: [] };
+    const hoy = { ...HOY_VACIO, ultima_decision: decision, ultima_revision: revision, decisiones_total: 1 };
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async (url: string) => json(
+      String(url).includes("/v1/informes") ? { items: [] }
+        : String(url).includes("/v1/hoy") ? hoy
+          : String(url).includes("/v1/ciclo/") ? SIN_CICLO
+            : String(url).includes("/v1/dia/") ? DIA_VACIO : HOY_VACIO)));
+    const v = await pintar(<AgenteRaiz />);
+    await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+    const t = textoDe(v);
+    expect(t).toContain("Revisión del cierre");
+    expect(t).toContain("Sin novedad");
+    expect(t).toContain("24 dic");
+    expect(v.querySelector('a[href="/admin/alpha/informes/12"]')).toBeTruthy();
+    expect(v.querySelector('a[href="/admin/alpha/decisiones/7"]')).toBeTruthy();
+  });
+
   it("las direcciones antiguas caen en su sección nueva y lo desconocido en Ahora", () => {
     expect(vistaDe("hoy")).toBe("ahora");
     expect(vistaDe("informes")).toBe("diario");
@@ -434,6 +454,19 @@ describe("Alpha: todas las decisiones", () => {
       expect(f.mock.calls.some(c => String(c[0]) === "https://agente.test/v1/diario?q=crudo")).toBe(true);
       expect(textoDe(v)).toContain("Nada con «crudo»");
     } finally { vi.useRealTimers(); }
+  });
+
+  it("enseña la revisión sin decisión arriba y conserva las decisiones", async () => {
+    const revision = { fecha: "2026-12-28", tipo: "sin_novedad", decision_id: null, informe_id: 12, titulo: "Cierre del 2026-12-28: sin novedad" };
+    const f = vi.fn().mockImplementation(async (url: string) => json(
+      url.includes("/v1/diario") ? { items: [] } : { items: [RESUMEN], siguiente: null, ultima_revision: revision }));
+    vi.stubGlobal("fetch", f);
+    const v = await pintar(<Decisiones />);
+    const t = textoDe(v);
+    expect(t).toContain("Revisión del cierre");
+    expect(t).toContain("Sin novedad");
+    expect(v.querySelector('a[href="/admin/alpha/informes/12"]')).toBeTruthy();
+    expect(v.querySelector('a[href="/admin/alpha/decisiones/7?desde=decisiones"]')).toBeTruthy();
   });
 
   it("el título junta las empresas por lado y sin operaciones usa el tipo", () => {
@@ -769,6 +802,22 @@ describe("Alpha: chat, informes y despertares", () => {
     expect(t).toContain("Último informe");
     expect(t).toContain("Hoy no he operado");
     expect(t).toContain("No he comprado nada hoy.");
+  });
+
+  it("el informe de código no enseña decisión ni modelo", async () => {
+    const f = vi.fn().mockImplementation(async () => json({
+      id: 15, tipo: "parte_diario", fecha_ny: "2026-12-28", decision_id: null, estado: "publicado",
+      titulo: "Cierre del 2026-12-28: sin novedad", modelo: null, creado: "2026-12-28T23:00:00Z",
+      cuerpo: "Revisé el cierre del 2026-12-28. No hubo motivo para actuar.", cifras: { revision: "sin_novedad" },
+    }));
+    vi.stubGlobal("fetch", f);
+    const { default: PaginaInforme } = await import("./Informe");
+    const v = await pintar(<PaginaInforme id="15" />);
+    await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+    const t = textoDe(v);
+    expect(t).toContain("Escrito por el código");
+    expect(t).not.toContain("Ver la decisión");
+    expect(t).not.toContain("La decisión");
   });
 
   it("el detalle del informe pinta el cuerpo como texto, sin HTML ni pasos", async () => {

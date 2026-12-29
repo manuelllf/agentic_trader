@@ -18,8 +18,9 @@ from app.agente import avisos, base, datos, despertares, informes, libro, tesis,
 from app.agente.config import ajustes
 from app.agente.datos import Barra, Extendido, Franja
 from app.agente.models import Ejecucion, Estado, Evento, Fundamentales, Orden, Seguimiento
-from app.agente.reloj import Tarea, en_hora_punta_deepseek
+from app.agente.reloj import Tarea, en_hora_punta_deepseek, programa_del_dia
 from app.ledger.money import D
+from app.mercado.calendario import es_dia_de_bolsa
 
 logger = logging.getLogger(__name__)
 
@@ -181,6 +182,8 @@ def hacer_preparacion(s: Session, ej: Ejecucion, hoy: date,
                       leer: LeerFundamentales | None = None) -> None:
     """Una hora antes del despertar: precios y fundamentales de la watchlist, ya guardados, para
     que `screen` enseñe las empresas enteras sin descargar nada en mitad del ciclo."""
+    if not es_dia_de_bolsa(hoy):
+        return
     from app.agente import herramientas, universo_foto
 
     estado_universo: dict[str, Any] = {}
@@ -254,14 +257,38 @@ def _niveles_de_seg(s: Session, seg: Seguimiento, hoy: date) -> list[vigia.Nivel
     return out
 
 
+def _despertar_en_festivo(s: Session, ej: Ejecucion, hoy: date,
+                          tickers: list[str],
+                          sec_recientes: Callable[[str], list[dict[str, Any]]] | None = None,
+                          memoria: dict[str, Any] | None = None) -> None:
+    """Viernes festivo: revisa con el último cierre guardado, sin tocar precios ni valor."""
+    if not tickers:
+        _ciclo_del_cierre(s, ej, hoy, hay_alertas=False, tickers=[],
+                          sec_recientes=sec_recientes, memoria=memoria)
+        return
+    _, previos = _cierres(s, tickers, hoy)
+    cartera = libro.cartera(s, hoy)
+    alertas = vigia.revisar(cartera, {}, previos, [], [], hoy)
+    _ciclo_del_cierre(s, ej, hoy,
+                      hay_alertas=vigia.hay_que_despertar(alertas),
+                      alertas=alertas, movimientos=[],
+                      posiciones={p.ticker for p in cartera.posiciones},
+                      tickers=tickers, sec_recientes=sec_recientes, memoria=memoria)
+
+
 def hacer_despertar(s: Session, ej: Ejecucion, hoy: date,
                     descargar: Descargar = datos.descargar,
                     extendido: DescargarExtendido | None = None,
                     sec_recientes: Callable[[str], list[dict[str, Any]]] | None = None,
                     memoria: dict[str, Any] | None = None
                     ) -> None:
+    festivo = not es_dia_de_bolsa(hoy)
     libro.abrir_libro(s, hoy)
     tickers = tickers_vigilados(s)
+    if festivo:
+        _despertar_en_festivo(s, ej, hoy, tickers, sec_recientes=sec_recientes,
+                              memoria=memoria)
+        return
     _cargar_referencia(s, hoy, descargar)
     if not tickers:
         libro.guardar_valor_diario(s, hoy)
@@ -307,6 +334,35 @@ def hacer_despertar(s: Session, ej: Ejecucion, hoy: date,
                       tickers=tickers, sec_recientes=sec_recientes, memoria=memoria)
 
 
+def _generar_parte_diario(s: Session, ej: Ejecucion, hoy: date, motivo: str,
+                          detalle: str | None = None) -> None:
+    """Informe de código de la revisión; un fallo aquí no tumba la tarea."""
+    try:
+        with s.begin_nested():
+            informes.generar_parte_diario(s, hoy, motivo=motivo, detalle=detalle)
+    except Exception:  # noqa: BLE001 - el informe nunca tumba la tarea
+        logger.exception("No se pudo generar el informe de código del %s", hoy.isoformat())
+        _ = ej
+
+
+def _motivo_sin_revision(s: Session, ej: Ejecucion) -> str:
+    s.flush()
+    fila = s.execute(text(
+        "select tipo, datos from agente.eventos where ejecucion_id = :e and tipo in "
+        "('presupuesto_agotado', 'proveedor_en_pausa', 'proveedor_pausado', 'ciclo_fallido') "
+        "order by id desc limit 1"), {"e": ej.id}).first()
+    if fila is None:
+        return "el modelo no dejó decisión"
+    if fila.tipo == "presupuesto_agotado":
+        return "presupuesto de IA agotado"
+    if fila.tipo in ("proveedor_en_pausa", "proveedor_pausado"):
+        return "proveedor en pausa"
+    if fila.tipo == "ciclo_fallido":
+        motivo = fila.datos.get("motivo") if isinstance(fila.datos, dict) else None
+        return f"fallo del modelo: {str(motivo)[:200]}" if motivo else "fallo del modelo"
+    return "el modelo no dejó decisión"
+
+
 def _ciclo_del_cierre(s: Session, ej: Ejecucion, hoy: date, hay_alertas: bool, *,
                       alertas: list[vigia.Alerta] | None = None,
                       movimientos: list[vigia.Movimiento] | None = None,
@@ -329,6 +385,7 @@ def _ciclo_del_cierre(s: Session, ej: Ejecucion, hoy: date, hay_alertas: bool, *
         evento(s, "vigia", "sin_novedad", ejecucion_id=ej.id, datos={
             "ultima_sesion": razones["ultima_sesion"],
             "dias_desde_ultima_sesion": razones["dias_desde_ultima_sesion"]})
+        _generar_parte_diario(s, ej, hoy, "sin_novedad")
         return
     _lanzar_ciclo(s, ej, hoy, [int(x["id"]) for x in razones["scheduled"]])
 
@@ -373,6 +430,8 @@ def _lanzar_ciclo(s: Session, ej: Ejecucion, hoy: date,
     if d is not None:
         # La decisión cierra también los vencidos gastados fuera de `scheduled`.
         despertares.cerrar_vencidos(s, hoy, ej.id)
+    else:
+        _generar_parte_diario(s, ej, hoy, "no_realizada", _motivo_sin_revision(s, ej))
     # Sin órdenes el informe sale ahora; con órdenes, tras ejecutarlas.
     if d is not None and d.id is not None and not s.execute(text(
             "select 1 from agente.ordenes where decision_id = :d limit 1"),
@@ -409,6 +468,8 @@ def _modelos() -> tuple[Any, Any]:
 
 def hacer_ejecucion(s: Session, ej: Ejecucion, hoy: date, ahora: datetime,
                     descargar: Descargar = datos.descargar) -> None:
+    if not es_dia_de_bolsa(hoy):
+        return
     pendientes = set(s.execute(select(Orden.ticker).where(
         Orden.estado == "pendiente", Orden.fecha_objetivo == hoy)).scalars())
     tickers = sorted(pendientes | set(libro.estado_posiciones(s)))
@@ -453,6 +514,8 @@ def hacer_ejecucion(s: Session, ej: Ejecucion, hoy: date, ahora: datetime,
 def hacer_vigia_previo(s: Session, ej: Ejecucion, hoy: date,
                        extendido: DescargarExtendido | None = None) -> None:
     """Antes de abrir: el premarket de la watchlist frente al último cierre, solo registrado."""
+    if not es_dia_de_bolsa(hoy):
+        return
     tickers = tickers_vigilados(s)
     if not tickers:
         evento(s, "sistema", Franja.PREMARKET.value, datos={"empresas": 0}, ejecucion_id=ej.id)
@@ -527,6 +590,10 @@ def _hacer(tarea: Tarea, fecha: date, ahora: datetime, descargar: Descargar,
            extendido: DescargarExtendido | None,
            sec_recientes: Callable[[str], list[dict[str, Any]]] | None = None) -> bool:
     """Reclama y hace la tarea; si falla, deshace lo hecho y la deja `fallida`."""
+    if tarea not in {t for t, _ in programa_del_dia(fecha)}:
+        logger.info("Tarea %s de %s fuera del programa del día: se omite",
+                    tarea.value, fecha)
+        return False
     if tarea in (Tarea.DESPERTAR, Tarea.EXPLORACION, Tarea.CONSOLIDACION) \
             and en_hora_punta_deepseek(ahora):
         logger.info("Tarea %s de %s en hora punta de DeepSeek: se pospone",

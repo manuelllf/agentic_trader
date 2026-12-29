@@ -464,7 +464,8 @@ def test_ciclo_ultimo_es_el_terminado_mas_reciente(cliente: TestClient,
     assert cliente.get("/v1/ciclo/ultimo", headers=_como(monkeypatch, AJENO)).status_code == 404
     cab = _como(monkeypatch, ADMIN)
     assert cliente.get("/v1/ciclo/ultimo", headers=cab).json() == {
-        "ciclo": None, "en_curso": False, "decision_id": None, "items": []}
+        "ciclo": None, "en_curso": False, "decision_id": None, "items": [],
+        "ultima_revision": None}
     viejo, vivo = uuid.uuid4(), uuid.uuid4()
     ahora = datetime.now(UTC)
     antes = ahora - timedelta(hours=3)
@@ -611,6 +612,38 @@ def test_informes_expone_el_informe_generado(cliente: TestClient,
     detalle = cliente.get(f"/v1/informes/{iid}", headers=cab).json()
     assert detalle["cuerpo"] == "Hoy no ejecuté ninguna operación."
     assert detalle["cifras"] == {} and detalle["estado"] == "publicado"
+
+
+def test_hoy_distingue_ultima_revision_sin_novedad_y_ultima_decision(
+        cliente: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.agente.models import Informe
+
+    revision = date(2026, 12, 28)
+    decision = date(2026, 12, 24)
+    with base.sesion() as s:
+        libro.abrir_libro(s, decision)
+        s.add(Ejecucion(tarea="despertar", fecha_ny=revision, estado="hecha"))
+        s.add(Informe(tipo="parte_diario", fecha_ny=revision, decision_id=None,
+                      estado="publicado", titulo="Cierre del 2026-12-28: sin novedad",
+                      cuerpo="Revisé el cierre del 2026-12-28. No hubo motivo para actuar.",
+                      cifras={"revision": "sin_novedad"}, modelo=None))
+        s.add(Decision(fecha_ny=decision, tipo="nada", propuesta={}, razonamiento="r",
+                       modelo="m"))
+    cab = _como(monkeypatch, ADMIN)
+    cuerpo = cliente.get("/v1/hoy", headers=cab).json()
+    assert cuerpo["ultima_revision"] == {
+        "fecha": "2026-12-28", "tipo": "sin_novedad", "decision_id": None,
+        "informe_id": 1, "titulo": "Cierre del 2026-12-28: sin novedad"}
+    assert cuerpo["ultima_decision"]["fecha"] == "2026-12-24"
+    lista = cliente.get("/v1/decisiones", headers=cab).json()
+    assert lista["ultima_revision"]["fecha"] == "2026-12-28"
+    seguimiento = cliente.get("/v1/seguimiento", headers=cab).json()
+    assert seguimiento["ultima_revision"]["fecha"] == "2026-12-28"
+    ultimo = cliente.get("/v1/ciclo/ultimo", headers=cab).json()
+    assert ultimo["ultima_revision"]["fecha"] == "2026-12-28"
+    assert ultimo["decision_id"] is None
+    dia = cliente.get("/v1/dia/2026-12-28", headers=cab).json()
+    assert dia["informe"]["id"] == 1
 
 
 def test_chat_flujo_completo_y_gasto_apuntado(cliente: TestClient,

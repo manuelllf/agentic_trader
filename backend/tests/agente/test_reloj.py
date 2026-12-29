@@ -35,6 +35,16 @@ def test_programa_vacio_en_festivo_de_la_nyse() -> None:
     assert programa_del_dia(DIA_DE_ACCION_DE_GRACIAS) == []
 
 
+@pytest.mark.parametrize("dia", [date(2026, 12, 25), date(2027, 1, 1)])
+def test_programa_de_viernes_festivo_solo_revision_y_exploracion(
+        dia: date) -> None:
+    programa = programa_del_dia(dia)
+
+    assert [tarea for tarea, _ in programa] == [Tarea.DESPERTAR, Tarea.EXPLORACION]
+    assert dict(programa)[Tarea.DESPERTAR] == ny(dia.year, dia.month, dia.day, 17, 30)
+    assert dict(programa)[Tarea.EXPLORACION] == ny(dia.year, dia.month, dia.day, 18, 30)
+
+
 def test_programa_de_un_dia_normal_tiene_cinco_tareas_en_orden() -> None:
     programa = programa_del_dia(LUNES)
 

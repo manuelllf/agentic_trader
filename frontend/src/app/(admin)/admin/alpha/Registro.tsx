@@ -26,9 +26,11 @@ export default function Registro({ fecha }: { fecha: string }) {
                 {[...dia.eventos].reverse().map(e => {
                   const { sub, mal } = subEvento(e, dia, t, locale);
                   const id = e.tipo === "decision" ? Number(e.datos.decision_id) : null;
+                  const href = id ? `/admin/alpha/decisiones/${id}`
+                    : e.tipo === "sin_novedad" && dia.informe ? `/admin/alpha/informes/${dia.informe.id}` : undefined;
                   return <Celda key={e.id} titulo={nombreEvento(e.tipo, t)} valor={<Horas iso={e.ocurrido} />}
                     subtitulo={sub ? (mal ? <span className="pa-fallo">{sub}</span> : sub) : undefined}
-                    href={id ? `/admin/alpha/decisiones/${id}` : undefined} />;
+                    href={href} />;
                 })}
               </Grupo>
             ) : <Vacio titulo={t("pnl_agente_dia_sin_eventos")} />}

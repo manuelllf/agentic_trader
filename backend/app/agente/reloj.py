@@ -39,13 +39,17 @@ def hora_de(tarea: Tarea, ajustes: AgenteSettings = ajustes) -> time:
 def programa_del_dia(
     d: date, ajustes: AgenteSettings = ajustes
 ) -> list[tuple[Tarea, datetime]]:
-    """Las tareas del día con su hora de Nueva York, en orden; vacío si no es día de bolsa."""
-    if not es_dia_de_bolsa(d):
+    """Las tareas del día con su hora de Nueva York, en orden.
+    Un viernes festivo solo hace la revisión y la exploración."""
+    if es_dia_de_bolsa(d):
+        tareas = [t for t in Tarea if t is not Tarea.EXPLORACION or d.weekday() == 4]
+    elif d.weekday() == 4:
+        tareas = [Tarea.DESPERTAR, Tarea.EXPLORACION]
+    else:
         return []
     programa = [
         (tarea, datetime.combine(d, hora_de(tarea, ajustes), tzinfo=TZ_NUEVA_YORK))
-        for tarea in Tarea
-        if tarea is not Tarea.EXPLORACION or d.weekday() == 4  # exploración solo los viernes
+        for tarea in tareas
     ]
     return sorted(programa, key=lambda par: par[1])
 

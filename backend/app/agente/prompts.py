@@ -314,6 +314,24 @@ def _json(x: Any) -> str:  # noqa: ANN401
     return json.dumps(x, ensure_ascii=False, default=str)
 
 
+def _bloque_mercado(mercado: dict[str, Any] | None, *, ordenes: bool = True) -> str:
+    """Aviso de mercado cerrado para las sesiones de un viernes festivo."""
+    if not mercado:
+        return ""
+    ultimo = mercado.get("last_close")
+    cierre = (f"The last stored close is from {ultimo}." if ultimo
+              else "There is no stored close yet.")
+    cola = ("No order can execute today; any order you decide will be placed for the next "
+            "trading day." if ordenes else "No order can execute today.")
+    return (
+        "## Market status\n"
+        "The market is closed today: the New York Stock Exchange is closed. "
+        f"{cierre} "
+        "Prices, portfolio value and alerts use that last stored close. "
+        f"{cola}\n\n"
+    )
+
+
 MAX_SEC_PROMPT_BYTES = 4096
 _ENCABEZADO_DESPERTAR = "## Why you were woken today\n"
 
@@ -356,11 +374,13 @@ def usuario_exploracion(s: Any, hoy: date, filosofia: str, lecciones: list[dict]
                         rendimiento: dict | None = None,
                         fichas: list[dict] | None = None,
                         tesis: dict | None = None,
-                        agenda: dict | None = None) -> str:
+                        agenda: dict | None = None,
+                        mercado_cerrado: dict[str, Any] | None = None) -> str:
     """Mensaje de usuario de la exploración semanal: sectores asignados y contexto compacto."""
     _ = s
     return (
         f"Date (New York): {hoy.isoformat()}\n\n"
+        f"{_bloque_mercado(mercado_cerrado, ordenes=False)}"
         f"## Your assigned sectors this session\n{_json(sectores)}\n\n"
         f"## Previous exploration sessions\n{sesiones_previas}\n\n"
         f"## Your written philosophy\n{filosofia}\n\n"
@@ -384,12 +404,14 @@ def usuario_ciclo(hoy: date, filosofia: str, cartera: dict, alertas: list[dict],
                   fichas_indice: list[dict] | None = None,
                   rendimiento: dict | None = None,
                   tesis: dict | None = None,
-                  agenda: dict | None = None) -> str:
+                  agenda: dict | None = None,
+                  mercado_cerrado: dict[str, Any] | None = None) -> str:
     """Mensaje de usuario del despertar: todo el contexto de partida del día.
     Las herramientas ya van en el parámetro nativo `tools` de la API y no se duplican aquí."""
     _ = herramientas
     return (
         f"Date (New York): {hoy.isoformat()}\n\n"
+        f"{_bloque_mercado(mercado_cerrado)}"
         f"{_ENCABEZADO_DESPERTAR}"
         f"{_json(_acotar_sec(razones)) if razones else 'not recorded'}\n\n"
         f"## Your scheduled wake-ups\n{_json(despertares) if despertares else 'none'}\n"

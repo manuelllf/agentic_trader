@@ -1178,15 +1178,20 @@ def test_sesion_sin_ordenes_genera_el_informe_sin_llamar_al_modelo(
                           "where etapa = 'informe'")).scalar_one() == 0
 
 
-def test_sin_sesion_de_modelo_no_hay_informe(
+def test_sin_sesion_de_modelo_deja_informe_de_codigo(
         sesion_agente: Session, monkeypatch: pytest.MonkeyPatch) -> None:
     s = sesion_agente
     _filosofia_vigente(s)
     _con_posicion_y_ultima(s, 3)
-    _modelo_en_tareas(monkeypatch, [_NADA_JSON])
+    agente, _ = _modelo_en_tareas(monkeypatch, [_NADA_JSON])
     barras = {"AAA": [_barra(D1, "100"), _barra(D2, "100")]}
     tareas.hacer_despertar(s, _ej(s, Tarea.DESPERTAR, D2), D2, _falso(barras))
-    assert _cuenta(s, "informes") == 0
+    assert agente.llamadas == []
+    inf = s.execute(text(
+        "select tipo, fecha_ny, decision_id, estado, modelo, cuerpo from agente.informes")).one()
+    assert (inf.tipo, inf.fecha_ny, inf.decision_id, inf.estado, inf.modelo) == (
+        "parte_diario", D2, None, "publicado", None)
+    assert "No hubo motivo para actuar" in inf.cuerpo
 
 
 def test_ejecucion_genera_el_informe_tras_ejecutar_la_orden(
