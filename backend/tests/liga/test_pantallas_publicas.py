@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from app.liga import rutas_publicas
 from app.liga.db import db_anon
+from app.liga.procesos import datos
 from app.liga.procesos import pantallas as p
 
 PESOS = {"fundamentals": 0.25, "valuation": 0.25, "financing": 0.25, "catalyst": 0.25}
@@ -815,6 +816,8 @@ class _DbContador:
             if self.dormir:
                 time.sleep(self.dormir)
             return _RespCont([dict(f) for f in self.escaneadas])
+        if "count(distinct ticker) from liga.v_pantallas_fundamentales" in norm:
+            return _RespCont([], escalar=2)
         if "from liga.v_pantallas_fundamentales" in norm:
             es_cruda = "jsonb_build_object" in norm
             if es_cruda:
@@ -996,10 +999,15 @@ def test_calculo_y_lectura_anonima_contra_postgres() -> None:
             "(%s, %s, 'Technology', 'Software - Application', %s, 100, %s, %s, 120, %s, %s)",
             (ticker, fin, f"Empresa {ticker}", 2e9 * (i + 1), 10 + i * 20, fid,
              '{"returnOnEquity": 0.2, "debtToEquity": 10, "netIncomeToCommon": 1000000}'))
+    # Un fondo: no sale en ninguna lista, pero es una más de la foto.
+    cx.execute(
+        "insert into fundamentals_snapshot (ticker, captured_at, sector, industry, name, price, "
+        "pe_trailing, foto_id, metricas) values ('ZAF', %s, 'Financial Services', "
+        "'Closed-End Fund - Equity', 'Fondo ZAF', 10, 5, %s, '{}')", (fin, fid))
     rid = cx.execute(
         "insert into scan_runs (scan_at, cadence, decide, foto_id) values "
         "(%s, 'jev/full', true, %s) returning id", (fin, fid)).fetchone()[0]
-    for i, ticker in enumerate(tickers):
+    for i, ticker in enumerate((*tickers, "ZAF")):
         cx.execute(
             "insert into scan_audit (scan_at, ticker, scan_run_id, decide, jev_fundamentals, "
             "jev_valuation, jev_financing, jev_catalyst) values (%s, %s, %s, true, %s, %s, %s, %s)",
@@ -1013,7 +1021,13 @@ def test_calculo_y_lectura_anonima_contra_postgres() -> None:
             resultado = p.calcular_pantallas(db)
         assert resultado["scan_run_id"] == rid
         assert len(resultado["por_clave"]) == 18
-        assert "total_puntuadas" in resultado["por_clave"]["acciones-per-bajo-eeuu"]["resumen"]
+        # El mismo total que la portada y las fichas de estilos: la foto entera, fondos incluidos.
+        with fabrica() as db:
+            de_la_portada = len(datos.cargar_empresas(db, fid))
+        assert de_la_portada == 4
+        assert {s["resumen"]["total_puntuadas"]
+                for s in resultado["por_clave"].values()} == {de_la_portada}
+        assert "ZAF" not in resultado["por_clave"]["acciones-per-bajo-eeuu"]["miembros"]
         assert "ZA1" in resultado["por_clave"]["mejores-sp500"]["miembros"]
         with fabrica() as db:
             detalle = rutas_publicas.pantalla_detalle("acciones-per-bajo-eeuu", db=db)

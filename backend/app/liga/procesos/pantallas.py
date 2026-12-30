@@ -566,6 +566,8 @@ class Contexto:
     posiciones_resumen: dict[str, int] = field(default_factory=dict)
     componentes_sp500: set[str] | None = None
     componentes_fecha: date | None = None
+    # Empresas de la foto entera: el mismo total que enseñan la portada y las fichas de estilos.
+    total_foto: int | None = None
 
 
 def _per_valido(fila: Mapping[str, Any]) -> bool:
@@ -841,7 +843,7 @@ def _metricas_resumen(pantalla: Pantalla, filas: list[dict[str, Any]],
     med_grupo = (_mediana_grupo_sector(pantalla, filas)
                  if pantalla.familia == "sector" else None)
     salida: dict[str, Any] = {
-        "total_puntuadas": len(filas),
+        "total_puntuadas": ctx.total_foto if ctx.total_foto is not None else len(filas),
         "total_pasan": len(pasan),
         "per_mediana": round(med_pasan, 2) if med_pasan is not None else None,
         "per_mercado_mediana": round(med_foto, 2) if med_foto is not None else None,
@@ -959,6 +961,12 @@ def _cargar_cruda(db: Session, foto_id: int,
     return [dict(f) for f in filas]
 
 
+def _contar_foto(db: Session, foto_id: int) -> int:
+    return int(db.execute(text("""
+        select count(distinct ticker) from liga.v_pantallas_fundamentales where foto_id = :f
+    """), {"f": foto_id}).scalar() or 0)
+
+
 def _cargar_capitalizaciones(db: Session, foto_id: int,
                              tickers: Sequence[str]) -> dict[str, Any]:
     # `market_cap_usd` se recalcula a diario por divisa (fx), así que no entra en la caché.
@@ -1050,7 +1058,8 @@ def _cargar_foto_cacheada(db: Session, scan_run_id: int,
         refs = nombres_referencia(db, tickers)
         crudas = [{**f, "nombre": nombre_completo(f["ticker"], f["name"], refs)}
                   for f in _cargar_cruda(db, foto_id, tickers)]
-        entrada = {"escaneadas": escaneadas, "crudas": crudas}
+        entrada = {"escaneadas": escaneadas, "crudas": crudas,
+                   "total_foto": _contar_foto(db, foto_id)}
         _CACHE_FOTOS[clave] = entrada
         while len(_CACHE_FOTOS) > _CACHE_FOTOS_MAX:
             _CACHE_FOTOS.popitem(last=False)
@@ -1158,7 +1167,9 @@ def calcular_pantallas(db: Session) -> dict[str, Any]:
         else:
             prev_por_ticker, prev_miembros = _cargar_previo(
                 db, previo, posiciones, posiciones_resumen, componentes, componentes_fecha)
+        foto = _cargar_foto_cacheada(db, scan_run_id, int(vigente["foto_id"]))
         ctx = Contexto(
+            total_foto=foto["total_foto"] if foto is not None else None,
             filas=filas, pesos=dict(settings.jev_pesos), prev_por_ticker=prev_por_ticker,
             prev_miembros=prev_miembros, posiciones=posiciones,
             posiciones_resumen=posiciones_resumen, componentes_sp500=componentes or None,

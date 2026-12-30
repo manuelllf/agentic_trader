@@ -2,7 +2,7 @@
   "pantallas_indice_meta_titulo": "US stock screener by sector and P/E, Vennett{mes}",
   "pantallas_indice_meta_descripcion": "18 fixed rule lists over scored US companies: P/E by sector, ROE, cash, size and S&P 500 scores, with the Vennett score{fecha}.",
   "pantallas_indice_titulo": "Stock screener",
-  "pantallas_indice_lead": "<b>{n}</b> lists with fixed rules across more than 5,000 companies listed in the US, excluding funds and shell companies, recalculated at every monthly scan.",
+  "pantallas_indice_lead": "<b>{n}</b> lists with fixed rules across more than 5,500 companies listed in the US, recalculated at every monthly scan. They leave out funds and shell companies.",
   "pantallas_indice_lead_sin_datos": "Lists with fixed rules across the scored companies in the monthly photo, recalculated at every scan.",
   "pantallas_indice_meta_line": "Data from {fecha}. No live prices, funds or shell companies.",
   "pantallas_indice_aviso_sin_datos": "No calculated screen data is available yet. It will be calculated from the next decision scan.",
