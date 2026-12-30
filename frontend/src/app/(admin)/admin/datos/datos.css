@@ -13,7 +13,7 @@
 /* Hoja del proceso: botón de lanzar a todo el ancho. */
 .lg .pnl .pd-pad { padding: 4px 0 24px; }
 .lg .pnl .pd-lanzar { display: block; width: 100%; min-height: 50px; margin-top: 20px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 17px; line-height: 22px; font-weight: 600; text-align: center; }
-.lg .pnl .pd-lanzar.peligro { background: var(--bad); }
+.lg .pnl .pd-lanzar.peligro { background: var(--bad); color: var(--bg); }
 .lg .pnl .pd-lanzar:disabled { opacity: .4; cursor: default; }
 .lg .pnl .pd-lanzar:active:not(:disabled) { opacity: .8; }
 

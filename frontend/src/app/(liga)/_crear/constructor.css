@@ -419,7 +419,7 @@ html[data-theme="dark"] .lg .cr { --btn-ink: #000000; }
 .lg .cr .cr-hoja-regla-ayuda b { color: var(--ink); font-weight: 700; }
 .lg .cr .cr-btn-quitar {
   min-height: 54px; width: 100%; margin-top: 20px; border-radius: 999px; background: var(--bad);
-  font-size: 17px; font-weight: 600; color: #fff; text-align: center;
+  font-size: 17px; font-weight: 600; color: var(--bg); text-align: center;
 }
 .lg .cr .cr-btn-quitar:active { opacity: 0.7; }
 

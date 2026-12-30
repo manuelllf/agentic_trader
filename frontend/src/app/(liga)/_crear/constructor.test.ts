@@ -11,6 +11,18 @@ describe("constructor.css", () => {
   });
 });
 
+// `--bad` es salmón en oscuro: con letra blanca fija el botón no se lee.
+describe("botones de peligro rellenos", () => {
+  it.each([
+    ["./constructor.css", /\.cr-btn-quitar \{([^}]*)\}/],
+    ["../../(admin)/admin/datos/datos.css", /\.pd-lanzar\.peligro \{([^}]*)\}/],
+  ])("%s: la letra cambia con el tema", (ruta, regla) => {
+    const cuerpo = readFileSync(new URL(ruta, import.meta.url), "utf8").match(regla)?.[1] ?? "";
+    expect(cuerpo).toMatch(/background: var\(--bad\)/);
+    expect(cuerpo).toMatch(/(^|[ ;])color: var\(--bg\)/);
+  });
+});
+
 describe("vistaPreviaEstudio", () => {
   it("sin datos y sin fallo está cargando (nunca un cero)", () => {
     expect(vistaPreviaEstudio({ hayDatos: false, fallo: false })).toBe("cargando");
