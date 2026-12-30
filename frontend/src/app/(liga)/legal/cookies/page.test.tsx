@@ -21,6 +21,7 @@ vi.mock("@/components/Enlace", () => ({
 import Pagina from "./page";
 import es from "@vennett/textos/messages/es/legal.json";
 import en from "@vennett/textos/messages/en/legal.json";
+import inventario from "@vennett/textos/inventario-cookies.json";
 
 // Toda clave de cookie, localStorage o sessionStorage que escribe frontend/src.
 // Si el código añade una clave nueva, este test falla hasta añadir su fila en page.tsx y aquí.
@@ -54,6 +55,8 @@ it("lista en la tabla toda clave del inventario, con propósito y duración en e
     expect(es[duracion as keyof typeof es], duracion).toBeTruthy();
     expect(en[duracion as keyof typeof en], duracion).toBeTruthy();
   }
-  expect(es.legal_cookies_session_storage).toBeTruthy();
-  expect(en.legal_cookies_session_storage).toBeTruthy();
+  for (const tipo of new Set(inventario.flatMap((fila) => fila.tipo ?? []))) {
+    expect(es[tipo as keyof typeof es], tipo).toBeTruthy();
+    expect(en[tipo as keyof typeof en], tipo).toBeTruthy();
+  }
 });

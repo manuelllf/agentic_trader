@@ -152,6 +152,7 @@
   "legal_cookies_locale_purpose": "Preferencia de idioma explícita del perfil o del visitante. Es funcional y permite mostrar la interfaz en el idioma elegido.",
   "legal_cookies_visitor_purpose": "Preferencia de idioma elegida por un visitante sin sesión. Al entrar, se guarda en la cuenta y esta cookie se borra.",
   "legal_cookies_locale_duration": "Un año.",
+  "legal_cookies_local_storage": "almacenamiento local",
   "legal_cookies_session_storage": "almacenamiento de sesión",
   "legal_cookies_local_duration": "Hasta que borres los datos del sitio.",
   "legal_cookies_browser_session_duration": "La sesión del navegador. Se borra al terminar.",
