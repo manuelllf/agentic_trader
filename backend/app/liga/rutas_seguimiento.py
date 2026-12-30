@@ -1707,13 +1707,15 @@ def _visibilidad_estrategia(db: Session, estrategia_id: str, uid: str) -> str:
 
 
 def _visibilidad_segura(db: Session, estrategia_id: str, uid: str) -> str:
-    # Un fallo que no es de BD no debe tumbar la serie: se mira en directo, como siempre.
+    # Ante un fallo que no es de BD se cierra a "nada": abrir en directo enseñaría
+    # datos de pago. La serie sigue, solo sin la línea de la estrategia enlazada.
     try:
         return _visibilidad_estrategia(db, estrategia_id, uid)
     except (DBAPIError, TimeoutError):
         raise
     except Exception:
-        return "directo"
+        logger.exception("No se pudo comprobar la visibilidad de la estrategia enlazada")
+        return "nada"
 
 
 def _liberar_conexion(db: Session) -> None:

@@ -26,47 +26,82 @@ _MAL = "El usuario o la contraseña no coinciden. Revísalos y prueba otra vez."
 
 
 class LimiteFallos:
-    """Solo cuentan los fallos: N por IP en la ventana y un tope global de respaldo (la IP del
-    X-Forwarded-For la puede falsear el cliente). En memoria: un solo proceso en Railway."""
+    """Solo cuentan los fallos: N por IP y, si se pide, N por alias en la ventana.
+    Sin `por_alias` el tope global bloquea a todos; con alias solo avisa una vez por ventana."""
 
-    def __init__(self, por_ip: int, global_: int, ventana_s: int) -> None:
+    def __init__(self, por_ip: int, global_: int, ventana_s: int,
+                 por_alias: int | None = None, max_claves_alias: int = 10_000) -> None:
         self.por_ip, self.global_, self.ventana_s = por_ip, global_, ventana_s
+        self.por_alias, self.max_claves_alias = por_alias, max_claves_alias
         self._fallos: dict[str, list[float]] = {}
+        self._fallos_alias: dict[str, list[float]] = {}
+        self._aviso_global_hecho = False
         self._lock = threading.Lock()
 
     def _podar(self, ahora: float) -> None:
         corte = ahora - self.ventana_s
-        for ip in list(self._fallos):
-            vivos = [t for t in self._fallos[ip] if t > corte]
-            if vivos:
-                self._fallos[ip] = vivos
-            else:
-                del self._fallos[ip]
+        for fallos in (self._fallos, self._fallos_alias):
+            for clave in list(fallos):
+                vivos = [t for t in fallos[clave] if t > corte]
+                if vivos:
+                    fallos[clave] = vivos
+                else:
+                    del fallos[clave]
 
-    def espera(self, ip: str) -> int:
-        """Segundos que le quedan de bloqueo a esta IP (0 = puede intentarlo)."""
+    def _espera_para(self, fallos: list[float], tope: int, ahora: float) -> int:
+        if len(fallos) >= tope:
+            return max(1, int(fallos[0] + self.ventana_s - ahora) + 1)
+        return 0
+
+    def espera(self, ip: str, alias: str | None = None) -> int:
+        """Segundos de bloqueo de esta IP o de este alias (0 = puede intentarlo)."""
         ahora = time.time()
         with self._lock:
             self._podar(ahora)
-            propios = self._fallos.get(ip, [])
-            if len(propios) >= self.por_ip:
-                return max(1, int(propios[0] + self.ventana_s - ahora) + 1)
-            todos = [t for v in self._fallos.values() for t in v]
-            if len(todos) >= self.global_:
-                return max(1, int(min(todos) + self.ventana_s - ahora) + 1)
-        return 0
+            espera = self._espera_para(self._fallos.get(ip, []), self.por_ip, ahora)
+            if alias is not None and self.por_alias is not None:
+                espera = max(espera, self._espera_para(
+                    self._fallos_alias.get(alias, []), self.por_alias, ahora))
+            if self.por_alias is None:
+                todos = [t for v in self._fallos.values() for t in v]
+                if len(todos) >= self.global_:
+                    espera = max(espera, self._espera_para(sorted(todos), self.global_, ahora))
+            return espera
 
-    def fallo(self, ip: str) -> None:
+    def _apuntar_alias(self, alias: str, ahora: float) -> None:
+        # Si el diccionario está lleno sale el alias con menos fallos vivos: inundarlo
+        # con alias de un fallo no borra a la víctima, que ya acumula muchos.
+        if alias not in self._fallos_alias and len(self._fallos_alias) >= self.max_claves_alias:
+            victima = min(self._fallos_alias,
+                          key=lambda a: (len(self._fallos_alias[a]), self._fallos_alias[a][-1]))
+            del self._fallos_alias[victima]
+        self._fallos_alias.setdefault(alias, []).append(ahora)
+
+    def fallo(self, ip: str, alias: str | None = None) -> None:
+        ahora = time.time()
         with self._lock:
-            self._podar(time.time())
-            self._fallos.setdefault(ip, []).append(time.time())
+            self._podar(ahora)
+            self._fallos.setdefault(ip, []).append(ahora)
+            if alias is not None and self.por_alias is not None:
+                self._apuntar_alias(alias, ahora)
+            if self.por_alias is not None:
+                total = sum(len(v) for v in self._fallos.values())
+                if total > self.global_ and not self._aviso_global_hecho:
+                    logger.warning("Muchos fallos de entrada con alias en la ventana actual")
+                    self._aviso_global_hecho = True
+                elif total <= self.global_:
+                    self._aviso_global_hecho = False
 
     def acierto(self, ip: str) -> None:
+        # Solo limpia la IP: el contador del alias sigue, porque volver a acertar
+        # no debe borrar un ataque repartido entre muchas IP.
         with self._lock:
             self._fallos.pop(ip, None)
 
 
-limite = LimiteFallos(por_ip=5, global_=50, ventana_s=15 * 60)
+# El tope global solo avisa: bloquear a todo el mundo permitiría cerrar la puerta
+# a todos los usuarios con fallos desde unas pocas IP.
+limite = LimiteFallos(por_ip=5, global_=50, ventana_s=15 * 60, por_alias=20)
 
 
 class LimiteFrecuencia:
@@ -79,24 +114,46 @@ class LimiteFrecuencia:
         self._barrido = 0.0
         self._lock = threading.Lock()
 
+    def _preparar(self, clave: str, ahora: float) -> list[float]:
+        # Con el candado puesto: barre caducadas y acota claves; devuelve los golpes vivos.
+        corte = ahora - self.ventana_s
+        if ahora - self._barrido >= self.ventana_s:
+            # Sin esto cada IP o uid que pasó una vez se quedaría en el dict para siempre.
+            self._golpes = {k: v for k, v in self._golpes.items() if v and v[-1] > corte}
+            self._barrido = ahora
+        if len(self._golpes) >= self.max_claves and clave not in self._golpes:
+            # Tope duro contra miles de claves distintas dentro de una misma ventana.
+            self._golpes.pop(next(iter(self._golpes)))
+        vivos = [t for t in self._golpes.get(clave, []) if t > corte]
+        self._golpes[clave] = vivos
+        return vivos
+
     def permitido(self, clave: str) -> bool:
         ahora = time.monotonic()    # el reloj de pared salta con NTP; este no
         with self._lock:
-            corte = ahora - self.ventana_s
-            if ahora - self._barrido >= self.ventana_s:
-                # Sin esto cada IP o uid que pasó una vez se quedaría en el dict para siempre.
-                self._golpes = {k: v for k, v in self._golpes.items() if v and v[-1] > corte}
-                self._barrido = ahora
-            if len(self._golpes) >= self.max_claves and clave not in self._golpes:
-                # Tope duro contra miles de claves distintas dentro de una misma ventana.
-                self._golpes.pop(next(iter(self._golpes)))
-            vivos = [t for t in self._golpes.get(clave, []) if t > corte]
+            vivos = self._preparar(clave, ahora)
             if len(vivos) >= self.tope:
-                self._golpes[clave] = vivos
                 return False
             vivos.append(ahora)
             self._golpes[clave] = vivos
             return True
+
+    def puede(self, clave: str) -> bool:
+        # Solo mira, sin gastar: quien llama valida antes y anota solo si cabe.
+        ahora = time.monotonic()
+        with self._lock:
+            corte = ahora - self.ventana_s
+            vivos = [t for t in self._golpes.get(clave, []) if t > corte]
+            if clave in self._golpes:
+                self._golpes[clave] = vivos
+            return len(vivos) < self.tope
+
+    def anotar(self, clave: str) -> None:
+        ahora = time.monotonic()
+        with self._lock:
+            vivos = self._preparar(clave, ahora)
+            vivos.append(ahora)
+            self._golpes[clave] = vivos
 
 
 class LimiteSimultaneas:
@@ -190,16 +247,16 @@ def _pedir_sesion(email: str, clave: str) -> dict | None:
 
 
 def entrar_con_alias(usuario: str, clave: str, ip: str) -> dict:
-    espera = limite.espera(ip)
+    alias = usuario.strip().lower()
+    espera = limite.espera(ip, alias)
     if espera:
         raise HTTPException(429, "Demasiados intentos fallidos. Espera unos minutos.",
                             headers={"Retry-After": str(espera)})
-    alias = usuario.strip().lower()
     email = _email_de(alias) if _ALIAS.fullmatch(alias) else None
     # Sin alias también se pregunta a Supabase: mismo tiempo de respuesta que con uno real.
     sesion = _pedir_sesion(email or f"{uuid.uuid4().hex}@no-existe.invalid", clave)
     if not email or sesion is None:
-        limite.fallo(ip)
+        limite.fallo(ip, alias)
         raise HTTPException(401, _MAL)
     limite.acierto(ip)
     return {"access_token": sesion["access_token"], "refresh_token": sesion["refresh_token"]}

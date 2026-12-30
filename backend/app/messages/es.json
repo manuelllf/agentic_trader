@@ -133,6 +133,7 @@
   "api_error_no_existe_esa_lectura": "No existe esa lectura.",
   "api_error_no_existe_esa_prueba_de_tu_estrategia": "No existe esa prueba de tu estrategia.",
   "api_error_demasiados_codigos_seguidos_espera_un_poco": "Demasiados códigos seguidos. Espera un poco.",
+  "api_error_has_creado_demasiadas_ligas_en_las_ultimas_24_horas_prueba_manana": "Has creado demasiadas ligas en las últimas 24 horas. Prueba mañana.",
   "api_error_no_existe_esa_liga_o_no_estas_en_ella": "No existe esa liga (o no estás en ella).",
   "api_error_no_estabas_en_esa_liga": "No estabas en esa liga.",
   "api_error_no_existe_ese_miembro_en_tu_liga": "No existe ese miembro en tu liga.",

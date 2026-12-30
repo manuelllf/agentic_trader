@@ -665,6 +665,10 @@ def test_serie_alineada_y_semana_cartera_joven(cliente, monkeypatch) -> None:  #
     c, db = cliente
     monkeypatch.setattr(rs, "_filas_vivas", lambda db_, tickers: ({}, None))
     _cartera_propia(db, estrategia_id=ESTRATEGIA)
+    # La estrategia es suya: la visibilidad real da "directo" (antes salía del fallo sin regla).
+    db.poner("from liga.estrategias e where e.id",
+             [_fila(dueno=UID, tipo="usuario", visibilidad="privada")])
+    db.poner("select liga.es_pro()", [False])
     db.poner("from liga.compras where cartera_id", [
         _fila(id="c1", ticker="NVDA", acciones=Decimal("10"), precio=Decimal("100"),
               fecha=date(2026, 12, 10), origen="manual")])
@@ -3225,3 +3229,80 @@ def test_cerrado_precarga_y_completa_solo_cerradas(monkeypatch) -> None:  # noqa
     rs._completar_estrategia(_Db(), tickers, visibilidad_por_id={ESTRATEGIA: "cerrado"})
     assert capturado["datos"] is True
     assert posiciones == {ESTRATEGIA: None}
+
+
+def _visibilidad_que_explota(*_a):  # noqa: ANN002, ANN202
+    raise RuntimeError("boom inesperado")
+
+
+def test_visibilidad_segura_cierra_a_nada_ante_un_error_inesperado(monkeypatch, caplog) -> None:  # noqa: ANN001
+    monkeypatch.setattr(rs, "_visibilidad_estrategia", _visibilidad_que_explota)
+    with caplog.at_level("ERROR", logger=rs.logger.name):
+        resultado = rs._visibilidad_segura(None, "estrategia-secreta-1", "uid-secreto-1")
+    assert resultado == "nada"
+    assert "estrategia-secreta-1" not in caplog.text
+    assert "uid-secreto-1" not in caplog.text
+    assert any(r.exc_info and r.exc_info[0] is RuntimeError for r in caplog.records)
+
+
+def test_visibilidad_segura_propaga_los_errores_de_bd(monkeypatch) -> None:  # noqa: ANN001
+    from sqlalchemy.exc import DBAPIError, TimeoutError
+
+    def fallar_bd(*_a):  # noqa: ANN002, ANN202
+        raise DBAPIError("SELECT 1", {}, Exception("caida"))
+
+    monkeypatch.setattr(rs, "_visibilidad_estrategia", fallar_bd)
+    with pytest.raises(DBAPIError):
+        rs._visibilidad_segura(None, ESTRATEGIA, UID)
+
+    def fallar_tiempo(*_a):  # noqa: ANN002, ANN202
+        raise TimeoutError("SELECT 1", {}, Exception("sin respuesta"))
+
+    monkeypatch.setattr(rs, "_visibilidad_estrategia", fallar_tiempo)
+    with pytest.raises(TimeoutError):
+        rs._visibilidad_segura(None, ESTRATEGIA, UID)
+
+
+def test_la_serie_no_se_cae_si_la_visibilidad_falla(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, tickers: ({}, None))
+    monkeypatch.setattr(rs, "_visibilidad_estrategia", _visibilidad_que_explota)
+    _cartera_propia(db, estrategia_id=ESTRATEGIA)
+    db.poner("from liga.compras where cartera_id", [
+        _fila(id="c1", ticker="NVDA", acciones=Decimal("10"), precio=Decimal("100"),
+              fecha=date(2026, 12, 10), origen="manual")])
+    dias = [date(2026, 12, 10), date(2026, 12, 11)]
+    monkeypatch.setattr(rs, "_serie_cartera", lambda *a: (dias, [Decimal(0), Decimal(1)], []))
+    monkeypatch.setattr(rs, "_serie_referencia", lambda *a: (
+        [Decimal(0), Decimal(2)], [Decimal(5), Decimal(6)]))
+
+    respuesta = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}/serie?per=total")
+    assert respuesta.status_code == 200
+    datos = respuesta.json()
+    assert datos["c"] == ["0.0000", "1.0000"]
+    assert datos["s"] == ["0.0000", "2.0000"]
+    # Con "nada" la estrategia enlazada no se enseña: su línea va vacía, sin romper la serie.
+    assert datos["e"] == []
+
+
+def test_el_resumen_no_se_cae_si_la_visibilidad_falla(cliente, monkeypatch) -> None:  # noqa: ANN001
+    c, db = cliente
+    monkeypatch.setattr(rs, "_visibilidad_estrategia", _visibilidad_que_explota)
+    monkeypatch.setattr(rs, "_precargar_estrategia_usuario", lambda *a, **k: ({}, {}))
+    monkeypatch.setattr(rs, "_completar_estrategia", lambda *a, **k: {})
+    db.poner("from liga.carteras_propias where usuario_id", [
+        _fila(id=CARTERA, nombre="Mi cartera", estrategia_id=ESTRATEGIA)])
+    db.poner("from liga.compras p join liga.carteras_propias c", [
+        _fila(cartera_id=CARTERA, ticker="NVDA", acciones=Decimal("10"), fecha=date(2026, 12, 15))])
+    db.poner("from liga.listas_seguimiento where usuario_id", [])
+    capturada: dict = {}
+
+    def series_falsas(*_a, **kwargs):  # noqa: ANN002, ANN202
+        capturada.update(kwargs)
+        return {"c": ["0.0000", "5.0000"], "s": ["0.0000", "2.5000"], "e": []}, [], []
+
+    monkeypatch.setattr(rs, "_calcular_series_para", series_falsas)
+    respuesta = c.get("/liga/yo/seguimiento")
+    assert respuesta.status_code == 200
+    assert capturada["visibilidad"] == "nada"
+    assert len(respuesta.json()["carteras"]) == 1

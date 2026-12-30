@@ -1,6 +1,7 @@
 """API pública del acertijo diario y su suscripción."""
 
 import logging
+import threading
 from datetime import date
 from typing import Any, Literal
 
@@ -18,6 +19,11 @@ from app.liga.db import db_anon
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/criptico", tags=["criptico"])
 _limite = acceso.LimiteFrecuencia(tope=10, ventana_s=15 * 60)
+# Resultados grabados por IP: 5 en cada acertijo y 30 en total al día, entre ambas rutas.
+# El exceso no inserta ni cambia la respuesta; validar va antes para no gastar cuota en falso.
+_limite_resultado_acertijo = acceso.LimiteFrecuencia(tope=5, ventana_s=24 * 60 * 60)
+_limite_resultado_ip = acceso.LimiteFrecuencia(tope=30, ventana_s=24 * 60 * 60)
+_candado_resultados = threading.Lock()
 Idioma = Literal["es", "en"]
 
 
@@ -205,15 +211,33 @@ def comprobar(id: int, body: LetrasIn, db: Session = Depends(db_anon)) -> dict:
     return {"correcta": correcta, "detalle": detalle if correcta else None}
 
 
+def _registrar_si_cabe(db: Session, request: Request, id: int, ayudas_usadas: int,
+                       solucion_vista: bool) -> None:
+    # Un solo candado para mirar las dos cuotas e insertar: dos peticiones a la vez
+    # no pueden colarse las dos en el último hueco libre de la misma IP.
+    logica.validar_resultado(db, id, ayudas_usadas)
+    ip = acceso.ip_cliente(request)
+    clave = f"{ip}:{id}"
+    with _candado_resultados:
+        if not _limite_resultado_acertijo.puede(clave):
+            return
+        if not _limite_resultado_ip.puede(ip):
+            return
+        logica.insertar_resultado(db, id, ayudas_usadas, solucion_vista)
+        _limite_resultado_acertijo.anotar(clave)
+        _limite_resultado_ip.anotar(ip)
+
+
 @router.post("/{id}/resuelto", status_code=204)
-def resuelto(id: int, body: ResultadoIn, db: Session = Depends(db_anon)) -> Response:
-    logica.registrar(db, id, body.ayudas_usadas, False)
+def resuelto(id: int, body: ResultadoIn, request: Request,
+             db: Session = Depends(db_anon)) -> Response:
+    _registrar_si_cabe(db, request, id, body.ayudas_usadas, False)
     return Response(status_code=204)
 
 
 @router.post("/{id}/solucion", response_model=SolucionOut)
-def solucion(id: int, body: ResultadoIn, db: Session = Depends(db_anon)) -> dict:
-    logica.exigir_publicado(db, id)
+def solucion(id: int, body: ResultadoIn, request: Request,
+             db: Session = Depends(db_anon)) -> dict:
     detalle = logica.leer_detalle(id)
-    logica.registrar(db, id, body.ayudas_usadas, True)
+    _registrar_si_cabe(db, request, id, body.ayudas_usadas, True)
     return {"detalle": detalle}

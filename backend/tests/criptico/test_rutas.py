@@ -244,6 +244,99 @@ def test_suscripcion_confirmacion_baja(api):
         "/en/criptico/confirm", "/en/criptico/unsubscribe"}
 
 
+def _limites_resultados_nuevos(monkeypatch):
+    monkeypatch.setattr(rutas, "_limite_resultado_acertijo",
+                        acceso.LimiteFrecuencia(5, 24 * 60 * 60))
+    monkeypatch.setattr(rutas, "_limite_resultado_ip",
+                        acceso.LimiteFrecuencia(30, 24 * 60 * 60))
+
+
+def _con_ip(ip):
+    return {"x-forwarded-for": ip}
+
+
+def _contar_resultados(cx, id):
+    return cx.execute("select count(*) from criptico.resultados where acertijo_id = %s",
+                      (id,)).fetchone()[0]
+
+
+def test_resultados_cinco_por_acertijo_y_ip_y_suma_resuelto_mas_solucion(api, monkeypatch):
+    _limites_resultados_nuevos(monkeypatch)
+    c, cx, (id, _), *_ = api
+    ip = _con_ip("203.0.113.10")
+    for accion in ("resuelto", "resuelto", "solucion", "resuelto", "solucion"):
+        r = c.post(f"/criptico/{id}/{accion}", json={"ayudas_usadas": 1}, headers=ip)
+        assert r.status_code in (200, 204), r.text
+    assert _contar_resultados(cx, id) == 5
+    # El sexto no inserta, pero la respuesta es la de siempre: 204 o la solución.
+    r = c.post(f"/criptico/{id}/resuelto", json={"ayudas_usadas": 1}, headers=ip)
+    assert r.status_code == 204
+    r = c.post(f"/criptico/{id}/solucion", json={"ayudas_usadas": 1}, headers=ip)
+    assert r.status_code == 200 and r.json() == {"detalle": DETALLE}
+    assert _contar_resultados(cx, id) == 5
+    # Otra IP sí inserta en el mismo acertijo.
+    r = c.post(f"/criptico/{id}/resuelto", json={"ayudas_usadas": 1},
+               headers=_con_ip("203.0.113.11"))
+    assert r.status_code == 204
+    assert _contar_resultados(cx, id) == 6
+
+
+def test_resultados_invalidos_no_gastan_cuota(api, monkeypatch):
+    _limites_resultados_nuevos(monkeypatch)
+    c, cx, (id, _), _, futuro, borrador, *_ = api
+    ip = _con_ip("203.0.113.20")
+    for _ in range(6):
+        assert c.post(f"/criptico/{id}/resuelto", json={"ayudas_usadas": 9},
+                      headers=ip).status_code == 422
+        assert c.post(f"/criptico/{borrador[0]}/resuelto", json={"ayudas_usadas": 0},
+                      headers=ip).status_code == 404
+        assert c.post(f"/criptico/{futuro[0]}/solucion", json={"ayudas_usadas": 0},
+                      headers=ip).status_code == 404
+    assert c.post(f"/criptico/{id}/resuelto", json={"ayudas_usadas": 0},
+                  headers=ip).status_code == 204
+    assert _contar_resultados(cx, id) == 1
+
+
+def test_resultados_treinta_por_ip_en_total(api, monkeypatch):
+    _limites_resultados_nuevos(monkeypatch)
+    c, cx, (id, _), (anterior, _), *_ = api
+    hoy = logica.hoy_madrid()
+    creados = []
+
+    def crear(dia):
+        numero = cx.execute("select coalesce(max(numero), 0) + 1 "
+                            "from criptico.acertijos where idioma = 'es'").fetchone()[0]
+        nuevo = cx.execute("""
+            insert into criptico.acertijos
+            (idioma, numero, dia, pista, longitud, respuesta, palabra, nivel, ayudas,
+             resolucion, concepto, ejemplo, estado)
+            values ('es', %s, %s, '[{"texto":"Pista","papel":"def"}]', 6, 'ACCION',
+                    'acción', 'facil', '{"def":"Def","ind":"Ind","mat":"Mat"}',
+                    'Resolución', 'Concepto', 'Ejemplo', 'publicado') returning id
+        """, (numero, dia)).fetchone()[0]
+        creados.append(nuevo)
+        return nuevo
+
+    try:
+        otros = [crear(hoy - timedelta(days=d)) for d in range(3, 10)]
+        ip = _con_ip("203.0.113.30")
+        # Cinco en cada acertijo hasta llegar a 30 grabados en total.
+        for acertijo in [id, anterior, *otros[:4]]:
+            for _ in range(5):
+                assert c.post(f"/criptico/{acertijo}/resuelto",
+                              json={"ayudas_usadas": 0}, headers=ip).status_code == 204
+        # El séptimo acertijo aún tiene hueco propio, pero la IP llegó a 30: no inserta.
+        r = c.post(f"/criptico/{otros[4]}/solucion", json={"ayudas_usadas": 0}, headers=ip)
+        assert r.status_code == 200 and r.json() == {"detalle": DETALLE}
+        assert _contar_resultados(cx, otros[4]) == 0
+        # Otra IP sí inserta en ese acertijo.
+        assert c.post(f"/criptico/{otros[4]}/resuelto", json={"ayudas_usadas": 0},
+                      headers=_con_ip("203.0.113.31")).status_code == 204
+        assert _contar_resultados(cx, otros[4]) == 1
+    finally:
+        cx.execute("delete from criptico.acertijos where id = any(%s)", (creados,))
+
+
 def test_limite_y_correo_fallido(api, monkeypatch):
     c, cx, *_, prefijo, mensajes = api
     monkeypatch.setattr(rutas, "_limite", acceso.LimiteFrecuencia(1, 900))

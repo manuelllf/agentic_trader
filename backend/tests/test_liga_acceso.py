@@ -18,7 +18,8 @@ SESION = {"access_token": "a.b.c", "refresh_token": "r1", "user": {"email": "yo@
 
 @pytest.fixture(autouse=True)
 def _limpio(monkeypatch):  # noqa: ANN001, ANN202
-    monkeypatch.setattr(acceso, "limite", acceso.LimiteFallos(por_ip=5, global_=50, ventana_s=900))
+    monkeypatch.setattr(acceso, "limite",
+                        acceso.LimiteFallos(por_ip=5, global_=50, ventana_s=900, por_alias=20))
     pedidos: list[str] = []
 
     def pedir(email: str, clave: str):  # noqa: ANN202
@@ -48,6 +49,83 @@ def test_alias_que_no_existe_y_clave_mala_son_indistinguibles(_limpio) -> None: 
     assert malo_clave == malo_alias == malo_formato == (401, acceso._MAL)
     # También se pregunta a Supabase cuando el alias no existe (mismo tiempo de respuesta).
     assert len(_limpio) == 3 and _limpio[1].endswith("@no-existe.invalid")
+
+
+def _error(usuario: str, clave: str, ip: str) -> HTTPException:
+    with pytest.raises(HTTPException) as e:
+        acceso.entrar_con_alias(usuario, clave, ip)
+    return e.value
+
+
+def test_cincuenta_fallos_repartidos_no_bloquean_a_una_ip_limpia() -> None:
+    for i in range(10):
+        for _ in range(5):
+            assert _codigo(f"distinto{i}", "mala", ip=f"10.0.1.{i}") == (401, acceso._MAL)
+    # Sin bloqueo global: otro alias desde una IP limpia entra a la primera.
+    assert acceso.entrar_con_alias("admin", "buena", "10.9.9.9")["refresh_token"] == "r1"
+
+
+def test_veinte_fallos_bloquean_solo_ese_alias() -> None:
+    for i in range(5):
+        for _ in range(4):
+            assert _codigo("objetivo", "mala", ip=f"10.0.2.{i}") == (401, acceso._MAL)
+    bloqueado = _error("objetivo", "buena", "10.9.9.8")
+    assert bloqueado.status_code == 429
+    assert bloqueado.detail == "Demasiados intentos fallidos. Espera unos minutos."
+    assert "Retry-After" in bloqueado.headers
+    assert acceso.entrar_con_alias("admin", "buena", "10.9.9.8")["refresh_token"] == "r1"
+
+
+def test_el_alias_bloqueado_responde_igual_exista_o_no() -> None:
+    for i in range(5):
+        for _ in range(4):
+            _codigo("fantasma99", "mala", ip=f"10.0.3.{i}")
+    error_fantasma = _error("fantasma99", "buena", "10.9.9.7")
+    for i in range(5):
+        for _ in range(4):
+            _codigo("admin", "mala", ip=f"10.0.4.{i}")
+    error_admin = _error("admin", "buena", "10.9.9.7")
+    assert error_admin.status_code == error_fantasma.status_code == 429
+    assert error_admin.detail == error_fantasma.detail
+    assert error_admin.headers.keys() == error_fantasma.headers.keys()
+
+
+def test_un_acierto_limpia_la_ip_pero_no_el_alias() -> None:
+    for _ in range(4):
+        _codigo("admin", "mala", ip="9.9.9.1")
+    acceso.entrar_con_alias("admin", "buena", "9.9.9.1")
+    # La IP quedó limpia: aguanta otros cuatro fallos sin bloqueo.
+    for _ in range(4):
+        assert _codigo("admin", "mala", ip="9.9.9.1")[0] == 401
+    # El alias no se limpió: van ocho y doce fallos más desde otras IP hasta bloquearlo.
+    for ip in ("9.9.8.2", "9.9.8.3", "9.9.8.4"):
+        for _ in range(4):
+            _codigo("admin", "mala", ip=ip)
+    assert _error("admin", "buena", "9.9.9.9").status_code == 429
+
+
+def test_el_aviso_global_salta_una_sola_vez_y_sin_datos(monkeypatch, caplog) -> None:  # noqa: ANN001
+    monkeypatch.setattr(acceso, "limite",
+                        acceso.LimiteFallos(por_ip=5, global_=3, ventana_s=900, por_alias=20))
+    for i in range(6):
+        _codigo(f"alias-secreto{i}", "mala", ip=f"77.77.77.{i}")
+    avisos = [r for r in caplog.records
+              if r.name == acceso.logger.name and r.levelname == "WARNING"]
+    assert len(avisos) == 1
+    texto = avisos[0].getMessage()
+    assert "alias-secreto" not in texto and "77.77" not in texto and "@" not in texto
+
+
+def test_inundar_alias_nuevos_no_borra_el_alias_bloqueado(monkeypatch) -> None:  # noqa: ANN001
+    limite = acceso.LimiteFallos(por_ip=5, global_=50, ventana_s=900, por_alias=3,
+                                 max_claves_alias=5)
+    monkeypatch.setattr(acceso, "limite", limite)
+    for i in range(3):
+        limite.fallo(f"10.1.0.{i}", "victima")
+    assert limite.espera("10.2.0.1", "victima") > 0
+    for i in range(30):
+        limite.fallo(f"10.1.1.{i}", f"relleno{i}")
+    assert limite.espera("10.2.0.1", "victima") > 0
 
 
 def test_cinco_fallos_bloquean_la_ip_y_un_acierto_la_limpia() -> None:

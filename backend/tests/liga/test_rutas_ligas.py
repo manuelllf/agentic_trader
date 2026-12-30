@@ -666,3 +666,106 @@ def test_reportar_y_limite_de_frecuencia(api) -> None:  # noqa: ANN001
     r = cliente.post("/liga/reportes", json={"tipo": "estrategia", "objeto_id": str(uuid.uuid4()),
                                              "motivo": "Copia sin más"}, headers=cab(otro))
     assert r.status_code == 201, r.text
+
+
+# ---- tope de creación: 5 ligas por cuenta y día ----------------------------------------------
+
+
+def _crear_cinco_ligas(cliente, cab, uid: str, cabecera: dict | None = None) -> list:
+    cabecera = cabecera or cab(uid)
+    ligas = []
+    for i in range(5):
+        r = cliente.post("/liga/ligas", json={"nombre": f"Liga {i}"}, headers=cabecera)
+        assert r.status_code == 201, r.text
+        ligas.append(r.json())
+    return ligas
+
+
+def test_la_sexta_liga_en_24_horas_da_429_y_no_se_crea(api) -> None:  # noqa: ANN001
+    cliente, cab, usuario = api
+    duena = usuario(pro=True)
+    _crear_cinco_ligas(cliente, cab, duena)
+    r = cliente.post("/liga/ligas", json={"nombre": "Sexta"}, headers=cab(duena))
+    assert r.status_code == 429, r.text
+    assert r.json()["detail"] == (
+        "Has creado demasiadas ligas en las últimas 24 horas. Prueba mañana.")
+    espera = int(r.headers["retry-after"])
+    assert 80_000 < espera <= 86_400
+    assert len(cliente.get("/liga/ligas", headers=cab(duena)).json()) == 5
+    # El tope es por cuenta: otra cuenta sí crea.
+    otra = usuario(pro=True)
+    r = cliente.post("/liga/ligas", json={"nombre": "Ajena"}, headers=cab(otra))
+    assert r.status_code == 201, r.text
+
+
+def test_las_ligas_ocultas_cuentan_en_el_tope(api) -> None:  # noqa: ANN001
+    # RLS debe dejar al dueño contar también sus ligas ocultas; si no, la sexta pasaría.
+    import psycopg
+
+    cliente, cab, usuario = api
+    duena = usuario(pro=True)
+    ligas = _crear_cinco_ligas(cliente, cab, duena)
+    with psycopg.connect(URL, autocommit=True) as cx:
+        cx.execute("update liga.ligas_privadas set oculta = true where id = %s",
+                   (ligas[0]["id"],))
+    r = cliente.post("/liga/ligas", json={"nombre": "Sexta"}, headers=cab(duena))
+    assert r.status_code == 429, r.text
+
+
+def test_el_admin_tampoco_supera_el_tope(api) -> None:  # noqa: ANN001
+    import psycopg
+
+    cliente, cab, usuario = api
+    admin = usuario()
+    with psycopg.connect(URL, autocommit=True) as cx:
+        cx.execute("insert into liga.roles_usuario (usuario_id, rol) values (%s, 'admin')",
+                   (admin,))
+    dentro = cab(admin, "aal2")
+    _crear_cinco_ligas(cliente, cab, admin, cabecera=dentro)
+    r = cliente.post("/liga/ligas", json={"nombre": "Sexta"}, headers=dentro)
+    assert r.status_code == 429, r.text
+
+
+def test_un_choque_de_codigo_no_gasta_el_tope(api, monkeypatch) -> None:  # noqa: ANN001
+    from app.liga import ligas as ligas_mod
+
+    cliente, cab, usuario = api
+    ajena = cliente.post("/liga/ligas", json={"nombre": "Ajena"},
+                         headers=cab(usuario(pro=True))).json()
+    original = ligas_mod.generar_codigo
+    intentos = [ajena["codigo"]]
+
+    def generar() -> str:
+        return intentos.pop(0) if intentos else original()
+
+    monkeypatch.setattr(ligas_mod, "generar_codigo", generar)
+    duena = usuario(pro=True)
+    r = cliente.post("/liga/ligas", json={"nombre": "Con choque"}, headers=cab(duena))
+    assert r.status_code == 201, r.text
+    # El reintento creó una sola liga: caben cuatro más y la sexta sigue siendo 429.
+    for i in range(4):
+        assert cliente.post("/liga/ligas", json={"nombre": f"Extra {i}"},
+                            headers=cab(duena)).status_code == 201
+    assert cliente.post("/liga/ligas", json={"nombre": "Sexta"},
+                        headers=cab(duena)).status_code == 429
+
+
+def test_creaciones_simultaneas_no_superan_el_tope(api) -> None:  # noqa: ANN001
+    from concurrent.futures import ThreadPoolExecutor
+
+    cliente, cab, usuario = api
+    duena = usuario(pro=True)
+    for i in range(4):
+        assert cliente.post("/liga/ligas", json={"nombre": f"Liga {i}"},
+                            headers=cab(duena)).status_code == 201
+    cliente.get("/liga/ligas", headers=cab(duena))   # rutas ya construidas antes de los hilos
+
+    def crear(nombre: str) -> int:
+        return cliente.post("/liga/ligas", json={"nombre": nombre},
+                            headers=cab(duena)).status_code
+
+    with ThreadPoolExecutor(max_workers=3) as ejecutor:
+        codigos = list(ejecutor.map(crear, ["Simultanea A", "Simultanea B", "Simultanea C"]))
+    assert codigos.count(201) == 1
+    assert codigos.count(429) == 2
+    assert len(cliente.get("/liga/ligas", headers=cab(duena)).json()) == 5

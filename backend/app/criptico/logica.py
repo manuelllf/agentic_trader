@@ -66,13 +66,23 @@ def leer_detalle(id: int) -> dict[str, Any]:
         return dict(fila)
 
 
-def registrar(db: Session, id: int, ayudas_usadas: int, solucion_vista: bool) -> None:
+def validar_resultado(db: Session, id: int, ayudas_usadas: int) -> None:
+    # Validar aparte de insertar: un resultado inválido no debe gastar cuota en la ruta.
     if type(ayudas_usadas) is not int or not 0 <= ayudas_usadas <= MAX_AYUDAS:
         raise HTTPException(422, "criptico_ayudas_invalidas")
     exigir_publicado(db, id)
+
+
+def insertar_resultado(db: Session, id: int, ayudas_usadas: int,
+                       solucion_vista: bool) -> None:
     db.execute(text("insert into criptico.resultados "
                     "(acertijo_id, ayudas_usadas, solucion_vista) values (:id, :ayudas, :vista)"),
                {"id": id, "ayudas": ayudas_usadas, "vista": solucion_vista})
+
+
+def registrar(db: Session, id: int, ayudas_usadas: int, solucion_vista: bool) -> None:
+    validar_resultado(db, id, ayudas_usadas)
+    insertar_resultado(db, id, ayudas_usadas, solucion_vista)
 
 
 def alta_suscripcion(db: Session, email: str, idioma: str) -> tuple[bool, str, str]:

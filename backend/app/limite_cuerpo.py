@@ -14,17 +14,27 @@ class _Excedido(Exception):
     pass
 
 
+def _casa_por_segmento(ruta: str, prefijo: str) -> bool:
+    # "/blog" casa con "/blog" y "/blog/...", pero no con "/blogx".
+    base = prefijo.rstrip("/")
+    return not base or ruta == base or ruta.startswith(base + "/")
+
+
 class CuerpoAcotado:
     def __init__(self, app: ASGIApp, maximo: int, prefijo: str = "/",
+                 prefijos: tuple[str, ...] | None = None,
                  rutas: dict[str, int] | None = None) -> None:
-        self.app, self.maximo, self.prefijo = app, maximo, prefijo
+        self.app, self.maximo = app, maximo
+        self.prefijos = tuple(prefijos) if prefijos else (prefijo,)
         self.rutas = rutas or {}
 
     def _limite_para(self, ruta: str) -> int | None:
-        limite = self.maximo if ruta.startswith(self.prefijo) else None
+        limite = self.maximo if any(
+            _casa_por_segmento(ruta, p) for p in self.prefijos) else None
+        mejor = -1
         for prefijo_ruta, maximo_ruta in self.rutas.items():
-            if ruta.startswith(prefijo_ruta):
-                limite = maximo_ruta
+            if _casa_por_segmento(ruta, prefijo_ruta) and len(prefijo_ruta) > mejor:
+                limite, mejor = maximo_ruta, len(prefijo_ruta)
         return limite
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:

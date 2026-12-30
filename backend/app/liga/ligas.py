@@ -25,6 +25,29 @@ _INTENTOS_CODIGO = 5
 # el fuerza bruta sin penalizar a quien solo se equivocó una vez.
 LIMITE_UNIRSE = acceso.LimiteFallos(por_ip=10, global_=200, ventana_s=60 * 60)
 
+# Cinco ligas por cuenta y día contadas en la propia tabla: un reinicio no lo borra y el
+# dueño ve también las ocultas, así que ninguna queda fuera del conteo.
+TOPE_LIGAS_DIA = 5
+_MENSAJE_TOPE_LIGAS = "Has creado demasiadas ligas en las últimas 24 horas. Prueba mañana."
+
+
+def _exigir_cupo_creacion(db: Session) -> None:
+    # El candado por cuenta dura toda la transacción: el conteo y la inserción no
+    # se pueden entrelazar con otra creación de la misma cuenta.
+    db.execute(text("select pg_advisory_xact_lock(hashtextextended("
+                    "'liga-crear:' || (select auth.uid()::text), 0))"))
+    fila = db.execute(text("""
+        select count(*) as n,
+               coalesce(ceil(extract(epoch from
+                   (min(creada) + interval '24 hours' - now())))::int, 0) as espera
+        from liga.ligas_privadas
+        where dueno_id = (select auth.uid())
+          and creada > now() - interval '24 hours'
+    """)).one()
+    if fila.n >= TOPE_LIGAS_DIA:
+        raise HTTPException(429, _MENSAJE_TOPE_LIGAS,
+                            headers={"Retry-After": str(max(1, fila.espera))})
+
 
 def generar_codigo() -> str:
     return "".join(secrets.choice(_ALFABETO_CODIGO) for _ in range(_LARGO_CODIGO))
@@ -52,6 +75,7 @@ def crear_liga(db: Session, nombre: str, cupo: int,  # noqa: ANN201 — Row de l
     """Nace visible y con el dueño ya dentro (`liga.dueno_se_une`); Pro lo exige `ligas_guarda`.
     Con estrategia, el dueño compite con ella desde el principio, en la misma transacción."""
     nombre = nombres.validar_nombre(nombre)
+    _exigir_cupo_creacion(db)
     for _ in range(_INTENTOS_CODIGO):
         codigo = generar_codigo()
         try:
