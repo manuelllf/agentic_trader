@@ -6,17 +6,38 @@ incluido) y `db_sistema` (solo procesos y los servicios auditados que lo necesit
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
+from weakref import WeakKeyDictionary
 
 from fastapi import Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.db import SessionLocal, SessionLocalSistema, _actor
+from app.db import LIMITE_POOL_USUARIO, SessionLocal, SessionLocalSistema, _actor
 from app.supabase_auth import Identidad, identidad_opcional
 
 logger = logging.getLogger(__name__)
+
+ESPERA_TURNO_S = 10.0
+_turnos: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
+
+
+async def turno_bd() -> AsyncIterator[None]:
+    """Un turno por conexión del pool, esperado sin ocupar hilo. Si la cola espera dentro de los
+    hilos, quien ya tiene conexión no encuentra uno para acabar y se para la API entera."""
+    turno = _turnos.setdefault(
+        asyncio.get_running_loop(), asyncio.Semaphore(LIMITE_POOL_USUARIO["pool_size"]))
+    try:
+        await asyncio.wait_for(turno.acquire(), ESPERA_TURNO_S)
+    except TimeoutError:
+        raise HTTPException(
+            503, "Hay demasiadas peticiones a la vez. Prueba en un momento.") from None
+    try:
+        yield
+    finally:
+        turno.release()
 
 
 @contextmanager
@@ -46,12 +67,13 @@ def sesion_como(ident: Identidad | None, *, exigir_puerta: bool = False) -> Iter
         db.close()
 
 
-def db_anon() -> Iterator[Session]:
+def db_anon(_turno: None = Depends(turno_bd)) -> Iterator[Session]:
     with sesion_como(None) as db:
         yield db
 
 
-def db_usuario(ident: Identidad | None = Depends(identidad_opcional)) -> Iterator[Session]:
+def db_usuario(ident: Identidad | None = Depends(identidad_opcional),
+               _turno: None = Depends(turno_bd)) -> Iterator[Session]:
     """La sesión del usuario, con la puerta aal2 (E4) ya comprobada dentro de ella:
     quien tiene factor y entró solo con la contraseña recibe 403 antes de que la ruta
     toque nada, sin abrir una segunda sesión por petición. Si la comprobación no se

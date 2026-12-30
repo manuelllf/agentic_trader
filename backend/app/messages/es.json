@@ -1,5 +1,6 @@
 {
   "api_error_copia_no_juega": "Solo se copian estrategias que juegan la jornada.",
+  "api_error_demasiadas_peticiones": "Hay demasiadas peticiones a la vez. Prueba en un momento.",
   "api_error_intenciones_limite": "Ya has enviado varias peticiones hoy. Vuelve mañana.",
   "api_error_intenciones_texto": "Escribe una frase de hasta 160 caracteres.",
   "api_error_edad_minima": "Vennett es para mayores de 14 años.",

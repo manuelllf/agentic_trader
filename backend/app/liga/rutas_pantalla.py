@@ -40,6 +40,7 @@ from app.liga import (
 )
 from app.liga.auth import Identidad
 from app.liga.borradores import BorradorOut
+from app.liga.db import turno_bd
 from app.liga.preview_seleccion import PreviewSeleccionIn, PreviewSeleccionOut, ReglaPreviewIn
 from app.liga.rutas import PrimerosPasos, Yo
 from app.liga.rutas_avisos import ListaAvisosOut
@@ -69,7 +70,8 @@ def _marcar_sesion(db: Session, ident: Identidad | None, exigir_puerta: bool = F
         db.info["exigir_puerta"] = True
 
 
-def pantalla_db_usuario(ident: Identidad | None = Depends(identidad_opcional)):
+def pantalla_db_usuario(ident: Identidad | None = Depends(identidad_opcional),
+                        _turno: None = Depends(turno_bd)):
     """La sesión de una pantalla privada: una transacción que puede reabrirse tras soltar la
     conexión en una parte (ficha, previa), con la puerta aal2 igual que en `db_usuario`."""
     if ident is None:
@@ -97,7 +99,7 @@ def pantalla_db_usuario(ident: Identidad | None = Depends(identidad_opcional)):
         db.close()
 
 
-def pantalla_db_anon():
+def pantalla_db_anon(_turno: None = Depends(turno_bd)):
     """La sesión anónima de la pantalla pública, con la misma reapertura tras soltar."""
     db = _appdb.SessionLocal()
     _marcar_sesion(db, None)

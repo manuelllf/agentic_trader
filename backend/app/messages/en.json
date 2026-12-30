@@ -1,5 +1,6 @@
 {
   "api_error_copia_no_juega": "Only strategies that play the matchday can be copied.",
+  "api_error_demasiadas_peticiones": "There are too many requests at once. Try again in a moment.",
   "api_error_intenciones_limite": "You've already sent several requests today. Come back tomorrow.",
   "api_error_intenciones_texto": "Write a phrase of up to 160 characters.",
   "api_error_edad_minima": "Vennett is for people aged 14 and over.",

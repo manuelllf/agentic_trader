@@ -3,7 +3,7 @@ va siempre simulado (nunca sale a la red)."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 import pytest
@@ -20,7 +20,7 @@ DESDE = date(2016, 12, 15)
 
 
 def _serie(desde: date, n: int = 3) -> list[Cierre]:
-    return [Cierre(date(desde.year, desde.month, desde.day + i), 10.0 + i) for i in range(n)]
+    return [Cierre(desde + timedelta(days=i), 10.0 + i) for i in range(n)]
 
 
 class YahooFalso:
