@@ -203,6 +203,13 @@ def _guardar_en_cache_primera(clave: tuple, valor) -> None:  # noqa: ANN001
             _cache_primera.pop(next(iter(_cache_primera)))
 
 
+def _primera_visible(estrategias: list[EstrategiaOut]) -> EstrategiaOut | None:
+    """La que Mías abre primero: en juego, apuntada y lista para apuntar (borrador con receta)."""
+    orden = {"jugando": 0, "apuntada": 1, "borrador": 2}
+    visibles = [e for e in estrategias if e.estado != "borrador" or e.receta_id is not None]
+    return min(visibles, key=lambda e: orden.get(e.estado, 3), default=None)
+
+
 def _preview_de_la_ficha(ficha, ident: Identidad, db: Session):  # noqa: ANN001, ANN202
     """La previa de la primera estrategia visible, construida desde la receta de su ficha."""
     receta = ficha.receta
@@ -233,7 +240,7 @@ def pantalla_mias(ident: Identidad = Depends(identidad_opcional),
     ficha_primera: Any = None
     preview_primera: Any = None
     if isinstance(estrategias, list):
-        primera = next((e for e in estrategias if e.estado != "borrador"), None)
+        primera = _primera_visible(estrategias)
         if primera is not None:
             clave_ficha = ("ficha", primera.id, ident.uid, current_locale.get())
             ficha_primera = _de_la_cache_primera(clave_ficha)

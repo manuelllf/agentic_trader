@@ -26,7 +26,7 @@ if(s==='mias'){
 var lista=d.estrategias||d['mis-estrategias']||[];var jug=null,apu=null;
 for(var i=0;i<lista.length;i++){var e=lista[i];if(e&&e.id&&e.estado==='jugando'&&!jug)jug=e;if(e&&e.id&&e.estado==='apuntada'&&!apu)apu=e;}
 if(jug&&!(d.ficha_primera&&d.ficha_primera.id===jug.id))ids.push({id:jug.id,p:false});
-if(apu)ids.push({id:apu.id,p:true});
+if(apu&&!(d.ficha_primera&&d.ficha_primera.id===apu.id))ids.push({id:apu.id,p:true});
 }else if(s==='liga'){
 var clas=d.clasificacion||d['clasificacion:']||{};var filas=clas.filas||[];var n=0;
 for(var j=0;j<filas.length&&n<3;j++){var eq=filas[j]&&filas[j].equipo;if(eq&&eq.id){ids.push({id:eq.id,p:false});n++;}}
@@ -77,7 +77,7 @@ if(s==='mias'){
 var lista=d.estrategias||d['mis-estrategias']||[];var jug=null,apu=null;
 for(var i=0;i<lista.length;i++){var e=lista[i];if(e&&e.id&&e.estado==='jugando'&&!jug)jug=e;if(e&&e.id&&e.estado==='apuntada'&&!apu)apu=e;}
 if(jug&&!(d.ficha_primera&&d.ficha_primera.id===jug.id))ficha(jug.id);
-if(apu){ficha(apu.id).then(function(f){try{if(!f||!f.receta||f.receta.id==null)return;var rec=f.receta;
+if(apu&&!(d.ficha_primera&&d.ficha_primera.id===apu.id)){ficha(apu.id).then(function(f){try{if(!f||!f.receta||f.receta.id==null)return;var rec=f.receta;
 var cuerpo={idea:rec.idea,reglas:rec.reglas,excluidas:rec.excluidas||[],pregunta:rec.pregunta,pesos:rec.pesos,n_empresas:rec.n_empresas,reparto:rec.reparto,max_por_sector:rec.max_por_sector};
 window.__vennettPrecargas['preview:'+apu.id]=fetch(base+'seleccion/preview?solo=elegidas',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(cuerpo)}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
 }catch(x){}});}

@@ -135,6 +135,18 @@ def test_pantalla_mias_incluye_ficha_y_preview_de_la_primera(monkeypatch):
     assert volcado["catalogo"] == {"reglas": []}
 
 
+def test_la_primera_de_mias_es_la_que_la_pantalla_abre():
+    def e(id_, estado, receta_id):
+        return SimpleNamespace(id=id_, estado=estado, receta_id=receta_id)
+
+    en_blanco, lista = e("blanco", "borrador", None), e("lista", "borrador", 4)
+    apuntada, jugando = e("apuntada", "apuntada", 5), e("jugando", "jugando", 6)
+    assert rpant._primera_visible([en_blanco, lista, apuntada, jugando]).id == "jugando"
+    assert rpant._primera_visible([en_blanco, lista, apuntada]).id == "apuntada"
+    assert rpant._primera_visible([en_blanco, lista]).id == "lista"
+    assert rpant._primera_visible([en_blanco]) is None
+
+
 @pytest.fixture(autouse=True)
 def _sin_rate_preview(monkeypatch):
     monkeypatch.setattr(rpant.prev, "_LIMITE_PREVIEW",
