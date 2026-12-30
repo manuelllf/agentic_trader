@@ -13,7 +13,7 @@ from __future__ import annotations
 from app.main import app
 
 PUERTAS = {"require_usuario", "db_usuario", "require_admin", "require_moderador", "_comprobar",
-           "pantalla_db_usuario"}
+           "pantalla_db_usuario", "puerta_jugador"}
 DOCS = {
     "/docs": "documentación automática de la API, sin datos",
     "/openapi.json": "documentación automática de la API, sin datos",

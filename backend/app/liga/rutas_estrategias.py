@@ -37,8 +37,8 @@ from app.liga import (
     rendimiento,
 )
 from app.liga import rutas_seguimiento as rs
-from app.liga.auth import Identidad, require_jugador, require_usuario
-from app.liga.db import db_usuario
+from app.liga.auth import Identidad, puerta_jugador, require_jugador, require_usuario
+from app.liga.db import db_usuario, turno_bd
 from app.liga.ia import comun, moderacion, precios
 from app.liga.ia import pregunta as ia_pregunta
 from app.liga.models import Receta as RecetaModelo
@@ -1248,11 +1248,14 @@ def copiar(id: uuid.UUID, db: Session = Depends(db_usuario)) -> EstrategiaOut:
 
 @router.post("/seleccion/actualizar", status_code=202)
 def actualizar_seleccion(body: ActualizarIn,
-                         ident: Identidad = Depends(require_jugador)) -> dict:
-    actualizacion_id = actualizacion.iniciar(ident.uid, body, body.estrategia_id)
-    # La lectura mantiene RLS aunque el trabajo ya haya arrancado.
+                         _turno: None = Depends(turno_bd),
+                         ident: Identidad = Depends(puerta_jugador)) -> dict:
+    # Una conexión cada vez: el alta y la lectura van en sesiones seguidas,
+    # sin retener ninguna mientras se abre la siguiente.
     from app.liga.db import sesion_como
 
+    actualizacion_id = actualizacion.iniciar(ident.uid, body, body.estrategia_id)
+    # La lectura mantiene RLS aunque el trabajo ya haya arrancado.
     with sesion_como(ident) as db:
         total = db.execute(text("select total from liga.actualizaciones where id = :i"),
                            {"i": actualizacion_id}).scalar_one()

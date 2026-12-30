@@ -147,3 +147,26 @@ def require_jugador(ident: Identidad = Depends(require_usuario),
         raise HTTPException(403, "Tu cuenta está suspendida. Si crees que es un error, "
                                  "escríbenos.")
     return ident
+
+
+def puerta_jugador(
+        ident: Identidad | None = Depends(identidad_opcional)) -> Identidad:
+    """Puerta de gasto para una ruta que no retiene la sesión de la dependencia: abre su
+    sesión corta con la puerta aal2, comprueba que puede jugar y la cierra antes de seguir."""
+    if ident is None:
+        raise HTTPException(401, "Entra en tu cuenta para seguir.")
+    from app.liga.db import sesion_como
+
+    puerta = True
+    try:
+        with sesion_como(ident, exigir_puerta=True) as db:
+            puerta = False
+            require_jugador(ident, db)
+    except HTTPException:
+        raise
+    except Exception:  # noqa: BLE001
+        if puerta:
+            raise HTTPException(
+                503, "No se pudo comprobar la sesión. Prueba en un momento.") from None
+        raise
+    return ident

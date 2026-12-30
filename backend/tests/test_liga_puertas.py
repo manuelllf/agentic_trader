@@ -14,7 +14,7 @@ from app.liga.rutas_mcp import router as router_mcp
 from app.liga.rutas_recuperacion import require_aal1
 
 PUERTAS = {db.db_anon, db.db_usuario, auth.require_usuario, auth.require_admin,
-          auth.require_moderador, require_aal1}
+          auth.require_moderador, auth.puerta_jugador, require_aal1}
 PROHIBIDAS = {db.db_sistema, get_db}
 # Públicas sin sesión de BD, cada una con su motivo. Nada entra aquí por comodidad.
 SIN_PUERTA = {

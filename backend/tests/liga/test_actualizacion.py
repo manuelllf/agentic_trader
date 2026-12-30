@@ -22,6 +22,7 @@ from app.liga.models import RespuestaFresca
 from app.liga.motor.catalogo import EmpresaFoto
 from app.liga.motor.seleccion import NotasJev
 from app.liga.procesos.datos import hash_pregunta
+from app.supabase_auth import identidad_opcional
 
 
 class Resultado:
@@ -29,6 +30,9 @@ class Resultado:
         self.filas, self.valor = list(filas), valor
 
     def scalar_one(self):
+        return self.valor
+
+    def scalar(self):
         return self.valor
 
     def first(self):
@@ -71,6 +75,8 @@ class Sesion:
         b.consultas.append(q)
         if "pg_advisory" in q:
             return Resultado()
+        if "liga.authorize" in q:
+            return Resultado(valor=True)
         if q.startswith("insert into liga.actualizaciones"):
             i = len(b.actualizaciones) + 1
             b.actualizaciones[i] = dict(id=i, usuario_id=p["u"], estado="en_curso",
@@ -199,7 +205,7 @@ def entorno(monkeypatch):
                         lambda *args: cobros.append(("devolucion", args)))
 
     @contextmanager
-    def sesion_como(ident):
+    def sesion_como(ident, **_kw):  # noqa: ANN001, ANN202
         assert ident.claims["sub"] == ident.uid
         s = b.fabrica()
         try:
@@ -380,6 +386,7 @@ def test_rutas_202_estado_y_409(entorno, monkeypatch):
     app = FastAPI()
     app.include_router(rutas_estrategias.router)
     ident = Identidad("uno", "aal1", {"sub": "uno", "role": "authenticated"})
+    app.dependency_overrides[identidad_opcional] = lambda: ident
     app.dependency_overrides[require_jugador] = lambda: ident
     app.dependency_overrides[db_usuario] = entorno.b.fabrica
     monkeypatch.setattr("app.liga.db.sesion_como", servicio.sesion_como)
@@ -459,6 +466,7 @@ def test_ruta_pasa_la_estrategia_y_la_pregunta_es_gratis(entorno, monkeypatch):
     app = FastAPI()
     app.include_router(rutas_estrategias.router)
     ident = Identidad("uno", "aal1", {"sub": "uno", "role": "authenticated"})
+    app.dependency_overrides[identidad_opcional] = lambda: ident
     app.dependency_overrides[require_jugador] = lambda: ident
     app.dependency_overrides[db_usuario] = e.b.fabrica
     monkeypatch.setattr("app.liga.db.sesion_como", servicio.sesion_como)
