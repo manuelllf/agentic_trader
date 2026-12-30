@@ -3,6 +3,7 @@ y la última semana cerrada de las casas. No enseña datos de nadie."""
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from dataclasses import replace
@@ -14,16 +15,20 @@ from sqlalchemy import text
 
 from app.liga import comparativa, estrategias
 from app.liga.mercado_stats import numero
-from app.liga.motor.catalogo import preparar
+from app.liga.motor.catalogo import preparar, primer_fallo
 from app.liga.motor.estilos import ESTILOS
+from app.liga.motor.formato import redondear
 from app.liga.motor.mensajes import presentar
-from app.liga.motor.seleccion import N_EMPRESAS, seleccionar
+from app.liga.motor.seleccion import N_EMPRESAS, FilaSeleccion, _entran, _nota_exacta, _orden
 from app.liga.procesos.comun import fabrica_sistema
 
 ANILLOS_MUSD = (100000, 10000, 1000)
 CASAS = ("alpha", "lambda", "omega")
 MAX_ELEGIDAS = max(N_EMPRESAS)
 _VIDA = 600
+_MARGEN = 120  # se renueva en segundo plano esos segundos antes de caducar
+_MARGEN_TRABAJO = 360  # el trabajo pasa cada 5 min: con menos margen llegaría al caducar
+logger = logging.getLogger(__name__)
 
 
 class Anillo(BaseModel):
@@ -102,6 +107,8 @@ class EmpresaRango(BaseModel):
 
 _cache: dict[tuple, tuple[float, object]] = {}
 _candado = threading.Lock()
+_refrescando = False
+_hilo: threading.Thread | None = None
 
 
 def _capitalizacion(empresa) -> float | None:
@@ -127,37 +134,55 @@ def codificar_mapa(ordenadas, pasan: set[str]) -> str:
 
 
 def _anillos(ordenadas) -> list[Anillo]:
-    salida = []
-    for musd in ANILLOS_MUSD:
-        limite = musd * 1_000_000
-        salida.append(Anillo(rango=sum((_capitalizacion(e) or 0) >= limite for e in ordenadas),
-                             musd=musd))
-    return salida
+    caps = [_capitalizacion(e) or 0 for e in ordenadas]
+    return [Anillo(rango=sum(c >= musd * 1_000_000 for c in caps), musd=musd)
+            for musd in ANILLOS_MUSD]
 
 
-def _estilos(ordenadas, contexto, idioma: str) -> dict[str, EstiloDemo]:
+def _estilos_base(ordenadas, contexto) -> dict:
+    """Lo que la portada enseña por estilo, sin idioma: cuántas pasan, el mapa y las elegidas.
+    La nota exacta solo se calcula para las que pasan, que ordenan la elección."""
     rango = {e.ticker: i for i, e in enumerate(ordenadas)}
     salida = {}
     for clave, estilo in ESTILOS.items():
         receta = estilo.receta()
-        # Una sola selección con 10: con reparto igual, las 5 primeras coinciden con la receta de 5.
-        # Con la receta del estilo tal cual, tope de 2 por sector incluido: lo que se enseña
-        # en la portada tiene que ser lo que la estrategia elegiría de verdad.
-        resultado = seleccionar(ordenadas, replace(receta, n_empresas=MAX_ELEGIDAS),
-                                contexto.notas)
-        pasan = {f.ticker for f in resultado.pasan}
-        elegidas = [Cinco(ticker=e.ticker, nombre=e.fila.empresa.nombre or e.ticker,
-                          rango=rango[e.ticker],
-                          nota=round(float((e.fila.nota or 0) * 10), 1))
-                    for e in resultado.elegidas]
+        preparadas = preparar(receta.reglas)
+        pasan: list[FilaSeleccion] = []
+        for e in ordenadas:
+            if primer_fallo(e, preparadas) is not None:
+                continue
+            notas = contexto.notas.get(e.ticker)
+            if notas is None:
+                continue
+            exacta = _nota_exacta(notas, receta.pesos, None)
+            pasan.append(FilaSeleccion(e, None, None, False, None, None, exacta))
+        pasan.sort(key=_orden)
+        # Una sola selección con 10: con reparto igual, las 5 primeras coinciden con la de 5.
+        entran, _saltadas = _entran(pasan, replace(receta, n_empresas=MAX_ELEGIDAS))
+        elegidas = [Cinco(ticker=f.empresa.ticker,
+                          nombre=f.empresa.nombre or f.empresa.ticker,
+                          rango=rango[f.ticker],
+                          nota=round(float(redondear(f.nota_exacta, 4) * 10), 1))
+                    for f in entran]
+        salida[clave] = (len(pasan),
+                         codificar_mapa(ordenadas, {f.ticker for f in pasan}),
+                         elegidas[:receta.n_empresas], elegidas, preparadas)
+    return salida
+
+
+def _con_idioma(base: dict, idioma: str) -> dict[str, EstiloDemo]:
+    salida = {}
+    for clave, (n_pasan, mapa, cinco, elegidas, preparadas) in base.items():
         reglas = [ReglaDemo(clave=r.regla.clave, params=dict(r.params),
                             detalle=presentar(r.regla.detalle(r.params), idioma))
-                  for r in preparar(receta.reglas)]
-        salida[clave] = EstiloDemo(pasan=len(resultado.pasan),
-                                   mapa=codificar_mapa(ordenadas, pasan),
-                                   cinco=elegidas[:receta.n_empresas],
-                                   elegidas=elegidas, reglas=reglas)
+                  for r in preparadas]
+        salida[clave] = EstiloDemo(pasan=n_pasan, mapa=mapa, cinco=list(cinco),
+                                   elegidas=list(elegidas), reglas=reglas)
     return salida
+
+
+def _estilos(ordenadas, contexto, idioma: str) -> dict[str, EstiloDemo]:
+    return _con_idioma(_estilos_base(ordenadas, contexto), idioma)
 
 
 def _semana(db) -> SemanaDemo | None:
@@ -243,22 +268,108 @@ def _ordenadas(contexto) -> list:
     return ordenadas
 
 
+def _previa(contexto):
+    """El cálculo caro, sin sesión: orden, estilos, anillos y fecha de las notas."""
+    ordenadas = _ordenadas(contexto)
+    return (ordenadas, _estilos_base(ordenadas, contexto), _anillos(ordenadas),
+            _notas_del(contexto.scan_run_id))
+
+
+def _montar(contexto, previa, semana, acumuladas) -> dict[str, PortadaOut]:
+    ordenadas, base, anillos, notas = previa
+    return {idioma: PortadaOut(
+        foto_id=contexto.foto_id, notas_del=notas, total=len(ordenadas), anillos=anillos,
+        estilos=_con_idioma(base, idioma), semana=semana, casa_acumulada=acumuladas)
+        for idioma in ("es", "en")}
+
+
+def _calcular_copias(db, contexto) -> dict[str, PortadaOut]:
+    previa = _previa(contexto)
+    return _montar(contexto, previa, _semana(db), _acumuladas(db))
+
+
+def _guardar_copias(datos: dict[str, PortadaOut], contexto) -> None:
+    ahora = time.monotonic()
+    for k in [k for k, (inicio, _) in _cache.items() if ahora - inicio >= _VIDA]:
+        del _cache[k]
+    for idioma, valor in datos.items():
+        clave = ("portada", contexto.foto_id, contexto.scan_run_id, idioma)
+        _cache[clave] = (ahora, valor)
+
+
+def _renovar(contexto) -> None:
+    """Recalcula sin retener conexión ni candado: la sesión solo cubre las dos lecturas."""
+    previa = _previa(contexto)
+    from app.liga.db import sesion_como
+
+    with sesion_como(None) as db:
+        semana = _semana(db)
+        acumuladas = _acumuladas(db)
+    datos = _montar(contexto, previa, semana, acumuladas)
+    with _candado:
+        _guardar_copias(datos, contexto)
+
+
+def _refrescar() -> None:
+    global _refrescando, _hilo
+    try:
+        _renovar(estrategias.contexto_de_referencia())
+    except Exception:  # noqa: BLE001
+        logger.exception("No se pudo renovar la portada en segundo plano")
+    finally:
+        with _candado:
+            _refrescando = False
+            _hilo = None
+
+
+def _lanzar_refresco() -> None:
+    global _refrescando, _hilo
+    if _refrescando:
+        return
+    _refrescando = True
+    _hilo = threading.Thread(target=_refrescar, daemon=True)
+    _hilo.start()
+
+
+def mantener_caliente() -> None:
+    """Renueva la copia antes de que caduque si toca: arranque y trabajo periódico."""
+    global _refrescando
+    try:
+        contexto = estrategias.contexto_de_referencia()
+    except Exception:  # noqa: BLE001
+        logger.exception("No se pudo renovar la portada en segundo plano")
+        return
+    clave = ("portada", contexto.foto_id, contexto.scan_run_id, "es")
+    with _candado:
+        if _refrescando:
+            return
+        guardada = _cache.get(clave)
+        if guardada is not None and time.monotonic() - guardada[0] < _VIDA - _MARGEN_TRABAJO:
+            return
+        _refrescando = True
+    try:
+        _renovar(contexto)
+    except Exception:  # noqa: BLE001
+        logger.exception("No se pudo renovar la portada en segundo plano")
+    finally:
+        with _candado:
+            _refrescando = False
+
+
 def portada(db, idioma: str) -> PortadaOut:
     idioma = idioma if idioma in ("es", "en") else "es"
     contexto = estrategias.contexto_de_referencia()
     clave = ("portada", contexto.foto_id, contexto.scan_run_id, idioma)
     with _candado:
-        vigente = _vigente(clave, time.monotonic())
-        if vigente is not None:
-            return vigente
-        ordenadas = _ordenadas(contexto)
-        datos = PortadaOut(
-            foto_id=contexto.foto_id, notas_del=_notas_del(contexto.scan_run_id),
-            total=len(ordenadas), anillos=_anillos(ordenadas),
-            estilos=_estilos(ordenadas, contexto, idioma), semana=_semana(db),
-            casa_acumulada=_acumuladas(db))
-        _guardar(clave, datos)
-        return datos
+        ahora = time.monotonic()
+        guardada = _cache.get(clave)
+        if guardada is not None and ahora - guardada[0] < _VIDA:
+            if ahora - guardada[0] >= _VIDA - _MARGEN:
+                _lanzar_refresco()
+            return guardada[1]
+        datos = _calcular_copias(db, contexto)
+        _guardar_copias(datos, contexto)
+        return datos[idioma]
 
 
 def empresa_de_rango(rango: int) -> EmpresaRango | None:

@@ -348,6 +348,20 @@ def _sin_repetidas(empresas: Sequence[EmpresaFoto]) -> None:
         vistos.add(e.ticker)
 
 
+def _nota_exacta(notas: NotasJev, pesos: Mapping[str, int],
+                 respuesta: Respuesta | None) -> Fraction:
+    """La media ponderada exacta de las notas que pesan, con la respuesta si contó."""
+    suma, peso_total = Fraction(0), 0
+    for clave, campo in _NOTA_DE_PESO.items():
+        if pesos[clave] > 0:
+            suma += pesos[clave] * Fraction(getattr(notas, campo)) * _ESCALA_JEV
+            peso_total += pesos[clave]
+    if respuesta is not None and pesos["pregunta"] > 0:
+        suma += pesos["pregunta"] * Fraction(respuesta.nota)
+        peso_total += pesos["pregunta"]
+    return suma / peso_total
+
+
 def _fila(empresa: EmpresaFoto, reglas: tuple[ReglaPreparada, ...], pesos: Mapping[str, int],
           notas: NotasJev | None, respuesta: Respuesta | None, excluida: bool) -> FilaSeleccion:
     motivo = primer_fallo(empresa, reglas)
@@ -355,16 +369,8 @@ def _fila(empresa: EmpresaFoto, reglas: tuple[ReglaPreparada, ...], pesos: Mappi
         return FilaSeleccion(empresa, None, motivo or SIN_NOTAS, excluida)
     if pesos["pregunta"] > 0 and respuesta is None:
         return FilaSeleccion(empresa, None, motivo or SIN_RESPUESTA, excluida)
-    suma, peso_total = Fraction(0), 0
-    for clave, campo in _NOTA_DE_PESO.items():
-        if pesos[clave] > 0:
-            suma += pesos[clave] * Fraction(getattr(notas, campo)) * _ESCALA_JEV
-            peso_total += pesos[clave]
     usada = respuesta if pesos["pregunta"] > 0 else None
-    if usada is not None:
-        suma += pesos["pregunta"] * Fraction(usada.nota)
-        peso_total += pesos["pregunta"]
-    exacta = suma / peso_total
+    exacta = _nota_exacta(notas, pesos, usada)
     return FilaSeleccion(empresa, redondear(exacta, 4), motivo, excluida,
                          _mejor_nota(notas, pesos), usada, exacta)
 
@@ -386,9 +392,14 @@ def _mejor_nota(notas: NotasJev, pesos: Mapping[str, int]) -> str | None:
     return mejor
 
 
+def _clave_orden(empresa: EmpresaFoto,
+                 exacta: Fraction | None) -> tuple[Fraction, bool, Decimal, str]:
+    cap = a_decimal(empresa.market_cap_usd)
+    return (-(exacta or Fraction(0)), cap is None, -(cap or Decimal(0)), empresa.ticker)
+
+
 def _orden(f: FilaSeleccion) -> tuple[Fraction, bool, Decimal, str]:
-    cap = a_decimal(f.empresa.market_cap_usd)
-    return (-(f.nota_exacta or Fraction(0)), cap is None, -(cap or Decimal(0)), f.ticker)
+    return _clave_orden(f.empresa, f.nota_exacta)
 
 
 def _sector(empresa: EmpresaFoto) -> str | None:

@@ -455,6 +455,9 @@ def _liga_warm_job() -> None:
     from app.liga.procesos import pantallas
 
     pantallas.mantener_caliente()
+    from app.liga import portada_demo
+
+    portada_demo.mantener_caliente()
 
 
 def start_scheduler() -> None:

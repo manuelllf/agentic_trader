@@ -1,5 +1,7 @@
 """Demo de la portada: orden por tamaño, mapa en hexadecimal y rutas públicas."""
 
+import threading
+import time
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -45,7 +47,11 @@ def _limpio(monkeypatch):
     monkeypatch.setattr(portada_demo, "_semana", lambda db: None)
     monkeypatch.setattr(portada_demo, "_acumuladas", lambda db: [])
     yield
+    if portada_demo._hilo is not None:
+        portada_demo._hilo.join(10)
     portada_demo._cache.clear()
+    portada_demo._refrescando = False
+    portada_demo._hilo = None
 
 
 def _periodo(dia_base, dia_fin, rentabilidad, sp, jornada=1):
@@ -165,13 +171,93 @@ def test_idioma_desconocido_cae_a_es_y_se_cachea_por_idioma():
     assert len([k for k in portada_demo._cache if k[0] == "portada"]) == 2
 
 
-def test_cache_caduca(monkeypatch):
+def _semana_ref() -> portada_demo.SemanaDemo:
+    return portada_demo.SemanaDemo(
+        dia_inicio=date(2026, 12, 7), dia_fin=date(2026, 12, 11), sp=Decimal("1.2500"),
+        casa=[portada_demo.CasaSemana(casa="alpha", rentabilidad=Decimal("2.5000"),
+                                      dif_sp=Decimal("1.2500"))])
+
+
+def test_cache_caduca_recalcula_en_la_peticion(monkeypatch):
     reloj = [0.0]
     monkeypatch.setattr(portada_demo.time, "monotonic", lambda: reloj[0])
     primera = portada_demo.portada(None, "es")
+    assert primera.semana is None
     assert portada_demo.portada(None, "es") is primera
-    reloj[0] = 601
-    assert portada_demo.portada(None, "es") is not primera
+    semana = _semana_ref()
+    monkeypatch.setattr(portada_demo, "_semana", lambda db: semana)
+    reloj[0] = 3600
+    recalculada = portada_demo.portada(None, "es")
+    assert recalculada is not primera
+    assert recalculada.semana == semana
+    assert portada_demo._hilo is None
+
+
+def test_mantener_caliente_renueva_antes_de_caducar(monkeypatch):
+    reloj = [0.0]
+    monkeypatch.setattr(portada_demo.time, "monotonic", lambda: reloj[0])
+    assert portada_demo.portada(None, "es").semana is None
+    semana = _semana_ref()
+    monkeypatch.setattr(portada_demo, "_semana", lambda db: semana)
+    reloj[0] = 100
+    assert portada_demo.portada(None, "es").semana is None
+    assert portada_demo._hilo is None
+    reloj[0] = 500
+    portada_demo.mantener_caliente()
+    assert portada_demo.portada(None, "es").semana == semana
+
+    def falla(db):  # noqa: ANN001, ANN202
+        raise RuntimeError("sin semana")
+
+    monkeypatch.setattr(portada_demo, "_semana", falla)
+    reloj[0] = 990
+    portada_demo.mantener_caliente()
+    assert portada_demo.portada(None, "es").semana == semana
+
+
+def test_el_paso_del_trabajo_nunca_deja_caducar(monkeypatch):
+    # Pases cada 300 s con un pequeño retraso: la visita siempre encuentra copia vigente.
+    reloj = [0.0]
+    monkeypatch.setattr(portada_demo.time, "monotonic", lambda: reloj[0])
+    portada_demo.portada(None, "es")
+    calculos = []
+    monkeypatch.setattr(portada_demo, "_calcular_copias", lambda *a: calculos.append(a))
+    for paso in range(1, 5):
+        reloj[0] = paso * 300 - 1
+        portada_demo.mantener_caliente()
+        reloj[0] = paso * 300 + 295
+        assert portada_demo.portada(None, "es") is not None
+    assert calculos == []
+
+
+def test_visitante_no_espera_mientras_se_renueva(monkeypatch):
+    reloj = [0.0]
+    monkeypatch.setattr(portada_demo.time, "monotonic", lambda: reloj[0])
+    primera = portada_demo.portada(None, "es")
+    semana = _semana_ref()
+    bloqueo = threading.Event()
+    en_curso = threading.Event()
+
+    def semana_bloqueante(db):  # noqa: ANN001, ANN202
+        en_curso.set()
+        bloqueo.wait(10)
+        return semana
+
+    monkeypatch.setattr(portada_demo, "_semana", semana_bloqueante)
+    reloj[0] = 500
+    assert portada_demo.portada(None, "es") is primera
+    assert en_curso.wait(5)
+    t0 = time.perf_counter()
+    assert portada_demo.portada(None, "es") is primera
+    assert time.perf_counter() - t0 < 2
+    bloqueo.set()
+    hilo = portada_demo._hilo
+    assert hilo is not None
+    hilo.join(10)
+    assert not hilo.is_alive()
+    renovada = portada_demo.portada(None, "es")
+    assert renovada is not primera
+    assert renovada.semana == semana
 
 
 def test_acumulado_compone_rentabilidad_y_sp_en_las_mismas_jornadas():
@@ -326,3 +412,58 @@ def test_ruta_empresa(cliente):
     assert "max-age=600" in r.headers["Cache-Control"]
     assert cliente.get("/liga/aprender/portada/empresa/6").status_code == 404
     assert cliente.get("/liga/aprender/portada/empresa/-1").status_code == 422
+
+
+def test_estilos_ligeros_iguales_a_seleccionar():
+    import random
+
+    from app.liga.motor.catalogo import preparar
+    from app.liga.motor.mensajes import presentar
+
+    rng = random.Random(11)
+    empresas = []
+    for i in range(400):
+        ticker = f"X{i:03d}"
+        empresas.append(EmpresaFoto(
+            ticker, nombre=f"{ticker} Inc", sector=f"Sec{sum(ticker.encode()) % 6}",
+            precio=None if i % 23 == 0 else 10,
+            market_cap_usd=rng.choice([None, 5e8, 2e9, 5e10, 3e11]) if i % 17 else None,
+            per=rng.choice([None, 6, 18, 40]), dividend_yield_pct=rng.uniform(0, 6),
+            crecimiento_ventas=rng.uniform(-0.05, 0.3), margen_operativo=rng.uniform(-0.05, 0.3),
+            roe=rng.uniform(-0.1, 0.4), deuda_total=rng.uniform(0, 1e9),
+            caja_total=rng.uniform(0, 2e9), ebitda=rng.uniform(1e6, 1e8),
+            fcf_pct=rng.uniform(-1, 6), liquidez_corriente=rng.uniform(0.5, 3),
+            payout_pct=rng.choice([None, 30, 75, 110]), beta=rng.uniform(0.3, 2)))
+    notas = {e.ticker: NotasJev(rng.randint(0, 9), rng.randint(0, 9),
+                                rng.randint(0, 9), rng.randint(0, 9))
+             for e in empresas if rng.random() > 0.1}
+    for e in empresas:
+        if e.sector == "Sec0":
+            notas[e.ticker] = NotasJev(9, 9, 9, 9)
+    ctx = Contexto(3, 4, False, tuple(empresas), notas)
+    ordenadas = portada_demo.ordenar(ctx.empresas)
+    rango = {e.ticker: i for i, e in enumerate(ordenadas)}
+    hay_saltadas = False
+    for idioma in ("es", "en"):
+        esperado = {}
+        for clave_e, estilo in portada_demo.ESTILOS.items():
+            receta = estilo.receta()
+            resultado = seleccionar(ordenadas, replace(receta, n_empresas=10), ctx.notas)
+            hay_saltadas = hay_saltadas or bool(resultado.saltadas_por_sector)
+            elegidas = [portada_demo.Cinco(
+                ticker=e.ticker, nombre=e.fila.empresa.nombre or e.ticker,
+                rango=rango[e.ticker],
+                nota=round(float((e.fila.nota or 0) * 10), 1)) for e in resultado.elegidas]
+            esperado[clave_e] = portada_demo.EstiloDemo(
+                pasan=len(resultado.pasan),
+                mapa=portada_demo.codificar_mapa(ordenadas, {f.ticker for f in resultado.pasan}),
+                cinco=elegidas[:receta.n_empresas], elegidas=elegidas,
+                reglas=[portada_demo.ReglaDemo(
+                    clave=r.regla.clave, params=dict(r.params),
+                    detalle=presentar(r.regla.detalle(r.params), idioma))
+                    for r in preparar(receta.reglas)])
+        assert portada_demo._estilos(ordenadas, ctx, idioma) == esperado
+    assert any(e.market_cap_usd is None for e in empresas)
+    assert len(notas) < len(empresas)
+    assert len({e.market_cap_usd for e in empresas}) < len(empresas)
+    assert hay_saltadas
