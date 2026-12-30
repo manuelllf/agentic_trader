@@ -97,6 +97,7 @@ const ESTRATEGIAS_ES_EN: Record<string, string> = {
   "estrategia-balance": "strategy-balance",
   "estrategia-castigadas": "strategy-punished",
   "estrategia-pequenas": "strategy-small",
+  "estrategia-defensivas": "strategy-defensive",
 };
 
 function invertir(mapa: Record<string, string>): Record<string, string> {

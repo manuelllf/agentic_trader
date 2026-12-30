@@ -49,7 +49,7 @@ export function BloqueVennett({ datos }: { datos: DatosVennett | null }) {
       <h2>{t("calc_vennett_titulo")}</h2>
 
       <div className="calc-vennett-chips" role="group" aria-label={t("calc_vennett_estilos_aria")}>
-        {ORDEN_ESTILOS.map((c) => (
+        {ORDEN_ESTILOS.filter((c) => datos.estilos[c]).map((c) => (
           <button
             key={c}
             type="button"

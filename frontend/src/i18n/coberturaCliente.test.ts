@@ -252,7 +252,7 @@ const CLAVES_DINAMICAS_AUDITADAS: Record<string, { domains?: readonly Domain[]; 
       "publico_legal_terminos", "publico_legal_privacidad", "publico_legal_cookies", "publico_legal_aviso",
       "builder_style_calidad_titulo", "builder_style_maduros_titulo", "builder_style_dividendo_titulo",
       "builder_style_crecimiento_titulo", "builder_style_balance_titulo", "builder_style_castigadas_titulo",
-      "builder_style_pequenas_titulo",
+      "builder_style_pequenas_titulo", "builder_style_defensivas_titulo",
     ],
   },
   "app/(liga)/_ui/PiePublico.tsx::g.clave": {

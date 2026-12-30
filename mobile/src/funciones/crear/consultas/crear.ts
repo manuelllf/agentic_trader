@@ -12,10 +12,10 @@ export function useCatalogo() {
   return useQuery({
     queryKey: ["liga", "catalogo", "ampliado", idioma],
     queryFn: async () => {
-      const ampliado = await api.GET("/liga/catalogo", { params: { query: { ampliado: true } } as never });
+      const ampliado = await api.GET("/liga/catalogo", { params: { query: { ampliado: true, estilos_nuevos: true } } as never });
       if (ampliado.data) return ampliado.data as unknown as Catalogo;
       if (ampliado.response.status === 400 || ampliado.response.status === 422) {
-        const clasico = await api.GET("/liga/catalogo");
+        const clasico = await api.GET("/liga/catalogo", { params: { query: { estilos_nuevos: true } } as never });
         if (clasico.data) return clasico.data as unknown as Catalogo;
         throw new ErrorApi(clasico.response.status);
       }

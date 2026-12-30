@@ -24,6 +24,24 @@ export function PrimerosPasos({ ciclo }: { ciclo: CicloAprender | null }) {
     void getPrimerosPasos().then(r => { if (vivo && typeof r !== "string") setPasos(r); });
     return () => { vivo = false; };
   }, [estado]);
+  // Mientras llegan los pasos se reserva su bloque con las mismas piezas: al llegar, nada salta.
+  if (estado === "dentro" && !pasos) {
+    return <>
+      <p className="cu-cab">&nbsp;</p>
+      <ul className="cu-grupo reqs" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <li key={i}>
+            <div className="cu-celda req">
+              <Check si={false} />
+              <span className="t"><b>&nbsp;</b><small>&nbsp;</small></span>
+              <span />
+              <span />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>;
+  }
   if (estado !== "dentro" || !pasos || (pasos.estrategia && pasos.apuntada && pasos.jornada_cerrada)) return null;
   return <>
     <p className="cu-cab">{t("learn_pasos_titulo")}</p>

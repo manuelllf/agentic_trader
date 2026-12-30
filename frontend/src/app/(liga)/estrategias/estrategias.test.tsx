@@ -155,7 +155,7 @@ describe("hub de estrategias", () => {
 
 describe("estilos", () => {
   it("cada estilo tiene su ruta y se encuentra por ella", () => {
-    expect(new Set(ESTILOS.map(e => slugDeEstilo(e.clave))).size).toBe(7);
+    expect(new Set(ESTILOS.map(e => slugDeEstilo(e.clave))).size).toBe(8);
     for (const e of ESTILOS) expect(estiloPorSlug(slugDeEstilo(e.clave))?.clave).toBe(e.clave);
     expect(estiloPorSlug("estrategia-no-existe")).toBeUndefined();
   });
@@ -168,7 +168,10 @@ describe("estilos", () => {
     expect(valorRegla(regla("payout"), t, "es")).toBe("máx. 80 %");
     expect(valorRegla(regla("caja_neta"), t, "es")).toBe("Sí");
     expect(valorRegla(ESTILOS[1].reglas[0], t, "es")).toBe("mín. 10000 M$");
+    for (const r of ESTILOS.flatMap((e) => e.reglas)) expect(valorRegla(r, t, "es")).not.toBe("");
     expect(valorRegla(ESTILOS[6].reglas[0], t, "es")).toBe("300 a 2000 M$");
+    // El título de la regla nombra estos tres sectores: si cambian, cambia el texto.
+    expect(regla("solo_sectores").params.sectores).toEqual(["Consumer Defensive", "Healthcare", "Utilities"]);
     const tEn = createTranslator({ locale: "en", messages: catalogos.en }) as never;
     expect(valorRegla(ESTILOS[1].reglas[0], tEn, "en")).toBe("min. $10000M");
     expect(valorRegla(ESTILOS[6].reglas[0], tEn, "en")).toBe("$300M to $2000M");
@@ -245,7 +248,7 @@ describe("estilos", () => {
     expect(html).toContain('<nav class="migas" aria-label="Migas"><a href="/estrategias">Estrategias</a>');
     expect(html).toContain("<span>Estilo</span>");
     expect(html).toContain('class="lo-esencial"');
-    expect(html.match(/class="tarjeta enlace-tarjeta"/g)).toHaveLength(6);
+    expect(html.match(/class="tarjeta enlace-tarjeta"/g)).toHaveLength(7);
     expect(html).not.toContain(`href="/estrategias/${slugDeEstilo("calidad")}" class="tarjeta`);
     expect(html).toContain(estrategiasEs.estr_estilo_ver_reglas);
   });
@@ -287,7 +290,7 @@ describe("estilos", () => {
     expect(estrategiasEn).not.toHaveProperty("estr_omega_mide_t");
   });
 
-  it("el hub enlaza los siete estilos además de las casas", async () => {
+  it("el hub enlaza todos los estilos además de las casas", async () => {
     idioma.valor = "es";
     const html = renderToStaticMarkup(await Estrategias());
     for (const e of ESTILOS) expect(html).toContain(`href="/estrategias/${slugDeEstilo(e.clave)}"`);

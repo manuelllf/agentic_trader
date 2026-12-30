@@ -27,7 +27,7 @@ const mensajes = {
   es: { ...calcEs, ...activosEs, ...builderEs } as Record<string, string>,
   en: { ...calcEn, ...activosEn, ...builderEn } as Record<string, string>,
 };
-const CLAVES_ESTILOS = ["calidad", "dividendo", "crecimiento", "maduros", "balance", "castigadas", "pequenas"];
+const CLAVES_ESTILOS = ["calidad", "dividendo", "crecimiento", "maduros", "balance", "castigadas", "pequenas", "defensivas"];
 const DEMO_PORTADA = {
   foto_id: 1,
   notas_del: "2026-11-30",

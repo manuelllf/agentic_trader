@@ -529,7 +529,7 @@ html[data-theme="dark"] .lg .cr { --btn-ink: #000000; }
 }
 @keyframes cr-toast { from { opacity: 0; transform: translateY(8px); } }
 
-.lg .cr .cr-esq { display: block; border-radius: 6px; background: var(--surface2); }
+.lg .cr .cr-esq { display: block; border-radius: 6px; background: var(--esq); }
 .lg .cr .cr-fundido { animation: cr-fundido 0.2s ease-out; }
 @keyframes cr-fundido { from { opacity: 0; } }
 

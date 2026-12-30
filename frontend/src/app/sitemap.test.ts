@@ -27,7 +27,7 @@ const FIJAS = [
   "/estrategias", "/estrategias/alpha-agente-ia", "/estrategias/omega-caidas-fuertes", "/estrategias/lambda-puntuacion",
   "/estrategias/estrategia-calidad", "/estrategias/estrategia-maduros", "/estrategias/estrategia-dividendo",
   "/estrategias/estrategia-crecimiento", "/estrategias/estrategia-balance", "/estrategias/estrategia-castigadas",
-  "/estrategias/estrategia-pequenas", ...RUTAS_CALCULADORAS,
+  "/estrategias/estrategia-pequenas", "/estrategias/estrategia-defensivas", ...RUTAS_CALCULADORAS,
   "/legal/aviso", "/legal/privacidad", "/legal/terminos", "/legal/cookies", "/legal/borrar-cuenta", "/liga",
   "/quienes-somos", "/politica-editorial", "/contacto",
 ];

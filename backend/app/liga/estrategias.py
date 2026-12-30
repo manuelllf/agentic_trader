@@ -32,7 +32,7 @@ from app.liga.motor.catalogo import (
     EmpresaFoto,
     ReglaCatalogo,
 )
-from app.liga.motor.estilos import ESTILOS, PRESETS
+from app.liga.motor.estilos import ESTILOS, ESTILOS_NUEVOS, PRESETS
 from app.liga.motor.mensajes import presentar
 from app.liga.motor.seleccion import (
     ETIQUETAS_PESO,
@@ -109,10 +109,12 @@ def mapear_error(e: DBAPIError) -> HTTPException:
 # --- Catálogo para el constructor -----------------------------------------------------------------
 
 
-def _estilos_catalogo() -> list[dict]:
-    """Los siete estilos del constructor, con la receta de partida de cada uno."""
+def _estilos_catalogo(nuevos: bool = True) -> list[dict]:
+    """Los estilos del constructor, con la receta de partida de cada uno."""
     salida = []
     for estilo in ESTILOS.values():
+        if not nuevos and estilo.clave in ESTILOS_NUEVOS:
+            continue
         receta = estilo.receta()
         salida.append({"clave": estilo.clave, "reglas": receta.reglas, "pesos": receta.pesos,
                        "n_empresas": receta.n_empresas, "reparto": receta.reparto,
@@ -135,7 +137,7 @@ def regla_payload(r: ReglaCatalogo) -> dict:
     }
 
 
-def catalogo_payload() -> dict:
+def catalogo_payload(estilos_nuevos: bool = True) -> dict:
     return {
         "version": CATALOGO_VERSION,
         "sectores": dict(SECTORES_ES),
@@ -146,7 +148,7 @@ def catalogo_payload() -> dict:
         "repartos": list(REPARTOS),
         "max_por_sector": MAX_POR_SECTOR,
         "max_excluidas": MAX_EXCLUIDAS,
-        "estilos": _estilos_catalogo(),
+        "estilos": _estilos_catalogo(estilos_nuevos),
         "presets": PRESETS,
     }
 
@@ -384,25 +386,73 @@ def _sin_foto(e: ErrorProceso) -> HTTPException:
 # usuario, sin ninguna caché).
 _CACHE_CTX_MAX = 2
 _cache_ctx_lock = threading.Lock()
+_cache_ctx_cond = threading.Condition(_cache_ctx_lock)
+_cargando_ctx: set[tuple[int, int]] = set()
 _cache_ctx: OrderedDict[
     tuple[int, int], tuple[tuple[EmpresaFoto, ...], dict[str, NotasJev]]] = OrderedDict()
+# La jornada de referencia se consulta cada 30 s como mucho: en caliente la previa no abre sesión
+# del sistema solo para saber qué foto toca (se olvida al cerrar jornada o al llegar foto nueva).
+_CACHE_REF_TTL = 30.0
+_cache_ref: tuple[float, tuple[int, int] | None] | None = None
+
+
+def olvidar_jornada_referencia() -> None:
+    """Olvida la jornada de referencia cacheada: la próxima petición la vuelve a leer."""
+    global _cache_ref
+    with _cache_ctx_lock:
+        _cache_ref = None
+
+
+def _sembrar_referencia_cache(foto_id: int, scan_run_id: int) -> None:
+    global _cache_ref
+    with _cache_ctx_lock:
+        _cache_ref = (time.monotonic() + _CACHE_REF_TTL, (foto_id, scan_run_id))
+
+
+def _referencia_cacheada() -> tuple[tuple[int, int] | None, bool]:
+    with _cache_ctx_lock:
+        if _cache_ref is not None and time.monotonic() < _cache_ref[0]:
+            return _cache_ref[1], True
+    return None, False
+
+
+def _guardar_referencia(referencia: tuple[int, int] | None) -> None:
+    global _cache_ref
+    with _cache_ctx_lock:
+        _cache_ref = (time.monotonic() + _CACHE_REF_TTL, referencia)
 
 
 def _empresas_y_notas(db: Session, foto_id: int,
                       scan_run_id: int) -> tuple[tuple[EmpresaFoto, ...], dict[str, NotasJev]]:
     clave = (foto_id, scan_run_id)
-    with _cache_ctx_lock:
+    with _cache_ctx_cond:
         en_cache = _cache_ctx.get(clave)
         if en_cache is not None:
             _cache_ctx.move_to_end(clave)
             return en_cache
-    empresas = tuple(procesos_datos.cargar_empresas(db, foto_id))
-    notas = procesos_datos.cargar_notas(db, scan_run_id)
-    with _cache_ctx_lock:
+        # Dos peticiones frías a la vez comparten una sola carga: la segunda espera aquí.
+        while clave in _cargando_ctx:
+            _cache_ctx_cond.wait()
+            en_cache = _cache_ctx.get(clave)
+            if en_cache is not None:
+                _cache_ctx.move_to_end(clave)
+                return en_cache
+        _cargando_ctx.add(clave)
+    try:
+        empresas = tuple(procesos_datos.cargar_empresas(db, foto_id))
+        notas = procesos_datos.cargar_notas(db, scan_run_id)
+    except BaseException:
+        with _cache_ctx_cond:
+            _cargando_ctx.discard(clave)
+            _cache_ctx_cond.notify_all()
+        raise
+    with _cache_ctx_cond:
         _cache_ctx[clave] = (empresas, notas)
         _cache_ctx.move_to_end(clave)
         while len(_cache_ctx) > _CACHE_CTX_MAX:
             _cache_ctx.popitem(last=False)
+        _cargando_ctx.discard(clave)
+        _cache_ctx_cond.notify_all()
     return empresas, notas
 
 
@@ -461,34 +511,86 @@ def dia_de_foto(foto_id: int) -> date:
         db.close()
 
 
+def _referencia_en_sesion(db: Session) -> tuple[int, int] | None:
+    fila = db.execute(text("""
+        select foto_id, scan_run_id from liga.jornadas
+        where estado in ('programada', 'formada', 'cerrada')
+          and foto_id is not null and scan_run_id is not null
+        order by dia_base desc, id desc
+        limit 1
+    """)).one_or_none()
+    return (fila.foto_id, fila.scan_run_id) if fila is not None else None
+
+
 def jornada_de_referencia() -> tuple[int, int] | None:
     """La imagen designada es común a todas las estrategias, incluso sin inscripciones."""
+    referencia, encontrada = _referencia_cacheada()
+    if encontrada:
+        return referencia
     db = fabrica_sistema()
     try:
-        fila = db.execute(text("""
-            select foto_id, scan_run_id from liga.jornadas
-            where estado in ('programada', 'formada', 'cerrada')
-              and foto_id is not null and scan_run_id is not null
-            order by dia_base desc, id desc
-            limit 1
-        """)).one_or_none()
-        return (fila.foto_id, fila.scan_run_id) if fila is not None else None
+        referencia = _referencia_en_sesion(db)
     finally:
         db.close()
+    _guardar_referencia(referencia)
+    return referencia
 
 
 def contexto_de_referencia() -> Contexto:
     """Mantiene la imagen global de la jornada mientras la receta del editor cambia."""
+    referencia, encontrada = _referencia_cacheada()
+    if encontrada and referencia is not None:
+        with _cache_ctx_lock:
+            en_cache = _cache_ctx.get(referencia)
+            if en_cache is not None:
+                _cache_ctx.move_to_end(referencia)
+        if en_cache is not None:
+            # Camino caliente sin sesión: solo el refresco de catálogo si toca (cada 60 s).
+            catalogo_bd.refrescar()
+            return Contexto(referencia[0], referencia[1], False, en_cache[0], en_cache[1])
+    # Sin referencia en memoria: se lee (y se cachea 30 s) y la carga pesada va en una sesión.
     catalogo_bd.refrescar()
-    referencia = jornada_de_referencia()
-    return foto_y_notas_jornada(*referencia) if referencia else foto_y_notas_actuales()
+    if not encontrada:
+        referencia = jornada_de_referencia()
+    if referencia is not None:
+        with _cache_ctx_lock:
+            en_cache = _cache_ctx.get(referencia)
+            if en_cache is not None:
+                _cache_ctx.move_to_end(referencia)
+        if en_cache is not None:
+            return Contexto(referencia[0], referencia[1], False, en_cache[0], en_cache[1])
+        db = fabrica_sistema()
+        try:
+            empresas, notas = _empresas_y_notas(db, referencia[0], referencia[1])
+        finally:
+            db.close()
+        return Contexto(referencia[0], referencia[1], False, empresas, notas)
+    return foto_y_notas_actuales()
 
 
-def evidencia_formacion_ficha(usuario_id: str, estrategia_id: str) -> dict | None:
-    """Autoriza leer la foto exacta de formación, sin suplir lo ausente con datos actuales."""
+def precargar_contexto_referencia() -> None:
+    """Calienta foto y notas en segundo plano (arranque o foto nueva): nunca bloquea ni tumba."""
+    def _calentar() -> None:
+        try:
+            contexto_de_referencia()
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).warning("No se pudo precargar el contexto de la liga")
+
+    threading.Thread(target=_calentar, daemon=True, name="liga-precarga-contexto").start()
+
+
+def evidencia_formacion_ficha(usuario_id: str, estrategia_id: str,
+                              posiciones_precargadas: dict | None = None,
+                              forms_precargadas: list | None = None,
+                              recetas_precargadas: dict | None = None) -> dict | None:
+    """Autoriza leer la foto exacta de formación, sin suplir lo ausente con datos actuales.
+    `posiciones_precargadas` trae las ya leídas por la ficha (inscripcion_id a ticker/peso):
+    solo se consultan las que falten en ese mapa, con la misma lectura de antes."""
     db = fabrica_sistema()
     try:
-        forms = db.execute(text("""
+        forms = forms_precargadas
+        if forms is None:
+            forms = db.execute(text("""
             select i.id as inscripcion_id, i.jornada_id, i.receta_id, i.n_pasan, i.estado,
                    j.numero, t.n_jornadas as jornada_total,
                    j.dia_base, j.dia_fin, j.estado as estado_jornada,
@@ -510,12 +612,25 @@ def evidencia_formacion_ficha(usuario_id: str, estrategia_id: str) -> dict | Non
             return None
         actual = forms[0]
         anterior = forms[1] if len(forms) > 1 else None
-        posiciones_actuales = [dict(r) for r in db.execute(text(
-            "select ticker, peso from liga.posiciones where inscripcion_id = :i order by ticker"),
-            {"i": actual["inscripcion_id"]}).mappings().all()]
-        anteriores_tickers = (list(db.execute(text(
-            "select ticker from liga.posiciones where inscripcion_id = :i order by ticker"),
-            {"i": anterior["inscripcion_id"]}).scalars()) if anterior is not None else [])
+        if (posiciones_precargadas is not None
+                and actual["inscripcion_id"] in posiciones_precargadas):
+            posiciones_actuales = [dict(p) for p in
+                                   posiciones_precargadas[actual["inscripcion_id"]]]
+        else:
+            posiciones_actuales = [dict(r) for r in db.execute(text(
+                "select ticker, peso from liga.posiciones where inscripcion_id = :i"
+                " order by ticker"),
+                {"i": actual["inscripcion_id"]}).mappings().all()]
+        if anterior is None:
+            anteriores_tickers = []
+        elif (posiciones_precargadas is not None
+                and anterior["inscripcion_id"] in posiciones_precargadas):
+            anteriores_tickers = [p["ticker"] for p in
+                                  posiciones_precargadas[anterior["inscripcion_id"]]]
+        else:
+            anteriores_tickers = list(db.execute(text(
+                "select ticker from liga.posiciones where inscripcion_id = :i order by ticker"),
+                {"i": anterior["inscripcion_id"]}).scalars())
         actual_tickers = [p["ticker"] for p in posiciones_actuales]
         tickers_foto = sorted(set(actual_tickers) | set(anteriores_tickers))
         foto_disponible = bool(actual["foto_id"] is not None and db.execute(text(
@@ -523,8 +638,13 @@ def evidencia_formacion_ficha(usuario_id: str, estrategia_id: str) -> dict | Non
             {"f": actual["foto_id"]}).scalar())
         empresas = ({e.ticker: e for e in procesos_datos.cargar_empresas(
             db, actual["foto_id"], tickers_foto)} if foto_disponible else {})
-        receta = db.get(RecetaModelo, actual["receta_id"])
-        receta_anterior = (db.get(RecetaModelo, anterior["receta_id"])
+        def _receta_de(receta_id):  # noqa: ANN001, ANN202
+            if recetas_precargadas is not None and receta_id in recetas_precargadas:
+                return recetas_precargadas[receta_id]
+            return db.get(RecetaModelo, receta_id)
+
+        receta = _receta_de(actual["receta_id"])
+        receta_anterior = (_receta_de(anterior["receta_id"])
                            if anterior is not None else None)
         return {
             "actual": dict(actual), "anterior": dict(anterior) if anterior is not None else None,
@@ -652,25 +772,50 @@ def buscar_universo(q: str, limite: int = 20) -> list[dict]:
         db.close()
 
 
+# Los nombres de una foto completa no cambian nunca: se cachean enteros por foto en el proceso
+# (un solo proceso en produccion), se olvidan al cerrar foto o escaneo nuevos y caducan a las 6 h.
+# La clave es el id de la foto vigente: otra foto en la misma corrida nunca sirve la anterior.
+_NOMBRES_FOTO_TTL = 6 * 3600.0
+_nombres_foto_cache: tuple[float, int, dict[str, str]] | None = None
+_nombres_foto_lock = threading.Lock()
+
+
+def olvidar_nombres_foto() -> None:
+    global _nombres_foto_cache
+    with _nombres_foto_lock:
+        _nombres_foto_cache = None
+
+
 def nombres_de_la_foto(tickers: list[str] | None = None) -> dict[str, str]:
     """Nombre oficial de cada empresa de la última foto completa; vacío si aún no hay ninguna."""
     if tickers is not None and not tickers:
         return {}
+    global _nombres_foto_cache
     db = fabrica_sistema()
     try:
         foto = _foto(db, None)
+        with _nombres_foto_lock:
+            hit = _nombres_foto_cache
+        if hit is not None and hit[1] == foto.id and time.monotonic() < hit[0]:
+            completo = hit[2]
+            return {t: completo[t] for t in tickers if t in completo} \
+                if tickers is not None else dict(completo)
         filas = db.execute(text("""
             select distinct on (ticker) ticker, name from fundamentals_snapshot
             where foto_id = :f and (cast(:t as text[]) is null or ticker = any(:t))
             order by ticker, id desc
-        """), {"f": foto.id, "t": tickers}).all()
+        """), {"f": foto.id, "t": None}).all()
         refs = nombres_referencia(db, [f.ticker for f in filas])
-        return {f.ticker: nombre_completo(f.ticker, f.name, refs) or f.ticker
-                for f in filas}
+        completo = {f.ticker: nombre_completo(f.ticker, f.name, refs) or f.ticker
+                    for f in filas}
     except ErrorProceso:
         return {}
     finally:
         db.close()
+    with _nombres_foto_lock:
+        _nombres_foto_cache = (time.monotonic() + _NOMBRES_FOTO_TTL, foto.id, completo)
+    return {t: completo[t] for t in tickers if t in completo} if tickers is not None \
+        else dict(completo)
 
 
 # --- Escrituras que la BD reserva al sistema (plan §7.2 y §11) ------------------------------------

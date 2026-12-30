@@ -114,6 +114,7 @@ const PASAN: Record<string, number> = {
   balance: 120,
   castigadas: 80,
   pequenas: 45,
+  defensivas: 40,
 };
 
 const NOMBRES = ["Alfa SA", "Beta SA", "Gamma SA", "Delta SA", "Epsilon SA"];

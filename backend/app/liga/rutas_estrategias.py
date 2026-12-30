@@ -9,9 +9,13 @@ reserva al sistema (`liga.pruebas`) pasan por `estrategias.py`, que abre su prop
 
 from __future__ import annotations
 
+import logging
+import threading
 import uuid
+from contextvars import copy_context
 from datetime import date, datetime
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, Response
@@ -34,7 +38,7 @@ from app.liga import (
 )
 from app.liga import rutas_seguimiento as rs
 from app.liga.auth import Identidad, require_jugador, require_usuario
-from app.liga.db import db_anon, db_usuario
+from app.liga.db import db_usuario
 from app.liga.ia import comun, moderacion, precios
 from app.liga.ia import pregunta as ia_pregunta
 from app.liga.models import Receta as RecetaModelo
@@ -348,15 +352,17 @@ def _receta_out(r) -> RecetaOut:  # noqa: ANN001
 # ---- Catálogo (público) -----------------------------------------------------------------------
 
 
-@router.get("/catalogo", dependencies=[Depends(db_anon)])
-def catalogo(ampliado: bool = False) -> dict:
-    """Con `ampliado` (la app), cada regla trae su frase y salen también las de la BD."""
+@router.get("/catalogo")
+def catalogo(ampliado: bool = False, estilos_nuevos: bool = False) -> dict:
+    """Con `ampliado` (la app), cada regla trae su frase y salen también las de la BD.
+    `estilos_nuevos` lo piden los clientes que ya traen los textos de todos los estilos."""
     from app.i18n import current_locale, present_catalog
+    base = estrategias.catalogo_payload(estilos_nuevos)
     if ampliado:
-        return catalogo_ampliado.payload(estrategias.catalogo_payload(), current_locale.get(),
+        return catalogo_ampliado.payload(base, current_locale.get(),
                                          estrategias.nombres_de_la_foto(
                                              catalogo_ampliado.tickers_de_listas()))
-    return present_catalog(estrategias.catalogo_payload(), current_locale.get())
+    return present_catalog(base, current_locale.get())
 
 
 @router.post("/catalogo/validar", response_model=ValidacionRecetaOut,
@@ -383,10 +389,21 @@ def catalogo_mercado(ampliado: bool = False,
 @router.get("/estrategias", response_model=list[EstrategiaOut])
 def mis_estrategias(db: Session = Depends(db_usuario)) -> list[EstrategiaOut]:
     filas = db.execute(text(f"""
-        select {_CAMPOS_ESTRATEGIA} from liga.estrategias
+        select {_CAMPOS_ESTRATEGIA},
+               b.revision as b_revision, b.contenido as b_contenido,
+               b.actualizado as b_actualizado
+        from liga.estrategias
+        left join liga.borradores b on b.usuario_id = (select auth.uid()) and b.clave = 'nueva'
         where dueno_id = (select auth.uid()) and tipo = 'usuario'
         order by creada desc
     """)).all()
+    # El borrador va en la misma lectura: la pantalla de Mias lo recuerda en la sesion.
+    if filas and isinstance(getattr(db, "info", None), dict):
+        f0 = filas[0]
+        db.info["_borrador_nueva"] = ({"revision": f0.b_revision,
+                                       "contenido": f0.b_contenido,
+                                       "actualizado": f0.b_actualizado}
+                                      if f0.b_revision is not None else None)
     return [_a_salida(f) for f in filas]
 
 
@@ -400,8 +417,15 @@ def mi_ventana(db: Session = Depends(db_usuario)) -> list[VentanaOut]:
           and estado in ('apuntada', 'jugando')
         order by creada
     """)).scalars().all()
+    return _mi_ventana(db, ids)
+
+
+def _mi_ventana(db: Session, ids) -> list[VentanaOut]:  # noqa: ANN001
+    """La ventana de unas estrategias ya conocidas: la pantalla de Mías ya las leyó arriba."""
     ventanas = cambios.ventanas_de(db, ids)
     con_ventana = [ventanas[str(i)] for i in ids if str(i) in ventanas]
+    # El detalle lee foto y posiciones como sistema: la conexión de usuario vuelve al pool.
+    rs._liberar_conexion(db)
     detalles = cambios.detalles_de(
         [v for v in con_ventana if v.fase != cambios.FASE_FORMANDO])
     salida = []
@@ -455,6 +479,13 @@ def actualizar_estrategia(id: uuid.UUID, body: EstrategiaPatch,
         raise HTTPException(404, "No existe esa estrategia.")
     if "nombre" in cambios:
         moderacion.evaluar_lista(cambios["nombre"])
+    if cambios.keys() & {"nombre", "forma", "dibujo", "color1", "color2", "iniciales",
+                         "visibilidad"}:
+        # Nombre, escudo y visibilidad salen en clasificación, portada y ficha sin esperar.
+        from app.liga.rutas_publicas import marcar_olvido, olvidar_todo
+
+        marcar_olvido(db)
+        olvidar_todo()
     return _a_salida(fila)
 
 
@@ -471,6 +502,10 @@ def borrar_estrategia(id: uuid.UUID, db: Session = Depends(db_usuario)) -> Respo
             db.execute(text("delete from liga.estrategias where id = :i"), {"i": id})
     except DBAPIError as e:
         raise estrategias.mapear_error(e) from e
+    from app.liga.rutas_publicas import marcar_olvido, olvidar_todo
+
+    marcar_olvido(db)
+    olvidar_todo()
     return Response(status_code=204)
 
 
@@ -485,6 +520,11 @@ def crear_receta(id: uuid.UUID, body: RecetaIn,
         db, id, body.idea, [r.model_dump() for r in body.reglas], body.excluidas, body.pregunta,
         body.pesos, body.n_empresas, body.reparto, body.max_por_sector,
     )
+    # La ficha enseña la receta vigente: su copia deja de valer al crear la siguiente versión.
+    from app.liga.rutas_publicas import marcar_olvido, olvidar_todo
+
+    marcar_olvido(db)
+    olvidar_todo()
     return _receta_out(nueva)
 
 
@@ -507,12 +547,24 @@ def _cambiar_estado(db: Session, id: uuid.UUID, estado: str) -> EstrategiaOut:  
 
 @router.post("/estrategias/{id}/apuntar", response_model=EstrategiaOut)
 def apuntar(id: uuid.UUID, db: Session = Depends(db_usuario)) -> EstrategiaOut:
-    return _cambiar_estado(db, id, "apuntada")
+    salida = _cambiar_estado(db, id, "apuntada")
+    # Apuntada entra en la próxima jornada: clasificación, portada y ficha se olvidan.
+    from app.liga.rutas_publicas import marcar_olvido, olvidar_todo
+
+    marcar_olvido(db)
+    olvidar_todo()
+    return salida
 
 
 @router.post("/estrategias/{id}/desapuntar", response_model=EstrategiaOut)
 def desapuntar(id: uuid.UUID, db: Session = Depends(db_usuario)) -> EstrategiaOut:
-    return _cambiar_estado(db, id, "borrador")
+    salida = _cambiar_estado(db, id, "borrador")
+    # Desapuntada deja la próxima jornada: clasificación, portada y ficha se olvidan.
+    from app.liga.rutas_publicas import marcar_olvido, olvidar_todo
+
+    marcar_olvido(db)
+    olvidar_todo()
+    return salida
 
 
 @router.post("/estrategias/{id}/premio", response_model=list[EstrategiaOut])
@@ -766,71 +818,227 @@ def buscar(q: str = Query(min_length=1, max_length=60),
     return estrategias.buscar_universo(q)
 
 
+def _es_pro(db: Session) -> bool:
+    """Si quien mira es Pro, leído una sola vez por sesión: dia y ficha lo preguntan en la misma
+    peticion de pantalla y la respuesta no cambia dentro de su transaccion."""
+    info = db.info if isinstance(getattr(db, "info", None), dict) else None
+    if info is not None and "es_pro" in info:
+        return bool(info["es_pro"])
+    pro = bool(db.execute(text("select liga.es_pro()")).scalar())
+    if info is not None:
+        info["es_pro"] = pro
+    return pro
+
+
 # ---- Ficha (proyección según quién mira) ---------------------------------------------------------
+
+
+def _recalcular_ficha(ident: Identidad, estrategia_id: str, solo_cerradas: bool,
+                      clave: tuple) -> None:
+    """Recalcula la ficha vencida con la sesión del propio usuario, ya sin pedirla nadie. La clave
+    viene construida en la petición: este hilo no hereda su idioma y sin ella guardaría la copia
+    bajo la clave española y nunca liberaría la inglesa."""
+    try:
+        from app.liga.db import sesion_como
+
+        with sesion_como(ident) as db:
+            base = rendimiento.tickers_ficha(db, estrategia_id, solo_cerradas=solo_cerradas)
+            if base is None:
+                rendimiento.datos_ficha(db, estrategia_id, usuario_id=ident.uid,
+                                        solo_cerradas=solo_cerradas,
+                                        clave_cache_forzada=clave)
+            else:
+                versiones = rendimiento._versiones_quitadas(db, estrategia_id, ident.uid)
+                db.rollback()
+                rendimiento.datos_ficha(db, estrategia_id, usuario_id=ident.uid,
+                                        solo_cerradas=solo_cerradas,
+                                        base_precargada=base[2], versiones_quitadas=versiones,
+                                        clave_cache_forzada=clave)
+    except Exception:
+        logging.getLogger(__name__).exception("No se pudo recalcular la ficha en segundo plano")
+    finally:
+        rendimiento.ficha_liberar_recalculo(clave)
 
 
 @router.get("/fichas/{id}", response_model=FichaOut)
 def ficha(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
          db: Session = Depends(db_usuario)) -> FichaOut:
-    f = db.execute(text("""
+    return _ficha_interna(id, ident, db)[0]
+
+
+def _ficha_completa(id: uuid.UUID, ident: Identidad, db: Session):  # noqa: ANN001, ANN202
+    """La ficha con lo ya leído en ella (fila, base y Pro) para compartirla en una pantalla."""
+    return _ficha_interna(id, ident, db)
+
+
+def _forms_desde_filas(filas, f, uid: str):  # noqa: ANN001, ANN202
+    """Las dos ultimas formaciones de la ficha, con sus recetas de inscripcion ya leidas: es la
+    misma lista que `evidencia_formacion_ficha` busca como sistema, sin otra consulta."""
+    if f.tipo != "usuario":
+        return [], {}
+    candidatas = [r for r in filas
+                  if r["insc_estado"] in ("formada", "cerrada")
+                  and r["estado_jornada"] in ("formada", "cerrada")
+                  and (r["dueno"] == uid
+                       or (r["visibilidad"] == "publicada" and not r["oculta"]))]
+    candidatas.sort(key=lambda r: (r["dia_base"], r["jornada_id"], r["inscripcion_id"]),
+                    reverse=True)
+    forms = []
+    recetas = {}
+    for r in candidatas[:2]:
+        forms.append({
+            "inscripcion_id": r["inscripcion_id"], "jornada_id": r["jornada_id"],
+            "receta_id": r["insc_receta_id"], "n_pasan": r["n_pasan"],
+            "estado": r["insc_estado"], "numero": r["numero"],
+            "jornada_total": r["jornada_total"], "dia_base": r["dia_base"],
+            "dia_fin": r["dia_fin"], "estado_jornada": r["estado_jornada"],
+            "foto_id": r["foto_id"], "scan_run_id": r["scan_run_id"],
+            "receta_vigente_id": f.receta_id})
+        if r.get("ri_id") is not None:
+            recetas[r["ri_id"]] = SimpleNamespace(
+                **{k[3:]: r[k] for k in r.keys() if k.startswith("ri_")})
+    return forms, recetas
+
+
+def _ficha_interna(id: uuid.UUID, ident: Identidad, db: Session):  # noqa: ANN001, ANN202
+    # Una consulta para la estrategia y sus jornadas: antes iban dos seguidas con lo mismo.
+    filas_ficha = db.execute(text("""
         select e.id::text as eid, e.nombre, e.forma, e.dibujo, e.color1, e.color2, e.iniciales,
                e.casa_clave, e.visibilidad, e.dueno_id::text as dueno, e.estado, e.receta_id,
-               e.tipo, e.cada_dia_1, p.alias
-        from liga.estrategias e left join liga.perfiles p on p.id = e.dueno_id
-        where e.id = :i
-    """), {"i": id}).one_or_none()
-    if f is None:
-        raise HTTPException(404, "No existe esa estrategia.")
-    jornadas = db.execute(text("""
-        select j.numero, r.rentabilidad, t.n_jornadas as jornada_total,
-               j.sp_rentabilidad as sp500
-        from liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id
-        join liga.temporadas t on t.id = j.temporada_id
-        join liga.estrategias e on e.id = i.estrategia_id
+               e.tipo, e.cada_dia_1, e.historial_desde, e.oculta, p.alias,
+               j.id as jornada_id, j.numero, j.dia_base, j.dia_fin,
+               j.estado as estado_jornada, j.foto_id,
+               j.scan_run_id, j.sp_rentabilidad as sp500, t.n_jornadas as jornada_total,
+               i.id as inscripcion_id, i.receta_id as insc_receta_id, i.n_pasan,
+               i.estado as insc_estado, r.rentabilidad,
+               rc.id as rc_id, rc.idea as rc_idea, rc.reglas as rc_reglas,
+               rc.excluidas as rc_excluidas, rc.catalogo_version as rc_catalogo_version,
+               rc.pregunta as rc_pregunta, rc.peso_negocio as rc_peso_negocio,
+               rc.peso_precio as rc_peso_precio, rc.peso_deuda as rc_peso_deuda,
+               rc.peso_pronto as rc_peso_pronto, rc.peso_pregunta as rc_peso_pregunta,
+               rc.n_empresas as rc_n_empresas, rc.reparto as rc_reparto,
+               rc.max_por_sector as rc_max_por_sector, rc.creada as rc_creada,
+               ri.id as ri_id, ri.idea as ri_idea, ri.reglas as ri_reglas,
+               ri.excluidas as ri_excluidas, ri.catalogo_version as ri_catalogo_version,
+               ri.pregunta as ri_pregunta, ri.peso_negocio as ri_peso_negocio,
+               ri.peso_precio as ri_peso_precio, ri.peso_deuda as ri_peso_deuda,
+               ri.peso_pronto as ri_peso_pronto, ri.peso_pregunta as ri_peso_pregunta,
+               ri.n_empresas as ri_n_empresas, ri.reparto as ri_reparto,
+               ri.max_por_sector as ri_max_por_sector, ri.creada as ri_creada
+        from liga.estrategias e
+        left join liga.perfiles p on p.id = e.dueno_id
+        left join liga.inscripciones i on i.estrategia_id = e.id
+        left join liga.jornadas j on j.id = i.jornada_id
+        left join liga.temporadas t on t.id = j.temporada_id
         left join liga.resultados r on r.inscripcion_id = i.id
-        where i.estrategia_id = :i
-          and (e.historial_desde is null or j.dia_base >= e.historial_desde)
-        order by j.numero
-    """), {"i": id}).all()
+        left join liga.recetas rc on rc.id = e.receta_id
+        left join liga.recetas ri on ri.id = i.receta_id
+        where e.id = :i
+        order by j.dia_base, j.id
+    """), {"i": id}).mappings().all()
+    if not filas_ficha:
+        raise HTTPException(404, "No existe esa estrategia.")
+    _claves_f = ("eid", "nombre", "forma", "dibujo", "color1", "color2", "iniciales",
+                 "casa_clave", "visibilidad", "dueno", "estado", "receta_id", "tipo",
+                 "cada_dia_1", "alias")
+    f = SimpleNamespace(**{k: filas_ficha[0][k] for k in _claves_f})
+    # El corte de historial esconde jornadas de la lista y de la serie, pero la inscripción
+    # reciente se buscaba sin ese filtro (así era antes de fundir las consultas): una estrategia
+    # cuyo corte cae tras su última ronda sigue enseñando sus posiciones, como siempre.
+    historial_desde = filas_ficha[0].get("historial_desde")
+    jornadas = [SimpleNamespace(numero=r["numero"], jornada_total=r["jornada_total"],
+                                rentabilidad=r["rentabilidad"], sp500=r["sp500"])
+                for r in filas_ficha if r["numero"] is not None
+                and (historial_desde is None or r["dia_base"] >= historial_desde)]
+    jornadas.sort(key=lambda j: j.numero)
+    filas_jornada = [r for r in filas_ficha if r["inscripcion_id"] is not None]
+    filas_hist = [r for r in filas_jornada
+                  if historial_desde is None or r["dia_base"] >= historial_desde]
     receta_out = None
-    if f.receta_id is not None:
-        rf = db.execute(text("""
-            select id, idea, reglas, excluidas, catalogo_version, pregunta, peso_negocio,
-                   peso_precio, peso_deuda, peso_pronto, peso_pregunta, n_empresas, reparto,
-                   max_por_sector, creada
-            from liga.recetas where id = :r
-        """), {"r": f.receta_id}).one_or_none()
-        receta_out = _receta_out(rf) if rf is not None else None
+    nombradas: list[str] = []
+    if f.receta_id is not None and filas_ficha[0].get("rc_id") is not None:
+        # La receta vigente ya viene en la misma consulta, con su prefijo rc_.
+        rf = SimpleNamespace(**{k[3:]: filas_ficha[0][k] for k in filas_ficha[0].keys()
+                                 if k.startswith("rc_")})
+        receta_out = _receta_out(rf)
         if receta_out is not None:
+            # Los nombres se piden una sola vez, junto con los de las posiciones, más abajo.
             nombradas = sorted({t for r in receta_out.reglas
                                 for t in (r.get("params") or {}).get("empresas", ())}
                                | set(receta_out.excluidas))
-            oficiales = estrategias.nombres_de_la_foto(nombradas)
-            receta_out.nombres = {t: corto(t, oficiales.get(t)) for t in nombradas}
-    pro = bool(db.execute(text("select liga.es_pro()")).scalar())
+    pro = _es_pro(db)
     _vis = rs._visibilidad_desde_fila(f, ident.uid, pro)
     en_directo = _vis == "directo"
     con_retraso = _vis == "cerrado"   # sin Pro: al cerrar la jornada
-    ins = db.execute(text("""
-        select i.id, j.id as jornada_id, j.estado as jornada_estado, j.dia_base
-        from liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id
-        where i.estrategia_id = :i and i.estado in ('formada', 'cerrada', 'sin_empresas')
-          and j.estado = any(:estados)
-        order by j.dia_base desc, j.id desc, i.id desc limit 1
-    """), {"i": id, "estados": ["cerrada"] if con_retraso else ["formada", "cerrada"]}
-    ).one_or_none()
+    # La última inscripción y sus posiciones salen de las filas ya leídas y del lote de posiciones:
+    # antes eran dos consultas más (y la base de la hoja repetía la de jornadas otra vez).
+    estados_base = ["cerrada"] if con_retraso else ["formada", "cerrada"]
+
+    def _fila_base(r) -> dict:  # noqa: ANN001
+        return {"jornada_id": r["jornada_id"], "jornada_numero": r["numero"],
+                "dia_base": r["dia_base"], "dia_fin": r["dia_fin"],
+                "estado_jornada": r["estado_jornada"], "foto_id": r["foto_id"],
+                "scan_run_id": r["scan_run_id"], "jornada_total": r["jornada_total"],
+                "inscripcion_id": r["inscripcion_id"], "receta_id": r["insc_receta_id"],
+                "n_pasan": r["n_pasan"], "insc_estado": r["insc_estado"]}
+
+    base_rows = [_fila_base(r) for r in filas_hist if r["estado_jornada"] in estados_base]
+    base_rows.sort(key=lambda r: (r["dia_base"], r["jornada_id"]))
+    # Sin filtro de historial, como la consulta de la inscripción reciente de antes.
+    candidatas = [_fila_base(r) for r in filas_jornada
+                  if r["estado_jornada"] in estados_base
+                  and r["insc_estado"] in ("formada", "cerrada", "sin_empresas")]
+    ins = None
+    elegida = None
+    if candidatas:
+        elegida = max(candidatas, key=lambda r: (r["dia_base"], r["jornada_id"],
+                                                 r["inscripcion_id"]))
+        ins = SimpleNamespace(id=elegida["inscripcion_id"], jornada_id=elegida["jornada_id"],
+                              jornada_estado=elegida["estado_jornada"],
+                              dia_base=elegida["dia_base"])
+    base_ficha = None
     posiciones = []
-    if ins is not None and f.casa_clave != "omega":
-        posiciones = db.execute(text(
-            "select ticker, peso from liga.posiciones where inscripcion_id = :i order by peso desc"
-        ), {"i": ins.id}).all()
-    retorno = (rendimiento.datos_ficha(db, f.eid, usuario_id=ident.uid, solo_cerradas=con_retraso)
-               if (en_directo or con_retraso) and f.casa_clave != "omega" else {
+    if f.casa_clave != "omega":
+        base_ficha = rendimiento._base_desde(db, base_rows)
+        if ins is not None:
+            holdings_por_insc = {r["inscripcion_id"]: ronda[3]
+                                 for r, ronda in zip(base_rows, base_ficha[1], strict=True)}
+            if ins.id not in holdings_por_insc:
+                # La reciente quedó tras el corte: sus posiciones se piden aparte, como antes.
+                holdings_por_insc = {ins.id: rendimiento._base_desde(db, [elegida])[1][0][3]}
+            posiciones = [SimpleNamespace(ticker=t, peso=w) for t, w in
+                          sorted(holdings_por_insc[ins.id], key=lambda par: -par[1])]
+    retorno = {
         "estado": "privado",
         "metodologia": translate("liga_rend_privado"),
         "oficial_hasta": None, "provisional_hasta": None, "incompleta": False,
         "serie": [], "metricas": None, "evidencia": None,
-    })
+    }
+    if (en_directo or con_retraso) and f.casa_clave != "omega":
+        en_cache = rendimiento.ficha_en_cache(f.eid, con_retraso, ident.uid)
+        if en_cache is not None:
+            retorno = en_cache
+        elif (obsoleta := rendimiento.ficha_obsoleta(
+                clave_ficha := rendimiento.clave_ficha_actual(
+                    f.eid, con_retraso, ident.uid))) is not None:
+            # Vencida pero reciente: se sirve y un solo hilo recalcula con la sesión del usuario.
+            retorno = obsoleta
+            if rendimiento.ficha_reservar_recalculo(clave_ficha):
+                # El hilo no hereda el idioma de la petición: se lanza dentro de su contexto.
+                threading.Thread(target=copy_context().run,
+                                 args=(_recalcular_ficha, ident, f.eid, con_retraso, clave_ficha),
+                                 daemon=True, name="liga-recalculo-ficha").start()
+        else:
+            # SQL del usuario primero (versiones, ya con la base leída arriba); luego la conexión
+            # vuelve al pool y el cálculo sigue con sesiones de sistema y la base precargada.
+            versiones = (rendimiento._versiones_quitadas(db, f.eid, ident.uid)
+                         if base_ficha and base_ficha[1] else None)
+            forms_prec, recetas_prec = _forms_desde_filas(filas_ficha, f, ident.uid)
+            rs._liberar_conexion(db)
+            retorno = rendimiento.datos_ficha(
+                db, f.eid, usuario_id=ident.uid, solo_cerradas=con_retraso,
+                base_precargada=base_ficha, versiones_quitadas=versiones,
+                forms_precargadas=forms_prec, recetas_precargadas=recetas_prec)
     if f.casa_clave == "omega" and (en_directo or con_retraso):
         cartera, retorno = omega.datos_ficha(f.eid, con_retraso)
         posiciones = [PosicionHuecoOut(**p) for p in cartera]
@@ -852,12 +1060,16 @@ def ficha(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
             empresa = empresas.get(p.ticker) or {}
             p.precio = empresa.get("precio") if p.salida_dia is None else p.salida_precio
             p.retorno = omega.retorno_desde_entrada(p.entrada_precio, p.precio)
-    oficiales = estrategias.nombres_de_la_foto([p.ticker for p in posiciones])
+    # Una sola consulta de nombres para la receta y para las posiciones.
+    oficiales = estrategias.nombres_de_la_foto(
+        sorted(set(nombradas) | {p.ticker for p in posiciones}))
+    if receta_out is not None:
+        receta_out.nombres = {t: corto(t, oficiales.get(t)) for t in nombradas}
     cortos = {p.ticker: corto(p.ticker, oficiales.get(p.ticker)) for p in posiciones}
     if f.casa_clave == "omega":
         for p in posiciones:
             p.nombre = cortos[p.ticker]
-    return FichaOut(
+    salida = FichaOut(
         id=f.eid, nombre=f.nombre,
         escudo=EscudoOut(forma=f.forma, dibujo=f.dibujo, color1=f.color1, color2=f.color2,
                          iniciales=f.iniciales),
@@ -875,6 +1087,7 @@ def ficha(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
         casa_metodologia=(casas_metodologia.metodologia(f.casa_clave, completa=en_directo)
                           if f.tipo == "casa" else None),
         cada_dia_1=f.cada_dia_1 if receta_out is not None else None)
+    return salida, f, base_ficha, pro
 
 
 def _dos_puntos_ficha(db: Session, estrategia_id: str, tickers_ficha,
@@ -925,16 +1138,25 @@ def _dos_puntos_omega(estrategia_id: str, solo_cerradas: bool) -> DiaFichaOut:
 def ficha_dia(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
               db: Session = Depends(db_usuario)) -> DiaFichaOut:
     """Intradia de hoy de la estrategia, con la misma visibilidad que la ficha."""
-    f = db.execute(text("""
-        select e.id::text as eid, e.nombre, e.forma, e.dibujo, e.color1, e.color2, e.iniciales,
-               e.casa_clave, e.visibilidad, e.dueno_id::text as dueno, e.estado, e.receta_id,
-               e.tipo, e.cada_dia_1, p.alias
-        from liga.estrategias e left join liga.perfiles p on p.id = e.dueno_id
-        where e.id = :i
-    """), {"i": id}).one_or_none()
-    if f is None:
-        raise HTTPException(404, "No existe esa estrategia.")
-    pro = bool(db.execute(text("select liga.es_pro()")).scalar())
+    return _ficha_dia_interna(id, ident, db)
+
+
+def _ficha_dia_interna(id: uuid.UUID, ident: Identidad, db: Session,  # noqa: ANN001
+                       fila_precargada=None, tickers_precargados=None) -> DiaFichaOut:
+    """El dia de una estrategia; la pantalla de ficha comparte fila y base ya leidas en la suya."""
+    if fila_precargada is None:
+        f = db.execute(text("""
+            select e.id::text as eid, e.nombre, e.forma, e.dibujo, e.color1, e.color2, e.iniciales,
+                   e.casa_clave, e.visibilidad, e.dueno_id::text as dueno, e.estado, e.receta_id,
+                   e.tipo, e.cada_dia_1, p.alias
+            from liga.estrategias e left join liga.perfiles p on p.id = e.dueno_id
+            where e.id = :i
+        """), {"i": id}).one_or_none()
+        if f is None:
+            raise HTTPException(404, "No existe esa estrategia.")
+    else:
+        f = fila_precargada
+    pro = _es_pro(db)
     vis = rs._visibilidad_desde_fila(f, ident.uid, pro)
     en_directo = vis == "directo"
     con_retraso = vis == "cerrado"
@@ -946,7 +1168,8 @@ def ficha_dia(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
         if en_directo:
             precargadas = rs._posiciones_vigentes(
                 db, f.eid, rs._ultima_sesion(rs._ahora_ny())[0])
-        tickers_ficha = rendimiento.tickers_ficha(db, f.eid, solo_cerradas=con_retraso)
+        tickers_ficha = (tickers_precargados
+                         or rendimiento.tickers_ficha(db, f.eid, solo_cerradas=con_retraso))
     except (rs.DBAPIError, rs.TimeoutError):
         raise
     except Exception:

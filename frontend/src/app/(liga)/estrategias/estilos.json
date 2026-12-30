@@ -6,10 +6,10 @@
       { "clave": "margen", "params": { "margen_pct": 15 } },
       { "clave": "barata", "params": { "per": 25 } }
     ],
-    "pesos": { "negocio": 40, "precio": 20, "deuda": 20, "pronto": 20, "pregunta": 0 },
+    "pesos": { "negocio": 50, "precio": 20, "deuda": 20, "pronto": 10, "pregunta": 0 },
     "n_empresas": 5,
     "reparto": "igual",
-    "max_por_sector": 0
+    "max_por_sector": 2
   },
   {
     "clave": "maduros",
@@ -18,24 +18,26 @@
       { "clave": "fcf", "params": { "p": 4 } },
       { "clave": "payout", "params": { "p": 80 } },
       { "clave": "beta", "params": { "p": 1 } },
-      { "clave": "margen", "params": { "margen_pct": 15 } }
+      { "clave": "margen", "params": { "margen_pct": 15 } },
+      { "clave": "dividendo", "params": { "dividendo_pct": 1 } }
     ],
-    "pesos": { "negocio": 20, "precio": 20, "deuda": 40, "pronto": 20, "pregunta": 0 },
+    "pesos": { "negocio": 30, "precio": 30, "deuda": 30, "pronto": 10, "pregunta": 0 },
     "n_empresas": 5,
     "reparto": "igual",
-    "max_por_sector": 0
+    "max_por_sector": 2
   },
   {
     "clave": "dividendo",
     "reglas": [
       { "clave": "dividendo", "params": { "dividendo_pct": 3 } },
       { "clave": "payout", "params": { "p": 70 } },
-      { "clave": "deuda", "params": { "anios": 2 } }
+      { "clave": "deuda", "params": { "anios": 2 } },
+      { "clave": "tamano", "params": { "desde": 300, "hasta": 5000000 } }
     ],
-    "pesos": { "negocio": 20, "precio": 20, "deuda": 40, "pronto": 20, "pregunta": 0 },
+    "pesos": { "negocio": 15, "precio": 25, "deuda": 50, "pronto": 10, "pregunta": 0 },
     "n_empresas": 5,
     "reparto": "igual",
-    "max_por_sector": 0
+    "max_por_sector": 2
   },
   {
     "clave": "crecimiento",
@@ -43,32 +45,34 @@
       { "clave": "crecen", "params": { "crecimiento_pct": 15 } },
       { "clave": "margen", "params": { "margen_pct": 10 } }
     ],
-    "pesos": { "negocio": 40, "precio": 20, "deuda": 20, "pronto": 20, "pregunta": 0 },
+    "pesos": { "negocio": 50, "precio": 10, "deuda": 10, "pronto": 30, "pregunta": 0 },
     "n_empresas": 5,
     "reparto": "igual",
-    "max_por_sector": 0
+    "max_por_sector": 2
   },
   {
     "clave": "balance",
     "reglas": [
       { "clave": "caja_neta", "params": {} },
-      { "clave": "rentables", "params": { "roe_pct": 10 } }
+      { "clave": "rentables", "params": { "roe_pct": 10 } },
+      { "clave": "liquidez_corriente", "params": { "p": 1.5 } }
     ],
-    "pesos": { "negocio": 20, "precio": 20, "deuda": 40, "pronto": 20, "pregunta": 0 },
+    "pesos": { "negocio": 10, "precio": 25, "deuda": 50, "pronto": 15, "pregunta": 0 },
     "n_empresas": 5,
     "reparto": "igual",
-    "max_por_sector": 0
+    "max_por_sector": 2
   },
   {
     "clave": "castigadas",
     "reglas": [
       { "clave": "castigadas_pct", "params": { "p": 30 } },
-      { "clave": "barata", "params": { "per": 15 } }
+      { "clave": "barata", "params": { "per": 15 } },
+      { "clave": "fcf", "params": { "p": 0 } }
     ],
-    "pesos": { "negocio": 20, "precio": 40, "deuda": 20, "pronto": 20, "pregunta": 0 },
+    "pesos": { "negocio": 10, "precio": 50, "deuda": 25, "pronto": 15, "pregunta": 0 },
     "n_empresas": 5,
     "reparto": "igual",
-    "max_por_sector": 0
+    "max_por_sector": 2
   },
   {
     "clave": "pequenas",
@@ -77,9 +81,24 @@
       { "clave": "margen", "params": { "margen_pct": 15 } },
       { "clave": "deuda", "params": { "anios": 2 } }
     ],
-    "pesos": { "negocio": 40, "precio": 20, "deuda": 20, "pronto": 20, "pregunta": 0 },
+    "pesos": { "negocio": 40, "precio": 25, "deuda": 20, "pronto": 15, "pregunta": 0 },
     "n_empresas": 5,
     "reparto": "igual",
-    "max_por_sector": 0
+    "max_por_sector": 2
+  },
+  {
+    "clave": "defensivas",
+    "reglas": [
+      { "clave": "solo_sectores", "params": { "sectores": ["Consumer Defensive", "Healthcare", "Utilities"] } },
+      { "clave": "beta", "params": { "p": 0.8 } },
+      { "clave": "dividendo", "params": { "dividendo_pct": 1 } },
+      { "clave": "rentables", "params": { "roe_pct": 10 } },
+      { "clave": "deuda", "params": { "anios": 5 } },
+      { "clave": "tamano", "params": { "desde": 10000, "hasta": 5000000 } }
+    ],
+    "pesos": { "negocio": 35, "precio": 20, "deuda": 35, "pronto": 10, "pregunta": 0 },
+    "n_empresas": 5,
+    "reparto": "igual",
+    "max_por_sector": 2
   }
 ]

@@ -19,6 +19,7 @@ import { obtener, useCache } from "@/lib/liga/cache";
 import { tomarIdeaPortada } from "@/lib/liga/ideaPortada";
 import { useSesionRequerida } from "../_sesion/SesionContext";
 import { BarraPestanas, CabeceraApp, ErrorLiga } from "../_ui";
+import { CajaPalabras } from "./CajaPalabras";
 import { EstudioEstrategia } from "./EstudioEstrategia";
 import { PantallaInicioCrear } from "./PantallaInicioCrear";
 import { estadoDeEdicion, type EntradaEstudio, type EstadoEstudio } from "./estado";
@@ -35,19 +36,44 @@ type Carga = {
   ideaPortada: string;
 };
 
+/** Crear en espera, solo en aspecto: pregunta y caja reales; estilos, de hueso en tarjetas reales. */
 function EsqueletoCrear() {
   const t = useTranslations();
   return (
     <div role="status" aria-live="polite" className="cr-inicio-cuerpo">
       <span className="sr-only">{t("common_cargando")}</span>
-      <div aria-hidden="true" className="cr-bloque-idea">
-        <span className="cr-esq" style={{ width: "68%", height: 28, borderRadius: 8 }} />
-        <span className="cr-esq" style={{ width: "100%", height: 176, borderRadius: 22 }} />
-        <span className="cr-esq" style={{ width: "44%", height: 22, marginTop: 18, borderRadius: 6 }} />
-        <div className="cr-carril">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className="cr-esq" style={{ flex: "0 0 158px", height: 96, borderRadius: 18 }} />
-          ))}
+      <h1 className="cr-titulo-inicio">{t("app_crear_que_buscas")}</h1>
+      <div className="cr-bloque-idea cr-bloque-inicio">
+        <div className="cr-inicio-rejilla">
+          <div className="cr-inicio-col-caja">
+            <CajaPalabras
+              valor=""
+              alCambiar={() => undefined}
+              placeholder={t("app_crear_placeholder")}
+              textoBoton={t("app_crear_proponer")}
+              alEnviar={() => undefined}
+              quedan={null}
+              ocupado
+            />
+            <div className="cr-inicio-acciones">
+              <button type="button" className="cr-enlace cr-desde-cero" disabled>
+                {t("app_crear_desde_cero")}
+              </button>
+            </div>
+          </div>
+          <div className="cr-inicio-col-estilos">
+            <div className="cr-estilos-cab">
+              <h2 className="cr-h2">{t("app_crear_o_estilo")}</h2>
+            </div>
+            <div className="cr-carril" aria-hidden="true">
+              {Array.from({ length: 6 }, (_, i) => (
+                <span key={i} className="cr-estilo-card idea-estilo">
+                  <span className="cr-esq" style={{ width: `${58 - (i % 3) * 8}%`, height: 16 }} />
+                  <span className="cr-esq" style={{ width: "38%", height: 13, marginTop: 10 }} />
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>

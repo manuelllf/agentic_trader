@@ -25,7 +25,7 @@ export function useCatalogoFicha(activo = true) {
     queryKey: ["liga", "catalogo", "ampliado", idioma],
     enabled: activo,
     queryFn: async () => {
-      const { data, response } = await api.GET("/liga/catalogo", { params: { query: { ampliado: true } } });
+      const { data, response } = await api.GET("/liga/catalogo", { params: { query: { ampliado: true, estilos_nuevos: true } } });
       if (!data) throw new ErrorApi(response.status);
       return data as unknown as CatalogoFicha;
     },

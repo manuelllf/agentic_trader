@@ -70,13 +70,13 @@ describe("pie público", () => {
     ]);
   });
 
-  it("enlaza las tres de la casa por su nombre y los siete estilos por su título", () => {
+  it("enlaza las tres de la casa por su nombre y los ocho estilos por su título", () => {
     const todas = GRUPOS_PIE.find((g) => g.clave === "publico_pie_grupo_estrategias")?.enlaces ?? [];
     const casa = todas.slice(0, 3);
     expect(casa.map((e) => e.etiqueta)).toEqual(["Alpha", "Omega", "Lambda"]);
     expect(casa.every((e) => !e.traducir && e.ruta.startsWith("/estrategias/"))).toBe(true);
     const estilos = todas.slice(3);
-    expect(estilos).toHaveLength(7);
+    expect(estilos).toHaveLength(8);
     expect(estilos[0]).toMatchObject({ ruta: "/estrategias/estrategia-calidad", etiqueta: "builder_style_calidad_titulo" });
   });
 

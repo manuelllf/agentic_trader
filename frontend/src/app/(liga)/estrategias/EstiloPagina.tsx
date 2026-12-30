@@ -17,6 +17,7 @@ import { hrefCrearConEstilo } from "../_ui/enlacesPublicos";
 const SCREENER_ESTILO: Partial<Record<string, readonly string[]>> = {
   calidad: ["margen", "roe"], crecimiento: ["crecimiento"], balance: ["caja", "roe"],
   castigadas: ["per_bajo"], pequenas: ["pequenas"],
+  defensivas: ["salud"],
 };
 
 /** Página pública de un estilo: lo que mira, lo que cuesta, sus reglas con los valores de la hoja de Crear. */

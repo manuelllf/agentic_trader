@@ -13,7 +13,7 @@ export function useCatalogoAmpliadoMias(activa: boolean) {
     queryFn: async ({ signal }): Promise<CatalogoAmpliadoMias> => {
       const { data, response } = await api.GET(
         "/liga/catalogo",
-        { params: { query: { ampliado: true } }, signal } as never,
+        { params: { query: { ampliado: true, estilos_nuevos: true } }, signal } as never,
       );
       if (!data) throw new ErrorApi(response.status);
       return data as unknown as CatalogoAmpliadoMias;
