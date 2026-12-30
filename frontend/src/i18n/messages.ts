@@ -65,6 +65,9 @@ export const MESSAGE_SCOPES = {
       estrategias: [/^estr_criba_/, /^estr_regla_titulo_/, /^estr_peso_/],
     },
   },
+  // Blog y críptico leen en servidor solo su dominio: el catálogo entero es coste por render.
+  blog: { domains: ["blog"], keys: { common: ["firma_articulo"] } },
+  criptico: { domains: ["criptico"] },
   aprender: { domains: ["learn"] },
   calculadoras: { domains: ["calculadoras"] },
   activos: { domains: ["activos"] },
@@ -96,7 +99,23 @@ async function loadDomain(locale: Locale, domain: Domain): Promise<Record<string
   return catalogModule.default as Record<string, string>;
 }
 
-export async function loadMessages(locale: Locale, scope: MessageScope = "all"): Promise<AbstractIntlMessages> {
+// El catálogo no cambia en marcha: se fusiona una vez por proceso y se reutiliza en cada render.
+const cacheMensajes = new Map<string, Promise<AbstractIntlMessages>>();
+
+export function loadMessages(locale: Locale, scope: MessageScope = "all"): Promise<AbstractIntlMessages> {
+  const clave = `${locale}:${scope}`;
+  const guardado = cacheMensajes.get(clave);
+  if (guardado) return guardado;
+  // Si la carga falla se olvida la promesa: la siguiente llamada lo reintenta en vez de fallar siempre.
+  const promesa = cargarMensajes(locale, scope).catch((error: unknown) => {
+    if (cacheMensajes.get(clave) === promesa) cacheMensajes.delete(clave);
+    throw error;
+  });
+  cacheMensajes.set(clave, promesa);
+  return promesa;
+}
+
+async function cargarMensajes(locale: Locale, scope: MessageScope): Promise<AbstractIntlMessages> {
   const spec: ScopeSpec = MESSAGE_SCOPES[scope];
   const fullDomains = spec.domains ?? [];
   const extraDomains = new Set<Domain>([

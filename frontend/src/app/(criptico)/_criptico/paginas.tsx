@@ -11,14 +11,14 @@ import Token from "./Token";
 import { ruta, rutaArchivo, rutaToken, traductor } from "./textos";
 
 async function catalogo(idioma: Idioma): Promise<Textos> {
-  const mensajes = await loadMessages(idioma);
+  const mensajes = await loadMessages(idioma, "criptico");
   return Object.fromEntries(Object.entries(mensajes).filter(([clave]) => clave.startsWith("cr_"))) as Textos;
 }
 
 const imagenMarca = (idioma: Idioma) => ({ url: `${URL_PUBLICA}/og-vennett-${idioma}.png`, width: 1200, height: 630 });
 
 export async function metadataCriptico(idioma: Idioma, numero?: string, accion?: "confirmar" | "baja"): Promise<Metadata> {
-  const mensajes = await loadMessages(idioma);
+  const mensajes = await loadMessages(idioma, "criptico");
   const t = traductor(idioma, mensajes as Textos);
   const tipo = accion ?? (numero === undefined ? "hoy" : "archivo");
   const title = t(`seo_criptico_${tipo}_titulo`, { numero: numero ?? "" });
@@ -36,7 +36,7 @@ export async function metadataCriptico(idioma: Idioma, numero?: string, accion?:
 }
 
 export async function metadataArchivoLista(idioma: Idioma): Promise<Metadata> {
-  const mensajes = await loadMessages(idioma);
+  const mensajes = await loadMessages(idioma, "criptico");
   const t = traductor(idioma, mensajes as Textos);
   const title = t("seo_criptico_lista_titulo");
   const description = t("seo_criptico_lista_descripcion");

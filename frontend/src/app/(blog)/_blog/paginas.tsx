@@ -14,7 +14,7 @@ import { Cuerpo, Destacado, Fila, VolverALista, rutaBlog, type Textos } from "./
 type Traductor = (clave: string, valores?: Record<string, string | number>) => string;
 
 async function traductor(idioma: Locale): Promise<Traductor> {
-  const messages = await loadMessages(idioma);
+  const messages = await loadMessages(idioma, "blog");
   return createTranslator({ locale: idioma, messages: { blog: messages }, namespace: "blog" }) as unknown as Traductor;
 }
 
@@ -28,7 +28,7 @@ async function textosBlog(idioma: Locale): Promise<Textos> {
 
 // Con sus dos enlaces, así que no es una cadena como el resto de textos del blog.
 async function firmaBlog(idioma: Locale) {
-  const messages = await loadMessages(idioma);
+  const messages = await loadMessages(idioma, "blog");
   const t = createTranslator({ locale: idioma, messages: { blog: messages }, namespace: "blog" }) as unknown as {
     rich: (clave: string, valores: Record<string, unknown>) => ReactNode;
   };
