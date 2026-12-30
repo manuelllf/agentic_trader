@@ -14,6 +14,9 @@ from app.liga.motor.seleccion import NotasJev
 def sin_jornada_de_referencia(monkeypatch):
     # Sin BD: la imagen sale de `foto_y_notas_actuales`, que cada prueba parchea.
     monkeypatch.setattr(ruta.estrategias, "jornada_de_referencia", lambda: None)
+    ruta.estrategias.olvidar_jornada_referencia()
+    with ruta.estrategias._cache_ctx_lock:
+        ruta.estrategias._cache_ctx.pop((17, 29), None)
 
 
 def _body() -> ruta.PreviewSeleccionIn:

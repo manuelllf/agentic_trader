@@ -168,6 +168,8 @@
   "legal_cookies_origen_pila_purpose": "Store the stack of screens visited (up to 20 routes and titles) to show the previous screen title when you go back.",
   "legal_cookies_volver_purpose": "Store where the current card was opened from, so its back button goes to the right destination.",
   "legal_cookies_idea_purpose": "Carry the idea typed on the home page to Create. It is read once and deleted.",
+  "legal_cookies_caliente_purpose": "Remember the last screens you viewed so they open instantly next time. Account data is stored linked to your user and deleted on sign out, account change or deletion.",
+  "legal_cookies_caliente_duration": "Up to 24 hours. It is deleted on the next visit after that, or sooner if you sign out.",
   "legal_cookies_if_changes": "If this changes",
   "legal_cookies_changes_text": "Cloudflare Turnstile verification during sign-up and newsletter registration may store technical Cloudflare cookies. If anything else changes, this page will be updated beforehand.",
   "legal_cookies_privacy_more": "Learn more about your data in the",

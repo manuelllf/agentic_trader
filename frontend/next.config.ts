@@ -43,11 +43,27 @@ const nextConfig: NextConfig = {
       { source: "/.well-known/oauth-protected-resource/api/mcp/me", destination: "/api/mcp/recurso" },
       { source: "/.well-known/oauth-protected-resource", destination: "/api/mcp/recurso" },
       ...(api ? [{ source: "/api/review/:path*", destination: `${api}/:path*` }] : []),
+      // API por el borde de Vercel (mismo origen): sin preflight ni segunda conexión.
+      // Se activa con NEXT_PUBLIC_API_URL_VIA_EDGE=1 en el build; sin la variable no existe.
+      ...(process.env.NEXT_PUBLIC_API_URL_VIA_EDGE === "1" && process.env.NEXT_PUBLIC_API_URL
+        ? [{ source: "/api/v/:path*", destination: `${process.env.NEXT_PUBLIC_API_URL}/:path*` }]
+        : []),
       ...(auth ? [{ source: "/auth/v1/:path*", destination: `${auth}/auth/v1/:path*` }] : []),
     ];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }, ...reglasCachePublica()];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      ...reglasCachePublica(),
+      // La API por el borde nunca se guarda en la CDN: cada respuesta es de su momento.
+      {
+        source: "/api/v/:path*",
+        headers: [
+          { key: "Cache-Control", value: "no-store" },
+          { key: "Vercel-CDN-Cache-Control", value: "no-store" },
+        ],
+      },
+    ];
   },
   // El alias automático de Vercel no admite redirección por su API: va aquí.
   async redirects() {

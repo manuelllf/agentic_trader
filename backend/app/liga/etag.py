@@ -44,6 +44,8 @@ class EtagLiga:
             etag = '"' + hashlib.sha256(datos).hexdigest()[:32] + '"'
             cabeceras_salida = [(k, v) for k, v in inicio.get("headers", [])
                                 if k.lower() not in (b"etag", b"cache-control")]
+            # Siempre `no-cache`: la misma URL pública cambia con sesión (UUID visibles o
+            # enmascarados) y la copia del navegador no puede tapar el inicio de sesión.
             cabeceras_salida += [(b"etag", etag.encode("latin-1")),
                                  (b"cache-control", b"private, no-cache")]
             if pedida == etag:

@@ -141,7 +141,10 @@ def _estilos(ordenadas, contexto, idioma: str) -> dict[str, EstiloDemo]:
     for clave, estilo in ESTILOS.items():
         receta = estilo.receta()
         # Una sola selección con 10: con reparto igual, las 5 primeras coinciden con la receta de 5.
-        resultado = seleccionar(ordenadas, replace(receta, n_empresas=MAX_ELEGIDAS), contexto.notas)
+        # Con la receta del estilo tal cual, tope de 2 por sector incluido: lo que se enseña
+        # en la portada tiene que ser lo que la estrategia elegiría de verdad.
+        resultado = seleccionar(ordenadas, replace(receta, n_empresas=MAX_ELEGIDAS),
+                                contexto.notas)
         pasan = {f.ticker for f in resultado.pasan}
         elegidas = [Cinco(ticker=e.ticker, nombre=e.fila.empresa.nombre or e.ticker,
                           rango=rango[e.ticker],

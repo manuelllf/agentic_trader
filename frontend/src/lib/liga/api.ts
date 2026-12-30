@@ -1,4 +1,4 @@
-import { invalidar, obtener } from "./cache";
+import { invalidar, obtener, promesaPrecarga } from "./cache";
 import { browserText } from "../../i18n/browser";
 // Cliente de la API de la liga (`/liga/*`). Manda el token de Supabase; las salas usan lib/api.ts.
 import type { OAuthGrant, SupabaseClient } from "@supabase/supabase-js";
@@ -8,7 +8,7 @@ import { avisarError } from "./errores";
 import { sesionCaducada, tokenSesion } from "./supabase";
 import { browserLocale, type Locale } from "../../i18n/locale";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { API_URL } from "@/lib/apiOrigen";
 
 export type Yo = {
   pendiente: boolean;
@@ -167,6 +167,12 @@ export function ejecutarRecuperacion(token: string): Promise<ResultadoRecuperaci
 }
 
 export async function getYo(): Promise<Yo | null> {
+  // El arranque ya pudo pedirlo en paralelo a la pantalla: si vino bien, no se repite.
+  const precargado = promesaPrecarga<Yo | null>("yo");
+  if (precargado) {
+    const datos = await precargado.catch(() => null);
+    if (datos && typeof datos === "object") return datos;
+  }
   const resultado = await llamar<Yo | null>("/liga/yo");
   if (resultado === SIN_SESION() || resultado === null) return null;
   if (typeof resultado === "string") throw new Error(resultado);
@@ -506,12 +512,12 @@ export async function llamar<T>(
 
 /** Catálogo de reglas, pesos y opciones de la receta. Público: no hace falta sesión. */
 export async function getCatalogo(): Promise<Catalogo | string> {
-  return llamar<Catalogo>("/liga/catalogo", {}, false);
+  return llamar<Catalogo>("/liga/catalogo?estilos_nuevos=true", {}, false);
 }
 
 /** Catálogo ampliado con frases, listas cerradas y reglas de la BD (Mías y Crear). */
 export async function getCatalogoAmpliado(senal?: AbortSignal): Promise<Catalogo | string> {
-  return llamar<Catalogo>("/liga/catalogo?ampliado=true", { signal: senal }, false);
+  return llamar<Catalogo>("/liga/catalogo?ampliado=true&estilos_nuevos=true", { signal: senal }, false);
 }
 
 export function getMercado(): Promise<Mercado | null | string> {
@@ -661,11 +667,13 @@ export async function probarEstrategia(
   }, true, 210000);
 }
 
-/** Read-only preview of a draft recipe against saved data; the abort signal drops stale edits. */
+/** Read-only preview of a draft recipe against saved data; the abort signal drops stale edits.
+ *  Con `soloElegidas` el servidor devuelve solo la cartera elegida, sin el resto de cálculos. */
 export async function previsualizarSeleccion(
   receta: RecetaEntrada & { ticker?: string; usar_frescas?: boolean; muro?: boolean }, signal?: AbortSignal,
+  opciones?: { soloElegidas?: boolean },
 ): Promise<PreviewSeleccion | string> {
-  return llamar<PreviewSeleccion>("/liga/seleccion/preview", {
+  return llamar<PreviewSeleccion>(opciones?.soloElegidas ? "/liga/seleccion/preview?solo=elegidas" : "/liga/seleccion/preview", {
     method: "POST", body: JSON.stringify(receta), signal,
   }, true, 15000);
 }
@@ -869,6 +877,8 @@ export type Portada = {
   proxima: JornadaPublica | null;
   en_juego: JornadaPublica | null;
   ultima_cerrada: JornadaDetalle | null;
+  /** Detalle de la jornada en juego cuando el servidor lo incluye en la portada. */
+  jornada_en_juego?: JornadaDetalle | null;
   /** Estrategias de usuario apuntadas a la próxima jornada, y las que juegan la que está en curso. */
   apuntadas?: number;
   inscritas_en_juego?: number;
@@ -890,6 +900,8 @@ export type FilaClasificacion = {
 /** `mias`: las del alias pedido que quedan fuera de la página, con su posición real. */
 export type Clasificacion = {
   temporada: TemporadaPublica; total: number; filas: FilaClasificacion[]; mias: FilaClasificacion[];
+  /** Marca del servidor cuando la respuesta ya trae las filas propias pedidas con `propias=true`. */
+  propias?: boolean;
   jornada_provisional?: number | null;
   /** El S&P de la temporada: sus jornadas cerradas y, si hay una en juego, su cifra viva. */
   sp_temporada?: number | null;
@@ -924,15 +936,21 @@ export async function getPortada(senal?: AbortSignal): Promise<Portada | string>
 }
 
 export async function getClasificacion(
-  opciones: { temporada?: number; desde?: number; cuantos?: number; alias?: string } = {},
+  opciones: { temporada?: number; desde?: number; cuantos?: number; alias?: string; propias?: boolean } = {},
   senal?: AbortSignal,
 ): Promise<Clasificacion | string> {
   const q = new URLSearchParams();
+  if (opciones.propias) q.set("propias", "true");
   if (opciones.alias) q.set("alias", opciones.alias);
   if (opciones.temporada != null) q.set("temporada", String(opciones.temporada));
   q.set("desde", String(opciones.desde ?? 0));
   q.set("cuantos", String(opciones.cuantos ?? 50));
   return llamar<Clasificacion>(`/liga/publico/clasificacion?${q.toString()}`, { signal: senal }, "opcional");
+}
+
+/** ¿La respuesta ya trae las filas propias? Un servidor anterior ignora `propias=true` y no las trae. */
+export function clasificacionConPropias(clasificacion: Pick<Clasificacion, "propias" | "mias">): boolean {
+  return clasificacion.propias === true || clasificacion.mias.length > 0;
 }
 
 export async function getJornadaPublica(id: number, senal?: AbortSignal): Promise<JornadaDetalle | string> {
@@ -1091,7 +1109,15 @@ export type TipoAviso = "cartera_lista" | "quitadas_vaciadas" | "sin_pregunta" |
 export type Aviso = { id: number; tipo: string; datos: Record<string, unknown>; creado: string; caduca: string; leido: boolean };
 export type ListaAvisos = { sin_leer: number; avisos: Aviso[] };
 
-export const getAvisos = () => llamar<ListaAvisos>("/liga/avisos/lista");
+export const getAvisos = async (): Promise<ListaAvisos | string> => {
+  // Igual que `getYo`: la petición del arranque manda si vino bien.
+  const precargado = promesaPrecarga<ListaAvisos>("avisos-lista");
+  if (precargado) {
+    const datos = await precargado.catch(() => null);
+    if (datos && typeof datos === "object") return datos;
+  }
+  return llamar<ListaAvisos>("/liga/avisos/lista");
+};
 export const marcarAvisosLeidos = () => llamar<ListaAvisos>("/liga/avisos/leidos", { method: "POST" });
 export const guardarZonaHoraria = (zona: string) =>
   llamar<{ zona: string }>("/liga/yo/zona-horaria", { method: "PUT", body: JSON.stringify({ zona }) });

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Boton, CampoClave } from ".";
 import { useSupabase } from "@/lib/liga/supabase";
 import { claveValida, completarEnlace } from "@/lib/liga/registro";
+import { borrarCalientePrivado } from "@/lib/liga/cache";
 import { Marca } from "./Marca";
 
 export function EnlaceCuenta({ recuperar = false }: { recuperar?: boolean }) {
@@ -38,6 +39,7 @@ export function EnlaceCuenta({ recuperar = false }: { recuperar?: boolean }) {
       if (fallo) { setError(t("auth_cambio_clave_fallo")); return; }
       setClave(""); setConfirmacion("");
       await sb.auth.signOut({ scope: "global" });
+      borrarCalientePrivado();
       setEstado("guardado");
     } catch { setError(t("auth_cambio_conexion")); }
     finally { setOcupado(false); }

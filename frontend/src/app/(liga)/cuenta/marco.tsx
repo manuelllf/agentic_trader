@@ -13,7 +13,9 @@ import {
   type Ref,
 } from "react";
 import Link from "@/components/Enlace";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { asistentesMcpHabilitado } from "./asistentes/habilitado";
+import { IconoVennett } from "./asistentes/proveedores";
 import { exportarMisDatos } from "@/lib/liga/cuenta";
 import { Hoja } from "../_ui/Hoja";
 import { CabeceraApp } from "../_ui/CabeceraApp";
@@ -370,7 +372,7 @@ export function CeldaNav({
 export function CeldaEnlace({ href, texto, icono }: PropsCelda & { href: string }) {
   return (
     <li>
-      <Link href={href} className={`cu-celda${icono ? " con-ico" : ""}`}>
+      <Link href={href} prefetch={false} className={`cu-celda${icono ? " con-ico" : ""}`}>
         {icono && <Icono glifo={icono} />}
         <span className="cu-txt"><b>{texto}</b></span>
         <Chevron />
@@ -499,14 +501,128 @@ export function useDescargarDatos(): { descargando: boolean; error: string | nul
 export function EsqueletoCuenta() {
   const t = useTranslations();
   return (
-    <div className="cu-esq-cards" aria-busy="true" aria-label={t("account_cargando_aria")}>
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="cu-esq-card">
-          <span className="cu-esq" style={{ width: `${62 - i * 8}%`, height: 20 }} />
-          <span className="cu-esq" style={{ width: `${88 - i * 6}%` }} />
-          <span className="cu-esq" style={{ width: `${48 + i * 7}%` }} />
+    <div className="cu-esq-cards" role="status" aria-live="polite">
+      <span className="sr-only">{t("common_cargando")}</span>
+      <div aria-hidden="true" style={{ display: "contents" }}>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="cu-esq-card">
+            <span className="cu-esq" style={{ width: `${62 - i * 8}%`, height: 20 }} />
+            <span className="cu-esq" style={{ width: `${88 - i * 6}%` }} />
+            <span className="cu-esq" style={{ width: `${48 + i * 7}%` }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Fila inerte con la forma de una celda de Cuenta: icono y rótulo reales, valor de hueso si se espera. */
+function FilaEsq({ icono, texto, valorHueso, peligro = false, vennett = false }: {
+  icono?: Glifo; texto: string; valorHueso?: number; peligro?: boolean; vennett?: boolean;
+}) {
+  return (
+    <li>
+      <span className={`cu-celda${icono || vennett ? " con-ico" : ""}${peligro ? " peligro" : ""}`}>
+        {vennett ? <IconoVennett /> : icono ? <Icono glifo={icono} peligro={peligro} /> : null}
+        <span className="cu-txt"><b>{texto}</b></span>
+        {valorHueso ? <span className="cu-esq" style={{ width: valorHueso, height: 14 }} /> : null}
+        <Chevron />
+      </span>
+    </li>
+  );
+}
+
+/** Inicio de Cuenta en espera: rótulos reales y hueso solo donde el dato decide el valor. */
+export function EsqueletoCuentaInicio() {
+  const t = useTranslations();
+  return (
+    <div role="status" aria-live="polite">
+      <span className="sr-only">{t("common_cargando")}</span>
+      <div>
+        <ul className="cu-grupo cu-grupo-perfil">
+          <li>
+            <span className="cu-celda cu-yo">
+              <span className="esqueleto-bloque" style={{ width: 44, height: 44, borderRadius: 999 }} />
+              <span className="cu-txt">
+                <span className="cu-esq" style={{ width: 150, height: 16 }} />
+                <span className="cu-esq" style={{ width: 190, height: 13, marginTop: 6 }} />
+              </span>
+              <Chevron />
+            </span>
+          </li>
+        </ul>
+        {asistentesMcpHabilitado() && (
+          <ul className="cu-grupo cu-grupo-asist">
+            <FilaEsq vennett texto={t("app_cuenta_asistentes_titulo")} valorHueso={90} />
+          </ul>
+        )}
+        <Grupo iconos>
+          <FilaEsq icono="dosPasos" texto={t("account_verificacion")} />
+          <FilaEsq icono="clave" texto={t("account_clave")} />
+        </Grupo>
+        <Grupo iconos>
+          <FilaEsq icono="avisos" texto={t("account_avisos")} valorHueso={90} />
+          <FilaEsq icono="idioma" texto={t("common_idioma")} valorHueso={70} />
+        </Grupo>
+        <Grupo iconos>
+          <FilaEsq icono="descargar" texto={t("account_descargar_datos")} />
+          <FilaEsq icono="borrar" peligro texto={t("account_borrar_cuenta")} />
+        </Grupo>
+      </div>
+    </div>
+  );
+}
+
+/** Menú lateral de escritorio en espera: los rótulos se saben, el perfil y los valores no. */
+export function EsqueletoMenuCuenta() {
+  const t = useTranslations();
+  const locale = useLocale();
+  const idioma = locale === "en" ? t("account_idioma_en") : t("account_idioma_es");
+  const item = (glifo: Glifo, texto: string, peligro = false) => (
+    <span className={`cu-dcitem${peligro ? " peligro" : ""}`}>
+      <Icono glifo={glifo} peligro={peligro} />
+      <span>{texto}</span>
+    </span>
+  );
+  return (
+    <div className="cu-side">
+      <span className="cu-perfil">
+        <span className="esqueleto-bloque" style={{ width: 40, height: 40, borderRadius: 999 }} />
+        <span className="cu-perfil-txt">
+          <span className="cu-esq" style={{ width: 120, height: 15 }} />
+          <span className="cu-esq" style={{ width: 160, height: 12, marginTop: 6 }} />
+        </span>
+      </span>
+      <div className="cu-dgrupo">
+        <p className="cu-dgrupo-cab">{t("account_grupo_cuenta")}</p>
+        {asistentesMcpHabilitado() && item("asistentes", t("app_cuenta_asistentes_titulo"))}
+        {item("dosPasos", t("account_verificacion"))}
+        {item("clave", t("account_clave"))}
+        {item("avisos", t("account_avisos"))}
+        {item("idioma", `${t("common_idioma")} (${idioma})`)}
+        {item("descargar", t("account_descargar_datos"))}
+        {item("borrar", t("account_borrar_cuenta"), true)}
+      </div>
+    </div>
+  );
+}
+
+/** Nombre en la liga en espera (detalle de escritorio): título real, campo y pie de hueso. */
+export function EsqueletoNombreCuenta() {
+  const t = useTranslations();
+  return (
+    <div role="status" aria-live="polite">
+      <span className="sr-only">{t("common_cargando")}</span>
+      <BarraCuenta titulo={t("app_cuenta_nombre_titulo")} />
+      <CuerpoCuenta>
+        <div className="cu-bloque">
+          <span className="cu-esq" style={{ width: "100%", height: 50, borderRadius: 14 }} />
+          <span className="cu-esq" style={{ width: "55%", height: 12, marginTop: 10 }} />
+          <div className="cu-accion-bloque">
+            <button type="button" className="cu-btn-app" disabled>{t("account_guardar")}</button>
+          </div>
         </div>
-      ))}
+      </CuerpoCuenta>
     </div>
   );
 }

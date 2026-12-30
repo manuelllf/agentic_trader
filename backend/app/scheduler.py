@@ -444,6 +444,15 @@ def _liga_formar_job() -> None:
     formar.job()
 
 
+def _liga_warm_job() -> None:
+    # Con la bolsa abierta las copias caducan a los 60 s: se recalientan aquí cada 5 min,
+    # para que la primera visita tras un rato sin tráfico no pague el cálculo frío.
+    from app.liga.rutas_publicas import _sesion_mercado, calentar_clasificacion_portada
+
+    if _sesion_mercado()[1]:
+        calentar_clasificacion_portada()
+
+
 def start_scheduler() -> None:
     if not settings.enable_scheduler:
         logger.info("Scheduler desactivado (ENABLE_SCHEDULER=false)")
@@ -505,6 +514,8 @@ def start_scheduler() -> None:
     # Liga: formar la jornada que ya puede formarse (pasado su corte de las 18:00 ET del día base).
     # Cada 5 minutos: si falta algo o el proceso se reinicia, vuelve a intentarlo solo.
     scheduler.add_job(_liga_formar_job, "interval", minutes=5, id="liga_formar",
+                      replace_existing=True, coalesce=True)
+    scheduler.add_job(_liga_warm_job, "interval", minutes=5, id="liga_warm",
                       replace_existing=True, coalesce=True)
     # Liga: cierres de lo que está en cartera + SPY, 17:15 ET (cierre + margen de la fuente).
     scheduler.add_job(

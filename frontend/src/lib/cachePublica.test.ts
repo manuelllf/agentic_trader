@@ -9,6 +9,7 @@ import { paginaPublicaIdioma, idiomaDeRuta } from "../i18n/locale";
 import { RUTAS_CALCULADORAS, rutaEnIngles } from "../i18n/rutas";
 import {
   cabeceraCdnCache,
+  esCascaraApp,
   esPaginaPublicaCacheable,
   reglasCachePublica,
   ttlCachePublica,
@@ -88,9 +89,6 @@ const NO_CACHEABLES = new Set([
   "/confirmar",
   "/crear",
   "/crear/[id]",
-  "/cuenta",
-  "/cuenta/asistentes",
-  "/cuenta/avisos",
   "/cuenta/borrar",
   "/cuenta/clave",
   "/cuenta/datos",
@@ -99,19 +97,16 @@ const NO_CACHEABLES = new Set([
   "/cuenta/plan",
   "/cuenta/verificacion",
   "/entrar",
-  "/ficha/[id]",
-  "/liga",
-  "/mias",
   "/muestrario",
   "/oauth/consent",
-  "/privadas",
-  "/privadas/[id]",
   "/recuperar",
   "/registrar",
   "/restablecer",
 ]);
 
 function ejemplosDeRuta(rutaPlantilla: string): string[] {
+  // Las carcasas de la app no tienen variante /en: su ruta es solo ella.
+  if (esCascaraApp(rutaPlantilla)) return [rutaPlantilla];
   if (rutaPlantilla === "/pantallas") return ["/screener", "/en/screener"];
   if (rutaPlantilla === "/pantallas/[slug]") {
     return PANTALLAS.flatMap((p) => [`/screener/${p.slug}`, `/en/screener/${p.slugEn}`]);
@@ -196,16 +191,17 @@ describe("cachePublica: lista blanca y TTL", () => {
     const prohibidas = [
       "/admin",
       "/admin/alpha",
-      "/mias",
-      "/cuenta",
-      "/cuenta/asistentes",
+      "/cuenta/clave",
+      "/cuenta/datos",
+      "/cuenta/legal",
+      "/cuenta/nombre",
+      "/cuenta/plan",
+      "/cuenta/verificacion",
+      "/cuenta/borrar",
       "/crear",
       "/crear/12",
-      "/ficha/12",
-      "/privadas",
-      "/privadas/abc",
-      "/liga",
-      "/en/liga",
+      "/en/cuenta/clave",
+      "/en/cuenta/borrar",
       "/muestrario",
       "/entrar",
       "/en/sign-in",
@@ -263,9 +259,27 @@ describe("cachePublica: lista blanca y TTL", () => {
       expect(regla.source).not.toBe("/en/:path*");
       expect(regla.missing).toEqual([{ type: "header", key: "rsc" }]);
       expect(regla.headers).toEqual([
-        { key: "Vercel-CDN-Cache-Control", value: expect.stringMatching(/^public, s-maxage=(300|3600|86400), stale-while-revalidate=(300|3600|86400)$/) },
+        { key: "Vercel-CDN-Cache-Control", value: expect.stringMatching(/^public, s-maxage=(60|300|3600|86400), stale-while-revalidate=(60|300|3600|86400)$/) },
         { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
       ]);
+    }
+  });
+
+  it("ninguna regla de cabecera alcanza una página que el proxy no trata como cacheable", () => {
+    for (const ruta of ["/cuenta/clave", "/cuenta/datos", "/cuenta/borrar", "/cuenta/nombre", "/en/cuenta/clave"]) {
+      const alcanzan = reglasCachePublica().filter((r) =>
+        new RegExp(`^${r.source.replace(/:[a-z]+/gi, "[^/]+")}$`).test(ruta));
+      expect(alcanzan.map((r) => r.source), ruta).toEqual([]);
+    }
+  });
+
+  it("las carcasas de la app tienen TTL 60 y las sensibles de cuenta quedan fuera", () => {
+    for (const ruta of ["/liga", "/mias", "/privadas", "/privadas/abc", "/cuenta", "/cuenta/avisos", "/cuenta/asistentes", "/ficha/est-1", "/en/liga", "/en/mias", "/en/privadas", "/en/privadas/abc", "/en/cuenta", "/en/cuenta/avisos", "/en/ficha/est-1"]) {
+      expect(ttlCachePublica(ruta), ruta).toBe(60);
+      expect(esCascaraApp(ruta), ruta).toBe(true);
+    }
+    for (const ruta of ["/cuenta/clave", "/cuenta/datos", "/cuenta/borrar"]) {
+      expect(ttlCachePublica(ruta), ruta).toBeNull();
     }
   });
 
@@ -274,6 +288,8 @@ describe("cachePublica: lista blanca y TTL", () => {
       const plantilla = rutaDeFichero(fichero);
       if (NO_CACHEABLES.has(plantilla)) continue;
       for (const ejemplo of ejemplosDeRuta(plantilla)) {
+        // La carcasa fija su idioma en el rewrite del proxy (_idioma), no en la ruta.
+        if (esCascaraApp(ejemplo)) continue;
         const fijadoPorRuta = idiomaDeRuta(ejemplo) !== null || paginaPublicaIdioma(ejemplo);
         expect(fijadoPorRuta, `${ejemplo} (desde ${plantilla})`).toBe(true);
       }

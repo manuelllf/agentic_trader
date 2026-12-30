@@ -2,7 +2,7 @@
 // nota para el admin en la base, con el código del error (el mismo que sale en el servidor).
 import { tokenSesion } from "./supabase";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { API_URL } from "@/lib/apiOrigen";
 const EVENTO = "liguilla-error";
 
 export type AvisoError = { codigo: string | null; pantalla: string; mensaje: string };

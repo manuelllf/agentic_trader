@@ -190,6 +190,7 @@ const LISTA: ListaResumen = {
 const RESUMEN: SeguimientoResumen = {
   carteras: [CARTERA],
   listas: [LISTA],
+  cotizaciones_pendientes: false,
   hora_consulta: "10:30",
 };
 
@@ -652,7 +653,7 @@ describe("VistaSeguimiento", () => {
   });
 
   it("pinta el estado vacío sin carteras ni listas, con un botón para crear", async () => {
-    estado.resumen = { carteras: [], listas: [], hora_consulta: "10:30" };
+    estado.resumen = { carteras: [], listas: [], cotizaciones_pendientes: false, hora_consulta: "10:30" };
     montarVista({ escritorio: false });
     await esperar();
     expect(caja.textContent).toContain("Tu seguimiento");
@@ -693,6 +694,7 @@ describe("VistaSeguimiento", () => {
     estado.resumen = {
       carteras: [{ id: "c1", nombre: "Vacía", estrategia_id: null, empresas: 0, valor: "0", dif: null }],
       listas: [],
+      cotizaciones_pendientes: false,
       hora_consulta: "10:30",
     };
     estado.detalle = {
@@ -1311,11 +1313,13 @@ describe("Seguimiento como páginas empujadas", () => {
     expect(caja.querySelector(".sg-datos b.mal")?.textContent).toContain("−");
   });
 
-  it("cargando en escritorio ya reparte lista y detalle en dos columnas", () => {
+  it("cargando en escritorio reparte dos columnas con el selector y sin filas aún", () => {
     estado.llamar.mockImplementation(() => new Promise(() => {}));
     montarVista();
-    expect(caja.querySelector(".mi-desk > .mi-maestro .mi-esq-lista")).toBeTruthy();
-    expect(caja.querySelector(".mi-desk > .mi-detalle .mi-esq-curva")).toBeTruthy();
+    expect(caja.querySelector(".mi-desk > .mi-maestro")).toBeTruthy();
+    expect(caja.querySelector(".mi-desk > .mi-maestro .mi-esq-lista")).toBeNull();
+    expect(caja.querySelector(".mi-desk > .mi-detalle .mi-esq-curva")).toBeNull();
+    expect(caja.querySelector(".mi-detalle [role=\"status\"]")).toBeTruthy();
   });
 
   it("si falla la carga de un periodo muestra error con Reintentar en la grafica", async () => {

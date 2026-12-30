@@ -90,6 +90,8 @@ class SeguimientoOut(BaseModel):
     carteras: list[CarteraResumenOut]
     listas: list[ListaResumenOut]
     hora_consulta: str
+    # True: la descarga de hoy sigue en vuelo tras una espera corta; el cliente repite en segundos.
+    cotizaciones_pendientes: bool = False
 
 
 class IdOut(BaseModel):
@@ -717,15 +719,26 @@ def _leer_cierres(tickers: list[str], desde: date, hasta: date) -> dict[str, lis
         sistema.close()
 
 
-def _filas_vivas(db: Session, tickers: list[str]) -> tuple[dict[str, dict], str | None]:
+def _filas_vivas(db: Session, tickers: list[str],
+                 recargar: bool = True,
+                 espera_pendiente: list | None = None) -> tuple[dict[str, dict], str | None]:
     """Precio, cambio del día y hora de consulta por ticker con la caché fresca compartida.
-    Si un ticker no llega fresco usa los cierres guardados; la pública es de inscripciones."""
+    Si un ticker no llega fresco usa los cierres guardados; la pública es de inscripciones.
+    Con `recargar` falso no se descarga en la petición: se espera un cuarto de segundo a la
+    descarga ya lanzada y, si no llegó, `espera_pendiente` recibe True (se sirve lo guardado)."""
     del db
     salida: dict[str, dict] = {}
     if not tickers:
         return salida, None
     try:
-        fresco = diario.vivo_tickers(tickers)
+        if recargar:
+            fresco = diario.vivo_tickers(tickers)
+        else:
+            diario.lanzar_cotizaciones(tickers)
+            completo = diario.esperar_cotizaciones(tickers, 0.25)
+            if espera_pendiente is not None:
+                espera_pendiente.append(not completo)
+            fresco = diario.vivo_desde_cotizaciones(diario.cotizaciones_en_cache(tickers))
     except Exception:
         fresco = {}
     hoy = _hoy_ny()
@@ -1714,14 +1727,12 @@ def _liberar_conexion(db: Session) -> None:
 @contextmanager
 def _escritura(ident):  # noqa: ANN001, ANN202
     # La escritura abre su propia sesion de usuario tras soltar la primera: una transaccion sola,
-    # con la puerta aal2 comprobada dentro (503 si no se puede comprobar, 403 si no pasa).
-    from app.liga.auth import _exigir_segundo_paso
+    # con la puerta aal2 en el gancho de arranque (503 si no se puede comprobar, 403 si no pasa).
     from app.liga.db import sesion_como
 
     puerta = True
     try:
-        with sesion_como(ident) as db:
-            _exigir_segundo_paso(db, ident)
+        with sesion_como(ident, exigir_puerta=True) as db:
             puerta = False
             yield db
     except HTTPException:
@@ -2801,7 +2812,11 @@ def resumen_seguimiento(ident: Identidad = Depends(require_usuario),
         db, set(vis_resumen), visibilidad_por_id=vis_resumen)
     _liberar_conexion(db)
     cache_estrategia = _completar_estrategia(db, tickers_resumen, visibilidad_por_id=vis_resumen)
-    vivo, hora = _filas_vivas(db, sorted({*tickers, "SPY"})) if tickers else ({}, None)
+    # El resumen se sondea cada 2 min: espera acotada (0,25 s) y lo guardado mientras tanto.
+    pendientes_cot: list = []
+    vivo, hora = (_filas_vivas(db, sorted({*tickers, "SPY"}), recargar=False,
+                              espera_pendiente=pendientes_cot)
+                  if tickers else ({}, None))
     nombres = _nombres_empresas(tickers) if tickers else {}
     # Cierres y splits se piden una vez para todas las carteras.
     # Cierres y splits una sola vez para todas las carteras, ya fusionados con el vivo:
@@ -2885,7 +2900,8 @@ def resumen_seguimiento(ident: Identidad = Depends(require_usuario),
             id=lista.id, nombre=lista.nombre, empresas=len(suyos), items=suyos,
             precios=[_precio_out(t) for t in suyos]))
     return SeguimientoOut(carteras=carteras_out, listas=listas_out,
-                          hora_consulta=hora or "")
+                          hora_consulta=hora or "",
+                          cotizaciones_pendientes=bool(pendientes_cot and pendientes_cot[0]))
 
 
 # --- Carteras -----------------------------------------------------------------------------------

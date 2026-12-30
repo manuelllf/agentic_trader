@@ -120,6 +120,26 @@ def cerrar_foto(db, foto_id: int, completa: bool, capturados: int) -> None:  # n
     """Cierra la foto que abrió `foto_del_escaneo`: completa si el escaneo recorrió todos los
     nombres, fallida si se abortó antes."""
     _cerrar_foto(db, foto_id, "completa" if completa else "fallida", capturados)
+    if completa:
+        # Foto nueva en la BD: la referencia cacheada de la previa ya no vale.
+        try:
+            from app.liga.estrategias import (
+                olvidar_jornada_referencia,
+                olvidar_nombres_foto,
+                precargar_contexto_referencia,
+            )
+
+            olvidar_jornada_referencia()
+            olvidar_nombres_foto()
+            precargar_contexto_referencia()
+        except Exception:
+            pass
+        try:
+            from app.liga.rutas_publicas import marcar_olvido
+
+            marcar_olvido(db)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def capturar(db, alcance: str = "nasdaq", limite: int | None = None,  # noqa: ANN001

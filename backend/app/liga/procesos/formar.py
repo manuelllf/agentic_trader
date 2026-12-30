@@ -613,6 +613,10 @@ def ejecutar(jornada_id: int, fabrica: Fabrica = fabrica_sistema, actor: str | N
             from app.liga import avisos
 
             avisos.avisar_formacion(jornada_id, fabrica)
+            # La jornada ya existe formada: las cachés se vencen y se rehacen detrás.
+            from app.liga.rutas_publicas import olvidar_todo
+
+            olvidar_todo(duro=False)
             return hecho
     except Exception as e:
         auditar_fallo(fabrica, "formar", f"jornada:{jornada_id}", e, actor)

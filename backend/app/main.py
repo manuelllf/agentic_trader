@@ -34,6 +34,7 @@ from app.errores import codigo_error, mensaje_interno
 from app.liga.filtro_logs import instalar as instalar_filtro_logs
 from app.liga.filtro_logs import instalar_en_uvicorn as instalar_filtro_logs_uvicorn
 from app.liga.rutas import router as liga_router
+from app.liga.rutas_pantalla import router as liga_pantalla_router
 from app.liga.rutas_intenciones import router as liga_intenciones_router
 from app.liga.rutas_blog import router as blog_router, router_admin as blog_admin_router
 from app.criptico.rutas import router as criptico_router
@@ -118,12 +119,22 @@ def _precalentar_mercado() -> None:
     import threading
 
     def run() -> None:
+        from app.liga.estrategias import contexto_de_referencia
         from app.liga.mercado_stats import precalentar
 
         try:
+            # Foto y notas primero: la primera previa tras el despliegue no paga la carga fría.
+            contexto_de_referencia()
             precalentar()
         except Exception:
             logging.getLogger(__name__).exception("Precalentar el mercado falló")
+        try:
+            # Portada y clasificación detrás: la primera visita tras el despliegue no las paga.
+            from app.liga.rutas_publicas import calentar_clasificacion_portada
+
+            calentar_clasificacion_portada()
+        except Exception:
+            logging.getLogger(__name__).exception("Calentar portada y clasificación falló")
 
     threading.Thread(target=run, daemon=True, name="mercado-precalentado").start()
 
@@ -207,14 +218,29 @@ async def presentation_language(request: Request, call_next):
         current_locale.reset(token)
 
 
+_UMBRAL_LENTA_LIGA_S = 0.3
+
+
+def _instalar_contadores_sql() -> None:
+    from app.db import engine, engine_sistema
+    from app.liga.registro_lento import instalar
+
+    instalar(engine)
+    instalar(engine_sistema)
+
+
 @app.middleware("http")
 async def _log_peticiones_lentas(request: Request, call_next):  # noqa: ANN001, ANN202
-    """Solo las que pasan de 1 s: sin métricas en Railway, es la única forma de ver cuál frena.
-    Un error no controlado se convierte aquí en un 500 normal: si escapara, lo respondería el
-    servidor sin cabeceras CORS y el navegador lo enseñaría como «sin conexión»."""
+    """Las de la liga que pasan de 300 ms dejan una línea con ruta y totales SQL (sin parámetros);
+    el resto, solo las de más de 1 s como hasta ahora. Un error no controlado se convierte
+    aquí en un 500 normal: si escapara, saldría sin CORS y parecería «sin conexión»."""
+    from app.liga.registro_lento import contar_sql, linea_lenta
+
+    _instalar_contadores_sql()
     t0 = time.monotonic()
     try:
-        respuesta = await call_next(request)
+        with contar_sql() as contador:
+            respuesta = await call_next(request)
     except Exception:
         codigo = codigo_error()
         logging.getLogger(__name__).exception("Error no controlado [%s]: %s %s", codigo,
@@ -222,7 +248,11 @@ async def _log_peticiones_lentas(request: Request, call_next):  # noqa: ANN001, 
         return JSONResponse({"detail": mensaje_interno(codigo), "codigo": codigo},
                             status_code=500)
     dur = time.monotonic() - t0
-    if dur >= _LENTA_S:
+    if request.url.path.startswith("/liga/") and dur >= _UMBRAL_LENTA_LIGA_S:
+        ruta = request.scope.get("route")
+        plantilla = getattr(ruta, "path", None) or "/liga/sin_ruta"
+        logging.getLogger(__name__).warning(linea_lenta(plantilla, dur * 1000, contador))
+    elif dur >= _LENTA_S:
         rss = recursos.rss_mb()
         logging.getLogger(__name__).warning(
             "Petición lenta: %s %s %.1fs (%s)%s", request.method, request.url.path, dur,
@@ -244,6 +274,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["Retry-After"],
+    max_age=86400,
 )
 
 _CABECERAS_SEGURIDAD = {
@@ -289,6 +320,7 @@ app.include_router(router, dependencies=[Depends(require_auth)])
 app.include_router(momentum_router, dependencies=[Depends(require_auth)])
 # La liga trae sus propias puertas por ruta (identidad de Supabase y RLS).
 app.include_router(liga_router)
+app.include_router(liga_pantalla_router, prefix="/liga")
 app.include_router(liga_intenciones_router)
 app.include_router(blog_router)
 app.include_router(criptico_router)

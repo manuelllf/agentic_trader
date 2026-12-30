@@ -14,9 +14,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.liga import cambios
+from app.liga.auth import Identidad
 from app.liga.db import db_usuario
 from app.liga.procesos import diario
-from app.liga.rutas_publicas import EscudoOut, _general_viva, _temporada
+from app.liga.rutas_publicas import EscudoOut, _temporada
+from app.liga.rutas_publicas import clasificacion as _clasificacion
 
 router = APIRouter(tags=["liga-app"])
 
@@ -65,9 +67,11 @@ def widget(db: Session = Depends(db_usuario)) -> WidgetOut:
     sp = Decimal(str(vivo["sp"])) if vivo and vivo.get("sp") is not None else None
     puestos: dict = {}
     if sp is not None:
+        # La misma copia cacheada que sirve la tabla pública: el widget no recalcula la viva.
         t = _temporada(db, en_juego.temporada_id)
-        clasificacion = _general_viva(db, t, en_juego, vivo, 0, 10_000, None, True)
-        puestos = {f.equipo.id: f for f in clasificacion.filas}
+        tabla = _clasificacion(temporada=t.id, desde=0, cuantos=10000, alias=None,
+                               db=db, ident=Identidad(uid="", aal="aal2", claims={}))
+        puestos = {f.equipo.id: f for f in tabla.filas if f.equipo.id}
 
     estrategias = []
     for e in mias:

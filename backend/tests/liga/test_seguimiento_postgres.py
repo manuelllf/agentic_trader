@@ -62,6 +62,8 @@ def api(monkeypatch):  # noqa: ANN001, ANN201
     monkeypatch.setattr(rs, "_nombres_empresas", lambda tickers: {})
     monkeypatch.setattr(rs, "_leer_cierres", lambda *a: {})
     monkeypatch.setattr(diario, "vivo_tickers", lambda tickers: {})
+    monkeypatch.setattr(diario, "cotizaciones_en_cache", lambda tickers: {})
+    monkeypatch.setattr(diario, "lanzar_cotizaciones", lambda tickers: None)
 
     def headers(uid: str) -> dict[str, str]:
         now = int(time.time())

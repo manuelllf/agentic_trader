@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import { destinoSiFaltaAal2 } from "./SesionContext";
+import { destinoSiFaltaAal2, esRutaPublicaSinYo } from "./SesionContext";
 
 describe("destinoSiFaltaAal2 (E4)", () => {
   it("conserva el destino actual en next al mandar a entrar", () => {
@@ -18,5 +18,22 @@ describe("destinoSiFaltaAal2 (E4)", () => {
     // En inglés la entrada es /sign-in (rutas.ts): exenta igual que /entrar, o bucle.
     expect(destinoSiFaltaAal2("/en/sign-in", "")).toBeNull();
     expect(destinoSiFaltaAal2("/sign-in", "")).toBeNull();
+  });
+});
+
+describe("esRutaPublicaSinYo", () => {
+  it("las páginas públicas no piden el perfil aunque haya sesión", () => {
+    for (const ruta of ["/", "/como-funciona", "/estrategias", "/calculadoras/cagr",
+      "/aprender", "/pantallas", "/legal/cookies", "/contacto", "/quienes-somos",
+      "/politica-editorial", "/mcp", "/en/legal", "/en"]) {
+      expect(esRutaPublicaSinYo(ruta), ruta).toBe(true);
+    }
+  });
+
+  it("las pantallas de la app sí lo piden", () => {
+    for (const ruta of ["/liga", "/mias", "/cuenta", "/cuenta/avisos", "/privadas",
+      "/ficha/e1", "/crear", "/avisos-alta", "/completar"]) {
+      expect(esRutaPublicaSinYo(ruta), ruta).toBe(false);
+    }
   });
 });

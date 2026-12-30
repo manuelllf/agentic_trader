@@ -681,6 +681,19 @@ def run_scan_and_store(db: Session, sample_size: int | None = None,
                                   error=f["error"], raw=f["raw"]))
         db.commit()
         scan_run_id = run.id
+        # Escaneo nuevo en la BD: la referencia cacheada de la previa ya no vale.
+        try:
+            from app.liga.estrategias import (
+                olvidar_jornada_referencia,
+                olvidar_nombres_foto,
+                precargar_contexto_referencia,
+            )
+
+            olvidar_jornada_referencia()
+            olvidar_nombres_foto()
+            precargar_contexto_referencia()
+        except Exception:
+            pass
     except Exception:
         logger.exception("No se pudo persistir ScanRun (no aborta el escaneo).")
         scan_run_id = None

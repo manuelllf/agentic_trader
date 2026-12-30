@@ -4,8 +4,8 @@ import Link from "@/components/Enlace";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
-import { misLigas, type LigaResumen } from "@/lib/liga/api";
-import { useCache } from "@/lib/liga/cache";
+import { misLigas, verLiga, type LigaResumen } from "@/lib/liga/api";
+import { precargar, useCache } from "@/lib/liga/cache";
 import { prepararNavegacionDesdeHoja } from "@/lib/liga/capas";
 import { BarraPestanas, ErrorLiga } from "../_ui";
 import { useMediaResuelta } from "../_ui/useMedia";
@@ -15,26 +15,6 @@ import { PrivadasProvider, type EstadoPrivadas } from "./PrivadasContext";
 import "../liga/ranking.css";
 import "./privadas.css";
 
-function EsqueletoLigas({ filas = 4 }: { filas?: number }) {
-  const t = useTranslations();
-  return (
-    <div role="status" aria-live="polite">
-      <span className="sr-only">{t("common_cargando")}</span>
-      <div className="pv-grupo-lista" aria-hidden="true">
-        {Array.from({ length: filas }, (_, i) => (
-          <div key={i} className="pv-fila">
-            <span className="pv-fila-t" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span className="esqueleto-bloque" style={{ width: `${64 - i * 8}%`, height: 16 }} />
-              <span className="esqueleto-bloque" style={{ width: "46%", height: 12 }} />
-            </span>
-            <span className="esqueleto-bloque" style={{ width: 24, height: 24, borderRadius: 12 }} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** Fila de la lista maestra en escritorio: nombre, papel en la liga y personas. */
 function FilaMaestro({ liga, activa }: { liga: LigaResumen; activa: boolean }) {
   const t = useTranslations();
@@ -42,11 +22,14 @@ function FilaMaestro({ liga, activa }: { liga: LigaResumen; activa: boolean }) {
   const gente = liga.n_miembros === 1
     ? t("private_leagues_only_you")
     : t("private_leagues_people", { count: liga.n_miembros });
+  const acercar = () => precargar(`liga:${liga.id}`, (senal) => verLiga(liga.id, senal));
   return (
     <Link
       href={`/privadas/${liga.id}`}
+      prefetch={false}
       className={`pv-fila${activa ? " activa" : ""}`}
       aria-current={activa ? "page" : undefined}
+      onPointerEnter={acercar} onPointerDown={acercar} onFocus={acercar}
     >
       <span className="pv-fila-t">
         <b>{liga.nombre}</b>
@@ -126,9 +109,7 @@ export function MarcoPrivadas({ children }: { children: ReactNode }) {
               </button>
             </div>
 
-            {cargandoLista ? (
-              <EsqueletoLigas />
-            ) : fallo || typeof ligas === "string" ? (
+            {cargandoLista ? null : fallo || typeof ligas === "string" ? (
               <ErrorLiga
                 titulo={t("private_leagues_load_error")}
                 mensaje={typeof ligas === "string" ? ligas : t("private_leagues_retry_later")}

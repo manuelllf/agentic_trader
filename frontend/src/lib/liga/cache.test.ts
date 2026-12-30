@@ -3,7 +3,7 @@ import { act } from "react";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clavePreviewHoy, estaVencida, fijar, haFallado, invalidar, limpiarPrivado, obtener, useCache, useCacheLectura } from "./cache";
+import { clavePreviewHoy, estaVencida, fijar, haFallado, invalidar, limpiarPrivado, obtener, registrarSiembraPendiente, useCache, useCacheLectura } from "./cache";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -169,6 +169,29 @@ describe("caché de la liga", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("antes de la siembra de pantalla no pide, y si llega sembrado no pide", async () => {
+    invalidar("siembra:1");
+    let resolverSiembra!: () => void;
+    registrarSiembraPendiente(new Promise<void>((r) => { resolverSiembra = r; }));
+    const lector = vi.fn(async () => "red");
+    function Sonda() {
+      useCache<string>("siembra:1", lector);
+      return null;
+    }
+    const contenedor = document.createElement("div");
+    document.body.append(contenedor);
+    const raiz = createRoot(contenedor);
+    act(() => raiz.render(createElement(Sonda)));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(lector).not.toHaveBeenCalled();
+    fijar("siembra:1", "sembrado");
+    resolverSiembra();
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(lector).not.toHaveBeenCalled();
+    act(() => raiz.unmount());
+    contenedor.remove();
   });
 
   it("null es un dato válido (sin perfil) y no cuenta como fallo", async () => {

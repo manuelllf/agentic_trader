@@ -5,6 +5,8 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { normalizeLocale } from "@/i18n/locale";
 import { porcentaje, signo } from "@vennett/liga-dominio";
 import { Escudo, type EscudoValor } from "../_ui/Escudo";
+import { HuesoLin } from "../_ui/Esqueleto";
+import type { SemillaFicha } from "@/lib/liga/ficha";
 import { useMedia } from "../_ui/useMedia";
 import type { ClaveCasa } from "../_ui/casa";
 import "./ranking.css";
@@ -13,6 +15,10 @@ import "./ranking.css";
 
 export interface FilaRanking {
   clave: string;
+  /** Estrategia que abre la fila, cuando la hay; alimenta la precarga en segundo plano. */
+  id?: string | null;
+  /** Encabezado ya conocido de la fila, para pintar la ficha al instante al abrirla. */
+  semilla?: SemillaFicha;
   puesto: number;
   /** Puestos subidos (positivo) o bajados (negativo) desde el corte anterior. */
   movimiento?: number | null;
@@ -81,10 +87,11 @@ function ContenidoFilaRanking({ fila, primero = false, plana = false, ancha = fa
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
   const movimiento = fila.movimiento ?? 0;
+  const alAcercar = fila.alAcercar;
   return (
     <>
       <button type="button" className="lv-fila-abre" onClick={fila.onAbrir}
-        onPointerEnter={fila.alAcercar} onFocus={fila.alAcercar}>
+        onPointerEnter={alAcercar} onPointerDown={alAcercar} onFocus={alAcercar}>
         <span className={`lv-pos num${fila.puesto === 1 && primero ? " primero" : ""}`}>
           {fila.puesto}
           {movimiento !== 0 && (
@@ -124,7 +131,7 @@ function FilaRankingItem({ fila, alRef, primero = false, seleccionada = false, p
   );
 }
 
-/** Esqueleto con la forma de la fila: puesto, baldosa, una línea de nombre, gráfica y cifras. */
+/** Esqueleto con la forma de la fila: puesto vacío, baldosa, nombre, línea suave y las dos cifras. */
 export function EsqueletoRanking({ filas = 5 }: { filas?: number }) {
   const t = useTranslations();
   return (
@@ -134,12 +141,18 @@ export function EsqueletoRanking({ filas = 5 }: { filas?: number }) {
         {Array.from({ length: filas }, (_, i) => (
           <li key={i} className="lv-fila">
             <span className="lv-fila-abre">
-              <span />
-              <span className="esqueleto-bloque" style={{ width: 32, height: 32, borderRadius: 9 }} />
-              <span className="esqueleto-bloque" style={{ width: `${62 - (i % 3) * 12}%`, height: 14 }} />
-              <span />
+              <span className="lv-pos num" />
+              <span className="crest esqueleto-bloque" style={{ borderRadius: 9 }} />
+              <span className="lv-nombre">
+                <span className="esqueleto-bloque" style={{ display: "block", width: `${62 - (i % 3) * 12}%`, height: 14 }} />
+              </span>
+              <span className="lv-grafica esq-graf" />
             </span>
-            <span className="esqueleto-bloque" style={{ justifySelf: "end", width: 70, height: 32, borderRadius: 8 }} />
+            <span className="lv-cifras">
+              <HuesoLin ancho={57} alto={12} />
+              <span style={{ height: 4 }} />
+              <HuesoLin ancho={74} alto={10} />
+            </span>
           </li>
         ))}
       </ul>

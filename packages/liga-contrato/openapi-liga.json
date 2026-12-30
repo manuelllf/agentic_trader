@@ -1851,6 +1851,11 @@
             "title": "Mias",
             "type": "array"
           },
+          "propias": {
+            "default": false,
+            "title": "Propias",
+            "type": "boolean"
+          },
           "sp_temporada": {
             "anyOf": [
               {
@@ -7326,6 +7331,62 @@
         "title": "OrigenPanel",
         "type": "object"
       },
+      "PantallaCuenta": {
+        "properties": {
+          "avisos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListaAvisosOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Avisos"
+          },
+          "creditos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CreditosOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Creditos"
+          },
+          "primeros_pasos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrimerosPasos"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Primeros Pasos"
+          },
+          "yo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Yo"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Yo"
+          }
+        },
+        "required": [
+          "yo",
+          "avisos",
+          "creditos",
+          "primeros_pasos"
+        ],
+        "title": "PantallaCuenta",
+        "type": "object"
+      },
       "PantallaDetalleOut": {
         "properties": {
           "pantalla": {
@@ -7347,6 +7408,38 @@
           "snapshot"
         ],
         "title": "PantallaDetalleOut",
+        "type": "object"
+      },
+      "PantallaFicha": {
+        "properties": {
+          "dia": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiaFichaOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Dia"
+          },
+          "ficha": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FichaOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Ficha"
+          }
+        },
+        "required": [
+          "ficha",
+          "dia"
+        ],
+        "title": "PantallaFicha",
         "type": "object"
       },
       "PantallaIndexItemOut": {
@@ -7489,6 +7582,50 @@
         "title": "PantallaIndexItemOut",
         "type": "object"
       },
+      "PantallaLiga": {
+        "properties": {
+          "clasificacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Clasificacion"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Clasificacion"
+          },
+          "portada": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Portada"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Portada"
+          },
+          "recientes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JornadasRecientesOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Recientes"
+          }
+        },
+        "required": [
+          "portada",
+          "clasificacion",
+          "recientes"
+        ],
+        "title": "PantallaLiga",
+        "type": "object"
+      },
       "PantallaMetaOut": {
         "properties": {
           "clave": {
@@ -7580,6 +7717,250 @@
           "disponible"
         ],
         "title": "PantallaMetaOut",
+        "type": "object"
+      },
+      "PantallaMias": {
+        "properties": {
+          "borrador_nueva": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BorradorOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Borrador Nueva"
+          },
+          "catalogo": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Catalogo"
+          },
+          "clasificacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Clasificacion"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Clasificacion"
+          },
+          "estrategias": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EstrategiaOut"
+                },
+                "type": "array"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Estrategias"
+          },
+          "ficha_primera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FichaOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ficha Primera"
+          },
+          "jornada": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JornadaDetalle"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jornada"
+          },
+          "portada": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Portada"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Portada"
+          },
+          "preview_primera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewSeleccionOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Primera"
+          },
+          "seguimiento": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/app__liga__seguimiento__SeguimientoOut"
+                },
+                "type": "array"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Seguimiento"
+          },
+          "ventana": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/VentanaOut"
+                },
+                "type": "array"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Ventana"
+          },
+          "yo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Yo"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Yo"
+          }
+        },
+        "required": [
+          "yo",
+          "estrategias",
+          "ventana",
+          "seguimiento",
+          "borrador_nueva",
+          "catalogo",
+          "portada",
+          "clasificacion",
+          "jornada",
+          "ficha_primera",
+          "preview_primera"
+        ],
+        "title": "PantallaMias",
+        "type": "object"
+      },
+      "PantallaPrivadas": {
+        "properties": {
+          "creditos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CreditosOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Creditos"
+          },
+          "detalle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LigaDetalleOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detalle"
+          },
+          "ligas": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LigaListaOut"
+                },
+                "type": "array"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Ligas"
+          },
+          "yo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Yo"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Yo"
+          }
+        },
+        "required": [
+          "yo",
+          "ligas",
+          "detalle",
+          "creditos"
+        ],
+        "title": "PantallaPrivadas",
+        "type": "object"
+      },
+      "PantallaSeguimiento": {
+        "properties": {
+          "resumen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__liga__rutas_seguimiento__SeguimientoOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              }
+            ],
+            "title": "Resumen"
+          }
+        },
+        "required": [
+          "resumen"
+        ],
+        "title": "PantallaSeguimiento",
         "type": "object"
       },
       "PantallaSnapshotOut": {
@@ -7697,6 +8078,30 @@
           "llamadas"
         ],
         "title": "ParteCosteIA",
+        "type": "object"
+      },
+      "ParteError": {
+        "description": "Una parte de la pantalla no pudo cargarse (las demás sí): código HTTP y mensaje.",
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "error": {
+            "default": true,
+            "title": "Error",
+            "type": "boolean"
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "mensaje"
+        ],
+        "title": "ParteError",
         "type": "object"
       },
       "PendienteOut": {
@@ -7886,6 +8291,16 @@
             "default": 0,
             "title": "Inscritas En Juego",
             "type": "integer"
+          },
+          "jornada_en_juego": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JornadaDetalle"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "proxima": {
             "anyOf": [
@@ -12437,6 +12852,11 @@
             "title": "Carteras",
             "type": "array"
           },
+          "cotizaciones_pendientes": {
+            "default": false,
+            "title": "Cotizaciones Pendientes",
+            "type": "boolean"
+          },
           "hora_consulta": {
             "title": "Hora Consulta",
             "type": "string"
@@ -16836,7 +17256,7 @@
     },
     "/liga/catalogo": {
       "get": {
-        "description": "Con `ampliado` (la app), cada regla trae su frase y salen también las de la BD.",
+        "description": "Con `ampliado` (la app), cada regla trae su frase y salen también las de la BD.\n`estilos_nuevos` lo piden los clientes que ya traen los textos de todos los estilos.",
         "operationId": "catalogo_liga_catalogo_get",
         "parameters": [
           {
@@ -16846,6 +17266,16 @@
             "schema": {
               "default": false,
               "title": "Ampliado",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "estilos_nuevos",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Estilos Nuevos",
               "type": "boolean"
             }
           }
@@ -20124,6 +20554,297 @@
         ]
       }
     },
+    "/liga/pantalla/cuenta": {
+      "get": {
+        "description": "La cuenta en una petición: datos, avisos, créditos y primeros pasos.",
+        "operationId": "pantalla_cuenta_liga_pantalla_cuenta_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantallaCuenta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pantalla Cuenta",
+        "tags": [
+          "liga-pantalla"
+        ]
+      }
+    },
+    "/liga/pantalla/ficha/{id}": {
+      "get": {
+        "description": "La ficha de una estrategia con su intradía, en una sesión y una transacción.\nLa ficha va primero: su fila y su base son las mismas que el dia vuelve a pedir.",
+        "operationId": "pantalla_ficha_liga_pantalla_ficha__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantallaFicha"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pantalla Ficha",
+        "tags": [
+          "liga-pantalla"
+        ]
+      }
+    },
+    "/liga/pantalla/liga": {
+      "get": {
+        "description": "La pantalla de la liga para visitantes y cuentas: portada, tabla y jornadas recientes.",
+        "operationId": "pantalla_liga_liga_pantalla_liga_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantallaLiga"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pantalla Liga",
+        "tags": [
+          "liga-pantalla"
+        ]
+      }
+    },
+    "/liga/pantalla/mias": {
+      "get": {
+        "description": "Mías en una petición: cuenta, estrategias, seguimiento, portada y tabla, y de la primera\nestrategia visible su ficha y su previa de elegidas (antes, dos oleadas más esperando).",
+        "operationId": "pantalla_mias_liga_pantalla_mias_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantallaMias"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pantalla Mias",
+        "tags": [
+          "liga-pantalla"
+        ]
+      }
+    },
+    "/liga/pantalla/privadas": {
+      "get": {
+        "description": "Las ligas privadas de la cuenta y, si se pide una, su detalle.",
+        "operationId": "pantalla_privadas_liga_pantalla_privadas_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "liga_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Liga Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantallaPrivadas"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pantalla Privadas",
+        "tags": [
+          "liga-pantalla"
+        ]
+      }
+    },
+    "/liga/pantalla/seguimiento": {
+      "get": {
+        "description": "El resumen de seguimiento de la cuenta, con su marca de cotizaciones pendientes.",
+        "operationId": "pantalla_seguimiento_liga_pantalla_seguimiento_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantallaSeguimiento"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pantalla Seguimiento",
+        "tags": [
+          "liga-pantalla"
+        ]
+      }
+    },
     "/liga/pruebas/{id}": {
       "get": {
         "operationId": "ver_prueba_liga_pruebas__id__get",
@@ -20495,13 +21216,13 @@
             }
           },
           {
-            "in": "header",
-            "name": "authorization",
+            "in": "query",
+            "name": "propias",
             "required": false,
             "schema": {
-              "default": "",
-              "title": "Authorization",
-              "type": "string"
+              "default": false,
+              "title": "Propias",
+              "type": "boolean"
             }
           }
         ],
@@ -21386,6 +22107,23 @@
         "description": "Usa la imagen global para que todos los borradores compartan referencia.",
         "operationId": "previsualizar_liga_seleccion_preview_post",
         "parameters": [
+          {
+            "in": "query",
+            "name": "solo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "elegidas",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Solo"
+            }
+          },
           {
             "in": "header",
             "name": "authorization",

@@ -1,6 +1,7 @@
 // Cliente de Supabase Auth, solo en el navegador. La API es FastAPI: aquí solo hay cuentas y
 // sesión, nunca lecturas de tablas.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { borrarCalientePrivado } from "./cache";
 import { useSyncExternalStore } from "react";
 import { irAPagina } from "@/lib/navegar";
 import { browserLocale, idiomaDeRuta } from "@/i18n/locale";
@@ -68,6 +69,7 @@ export async function sesionCaducada(): Promise<void> {
   if (quitarIdioma(window.location.pathname) === "/entrar") return;
   try {
     await supabase()?.auth.signOut();
+    borrarCalientePrivado();
   } catch {
     // Sin red o sin sesión que cerrar: se va a entrar igualmente.
   }

@@ -175,13 +175,16 @@ def cambiar_yo(body: CambioYo, ident: Identidad = Depends(require_usuario),
             raise HTTPException(422, "De 3 a 20 caracteres: minúsculas, números, _ o punto.") from e
         raise HTTPException(422, "Ese nombre está reservado. Prueba con otro.") from e
     limites.auditar_cambio_alias(ident.uid, alias)
+    rutas_publicas.marcar_olvido(db)
+    rutas_publicas.olvidar_todo()
     return yo(db)
 
 
 @router.get("/yo", response_model=Yo)
 def yo(db: Session = Depends(db_usuario)) -> Yo:
     fila = db.execute(text("""
-        select p.alias, liga.es_pro() as pro, liga.puede_crear_liga() as puede_crear_liga,
+        select p.id::text as uid, p.alias, liga.es_pro() as pro,
+               liga.puede_crear_liga() as puede_crear_liga,
                exists (select 1 from liga.pases_liga pa
                        where pa.usuario_id = p.id and pa.desde <= now()
                          and (pa.hasta is null or pa.hasta > now())) as pase_liga,
@@ -195,10 +198,14 @@ def yo(db: Session = Depends(db_usuario)) -> Yo:
                    and pu.desde <= now() and (pu.hasta is null or pu.hasta > now())
                  order by pu.desde desc limit 1) as plan_pago_hasta,
                liga.authorize('admin.salas') as admin,
-               liga.aal2() as aal2, privado.idioma,
+               liga.aal2() as aal2, (auth.jwt() ->> 'client_id') is null as sin_cliente,
+               privado.idioma,
                coalesce(privado.avisos_correo, false) as avisos_correo, privado.correo_avisos,
                privado.edad is not null as edad_declarada,
                liga.cuenta_pendiente() as pendiente,
+               liga.authorize(cast('liga.jugar' as liga.permiso)) as puede_jugar,
+               exists (select 1 from liga.recuperaciones_2fa
+                       where usuario_id = p.id and estado = 'pendiente') as recup_pendiente,
                array(select r.rol::text from liga.roles_usuario r
                      where r.usuario_id = p.id order by r.rol) as roles
         from liga.perfiles p
@@ -207,10 +214,15 @@ def yo(db: Session = Depends(db_usuario)) -> Yo:
     """)).one_or_none()
     if fila is None:
         raise HTTPException(404, "No encontramos tu perfil.")
-    # En `aal2` la persona probó que tiene su método: una recuperación pendiente se cancela sola.
+    # En `aal2` una recuperación pendiente se cancela sola, con los datos ya leídos arriba.
     from app.liga import recuperacion
 
-    recuperacion.cancelar_si_aal2(db)
+    recuperacion.cancelar_si_aal2(db, aal2=fila.aal2, uid=fila.uid, sin_cliente=fila.sin_cliente,
+                                  hay_pendiente=bool(fila.recup_pendiente))
+    # Lo ya leído en esta misma consulta se recuerda en la sesión para el resto de la pantalla.
+    if isinstance(getattr(db, "info", None), dict):
+        db.info["es_pro"] = bool(fila.pro)
+        db.info["puede_jugar"] = bool(fila.puede_jugar)
     return Yo(alias=fila.alias, plan="pro" if fila.pro else "gratis",
               puede_crear_liga=fila.puede_crear_liga, pase_liga=fila.pase_liga,
               plan_pago=fila.plan_pago, plan_pago_hasta=fila.plan_pago_hasta,
@@ -423,4 +435,7 @@ def borrar_cuenta(body: BajaIn, ident: Identidad = Depends(require_usuario),
         raise HTTPException(502, translate(
             "api_error_no_se_pudo_cancelar_tu_suscripcion")) from e
     cuenta.borrar_cuenta(ident.uid)
+    # Sus estrategias quedan sin dueño al instante: fuera alias y escudos de todas las cachés.
+    rutas_publicas.marcar_olvido(db)
+    rutas_publicas.olvidar_todo()
     return Response(status_code=204)

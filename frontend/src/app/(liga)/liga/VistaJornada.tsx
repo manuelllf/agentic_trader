@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { escudoCasa } from "../_ui/Escudo";
+import { precargarFicha } from "@/lib/liga/ficha";
 import type { JornadaDetalle, Portada } from "@/lib/liga/api";
 import { fecha, jornadaEmpezada, signo } from "@vennett/liga-dominio";
 import { ListaRanking, type EntradaRanking } from "./ListaRanking";
@@ -17,19 +18,32 @@ export function entradasDeJornada(
 ): EntradaRanking[] {
   const conDatos = detalle.filas.filter((f) => f.rentabilidad !== null);
   // Solo el nombre: la tuya ya va enmarcada y las de la casa llevan su escudo.
-  return conDatos.map((f, i) => ({
-    clave: f.equipo.id ?? `p${i}`,
-    puesto: i + 1,
-    nombre: f.equipo.nombre,
-    sub: "",
-    escudo: f.equipo.casa ? escudoCasa(f.equipo.casa) : f.equipo.escudo,
-    casa: f.equipo.casa,
-    serie: f.serie,
-    vs: f.dif_sp == null ? null : Number(f.dif_sp),
-    rentabilidad: Number(f.rentabilidad),
-    tuya: !f.equipo.casa && !!miAlias && f.equipo.autor === miAlias,
-    onAbrir: () => onAbrir(f.equipo.id),
-  }));
+  return conDatos.map((f, i) => {
+    const id = f.equipo.id;
+    const tuya = !f.equipo.casa && !!miAlias && f.equipo.autor === miAlias;
+    const semilla = id ? {
+      id, nombre: f.equipo.nombre, escudo: f.equipo.escudo, casa: f.equipo.casa,
+      autor: f.equipo.autor, esDueno: tuya,
+      rentabilidad: Number(f.rentabilidad),
+      difSp: f.dif_sp == null ? null : Number(f.dif_sp),
+    } : undefined;
+    return {
+      clave: id ?? `p${i}`,
+      id,
+      semilla,
+      puesto: i + 1,
+      nombre: f.equipo.nombre,
+      sub: "",
+      escudo: f.equipo.casa ? escudoCasa(f.equipo.casa) : f.equipo.escudo,
+      casa: f.equipo.casa,
+      serie: f.serie,
+      vs: f.dif_sp == null ? null : Number(f.dif_sp),
+      rentabilidad: Number(f.rentabilidad),
+      tuya,
+      onAbrir: () => onAbrir(id),
+      alAcercar: id ? () => precargarFicha(id, semilla) : undefined,
+    };
+  });
 }
 
 /** Cabecera de la lista de la semana: el S&P de la jornada si ya hay cifra. */

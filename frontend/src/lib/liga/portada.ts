@@ -1,5 +1,5 @@
 // La página la lee en el servidor: sin `@/lib/api`, que arrastra el cliente de Supabase del navegador.
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { API_URL } from "@/lib/apiOrigen";
 
 // Datos de la demo de la portada (GET /liga/aprender/portada): la foto activa con los 7 estilos fijos.
 export type CincoDemo = { ticker: string; nombre: string; rango: number; nota: number };
@@ -35,7 +35,12 @@ export type PortadaDemo = {
 export type EmpresaRango = { rango: number; ticker: string; nombre: string | null; musd: number | null; sector: string | null };
 
 /** Orden de las ideas en la portada (maqueta v15). */
-export const ORDEN_ESTILOS = ["calidad", "dividendo", "crecimiento", "maduros", "balance", "castigadas", "pequenas"] as const;
+export const ORDEN_ESTILOS = ["calidad", "dividendo", "crecimiento", "maduros", "balance", "castigadas", "pequenas", "defensivas"] as const;
+
+/** Estilos que se pueden enseñar: con un servidor que aún no conoce alguno, ese se omite. */
+export function estilosDePortada(datos: PortadaDemo | null): readonly (typeof ORDEN_ESTILOS)[number][] {
+  return datos ? ORDEN_ESTILOS.filter((k) => datos.estilos?.[k]) : ORDEN_ESTILOS;
+}
 
 // Las cifras de la liga llegan como Decimal serializado ("-10.2000").
 const cifra = (v: unknown): number | null => v === null || v === undefined || v === "" ? null : Number(v);
@@ -74,7 +79,7 @@ export async function leerPortadaDemo(idioma: "es" | "en"): Promise<PortadaDemo 
     const r = await fetch(`${API_URL}/liga/aprender/portada?idioma=${idioma}`, { next: { revalidate: 600 } });
     if (!r.ok) return null;
     const datos = normalizarPortada(await r.json());
-    return ORDEN_ESTILOS.every((k) => datos.estilos[k]) ? datos : null;
+    return estilosDePortada(datos).length > 0 ? datos : null;
   } catch {
     return null;
   }

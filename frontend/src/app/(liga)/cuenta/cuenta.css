@@ -425,7 +425,7 @@ html[data-theme="dark"]:not([data-sin-sesion]) .lg main.cu-pagina { --accent: #6
 }
 .lg .cu-pagina .cu-esq-cards { display: flex; flex-direction: column; gap: 16px; margin-top: 24px; }
 .lg .cu-pagina .cu-esq-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 24px; background: var(--luz-card); }
-.lg .cu-pagina .cu-esq { display: block; height: 14px; border-radius: 6px; background: var(--luz-card2); }
+.lg .cu-pagina .cu-esq { display: block; height: 14px; border-radius: 6px; background: var(--esq); }
 
 /* Aviso breve */
 .lg .cu-pagina .cu-aviso {

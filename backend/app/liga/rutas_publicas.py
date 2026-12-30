@@ -4,14 +4,19 @@ Las carteras de la casa no se publican nunca (D4): aquí solo hay resultados."""
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
+from bisect import bisect_right
+from contextvars import copy_context
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from datetime import time as _hora_dia
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -29,7 +34,8 @@ from app.liga.comparativa import (
     retornos_acumulados,
     series_acumuladas,
 )
-from app.liga.db import db_anon
+from app.liga.db import db_anon, sesion_como
+from app.liga.motor.calendario import HORA_APERTURA, es_dia_de_bolsa, sesiones
 from app.liga.procesos import diario, premio, temporadas
 from app.liga.procesos import pantallas as procesos_pantallas
 from app.liga.procesos.comun import TZ_BOLSA
@@ -105,6 +111,9 @@ class Clasificacion(BaseModel):
     temporada: TemporadaOut
     total: int
     filas: list[FilaClasificacion]
+    # True solo si se pidió `propias=true` y había sesión válida: `mias` puede ir vacío si tus
+    # filas caen dentro de esta página, y la web necesita saber si se honró la petición.
+    propias: bool = False
     # Las del `alias` pedido que quedan fuera de esta página, con su posición real: quien juega
     # se ve aunque esté más abajo de la fila 50. Todo esto ya es público.
     mias: list[FilaClasificacion] = []
@@ -135,15 +144,102 @@ class JornadaDetalle(BaseModel):
 # no las haga cada vez más pesadas.
 _TOPE_FILAS_JORNADA = 200
 _CACHE_PORTADA_TTL = 60.0
+_CACHE_PORTADA_OBSOLETA = 300.0
 _cache_portada: dict[bool, tuple[float, Portada]] = {}
 _cache_portada_lock = threading.Lock()
+_cache_portada_cond = threading.Condition(_cache_portada_lock)
+_cache_portada_en_vuelo: set[bool] = set()
+_cache_portada_version = 0
 _VIVO_PENDIENTE: Any = object()
 
 
+_DIA_BORRADO = date(1970, 1, 1)
+
+
+def _sesion_mercado() -> tuple[date, bool]:
+    """La sesión de bolsa vigente y si ahora mismo hay sesión abierta (calendario de Nueva York)."""
+    ahora = datetime.now(UTC).astimezone(TZ_BOLSA)
+    hoy, hora = ahora.date(), ahora.time()
+    es_hoy = es_dia_de_bolsa(hoy)
+    en_horario = es_hoy and HORA_APERTURA <= hora < _hora_dia(16, 0)
+    i = bisect_right(sesiones(), hoy)
+    if es_hoy and hora < HORA_APERTURA:
+        i -= 1
+    return (sesiones()[i - 1] if i > 0 else hoy), en_horario
+
+
+def _dia_sesion() -> date:
+    return _sesion_mercado()[0]
+
+
+# Fuera de horario la copia vale hasta invalidar, pero con un tope prudente de una semana.
+_VIGENCIA_FUERA_TOPE = 7 * 86400.0
+
+
+def _estado_vigencia(edad: float, dia_entrada: date, dia_actual: date, en_horario: bool,
+                     ttl: float, obsoleta: float) -> str:
+    """fresca, obsoleta (se sirve recalculando detrás) o caducada (hay que esperar al cálculo).
+    Fuera de horario los datos solo cambian al invalidar: la copia vale hasta la sesión siguiente.
+    Una cifra de otra sesión nunca se sirve como actual con la bolsa abierta."""
+    if dia_entrada != dia_actual:
+        return "caducada" if en_horario else "obsoleta"
+    if edad < ttl:
+        return "fresca"
+    if not en_horario:
+        return "fresca" if edad < _VIGENCIA_FUERA_TOPE else "obsoleta"
+    return "obsoleta" if edad < obsoleta else "caducada"
+
+
+def _esperar_sin_conexion(cond: threading.Condition, db: Session, timeout: float = 30) -> None:
+    """Espera al cálculo sin retener la conexión: el pool es pequeño y quien calcula necesita una.
+    La sesión queda soltada: quien despierte y tenga que calcular abre una sesión fresca,
+    porque dentro del `with db.begin()` de la sesión ya no se pueden emitir comandos."""
+    try:
+        db.rollback()
+    except Exception:  # noqa: BLE001
+        pass
+    cond.wait(timeout=timeout)
+
+
 def olvidar_portada() -> None:
-    """Vacía la caché de portada (al cambiar la liga o en pruebas)."""
-    with _cache_portada_lock:
+    """Vacía la caché de portada y descarta lo que se esté calculando ahora mismo."""
+    global _cache_portada_version
+    with _cache_portada_cond:
         _cache_portada.clear()
+        _cache_portada_version += 1
+        _cache_portada_cond.notify_all()
+
+
+def _expirar_portada() -> None:
+    """Marca la copia como de otra sesión sin borrarla: se sirve una vez mientras se recalcula."""
+    global _cache_portada_version
+    with _cache_portada_cond:
+        viejo = time.monotonic() - _CACHE_PORTADA_TTL - 1
+        for clave, (_ts, valor, *_resto) in list(_cache_portada.items()):
+            _cache_portada[clave] = (viejo, valor, _DIA_BORRADO)
+        _cache_portada_version += 1
+        _cache_portada_cond.notify_all()
+
+
+def _guardar_portada(con_id: bool, valor: Portada, version: int) -> None:
+    with _cache_portada_cond:
+        if version == _cache_portada_version:
+            _cache_portada[con_id] = (time.monotonic(), valor.model_copy(deep=True), _dia_sesion())
+        _cache_portada_en_vuelo.discard(con_id)
+        _cache_portada_cond.notify_all()
+
+
+def _recalcular_portada(con_id: bool, ident, version: int) -> None:  # noqa: ANN001
+    try:
+        with sesion_como(ident) as db:
+            datos = _calcular_portada(db, con_id)
+    except Exception:
+        logging.getLogger(__name__).exception("No se pudo recalcular la portada en segundo plano")
+        with _cache_portada_cond:
+            _cache_portada_en_vuelo.discard(con_id)
+            _cache_portada_cond.notify_all()
+        return
+    _guardar_portada(con_id, datos, version)
 _TOPE_VIVA = 5000     # la tabla viva ordena en memoria: se leen todas las visibles, no solo 200
 
 
@@ -152,6 +248,7 @@ class Portada(BaseModel):
     proxima: JornadaOut | None       # la siguiente por empezar (inscripción abierta o cerrada)
     en_juego: JornadaOut | None
     ultima_cerrada: JornadaDetalle | None
+    jornada_en_juego: JornadaDetalle | None = None   # detalle de `en_juego`, sin segunda llamada
     registro_abierto: bool           # interruptor de emergencia (plan §14, `liga.registro.abierto`)
     apuntadas: int = 0               # estrategias de usuario apuntadas a la próxima jornada
     inscritas_en_juego: int = 0      # estrategias que juegan la jornada en curso, casa incluida
@@ -207,17 +304,42 @@ def _fila(posicion: int, f, con_id: bool, acumulado: dict | None = None,
         movimiento=movimiento, provisional=provisional, serie=serie or [])
 
 
+# La temporada activa no cambia entre jornada y jornada: copia de proceso de 30 s, olvidada
+# en cada `olvidar_todo` (cerrar y formar ya avisan), para no repetir su lectura en cada visita.
+_CACHE_TEMPORADA_ACTIVA_TTL = 30.0
+_cache_temporada_activa: tuple[float, TemporadaOut | None] | None = None
+_cache_temporada_activa_lock = threading.Lock()
+
+
 def _temporada(db: Session, temporada_id: int | None) -> TemporadaOut | None:
-    """La pedida; si no, la que está en juego; si no, la próxima; si no, la última cerrada."""
+    """La pedida; si no, la que está en juego; si no, la próxima; si no, la última cerrada.
+    En una misma sesión se lee una sola vez por id: una pantalla la pide en varias partes."""
+    global _cache_temporada_activa
+    info = db.info if isinstance(getattr(db, "info", None), dict) else None
+    cache = info.setdefault("_temporada_cache", {}) if info is not None else None
+    if cache is not None and temporada_id in cache:
+        return cache[temporada_id]
+    if temporada_id is None and isinstance(db, Session):
+        with _cache_temporada_activa_lock:
+            hit = _cache_temporada_activa
+        if hit is not None and time.monotonic() < hit[0]:
+            if cache is not None:
+                cache[None] = hit[1]
+            return hit[1]
     filtro = "where id = :t" if temporada_id else ""
     f = db.execute(text(f"""
         select id, nombre, cuenta, estado, n_jornadas from liga.temporadas {filtro}
         order by case estado when 'en_juego' then 0 when 'programada' then 1 else 2 end,
                  case when estado = 'cerrada' then -id else id end
         limit 1"""), {"t": temporada_id}).one_or_none()
-    if f is None:
-        return None
-    return TemporadaOut(**f._mapping, clave=temporadas.CLAVES_TEMPORADA.get(f.nombre))
+    salida = (TemporadaOut(**f._mapping, clave=temporadas.CLAVES_TEMPORADA.get(f.nombre))
+              if f is not None else None)
+    if cache is not None:
+        cache[temporada_id] = salida
+    if temporada_id is None and isinstance(db, Session):
+        with _cache_temporada_activa_lock:
+            _cache_temporada_activa = (time.monotonic() + _CACHE_TEMPORADA_ACTIVA_TTL, salida)
+    return salida
 
 
 def _jornada(db: Session, where: str, params: dict, orden: str) -> JornadaOut | None:
@@ -267,7 +389,9 @@ def _detalle(db: Session, j: JornadaOut, con_id: bool,
         order by r.rentabilidad desc nulls last, e.creada
         limit :tope
     """), {"j": j.id, "tope": _TOPE_VIVA if en_juego else _TOPE_FILAS_JORNADA}).all()
-    total = db.execute(text("""
+    # Si no se truncó la lista, su largo ES el total (misma consulta y filtro): sin conteo.
+    tope = _TOPE_VIVA if en_juego else _TOPE_FILAS_JORNADA
+    total = len(filas) if len(filas) < tope else db.execute(text("""
         select count(*) from liga.inscripciones i
         join liga.jornadas j on j.id = i.jornada_id
         join liga.estrategias e on e.id = i.estrategia_id
@@ -295,13 +419,179 @@ def _detalle(db: Session, j: JornadaOut, con_id: bool,
 
 
 def _clasificacion_viva_activa() -> bool:
-    return gestion._ajuste_booleano("liga.clasificacion_viva", True)
+    return gestion._ajuste_booleano(gestion.CLAVE_CLASIFICACION_VIVA, True)
 
 
-def _general_viva(db: Session, t: TemporadaOut, jornada, vivo: dict,
-                  desde: int, cuantos: int, alias: str | None,
-                  con_id: bool) -> Clasificacion:
-    vivas = clasificacion_viva(db, t.id, vivo, jornada)
+def _identidad_clasificacion(request: Request, propias: bool = False) -> Identidad | None:
+    # Con `propias`, una sesión que no vale es anónimo; sin `propias`, la puerta de hoy (401).
+    try:
+        return identidad_opcional(request.headers.get("authorization", ""), request)
+    except HTTPException:
+        if propias:
+            return None
+        raise
+
+
+@dataclass(frozen=True)
+class _FilaCanon:
+    eid: str
+    nombre: str
+    casa: Literal["alpha", "omega", "lambda"] | None
+    autor: str | None
+    escudo: EscudoOut
+    jornadas: int
+    dif_sp: Decimal
+    acumulado: dict | None
+    movimiento: int | None
+    provisional: bool
+    serie: tuple[Decimal, ...]
+
+
+@dataclass(frozen=True)
+class _DatosClasificacion:
+    temporada: TemporadaOut
+    filas: tuple[_FilaCanon, ...]
+    sp_temporada: Decimal | None
+    jornada_provisional: int | None
+    es_viva: bool
+
+
+# La clasificación se calcula una vez por temporada y se sirve 60 s: el vivo ya se refresca cada
+# 120 s y lo oficial solo cambia al cerrar jornada, que invalida al momento. Vencida se sirve la
+# copia hasta 5 min mientras otra petición la recalcula en segundo plano con su propia sesión:
+# nadie espera a un cálculo que puede descargar precios.
+_CACHE_CLASIFICACION_TTL = 60.0
+_CACHE_CLASIFICACION_OBSOLETA = 300.0
+_cache_clasificacion: dict[tuple[int, bool], tuple[float, _DatosClasificacion]] = {}
+_cache_clasificacion_lock = threading.Lock()
+_cache_clasificacion_cond = threading.Condition(_cache_clasificacion_lock)
+_cache_clasificacion_en_vuelo: set[tuple[int, bool]] = set()
+_cache_clasificacion_version = 0
+logger = logging.getLogger(__name__)
+
+
+def olvidar_clasificacion(temporada_id: int | None = None) -> None:
+    """Vacía la caché de clasificación y descarta lo que se esté calculando ahora mismo."""
+    global _cache_clasificacion_version
+    with _cache_clasificacion_cond:
+        if temporada_id is None:
+            _cache_clasificacion.clear()
+        else:
+            for clave in [k for k in _cache_clasificacion if k[0] == temporada_id]:
+                del _cache_clasificacion[clave]
+        _cache_clasificacion_version += 1
+        _cache_clasificacion_cond.notify_all()
+
+
+def _expirar_clasificacion() -> None:
+    """Marca la copia como de otra sesión sin borrarla: se sirve una vez mientras se recalcula."""
+    global _cache_clasificacion_version
+    with _cache_clasificacion_cond:
+        viejo = time.monotonic() - _CACHE_CLASIFICACION_TTL - 1
+        for clave, (_ts, datos, *_resto) in list(_cache_clasificacion.items()):
+            _cache_clasificacion[clave] = (viejo, datos, _DIA_BORRADO)
+        _cache_clasificacion_version += 1
+        _cache_clasificacion_cond.notify_all()
+
+
+def _guardar_clasificacion(clave, datos, version) -> None:  # noqa: ANN001
+    with _cache_clasificacion_cond:
+        if version == _cache_clasificacion_version:
+            _cache_clasificacion[clave] = (time.monotonic(), datos, _dia_sesion())
+        _cache_clasificacion_en_vuelo.discard(clave)
+        _cache_clasificacion_cond.notify_all()
+
+
+def _recalcular_clasificacion(clave, t, viva_activa, version) -> None:  # noqa: ANN001
+    try:
+        with sesion_como(None) as db:
+            datos = _calcular_clasificacion(db, t, viva_activa)
+    except Exception:
+        logger.exception("No se pudo recalcular la clasificación en segundo plano")
+        with _cache_clasificacion_cond:
+            _cache_clasificacion_en_vuelo.discard(clave)
+            _cache_clasificacion_cond.notify_all()
+        return
+    _guardar_clasificacion(clave, datos, version)
+
+
+def olvidar_todo(duro: bool = True) -> None:
+    """Olvida todas las cachés de la liga de una vez, tras una escritura ya hecha.
+
+    duro=True borra las copias (ocultar, borrar, cambiar de nombre): nada viejo puede salir.
+    duro=False solo las vence marcándolas de otra sesión: se sirven una vez mientras se
+    recalcula detrás (cerrar o formar una jornada)."""
+    global _cache_temporada_activa
+    with _cache_temporada_activa_lock:
+        _cache_temporada_activa = None
+    if duro:
+        olvidar_clasificacion()
+        olvidar_portada()
+    else:
+        _expirar_clasificacion()
+        _expirar_portada()
+    from app.liga import rendimiento as _rendimiento
+    from app.liga.estrategias import olvidar_jornada_referencia
+    from app.liga.preview_seleccion import olvidar_preview
+
+    if duro:
+        _rendimiento.olvidar_ficha()
+    else:
+        _rendimiento.expirar_fichas()
+    olvidar_preview()
+    olvidar_jornada_referencia()
+
+
+def marcar_olvido(db) -> None:  # noqa: ANN001
+    """Marca la sesión: al confirmar su transacción se llama a `olvidar_todo` (ver `app.db`)."""
+    info = getattr(db, "info", None)
+    if isinstance(info, dict):
+        info["_olvidar_liga"] = True
+
+
+def calentar_clasificacion_portada() -> None:
+    """Recalcula portada y clasificación ahora, para que el primer visitante no pague el cálculo:
+    lo llaman el arranque y el trabajo periódico de horario de bolsa, nunca una petición."""
+    try:
+        with sesion_como(None) as db:
+            # Llamada directa: sin FastAPI los `Query(...)` no se resuelven, van explícitos.
+            clasificacion(desde=0, cuantos=50, alias=None, db=db, ident=None)
+            portada(db=db, ident=None)
+    except Exception:  # noqa: BLE001
+        logger.exception("No se pudo calentar la clasificación y la portada")
+
+
+def _canon(filas: list[FilaClasificacion]) -> tuple[_FilaCanon, ...]:
+    return tuple(_FilaCanon(
+        eid=f.equipo.id or "", nombre=f.equipo.nombre, casa=f.equipo.casa, autor=f.equipo.autor,
+        escudo=f.equipo.escudo, jornadas=f.jornadas, dif_sp=f.dif_sp,
+        acumulado=f.acumulado.model_dump() if f.acumulado else None,
+        movimiento=f.movimiento, provisional=f.provisional, serie=tuple(f.serie))
+                 for f in filas)
+
+
+def _canonica_cerrada(db: Session, t: TemporadaOut) -> _DatosClasificacion:
+    base = f"""
+        from liga.v_clasificacion c
+        {_JOIN_EQUIPO.format(col="c.estrategia_id")}
+        where c.temporada_id = :t
+    """
+    todas = db.execute(text(f"select {_EQUIPO}, c.jornadas, c.dif_sp {base} "
+                            "order by c.dif_sp desc, e.creada, e.id"),
+                       {"t": t.id}).all()
+    periodos = periodos_cerrados(db, [f.eid for f in todas])
+    acumulados = retornos_acumulados(db, [f.eid for f in todas], periodos)
+    series = series_acumuladas(db, [f.eid for f in todas], periodos)
+    movimientos = movimientos_rentabilidad(db, t.id, periodos)
+    ordenadas = ordenar_por_rentabilidad(todas, acumulados)
+    filas = [_fila(i + 1, f, True, acumulados.get(f.eid), movimientos.get(f.eid),
+                   serie=series.get(f.eid)) for i, f in enumerate(ordenadas)]
+    return _DatosClasificacion(temporada=t, filas=_canon(filas),
+                               sp_temporada=rentabilidad_sp_temporada(db, t.id, None),
+                               jornada_provisional=None, es_viva=False)
+
+
+def _canonica_viva(db: Session, t: TemporadaOut, jornada, vivo: dict) -> _DatosClasificacion:
     oficiales = db.execute(text(f"""
         select {_EQUIPO}, e.creada, c.jornadas, c.dif_sp
         from liga.v_clasificacion c
@@ -309,6 +599,17 @@ def _general_viva(db: Session, t: TemporadaOut, jornada, vivo: dict,
         where c.temporada_id = :t
     """), {"t": t.id}).all()
     filas = {f.eid: SimpleNamespace(**f._mapping) for f in oficiales}
+    valores = [str(iid) for iid, f in vivo["por_inscripcion"].items()
+               if f.get("rentabilidad") is not None]
+    ids_vivas: list[str] = []
+    if valores:
+        ids_vivas = [str(f["eid"]) for f in db.execute(text("""
+            select id::text as iid, estrategia_id::text as eid
+            from liga.inscripciones
+            where id::text = any(cast(:ids as text[])) and jornada_id = :j
+        """), {"ids": valores, "j": jornada.id}).mappings().all()]
+    periodos = periodos_cerrados(db, [*filas, *ids_vivas])
+    vivas = clasificacion_viva(db, t.id, vivo, jornada, periodos)
     nuevas = [eid for eid in vivas if eid not in filas]
     if nuevas:
         equipos = db.execute(text(f"""
@@ -318,8 +619,8 @@ def _general_viva(db: Session, t: TemporadaOut, jornada, vivo: dict,
             where e.id::text = any(cast(:ids as text[]))
         """), {"ids": nuevas}).all()
         filas.update({f.eid: SimpleNamespace(**f._mapping) for f in equipos})
-    acumulados = retornos_acumulados(db, list(filas))
-    series = series_acumuladas(db, list(filas))
+    acumulados = retornos_acumulados(db, list(filas), periodos)
+    series = series_acumuladas(db, list(filas), periodos)
     for eid, v in vivas.items():
         if eid not in filas:
             continue
@@ -331,37 +632,20 @@ def _general_viva(db: Session, t: TemporadaOut, jornada, vivo: dict,
         if v.acumulado is not None:
             acumulados[eid] = v.acumulado
             series[eid] = v.serie
-    ordenadas = sorted(filas.values(), key=lambda f: (
-        -f.dif_sp, f.creada, f.eid))
+    ordenadas = sorted(filas.values(), key=lambda f: (-f.dif_sp, f.creada, f.eid))
     ordenadas = ordenar_por_rentabilidad(ordenadas, acumulados)
-    movimientos = movimientos_rentabilidad(db, t.id)
-
-    def fila(i: int, f) -> FilaClasificacion:
-        return _fila(i + 1, f, con_id, acumulados.get(f.eid),
-                     movimientos.get(f.eid), provisional=f.eid in vivas,
-                     serie=series.get(f.eid))
-
-    return Clasificacion(
-        temporada=t, total=len(ordenadas), jornada_provisional=jornada.numero,
+    movimientos = movimientos_rentabilidad(db, t.id, periodos)
+    filas_out = [_fila(i + 1, f, True, acumulados.get(f.eid), movimientos.get(f.eid),
+                       provisional=f.eid in vivas, serie=series.get(f.eid))
+                 for i, f in enumerate(ordenadas)]
+    return _DatosClasificacion(
+        temporada=t, filas=_canon(filas_out),
         sp_temporada=rentabilidad_sp_temporada(db, t.id, vivo["sp"]),
-        filas=[fila(i, f) for i, f in enumerate(ordenadas) if desde <= i < desde + cuantos],
-        mias=[fila(i, f) for i, f in enumerate(ordenadas)
-              if (i < desde or i >= desde + cuantos)
-              and alias and f.alias == alias.strip().lower()][:10])
+        jornada_provisional=jornada.numero, es_viva=True)
 
 
-@router.get("/clasificacion", response_model=Clasificacion)
-def clasificacion(temporada: int | None = None, desde: int = Query(0, ge=0),
-                  cuantos: int = Query(50, ge=1, le=100),
-                  alias: str | None = Query(None, min_length=1, max_length=20),
-                  db: Session = Depends(db_anon),
-                  ident: Identidad | None = Depends(identidad_opcional)) -> Clasificacion:
-    """Rentabilidad acumulada de la temporada; empates por diferencia con el S&P y alta."""
-    con_id = ident is not None
-    t = _temporada(db, temporada)
-    if t is None:
-        raise HTTPException(404, "Esa temporada no existe.")
-    if _clasificacion_viva_activa():
+def _calcular_clasificacion(db: Session, t: TemporadaOut, viva_activa: bool) -> _DatosClasificacion:
+    if viva_activa:
         en_juego = db.execute(text("""
             select id, numero, dia_base from liga.jornadas
             where temporada_id = :t and estado = 'formada'
@@ -370,30 +654,115 @@ def clasificacion(temporada: int | None = None, desde: int = Query(0, ge=0),
         if en_juego is not None:
             vivo = diario.vivo(en_juego.id)
             if vivo and vivo.get("sp") is not None:
-                return _general_viva(db, t, en_juego, vivo, desde, cuantos, alias, con_id)
-    base = f"""
-        from liga.v_clasificacion c
-        {_JOIN_EQUIPO.format(col="c.estrategia_id")}
-        where c.temporada_id = :t
-    """
-    total = db.execute(text(f"select count(*) {base}"), {"t": t.id}).scalar_one()
-    columnas = f"{_EQUIPO}, c.jornadas, c.dif_sp"
-    todas = db.execute(text(f"select {columnas} {base} order by c.dif_sp desc, e.creada, e.id"),
-                       {"t": t.id}).all()
-    acumulados = retornos_acumulados(db, [f.eid for f in todas])
-    series = series_acumuladas(db, [f.eid for f in todas])
-    movimientos = movimientos_rentabilidad(db, t.id)
-    ordenadas = ordenar_por_rentabilidad(todas, acumulados)
+                return _canonica_viva(db, t, en_juego, vivo)
+    return _canonica_cerrada(db, t)
 
-    def fila(i: int, f) -> FilaClasificacion:
-        return _fila(i + 1, f, con_id, acumulados.get(f.eid), movimientos.get(f.eid),
-                     serie=series.get(f.eid))
 
+def _fila_desde(c: _FilaCanon, posicion: int, con_id: bool) -> FilaClasificacion:
+    # Los UUID solo salen con sesión: la caché guarda el canónico y aquí se enmascara.
+    return FilaClasificacion(
+        posicion=posicion, jornadas=c.jornadas, dif_sp=c.dif_sp,
+        equipo=EquipoOut(id=c.eid if con_id else None, nombre=c.nombre, casa=c.casa,
+                         autor=c.autor, escudo=c.escudo),
+        acumulado=RentabilidadAcumulada.model_validate(c.acumulado) if c.acumulado else None,
+        movimiento=c.movimiento, provisional=c.provisional, serie=list(c.serie))
+
+
+@router.get("/clasificacion", response_model=Clasificacion)
+def clasificacion(temporada: int | None = None, desde: int = Query(0, ge=0),
+                  cuantos: int = Query(50, ge=1, le=100),
+                  alias: str | None = Query(None, min_length=1, max_length=20),
+                  propias: bool = False,
+                  db: Session = Depends(db_anon),
+                  ident: Identidad | None = Depends(_identidad_clasificacion)) -> Clasificacion:
+    """Rentabilidad acumulada de la temporada; empates por diferencia con el S&P y alta."""
+    con_id = ident is not None
+    t = _temporada(db, temporada)
+    if t is None:
+        raise HTTPException(404, "Esa temporada no existe.")
+    viva_activa = _clasificacion_viva_activa()
+    clave = (t.id, viva_activa)
+    datos: _DatosClasificacion | None = None
+    version = _cache_clasificacion_version
+    soltada = False
+    dia_actual, en_horario = _sesion_mercado()
+    while datos is None:
+        with _cache_clasificacion_cond:
+            hit = _cache_clasificacion.get(clave)
+            if hit is not None:
+                edad = time.monotonic() - hit[0]
+                dia_entrada = hit[2] if len(hit) > 2 else dia_actual
+                estado = _estado_vigencia(edad, dia_entrada, dia_actual, en_horario,
+                                          _CACHE_CLASIFICACION_TTL, _CACHE_CLASIFICACION_OBSOLETA)
+                if estado == "fresca":
+                    datos = hit[1]
+                    break
+                if estado == "obsoleta":
+                    # Obsoleta pero reciente: se sirve y un solo hilo recalcula detrás.
+                    datos = hit[1]
+                    if clave not in _cache_clasificacion_en_vuelo:
+                        _cache_clasificacion_en_vuelo.add(clave)
+                        threading.Thread(
+                            target=copy_context().run,
+                            args=(_recalcular_clasificacion, clave, t, viva_activa,
+                                  _cache_clasificacion_version),
+                            daemon=True, name="liga-recalculo-clasificacion").start()
+                    break
+                del _cache_clasificacion[clave]
+            if clave in _cache_clasificacion_en_vuelo:
+                # Primera vez para todos: uno calcula y el resto espera su resultado, sin
+                # retener la conexión de la base mientras tanto.
+                _esperar_sin_conexion(_cache_clasificacion_cond, db)
+                soltada = True
+                continue
+            _cache_clasificacion_en_vuelo.add(clave)
+            version = _cache_clasificacion_version
+        try:
+            if soltada:
+                # La sesión de la petición quedó soltada al esperar: se calcula con una fresca.
+                with sesion_como(None) as db_fresca:
+                    datos = _calcular_clasificacion(db_fresca, t, viva_activa)
+            else:
+                datos = _calcular_clasificacion(db, t, viva_activa)
+        except BaseException:
+            with _cache_clasificacion_cond:
+                _cache_clasificacion_en_vuelo.discard(clave)
+                _cache_clasificacion_cond.notify_all()
+            raise
+        _guardar_clasificacion(clave, datos, version)
+    alias_efectivo = alias.strip().lower() if alias else None
+    if alias_efectivo is None and propias and ident is not None:
+
+        def _buscar_alias(sesion):  # noqa: ANN001, ANN202
+            return sesion.execute(text(
+                "select alias from liga.perfiles where id = cast(:u as uuid)"),
+                {"u": ident.uid}).one_or_none()
+
+        if soltada:
+            with sesion_como(None) as db_alias:
+                propio = _buscar_alias(db_alias)
+        else:
+            propio = _buscar_alias(db)
+        alias_efectivo = propio.alias.strip().lower() if propio and propio.alias else None
+
+    def fila(i: int, c: _FilaCanon) -> FilaClasificacion:
+        return _fila_desde(c, i + 1, con_id)
+
+    if datos.es_viva:
+        mias = [fila(i, c) for i, c in enumerate(datos.filas)
+                if (i < desde or i >= desde + cuantos)
+                and alias_efectivo and c.autor == alias_efectivo][:10]
+    else:
+        mias = [fila(i, c) for i, c in enumerate(datos.filas)
+                if i >= desde + cuantos
+                and alias_efectivo and c.autor == alias_efectivo][:10]
+    # Se pone por petición, nunca desde la copia cacheada: el mismo cuerpo sirve al anónimo.
     return Clasificacion(
-        temporada=t, total=total, sp_temporada=rentabilidad_sp_temporada(db, t.id, None),
-        filas=[fila(i, f) for i, f in enumerate(ordenadas) if desde <= i < desde + cuantos],
-        mias=[fila(i, f) for i, f in enumerate(ordenadas)
-              if i >= desde + cuantos and alias and f.alias == alias.strip().lower()][:10])
+        temporada=datos.temporada, total=len(datos.filas),
+        jornada_provisional=datos.jornada_provisional, sp_temporada=datos.sp_temporada,
+        propias=bool(propias and ident is not None),
+        filas=[fila(i, c) for i, c in enumerate(datos.filas) if desde <= i < desde + cuantos],
+        mias=mias)
 
 
 @router.get("/jornada/{jornada_id}", response_model=JornadaDetalle)
@@ -520,17 +889,35 @@ def premio_anual() -> PremioOut:
     return PremioOut(**premio.estado_publico())
 
 
-@router.get("/portada", response_model=Portada)
-def portada(db: Session = Depends(db_anon),
-            ident: Identidad | None = Depends(identidad_opcional)) -> Portada:
-    """Solo datos reales: si aún no hay jornadas, la portada lo dice (plan §17)."""
-    con_id = ident is not None
-    with _cache_portada_lock:
-        hit = _cache_portada.get(con_id)
-        if hit is not None and time.monotonic() - hit[0] < _CACHE_PORTADA_TTL:
-            return hit[1].model_copy(deep=True)
-    cerrada = _jornada(db, "estado = 'cerrada'", {}, "dia_fin desc")
-    jornada_viva = _jornada(db, "estado = 'formada'", {}, "dia_inicio desc")
+def _jornadas_por_estado(db: Session) -> dict[str, JornadaOut | None]:
+    """La última cerrada, la formada y la próxima en una sola consulta (antes, tres)."""
+    filas = db.execute(text("""
+        select id, temporada_id, numero, dia_inicio, dia_fin, cierre_inscripcion, estado,
+               sp_rentabilidad
+        from (
+            select *, row_number() over (partition by estado order by
+                case when estado = 'cerrada' then dia_fin end desc,
+                case when estado = 'formada' then dia_inicio end desc,
+                case when estado = 'programada' then dia_inicio end asc) as rn
+            from liga.jornadas
+            where estado in ('cerrada', 'formada', 'programada')
+        ) s
+        where rn = 1
+    """)).all()
+    por_estado = {}
+    for f in filas:
+        datos = (dict(f._mapping) if getattr(f, "_mapping", None) is not None
+                 else {k: v for k, v in vars(f).items() if not k.startswith("_")})
+        por_estado[datos["estado"]] = JornadaOut(**datos)
+    return {e: por_estado.get(e) for e in ("cerrada", "formada", "programada")}
+
+
+def _calcular_portada(db: Session, con_id: bool) -> Portada:
+    # Los dos ajustes que la pantalla también pide al calcular la tabla: una sola lectura.
+    gestion.precargar_ajustes((gestion.CLAVE_REGISTRO_ABIERTO, gestion.CLAVE_CLASIFICACION_VIVA))
+    por_estado = _jornadas_por_estado(db)
+    cerrada = por_estado["cerrada"]
+    jornada_viva = por_estado["formada"]
     # El vivo se calcula una sola vez por peticion y lo comparten la jornada y el detalle.
     vivo = diario.vivo(jornada_viva.id) if jornada_viva else None
     en_juego = _con_sp_vivo(jornada_viva, vivo) if jornada_viva else None
@@ -538,16 +925,65 @@ def portada(db: Session = Depends(db_anon),
                            {"j": en_juego.id}).scalar_one() if en_juego else 0
     resultado = Portada(
         temporada=_temporada(db, None),
-        proxima=_jornada(db, "estado = 'programada'", {}, "dia_inicio"),
+        proxima=por_estado["programada"],
         en_juego=en_juego,
         ultima_cerrada=_detalle(db, cerrada, con_id, vivo) if cerrada else None,
+        # El mismo vivo ya calculado alimenta el detalle, sin repetir la descarga ni el cálculo.
+        jornada_en_juego=_detalle(db, en_juego, con_id, vivo) if en_juego else None,
         registro_abierto=gestion.registro_abierto(),
         apuntadas=estrategias.contar_apuntadas(),
         inscritas_en_juego=inscritas,
     )
-    with _cache_portada_lock:
-        _cache_portada[con_id] = (time.monotonic(), resultado.model_copy(deep=True))
     return resultado
+
+
+@router.get("/portada", response_model=Portada)
+def portada(db: Session = Depends(db_anon),
+            ident: Identidad | None = Depends(identidad_opcional)) -> Portada:
+    """Solo datos reales: si aún no hay jornadas, la portada lo dice (plan §17)."""
+    con_id = ident is not None
+    soltada = False
+    dia_actual, en_horario = _sesion_mercado()
+    while True:
+        with _cache_portada_cond:
+            hit = _cache_portada.get(con_id)
+            if hit is not None:
+                edad = time.monotonic() - hit[0]
+                dia_entrada = hit[2] if len(hit) > 2 else dia_actual
+                estado = _estado_vigencia(edad, dia_entrada, dia_actual, en_horario,
+                                          _CACHE_PORTADA_TTL, _CACHE_PORTADA_OBSOLETA)
+                if estado == "fresca":
+                    return hit[1].model_copy(deep=True)
+                if estado == "obsoleta":
+                    # Obsoleta pero reciente: se sirve y un solo hilo recalcula detrás.
+                    if con_id not in _cache_portada_en_vuelo:
+                        _cache_portada_en_vuelo.add(con_id)
+                        threading.Thread(
+                            target=copy_context().run,
+                            args=(_recalcular_portada, con_id, ident, _cache_portada_version),
+                            daemon=True, name="liga-recalculo-portada").start()
+                    return hit[1].model_copy(deep=True)
+                del _cache_portada[con_id]
+            if con_id in _cache_portada_en_vuelo:
+                _esperar_sin_conexion(_cache_portada_cond, db)
+                soltada = True
+                continue
+            _cache_portada_en_vuelo.add(con_id)
+            version = _cache_portada_version
+        try:
+            if soltada:
+                # Sesión soltada al esperar: una fresca con la identidad de esta petición.
+                with sesion_como(ident) as db_fresca:
+                    resultado = _calcular_portada(db_fresca, con_id)
+            else:
+                resultado = _calcular_portada(db, con_id)
+        except BaseException:
+            with _cache_portada_cond:
+                _cache_portada_en_vuelo.discard(con_id)
+                _cache_portada_cond.notify_all()
+            raise
+        _guardar_portada(con_id, resultado, version)
+        return resultado
 
 
 @router.get("/actividad", response_model=ActividadOut)

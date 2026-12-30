@@ -32,6 +32,7 @@ import { precargarFicha } from "@/lib/liga/ficha";
 import { getSeguimiento, type SeguimientoEstrategia } from "@/lib/liga/seguimiento";
 import { fecha, porcentaje, signo } from "@vennett/liga-dominio";
 import { BarraPestanas, CabeceraApp, cierreDeCambios } from "../_ui";
+import { useLlegada } from "../_ui/Esqueleto";
 import { ErrorLiga } from "../_ui/ErrorLiga";
 import { Escudo } from "../_ui/Escudo";
 import { mezclarColorHex, tinteEscudo } from "../_ui/HaloAmbiental";
@@ -52,7 +53,16 @@ import type { Periodo } from "@/lib/liga/grafica";
 import {
   BotonHojaAcciones, EsqueletoLista, PaginaJugando, PaginaTexto, type AccionesElemento,
 } from "./PaginaMias";
-import { VistaSeguimiento } from "./Seguimiento";
+import dynamic from "next/dynamic";
+
+// Seguimiento va en su propio paquete: solo se descarga al abrir esa vista (o al pasar el dedo sobre su pestaña).
+const VistaSeguimiento = dynamic(
+  () => import("./Seguimiento").then((m) => m.VistaSeguimiento),
+  { ssr: false },
+);
+function precargarSeguimiento(): void {
+  void import("./Seguimiento");
+}
 import "../liga/ranking.css";
 import "./mias.css";
 
@@ -133,29 +143,6 @@ function MiasInterna() {
   const medida = useMediaResuelta("(min-width: 1024px)");
   const escritorio = medida === true;
 
-  const { datos: estrategias, fallo, refrescar } = useCache<ListaEstrategias>(
-    estado !== "cargando" && dentro ? "mis-estrategias" : null, misEstrategias);
-  const { datos: borradorNueva, fallo: falloBorrador } = useCache<BorradorGuardado | null | string>(
-    estado !== "cargando" && dentro ? "borrador:nueva" : null, (senal) => leerBorrador("nueva", senal), 60_000);
-  const { datos: catalogo } = useCache<Catalogo | string>(
-    dentro ? "catalogo-ampliado" : null, getCatalogoAmpliado, 300_000);
-  const lista = Array.isArray(estrategias) ? estrategias : [];
-  const hayJugando = lista.some((e) => e.estado === "jugando");
-  const { datos: portada, fallo: falloPortada } = useCache<Portada | string>("portada", getPortada, 120_000);
-  const temporada = typeof portada === "object" && portada ? portada.temporada : null;
-  const jornadaId = typeof portada === "object" && portada ? portada.en_juego?.id ?? null : null;
-  const pideClasificacion = dentro && !!yo && hayJugando && !!temporada;
-  const { datos: clasificacion, fallo: falloClasificacion } = useCache<Clasificacion | string>(
-    pideClasificacion ? `clasificacion:${yo?.alias ?? ""}` : null,
-    (senal) => getClasificacion({ alias: yo?.alias }, senal), 120_000);
-  const { datos: jornada, fallo: falloJornada } = useCache<JornadaDetalle | string>(
-    hayJugando && jornadaId !== null ? `jornada:${jornadaId}` : null,
-    (senal) => getJornadaPublica(jornadaId as number, senal), 120_000);
-  const { datos: seguimiento, fallo: falloSeguimiento } = useCache<SeguimientoEstrategia[] | string>(
-    dentro ? "seguimiento" : null, getSeguimiento);
-  const { datos: ventanas, fallo: falloVentanas } = useCache<Ventana[] | string>(dentro ? "ventana" : null, miVentana);
-
-  const [filtro, setFiltro] = useState<FiltroMias>("todas");
   // La URL manda cuando cambia por fuera (pestaña Mías, atrás o adelante): se ajusta
   // durante el render, sin efecto, para que URL y vista no queden en sitios distintos.
   const vistaParam = searchParams.get("vista");
@@ -167,6 +154,31 @@ function MiasInterna() {
     setVistaParamPrevio(vistaParam);
     setVista(vistaParam === "seguimiento" ? "seguimiento" : "estrategias");
   }
+  // En la vista de seguimiento no se piden catálogo, portada, ventana ni borrador: no se usan ahí.
+  const enEstrategias = vista === "estrategias";
+  const { datos: estrategias, fallo, refrescar } = useCache<ListaEstrategias>(
+    estado !== "cargando" && dentro ? "mis-estrategias" : null, misEstrategias);
+  const { datos: borradorNueva, fallo: falloBorrador } = useCache<BorradorGuardado | null | string>(
+    estado !== "cargando" && dentro && enEstrategias ? "borrador:nueva" : null, (senal) => leerBorrador("nueva", senal), 60_000);
+  const { datos: catalogo } = useCache<Catalogo | string>(
+    dentro && enEstrategias ? "catalogo-ampliado" : null, getCatalogoAmpliado, 300_000);
+  const lista = Array.isArray(estrategias) ? estrategias : [];
+  const hayJugando = lista.some((e) => e.estado === "jugando");
+  const { datos: portada } = useCache<Portada | string>(enEstrategias ? "portada" : null, getPortada, 120_000);
+  const temporada = typeof portada === "object" && portada ? portada.temporada : null;
+  const jornadaId = typeof portada === "object" && portada ? portada.en_juego?.id ?? null : null;
+  const pideClasificacion = dentro && !!yo && hayJugando && !!temporada && enEstrategias;
+  const { datos: clasificacion } = useCache<Clasificacion | string>(
+    pideClasificacion ? `clasificacion:${yo?.alias ?? ""}` : null,
+    (senal) => getClasificacion({ alias: yo?.alias }, senal), 120_000);
+  const { datos: jornada } = useCache<JornadaDetalle | string>(
+    hayJugando && jornadaId !== null && enEstrategias ? `jornada:${jornadaId}` : null,
+    (senal) => getJornadaPublica(jornadaId as number, senal), 120_000);
+  const { datos: seguimiento } = useCache<SeguimientoEstrategia[] | string>(
+    dentro && enEstrategias ? "seguimiento" : null, getSeguimiento);
+  const { datos: ventanas } = useCache<Ventana[] | string>(dentro && enEstrategias ? "ventana" : null, miVentana);
+
+  const [filtro, setFiltro] = useState<FiltroMias>("todas");
   const [crearSeguimiento, setCrearSeguimiento] = useState(false);
   const [pagina, setPagina] = useState(0);
   const [periodo, setPeriodo] = useState<Periodo>("total");
@@ -183,12 +195,9 @@ function MiasInterna() {
     setAviso((a) => ({ texto, error, vez: (a?.vez ?? 0) + 1 }));
   };
 
-  const llego = (dato: unknown, fallado: boolean, hace: boolean = true) => !hace || dato !== undefined || fallado;
-  const listo = Array.isArray(estrategias)
-    && llego(seguimiento, falloSeguimiento) && llego(ventanas, falloVentanas)
-    && llego(portada, falloPortada)
-    && llego(clasificacion, falloClasificacion, pideClasificacion)
-    && llego(jornada, falloJornada, hayJugando && jornadaId !== null);
+  // Se pinta con las estrategias y el borrador; el resto (puestos, novedades, ventana) rellena detrás sin mover nada.
+  const listo = Array.isArray(estrategias) && (borradorNueva !== undefined || falloBorrador);
+  const fundeMias = useLlegada(!listo && vista === "estrategias");
 
   const borradorObj = typeof borradorNueva === "object" ? borradorNueva : null;
   const catalogoObj = typeof catalogo === "object" && catalogo ? catalogo : null;
@@ -390,16 +399,18 @@ function MiasInterna() {
     router.replace(`/mias?${p.toString()}`, { scroll: false });
   };
   const selectorVistaDesk = (
-    <SegmentoLiga
-      className="mi-filtro mi-vista"
-      etiquetaGrupo={t("seguimiento_vista_aria")}
-      valor={vista}
-      opciones={opcionesVista}
-      onChange={cambiarVista}
-    />
+    <span style={{ display: "contents" }} onPointerEnter={precargarSeguimiento} onFocus={precargarSeguimiento}>
+      <SegmentoLiga
+        className="mi-filtro mi-vista"
+        etiquetaGrupo={t("seguimiento_vista_aria")}
+        valor={vista}
+        opciones={opcionesVista}
+        onChange={cambiarVista}
+      />
+    </span>
   );
   const seleccionada = filtradas.length > 0 ? filtradas[paginaSegura] ?? null : null;
-  const mostrarFiltro = listo && !fallo && typeof estrategias !== "string" && todas.length > 0;
+  const mostrarFiltro = !fallo && typeof estrategias !== "string" && (!listo || todas.length > 0);
   const hasta = jornadaObj ? jornadaObj.hasta ?? jornadaObj.jornada.dia_fin : null;
 
   // Color de la luz de FondoLuz: sigue el escudo al deslizar y vuelve al petrol en Seguimiento o al salir.
@@ -428,6 +439,26 @@ function MiasInterna() {
       ultimoColorLuzRef.current = null;
     }
   }, [colorLuzActivo]);
+
+  // El paquete de Seguimiento se calienta en segundo plano para que el cambio de vista sea al instante.
+  useEffect(() => {
+    if (!dentro) return;
+    let cancelado = false;
+    const hacer = () => { if (!cancelado) precargarSeguimiento(); };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | undefined;
+    let temporizador: ReturnType<typeof setTimeout> | undefined;
+    if (typeof w.requestIdleCallback === "function") idleId = w.requestIdleCallback(hacer, { timeout: 3000 });
+    else temporizador = setTimeout(hacer, 1200);
+    return () => {
+      cancelado = true;
+      if (idleId !== undefined) w.cancelIdleCallback?.(idleId);
+      if (temporizador !== undefined) clearTimeout(temporizador);
+    };
+  }, [dentro]);
 
   // Captura .lg al montar: al desmontar React ya desconecto <main> y closest() devolveria null.
   useEffect(() => {
@@ -502,7 +533,9 @@ function MiasInterna() {
                         type="button"
                         className="mi-maestro-btn"
                         aria-current={activa ? "true" : undefined}
-                        onPointerEnter={() => { if (el.estado !== "borr") precargarFicha(el.id); }}
+                        onPointerEnter={() => { if (el.estado !== "borr") precargarFicha(el.id, { id: el.id, nombre: el.nombre, escudo: el.escudo, esDueno: true }); }}
+                        onPointerDown={() => { if (el.estado !== "borr") precargarFicha(el.id, { id: el.id, nombre: el.nombre, escudo: el.escudo, esDueno: true }); }}
+                        onFocus={() => { if (el.estado !== "borr") precargarFicha(el.id, { id: el.id, nombre: el.nombre, escudo: el.escudo, esDueno: true }); }}
                         onClick={() => irAPagina(idx)}
                       >
                         <span className="mi-maestro-escudo" aria-hidden="true">
@@ -548,6 +581,7 @@ function MiasInterna() {
                 key={sel.id}
                 elemento={sel}
                 cercana
+                activa
                 periodo={periodo}
                 alCambiarPeriodo={setPeriodo}
                 ventana={porVentana?.get(sel.id)}
@@ -564,6 +598,7 @@ function MiasInterna() {
                 key={sel.id}
                 elemento={sel}
                 cercana
+                activa
                 catalogo={catalogoObj}
                 proximaNumero={portadaObj?.proxima?.numero ?? null}
                 proximaDiaInicio={portadaObj?.proxima?.dia_inicio ?? null}
@@ -610,6 +645,7 @@ function MiasInterna() {
                   <PaginaJugando
                     elemento={el}
                     cercana={cercana}
+                    activa={i === paginaSegura}
                     periodo={periodo}
                     alCambiarPeriodo={setPeriodo}
                     ventana={porVentana?.get(el.id)}
@@ -624,6 +660,7 @@ function MiasInterna() {
                   <PaginaTexto
                     elemento={el}
                     cercana={cercana}
+                    activa={i === paginaSegura}
                     catalogo={catalogoObj}
                     proximaNumero={portadaObj?.proxima?.numero ?? null}
                     proximaDiaInicio={portadaObj?.proxima?.dia_inicio ?? null}
@@ -673,14 +710,14 @@ function MiasInterna() {
     const cargando = !listo && !fallo && typeof estrategias !== "string";
     contenido = (
       <div className="mi-desk">
-        <div className="mi-maestro">{cabEscritorio}{selectorVistaDesk}{cargando ? <EsqueletoLista /> : contenido}</div>
+        <div className="mi-maestro">{cabEscritorio}{selectorVistaDesk}{cargando ? <><Filtros etiquetaGrupo={t("mias_filtro_aria")} opciones={opcionesFiltro} valor={filtro} onChange={cambiarFiltro} /><EsqueletoLista /></> : contenido}</div>
         {cargando && <div className="mi-detalle">{contenido}</div>}
       </div>
     );
   }
 
   return (
-    <main ref={mainRef} className="scroll lv-pagina mi" data-luz-escudo={colorLuzActivo ? "1" : undefined}>
+    <main ref={mainRef} className={`scroll lv-pagina mi${fundeMias ? ` ${fundeMias}` : ""}`} data-luz-escudo={colorLuzActivo ? "1" : undefined}>
       {!escritorio && (
         <CabeceraApp
           grande
@@ -701,13 +738,15 @@ function MiasInterna() {
         />
       )}
       {!escritorio && dentro && (
-        <SegmentoLiga
-          className="mi-filtro"
-          etiquetaGrupo={t("seguimiento_vista_aria")}
-          valor={vista}
-          opciones={opcionesVista}
-          onChange={cambiarVista}
-        />
+        <span style={{ display: "contents" }} onPointerEnter={precargarSeguimiento} onFocus={precargarSeguimiento}>
+          <SegmentoLiga
+            className="mi-filtro"
+            etiquetaGrupo={t("seguimiento_vista_aria")}
+            valor={vista}
+            opciones={opcionesVista}
+            onChange={cambiarVista}
+          />
+        </span>
       )}
       {!escritorio && vista === "estrategias" && mostrarFiltro && (
         <Filtros etiquetaGrupo={t("mias_filtro_aria")} opciones={opcionesFiltro} valor={filtro} onChange={cambiarFiltro} />

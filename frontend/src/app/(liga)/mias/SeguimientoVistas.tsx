@@ -21,6 +21,7 @@ import type {
   Posicion,
   SerieCartera,
 } from "./seguimientoApi";
+import { precargarEmpresaSeguimiento } from "./seguimientoApi";
 import type { Periodo } from "@/lib/liga/grafica";
 import {
   accionesTexto,
@@ -459,7 +460,10 @@ export function DetalleCartera({
                 const valorPos = p.valor != null ? dolares(Number(p.valor), locale) : "-";
                 return (
                   <li key={p.ticker}>
-                    <button type="button" className="fi-emp-fila" onClick={() => onAbrirPosicion(p.ticker)}>
+                    <button type="button" className="fi-emp-fila" onClick={() => onAbrirPosicion(p.ticker)}
+                      onPointerEnter={() => precargarEmpresaSeguimiento(p.ticker)}
+                      onPointerDown={() => precargarEmpresaSeguimiento(p.ticker)}
+                      onFocus={() => precargarEmpresaSeguimiento(p.ticker)}>
                       <span className="fi-emp-izq">
                         <b>{nombreFila(p.ticker)}</b>
                         <small className="num">{valorPos}</small>
@@ -540,7 +544,10 @@ export function DetalleCartera({
                         : t("seguimiento_posicion_estado_cerrada")}${cerradoPct !== null ? ` · ${porcentaje(cerradoPct, 1, locale)}` : ""}`;
                       return (
                         <li key={p.ticker}>
-                          <button type="button" className="fi-emp-fila" onClick={() => onAbrirPosicion(p.ticker)}>
+                          <button type="button" className="fi-emp-fila" onClick={() => onAbrirPosicion(p.ticker)}
+                            onPointerEnter={() => precargarEmpresaSeguimiento(p.ticker)}
+                            onPointerDown={() => precargarEmpresaSeguimiento(p.ticker)}
+                            onFocus={() => precargarEmpresaSeguimiento(p.ticker)}>
                             <span className="fi-emp-izq">
                               <b>{nombreFila(p.ticker)}</b>
                               <small>{subFila}</small>
@@ -814,7 +821,10 @@ export function DetalleCoincidencias({
     : "");
   const filaTuya = (f: Fila, sub: string) => (
     <li key={f.ticker}>
-      <button type="button" className="fi-emp-fila" onClick={() => onAbrirPosicion(f.ticker)}>
+      <button type="button" className="fi-emp-fila" onClick={() => onAbrirPosicion(f.ticker)}
+        onPointerEnter={() => precargarEmpresaSeguimiento(f.ticker)}
+        onPointerDown={() => precargarEmpresaSeguimiento(f.ticker)}
+        onFocus={() => precargarEmpresaSeguimiento(f.ticker)}>
         <span className="fi-emp-izq">
           <b>{titulo(f)}</b>
           <small className="num">{sub}{acciones(f)}</small>

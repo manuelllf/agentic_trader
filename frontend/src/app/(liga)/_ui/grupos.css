@@ -67,7 +67,7 @@
 .lg .cu-boton:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Esqueleto con la forma de los grupos; el contenido llega entero y se funde. */
-.lg .cu-esq { display: block; height: 14px; border-radius: 6px; background: var(--surface2); }
+.lg .cu-esq { display: block; height: 14px; border-radius: 6px; background: var(--esq); }
 .lg .cu-llega { animation: cu-funde .2s ease-out; }
 @keyframes cu-funde { from { opacity: 0; } }
 

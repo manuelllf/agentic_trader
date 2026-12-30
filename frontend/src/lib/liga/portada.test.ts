@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { empresaPorRango, idRegla, leerPortadaDemo, normalizarPortada, ORDEN_ESTILOS, type CincoDemo, type PortadaDemo } from "./portada";
+import { empresaPorRango, idRegla, leerPortadaDemo, normalizarPortada, estilosDePortada, ORDEN_ESTILOS, type CincoDemo, type PortadaDemo } from "./portada";
 import { guardarIdeaPortada, tomarIdeaPortada } from "./ideaPortada";
 
 function almacen(): Storage {
@@ -76,6 +76,20 @@ describe("rutas de la API", () => {
     expect(datos).not.toBeNull();
     expect(datos!.estilos.calidad.elegidas).toEqual(elegidas);
     expect(datos!.estilos.calidad.cinco).toEqual(cinco);
+  });
+});
+
+describe("estilos que el servidor aún no conoce", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("la portada sale sin el estilo que falta, no sin demo", async () => {
+    const estilos = Object.fromEntries(ORDEN_ESTILOS.filter((k) => k !== "defensivas")
+      .map((k) => [k, { pasan: 2, mapa: "c", cinco: [], elegidas: [], reglas: [] }]));
+    const cuerpo = { foto_id: 1, notas_del: null, total: 2, anillos: [], semana: null, estilos };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(cuerpo), { status: 200 })));
+    const datos = await leerPortadaDemo("es");
+    expect(datos).not.toBeNull();
+    expect(estilosDePortada(datos)).toEqual(ORDEN_ESTILOS.filter((k) => k !== "defensivas"));
   });
 });
 

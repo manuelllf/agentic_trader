@@ -50,6 +50,8 @@ def escenario(monkeypatch):
     monkeypatch.setattr(estrategias.procesos_datos, "cargar_empresas", leer_empresas)
     monkeypatch.setattr(estrategias.procesos_datos, "cargar_notas", leer_notas)
     monkeypatch.setattr(estrategias, "_cache_ctx", estrategias.OrderedDict())
+    # La referencia de jornada tambien se cachea en proceso: cada escenario parte de cero.
+    monkeypatch.setattr(estrategias, "_cache_ref", None)
     actual = {"foto": 10, "scan": 200}
     monkeypatch.setattr(
         estrategias, "foto_y_notas_actuales",

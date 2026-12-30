@@ -1,14 +1,73 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { fecha, signo } from "@vennett/liga-dominio";
 import { claseRetorno } from "../_ui/claseRetorno";
+import { HuesoBloque, HuesoLin } from "../_ui/Esqueleto";
 
 export type Signo = "+" | "-" | "0";
 
 /** Una jornada de la tarjeta: un signo por estrategia, en el orden de la tabla. */
+const CLAVE_ALTO_JORNADAS = "vennett.jornadas-alto";
+
+/** Último alto conocido de la tira de puntos en este dispositivo: la primera visita puede moverse un poco. */
+function altoJornadasGuardado(): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const leido = Number(localStorage.getItem(CLAVE_ALTO_JORNADAS));
+    return Number.isFinite(leido) && leido > 0 ? leido : null;
+  } catch { return null; }
+}
+
+/** Esqueleto de la tarjeta: cifra y textos de hueso, tira reservada con el último alto conocido. */
+export function EsqueletoTarjetaJornadas({ cabecera = true }: { cabecera?: boolean }) {
+  const t = useTranslations();
+  const alto = altoJornadasGuardado();
+  const chevron = (
+    <svg viewBox="4.5 7 15 10" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+  );
+  const columnas = (
+    <div className="lv-jornadas-cols" style={alto ? { minHeight: alto } : undefined}>
+      {Array.from({ length: 10 }, (_, i) => (
+        <span key={i} className="lv-jornada-col">
+          <span />
+          <HuesoLin ancho={16} alto={3} radio={2} />
+          <HuesoLin ancho={10} alto={9} />
+        </span>
+      ))}
+    </div>
+  );
+  const leyenda = (
+    <p className="lv-jornadas-leyenda">
+      <span><i className="punto" /><HuesoLin ancho={110} alto={9} /></span>
+      <span><i className="raya" /><HuesoLin ancho={120} alto={9} /></span>
+    </p>
+  );
+  if (!cabecera) {
+    return (
+      <section className="lv-jornadas" aria-hidden="true">
+        <span className="lv-jornadas-cab"><span>{t("app_liga_jornadas_titulo")}</span>{chevron}</span>
+        <HuesoLin ancho="55%" alto={14} />
+        {columnas}
+        {leyenda}
+      </section>
+    );
+  }
+  return (
+    <section className="lv-jornadas" aria-hidden="true">
+      <div className="lv-jor-cabecera">
+        <span className="lv-jornadas-cab">{chevron}</span>
+        <HuesoBloque ancho={170} alto={48} radio={10} />
+        <HuesoLin ancho="85%" alto={12} />
+      </div>
+      {columnas}
+      {leyenda}
+    </section>
+  );
+}
+
 export type VistaJornadaTarjeta = {
   id: number; numero: number; enJuego: boolean; signos: Signo[]; ganan: number; total: number; sp: number | null;
   /** Formada pero aún no empezada: enseña cuándo empieza en vez del S&P. */
@@ -30,6 +89,13 @@ export function TarjetaJornadas({ jornadas, cabecera = false, elegidaId = null, 
   const t = useTranslations();
   const locale = normalizeLocale(useLocale()) ?? "es";
   const [abierta, setAbierta] = useState(true);
+  const colsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const alto = colsRef.current?.offsetHeight;
+    if (alto) {
+      try { localStorage.setItem(CLAVE_ALTO_JORNADAS, String(alto)); } catch { /* sin memoria del alto */ }
+    }
+  });
   const [elegidaInterna, setElegidaInterna] = useState<number | null>(null);
   const elegida = onElegir ? elegidaId : elegidaInterna;
   const actual = jornadas.find((j) => j.enJuego) ?? jornadas[jornadas.length - 1];
@@ -47,7 +113,7 @@ export function TarjetaJornadas({ jornadas, cabecera = false, elegidaId = null, 
   const elegir = (id: number) => { if (onElegir) onElegir(id); else setElegidaInterna(id); };
 
   const columnas = (
-    <div className="lv-jornadas-cols">
+    <div className="lv-jornadas-cols" ref={colsRef}>
       {jornadas.map((j) => {
         // Los que ganan al S&P se apilan abajo, junto a la marca.
         const signos = [...j.signos].sort((a, b) => (a === "+" ? 1 : 0) - (b === "+" ? 1 : 0));

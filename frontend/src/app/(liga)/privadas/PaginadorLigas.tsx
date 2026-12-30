@@ -5,8 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { CabeceraApp } from "../_ui/CabeceraApp";
 import { PuntosPaginador } from "../_ui/PuntosPaginador";
 import { usePaginadorHorizontal } from "../_ui/usePaginadorHorizontal";
-import { ErrorLiga, HaloAmbiental } from "../_ui";
-import { EsqueletoRanking } from "../liga/ListaRanking";
+import { ErrorLiga, HaloAmbiental, SoloEstadoCarga } from "../_ui";
 import { HojaElegirLiga } from "./Hojas";
 import { LigaIdProvider, usePrivadas } from "./PrivadasContext";
 import PrivadaDetalle from "./[id]/page";
@@ -162,7 +161,7 @@ export function PaginadorLigas({ idInicial }: { idInicial?: string }) {
         derecha={<MenuMas puedeCrear={puedeCrear} alUnirse={abrirUnirse} alCrear={abrirCrear} />} />
 
       {cargando ? (
-        <div className="pv-movil-pad"><EsqueletoRanking filas={4} /></div>
+        <SoloEstadoCarga />
       ) : fallo ? (
         <ErrorLiga
           titulo={t("private_leagues_load_error")}

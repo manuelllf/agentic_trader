@@ -21,11 +21,13 @@ const PASAN_LA_RUTA = [
   "lib/aprender.ts `${API_URL}${ruta}`",
   "lib/criptico/api.ts `${API_URL}${path}`",
   "lib/liga/api.ts `${API_URL}${ruta}`",
+  // La ruta de pantalla lleva el segmento en variable; se comprueba al entrar el contrato nuevo.
+  "lib/liga/pantalla.ts llamar(rutaPantalla)",
   "app/(admin)/admin/alpha/useCarga.ts getAgente(ruta)",
   "app/(admin)/admin/liga/revisar/Revisar.tsx get(ruta)",
 ];
 // Nombran la variable de la API sin pedir nada con una ruta propia.
-const SIN_LLAMADAS = ["proxy.ts", "lib/mcp/backend.ts"];
+const SIN_LLAMADAS = ["proxy.ts", "lib/mcp/backend.ts", "lib/apiOrigen.ts"];
 
 describe("el frontend solo pide direcciones que el backend sirve", () => {
   it("encuentra las llamadas", () => {

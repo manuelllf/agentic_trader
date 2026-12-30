@@ -67,6 +67,10 @@ class _Db:
             return _Resp(filas=list(filas))
         if "dia_base" in norm and "from liga.posiciones p" in norm:
             return _Resp(filas=list(self.posiciones))
+        if "inscripcion_id = any" in norm:
+            iid = self.jornadas[0]["inscripcion_id"] if self.jornadas else "i1"
+            return _Resp(filas=[SimpleNamespace(inscripcion_id=iid, ticker=t, peso=w)
+                                for t, w in self.insc])
         if "where inscripcion_id" in norm:
             return _Resp(filas=list(self.insc))
         if "from liga.estrategias e" in norm:

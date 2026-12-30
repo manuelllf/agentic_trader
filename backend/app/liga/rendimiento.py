@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import copy
 import math
+import threading
+import time
+from collections import OrderedDict
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -110,16 +114,20 @@ def _compras(by_round: Sequence[tuple[date, date, bool, list[tuple[str, Decimal]
             for t, (_, media) in lotes.items()}
 
 
-def _quitadas(db: Session, estrategia_id: str, usuario_id: str,
-              jornadas: Sequence, by_round: Sequence, serie: list[dict]) -> list[dict]:
-    """Empresas que quitó quien lleva la estrategia: desde qué jornada faltan, qué hicieron desde
-    entonces y, si estaban en cartera, cuántos puntos te ha dado quitarlas."""
-    versiones = db.execute(text("""
+def _versiones_quitadas(db: Session, estrategia_id: str, usuario_id: str) -> list:
+    """Las versiones de receta del dueño, leídas con su sesión antes de soltar la conexión."""
+    return db.execute(text("""
         select r.excluidas, r.creada from liga.recetas r
         join liga.estrategias e on e.id = r.estrategia_id
         where r.estrategia_id = :e and e.dueno_id = :u and r.id <= e.receta_id
         order by r.id
     """), {"e": estrategia_id, "u": usuario_id}).all()
+
+
+def _quitadas_desde(versiones: list, jornadas: Sequence, by_round: Sequence,
+                    serie: list[dict]) -> list[dict]:
+    """Empresas que quitó quien lleva la estrategia: desde qué jornada faltan, qué hicieron desde
+    entonces y, si estaban en cartera, cuántos puntos te ha dado quitarlas."""
     if not versiones or not versiones[-1].excluidas:
         return []
     fuera: dict[str, date] = {}
@@ -156,14 +164,43 @@ def _quitadas(db: Session, estrategia_id: str, usuario_id: str,
     return out
 
 
+def _quitadas(db: Session, estrategia_id: str, usuario_id: str,
+              jornadas: Sequence, by_round: Sequence, serie: list[dict]) -> list[dict]:
+    return _quitadas_desde(_versiones_quitadas(db, estrategia_id, usuario_id),
+                           jornadas, by_round, serie)
+
+
+_CACHE_CIERRES_TTL = 60.0
+_CACHE_CIERRES_MAX = 32
+_cache_cierres: OrderedDict[tuple, tuple[float, dict]] = OrderedDict()
+_cache_cierres_lock = threading.Lock()
+_cache_cierres_version = 0
+
+
 def _cierres(tickers: list[str], desde: date) -> dict:
     """Los cierres guardados, leídos como sistema: RLS se los cierra a quien no es admin. Qué
-    posiciones puede ver cada cual ya lo decidió RLS al leer `liga.posiciones`."""
+    posiciones puede ver cada cual ya lo decidió RLS al leer `liga.posiciones`.
+    La serie por ticker es igual para todo el mundo: se comparte 60 s entre visitantes."""
+    with _cache_cierres_lock:
+        version_cierres = _cache_cierres_version
+    clave = (tuple(sorted(tickers)), desde, version_cierres)
+    with _cache_cierres_lock:
+        hit = _cache_cierres.get(clave)
+        if hit is not None and time.monotonic() - hit[0] < _CACHE_CIERRES_TTL:
+            _cache_cierres.move_to_end(clave)
+            return copy.deepcopy(hit[1])
     db = fabrica_sistema()
     try:
-        return precios.series(db, tickers, desde=desde)
+        salida = precios.series(db, tickers, desde=desde)
     finally:
         db.close()
+    with _cache_cierres_lock:
+        if version_cierres == _cache_cierres_version:
+            _cache_cierres[clave] = (time.monotonic(), copy.deepcopy(salida))
+            _cache_cierres.move_to_end(clave)
+            while len(_cache_cierres) > _CACHE_CIERRES_MAX:
+                _cache_cierres.popitem(last=False)
+    return salida
 
 
 def _ficha_base(db: Session, estrategia_id: str, solo_cerradas: bool = False):
@@ -181,13 +218,24 @@ def _ficha_base(db: Session, estrategia_id: str, solo_cerradas: bool = False):
         order by j.dia_base, j.id
     """), {"e": estrategia_id,
            "estados": ["cerrada"] if solo_cerradas else ["formada", "cerrada"]}).mappings().all()
+    return _base_desde(db, jornadas)
+
+
+def _base_desde(db: Session, jornadas: list):
+    """Rondas y tickers desde unas jornadas ya leídas: una sola consulta de posiciones."""
+    # Una sola consulta para todas las jornadas: antes era N+1, una por ronda de la estrategia.
+    por_inscripcion: dict[int, list[tuple[str, Decimal]]] = {
+        j["inscripcion_id"]: [] for j in jornadas}
+    if por_inscripcion:
+        for f in db.execute(text("""
+            select inscripcion_id, ticker, peso from liga.posiciones
+            where inscripcion_id = any(:ids) order by inscripcion_id, ticker
+        """), {"ids": list(por_inscripcion)}).all():
+            por_inscripcion[f.inscripcion_id].append((f.ticker, Decimal(str(f.peso))))
     by_round: list[tuple[date, date, bool, list[tuple[str, Decimal]]]] = []
     tickers: set[str] = {precios.REFERENCIA}
     for j in jornadas:
-        posiciones = db.execute(text("""
-            select ticker, peso from liga.posiciones where inscripcion_id = :i order by ticker
-        """), {"i": j["inscripcion_id"]}).all()
-        holdings = [(t, Decimal(str(w))) for t, w in posiciones]
+        holdings = por_inscripcion[j["inscripcion_id"]]
         tickers.update(t for t, _ in holdings)
         by_round.append((j["dia_base"], j["dia_fin"], j["estado_jornada"] == "cerrada", holdings))
     return jornadas, by_round, tickers
@@ -201,11 +249,101 @@ def tickers_ficha(db: Session, estrategia_id: str, solo_cerradas: bool = False):
     return sorted(base[2]), min(r[0] for r in base[1]), base
 
 
+# La ficha hereda RLS (posición visible según dueño, Pro, admin y ocultación): la caché va por
+# usuario y por idioma, y solo se activa cuando quien llama identifica a quien mira.
+_CACHE_FICHA_TTL = 60.0
+_CACHE_FICHA_OBSOLETA = 300.0
+_CACHE_FICHA_MAX = 128
+_cache_ficha: OrderedDict[tuple, tuple[float, dict]] = OrderedDict()
+_cache_ficha_lock = threading.Lock()
+_cache_ficha_en_vuelo: set[tuple] = set()
+_cache_ficha_version = 0
+
+
+def olvidar_ficha() -> None:
+    """Vacía la caché de fichas y descarta lo que se esté calculando ahora mismo."""
+    global _cache_ficha_version, _cache_cierres_version
+    with _cache_ficha_lock:
+        _cache_ficha.clear()
+        _cache_ficha_version += 1
+    with _cache_cierres_lock:
+        _cache_cierres.clear()
+        _cache_cierres_version += 1
+
+
+def expirar_fichas() -> None:
+    """Marca vencidas las copias sin borrarlas: se sirven hasta 5 min mientras se recalculan."""
+    global _cache_ficha_version, _cache_cierres_version
+    with _cache_ficha_lock:
+        ahora = time.monotonic()
+        for clave, (ts, valor) in list(_cache_ficha.items()):
+            _cache_ficha[clave] = (ts - (_CACHE_FICHA_TTL + 1) if ts > _CACHE_FICHA_TTL + 1
+                                   else ahora - _CACHE_FICHA_TTL - 1, valor)
+        _cache_ficha_version += 1
+    with _cache_cierres_lock:
+        _cache_cierres_version += 1
+
+
+def clave_ficha_actual(estrategia_id: str, solo_cerradas: bool, usuario_id: str) -> tuple:
+    """La clave con el idioma de AHORA: quien recalcula en un hilo la pasa explícita, porque el
+    hilo no hereda el idioma de la petición y guardaría la copia bajo la clave equivocada."""
+    return (estrategia_id, solo_cerradas, usuario_id, current_locale.get())
+
+
+def ficha_obsoleta(clave: tuple) -> dict | None:
+    """La copia vencida pero reciente (menos de 5 min) de esa clave, para servirla al recalcular."""
+    with _cache_ficha_lock:
+        hit = _cache_ficha.get(clave)
+        if hit is None or time.monotonic() - hit[0] >= _CACHE_FICHA_OBSOLETA:
+            return None
+        return copy.deepcopy(hit[1])
+
+
+def ficha_reservar_recalculo(clave: tuple) -> bool:
+    """True si quien llama es el único que debe lanzar el recálculo en segundo plano."""
+    with _cache_ficha_lock:
+        if clave in _cache_ficha_en_vuelo:
+            return False
+        _cache_ficha_en_vuelo.add(clave)
+        return True
+
+
+def ficha_liberar_recalculo(clave: tuple) -> None:
+    with _cache_ficha_lock:
+        _cache_ficha_en_vuelo.discard(clave)
+
+
+def ficha_en_cache(estrategia_id: str, solo_cerradas: bool, usuario_id: str) -> dict | None:
+    """La ficha ya calculada para este usuario, o None: quien llama decide si precarga."""
+    clave = (estrategia_id, solo_cerradas, usuario_id, current_locale.get())
+    with _cache_ficha_lock:
+        hit = _cache_ficha.get(clave)
+        if hit is None or time.monotonic() - hit[0] >= _CACHE_FICHA_TTL:
+            return None
+        _cache_ficha.move_to_end(clave)
+        return copy.deepcopy(hit[1])
+
+
 def datos_ficha(db: Session, estrategia_id: str, usuario_id: str | None = None,
                 solo_cerradas: bool = False, series_precargadas: dict | None = None,
-                base_precargada=None) -> dict:  # noqa: ANN001
+                base_precargada=None, versiones_quitadas: list | None = None,
+                clave_cache_forzada: tuple | None = None,
+                forms_precargadas: list | None = None,
+                recetas_precargadas: dict | None = None) -> dict:  # noqa: ANN001
     """Serie pública según jornadas guardadas, con jornada abierta marcada como provisional.
-    `solo_cerradas`: lo que ve quien aún no puede seguir la cartera en directo."""
+    `solo_cerradas`: lo que ve quien aún no puede seguir la cartera en directo.
+    `clave_cache_forzada`: la clave ya construida en la petición, para hilos sin su idioma."""
+    clave_cache = (clave_cache_forzada
+                   or ((estrategia_id, solo_cerradas, usuario_id, current_locale.get())
+                       if usuario_id is not None and series_precargadas is None else None))
+    if clave_cache is not None:
+        with _cache_ficha_lock:
+            hit = _cache_ficha.get(clave_cache)
+            if hit is not None and time.monotonic() - hit[0] < _CACHE_FICHA_TTL:
+                _cache_ficha.move_to_end(clave_cache)
+                return copy.deepcopy(hit[1])
+    with _cache_ficha_lock:
+        version_cache = _cache_ficha_version
     jornadas, by_round, tickers = (base_precargada if base_precargada is not None
                                    else _ficha_base(db, estrategia_id, solo_cerradas))
     if not jornadas:
@@ -226,13 +364,31 @@ def datos_ficha(db: Session, estrategia_id: str, usuario_id: str | None = None,
     out["evidencia"] = None
     out["quitadas"] = []
     if usuario_id is not None and out.get("serie"):
-        out["quitadas"] = _quitadas(db, estrategia_id, usuario_id, jornadas, by_round, out["serie"])
+        if versiones_quitadas is not None:
+            out["quitadas"] = _quitadas_desde(versiones_quitadas, jornadas, by_round, out["serie"])
+        else:
+            out["quitadas"] = _quitadas(db, estrategia_id, usuario_id, jornadas, by_round,
+                                        out["serie"])
     if usuario_id is not None:
         from app.liga import estrategias
 
-        contexto = estrategias.evidencia_formacion_ficha(usuario_id, estrategia_id)
+        # Las posiciones ya leídas para la serie: la evidencia no las vuelve a pedir.
+        precargadas = {j["inscripcion_id"]: [{"ticker": t, "peso": w} for t, w in ronda[3]]
+                       for j, ronda in zip(jornadas, by_round, strict=True)
+                       if j.get("inscripcion_id") is not None}
+        contexto = estrategias.evidencia_formacion_ficha(
+            usuario_id, estrategia_id, posiciones_precargadas=precargadas,
+            forms_precargadas=forms_precargadas, recetas_precargadas=recetas_precargadas)
         if contexto is not None:
             out["evidencia"] = _evidencia_formacion(contexto, series, as_of, sessions)
+    if clave_cache is not None:
+        with _cache_ficha_lock:
+            # Si alguien olvidó la caché mientras calculábamos, este resultado ya es viejo.
+            if version_cache == _cache_ficha_version:
+                _cache_ficha[clave_cache] = (time.monotonic(), copy.deepcopy(out))
+                _cache_ficha.move_to_end(clave_cache)
+                while len(_cache_ficha) > _CACHE_FICHA_MAX:
+                    _cache_ficha.popitem(last=False)
     return out
 
 

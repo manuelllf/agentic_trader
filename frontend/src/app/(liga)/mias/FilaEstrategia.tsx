@@ -65,8 +65,11 @@ export function FilaEstrategia({ estrategia: e, sub, nuevo, pildora, ocupada, ac
 
   return (
     <li className="mi-fila" ref={raiz} aria-busy={ocupada || undefined}>
-      <Link href={`/ficha/${e.id}`} className="mi-abre" onPointerEnter={() => precargarFicha(e.id)}
-        onPointerDown={() => precargarFicha(e.id)} onClick={() => guardarVolver(t("common_mias"), "/mias", e.id)}>
+      <Link href={`/ficha/${e.id}`} prefetch={false} className="mi-abre"
+        onPointerEnter={() => precargarFicha(e.id, { id: e.id, nombre: e.nombre, escudo: e.escudo, esDueno: true })}
+        onPointerDown={() => precargarFicha(e.id, { id: e.id, nombre: e.nombre, escudo: e.escudo, esDueno: true })}
+        onFocus={() => precargarFicha(e.id, { id: e.id, nombre: e.nombre, escudo: e.escudo, esDueno: true })}
+        onClick={() => guardarVolver(t("common_mias"), "/mias", e.id)}>
         <Escudo valor={e.escudo} baldosa tamano={32} etiqueta={t("strategies_crest", { name: e.nombre })} />
         <span className="lv-nombre"><b>{e.nombre}</b><small className={nuevo ? "nuevo" : undefined}>{sub}</small></span>
       </Link>

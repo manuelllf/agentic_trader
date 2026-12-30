@@ -81,6 +81,10 @@ def _preparar(monkeypatch, formada=True, sp=Decimal("1")):
     monkeypatch.setattr(rp.diario, "vivo", lambda jid: vivo)
     monkeypatch.setattr(cp, "periodos_cerrados", lambda _db, ids: {
         eid: cerrados[eid] for eid in ids if eid in cerrados})
+    monkeypatch.setattr(rp, "periodos_cerrados", lambda _db, ids: {
+        eid: cerrados[eid] for eid in ids if eid in cerrados})
+    if hasattr(rp, "olvidar_clasificacion"):
+        rp.olvidar_clasificacion()
     monkeypatch.setattr(rp, "movimientos_rentabilidad", lambda *_a: {"a": 2})
     monkeypatch.setattr(rp, "rentabilidad_sp_temporada", lambda *_a: Decimal("4.1"))
     return Db(), jornada, vivo, cerrados

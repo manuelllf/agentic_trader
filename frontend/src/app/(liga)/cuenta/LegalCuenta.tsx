@@ -23,7 +23,7 @@ export function LegalCuenta() {
         <ul className="cu-lista-plana">
           {entradas.map((item) => (
             <li key={item.href}>
-              <Link href={item.href} className="cu-fila-plana">
+              <Link href={item.href} prefetch={false} className="cu-fila-plana">
                 <span>{item.texto}</span>
                 <Chevron />
               </Link>

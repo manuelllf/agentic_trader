@@ -3,7 +3,7 @@ import { dejarPasar } from "@/lib/analitica";
 import { fetchPrivado } from "@/lib/liga/avisoAal2";
 import { deviceLocale, idiomaDeRuta, normalizeLocale, type Locale } from "@/i18n/locale";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { API_URL as API } from "@/lib/apiOrigen";
 const RUTA_RE = /^\/[a-z0-9/_-]{0,119}$/;
 const REFERENTE_RE = /^[a-z0-9.-]{1,100}$/;
 const UTM_RE = /^[a-z0-9._-]{1,60}$/;

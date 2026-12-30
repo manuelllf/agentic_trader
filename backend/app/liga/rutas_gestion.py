@@ -574,6 +574,12 @@ def ocultar(body: OcultarIn, ident: Identidad = Depends(require_moderador),
             """), {"a": ident.uid, "i": body.reporte_id}).one()
     except DBAPIError as e:
         raise estrategias.mapear_error(e) from e
+    # Lo ocultado (estrategia, alias, liga o pregunta) sale de todas las cachés al instante:
+    # la portada enseña nombres y la jornada en juego, y no puede seguir mostrándolo.
+    from app.liga.rutas_publicas import marcar_olvido, olvidar_todo
+
+    marcar_olvido(db)
+    olvidar_todo()
     return ReporteOut(**fila._mapping)
 
 

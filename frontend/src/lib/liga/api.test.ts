@@ -3,7 +3,8 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  EVENTO_FALTA_AAL2, crearReceta, getClasificacion, getYo, guardarIdioma, llamar,
+  EVENTO_FALTA_AAL2, clasificacionConPropias, crearReceta, getClasificacion, getYo, guardarIdioma, llamar,
+  previsualizarSeleccion,
 } from "./api";
 import { exportarMisDatos } from "./cuenta";
 import { fijar, obtener } from "./cache";
@@ -206,5 +207,34 @@ describe("fetchPrivado: un solo sitio para el aviso falta_aal2 (E4)", () => {
       expect("error" in r).toBe(true);
       expect(avisos).toHaveLength(1);
     } finally { soltar(); }
+  });
+});
+
+describe("contrato de rendimiento con el servidor", () => {
+  it("la previa con solo=elegidas pide la ruta recortada y sin ese modo pide la completa", async () => {
+    vi.mocked(tokenSesion).mockResolvedValue({ uid: "original", token: "local", aal: "aal1" });
+    const fetch = vi.fn().mockResolvedValue(new Response('{"elegidas":[]}', { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    const receta = { reglas: [], excluidas: [] } as never;
+    await previsualizarSeleccion(receta, undefined, { soloElegidas: true });
+    expect(String(fetch.mock.calls[0][0])).toContain("/liga/seleccion/preview?solo=elegidas");
+    await previsualizarSeleccion(receta);
+    expect(String(fetch.mock.calls[1][0])).toContain("/liga/seleccion/preview");
+    expect(String(fetch.mock.calls[1][0])).not.toContain("solo=elegidas");
+  });
+
+  it("la clasificación con propias=true viaja en la dirección", async () => {
+    vi.mocked(tokenSesion).mockResolvedValue({ uid: "original", token: "local", aal: "aal1" });
+    const fetch = vi.fn().mockResolvedValue(new Response('{"filas":[],"mias":[]}', { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    await getClasificacion({ propias: true });
+    expect(String(fetch.mock.calls[0][0])).toContain("propias=true");
+  });
+
+  it("se reconoce la respuesta con propias por su marca o por traer filas propias", () => {
+    const base = { filas: [], mias: [] } as never;
+    expect(clasificacionConPropias(base)).toBe(false);
+    expect(clasificacionConPropias({ filas: [], mias: [], propias: true } as never)).toBe(true);
+    expect(clasificacionConPropias({ filas: [], mias: [{ posicion: 3 }] } as never)).toBe(true);
   });
 });

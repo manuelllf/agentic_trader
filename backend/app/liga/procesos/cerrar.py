@@ -102,7 +102,12 @@ def ejecutar(jornada_id: int, fabrica: Fabrica = fabrica_sistema,
                     inicio[t] = min(inicio.get(t, desde), desde)
                 precios.al_dia(db, inicio)
             with sesion(fabrica) as db:
-                return _escribir(db, jornada_id, actor, aceptar_sin_cierre)
+                resultado = _escribir(db, jornada_id, actor, aceptar_sin_cierre)
+            # Lo oficial acaba de cambiar: las cachés se vencen y se rehacen detrás.
+            from app.liga.rutas_publicas import olvidar_todo
+
+            olvidar_todo(duro=False)
+            return resultado
     except Exception as e:
         auditar_fallo(fabrica, "cerrar", f"jornada:{jornada_id}", e, actor)
         raise

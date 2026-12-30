@@ -63,7 +63,7 @@
 
 .lg .avisos-esqueletos { display: flex; flex-direction: column; gap: 16px; padding: 4px 0; }
 .lg .aviso-esqueleto { display: grid; gap: 8px; padding: 14px; border-radius: 20px; background: var(--luz-card2); }
-.lg .aviso-esqueleto span { display: block; height: 14px; border-radius: 7px; background: var(--luz-track); }
+.lg .aviso-esqueleto span { display: block; height: 14px; border-radius: 7px; background: var(--esq); }
 .lg .aviso-esqueleto span:first-child { width: 55%; }
 .lg .aviso-esqueleto span:last-child { width: 85%; }
 

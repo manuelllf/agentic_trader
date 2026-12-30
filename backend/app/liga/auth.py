@@ -135,8 +135,14 @@ def require_jugador(ident: Identidad = Depends(require_usuario),
     if db is None:
         with sesion_como(ident) as db_propia:
             return require_jugador(ident, db_propia)
-    activa = db.execute(text("select liga.authorize(cast('liga.jugar' as liga.permiso))")
-                        ).scalar()
+    info = db.info if isinstance(getattr(db, "info", None), dict) else None
+    if info is not None and info.get("puede_jugar") is not None:
+        activa = info["puede_jugar"]
+    else:
+        activa = db.execute(text("select liga.authorize(cast('liga.jugar' as liga.permiso))")
+                            ).scalar()
+        if info is not None:
+            info["puede_jugar"] = bool(activa)
     if not activa:
         raise HTTPException(403, "Tu cuenta está suspendida. Si crees que es un error, "
                                  "escríbenos.")

@@ -226,15 +226,40 @@ def cotizaciones_recientes(tickers: list[str]) -> dict[str, list[precios.Cierre]
         return {t: _cache_tickers[t][1] for t in unicos if t in _cache_tickers}
 
 
-def vivo_tickers(tickers: list[str]) -> dict[str, dict]:
-    """Precio y cambio del día por ticker con las cotizaciones recientes compartidas.
-    Omite los tickers sin barra hasta hoy y nunca lanza."""
+def esperar_cotizaciones(tickers: list[str], segundos: float) -> bool:
+    """Espera acotada a la descarga ya en vuelo de esos tickers; True si terminó a tiempo."""
+    unicos = [t for t in tickers if t]
+    with _vivo_listo:
+        return bool(_vivo_listo.wait_for(
+            lambda: not any(t in _tickers_en_vuelo for t in unicos), timeout=segundos))
+
+
+def cotizaciones_en_cache(tickers: list[str]) -> dict[str, list[precios.Cierre]]:
+    """Lo ya guardado y aún reciente (menos de dos TTL), sin descargar nada."""
+    unicos = sorted({t for t in tickers if t})
+    with _vivo_candado:
+        ahora = time.monotonic()
+        return {t: _cache_tickers[t][1] for t in unicos
+                if t in _cache_tickers and ahora - _cache_tickers[t][0] < 2 * _VIVO_TTL}
+
+
+def lanzar_cotizaciones(tickers: list[str]) -> None:
+    """Refresca en segundo plano lo que falta o caducó, una descarga por ticker en vuelo.
+    Quien llama no espera: sirve lo guardado y la siguiente visita ya trae el precio nuevo."""
+    unicos = sorted({t for t in tickers if t})
+    with _vivo_candado:
+        ahora = time.monotonic()
+        faltan = [t for t in unicos
+                  if (t not in _cache_tickers or ahora - _cache_tickers[t][0] >= _VIVO_TTL)
+                  and t not in _tickers_en_vuelo]
+    if faltan:
+        threading.Thread(target=cotizaciones_recientes, args=(faltan,), daemon=True,
+                         name="liga-cotizaciones-seguimiento").start()
+
+
+def vivo_desde_cotizaciones(cotizaciones: dict[str, list[precios.Cierre]]) -> dict[str, dict]:
+    """Precio y cambio del día desde unas cotizaciones ya leídas, sin tocar la red."""
     salida: dict[str, dict] = {}
-    try:
-        cotizaciones = cotizaciones_recientes(tickers)
-    except Exception:
-        logger.exception("No se pudieron leer las cotizaciones recientes")
-        return salida
     hoy = datetime.now(UTC).astimezone(calendario.TZ_NUEVA_YORK).date()
     for ticker, serie in cotizaciones.items():
         try:
@@ -252,6 +277,17 @@ def vivo_tickers(tickers: list[str]) -> dict[str, dict]:
         except Exception:
             logger.exception("No se pudo calcular el precio de %s", ticker)
     return salida
+
+
+def vivo_tickers(tickers: list[str]) -> dict[str, dict]:
+    """Precio y cambio del día por ticker con las cotizaciones recientes compartidas.
+    Omite los tickers sin barra hasta hoy y nunca lanza."""
+    try:
+        cotizaciones = cotizaciones_recientes(tickers)
+    except Exception:
+        logger.exception("No se pudieron leer las cotizaciones recientes")
+        return {}
+    return vivo_desde_cotizaciones(cotizaciones)
 
 
 # --- Barras intradia de la sesion (seguimiento, periodo dia) -------------------------------------

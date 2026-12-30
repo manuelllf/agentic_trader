@@ -145,10 +145,44 @@ def perfil_y_avisos(empresas, resultado, receta, pasan):
 def por_regla(empresas, receta, locale):
     reglas = preparar(receta.reglas)
     vectores = [[r.evaluar(e) is None for e in empresas] for r in reglas]
+    sin_ella = _sin_ella_todas(reglas, vectores, len(empresas))
     return [{"clave": r.regla.clave, "sola": sum(vector),
-             "sin_ella": _pasan_sin(k, reglas, vectores, len(empresas)),
+             "sin_ella": sin_ella[k],
              "detalle": presentar(r.regla.detalle(r.params), locale)}
             for k, (r, vector) in enumerate(zip(reglas, vectores, strict=True))]
+
+
+def _sin_ella_todas(reglas, vectores, n):
+    """Cuántas pasarían sin cada regla, con el mismo resultado que recorrerlas todas.
+    Los fallos de las exigidas y los aciertos de las que suman se cuentan una sola vez por
+    empresa: quitar una regla solo ajusta su voto, sin coste cuadrático en reglas."""
+    fallos_exigidas = [0] * n
+    aciertos_suma = [0] * n
+    total_suma = 0
+    for r, vector in zip(reglas, vectores, strict=True):
+        if r.regla.suma:
+            total_suma += 1
+            for i, cumple in enumerate(vector):
+                if cumple:
+                    aciertos_suma[i] += 1
+        else:
+            for i, cumple in enumerate(vector):
+                if not cumple:
+                    fallos_exigidas[i] += 1
+    salida = []
+    for r, vector in zip(reglas, vectores, strict=True):
+        if r.regla.suma:
+            quedan = total_suma - 1
+            salida.append(sum(
+                fallos_exigidas[i] == 0
+                and (quedan == 0 or aciertos_suma[i] - (1 if vector[i] else 0) > 0)
+                for i in range(n)))
+        else:
+            salida.append(sum(
+                fallos_exigidas[i] - (0 if vector[i] else 1) == 0
+                and (total_suma == 0 or aciertos_suma[i] > 0)
+                for i in range(n)))
+    return salida
 
 
 def _pasan_sin(quitada, reglas, vectores, n):

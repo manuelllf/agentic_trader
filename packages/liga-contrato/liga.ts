@@ -1282,6 +1282,7 @@ export interface paths {
         /**
          * Catalogo
          * @description Con `ampliado` (la app), cada regla trae su frase y salen también las de la BD.
+         *     `estilos_nuevos` lo piden los clientes que ya traen los textos de todos los estilos.
          */
         get: operations["catalogo_liga_catalogo_get"];
         put?: never;
@@ -2235,6 +2236,128 @@ export interface paths {
         put?: never;
         /** Webhook */
         post: operations["webhook_liga_pagos_lemon_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/pantalla/cuenta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pantalla Cuenta
+         * @description La cuenta en una petición: datos, avisos, créditos y primeros pasos.
+         */
+        get: operations["pantalla_cuenta_liga_pantalla_cuenta_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/pantalla/ficha/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pantalla Ficha
+         * @description La ficha de una estrategia con su intradía, en una sesión y una transacción.
+         *     La ficha va primero: su fila y su base son las mismas que el dia vuelve a pedir.
+         */
+        get: operations["pantalla_ficha_liga_pantalla_ficha__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/pantalla/liga": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pantalla Liga
+         * @description La pantalla de la liga para visitantes y cuentas: portada, tabla y jornadas recientes.
+         */
+        get: operations["pantalla_liga_liga_pantalla_liga_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/pantalla/mias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pantalla Mias
+         * @description Mías en una petición: cuenta, estrategias, seguimiento, portada y tabla, y de la primera
+         *     estrategia visible su ficha y su previa de elegidas (antes, dos oleadas más esperando).
+         */
+        get: operations["pantalla_mias_liga_pantalla_mias_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/pantalla/privadas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pantalla Privadas
+         * @description Las ligas privadas de la cuenta y, si se pide una, su detalle.
+         */
+        get: operations["pantalla_privadas_liga_pantalla_privadas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/liga/pantalla/seguimiento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pantalla Seguimiento
+         * @description El resumen de seguimiento de la cuenta, con su marca de cotizaciones pendientes.
+         */
+        get: operations["pantalla_seguimiento_liga_pantalla_seguimiento_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3913,6 +4036,11 @@ export interface components {
              * @default []
              */
             mias: components["schemas"]["FilaClasificacion"][];
+            /**
+             * Propias
+             * @default false
+             */
+            propias: boolean;
             /** Sp Temporada */
             sp_temporada?: string | null;
             temporada: components["schemas"]["TemporadaOut"];
@@ -5658,10 +5786,28 @@ export interface components {
             /** Ruta */
             ruta: string | null;
         };
+        /** PantallaCuenta */
+        PantallaCuenta: {
+            /** Avisos */
+            avisos: components["schemas"]["ListaAvisosOut"] | components["schemas"]["ParteError"];
+            /** Creditos */
+            creditos: components["schemas"]["CreditosOut"] | components["schemas"]["ParteError"];
+            /** Primeros Pasos */
+            primeros_pasos: components["schemas"]["PrimerosPasos"] | components["schemas"]["ParteError"];
+            /** Yo */
+            yo: components["schemas"]["Yo"] | components["schemas"]["ParteError"];
+        };
         /** PantallaDetalleOut */
         PantallaDetalleOut: {
             pantalla: components["schemas"]["PantallaMetaOut"];
             snapshot: components["schemas"]["PantallaSnapshotOut"] | null;
+        };
+        /** PantallaFicha */
+        PantallaFicha: {
+            /** Dia */
+            dia: components["schemas"]["DiaFichaOut"] | components["schemas"]["ParteError"];
+            /** Ficha */
+            ficha: components["schemas"]["FichaOut"] | components["schemas"]["ParteError"];
         };
         /** PantallaIndexItemOut */
         PantallaIndexItemOut: {
@@ -5707,6 +5853,15 @@ export interface components {
             /** Titulo Es */
             titulo_es: string;
         };
+        /** PantallaLiga */
+        PantallaLiga: {
+            /** Clasificacion */
+            clasificacion: components["schemas"]["Clasificacion"] | components["schemas"]["ParteError"];
+            /** Portada */
+            portada: components["schemas"]["Portada"] | components["schemas"]["ParteError"];
+            /** Recientes */
+            recientes: components["schemas"]["JornadasRecientesOut"] | components["schemas"]["ParteError"];
+        };
         /** PantallaMetaOut */
         PantallaMetaOut: {
             /** Clave */
@@ -5740,6 +5895,49 @@ export interface components {
             titulo_en: string;
             /** Titulo Es */
             titulo_es: string;
+        };
+        /** PantallaMias */
+        PantallaMias: {
+            /** Borrador Nueva */
+            borrador_nueva: components["schemas"]["BorradorOut"] | components["schemas"]["ParteError"] | null;
+            /** Catalogo */
+            catalogo: {
+                [key: string]: unknown;
+            } | components["schemas"]["ParteError"];
+            /** Clasificacion */
+            clasificacion: components["schemas"]["Clasificacion"] | components["schemas"]["ParteError"];
+            /** Estrategias */
+            estrategias: components["schemas"]["EstrategiaOut"][] | components["schemas"]["ParteError"];
+            /** Ficha Primera */
+            ficha_primera: components["schemas"]["FichaOut"] | components["schemas"]["ParteError"] | null;
+            /** Jornada */
+            jornada: components["schemas"]["JornadaDetalle"] | components["schemas"]["ParteError"] | null;
+            /** Portada */
+            portada: components["schemas"]["Portada"] | components["schemas"]["ParteError"];
+            /** Preview Primera */
+            preview_primera: components["schemas"]["PreviewSeleccionOut"] | components["schemas"]["ParteError"] | null;
+            /** Seguimiento */
+            seguimiento: components["schemas"]["app__liga__seguimiento__SeguimientoOut"][] | components["schemas"]["ParteError"];
+            /** Ventana */
+            ventana: components["schemas"]["VentanaOut"][] | components["schemas"]["ParteError"];
+            /** Yo */
+            yo: components["schemas"]["Yo"] | components["schemas"]["ParteError"];
+        };
+        /** PantallaPrivadas */
+        PantallaPrivadas: {
+            /** Creditos */
+            creditos: components["schemas"]["CreditosOut"] | components["schemas"]["ParteError"];
+            /** Detalle */
+            detalle: components["schemas"]["LigaDetalleOut"] | components["schemas"]["ParteError"] | null;
+            /** Ligas */
+            ligas: components["schemas"]["LigaListaOut"][] | components["schemas"]["ParteError"];
+            /** Yo */
+            yo: components["schemas"]["Yo"] | components["schemas"]["ParteError"];
+        };
+        /** PantallaSeguimiento */
+        PantallaSeguimiento: {
+            /** Resumen */
+            resumen: components["schemas"]["app__liga__rutas_seguimiento__SeguimientoOut"] | components["schemas"]["ParteError"];
         };
         /** PantallaSnapshotOut */
         PantallaSnapshotOut: {
@@ -5781,6 +5979,21 @@ export interface components {
              * @enum {string}
              */
             parte: "pregunta_pruebas" | "pregunta_formacion" | "escaneo";
+        };
+        /**
+         * ParteError
+         * @description Una parte de la pantalla no pudo cargarse (las demás sí): código HTTP y mensaje.
+         */
+        ParteError: {
+            /** Codigo */
+            codigo: string;
+            /**
+             * Error
+             * @default true
+             */
+            error: boolean;
+            /** Mensaje */
+            mensaje: string;
         };
         /** PendienteOut */
         PendienteOut: {
@@ -5849,6 +6062,7 @@ export interface components {
              * @default 0
              */
             inscritas_en_juego: number;
+            jornada_en_juego?: components["schemas"]["JornadaDetalle"] | null;
             proxima: components["schemas"]["JornadaOut"] | null;
             /** Registro Abierto */
             registro_abierto: boolean;
@@ -7404,6 +7618,11 @@ export interface components {
         app__liga__rutas_seguimiento__SeguimientoOut: {
             /** Carteras */
             carteras: components["schemas"]["CarteraResumenOut"][];
+            /**
+             * Cotizaciones Pendientes
+             * @default false
+             */
+            cotizaciones_pendientes: boolean;
             /** Hora Consulta */
             hora_consulta: string;
             /** Listas */
@@ -10079,6 +10298,7 @@ export interface operations {
         parameters: {
             query?: {
                 ampliado?: boolean;
+                estilos_nuevos?: boolean;
             };
             header?: never;
             path?: never;
@@ -12080,6 +12300,196 @@ export interface operations {
             };
         };
     };
+    pantalla_cuenta_liga_pantalla_cuenta_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantallaCuenta"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pantalla_ficha_liga_pantalla_ficha__id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantallaFicha"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pantalla_liga_liga_pantalla_liga_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantallaLiga"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pantalla_mias_liga_pantalla_mias_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantallaMias"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pantalla_privadas_liga_pantalla_privadas_get: {
+        parameters: {
+            query?: {
+                liga_id?: string | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantallaPrivadas"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pantalla_seguimiento_liga_pantalla_seguimiento_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantallaSeguimiento"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ver_prueba_liga_pruebas__id__get: {
         parameters: {
             query?: never;
@@ -12238,10 +12648,9 @@ export interface operations {
                 desde?: number;
                 cuantos?: number;
                 alias?: string | null;
+                propias?: boolean;
             };
-            header?: {
-                authorization?: string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -12869,7 +13278,9 @@ export interface operations {
     };
     previsualizar_liga_seleccion_preview_post: {
         parameters: {
-            query?: never;
+            query?: {
+                solo?: "elegidas" | null;
+            };
             header?: {
                 authorization?: string;
             };

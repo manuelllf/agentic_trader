@@ -5,9 +5,10 @@ import { browserLocale } from "@/i18n/locale";
 import { browserText } from "@/i18n/browser";
 import { sesionCaducada, tokenSesion } from "@/lib/liga/supabase";
 import { PERIODOS, type Periodo } from "@/lib/liga/grafica";
+import { precargar } from "@/lib/liga/cache";
 
 // Cliente de Seguimiento propio: carteras, listas, compras e importación de operaciones.
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { API_URL } from "@/lib/apiOrigen";
 
 export type SeguimientoResumen = components["schemas"]["app__liga__rutas_seguimiento__SeguimientoOut"];
 export type CarteraResumen = components["schemas"]["CarteraResumenOut"] & { dia_usd?: string | null };
@@ -143,6 +144,14 @@ export function getEmpresaSeguimiento(
 }
 
 /** Serie de precio de una empresa: intradía del día o histórico mensual completo. */
+/** Calienta la curva de una empresa antes de abrirla, con las mismas claves que usa su ficha. */
+export function precargarEmpresaSeguimiento(ticker: string): void {
+  const t = ticker.trim().toUpperCase();
+  if (!t) return;
+  precargar(`seguimiento:empresa-serie:${t}:dia`, (senal) => getSerieEmpresa(t, "dia", senal));
+  precargar(`seguimiento:empresa-serie:${t}:total`, (senal) => getSerieEmpresa(t, "total", senal));
+}
+
 export function getSerieEmpresa(
   ticker: string, per: "dia" | "total", senal?: AbortSignal,
 ): Promise<SerieEmpresaApi | string> {

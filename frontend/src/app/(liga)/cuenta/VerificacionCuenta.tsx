@@ -349,7 +349,7 @@ export function VerificacionCuenta() {
         <p className="cu-frase">{t("app_cuenta_verif_activa_desc")}</p>
         {modo === "pagina" && destino && destino !== "/cuenta" && (
           <div className="cu-accion-bloque">
-            <Link className="cu-btn-app" href={destino}>
+            <Link className="cu-btn-app" prefetch={false} href={destino}>
               {t("account_seguir")}
             </Link>
           </div>

@@ -6,13 +6,14 @@ import { fecha, type Locale } from "@vennett/liga-dominio";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "@/components/Enlace";
 import {
-  borrarPermisoMcp, confirmarPermisoMcp, getGrantsOAuth, getPermisosMcp, getYo, guardarPermisoMcp,
+  borrarPermisoMcp, confirmarPermisoMcp, getGrantsOAuth, getPermisosMcp, guardarPermisoMcp,
 } from "@/lib/liga/api";
+import { useSesion } from "../_sesion/SesionContext";
 import { invalidar } from "@/lib/liga/cache";
 import { buscarCapa, cerrarCapaPrefijo, empujarCapa, suscribirCapas } from "@/lib/liga/capas";
 import { useSupabase } from "@/lib/liga/supabase";
 import { Interruptor } from "./Interruptor";
-import { BarraCuenta, Chevron, CuerpoCuenta, Grupo, useNavCuenta } from "./marco";
+import { BarraCuenta, Chevron, CuerpoCuenta, useNavCuenta } from "./marco";
 import { asistentesMcpHabilitado } from "./asistentes/habilitado";
 import {
   EVENTO_CAMBIO_ASISTENTES,
@@ -71,21 +72,42 @@ function fechaConectado(iso: string | undefined, idioma: Locale): string | null 
   return fecha(d, undefined, idioma);
 }
 
-function EsqueletoAsistentes({ etiqueta }: { etiqueta: string }) {
+/** Asistentes en espera: tarjeta vacía y proveedores de hueso; pie y enlace, reales. */
+function EsqueletoAsistentes() {
+  const t = useTranslations();
   return (
-    <div aria-busy="true" aria-label={etiqueta}>
-      <Grupo>
-        {[58, 44].map((ancho) => (
-          <li key={ancho}>
-            <div className="cu-celda alta">
-              <span className="t">
-                <span className="cu-esq" style={{ width: `${ancho}%`, height: 16 }} />
-                <span className="cu-esq" style={{ width: "36%", marginTop: 8 }} />
+    <div className="cu-asist-vista cu-asist-lista" role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">{t("common_cargando")}</span>
+      <section className="cu-card cu-asist-vacio">
+        <span className="cu-esq" style={{ width: "58%", height: 20 }} />
+        <span className="cu-esq" style={{ width: "88%", height: 13, marginTop: 12 }} />
+        <span className="cu-esq" style={{ width: "94%", height: 13, marginTop: 8 }} />
+        <span className="cu-esq" style={{ width: "52%", height: 13, marginTop: 8 }} />
+        <span className="cu-asist-dir" aria-hidden="true">
+          <span className="cu-esq" style={{ flex: 1, height: 18 }} />
+          <span>{t("app_cuenta_asistentes_copiar")}</span>
+        </span>
+      </section>
+      <ul className="cu-grupo cu-asist-proveedores" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <li key={i}>
+            <span className="cu-celda cu-asist-fila">
+              <span style={{ width: 34, height: 34, borderRadius: 9, background: "var(--surface2)", display: "grid", placeItems: "center", flex: "none" }}>
+                <span className="cu-esq" style={{ width: 16, height: 16, borderRadius: 4 }} />
               </span>
-            </div>
+              <span className="cu-txt">
+                <span className="cu-esq" style={{ width: `${46 - i * 4}%`, height: 14 }} />
+                <span className="cu-esq" style={{ width: "68%", height: 12, marginTop: 6 }} />
+              </span>
+              <Chevron />
+            </span>
           </li>
         ))}
-      </Grupo>
+      </ul>
+      <p className="cu-mini cu-asist-pie-otros">{t("app_cuenta_asistentes_pie_otros")}</p>
+      <p className="cu-asist-mcp-enlace">
+        <span style={{ color: "var(--accent)", fontWeight: 600 }}>{t("app_cuenta_asistentes_ver_que_puede_hacer")}</span>
+      </p>
     </div>
   );
 }
@@ -132,13 +154,17 @@ function AsistentesCuentaContenido() {
   const revocandoRef = useRef(false);
   const guardandoRef = useRef<Set<string>>(new Set());
 
+  // El perfil ya lo resolvió la sesión una sola vez: aquí no se pide otra vez.
+  const { yo } = useSesion();
+  const yoRef = useRef(yo);
+  useEffect(() => { yoRef.current = yo; }, [yo]);
+
   const cargar = useCallback(async (cliente: SupabaseClient): Promise<EstadoLista> => {
     try {
-      const [grants, permisosRes, yoRes] = await Promise.all([
-        getGrantsOAuth(cliente),
-        getPermisosMcp().catch(() => null),
-        getYo().catch(() => null),
-      ]);
+      // Primero la sesión local y los permisos: así los grants no retienen el candado de Auth.
+      await cliente.auth.getSession().catch(() => undefined);
+      const permisosPromise = getPermisosMcp().catch(() => null);
+      const [grants, permisosRes] = await Promise.all([getGrantsOAuth(cliente), permisosPromise]);
       const permisos: Record<string, boolean> = {};
       const confirmados: Record<string, boolean> = {};
       if (Array.isArray(permisosRes)) {
@@ -149,12 +175,14 @@ function AsistentesCuentaContenido() {
       }
       return {
         tipo: "listo", grants, permisos, confirmados,
-        aal2: typeof yoRes === "object" && yoRes !== null && Boolean(yoRes.aal2),
+        aal2: Boolean(yoRef.current?.aal2),
       };
     } catch {
       return { tipo: "error" };
     }
   }, []);
+
+  const aal2 = yo ? Boolean(yo.aal2) : (estado.tipo === "listo" ? estado.aal2 : false);
 
   useEffect(() => {
     if (!sb) return;
@@ -355,7 +383,7 @@ function AsistentesCuentaContenido() {
   if (sb === null) {
     cuerpo = <p className="cu-mini">{t("auth_cuentas_cerradas")}</p>;
   } else if (sb === undefined || estado.tipo === "cargando") {
-    cuerpo = <EsqueletoAsistentes etiqueta={t("account_cargando_aria")} />;
+    cuerpo = <EsqueletoAsistentes />;
   } else if (estado.tipo === "error") {
     cuerpo = (
       <div className="cu-bloque">
@@ -458,7 +486,7 @@ function AsistentesCuentaContenido() {
             </div>
           </section>
 
-          {estado.aal2 && !estado.confirmados[clientId] && (
+          {aal2 && !estado.confirmados[clientId] && (
             <section className="cu-card cu-asist-card">
               <p className="cu-plan-detalle">{t("app_cuenta_asistentes_confirmar_codigo_desc")}</p>
               <button
@@ -566,7 +594,7 @@ function AsistentesCuentaContenido() {
                         <MarcaProveedor proveedor={prov} />
                         <span className="cu-txt">
                           <b>{nombre}</b>
-                          {estado.aal2 && !estado.confirmados[grant.client.id] && (
+                          {aal2 && !estado.confirmados[grant.client.id] && (
                             <small>{t("app_cuenta_asistentes_confirmar_codigo")}</small>
                           )}
                         </span>
@@ -627,7 +655,7 @@ function AsistentesCuentaContenido() {
             />
           )}
           <p className="cu-asist-mcp-enlace">
-            <Link href="/mcp">{t("app_cuenta_asistentes_ver_que_puede_hacer")}</Link>
+            <Link href="/mcp" prefetch={false}>{t("app_cuenta_asistentes_ver_que_puede_hacer")}</Link>
           </p>
         </div>
       );

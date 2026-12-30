@@ -168,6 +168,8 @@
   "legal_cookies_origen_pila_purpose": "Guardar la pila de pantallas visitadas (hasta 20 rutas y títulos) para mostrar el título de la anterior al volver.",
   "legal_cookies_volver_purpose": "Guardar desde dónde se abrió la ficha actual, para que su botón de vuelta lleve al destino correcto.",
   "legal_cookies_idea_purpose": "Llevar la idea escrita en la portada hasta Crear. Se lee una vez y se borra.",
+  "legal_cookies_caliente_purpose": "Recordar las últimas pantallas ya vistas para abrirlas al instante la próxima vez. Los datos de tu cuenta se guardan vinculados a tu usuario y se borran al salir, al cambiar de cuenta o al borrarla.",
+  "legal_cookies_caliente_duration": "Hasta 24 horas. Se borra en la siguiente visita pasado ese plazo, o antes si sales de tu cuenta.",
   "legal_cookies_if_changes": "Si esto cambia",
   "legal_cookies_changes_text": "La verificación de Cloudflare Turnstile en el alta y en el boletín puede guardar cookies técnicas de Cloudflare. Si cambia algo más, esta página se actualizará antes.",
   "legal_cookies_privacy_more": "Más sobre tus datos en la",

@@ -3,7 +3,7 @@ import { browserLocale } from "../../i18n/locale";
 // Cliente de `POST /liga/pagos/lemon/checkout`. La compra va a Lemon; aquí solo se pide la URL.
 import { tokenSesion } from "./supabase";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { API_URL } from "@/lib/apiOrigen";
 
 export type ProductoPago = "mensual" | "media_temporada" | "temporada" | "pack_liga";
 export type Suscripcion = {

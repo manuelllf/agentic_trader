@@ -17,6 +17,7 @@ const estado = vi.hoisted(() => ({
   confirmarPermisoMcp: vi.fn(),
   clipboardWrite: vi.fn(),
   windowOpen: vi.fn(),
+  yo: null as { aal2: boolean } | null,
 }));
 
 vi.mock("next-intl", async (importOriginal) => {
@@ -55,6 +56,9 @@ vi.mock("@/lib/liga/api", () => ({
 }));
 vi.mock("./asistentes/habilitado", () => ({
   asistentesMcpHabilitado: () => estado.habilitado,
+}));
+vi.mock("../_sesion/SesionContext", () => ({
+  useSesion: () => ({ yo: estado.yo }),
 }));
 
 import { AsistentesCuenta } from "./AsistentesCuenta";
@@ -117,6 +121,7 @@ beforeEach(() => {
   });
   estado.borrarPermisoMcp.mockResolvedValue(true);
   estado.getYo.mockReset().mockResolvedValue({ aal2: false });
+  estado.yo = { aal2: false };
   estado.confirmarPermisoMcp.mockReset().mockResolvedValue({
     client_id: "client-claude", borradores: false, actualizado_en: "2026-12-15T20:00:00Z",
     confirmado_aal2_en: "2026-12-26T10:00:00Z",
@@ -128,6 +133,7 @@ beforeEach(() => {
   vi.stubGlobal("open", estado.windowOpen);
   estado.sb = {
     auth: {
+      getSession: vi.fn().mockResolvedValue({ data: {}, error: null }),
       oauth: {
         listGrants: estado.listGrants,
         revokeGrant: estado.revokeGrant,
@@ -431,7 +437,7 @@ describe("AsistentesCuenta", () => {
       { client_id: "client-claude", borradores: true, actualizado_en: "2026-12-15T20:00:00Z",
         confirmado_aal2_en: null },
     ]);
-    estado.getYo.mockResolvedValue({ aal2: true });
+    estado.yo = { aal2: true };
     const { el } = montarEnCuenta(createElement(AsistentesCuenta));
     await esperar();
     clic(botonConTexto(el, "Claude"));
@@ -448,7 +454,7 @@ describe("AsistentesCuenta", () => {
       { client_id: "client-claude", borradores: true, actualizado_en: "2026-12-15T20:00:00Z",
         confirmado_aal2_en: null },
     ]);
-    estado.getYo.mockResolvedValue({ aal2: true });
+    estado.yo = { aal2: true };
     const { el } = montarEnCuenta(createElement(AsistentesCuenta));
     await esperar();
     const fila = () => el.querySelector(".cu-asist-conectados .cu-asist-fila")!;

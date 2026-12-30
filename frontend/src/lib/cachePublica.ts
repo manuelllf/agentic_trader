@@ -18,6 +18,25 @@ export type ReglaCacheConfig = {
 const TTL_ESTATICA = 86400;
 const TTL_DINAMICA = 3600;
 const TTL_CRIPTICO_HOY = 300;
+// Los hijos de cuenta con formularios personales no entran. Carcasa: HTML sin datos personales (solo esqueleto e idioma), TTL corto.
+const TTL_CASCARA = 60;
+
+const CASCARAS_EXACTAS = new Set([
+  "/liga", "/mias", "/privadas", "/cuenta", "/cuenta/avisos", "/cuenta/asistentes",
+]);
+
+const CASCARAS_DINAMICAS: { patron: RegExp }[] = [
+  { patron: /^\/privadas\/[^/]+$/ },
+  { patron: /^\/ficha\/[^/]+$/ },
+];
+
+/** Pantallas de la app cuyo HTML puede vivir en la CDN: sin datos, solo la carcasa. */
+export function esCascaraApp(ruta: string): boolean {
+  const limpia0 = normalizar(ruta);
+  const limpia = limpia0 === "/en" ? "/" : limpia0.startsWith("/en/") ? limpia0.slice(3) : limpia0;
+  if (CASCARAS_EXACTAS.has(limpia)) return true;
+  return CASCARAS_DINAMICAS.some((r) => r.patron.test(limpia));
+}
 
 const RUTAS_ESTATICAS_ES = [
   "/legal/aviso",
@@ -110,6 +129,7 @@ export function ttlCachePublica(ruta: string): number | null {
   for (const regla of DINAMICAS) {
     if (regla.patron.test(limpia)) return regla.ttl;
   }
+  if (esCascaraApp(limpia)) return TTL_CASCARA;
   return null;
 }
 
@@ -136,5 +156,15 @@ export function reglasCachePublica(): ReglaCacheConfig[] {
   for (const regla of DINAMICAS) {
     reglas.push({ source: regla.source, missing: sinRsc, headers: cabeceras(regla.ttl) });
   }
+  for (const source of CASCARAS_EXACTAS) {
+    reglas.push({ source, missing: sinRsc, headers: cabeceras(TTL_CASCARA) });
+    reglas.push({ source: `/en${source}`, missing: sinRsc, headers: cabeceras(TTL_CASCARA) });
+  }
+  reglas.push(
+    { source: "/privadas/:id", missing: sinRsc, headers: cabeceras(TTL_CASCARA) },
+    { source: "/en/privadas/:id", missing: sinRsc, headers: cabeceras(TTL_CASCARA) },
+    { source: "/ficha/:id", missing: sinRsc, headers: cabeceras(TTL_CASCARA) },
+    { source: "/en/ficha/:id", missing: sinRsc, headers: cabeceras(TTL_CASCARA) },
+  );
   return reglas;
 }

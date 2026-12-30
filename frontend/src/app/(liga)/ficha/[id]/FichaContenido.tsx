@@ -22,7 +22,8 @@ import {
   type Ficha,
   type Ventana,
 } from "@/lib/liga/api";
-import { invalidar, useCache } from "@/lib/liga/cache";
+import { invalidar, useCache, useCacheLectura } from "@/lib/liga/cache";
+import { cifraDesdeSemilla, claveSemilla, fichaDesdeSemilla, type SemillaFicha } from "@/lib/liga/ficha";
 import { useSesionRequerida } from "../../_sesion/SesionContext";
 import { getSeguimiento, marcarSeguimientos, type SeguimientoEstrategia } from "@/lib/liga/seguimiento";
 import { CabeceraFicha } from "./CabeceraFicha";
@@ -30,7 +31,8 @@ import { CabezaFicha } from "./CabezaFicha";
 import { CarteraFicha } from "./CarteraFicha";
 import { MetodologiaFicha } from "./MetodologiaFicha";
 import { BloqueJornadasFicha, BloqueMetricasFicha, ResultadosFicha } from "./ResultadosFicha";
-import { GraficaRendimiento } from "../../_ui/GraficaRendimiento";
+import { GraficaEsqueleto, HuesoLin, useLlegada } from "../../_ui/Esqueleto";
+import { GraficaRendimiento, SelectorPeriodos } from "../../_ui/GraficaRendimiento";
 import { useDiaFicha } from "../../_ui/useDiaFicha";
 import { ventana, type Periodo, type PuntoSerie } from "@/lib/liga/grafica";
 import { HojaCompartir } from "./HojaCompartir";
@@ -49,11 +51,56 @@ const MOTIVOS_REPORTE = [
   "app_ficha_motivo_otro",
 ] as const;
 
-/** Esqueleto con la forma de la ficha: cabeza, cifra, segmentado y cuatro filas. */
-function EsqueletoFicha() {
+/** Filas de cartera en espera, bajo el rótulo de dato que encabeza la lista real. */
+function EsqueletoFilasCartera() {
+  return (
+    <div className="fi-esq-lista" aria-hidden="true">
+      {[56, 48, 64, 42].map((ancho) => (
+        <div className="fi-emp-fila sep" key={ancho}>
+          <div className="fi-emp-izq">
+            <span className="fi-esq" style={{ width: `${ancho}%`, height: 17 }} />
+            <span className="fi-esq" style={{ width: 130, height: 13, marginTop: 7 }} />
+          </div>
+          <span className="fi-esq" style={{ width: 70, height: 34, borderRadius: 9 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Pestañas reales y filas en espera de la cartera: la caja es la misma que con datos. */
+function EsqueletoCartera({ vista, alCambiarVista }: { vista: VistaMovil; alCambiarVista: (v: VistaMovil) => void }) {
   const t = useTranslations();
   return (
-    <div role="status" aria-label={t("common_cargando")} className="fi-esq-bloque">
+    <>
+      <SegmentoLiga
+        className="fi-seg-app"
+        etiquetaGrupo={t("strategies_detail_tabs")}
+        valor={vista}
+        onChange={alCambiarVista}
+        opciones={[
+          { valor: "cartera", etiqueta: t("app_ficha_cartera") },
+          { valor: "metodo", etiqueta: t("app_ficha_metodologia") },
+          { valor: "resultados", etiqueta: t("app_ficha_resultados") },
+        ]}
+      />
+      <div aria-hidden="true">
+        <p className="fi-lista-cab"><span className="fi-cab-fijo">{t("app_ficha_dato_peso")}</span></p>
+        <EsqueletoFilasCartera />
+      </div>
+    </>
+  );
+}
+
+/** Esqueleto sin semilla: nada se sabe aún, solo la forma y las pestañas. */
+function EsqueletoFicha({ vista, alCambiarVista, periodo, alCambiarPeriodo, escritorio }: {
+  vista: VistaMovil; alCambiarVista: (v: VistaMovil) => void;
+  periodo: Periodo; alCambiarPeriodo: (p: Periodo) => void; escritorio: boolean;
+}) {
+  const t = useTranslations();
+  const selector = <SelectorPeriodos valor={periodo} onElegir={alCambiarPeriodo} />;
+  const cabeza = (
+    <>
       <div className="fi-cabeza">
         <span className="fi-esq" style={{ width: 40, height: 40, borderRadius: 12 }} />
         <div>
@@ -62,17 +109,56 @@ function EsqueletoFicha() {
         </div>
       </div>
       <span className="fi-esq" style={{ width: "54%", height: 48, marginTop: 14, borderRadius: 10 }} />
-      <span className="fi-esq" style={{ height: 40, marginTop: 18, borderRadius: 20 }} />
-      <div className="fi-esq-lista" aria-hidden="true">
-        {[56, 48, 64, 42].map((ancho) => (
-          <div className="fi-emp-fila sep" key={ancho}>
-            <div className="fi-emp-izq">
-              <span className="fi-esq" style={{ width: `${ancho}%`, height: 17 }} />
-              <span className="fi-esq" style={{ width: 130, height: 13, marginTop: 7 }} />
+      <span className="fi-esq" style={{ width: "38%", height: 16, marginTop: 12 }} />
+      <div className="fi-leyenda num" aria-hidden="true">
+        <span className="fi-ley-item">
+          <i className="fi-ley-punto propia" aria-hidden="true" />
+          <HuesoLin ancho={90} alto={12} /><HuesoLin ancho={57} alto={12} />
+        </span>
+        <span className="fi-ley-item">
+          <i className="fi-ley-punto sp" aria-hidden="true" />
+          {t("app_ficha_sp_col")}<HuesoLin ancho={57} alto={12} />
+        </span>
+      </div>
+    </>
+  );
+  if (escritorio) {
+    return (
+      <div role="status" aria-label={t("common_cargando")} className="fi-esq-bloque">
+        <div className="fi-desk">
+          <aside className="fi-desk-izq">
+            <div className="fi-desk-izq-contenido">
+              {cabeza}
+              <GraficaEsqueleto alto={264} selector={selector} />
             </div>
-            <span className="fi-esq" style={{ width: 70, height: 34, borderRadius: 9 }} />
-          </div>
-        ))}
+          </aside>
+          <section className="fi-desk-der">
+            <div className="fi-tarjeta">
+              <SegmentoLiga
+                className="fi-seg-app fi-seg-desk"
+                etiquetaGrupo={t("strategies_detail_tabs")}
+                valor="resumen"
+                onChange={() => undefined}
+                opciones={[
+                  { valor: "resumen", etiqueta: t("app_ficha_cartera_y_resultados") },
+                  { valor: "metodo", etiqueta: t("app_ficha_metodologia") },
+                ]}
+              />
+              <EsqueletoFilasCartera />
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-label={t("common_cargando")} className="fi-esq-bloque">
+      <div className="fi-cabeza-bloque">{cabeza}</div>
+      <div className="fi-graf-zona">
+        <GraficaEsqueleto alto={176} selector={selector} />
+      </div>
+      <div className="fi-tarjeta">
+        <EsqueletoCartera vista={vista} alCambiarVista={alCambiarVista} />
       </div>
     </div>
   );
@@ -100,6 +186,11 @@ export function FichaContenido({ id, variante = "pagina", alCerrar }: { id: stri
     120_000,
   );
   const lista = typeof ficha === "object" && ficha ? ficha : null;
+  // Con semilla de la fila tocada se pinta el encabezado al instante; la ficha real lo sustituye en su sitio.
+  const semilla = useCacheLectura<SemillaFicha>(claveSemilla(id));
+  const fundeFicha = useLlegada(cargandoFicha);
+  const fichaSemilla: Ficha | null = !lista ? fichaDesdeSemilla(semilla, id) : null;
+  const cifraSemilla = cifraDesdeSemilla(semilla);
 
   const { datos: seguimientos } = useCache<SeguimientoEstrategia[] | string>(
     lista?.es_dueno ? `seguimiento:${id}` : null,
@@ -200,7 +291,7 @@ export function FichaContenido({ id, variante = "pagina", alCerrar }: { id: stri
   const catalogoObj = typeof catalogo === "object" && catalogo ? catalogo : null;
   const colorHalo = lista
     ? (lista.casa ? escudoCasa(lista.casa).color1 : tinteEscudo(lista.escudo))
-    : null;
+    : semilla?.escudo ? (semilla.casa ? escudoCasa(semilla.casa).color1 : tinteEscudo(semilla.escudo)) : null;
 
   // Solo el dueño puede preguntar por sus reglas.
   const enCartera = lista?.rendimiento?.evidencia?.posiciones ?? lista?.posiciones ?? [];
@@ -230,7 +321,7 @@ export function FichaContenido({ id, variante = "pagina", alCerrar }: { id: stri
         />
       ) : (
         <CabeceraFicha
-          nombre=""
+          nombre={semilla?.nombre ?? ""}
           idEstrategia={id}
           esDueno={false}
           puedeCopiar={false}
@@ -242,7 +333,21 @@ export function FichaContenido({ id, variante = "pagina", alCerrar }: { id: stri
       )}
 
       {cargandoFicha || (!ficha && sesionLista && estado === "dentro") ? (
-        <EsqueletoFicha />
+        fichaSemilla ? (
+          <div className="fi-llega fi-movil">
+            <CabezaFicha ficha={fichaSemilla} cifra={cifraSemilla} />
+            <div className="fi-graf-zona">
+              <GraficaEsqueleto alto={escritorioVista ? 264 : 176}
+                selector={<SelectorPeriodos valor={periodo} onElegir={setPeriodo} />} />
+            </div>
+            <div className="fi-tarjeta">
+              <EsqueletoCartera vista={vista} alCambiarVista={setVista} />
+            </div>
+          </div>
+        ) : (
+          <EsqueletoFicha vista={vista} alCambiarVista={setVista} periodo={periodo}
+            alCambiarPeriodo={setPeriodo} escritorio={escritorio} />
+        )
       ) : typeof ficha === "string" ? (
         <div className="fi-privado fi-error-bloque" role="alert">
           <h2 className="fi-h2">{t("ficha_error_t")}</h2>
@@ -402,13 +507,13 @@ export function FichaContenido({ id, variante = "pagina", alCerrar }: { id: stri
 
   if (esColumna) {
     return (
-      <div className="fi fi-col" data-casa-fi={lista?.casa ?? undefined}>
+      <div className={`fi fi-col${fundeFicha ? ` ${fundeFicha}` : ""}`} data-casa-fi={lista?.casa ?? undefined}>
         {cuerpo}
       </div>
     );
   }
   return (
-    <main className="scroll lv-pagina fi" data-casa-fi={lista?.casa ?? undefined}>
+    <main className={`scroll lv-pagina fi${fundeFicha ? ` ${fundeFicha}` : ""}`} data-casa-fi={lista?.casa ?? undefined}>
       {colorHalo && !escritorioVista && (
         <div className="fi-halo" style={{ "--fi-halo": colorHalo } as React.CSSProperties} aria-hidden="true" />
       )}

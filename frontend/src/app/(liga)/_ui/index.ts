@@ -8,6 +8,7 @@ export * from "./Cifra";
 export * from "./CampoClave";
 export * from "./Clasificacion";
 export * from "./ErrorLiga";
+export * from "./Esqueleto";
 export * from "./Escudo";
 export * from "./FilaEquipo";
 export * from "./FilaJornada";

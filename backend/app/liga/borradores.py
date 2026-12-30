@@ -65,6 +65,9 @@ def _clave(clave: str, db: Session) -> str:
 
 @router.get("/borradores/{clave}", response_model=BorradorOut | None)
 def leer(clave: str, db: Session = Depends(db_usuario)) -> dict | None:
+    if clave == "nueva" and isinstance(getattr(db, "info", None), dict) \
+            and "_borrador_nueva" in db.info:
+        return db.info["_borrador_nueva"]
     fila = db.execute(text("select revision, contenido, actualizado from liga.borradores "
                            "where usuario_id = (select auth.uid()) and clave = :c"),
                       {"c": _clave(clave, db)}).mappings().one_or_none()

@@ -93,7 +93,7 @@ describe("proxy: redirecciones permanentes 308", () => {
 
 describe("proxy: CSP con nonce", () => {
   it("añade nonce y Content-Security-Policy-Report-Only en petición y respuesta en rutas no cacheables", () => {
-    for (const ruta of ["/liga", "/cuenta", "/entrar", "/blog/boletin/confirmar", "/criptico/confirmar"]) {
+    for (const ruta of ["/crear", "/cuenta/clave", "/entrar", "/blog/boletin/confirmar", "/criptico/confirmar"]) {
       const r = pedir(ruta);
       const nonce = r.headers.get("x-middleware-request-x-nonce");
       expect(nonce, ruta).toBeTruthy();
@@ -192,7 +192,7 @@ describe("proxy: idioma en las páginas públicas", () => {
   });
 
   it("/en/<página pública> sirve la página española con el idioma marcado como inglés", () => {
-    for (const [ruta, destino] of [["/en", "/?_idioma=en"], ["/en/liga", "/liga"], ["/en/legal/terms", "/legal/terminos?_idioma=en"],
+    for (const [ruta, destino] of [["/en", "/?_idioma=en"], ["/en/liga", "/liga?_idioma=en"], ["/en/legal/terms", "/legal/terminos?_idioma=en"],
       ["/en/learn/what-is-vennett", "/aprender/que-es-vennett?_idioma=en"], ["/en/sign-in", "/entrar"],
       ["/en/about-us", "/quienes-somos?_idioma=en"], ["/en/editorial-policy", "/politica-editorial?_idioma=en"],
       ["/en/calculators", "/calculadoras?_idioma=en"], ["/en/calculators/compound-interest", "/calculadoras/interes-compuesto?_idioma=en"],
@@ -268,12 +268,12 @@ describe("proxy: idioma en las páginas públicas", () => {
 
   it("el idioma de la ruta gana a la cookie y al dispositivo", () => {
     const r = pedir("/en/liga", { cookie: "vennett_locale=es", "accept-language": "es-ES" });
-    expect(r.headers.get("x-middleware-rewrite")).toBe("https://vennett.app/liga");
+    expect(r.headers.get("x-middleware-rewrite")).toBe("https://vennett.app/liga?_idioma=en");
     expect(r.headers.get("content-language")).toBe("en");
   });
 
   it("en inglés lo que no es una página pública con versión no se reescribe: blog y críptico tienen sus ficheros", () => {
-    for (const ruta of ["/en/blog", "/en/blog/un-articulo", "/en/blog/newsletter/unsubscribe", "/en/criptico", "/en/criptico/3", "/en/criptico/archive", "/en/cuenta", "/en/admin", "/en/asistentes"]) {
+    for (const ruta of ["/en/blog", "/en/blog/un-articulo", "/en/blog/newsletter/unsubscribe", "/en/criptico", "/en/criptico/3", "/en/criptico/archive", "/en/admin", "/en/asistentes"]) {
       const r = pedir(ruta);
       expect(r.headers.get("x-middleware-rewrite")).toBeNull();
       expect(r.headers.get("x-middleware-request-x-vennett-idioma")).toBe("en");
@@ -329,6 +329,6 @@ describe("proxy: Vary", () => {
     }
   });
   it("sí varía en las rutas cuyo idioma sale del dispositivo", () => {
-    expect(pedir("/liga", EN).headers.get("vary")).toContain("Accept-Language");
+    expect(pedir("/crear", EN).headers.get("vary")).toContain("Accept-Language");
   });
 });

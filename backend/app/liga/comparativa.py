@@ -84,22 +84,29 @@ def periodos_cerrados(db: Session, ids: list[str]) -> dict[str, list[dict]]:
     return dict(grouped)
 
 
-def retornos_acumulados(db: Session, estrategia_ids: list[str]) -> dict[str, dict]:
+def retornos_acumulados(db: Session, estrategia_ids: list[str],
+                        periodos: dict[str, list[dict]] | None = None) -> dict[str, dict]:
+    # Con `periodos` ya leídos, ningún SQL más: la clasificación los pide una sola vez.
+    if periodos is None:
+        periodos = periodos_cerrados(db, estrategia_ids)
     salida: dict[str, dict] = {}
-    for estrategia_id, periodos in periodos_cerrados(db, estrategia_ids).items():
-        resumen = acumular_periodos(periodos)
+    for estrategia_id in estrategia_ids:
+        resumen = acumular_periodos(periodos.get(estrategia_id, []))
         if resumen:
             salida[estrategia_id] = resumen
     return salida
 
 
-def series_acumuladas(db: Session, estrategia_ids: list[str]) -> dict[str, list[Decimal]]:
-    return {eid: serie_acumulada(periodos)
-            for eid, periodos in periodos_cerrados(db, estrategia_ids).items()}
+def series_acumuladas(db: Session, estrategia_ids: list[str],
+                      periodos: dict[str, list[dict]] | None = None) -> dict[str, list[Decimal]]:
+    if periodos is None:
+        periodos = periodos_cerrados(db, estrategia_ids)
+    return {eid: serie_acumulada(periodos[eid]) for eid in estrategia_ids if eid in periodos}
 
 
 def clasificacion_viva(db: Session, temporada_id: int, vivo: dict,
-                       jornada) -> dict[str, FilaViva]:
+                       jornada,
+                       periodos: dict[str, list[dict]] | None = None) -> dict[str, FilaViva]:
     valores = {str(iid): f for iid, f in vivo["por_inscripcion"].items()
                if f.get("rentabilidad") is not None}
     if not valores:
@@ -109,7 +116,8 @@ def clasificacion_viva(db: Session, temporada_id: int, vivo: dict,
         from liga.inscripciones
         where id::text = any(cast(:ids as text[])) and jornada_id = :j
     """), {"ids": list(valores), "j": jornada.id}).mappings().all()
-    cerrados = periodos_cerrados(db, [i["eid"] for i in inscripciones])
+    cerrados = (periodos if periodos is not None
+                else periodos_cerrados(db, [i["eid"] for i in inscripciones]))
     salida = {}
     for i in inscripciones:
         eid = i["eid"]
@@ -227,15 +235,18 @@ def serie_acumulada_con_sp(periodos: list[dict]) -> list[dict]:
     return salida
 
 
-def movimientos_rentabilidad(db: Session, temporada_id: int) -> dict[str, int]:
+def movimientos_rentabilidad(db: Session, temporada_id: int,
+                             periodos: dict[str, list[dict]] | None = None) -> dict[str, int]:
     """Como `movimientos_clasificacion`, con el orden por rentabilidad acumulada."""
-    ids = db.execute(text("""
-        select distinct i.estrategia_id::text
-        from liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id
-        where j.temporada_id = :temporada and j.estado = 'cerrada'
-    """), {"temporada": temporada_id}).scalars().all()
+    if periodos is None:
+        ids = db.execute(text("""
+            select distinct i.estrategia_id::text
+            from liga.inscripciones i join liga.jornadas j on j.id = i.jornada_id
+            where j.temporada_id = :temporada and j.estado = 'cerrada'
+        """), {"temporada": temporada_id}).scalars().all()
+        periodos = periodos_cerrados(db, ids)
     periodos = {eid: [p for p in lista if p["temporada_id"] == temporada_id]
-                for eid, lista in periodos_cerrados(db, ids).items()}
+                for eid, lista in periodos.items()}
     cortes = sorted({p["dia_fin"] for lista in periodos.values() for p in lista})
     if len(cortes) < 2:
         return {}

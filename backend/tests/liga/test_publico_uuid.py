@@ -40,6 +40,10 @@ def cliente(monkeypatch):
     monkeypatch.setattr(rp, "_temporada", lambda *_a: temporada)
     monkeypatch.setattr(rp, "_jornada", lambda _db, where, *_a:
                         jornada if where in ("id = :j", "estado = 'cerrada'") else None)
+    monkeypatch.setattr(rp, "_jornadas_por_estado", lambda _db: {
+        "cerrada": jornada, "formada": None, "programada": None})
+    monkeypatch.setattr(rp, "periodos_cerrados", lambda *_a: {})
+    getattr(rp, "olvidar_clasificacion", lambda: None)()
     monkeypatch.setattr(rp, "retornos_acumulados", lambda *_a: {})
     monkeypatch.setattr(rp, "movimientos_rentabilidad", lambda *_a: {})
     monkeypatch.setattr(rp, "series_acumuladas", lambda *_a: {})
@@ -63,6 +67,7 @@ def test_uuid_solo_con_sesion(cliente, con_sesion, ruta):
     client, app, originales = cliente
     ident = Identidad(uid="usuario", aal="aal1", claims={}) if con_sesion else None
     app.dependency_overrides[auth.identidad_opcional] = lambda: ident
+    app.dependency_overrides[rp._identidad_clasificacion] = lambda: ident
     respuesta = client.get(ruta)
     assert respuesta.status_code == 200
     datos = respuesta.json()

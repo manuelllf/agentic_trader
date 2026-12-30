@@ -87,6 +87,8 @@ def entorno(monkeypatch):  # noqa: ANN001
     monkeypatch.setattr(rs, "_splits_por_ticker", lambda tickers, desde: {})
     monkeypatch.setattr(rs, "_leer_cierres", lambda tickers, desde, hasta: {})
     monkeypatch.setattr(rs.diario, "vivo_tickers", lambda tickers: {})
+    monkeypatch.setattr(rs.diario, "cotizaciones_en_cache", lambda tickers: {})
+    monkeypatch.setattr(rs.diario, "lanzar_cotizaciones", lambda tickers: None)
     monkeypatch.setattr(rs, "_nombres_empresas", lambda tickers: {})
     monkeypatch.setattr(rs, "_es_ticker_valido",
                         lambda db, t: str(t).upper() in {"NVDA", "AAPL", "MSFT", "SPY", "KO"})
@@ -177,16 +179,15 @@ def test_resumen_forma_con_vivo_una_llamada(cliente, monkeypatch) -> None:  # no
               posiciones=[{"ticker": "NVDA", "acciones": "10"}])])
     llamadas_vivo = []
 
-    def vivo_tickers(tickers):  # noqa: ANN001, ANN202
-        llamadas_vivo.append(tickers)
-        return {"NVDA": {"precio": Decimal("101.5"), "hoy_pct": Decimal("1.25"),
-                         "dia": date(2026, 12, 18)},
-                "AAPL": {"precio": Decimal("200"), "hoy_pct": Decimal("-1"),
-                         "dia": date(2026, 12, 18)},
-                "SPY": {"precio": Decimal("100"), "hoy_pct": Decimal("0"),
-                        "dia": date(2026, 12, 18)}}
+    def en_cache(tickers):  # noqa: ANN001, ANN202
+        llamadas_vivo.append(list(tickers))
+        d17, d18 = date(2026, 12, 17), date(2026, 12, 18)
+        return {"NVDA": [precios.Cierre(d17, 100.2469), precios.Cierre(d18, 101.5)],
+                "AAPL": [precios.Cierre(d17, 202.0202), precios.Cierre(d18, 200.0)],
+                "SPY": [precios.Cierre(d17, 100.0), precios.Cierre(d18, 100.0)]}
 
-    monkeypatch.setattr(diario, "vivo_tickers", vivo_tickers)
+    monkeypatch.setattr(diario, "cotizaciones_en_cache", en_cache)
+    monkeypatch.setattr(diario, "lanzar_cotizaciones", lambda tickers: None)
     llamadas_cierres = []
 
     def cierres_falsos(tickers, desde, hasta):  # noqa: ANN001, ANN202
@@ -216,6 +217,7 @@ def test_resumen_forma_con_vivo_una_llamada(cliente, monkeypatch) -> None:  # no
                          "hoy_pct": "-1.0000"},
                     ]}],
         "hora_consulta": "10:00",
+        "cotizaciones_pendientes": False,
     }
     assert re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", datos["hora_consulta"])
     assert llamadas_vivo == [["AAPL", "NVDA", "SPY"]]
@@ -841,13 +843,16 @@ def test_b19_b21_resumen_incluye_precios_de_listas_y_sin_divisa(cliente, monkeyp
         _fila(cartera_id=CARTERA, vigente_desde=date(2026, 12, 15),
               posiciones=[{"ticker": "NVDA", "acciones": "10"}])])
     pedidos = []
-    monkeypatch.setattr(diario, "vivo_tickers",
-                        lambda tickers: pedidos.append(list(tickers)) or {
-                            "NVDA": {"precio": Decimal("100"), "hoy_pct": Decimal("1"),
-                                     "dia": date(2026, 12, 18)},
-                            "KO": {"precio": Decimal("60"), "hoy_pct": Decimal("-2"),
-                                   "dia": date(2026, 12, 18)},
-                        })
+
+    def en_cache(tickers):  # noqa: ANN001, ANN202
+        pedidos.append(list(tickers))
+        d17, d18 = date(2026, 12, 17), date(2026, 12, 18)
+        return {"NVDA": [precios.Cierre(d17, 99.0099), precios.Cierre(d18, 100.0)],
+                "KO": [precios.Cierre(d17, 61.2245), precios.Cierre(d18, 60.0)],
+                "SPY": [precios.Cierre(d17, 100.0), precios.Cierre(d18, 100.0)]}
+
+    monkeypatch.setattr(diario, "cotizaciones_en_cache", en_cache)
+    monkeypatch.setattr(diario, "lanzar_cotizaciones", lambda tickers: None)
     monkeypatch.setattr(rs, "_series_para", lambda *a: {"c": [], "s": [], "e": [], "excluidas": []})
     monkeypatch.setattr(rs, "_leer_cierres", lambda *a: {})
     monkeypatch.setattr(rs, "_nombres_empresas",
@@ -1823,7 +1828,7 @@ def test_diaria_resumen_y_detalle_coinciden(cliente, monkeypatch) -> None:  # no
     }
     monkeypatch.setattr(rs, "_leer_cierres", lambda ts, desde, hasta: {
         t: cierres[t] for t in ts if t in cierres})
-    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, ts: (
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, ts, **_kw: (
         {"AAPL": {"precio": Decimal("104.5"), "hoy_pct": None}}, "10:00"))
     r_res = c.get("/liga/yo/seguimiento")
     r_det = c.get(f"/liga/yo/seguimiento/carteras/{CARTERA}")
@@ -2013,7 +2018,7 @@ def _dia_setup(cliente, monkeypatch, *, con_hoy_extra: bool = False):  # noqa: A
     vivo = {"AAPL": {"precio": Decimal("110"), "hoy_pct": Decimal("10"), "dividendo": None},
             "MSFT": {"precio": Decimal("95"), "hoy_pct": Decimal("-5"), "dividendo": None},
             "SPY": {"precio": Decimal("103"), "hoy_pct": Decimal("3"), "dividendo": None}}
-    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, ts: (vivo, "10:00"))
+    monkeypatch.setattr(rs, "_filas_vivas", lambda db_, ts, **_kw: (vivo, "10:00"))
     return c, db, vivo
 
 
@@ -2653,14 +2658,13 @@ def test_resumen_suelta_conexion_antes_de_vivo(cliente, monkeypatch) -> None:  #
     db.poner("from liga.listas_seguimiento", [])
     sueltos = []
 
-    def vivo_tickers(tickers):  # noqa: ANN001, ANN202
+    def en_cache(tickers):  # noqa: ANN001, ANN202
         sueltos.append(db.released)
-        return {"NVDA": {"precio": Decimal("101.5"), "hoy_pct": Decimal("1.25"),
-                         "dia": date(2026, 12, 18)},
-                "SPY": {"precio": Decimal("100"), "hoy_pct": Decimal("0"),
-                        "dia": date(2026, 12, 18)}}
+        d18 = date(2026, 12, 18)
+        return {"NVDA": [precios.Cierre(d18, 101.5)], "SPY": [precios.Cierre(d18, 100.0)]}
 
-    monkeypatch.setattr(diario, "vivo_tickers", vivo_tickers)
+    monkeypatch.setattr(diario, "cotizaciones_en_cache", en_cache)
+    monkeypatch.setattr(diario, "lanzar_cotizaciones", lambda tickers: None)
     monkeypatch.setattr(rs, "_leer_cierres", lambda *a: {})
     datos = c.get("/liga/yo/seguimiento").json()
     assert datos["carteras"][0]["id"] == CARTERA

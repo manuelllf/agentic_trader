@@ -11,11 +11,15 @@ import { rutaEnIdioma } from "@/i18n/rutas";
 import { useSesion } from "../_sesion/SesionContext";
 import { BarraPestanas } from "../_ui/BarraPestanas";
 import { ErrorLiga } from "../_ui/ErrorLiga";
+import { useLlegada } from "../_ui/Esqueleto";
 import {
   AvisoCuenta,
   BarraCuenta,
   CuerpoCuenta,
   EsqueletoCuenta,
+  EsqueletoCuentaInicio,
+  EsqueletoMenuCuenta,
+  EsqueletoNombreCuenta,
   ProveedorNavCuenta,
   RUTAS,
   TITULOS,
@@ -125,6 +129,9 @@ export function PaginaCuenta({ pantalla }: { pantalla: Pantalla }) {
 
   const Contenido = PANTALLAS[vista];
   const Menu = PANTALLAS.inicio;
+  // Avisos y asistentes cargan en paralelo con el perfil: no esperan a que llegue `yo`.
+  const contenidoListo = !!yo || (estado === "dentro" && (vista === "avisos" || vista === "asistentes"));
+  const fundeCuenta = useLlegada(!contenidoListo && estado === "dentro");
 
   if (estado === "fuera" && pantalla !== "inicio") return null;
 
@@ -171,7 +178,7 @@ export function PaginaCuenta({ pantalla }: { pantalla: Pantalla }) {
   }
 
   return (
-    <main className={`scroll lv-pagina cu-pagina${vista !== "inicio" ? " cu-sub" : ""}${dividida && yo ? " cu-dividida" : ""}`}>
+    <main className={`scroll lv-pagina cu-pagina${vista !== "inicio" ? " cu-sub" : ""}${dividida && yo ? " cu-dividida" : ""}${fundeCuenta ? ` ${fundeCuenta}` : ""}`}>
       {pantalla === "inicio" && <BarraPestanas />}
       <ProveedorNavCuenta value={navBase}>
         {yo && dividida ? (
@@ -190,21 +197,45 @@ export function PaginaCuenta({ pantalla }: { pantalla: Pantalla }) {
               </div>
             </div>
           </>
-        ) : yo ? (
+        ) : contenidoListo ? (
           <Contenido />
+        ) : yoFallo ? (
+          <>
+            <BarraCuenta titulo={t(TITULOS[pantalla])} />
+            <CuerpoCuenta>
+              <ErrorLiga
+                titulo={t("account_error_cargar")}
+                mensaje={t("account_error_reintentar")}
+                accion={{ texto: t("account_reintentar"), onClick: refrescarYo }}
+              />
+            </CuerpoCuenta>
+          </>
+        ) : dividida ? (
+          <>
+            <header className="cu-pagina-cab">
+              <h1 className="cu-pagina-titulo">{t("app_cuenta_titulo")}</h1>
+            </header>
+            <div className="cu-dos">
+              <aside className="cu-menu-lateral" aria-hidden="true">
+                <EsqueletoMenuCuenta />
+              </aside>
+              <div className="cu-panel">
+                {vista === "nombre" ? <EsqueletoNombreCuenta /> : <EsqueletoCuenta />}
+              </div>
+            </div>
+          </>
+        ) : pantalla === "inicio" ? (
+          <>
+            <BarraCuenta titulo={t("app_cuenta_titulo")} />
+            <CuerpoCuenta>
+              <EsqueletoCuentaInicio />
+            </CuerpoCuenta>
+          </>
         ) : (
           <>
             <BarraCuenta titulo={t(TITULOS[pantalla])} />
             <CuerpoCuenta>
-              {yoFallo ? (
-                <ErrorLiga
-                  titulo={t("account_error_cargar")}
-                  mensaje={t("account_error_reintentar")}
-                  accion={{ texto: t("account_reintentar"), onClick: refrescarYo }}
-                />
-              ) : (
-                <EsqueletoCuenta />
-              )}
+              <EsqueletoCuenta />
             </CuerpoCuenta>
           </>
         )}

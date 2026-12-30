@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+import threading
+import time
+from collections import OrderedDict
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from app.i18n import current_locale, present_error_detail, translate
 from app.liga import acceso, estrategias
 from app.liga.auth import Identidad, require_jugador
+from app.liga.db import db_usuario
 from app.liga.mercado_stats import perfil_y_avisos, por_regla
 from app.liga.motor.catalogo import CATALOGO_VERSION
 from app.liga.motor.mensajes import presentar
@@ -26,6 +33,48 @@ from app.liga.nombres_empresas import CONOCIDAS, corto
 router = APIRouter(tags=["liga-seleccion"])
 # La app recalcula a cada toque del editor: con 30 se quedaba corta montando una estrategia.
 _LIMITE_PREVIEW = acceso.LimiteFrecuencia(tope=60, ventana_s=60)
+# El resultado solo depende de la foto, el escaneo, la receta validada y el idioma: las respuestas
+# salen de la caché del sistema por pregunta y foto, nunca de la cuenta que pregunta.
+_CACHE_PREVIEW_TTL = 120.0
+_CACHE_PREVIEW_MAX = 128
+_cache_preview: OrderedDict[tuple, tuple[float, PreviewSeleccionOut]] = OrderedDict()
+_cache_preview_lock = threading.Lock()
+_cache_preview_version = 0
+
+
+def olvidar_preview() -> None:
+    """Vacía la caché de la previa y descarta lo que se esté calculando ahora mismo."""
+    global _cache_preview_version
+    with _cache_preview_lock:
+        _cache_preview.clear()
+        _cache_preview_version += 1
+
+
+def _digest_respuestas(respuestas) -> str:  # noqa: ANN001
+    # Las respuestas llegan en segundo plano para la pregunta del usuario: si cambian, la clave
+    # cambia y el resultado viejo no tapa la respuesta nueva en «Crear».
+    filas = sorted([t, bool(getattr(r, "si", False)), getattr(r, "seguridad", None)]
+                   for t, r in (respuestas or {}).items())
+    texto = json.dumps(filas, sort_keys=True, default=str, ensure_ascii=False)
+    return hashlib.sha256(texto.encode()).hexdigest()
+
+
+def _hash_receta(receta, idea, pregunta) -> str:  # noqa: ANN001
+    datos = {
+        "idea": idea, "reglas": receta.reglas,
+        "excluidas": list(receta.excluidas or ()), "pregunta": pregunta,
+        "pesos": receta.pesos, "n_empresas": receta.n_empresas, "reparto": receta.reparto,
+        "max_por_sector": receta.max_por_sector, "catalogo_version": receta.catalogo_version,
+    }
+    texto = json.dumps(datos, sort_keys=True, default=str, ensure_ascii=False)
+    return hashlib.sha256(texto.encode()).hexdigest()
+
+
+def _clave_preview(receta, contexto, solo, ticker, muro, idea, pregunta,
+                   respuestas) -> tuple:  # noqa: ANN001
+    return (contexto.foto_id, contexto.scan_run_id, contexto.plan_b,
+            _hash_receta(receta, idea, pregunta), _digest_respuestas(respuestas),
+            current_locale.get(), solo or "", ticker or "", bool(muro))
 
 
 class ReglaPreviewIn(BaseModel):
@@ -119,7 +168,9 @@ def _sin_datos(mensaje: str) -> PreviewSeleccionOut:
 
 @router.post("/seleccion/preview", response_model=PreviewSeleccionOut)
 def previsualizar(body: PreviewSeleccionIn,
-                  ident: Identidad = Depends(require_jugador)) -> PreviewSeleccionOut:
+                  ident: Identidad = Depends(require_jugador),
+                  solo: Literal["elegidas"] | None = Query(default=None),
+                  db: Session | None = Depends(db_usuario)) -> PreviewSeleccionOut:
     """Usa la imagen global para que todos los borradores compartan referencia."""
     if not _LIMITE_PREVIEW.permitido(ident.uid):
         raise HTTPException(429, "Has cambiado la selección muchas veces. Espera un momento.")
@@ -141,6 +192,26 @@ def previsualizar(body: PreviewSeleccionIn,
         from app.liga.actualizacion import frescas
 
         notas, respuestas = frescas(notas, respuestas, pregunta)
+    # Foto y respuestas leídas: la conexión de usuario vuelve al pool y el cálculo sigue en memoria
+    # y con sesiones de sistema, sin ocuparla durante la selección.
+    if isinstance(db, Session):
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+    ticker_norm = body.ticker.strip().upper() if body.ticker and body.ticker.strip() else ""
+    clave = None if body.usar_frescas else _clave_preview(
+        receta, contexto, solo, ticker_norm, body.muro, body.idea, pregunta, respuestas)
+    version = _cache_preview_version
+    if clave is not None:
+        with _cache_preview_lock:
+            version = _cache_preview_version
+            hit = _cache_preview.get(clave)
+            if hit is not None and time.monotonic() - hit[0] < _CACHE_PREVIEW_TTL:
+                _cache_preview.move_to_end(clave)
+                return hit[1].model_copy(deep=True)
+            if hit is not None:
+                del _cache_preview[clave]
     resultado = seleccionar(list(contexto.empresas), receta, notas, respuestas)
     sin_notas = sum(f.fallo == SIN_NOTAS for f in resultado.filas)
     sin_respuesta = sum(f.fallo == SIN_RESPUESTA for f in resultado.filas)
@@ -157,9 +228,19 @@ def previsualizar(body: PreviewSeleccionIn,
         mensaje = translate("liga_preview_plan_b")
     else:
         mensaje = translate("liga_preview_normal")
-    perfil, avisos = perfil_y_avisos(contexto.empresas, resultado, receta, reglas_ok)
-    return PreviewSeleccionOut(
-        por_regla=por_regla(contexto.empresas, receta, current_locale.get()),
+    if solo == "elegidas":
+        # Mías solo pinta las elegidas: el resto sale vacío, sin coste de por_regla ni de perfil.
+        perfil, avisos, por_regla_out = None, [], []
+        conocidas_out = []
+        explicacion_out = None
+    else:
+        perfil, avisos = perfil_y_avisos(contexto.empresas, resultado, receta, reglas_ok)
+        por_regla_out = por_regla(contexto.empresas, receta, current_locale.get())
+        explicacion_out = presentar(explicar(ticker_norm, resultado, receta),
+                                    current_locale.get()) if ticker_norm else None
+        conocidas_out = conocidas(resultado, bool(receta.reglas)) if body.muro else []
+    salida = PreviewSeleccionOut(
+        por_regla=por_regla_out,
         perfil=perfil, avisos=avisos,
         estado=estado, mensaje=mensaje, plan_b=contexto.plan_b,
         foto_id=contexto.foto_id, scan_run_id=contexto.scan_run_id,
@@ -177,8 +258,15 @@ def previsualizar(body: PreviewSeleccionIn,
             notas=notas_en_cien(notas[e.ticker]) if e.ticker in notas else None,
             peso=float(e.peso), porque=presentar(e.porque, current_locale.get()),
         ) for e in resultado.elegidas],
-        explicacion=presentar(explicar(body.ticker.strip().upper(), resultado, receta),
-                              current_locale.get())
-        if body.ticker and body.ticker.strip() else None,
-        conocidas=conocidas(resultado, bool(receta.reglas)) if body.muro else [],
+        explicacion=explicacion_out,
+        conocidas=conocidas_out,
     )
+    if clave is not None:
+        with _cache_preview_lock:
+            # Si alguien olvidó la caché mientras calculábamos, este resultado ya es viejo.
+            if version == _cache_preview_version:
+                _cache_preview[clave] = (time.monotonic(), salida.model_copy(deep=True))
+                _cache_preview.move_to_end(clave)
+                while len(_cache_preview) > _CACHE_PREVIEW_MAX:
+                    _cache_preview.popitem(last=False)
+    return salida

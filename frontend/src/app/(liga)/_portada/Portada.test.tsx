@@ -96,7 +96,7 @@ const DEMO: PortadaDemo = {
   total: N,
   anillos: [{ rango: 162, musd: 100000 }, { rango: 900, musd: 10000 }, { rango: 2508, musd: 1000 }],
   estilos: Object.fromEntries(
-    ["calidad", "dividendo", "crecimiento", "maduros", "balance", "castigadas", "pequenas"].map((c, i) => [c, estilo(412 - i * 10)]),
+    ["calidad", "dividendo", "crecimiento", "maduros", "balance", "castigadas", "pequenas", "defensivas"].map((c, i) => [c, estilo(412 - i * 10)]),
   ),
   semana: {
     dia_inicio: "2026-11-16",
@@ -210,7 +210,7 @@ describe("Portada", () => {
   it("selector de estilos funciona como radiogroup accesible por teclado y actualiza el enlace al estilo", () => {
     montar();
     const radios = [...contenedor.querySelectorAll<HTMLButtonElement>('.estilos[role="radiogroup"] [role="radio"]')];
-    expect(radios).toHaveLength(7);
+    expect(radios).toHaveLength(8);
     expect(radios[0].getAttribute("aria-checked")).toBe("true");
     expect(radios[0].tabIndex).toBe(0);
     expect(radios[1].tabIndex).toBe(-1);
@@ -234,9 +234,9 @@ describe("Portada", () => {
     act(() => {
       radios[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
     });
-    expect(radios[6].getAttribute("aria-checked")).toBe("true");
-    expect(document.activeElement).toBe(radios[6]);
-    expect(verEstilo()).toBe("/estrategias/estrategia-pequenas");
+    expect(radios[7].getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(radios[7]);
+    expect(verEstilo()).toBe("/estrategias/estrategia-defensivas");
   });
 
   it("la criba cambia N entre 3, 5, 7 y 10 con empresas reales y actualiza el globo", () => {
@@ -497,7 +497,7 @@ describe("Portada", () => {
     expect(el.querySelector(".cuadro-resultado-cifras")).toBeNull();
     expect(el.querySelector(".mock .nota")?.textContent).toContain("Sin datos de la foto");
     expect(el.querySelector("canvas")).toBeNull();
-    expect(el.querySelectorAll('.estilos [role="radio"]')).toHaveLength(7);
+    expect(el.querySelectorAll('.estilos [role="radio"]')).toHaveLength(8);
     expect(el.querySelectorAll(".cinco li")).toHaveLength(0);
     expect([...el.querySelectorAll(".criba-num b")].map((b) => b.textContent)).toEqual([
       "Sin datos", "Sin datos", "Sin datos",

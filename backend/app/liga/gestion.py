@@ -313,10 +313,25 @@ def invalidar_cache_ajustes(clave: str | None = None) -> None:
             _cache_ajustes.pop(clave, None)
 
 
+CLAVE_CLASIFICACION_VIVA = "liga.clasificacion_viva"
+
+
+def precargar_ajustes(claves: tuple[str, ...]) -> None:
+    """Calienta la caché de esos ajustes en una sola lectura; si falla, se leerán al pedirlos."""
+    try:
+        _leer_ajustes_cacheados(tuple(claves))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _ajuste_booleano(clave: str, por_defecto: bool) -> bool:
     """Un ajuste de `liga.ajustes`, con caché de proceso: RLS solo deja verlo al admin (plan
     §7.3), y estos dos los consulta cualquier petición pública. Ausente = comportamiento de hoy."""
-    valor = _leer_ajustes_cacheados((clave,))[clave]
+    try:
+        valor = _leer_ajustes_cacheados((clave,))[clave]
+    except Exception:  # noqa: BLE001
+        # Sin la tabla de ajustes a mano manda el valor de hoy, no un error en la pantalla.
+        return por_defecto
     return por_defecto if valor is None else bool(valor)
 
 

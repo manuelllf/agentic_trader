@@ -26,7 +26,7 @@ def test_histograma_y_cobertura(clave, campo, valores):
     assert sum(regla["histograma"]) == 3
     assert regla["histograma"][0] == 1 and regla["histograma"][-1] == 1
     assert regla["mediana"] == (1000 if clave == "tamano" else valores[1])
-    assert len(salida["estilos"]) == 7
+    assert len(salida["estilos"]) == 8
 
 
 def test_bandas_limites_y_sin_datos():

@@ -30,6 +30,8 @@ SIN_PUERTA = {
     "/liga/publico/activos/catalogo",
     "/liga/publico/activos/calculo",
     "/liga/publico/activos/ejemplo",
+    # El catálogo de reglas y estilos: el mismo para todos, en memoria, sin datos de cuenta.
+    "/liga/catalogo",
     # Validación pública de borradores contra el catálogo en memoria: sin sesión y limitada por IP.
     "/liga/catalogo/validar",
     # Cancelar una recuperación 2FA: con token de un solo uso o con sesión aal2 propia. La

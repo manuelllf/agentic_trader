@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useParams, useRouter } from "next/navigation";
 import { normalizeLocale, type Locale } from "@/i18n/locale";
 import { useConfirmar } from "@/components/Confirmar";
-import { ErrorLiga, HaloAmbiental, tinteEscudo } from "../../_ui";
+import { ErrorLiga, HaloAmbiental, HuesoBloque, HuesoLin, tinteEscudo } from "../../_ui";
 import { useGomaEscritorio } from "../../_ui/gomaEscritorio";
 import { EsqueletoRanking, ListaRanking, type EntradaRanking, type FilaRanking } from "../../liga/ListaRanking";
 import { SegmentoLiga } from "../../liga/SegmentoLiga";
@@ -259,15 +259,20 @@ export default function PrivadaDetalle() {
   const pendientes = sinResultadoJornada(miembros, panel, jornadaActiva, esActual);
   const puesto = resumenPuesto(filas, miembros, panel, jornadaActiva, esActual);
 
+  const semillaDe = (m: MiembroLiga) => m.estrategia ? {
+    id: m.estrategia.id, nombre: m.estrategia.nombre, escudo: m.estrategia.escudo,
+    autor: m.alias, esDueno: m.es_yo,
+  } : undefined;
   const abrir = (m: MiembroLiga) => {
     if (!puedeVerse(m) || !m.estrategia) {
       setAviso(t("app_liga_privadas_es_privada"));
       return;
     }
+    precargarFicha(m.estrategia.id, semillaDe(m));
     guardarVolver(detalle?.nombre ?? t("ficha_volver_liga"), `/privadas/${id}`, m.estrategia.id);
     router.push(`/ficha/${m.estrategia.id}`);
   };
-  const precargar = (m: MiembroLiga) => () => { if (puedeVerse(m) && m.estrategia) precargarFicha(m.estrategia.id); };
+  const precargar = (m: MiembroLiga) => () => { if (puedeVerse(m) && m.estrategia) precargarFicha(m.estrategia.id, semillaDe(m)); };
 
   const subtituloMiembro = (m: MiembroLiga) =>
     m.es_yo ? t("app_liga_privadas_tu") : "";
@@ -277,6 +282,8 @@ export default function PrivadaDetalle() {
       const r = resultadoEnJornada(m, jornadaActiva, esActual);
       return {
         clave: m.alias,
+        id: m.estrategia.id,
+        semilla: semillaDe(m),
         puesto: i + 1,
         nombre: m.estrategia.nombre,
         sub: subtituloMiembro(m),
@@ -291,6 +298,8 @@ export default function PrivadaDetalle() {
     }
     return {
       clave: m.alias,
+      id: m.estrategia.id,
+      semilla: semillaDe(m),
       puesto: i + 1,
       movimiento: m.movimiento,
       nombre: m.estrategia.nombre,
@@ -338,7 +347,37 @@ export default function PrivadaDetalle() {
       </div>
 
       {estado === "cargando" || (cargando && !detalle) ? (
-        <div className="pv-cargando"><EsqueletoRanking filas={4} /></div>
+        <div className="pv-cargando">
+          <div aria-hidden="true">
+            <HuesoBloque ancho={180} alto={52} radio={10} />
+            <p><HuesoLin ancho={220} alto={12} /></p>
+            <p><HuesoLin ancho="70%" alto={12} /></p>
+          </div>
+          <SegmentoLiga
+            etiquetaGrupo={t("private_leagues_group_results")}
+            valor={panel}
+            onChange={setPanel}
+            opciones={[
+              { valor: "semana", etiqueta: t("app_liga_privadas_por_jornada") },
+              { valor: "tabla", etiqueta: t("app_liga_privadas_temporada") },
+            ]}
+          />
+          {panel === "semana" && (
+            <div className="pv-jornada" aria-hidden="true">
+              <span className="pv-jornada-btn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+              </span>
+              <div className="pv-jornada-centro">
+                <p className="pv-jornada-titulo"><HuesoLin ancho={150} alto={14} /></p>
+                <p className="pv-jornada-sub"><HuesoLin ancho={190} alto={11} /></p>
+              </div>
+              <span className="pv-jornada-btn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              </span>
+            </div>
+          )}
+          <EsqueletoRanking filas={4} />
+        </div>
       ) : (fallo || typeof liga === "string") && !detalle ? (
         <ErrorLiga
           titulo={t("private_leagues_detail_error")}

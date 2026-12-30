@@ -241,7 +241,7 @@ html[data-theme="dark"] .lg .fi .fi-halo {
 .lg .fi .fi-boton:disabled { opacity: 0.4; }
 
 /* Esqueleto y avisos. */
-.lg .fi .fi-esq { display: block; border-radius: 6px; background: var(--surface2); }
+.lg .fi .fi-esq { display: block; border-radius: 6px; background: var(--esq); }
 .lg .fi .fi-esq-lista { margin-top: 16px; }
 .lg .fi .fi-llega { animation: fi-funde 0.2s ease-out; }
 @keyframes fi-funde { from { opacity: 0; } }

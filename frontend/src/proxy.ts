@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { acceptLanguage, CABECERA_IDIOMA_RUTA, idiomaDeRuta, LOCALE_COOKIE, normalizeLocale, paginaPublicaIdioma } from "./i18n/locale";
 import { esRutaTraducible, quitarIdioma, rutaCanonicaEnIngles, rutaCanonicaScreener } from "./i18n/rutas";
 import { clasificarBotIA } from "./lib/botsIA";
-import { esPaginaPublicaCacheable, PARAM_IDIOMA_REWRITE } from "./lib/cachePublica";
+import { esCascaraApp, esPaginaPublicaCacheable, PARAM_IDIOMA_REWRITE } from "./lib/cachePublica";
 import { destinoMarkdown } from "./lib/markdown/rutas";
 
 // CSP con nonce (plan §14/§15, tarea 8.1). La política completa va en modo "solo informe" y los
@@ -107,7 +107,7 @@ export function proxy(request: NextRequest) {
 
   // Orígenes propios de este despliegue (no se puede fijar un solo dominio: local, PRE y PROD
   // usan API y Supabase distintos, y la CSP se calcula en tiempo de petición, no de build).
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL_VIA_EDGE === "1" ? "" : (process.env.NEXT_PUBLIC_API_URL || "");
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   const supabaseWs = supabaseUrl ? comoWebSocket(supabaseUrl) : null;
   const connectSrc = ["'self'", apiUrl, supabaseUrl, supabaseWs].filter(Boolean).join(" ");
@@ -129,6 +129,8 @@ export function proxy(request: NextRequest) {
     // Fraunces (letra de las salas) sirve los ficheros de letra desde fonts.gstatic.com.
     "font-src 'self' https://fonts.gstatic.com",
     `connect-src ${connectSrc}`,
+    // El arranque lanza la cadena de la pantalla en un worker creado desde un blob.
+    "worker-src 'self' blob:",
     "frame-src 'self' https://challenges.cloudflare.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -165,8 +167,21 @@ export function proxy(request: NextRequest) {
     ? destinoPantallas(baseReescrita) ?? baseReescrita
     : idiomaRuta ? null : destinoPantallas(pathname);
   const tieneParamIdioma = cacheable && request.nextUrl.searchParams.has(PARAM_IDIOMA_REWRITE);
+  // La carcasa de la app se guarda por idioma: su URL reescrita lleva el idioma resuelto
+  // (cookie o Accept-Language) para que la CDN no mezcle la versión española con la inglesa.
+  const esCascara = esCascaraApp(sinBarra);
+  const localeShell = esCascara
+    ? idiomaRuta
+      ?? normalizeLocale(request.cookies.get(LOCALE_COOKIE)?.value)
+      ?? acceptLanguage(request.headers.get("accept-language"))
+    : null;
+  if (esCascara && localeShell) requestHeaders.set(CABECERA_IDIOMA_RUTA, localeShell);
   let response: NextResponse;
-  if (reescrita) {
+  if (!reescrita && esCascara && localeShell) {
+    const url = request.nextUrl.clone();
+    url.searchParams.set(PARAM_IDIOMA_REWRITE, localeShell);
+    response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+  } else if (reescrita) {
     const url = request.nextUrl.clone();
     url.pathname = reescrita;
     // Evita colisión de caché CDN si la clave usa la URL interna tras el rewrite.
@@ -201,6 +216,6 @@ export const config = {
   matcher: [
     // Todo salvo los estáticos de Next y los ficheros servidos tal cual (iconos, manifest, el
     // service worker): ahí no hay HTML que lea un nonce, así que generarlo es coste sin uso.
-    "/((?!_next/static|_next/image|favicon\\.(?:ico|svg)|marca\\.svg|correo/|icon-|apple-touch-icon|apple-splash-|sw\\.js|manifest\\.(?:json|webmanifest)).*)",
+    "/((?!_next/static|_next/image|favicon\\.(?:ico|svg)|marca\\.svg|correo/|icon-|apple-touch-icon|apple-splash-|sw\\.js|manifest\\.(?:json|webmanifest)|api/v(?:/|$)).*)",
   ],
 };

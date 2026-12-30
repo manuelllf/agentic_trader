@@ -43,8 +43,17 @@ export function entradasDeClasificacion({ clasificacion, miAlias, onAbrir }: {
   const { filas, mias } = clasificacion;
   const fila = (f: FilaClasificacion): FilaRanking => {
     const id = f.equipo.id;
+    const tuya = !f.equipo.casa && !!miAlias && f.equipo.autor === miAlias;
+    const semilla = id ? {
+      id, nombre: f.equipo.nombre, escudo: f.equipo.escudo, casa: f.equipo.casa,
+      autor: f.equipo.autor, esDueno: tuya,
+      rentabilidad: f.acumulado ? Number(f.acumulado.rentabilidad) : null,
+      difSp: f.acumulado ? Number(f.acumulado.diferencia_pp) : null,
+    } : undefined;
     return {
       clave: id ?? `p${f.posicion}`,
+      id,
+      semilla,
       puesto: f.posicion,
       movimiento: f.movimiento,
       nombre: f.equipo.nombre,
@@ -54,9 +63,9 @@ export function entradasDeClasificacion({ clasificacion, miAlias, onAbrir }: {
       serie: f.serie,
       vs: f.acumulado ? Number(f.acumulado.diferencia_pp) : null,
       rentabilidad: f.acumulado ? Number(f.acumulado.rentabilidad) : null,
-      tuya: !f.equipo.casa && !!miAlias && f.equipo.autor === miAlias,
+      tuya,
       onAbrir: () => onAbrir(id),
-      alAcercar: id ? () => precargarFicha(id) : undefined,
+      alAcercar: id ? () => precargarFicha(id, semilla) : undefined,
     };
   };
 

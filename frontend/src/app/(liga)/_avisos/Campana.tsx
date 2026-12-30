@@ -16,7 +16,7 @@ let zonaEnviada = false;
 export function Campana({ variante }: { variante: "cabecera" | "lateral" }) {
   const t = useTranslations();
   const [botonEl, setBotonEl] = useState<HTMLButtonElement | null>(null);
-  const { estado, yo } = useSesion();
+  const { estado, email } = useSesion();
   const { datos, fallo } = useCache<ListaAvisos>(estado === "dentro" ? "avisos" : null, async () => {
     const r = await getAvisos();
     if (typeof r === "string") throw new Error(r);
@@ -25,17 +25,17 @@ export function Campana({ variante }: { variante: "cabecera" | "lateral" }) {
   const [abierto, setAbierto] = useState(false);
 
   useEffect(() => {
-    if (estado !== "dentro" || !yo || zonaEnviada) return;
+    if (estado !== "dentro" || zonaEnviada) return;
     zonaEnviada = true;
     const zona = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const clave = `liga-zona:${yo.alias}`;
+    const clave = `liga-zona:${email ?? "cuenta"}`;
     try { if (localStorage.getItem(clave) === zona) return; } catch {}
     void guardarZonaHoraria(zona).then(r => {
       if (typeof r !== "string") {
         try { localStorage.setItem(clave, zona); } catch {}
       }
     }).catch(() => {});
-  }, [estado, yo]);
+  }, [estado, email]);
 
   const cerrar = () => setAbierto(false);
   // Abrir la hoja no marca nada: se marca al abrir un aviso (como en la app al leerlo).

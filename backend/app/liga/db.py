@@ -6,36 +6,42 @@ incluido) y `db_sistema` (solo procesos y los servicios auditados que lo necesit
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 from fastapi import Depends, HTTPException
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db import SessionLocal, SessionLocalSistema
+from app.db import SessionLocal, SessionLocalSistema, _actor
 from app.supabase_auth import Identidad, identidad_opcional
 
 logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def sesion_como(ident: Identidad | None) -> Iterator[Session]:
-    """Transacción en la que Postgres es el usuario del JWT ya verificado (o anon). `SET LOCAL`
-    muere con la transacción: seguro con el pool y con Supavisor en modo transacción."""
+def sesion_como(ident: Identidad | None, *, exigir_puerta: bool = False) -> Iterator[Session]:
+    """Transacción en la que Postgres es el usuario del JWT ya verificado (o anon). La identidad
+    viaja en `session.info` y el gancho `after_begin` la aplica al nacer cada transacción
+    (también tras un rollback): `SET LOCAL` muere con la transacción, seguro con el pool."""
     db = SessionLocal()
+    db.info["ident"] = ident
+    db.info["ident_requerida"] = True
+    db.info["actor"] = _actor.get() or ""
+    if exigir_puerta:
+        db.info["exigir_puerta"] = True
+    # Begin manual, no el `with`: quien usa la sesion puede soltarla con rollback a mitad
+    # (la ficha lo hace) y la siguiente lectura debe renacer con identidad, no fallar.
+    # `connection()` fuerza la salida ya: sin el, begin es perezoso y la puerta no correria
+    # en una ruta que no llega a consultar.
     try:
-        with db.begin():
-            if ident is None:
-                db.execute(text("set local role anon"))
-            else:
-                # Una sola ida a la BD: las claims y el rol, ambos locales a la transacción.
-                db.execute(text("select set_config('request.jwt.claims', :c, true), "
-                                "set_config('role', 'authenticated', true)"),
-                           {"c": json.dumps(ident.claims)})
-            yield db
+        db.begin()
+        db.connection()
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
 
@@ -52,16 +58,14 @@ def db_usuario(ident: Identidad | None = Depends(identidad_opcional)) -> Iterato
     puede hacer, se deniega con 503."""
     if ident is None:
         raise HTTPException(401, "Entra en tu cuenta para seguir.")
-    from app.liga.auth import _exigir_segundo_paso
 
-    # Un solo `with` cubre la puerta y la ruta: si la ruta lanza (HTTP o no), la
-    # excepción entra en el `with` y su `__exit__` hace rollback, nunca commit.
-    # Los fallos de entrada y de puerta se deniegan con 503; los de la ruta ya
-    # no se traducen. La bandera separa una fase de la otra.
+    # La puerta aal2 corre en el gancho al nacer la transacción (`exigir_puerta`): ninguna
+    # ruta puede saltársela, ni tras un rollback. Si la ruta lanza, la sesión hace rollback,
+    # nunca commit. Los fallos de entrada y de puerta se deniegan con 503; los de la ruta
+    # ya no se traducen; la bandera los separa.
     puerta = True
     try:
-        with sesion_como(ident) as db:
-            _exigir_segundo_paso(db, ident)
+        with sesion_como(ident, exigir_puerta=True) as db:
             puerta = False
             yield db
     except HTTPException:

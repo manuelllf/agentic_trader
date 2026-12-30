@@ -18,7 +18,10 @@ _acumuladas_real = portada_demo._acumuladas
 
 
 def _paga(ticker, cap, **extra):
-    return EmpresaFoto(ticker, nombre=f"{ticker} Inc", sector="Utilities", precio=10,
+    # Sectores variados (deterministas por ticker): la maqueta selecciona con el mismo
+    # tope de 2 por sector que los estilos, así que un solo sector la dejaría en dos.
+    sector = extra.pop("sector", None) or f"Sec{sum(ticker.encode()) % 6}"
+    return EmpresaFoto(ticker, nombre=f"{ticker} Inc", sector=sector, precio=10,
                        market_cap_usd=cap, dividend_yield_pct=4, payout_pct=50,
                        deuda_total=0, caja_total=1, ebitda=1, **extra)
 
@@ -106,7 +109,7 @@ def test_portada_estilos_anillos_y_cinco():
     assert [c.rango for c in div.cinco] == [0, 1, 2]
     assert div.cinco[0].nombre == "A Inc"
     assert div.cinco[0].nota == round(div.cinco[0].nota, 1) > 10
-    assert [r.clave for r in div.reglas] == ["dividendo", "payout", "deuda"]
+    assert [r.clave for r in div.reglas] == ["dividendo", "payout", "deuda", "tamano"]
     assert all(r.detalle for r in div.reglas)
     assert div.reglas[0].params["dividendo_pct"] == 3
 
@@ -132,6 +135,7 @@ def test_elegidas_hasta_10_y_cinco_son_las_5_primeras(monkeypatch):
     assert div.cinco == div.elegidas[:5]
 
     ordenadas = portada_demo.ordenar(empresas)
+    # La maqueta selecciona con la receta del estilo tal cual (tope de 2 por sector).
     receta_5 = portada_demo.ESTILOS["dividendo"].receta()
     sel_10 = seleccionar(ordenadas, replace(receta_5, n_empresas=10), notas)
     sel_5 = seleccionar(ordenadas, receta_5, notas)
@@ -283,7 +287,7 @@ def test_portada_expone_las_casas_acumuladas(monkeypatch):
 
 def test_empresa_de_rango():
     e = portada_demo.empresa_de_rango(2)
-    assert (e.rango, e.ticker, e.nombre, e.musd, e.sector) == (2, "C", "C Inc", 5000, "Utilities")
+    assert (e.rango, e.ticker, e.nombre, e.musd, e.sector) == (2, "C", "C Inc", 5000, "Sec1")
     assert portada_demo.empresa_de_rango(4).musd is None
     assert portada_demo.empresa_de_rango(6) is None
 
@@ -318,7 +322,7 @@ def test_ruta_portada_sin_datos_da_503(cliente, monkeypatch):
 def test_ruta_empresa(cliente):
     r = cliente.get("/liga/aprender/portada/empresa/1")
     assert r.json() == {"rango": 1, "ticker": "B", "nombre": "B Inc", "musd": 300000.0,
-                        "sector": "Utilities"}
+                        "sector": "Sec0"}
     assert "max-age=600" in r.headers["Cache-Control"]
     assert cliente.get("/liga/aprender/portada/empresa/6").status_code == 404
     assert cliente.get("/liga/aprender/portada/empresa/-1").status_code == 422

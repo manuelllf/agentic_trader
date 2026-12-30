@@ -9,6 +9,8 @@ import AnaliticaPublica from "@/components/AnaliticaPublica";
 import CapturaProcedencia from "@/components/CapturaProcedencia";
 import TemaRuta from "@/components/TemaRuta";
 import { SCRIPT_TEMA_RUTA } from "@/lib/temaRuta";
+import { API_URL } from "@/lib/apiOrigen";
+import { scriptArranquePantalla } from "@/lib/arranque";
 // Aquí y no en (liga)/layout: la 404 cuelga de este layout y, si no, sale sin estilos. Todo va
 // bajo .lg, así que las salas no se enteran.
 import "@vennett/tokens/css/liga-tokens.css";
@@ -60,6 +62,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <head>
         {/* Tema por ruta antes de pintar: lo público y los accesos, siempre en claro (lib/temaRuta). */}
         <script suppressHydrationWarning>{SCRIPT_TEMA_RUTA}</script>
+        {/* La petición de la pantalla sale antes de hidratar; en otras rutas no hace nada. */}
+        <script suppressHydrationWarning>{scriptArranquePantalla(API_URL)}</script>
         {PANTALLAS_ARRANQUE.map(({ ancho, alto, dpr }) => <link key={`${ancho}x${alto}`} rel="apple-touch-startup-image"
           href={`/apple-splash-${ancho}x${alto}.png`}
           media={`(device-width: ${ancho / dpr}px) and (device-height: ${alto / dpr}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait)`} />)}

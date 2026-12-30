@@ -10,19 +10,75 @@ import { usePushDispositivo } from "./usePushDispositivo";
 
 const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+/** Avisos en espera: grupos y rótulos reales; descripciones, correo e interruptores, de hueso. */
+function EsqueletoAvisos() {
+  const t = useTranslations();
+  const fila = (titulo: string, lineas: string[]) => (
+    <li className="cu-fila-int">
+      <div className="cu-fila-int-texto">
+        <b>{titulo}</b>
+        {lineas.map((ancho) => (
+          <span key={ancho} className="cu-esq" style={{ width: ancho, height: 13, marginTop: 6 }} />
+        ))}
+      </div>
+      <span className="cu-esq" style={{ width: 56, height: 32, borderRadius: 999, marginTop: 6 }} />
+    </li>
+  );
+  return (
+    <>
+      <BarraCuenta titulo={t("account_avisos")} />
+      <CuerpoCuenta>
+        <div className="cu-secciones" role="status" aria-live="polite">
+          <span className="sr-only">{t("common_cargando")}</span>
+          <div className="cu-avisos-bloque">
+            <p className="cu-sec-t">{t("account_avisos_grupo_dispositivo")}</p>
+            <ul className="cu-grupo cu-grupo-avisos">
+              {fila(t("account_avisos_push"), ["86%", "62%", "78%", "48%"])}
+            </ul>
+          </div>
+          <div className="cu-avisos-bloque">
+            <p className="cu-sec-t">{t("account_avisos_grupo_correo")}</p>
+            <ul className="cu-grupo cu-grupo-avisos">
+              {fila(t("account_avisos_por_correo"), [])}
+              {fila(t("account_avisos_resumen"), ["72%", "38%"])}
+            </ul>
+          </div>
+          <div className="cu-correo-bloque" aria-hidden="true">
+            <p className="cu-etiqueta">{t("account_avisos_enviar_a")}</p>
+            <span className="cu-esq" style={{ width: "100%", height: 50, borderRadius: 14 }} />
+            <span className="cu-esq" style={{ width: "68%", height: 12, marginTop: 10 }} />
+          </div>
+          <button type="button" className="cu-btn-app neutro" disabled>
+            {t("account_avisos_probar")}
+          </button>
+        </div>
+      </CuerpoCuenta>
+    </>
+  );
+}
+
 /** Avisos de la cuenta (como PantallaAvisosCuenta): tres filas con interruptor, campo de correo y botón de prueba. */
 export function AvisosCuenta() {
   const t = useTranslations();
-  const { yo, email, refrescarYo } = useSesion();
+  const { yo, email, yoFallo, refrescarYo } = useSesion();
   const { avisar } = useNavCuenta();
   const push = usePushDispositivo();
   const cuenta = email ?? "";
   const [correoActivo, setCorreoActivo] = useState(Boolean(yo?.avisos_correo));
+  const [tocado, setTocado] = useState(false);
   const [direccion, setDireccion] = useState(yo?.correo_avisos ?? "");
   const [guardada, setGuardada] = useState(yo?.correo_avisos ?? "");
   const [error, setError] = useState<string | null>(null);
+  // Esta pantalla puede abrir antes de que llegue el perfil: se sincroniza al llegar, salvo que ya se haya tocado.
+  const [yoSincronizado, setYoSincronizado] = useState<typeof yo>(null);
+  if (yo && !tocado && yoSincronizado !== yo) {
+    setYoSincronizado(yo);
+    setCorreoActivo(Boolean(yo.avisos_correo));
+    setDireccion(yo.correo_avisos ?? "");
+    setGuardada(yo.correo_avisos ?? "");
+  }
 
-  const [resumenActivo, setResumenActivo] = useState(true);
+  const [resumenActivo, setResumenActivo] = useState(false);
   const [resumenOcupado, setResumenOcupado] = useState(true);
   const [resumenError, setResumenError] = useState(false);
 
@@ -110,6 +166,7 @@ export function AvisosCuenta() {
   }
 
   async function cambiarCorreo(activo: boolean) {
+    setTocado(true);
     setCorreoActivo(activo);
     if (!(await guardar(activo, direccion))) setCorreoActivo(!activo);
   }
@@ -161,6 +218,8 @@ export function AvisosCuenta() {
 
   const alerta = error ?? push.error ?? (resumenError ? t("avisos_resumen_error") : null) ?? pruebaError;
 
+  if (!yo && !yoFallo) return <EsqueletoAvisos />;
+
   const fila = (f: (typeof filas)[number]) => (
     <li key={f.clave} className="cu-fila-int">
       <div className="cu-fila-int-texto">
@@ -205,6 +264,7 @@ export function AvisosCuenta() {
               placeholder={cuenta || t("app_cuenta_avisos_correo_ph")}
               aria-label={t("account_avisos_enviar_a")}
               onChange={(e) => {
+                setTocado(true);
                 setDireccion(e.target.value);
                 setError(null);
               }}

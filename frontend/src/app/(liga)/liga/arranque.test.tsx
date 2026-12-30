@@ -183,6 +183,20 @@ describe("arranque de /liga: la tabla pública nunca espera a la sesión ni a yo
     expect(llamadasClasificacion()).toEqual([undefined, "mia"]);
   });
 
+  it("si la primera respuesta ya trae lo propio: una sola petición de clasificación", async () => {
+    sesionFake.control.getSession = async () => sesionDentro();
+    api.getYo.mockResolvedValue(YO_MIA);
+    const conPropias = clasificacionCon("TablaPropia");
+    api.getClasificacion.mockImplementation((op: { propias?: boolean }) =>
+      Promise.resolve(op.propias ? { ...conPropias, propias: true, mias: conPropias.filas }
+        : clasificacionCon("TablaAnonima")));
+    await pintar();
+    await soltar();
+    await soltar();
+    expect(llamadasClasificacion()).toEqual([undefined]);
+    expect(container.textContent).toContain("TablaPropia");
+  });
+
   it("con sesión y yo que nunca responde: la tabla pública queda visible", async () => {
     sesionFake.control.getSession = async () => sesionDentro();
     api.getYo.mockImplementation(() => new Promise<Yo | null>(() => {}));
@@ -224,18 +238,24 @@ describe("arranque de /liga: la tabla pública nunca espera a la sesión ni a yo
 });
 
 describe("arranque de /liga: la del alias sustituye, nunca duplica ni retrocede", () => {
-  it("el alias llega antes que la anónima: la anónima tardía no la sobrescribe", async () => {
+  it("la del alias espera a la anónima y la sustituye al llegar, sin retroceder", async () => {
     sesionFake.control.getSession = async () => sesionDentro();
     api.getYo.mockResolvedValue(YO_MIA);
     const anonima = diferido<unknown>();
+    const alias = diferido<unknown>();
     api.getClasificacion.mockImplementation((op: { alias?: string }) =>
-      (op.alias === "mia" ? Promise.resolve(clasificacionCon("TablaConAlias")) : anonima.p));
+      (op.alias === "mia" ? alias.p : anonima.p));
     await pintar();
     await soltar();
-    expect(container.textContent).toContain("TablaConAlias");
+    // La del alias no sale hasta saber si la primera ya trae lo propio.
+    expect(llamadasClasificacion()).toEqual([undefined]);
     await act(async () => { anonima.resolve(clasificacionCon("TablaAnonima")); });
     await soltar();
+    await soltar();
+    expect(container.textContent).toContain("TablaAnonima");
     expect(llamadasClasificacion()).toEqual([undefined, "mia"]);
+    await act(async () => { alias.resolve(clasificacionCon("TablaConAlias")); });
+    await soltar();
     expect(container.textContent).toContain("TablaConAlias");
     expect(container.textContent).not.toContain("TablaAnonima");
   });
@@ -356,12 +376,14 @@ describe("arranque de /liga: dos lecturas a la vez, yo antes que la anónima", (
 
     await act(async () => { yo.resolve(YO_MIA); });
     await soltar();
-    expect(llamadasClasificacion()).toEqual([undefined, "mia"]);
-    // Todavía no hay tabla: el esqueleto inicial vale.
+    // La del alias espera a la anónima: si esta ya trae lo propio, no hace falta pedirla.
+    expect(llamadasClasificacion()).toEqual([undefined]);
 
     await act(async () => { anonima.resolve(clasificacionCon("TablaAnonima")); });
     await soltar();
+    await soltar();
     expect(container.textContent).toContain("TablaAnonima");
+    expect(llamadasClasificacion()).toEqual([undefined, "mia"]);
     sinEsqueletoNiError();
 
     await act(async () => { alias.resolve(clasificacionCon("TablaConAlias")); });
@@ -379,10 +401,12 @@ describe("arranque de /liga: dos lecturas a la vez, yo antes que la anónima", (
       (op.alias === "mia" ? alias.p : anonima.p));
     await pintar();
     await soltar();
-    expect(llamadasClasificacion()).toEqual([undefined, "mia"]);
+    expect(llamadasClasificacion()).toEqual([undefined]);
 
     await act(async () => { anonima.resolve(clasificacionCon("TablaAnonima")); });
     await soltar();
+    await soltar();
+    expect(llamadasClasificacion()).toEqual([undefined, "mia"]);
     expect(container.textContent).toContain("TablaAnonima");
     sinEsqueletoNiError();
 
@@ -404,10 +428,12 @@ describe("arranque de /liga: dos lecturas a la vez, yo antes que la anónima", (
     await soltar();
     await act(async () => { yo.resolve(YO_MIA); });
     await soltar();
-    expect(llamadasClasificacion()).toEqual([undefined, "mia"]);
+    expect(llamadasClasificacion()).toEqual([undefined]);
 
     await act(async () => { anonima.resolve("Error de prueba"); });
     await soltar();
+    await soltar();
+    expect(llamadasClasificacion()).toEqual([undefined, "mia"]);
     expect(container.textContent).toContain("No se pudo cargar la clasificación");
 
     await act(async () => { alias.resolve(clasificacionCon("TablaConAlias")); });

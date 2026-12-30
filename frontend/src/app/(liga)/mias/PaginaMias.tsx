@@ -13,12 +13,13 @@ import {
   type PreviewSeleccion,
   type Ventana,
 } from "@/lib/liga/api";
-import { clavePreviewHoy, useCache } from "@/lib/liga/cache";
-import { precargarFicha } from "@/lib/liga/ficha";
+import { clavePreviewHoy, promesaPreviewArranque, useCache } from "@/lib/liga/cache";
+import { precargarFicha, useTrasIdle, type SemillaFicha } from "@/lib/liga/ficha";
 import { guardarVolver } from "@/lib/liga/volver";
 import { ErrorLiga } from "../_ui/ErrorLiga";
 import { Escudo } from "../_ui/Escudo";
-import { GraficaRendimiento } from "../_ui/GraficaRendimiento";
+import { GraficaEsqueleto, HuesoLin } from "../_ui/Esqueleto";
+import { GraficaRendimiento, SelectorPeriodos } from "../_ui/GraficaRendimiento";
 import { useDiaFicha } from "../_ui/useDiaFicha";
 import { Hoja } from "../_ui/Hoja";
 import { claseRetorno } from "../_ui/claseRetorno";
@@ -157,13 +158,25 @@ export function BotonHojaAcciones({
 
 const RUTA_COMPARTIR = "M12 3v12M7.5 7.5 12 3l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5";
 
-function Compartir({ id, className }: { id: string; className: string }) {
+/** Encabezado ya conocido de una estrategia propia, para abrir su ficha al instante. */
+function semillaDe(elemento: ElementoMias): SemillaFicha {
+  return {
+    id: elemento.id, nombre: elemento.nombre,
+    escudo: elemento.estrategia?.escudo ?? elemento.escudo,
+    esDueno: true,
+  };
+}
+
+function Compartir({ id, className, semilla }: { id: string; className: string; semilla?: SemillaFicha }) {
   const t = useTranslations();
+  const acercar = () => precargarFicha(id, semilla);
   return (
     <Link
       href={`/ficha/${id}?compartir=1`}
+      prefetch={false}
       className={className}
       aria-label={t("mias_compartir")}
+      onPointerEnter={acercar} onPointerDown={acercar} onFocus={acercar}
       onClick={() => guardarVolver(t("common_mias"), "/mias", id)}
     >
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
@@ -181,8 +194,14 @@ export function EsqueletoLista() {
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="mi-esq-fila">
           <span className="esqueleto-bloque mi-esq-circulo" />
-          <span className="esqueleto-bloque mi-esq-linea" />
-          <span className="esqueleto-bloque mi-esq-num" />
+          <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+            <span className="esqueleto-bloque" style={{ width: `${62 - i * 6}%`, height: 14 }} />
+            <span className="esqueleto-bloque" style={{ width: "42%", height: 11 }} />
+          </span>
+          <span style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
+            <span className="esqueleto-bloque mi-esq-num" style={{ height: 14 }} />
+            <span className="esqueleto-bloque" style={{ width: 64, height: 11 }} />
+          </span>
         </div>
       ))}
     </div>
@@ -212,12 +231,14 @@ function CabeceraPagina({
     ? (elemento.esNueva ? "/crear" : `/crear/${elemento.id}`)
     : `/ficha/${elemento.id}`;
 
+  const acercar = () => { if (elemento.estado !== "borr") precargarFicha(elemento.id, semillaDe(elemento)); };
   return (
     <div className="mi-cab">
       <Link
         href={destino}
+        prefetch={elemento.estado === "borr" ? undefined : false}
         className="mi-cab-izq"
-        onPointerEnter={() => { if (elemento.estado !== "borr") precargarFicha(elemento.id); }}
+        onPointerEnter={acercar} onPointerDown={acercar} onFocus={acercar}
         onClick={() => { if (elemento.estado !== "borr") guardarVolver(t("common_mias"), "/mias", elemento.id); }}
       >
         <Escudo valor={elemento.escudo} tamano={40} etiqueta={t("strategies_crest", { name: elemento.nombre })} />
@@ -231,7 +252,7 @@ function CabeceraPagina({
           {elemento.estado !== "borr" && (
             <button type="button" className="mi-dbtn" onClick={acciones.alEditar}>{t("mias_menu_editar")}</button>
           )}
-          {compartir && <Compartir id={elemento.id} className="mi-mas" />}
+          {compartir && <Compartir id={elemento.id} className="mi-mas" semilla={semillaDe(elemento)} />}
           <BotonHojaAcciones elemento={elemento} ocupada={ocupada} tieneVentana={tieneVentana} acciones={acciones} />
         </div>
       ) : (
@@ -272,6 +293,7 @@ export function Flecha({ valor, texto }: { valor: number; texto?: string }) {
 export function PaginaJugando({
   elemento,
   cercana,
+  activa,
   periodo,
   alCambiarPeriodo,
   ventana,
@@ -285,6 +307,8 @@ export function PaginaJugando({
 }: {
   elemento: ElementoMias;
   cercana: boolean;
+  /** La página que se ve ahora: pide su ficha al momento; las vecinas esperan a estar libres. */
+  activa?: boolean;
   periodo: Periodo;
   alCambiarPeriodo: (periodo: Periodo) => void;
   ventana?: Ventana;
@@ -300,9 +324,11 @@ export function PaginaJugando({
   const locale = normalizeLocale(useLocale()) ?? "es";
   const [revisionAceptada, setRevisionAceptada] = useState(false);
 
+  const esActiva = activa ?? cercana;
+  const trasIdle = useTrasIdle(cercana && !esActiva);
   const { datos: ficha, fallo: falloFicha, refrescar: refrescarFicha, cargando: cargandoFicha } =
     useCache<Ficha | string>(
-      cercana ? `ficha:${elemento.id}` : null,
+      cercana && (esActiva || trasIdle) ? `ficha:${elemento.id}` : null,
       (senal) => getFicha(elemento.id, senal),
       120_000,
     );
@@ -357,8 +383,11 @@ export function PaginaJugando({
   const enlaceCartera = (
     <Link
       href={`/ficha/${elemento.id}`}
+      prefetch={false}
       className="mi-boton-neu"
-      onPointerEnter={() => precargarFicha(elemento.id)}
+      onPointerEnter={() => precargarFicha(elemento.id, semillaDe(elemento))}
+      onPointerDown={() => precargarFicha(elemento.id, semillaDe(elemento))}
+      onFocus={() => precargarFicha(elemento.id, semillaDe(elemento))}
       onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
     >
       {t(escritorio && conVentana ? "mias_abrir_ficha" : "mias_ver_cartera")}
@@ -396,16 +425,22 @@ export function PaginaJugando({
             <Cifra texto="-" />
           )}
 
-          {ultimo && (
+          {ultimo ? (
             <div className="mi-leyenda num">
               <span className="mi-ley"><i /><span className="mi-ley-nom">{elemento.nombre}</span><span>{porcentaje(ultimo.estrategia, 1, locale)}</span></span>
               <span className="mi-ley sp"><i /><span>{t("mias_sp500")}</span><span>{porcentaje(ultimo.sp500, 1, locale)}</span></span>
             </div>
-          )}
+          ) : cargandoFicha ? (
+            <div className="mi-leyenda num" aria-hidden="true">
+              <span className="mi-ley"><i /><span className="mi-ley-nom">{elemento.nombre}</span><HuesoLin ancho={57} alto={12} /></span>
+              <span className="mi-ley sp"><i /><span>{t("mias_sp500")}</span><HuesoLin ancho={57} alto={12} /></span>
+            </div>
+          ) : null}
 
           {cargandoFicha ? (
-            <div className="mi-graf" aria-hidden="true">
-              <span className="esqueleto-bloque mi-graf-esq" />
+            <div className="mi-graf">
+              <GraficaEsqueleto alto={escritorio ? 264 : 176}
+                selector={<SelectorPeriodos valor={periodo} onElegir={alCambiarPeriodo} />} />
             </div>
           ) : hayHistorial ? (
             <div className="mi-graf">
@@ -460,7 +495,11 @@ export function PaginaJugando({
                 <Link
                   key={rotulo}
                   href={`/ficha/${elemento.id}?empresa=${encodeURIComponent(emp.ticker)}`}
+                  prefetch={false}
                   className="mi-mv-col"
+                  onPointerEnter={() => precargarFicha(elemento.id, semillaDe(elemento))}
+                  onPointerDown={() => precargarFicha(elemento.id, semillaDe(elemento))}
+                  onFocus={() => precargarFicha(elemento.id, semillaDe(elemento))}
                   onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
                 >
                   <span className="mi-mv-sub">{rotulo}</span>
@@ -485,7 +524,7 @@ export function PaginaJugando({
       {conVentana ? (
         <div className="mi-acciones fila">
           {botonCambiar}
-          {escritorio ? enlaceCartera : <Compartir id={elemento.id} className="mi-compartir" />}
+          {escritorio ? enlaceCartera : <Compartir id={elemento.id} className="mi-compartir" semilla={semillaDe(elemento)} />}
         </div>
       ) : (
         <div className="mi-acciones">{enlaceCartera}</div>
@@ -505,6 +544,7 @@ function nexo(ultima: string, idioma: "es" | "en"): string {
 export function PaginaTexto({
   elemento,
   cercana,
+  activa,
   catalogo,
   proximaNumero,
   proximaDiaInicio,
@@ -515,6 +555,8 @@ export function PaginaTexto({
 }: {
   elemento: ElementoMias;
   cercana: boolean;
+  /** La página que se ve ahora: pide ficha y previa al momento; las vecinas, en idle. */
+  activa?: boolean;
   catalogo: Catalogo | null;
   proximaNumero?: number | null;
   proximaDiaInicio?: string | null;
@@ -528,8 +570,10 @@ export function PaginaTexto({
   const esBorrador = elemento.estado === "borr";
   const esProx = elemento.estado === "prox";
 
+  const esActiva = activa ?? cercana;
+  const trasIdle = useTrasIdle(cercana && !esActiva);
   const { datos: ficha, cargando: cargandoFicha } = useCache<Ficha | string>(
-    cercana && !esBorrador && !elemento.esNueva ? `ficha:${elemento.id}` : null,
+    cercana && (esActiva || trasIdle) && !esBorrador && !elemento.esNueva ? `ficha:${elemento.id}` : null,
     (senal) => getFicha(elemento.id, senal),
     120_000,
   );
@@ -537,8 +581,8 @@ export function PaginaTexto({
   const receta = (fichaObj?.receta ?? null) as RecetaConNombres | null;
 
   const { datos: preview } = useCache<PreviewSeleccion | string>(
-    cercana && !esBorrador && receta ? clavePreviewHoy(elemento.id, receta.id) : null,
-    (senal) => previsualizarSeleccion({
+    cercana && (esActiva || trasIdle) && !esBorrador && receta ? clavePreviewHoy(elemento.id, receta.id) : null,
+    (senal) => promesaPreviewArranque<PreviewSeleccion>(elemento.id) ?? previsualizarSeleccion({
       idea: receta!.idea,
       reglas: receta!.reglas,
       excluidas: receta!.excluidas ?? [],
@@ -547,7 +591,7 @@ export function PaginaTexto({
       n_empresas: receta!.n_empresas,
       reparto: receta!.reparto,
       max_por_sector: receta!.max_por_sector,
-    }, senal),
+    }, senal, { soloElegidas: true }),
     300_000,
   );
   const previewObj = typeof preview === "object" && preview ? preview : null;
@@ -624,8 +668,9 @@ export function PaginaTexto({
         </section>
       ) : cargandoFicha ? (
         <section className="mi-card mi-tx" aria-hidden="true">
-          <span className="esqueleto-bloque mi-tx-esq" />
-          <span className="esqueleto-bloque mi-tx-esq corta" />
+          {[62, 88, 88, 44].map((ancho, i) => (
+            <span key={i} className="esqueleto-bloque mi-tx-esq" style={{ width: `${ancho}%` }} />
+          ))}
         </section>
       ) : null}
 
@@ -637,12 +682,20 @@ export function PaginaTexto({
         ) : esProx ? (
           <Link
             href={`/ficha/${elemento.id}`}
+            prefetch={false}
             className="mi-boton-neu"
-            onPointerEnter={() => precargarFicha(elemento.id)}
+            onPointerEnter={() => precargarFicha(elemento.id, semillaDe(elemento))}
+            onPointerDown={() => precargarFicha(elemento.id, semillaDe(elemento))}
+            onFocus={() => precargarFicha(elemento.id, semillaDe(elemento))}
             onClick={() => guardarVolver(t("common_mias"), "/mias", elemento.id)}
           >
             {t("mias_ver_cartera")}
           </Link>
+        ) : cargandoFicha ? (
+          <div aria-hidden="true" style={{ display: "contents" }}>
+            <span className="mi-boton-pri" style={{ justifyContent: "center", alignItems: "center", display: "flex" }}><HuesoLin ancho={150} alto={12} /></span>
+            <span className="mi-boton-neu" style={{ justifyContent: "center", alignItems: "center", display: "flex" }}><HuesoLin ancho={170} alto={12} /></span>
+          </div>
         ) : (
           <>
             <button type="button" className="mi-boton-pri" disabled={ocupada} onClick={acciones.alApuntar}>

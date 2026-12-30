@@ -8,21 +8,26 @@
 // posterior (entrar, salir, refresco de token) se pasa directo a "fuera"/"dentro", así ninguna
 // pantalla pierde por un instante lo último que sabía de la sesión.
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { debeCompletarCuenta } from "@/lib/liga/cuenta";
 import { sessionViewKey } from "@/lib/liga/sessionView";
 import { EVENTO_FALTA_AAL2, getYo, type Yo } from "@/lib/liga/api";
 import { fetchPrivado } from "@/lib/liga/avisoAal2";
 import { supabase, tokenSesion, useSupabase } from "@/lib/liga/supabase";
-import { limpiarPrivado, useCache } from "@/lib/liga/cache";
+import { fijarSesionCaliente, limpiarPrivado, restaurarCalientePrivado, useCache } from "@/lib/liga/cache";
+import { adoptarArranquePantalla, sembrarPantalla } from "@/lib/liga/pantalla";
 import { borrarEnlaceRecuperacion } from "@/lib/liga/enlaceRecuperacion";
 import { useLanguage } from "@/i18n/Provider";
 import { rutaEnIdioma } from "@/i18n/rutas";
-import { aplicarTema } from "@/lib/temaRuta";
+import { aplicarTema, CLAVE_SESION } from "@/lib/temaRuta";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { API_URL } from "@/lib/apiOrigen";
 const INTERVALO_ACTIVIDAD_MS = 60_000;
+
+// Restaurar y sembrar van en layout (tras hidratar, antes de los efectos de las pantallas):
+// lo sembrado llega antes de que cada pantalla pida lo mismo por su cuenta.
+const useLayoutEfecto = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 async function registrarVisita(): Promise<void> {
   const ctrl = new AbortController();
@@ -82,6 +87,31 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   // Sin cliente de Supabase no hay sesión que esperar: se es visitante, marcado durante el render.
   if (sb === null && estado !== "fuera") setEstado("fuera");
 
+  // Sesión ya guardada y vigente leída en el acto: adelanta `dentro` sin esperar a `getSession`;
+  // la resolución de abajo confirma o corrige, y si no cuadra purga lo que entró con la lectura.
+  const uidOptimista = useRef<string | null>(null);
+  useLayoutEfecto(() => {
+    if (estado !== "cargando") return;
+    try {
+      const cruda = localStorage.getItem(CLAVE_SESION);
+      if (!cruda) return;
+      const guardada = JSON.parse(cruda) as { access_token?: string; user?: { id?: string; email?: string } };
+      const token = guardada.access_token;
+      const id = guardada.user?.id;
+      if (!token || !id) return;
+      const partes = token.split(".");
+      if (partes.length !== 3) return;
+      const pl = JSON.parse(atob(partes[1].replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number };
+      if (!pl.exp || pl.exp * 1000 < Date.now() + 30000) return;
+      uidOptimista.current = id;
+      setUid(id);
+      setEmail(guardada.user?.email ?? null);
+      setEstado("dentro");
+    } catch {
+      // Sin lectura válida se espera a getSession como siempre.
+    }
+  }, [estado]);
+
   useEffect(() => {
     if (sb === undefined || sb === null) return;
     let vivo = true;
@@ -90,6 +120,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     const limite = setTimeout(() => setEstado((e) => (e === "cargando" ? "fuera" : e)), 6000);
     sb.auth.getSession().then(({ data }) => {
       if (!vivo) return;
+      if (uidOptimista.current && data.session?.user.id !== uidOptimista.current) limpiarPrivado();
+      uidOptimista.current = null;
       setEmail(data.session?.user.email ?? null);
       setUid(data.session?.user.id ?? null);
       setEstado(data.session ? "dentro" : "fuera");
@@ -101,6 +133,10 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       setEstado(sesion ? "dentro" : "fuera");
       // Otra pestaña cerró o cambió de cuenta: lo cacheado era de la anterior.
       const uid = sesion?.user.id ?? null;
+      if (uidOptimista.current && uid !== uidOptimista.current) {
+        limpiarPrivado();
+        uidOptimista.current = null;
+      }
       if (uidAnterior !== undefined && uid !== uidAnterior) {
         limpiarPrivado();
       }
@@ -154,8 +190,48 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     };
   }, [estado, uid]);
 
+  useLayoutEfecto(() => {
+    adoptarArranquePantalla();
+  }, []);
+
+  // Lo guardado en visitas anteriores vuelve solo para este usuario, en el efecto previo a las
+  // lecturas de abajo: entra en caché antes de que `yo` pida nada y sin tocar el render.
+  useLayoutEfecto(() => {
+    if (estado === "dentro" && uid) {
+      fijarSesionCaliente(uid, true);
+      restaurarCalientePrivado(uid);
+      sembrarPantalla();
+    } else if (estado === "fuera") {
+      fijarSesionCaliente(null, true);
+    }
+  }, [estado, uid]);
+
+  // En las públicas el perfil no se pide al abrir; llega en segundo plano para que el lateral,
+  // la campana y salir se vean igual que en la app.
+  const publicaSinYo = esRutaPublicaSinYo(pathname);
+  const [yoEnIdle, setYoEnIdle] = useState(false);
+  useEffect(() => {
+    if (!publicaSinYo || yoEnIdle) return;
+    let cancelado = false;
+    const hacer = () => { if (!cancelado) setYoEnIdle(true); };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | undefined;
+    let temporizador: ReturnType<typeof setTimeout> | undefined;
+    if (typeof w.requestIdleCallback === "function") idleId = w.requestIdleCallback(hacer, { timeout: 3000 });
+    else temporizador = setTimeout(hacer, 1200);
+    return () => {
+      cancelado = true;
+      if (idleId !== undefined) w.cancelIdleCallback?.(idleId);
+      if (temporizador !== undefined) clearTimeout(temporizador);
+    };
+  }, [publicaSinYo, yoEnIdle]);
+
   const { datos: yo, fallo: yoFalla, refrescar } =
-    useCache<Yo | null>(estado === "dentro" ? "yo" : null, getYo);
+    useCache<Yo | null>(
+      estado === "dentro" && (!publicaSinYo || yoEnIdle) ? "yo" : null, getYo);
 
   useEffect(() => {
     if (estado === "fuera") setAccount(null);
@@ -202,6 +278,17 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   );
 
   return <Contexto.Provider value={valor}><div key={sessionViewKey(pathname, uid)} className="sesion-contenido">{children}</div></Contexto.Provider>;
+}
+
+const RUTAS_PUBLICAS_SIN_YO = [
+  "/como-funciona", "/estrategias", "/calculadoras", "/aprender", "/pantallas", "/legal",
+  "/contacto", "/quienes-somos", "/politica-editorial", "/mcp", "/blog", "/criptico",
+];
+
+/** En las páginas públicas nadie lee el perfil: no se pide `/yo` con sesión abierta. */
+export function esRutaPublicaSinYo(pathname: string): boolean {
+  const limpia = pathname.replace(/^\/en(?=\/|$)/, "") || "/";
+  return limpia === "/" || RUTAS_PUBLICAS_SIN_YO.some((p) => limpia === p || limpia.startsWith(`${p}/`));
 }
 
 export function useSesion(): ContextoSesion {

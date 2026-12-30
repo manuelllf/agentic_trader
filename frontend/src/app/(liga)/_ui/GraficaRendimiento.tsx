@@ -7,6 +7,7 @@ import type { RendimientoFicha } from "@/lib/liga/api";
 import { porcentaje, signo } from "@vennett/liga-dominio";
 import { PERIODOS, indiceCercano, ventana, type Periodo, type PuntoSerie } from "@/lib/liga/grafica";
 import { claseRetorno } from "./claseRetorno";
+import { GraficaEsqueleto } from "./Esqueleto";
 import "./grafica.css";
 
 const ETIQUETA: Record<Periodo, string> = {
@@ -154,12 +155,11 @@ export function GraficaRendimiento({
   }
 
   if (!hayCurva) {
+    if (cargando) return <GraficaEsqueleto alto={alto} selector={selector} />;
     return (
       <div className="fi-graf-bloque">
         <div className="fi-graf fi-graf-estado" style={{ minHeight: alto }} role="status" aria-busy={cargando || undefined}>
-          {cargando
-            ? <span className="esqueleto-bloque fi-graf-esq" style={{ height: alto }} aria-hidden="true" />
-            : <p className="fi-pie">{t("strategies_chart_insufficient_data")}</p>}
+          <p className="fi-pie">{t("strategies_chart_insufficient_data")}</p>
         </div>
         <div className="fi-graf-fechas" aria-hidden="true"><span /><span /></div>
         {selector}

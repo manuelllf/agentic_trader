@@ -137,6 +137,10 @@ def api(monkeypatch):  # noqa: ANN001, ANN201
         cx.execute("insert into liga.posiciones (inscripcion_id, ticker, peso) values (%s, %s, %s)",
                   (iid, ticker, peso))
 
+    from app.liga.rendimiento import olvidar_ficha
+
+    olvidar_ficha()
+
     try:
         yield cliente, cab, usuario, foto_con_escaneo, jornada_con_posicion, cx
     finally:

@@ -23,7 +23,7 @@ vi.mock("@/lib/liga/api", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/liga/api")>();
   return { ...real, getFicha: api.getFicha, getFichaDia: api.getFichaDia };
 });
-vi.mock("@/lib/liga/ficha", () => ({ precargarFicha: vi.fn() }));
+vi.mock("@/lib/liga/ficha", () => ({ precargarFicha: vi.fn(), useTrasIdle: () => true }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const messages = { ...commonEs, ...appMiasEs, ...strategiesEs, ...appFichaEs };

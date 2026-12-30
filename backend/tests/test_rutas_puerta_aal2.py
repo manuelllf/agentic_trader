@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from app.main import app
 
-PUERTAS = {"require_usuario", "db_usuario", "require_admin", "require_moderador", "_comprobar"}
+PUERTAS = {"require_usuario", "db_usuario", "require_admin", "require_moderador", "_comprobar",
+           "pantalla_db_usuario"}
 DOCS = {
     "/docs": "documentación automática de la API, sin datos",
     "/openapi.json": "documentación automática de la API, sin datos",
@@ -236,6 +237,9 @@ SIN_PUERTA_AAL2: dict[tuple[str, str], str] = {
     ),
     ("GET", "/scan/report"): (
         "token legacy de las Salas (require_auth), sin sesión de liga ni datos de cuenta"
+    ),
+    ("GET", "/liga/pantalla/liga"): (
+        "portada, tabla y jornadas públicas en sesión anon; con cuenta, solo sus filas ya públicas"
     ),
     ("POST", "/admin/foto"): (
         "token legacy de las Salas (require_auth), sin sesión de liga ni datos de cuenta"

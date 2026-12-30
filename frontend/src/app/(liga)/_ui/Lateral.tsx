@@ -8,6 +8,7 @@ import { useSesion } from "../_sesion/SesionContext";
 import { Campana } from "../_avisos/Campana";
 import { useCacheLectura } from "@/lib/liga/cache";
 import { guardarVolver, leerVolver } from "@/lib/liga/volver";
+import { precargarFicha } from "@/lib/liga/ficha";
 import { CLAVE_BARRA as CLAVE_BARRA_DESDE_TEMA } from "@/lib/temaRuta";
 import type { JornadaDetalle, Portada } from "@/lib/liga/api";
 import { signo } from "@vennett/liga-dominio";
@@ -239,6 +240,9 @@ function LateralInterno() {
                         aria-current={activa ? "page" : undefined}
                         aria-label={`${f.nombre}, ${difTexto} ${t("league_modo_vs")}`}
                         data-globo={`${f.nombre}  ${difTexto}`}
+                        onPointerEnter={() => { if (f.id) precargarFicha(f.id, { id: f.id, nombre: f.nombre, escudo: f.escudo, casa: f.casa, autor: yo?.alias ?? null, esDueno: true, difSp: f.dif }); }}
+                        onPointerDown={() => { if (f.id) precargarFicha(f.id, { id: f.id, nombre: f.nombre, escudo: f.escudo, casa: f.casa, autor: yo?.alias ?? null, esDueno: true, difSp: f.dif }); }}
+                        onFocus={() => { if (f.id) precargarFicha(f.id, { id: f.id, nombre: f.nombre, escudo: f.escudo, casa: f.casa, autor: yo?.alias ?? null, esDueno: true, difSp: f.dif }); }}
                         onClick={() => { if (f.id) guardarVolver(textoVolver, rutaVolver, f.id); }}>
                         {activa && <span className="rl-pastilla" aria-hidden="true" />}
                         <Escudo valor={f.escudo} casa={f.casa} baldosa tamano={24}

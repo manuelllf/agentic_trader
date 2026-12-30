@@ -6,7 +6,7 @@
 import { useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { localeTag, normalizeLocale, type Locale } from "@/i18n/locale";
-import { Escudo, escudoCasa } from "../../_ui";
+import { Escudo, escudoCasa } from "../../_ui/Escudo";
 import { useTituloEnCabecera } from "../../_ui/useTituloEnCabecera";
 import { claseDe } from "../../liga/ListaRanking";
 import type { Ficha } from "@/lib/liga/api";

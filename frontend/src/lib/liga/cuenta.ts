@@ -5,7 +5,7 @@ import { browserLocale } from "../../i18n/locale";
 import { fetchPrivado } from "./avisoAal2";
 import { tokenSesion } from "./supabase";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { API_URL } from "@/lib/apiOrigen";
 
 /** Pide el JSON de «mis datos» y lo devuelve ya como texto formateado, listo para descargar.
  *  null sin sesión; si no, el motivo por el que no se pudo. */

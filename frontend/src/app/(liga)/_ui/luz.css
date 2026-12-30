@@ -246,7 +246,7 @@ html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, mai
 html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .cu-grupo > li:last-child > .cu-celda { border-radius: 0 0 var(--luz-radius) var(--luz-radius); }
 html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .cu-grupo > li:only-child > .cu-celda { border-radius: var(--luz-radius); }
 html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) :is(button.cu-celda:active:not(:disabled), a.cu-celda:active) { background: var(--luz-card2); }
-html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) :is(.esqueleto-bloque, .cu-esq) { background: var(--luz-card2); }
+html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) :is(.esqueleto-bloque:not(.fi-graf-esq):not(.mi-graf-esq):not(.em-graf-esq):not(.mi-esq-curva), .cu-esq) { background: var(--esq); }
 html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .btn:not(.pri):not(.discreto) { background: var(--luz-card); }
 html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .chip { background: var(--luz-chip); }
 html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .inp { background: var(--luz-card2); }

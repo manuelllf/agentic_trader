@@ -216,7 +216,7 @@ export function PanelCuenta() {
       </button>
     );
     const enlace = (href: string, icono: Parameters<typeof Icono>[0]["glifo"], texto: string) => (
-      <Link href={href} className="cu-dcitem">
+      <Link href={href} prefetch={false} className="cu-dcitem">
         <Icono glifo={icono} />
         <span>{texto}</span>
       </Link>

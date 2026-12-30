@@ -28,13 +28,15 @@ describe("cabeceras de next.config", () => {
     expect(fuentes).toContain("/en/legal/privacy");
     expect(fuentes).toContain("/criptico");
     expect(fuentes).not.toContain("/:path*");
-    expect(fuentes).not.toContain("/liga");
-    expect(fuentes).not.toContain("/cuenta");
+    // Las carcasas de la app sí van a la CDN (sin datos); la API por el borde, nunca.
+    expect(fuentes).toContain("/liga");
+    expect(fuentes).toContain("/cuenta");
+    expect(fuentes).toContain("/api/v/:path*");
     expect(fuentes).not.toContain("/admin");
     expect(fuentes).not.toContain("/blog/boletin/confirmar");
     expect(fuentes).not.toContain("/criptico/confirmar");
-    const conCacheControl = reglas.filter((r) => r.headers.some((h) => h.key.toLowerCase() === "cache-control"));
-    expect(conCacheControl.map((r) => r.source)).toEqual(fuentes);
+    const conCacheControl = reglas.filter((r) =>
+      r.headers.some((h) => h.key.toLowerCase() === "cache-control" && h.value === "public, max-age=0, must-revalidate"));
     for (const regla of conCacheControl) {
       expect(regla.missing).toEqual([{ type: "header", key: "rsc" }]);
       expect(regla.headers).toContainEqual({ key: "Cache-Control", value: "public, max-age=0, must-revalidate" });

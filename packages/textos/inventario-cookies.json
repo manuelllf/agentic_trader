@@ -13,5 +13,6 @@
   { "nombre": "criptico:bienvenida", "proposito": "legal_cookies_criptico_bienvenida_purpose", "duracion": "legal_cookies_local_duration", "tipo": "legal_cookies_local_storage" },
   { "nombre": "liga.origen.pila", "proposito": "legal_cookies_origen_pila_purpose", "duracion": "legal_cookies_browser_session_duration", "tipo": "legal_cookies_session_storage" },
   { "nombre": "liga.volver", "proposito": "legal_cookies_volver_purpose", "duracion": "legal_cookies_browser_session_duration", "tipo": "legal_cookies_session_storage" },
-  { "nombre": "vennett.idea-portada", "proposito": "legal_cookies_idea_purpose", "duracion": "legal_cookies_idea_duration", "tipo": "legal_cookies_session_storage" }
+  { "nombre": "vennett.idea-portada", "proposito": "legal_cookies_idea_purpose", "duracion": "legal_cookies_idea_duration", "tipo": "legal_cookies_session_storage" },
+  { "nombre": "vennett.caliente:v1", "proposito": "legal_cookies_caliente_purpose", "duracion": "legal_cookies_caliente_duration", "tipo": "legal_cookies_local_storage" }
 ]

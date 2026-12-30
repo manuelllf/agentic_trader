@@ -141,7 +141,7 @@ describe("PiePublico", () => {
       ["/", "/estrategias", "/liga", "/screener", "/privadas", "/quienes-somos", "/politica-editorial", "/contacto"]);
     expect(grupo(1).map((a) => a.textContent)).toEqual(["Alpha", "Omega", "Lambda", "Calidad a precio razonable",
       "Dividendo sostenible", "Crecimiento rentable", "Negocios maduros", "Balance sin deuda", "Castigadas y baratas",
-      "Pequeñas con margen"]);
+      "Pequeñas con margen", "Defensivas"]);
     expect(grupo(2).map((a) => a.textContent)).toEqual(
       ["Tu primer mes", "Qué es Vennett", "Cómo funciona", "Boletín", "Críptico", "Archivo del críptico"]);
     expect(grupo(3).map((a) => [a.textContent, a.getAttribute("href")])).toEqual([

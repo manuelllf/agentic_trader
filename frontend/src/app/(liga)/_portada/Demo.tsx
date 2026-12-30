@@ -1,13 +1,13 @@
 "use client";
 
-// Sección «Tu idea» de la portada (maqueta v31): globo compacto, selector de los 7 estilos como radiogroup
+// Sección «Tu idea» de la portada (maqueta v31): globo compacto, selector de estilos como radiogroup
 // y criba en tres pasos con selector de tamaño de cartera (3, 5, 7 o 10 empresas).
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "@/components/Enlace";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ORDEN_ESTILOS, type PortadaDemo } from "@/lib/liga/portada";
+import { estilosDePortada, type PortadaDemo } from "@/lib/liga/portada";
 import { CLAVES_PESO, ESTILOS, slugDeEstilo, valorRegla } from "../estrategias/estilos";
 import { hrefCrearConEstilo, hrefPublico } from "../_ui/enlacesPublicos";
 import { Globo, decodificarMapa } from "./globo/motor";
@@ -24,7 +24,8 @@ export function Demo({ datos, idioma }: Props) {
   const [idea, setIdea] = useState("");
   const [k, setK] = useState(0);
   const [nEmpresas, setNEmpresas] = useState<TamanoCartera>(5);
-  const claveActual = ORDEN_ESTILOS[k];
+  const orden = useMemo(() => estilosDePortada(datos), [datos]);
+  const claveActual = orden[k] ?? orden[0];
   const estiloDemo = datos?.estilos[claveActual];
   const [cuentaGlobo, setCuentaGlobo] = useState<number | null>(null);
   const idLimiteN = useId();
@@ -35,8 +36,8 @@ export function Demo({ datos, idioma }: Props) {
   const botones = useRef<(HTMLButtonElement | null)[]>([]);
 
   const bits = useMemo(
-    () => (datos ? ORDEN_ESTILOS.map((c) => decodificarMapa(datos.estilos[c].mapa, datos.total)) : []),
-    [datos],
+    () => (datos ? orden.map((c) => decodificarMapa(datos.estilos[c].mapa, datos.total)) : []),
+    [datos, orden],
   );
   const elegidas = useMemo(
     () => (estiloDemo ? (estiloDemo.elegidas ?? estiloDemo.cinco) : []),
@@ -97,7 +98,7 @@ export function Demo({ datos, idioma }: Props) {
   const moverEstilo = (indice: number, tecla: string) => {
     const paso = tecla === "ArrowDown" || tecla === "ArrowRight" ? 1 : tecla === "ArrowUp" || tecla === "ArrowLeft" ? -1 : 0;
     if (!paso) return null;
-    const siguiente = (indice + paso + ORDEN_ESTILOS.length) % ORDEN_ESTILOS.length;
+    const siguiente = (indice + paso + orden.length) % orden.length;
     setK(siguiente);
     botones.current[siguiente]?.focus();
     return siguiente;
@@ -143,7 +144,7 @@ export function Demo({ datos, idioma }: Props) {
             </form>
             <p className="nota estilos-pista" id="estilos-pista">{t("portada_estilos_pista")}</p>
             <div className="estilos" role="radiogroup" aria-labelledby="estilos-pista">
-              {ORDEN_ESTILOS.map((clave, j) => (
+              {orden.map((clave, j) => (
                 <button
                   key={clave}
                   ref={(b) => { botones.current[j] = b; }}

@@ -5,6 +5,8 @@ import enAppLiga from "@vennett/textos/messages/en/appLiga.json";
 import esAppLiga from "@vennett/textos/messages/es/appLiga.json";
 import { semanaVisible, VistaJornada } from "./VistaJornada";
 
+vi.mock("@/lib/liga/ficha", () => ({ precargarFicha: vi.fn() }));
+
 vi.mock("next-intl", async () => {
   const [common, league, appLiga] = await Promise.all([
     import("@vennett/textos/messages/es/common.json"), import("@vennett/textos/messages/es/league.json"),

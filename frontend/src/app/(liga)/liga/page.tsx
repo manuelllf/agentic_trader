@@ -5,13 +5,14 @@
 // ve sin cuenta). Sin temporada todavía (hoy: todos los campos de `/liga/publico/portada` son `null`) se
 // enseña un estado vacío honesto en vez de inventar filas.
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import type { Locale } from "@/i18n/locale";
 import { rutaEnIdioma } from "@/i18n/rutas";
 import { Actividad, BarraPestanas, CabeceraApp, Cargando, ErrorLiga, Vacio } from "../_ui";
+import { useLlegada } from "../_ui/Esqueleto";
 import { claseRetorno } from "../_ui/claseRetorno";
 import { useTituloEnCabecera } from "../_ui/useTituloEnCabecera";
 import { useMedia } from "../_ui/useMedia";
@@ -19,13 +20,16 @@ import dynamic from "next/dynamic";
 import { guardarVolver } from "@/lib/liga/volver";
 import { irAPagina } from "@/lib/navegar";
 import {
-  getActividad, type Actividad as DatosActividad, getClasificacion, getJornadaPublica, getJornadasRecientes, getPortada,
+  clasificacionConPropias, getActividad, type Actividad as DatosActividad, getClasificacion, getJornadaPublica, getJornadasRecientes, getPortada,
   type Clasificacion, type JornadaDetalle, type Portada, type SignosJornada,
 } from "@/lib/liga/api";
-import { TarjetaJornadas, type Signo, type VistaJornadaTarjeta } from "./TarjetaJornadas";
+import { claveSemilla, precargarFichasEnIdle, type SemillaFicha } from "@/lib/liga/ficha";
+import { EsqueletoTarjetaJornadas, TarjetaJornadas, type Signo, type VistaJornadaTarjeta } from "./TarjetaJornadas";
 import { fecha, jornadaEmpezada, porcentaje } from "@vennett/liga-dominio";
 import { useSesion } from "../_sesion/SesionContext";
-import { useCache, useCacheLectura } from "@/lib/liga/cache";
+import { precargar, useCache, useCacheLectura } from "@/lib/liga/cache";
+import { misEstrategias } from "@/lib/liga/api";
+import { getResumenSeguimiento } from "../mias/seguimientoApi";
 import { anioDeLiga } from "@/lib/liga/anio";
 import { useAhora } from "@/lib/reloj";
 import { SegmentoLiga, type OpcionSegmentoLiga } from "./SegmentoLiga";
@@ -39,9 +43,12 @@ import "../_ui/grupos.css";
 import "../_ui/paginas.css";
 
 const FichaContenido = dynamic(
-  () => import("../ficha/[id]/FichaContenido").then((m) => m.FichaContenido),
+  () => import(/* webpackPrefetch: true */ "../ficha/[id]/FichaContenido").then((m) => m.FichaContenido),
   { ssr: false },
 );
+
+// Encabezado de la columna con la semilla: pinta al instante mientras el paquete completo llega.
+import { FichaColumnaSemilla } from "./FichaColumnaSemilla";
 
 type Vista = "semana" | "tabla" | "actividad";
 
@@ -124,6 +131,14 @@ function LigaContenido() {
   const fichaMostrada = fichaParam ?? saliendo;
   const fichaEnSalida = saliendo !== null && fichaMostrada === saliendo;
   const dosColumnas = escritorio && fichaMostrada !== null && vista !== "actividad" && estado === "dentro";
+  const semillaColumna = useCacheLectura<SemillaFicha>(fichaMostrada ? claveSemilla(fichaMostrada) : null);
+  const [pesadaLista, setPesadaLista] = useState(false);
+  const [fichaPesadaPrevia, setFichaPesadaPrevia] = useState<string | null>(null);
+  if ((fichaMostrada ?? null) !== fichaPesadaPrevia) {
+    setFichaPesadaPrevia(fichaMostrada ?? null);
+    if (pesadaLista) setPesadaLista(false);
+  }
+  const alCargarPesada = useCallback(() => setPesadaLista(true), []);
   const ancha = escritorio && fichaParam === null && saliendo === null && vista !== "actividad";
   const setVista = (valor: Vista) => {
     const query = new URLSearchParams(parametros.toString());
@@ -135,6 +150,7 @@ function LigaContenido() {
   // instante y se revalida en segundo plano, en vez de repetir el esqueleto (H1/M6 del informe).
   const { datos: portada, cargando: cargandoPortada, refrescar: refrescarPortada } =
     useCache<Portada | string>("portada", getPortada, 120000);
+  const fundeLiga = useLlegada(cargandoPortada);
   const anio = anioDeLiga(typeof portada === "object" ? portada : null);
   // La tabla pública nunca espera a la sesión ni a «yo»: hay dos lecturas vivas a la vez.
   // (a) La pública (`clasificacion:`), suscrita desde el montaje y nunca mezclada con la
@@ -161,13 +177,23 @@ function LigaContenido() {
   const { datos: datosPublica, refrescar: refrescarPublica } =
     useCache<Clasificacion | string>(
       suprimirPublica ? null : "clasificacion:",
-      () => getClasificacion({}),
+      () => getClasificacion({ propias: true }),
       0,
       mostrada === "publica" ? 0 : FRESCURA_OCULTA,
     );
+  const publicaBuenaPrevia: Clasificacion | null =
+    typeof datosPublica === "object" && datosPublica ? datosPublica : null;
+  // Con una sola petición basta si el servidor ya trae las filas propias; si no, se pide por alias detrás.
+  const propiasHonradas = publicaBuenaPrevia ? clasificacionConPropias(publicaBuenaPrevia) : false;
+  const [ultimaPublica, setUltimaPublica] = useState<Clasificacion | null>(null);
+  const [ultimaAlias, setUltimaAlias] = useState<{ alias: string; tabla: Clasificacion } | null>(null);
+  const aliasEnCache = useCacheLectura<Clasificacion>(alias ? `clasificacion:${alias}` : null);
+  // La lectura del alias espera a saber si la primera ya trae lo propio, salvo que su tabla ya esté en caché.
+  const puertaAlias = !!alias && !propiasHonradas
+    && (datosPublica !== undefined || !!aliasEnCache || ultimaAlias?.alias === alias);
   const { datos: datosAlias, refrescar: refrescarAlias } =
     useCache<Clasificacion | string>(
-      alias ? `clasificacion:${alias}` : null,
+      puertaAlias ? `clasificacion:${alias}` : null,
       () => getClasificacion({ alias: alias as string }),
       0,
       mostrada === "alias" ? 0 : FRESCURA_OCULTA,
@@ -180,8 +206,6 @@ function LigaContenido() {
   // sustituye: un refresco fallido (al volver a la pestaña) no la cambia por el error, y la
   // pantalla de error solo existe si nunca hubo tabla. La del alias se olvida al salir o al
   // cambiar de cuenta (alias distinto o ninguno).
-  const [ultimaPublica, setUltimaPublica] = useState<Clasificacion | null>(null);
-  const [ultimaAlias, setUltimaAlias] = useState<{ alias: string; tabla: Clasificacion } | null>(null);
   if (publicaBuena && publicaBuena !== ultimaPublica) setUltimaPublica(publicaBuena);
   if (alias && aliasBuena && (ultimaAlias?.alias !== alias || ultimaAlias.tabla !== aliasBuena)) {
     setUltimaAlias({ alias, tabla: aliasBuena });
@@ -206,29 +230,30 @@ function LigaContenido() {
     () => getActividad({ temporada: temporadaId }),
   );
   const idEnJuego = typeof portada === "object" && portada ? portada.en_juego?.id ?? null : null;
+  // Si la portada ya trae el detalle de la jornada en juego no hace falta pedirlo aparte.
+  const detallePortada = typeof portada === "object" && portada ? portada.jornada_en_juego ?? undefined : undefined;
   const { datos: jornada, refrescar: refrescarJornada } = useCache<JornadaDetalle | string>(
-    idEnJuego != null ? `jornada:${idEnJuego}` : null,
+    !detallePortada && idEnJuego != null ? `jornada:${idEnJuego}` : null,
     () => getJornadaPublica(idEnJuego as number),
     120000,
   );
+  const detalleEnJuego: JornadaDetalle | string | undefined = detallePortada ?? jornada;
 
   // «Cómo han ido las jornadas», como la app: las cerradas del servidor más la que está en juego.
   const { datos: recientes } = useCache<{ jornadas: SignosJornada[] } | string>(
     "jornadas-recientes", () => getJornadasRecientes(9), 300000);
-  const { datos: jornadaTarjeta } = useCache<JornadaDetalle | string>(
-    idEnJuego != null ? `jornada:${idEnJuego}` : null, () => getJornadaPublica(idEnJuego as number), 120000);
   const jornadasTarjeta: VistaJornadaTarjeta[] = (() => {
     const lista: VistaJornadaTarjeta[] = (typeof recientes === "object" && recientes ? recientes.jornadas : [])
       .filter((j) => j.id !== idEnJuego)
       .map((j) => ({ ...j, enJuego: false, sp: j.sp == null ? null : Number(j.sp) }));
     const enJuego = typeof portada === "object" && portada ? portada.en_juego : null;
-    if (enJuego && typeof jornadaTarjeta === "object" && jornadaTarjeta) {
-      const signos: Signo[] = jornadaTarjeta.filas.map((f) => {
+    if (enJuego && typeof detalleEnJuego === "object" && detalleEnJuego) {
+      const signos: Signo[] = detalleEnJuego.filas.map((f) => {
         if (f.dif_sp == null) return "0";
         const dif = Number(f.dif_sp);
         return dif > 0 ? "+" : dif < 0 ? "-" : "0";
       });
-      const sp = jornadaTarjeta.jornada.sp_rentabilidad;
+      const sp = detalleEnJuego.jornada.sp_rentabilidad;
       const empezada = jornadaEmpezada(enJuego.dia_inicio, new Date(ahora));
       lista.push({ id: enJuego.id, numero: enJuego.numero, enJuego: empezada, pendiente: !empezada,
         diaInicio: enJuego.dia_inicio, signos,
@@ -246,6 +271,41 @@ function LigaContenido() {
   const cifraBarra = spCabecera !== null ? porcentaje(spCabecera, 1, locale) : null;
   const tonoCrudo = claseRetorno(spCabecera, 1);
   const cifraBarraTono = spCabecera === null ? undefined : (tonoCrudo || "neutro");
+  // Las primeras filas visibles se precargan en idle: abrir una ficha pinta al instante.
+  useEffect(() => {
+    const candidatas: SemillaFicha[] = [];
+    const empujar = (s: SemillaFicha) => { if (candidatas.length < 3) candidatas.push(s); };
+    if (vista === "tabla" && tablaVisible) {
+      for (const f of [...tablaVisible.filas, ...tablaVisible.mias]) {
+        if (!f.equipo.id) continue;
+        empujar({
+          id: f.equipo.id, nombre: f.equipo.nombre, escudo: f.equipo.escudo, casa: f.equipo.casa,
+          autor: f.equipo.autor, esDueno: !f.equipo.casa && !!alias && f.equipo.autor === alias,
+          rentabilidad: f.acumulado ? Number(f.acumulado.rentabilidad) : null,
+          difSp: f.acumulado ? Number(f.acumulado.diferencia_pp) : null,
+        });
+      }
+    } else if (vista === "semana" && typeof detalleEnJuego === "object" && detalleEnJuego) {
+      for (const f of detalleEnJuego.filas) {
+        if (!f.equipo.id || f.rentabilidad == null) continue;
+        empujar({
+          id: f.equipo.id, nombre: f.equipo.nombre, escudo: f.equipo.escudo, casa: f.equipo.casa,
+          autor: f.equipo.autor, esDueno: !f.equipo.casa && !!alias && f.equipo.autor === alias,
+          rentabilidad: Number(f.rentabilidad),
+          difSp: f.dif_sp == null ? null : Number(f.dif_sp),
+        });
+      }
+    }
+    return precargarFichasEnIdle(candidatas);
+  }, [vista, tablaVisible, detalleEnJuego, alias]);
+
+  // Las pestañas vecinas se calientan al tener sesión: Mías y su seguimiento abren sin esperar red.
+  useEffect(() => {
+    if (estado !== "dentro") return;
+    precargar("mis-estrategias", (senal) => misEstrategias(senal));
+    precargar("seguimiento:resumen", (senal) => getResumenSeguimiento(senal));
+  }, [estado]);
+
   const cerrarFicha = () => {
     if (!fichaParam) return;
     const query = new URLSearchParams(parametros.toString());
@@ -343,12 +403,36 @@ function LigaContenido() {
     : t("league_titulo");
 
   if (cargandoPortada) {
+    // El segmentado y la tarjeta de jornadas ocupan su sitio desde el primer momento: nada salta al llegar.
+    const recientesYa = typeof recientes === "object" && recientes && recientes.jornadas.length > 0
+      ? recientes.jornadas.map((j) => ({ ...j, enJuego: false, sp: j.sp == null ? null : Number(j.sp) })) : null;
+    const opcionesCarga: OpcionSegmentoLiga<Vista>[] = [
+      { valor: "semana", etiqueta: t("league_este_mes") },
+      { valor: "tabla", etiqueta: t("league_clasificacion") },
+      ...(admin ? [{ valor: "actividad" as const, etiqueta: t("actividad_pestana") }] : []),
+    ];
     return (
       <main className={`scroll liga-escritorio lv-pagina${ancha ? " lv-ancha" : ""}`}>
         <CabeceraApp anio={anio} tituloBarra={tituloBarra} cifraBarra={cifraBarra} cifraBarraTono={cifraBarraTono} />
         <h1 ref={(el) => { titulo.current = el; }} className="lv-titulo">{tituloPagina}</h1>
         <p className="meta anio-escritorio">{anio}</p>
-        <div style={{ marginTop: 20 }}><EsqueletoRanking filas={6} /></div>
+        {estado === "fuera" && <p className="lv-sub">&nbsp;</p>}
+        <div className="lv-escritorio-grid con-jornadas">
+          {recientesYa ? (
+            <aside className="lv-aside">
+              <TarjetaJornadas jornadas={recientesYa} cabecera={estado === "dentro"}
+                elegidaId={jornadaElegida} onElegir={setJornadaElegida} />
+            </aside>
+          ) : (
+            <aside className="lv-aside">
+              <EsqueletoTarjetaJornadas cabecera={estado === "dentro"} />
+            </aside>
+          )}
+          <div className="lv-principal" ref={setPrincipal}>
+            <SegmentoLiga etiquetaGrupo={t("league_vista_aria")} valor={vista} onChange={setVista} opciones={opcionesCarga} />
+            <div style={{ marginTop: 20 }}><EsqueletoRanking filas={6} /></div>
+          </div>
+        </div>
         <BarraPestanas />
       </main>
     );
@@ -378,7 +462,7 @@ function LigaContenido() {
   // cambia de entradas y las filas comunes vuelan a su nuevo puesto (FLIP de ListaRanking).
   const traducir = (key: string, values?: Record<string, number | string>) => t(key, values);
   const miAlias = yo?.alias ?? null;
-  const jornadaMuestra = semanaVisible(portada, jornada, new Date(ahora));
+  const jornadaMuestra = semanaVisible(portada, detalleEnJuego, new Date(ahora));
   const entradasSemana = vista === "semana" && typeof jornadaMuestra === "object" && jornadaMuestra
     ? entradasDeJornada(jornadaMuestra, miAlias, abrir) : null;
   const entradasTabla = vista === "tabla" && tablaVisible && tablaVisible.filas.length > 0
@@ -404,7 +488,7 @@ function LigaContenido() {
   const jornadaSubtitulo = (typeof jornadaMuestra === "object" && jornadaMuestra ? jornadaMuestra.jornada : null)
     ?? portada.en_juego ?? portada.ultima_cerrada?.jornada ?? null;
   return (
-    <main className={`scroll liga-escritorio lv-pagina${jornadaSubtitulo ? " con-temporada-jornada" : " sin-jornada-subtitulo"}${dosColumnas ? " con-ficha" : ""}${ancha ? " lv-ancha" : ""}`}>
+    <main className={`scroll liga-escritorio lv-pagina${jornadaSubtitulo ? " con-temporada-jornada" : " sin-jornada-subtitulo"}${dosColumnas ? " con-ficha" : ""}${ancha ? " lv-ancha" : ""}${fundeLiga ? ` ${fundeLiga}` : ""}`}>
       <CabeceraApp anio={anio} tituloBarra={tituloBarra} cifraBarra={cifraBarra} cifraBarraTono={cifraBarraTono} />
       <h1 ref={(el) => { titulo.current = el; }} className="lv-titulo">{tituloPagina}</h1>
       <p className="meta anio-escritorio">{anio}</p>
@@ -497,7 +581,11 @@ function LigaContenido() {
           </div>
           {dosColumnas && fichaMostrada && (
             <div className={`lv-col-ficha${fichaEnSalida ? " saliendo" : ""}`} key={fichaMostrada}>
-              <FichaContenido id={fichaMostrada} variante="columna" alCerrar={cerrarFicha} />
+              {!pesadaLista && semillaColumna ? (
+                <FichaColumnaSemilla id={fichaMostrada} alCargarPesada={alCargarPesada} />
+              ) : (
+                <FichaContenido id={fichaMostrada} variante="columna" alCerrar={cerrarFicha} />
+              )}
             </div>
           )}
         </>

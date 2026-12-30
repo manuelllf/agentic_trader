@@ -384,19 +384,25 @@ def job_listo(fabrica=fabrica_sistema) -> None:
         db.close()
 
 
-def cancelar_si_aal2(db: Session) -> None:
+def cancelar_si_aal2(db: Session, aal2: bool | None = None, uid: str | None = None,
+                     sin_cliente: bool | None = None, hay_pendiente: bool | None = None) -> None:
     """Al leer `/liga/yo` con sesión `aal2`, la pendiente de esa cuenta se cancela sola:
     probó que tiene un método, que es justo lo que la recuperación sustituye. Sin pendiente
-    no hay escritura (una lectura por el índice parcial); un token MCP nunca cancela."""
-    fila = db.execute(text(
-        "select (select auth.uid())::text as uid, liga.aal2() as aal2, "
-        "(auth.jwt() ->> 'client_id') is null as sin_cliente"
-    )).one()
-    if not fila.aal2 or not fila.sin_cliente or not fila.uid:
+    no hay escritura (una lectura por el índice parcial); un token MCP nunca cancela.
+    Quien ya leyó `aal2`, `uid` y `sin_cliente` en su consulta los pasa y ahorra la primera."""
+    if aal2 is None or uid is None or sin_cliente is None:
+        fila = db.execute(text(
+            "select (select auth.uid())::text as uid, liga.aal2() as aal2, "
+            "(auth.jwt() ->> 'client_id') is null as sin_cliente"
+        )).one()
+        aal2, uid, sin_cliente = fila.aal2, fila.uid, fila.sin_cliente
+    if not aal2 or not sin_cliente or not uid:
         return
-    hay = db.execute(text(
-        "select exists(select 1 from liga.recuperaciones_2fa "
-        "where usuario_id = (select auth.uid()) and estado = 'pendiente')")).scalar()
+    hay = hay_pendiente
+    if hay is None:
+        hay = db.execute(text(
+            "select exists(select 1 from liga.recuperaciones_2fa "
+            "where usuario_id = (select auth.uid()) and estado = 'pendiente')")).scalar()
     if not hay:
         return
     db2 = fabrica_sistema()
@@ -406,6 +412,6 @@ def cancelar_si_aal2(db: Session) -> None:
                 "update liga.recuperaciones_2fa "
                 "set estado = 'cancelada', token_cancel_hash = null, token_final_hash = null "
                 "where usuario_id = cast(:u as uuid) and estado = 'pendiente'"),
-                {"u": fila.uid})
+                {"u": uid})
     finally:
         db2.close()

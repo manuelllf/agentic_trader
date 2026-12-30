@@ -23,6 +23,7 @@ vi.mock("@/lib/liga/cache", () => ({
     cargando: clave?.startsWith("ficha:") ? estado.cargando : false,
     refrescar: vi.fn(),
   }),
+  useCacheLectura: () => undefined,
 }));
 vi.mock("../../_ui", () => ({
   BarraPestanas: () => null,

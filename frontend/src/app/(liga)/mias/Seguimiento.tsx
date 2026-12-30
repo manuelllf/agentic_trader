@@ -37,8 +37,8 @@ import {
   type CoinResumen,
   type Seleccion,
 } from "./SeguimientoVistas";
-import { EsqueletoLista } from "./PaginaMias";
 import { ErrorLiga } from "../_ui/ErrorLiga";
+import { SoloEstadoCarga } from "../_ui/Esqueleto";
 import { Hoja } from "../_ui/Hoja";
 import { tokenSesion } from "@/lib/liga/supabase";
 import {
@@ -990,29 +990,12 @@ export function VistaSeguimiento({
     if (escritorio) {
       return (
         <div className="mi-desk">
-          <div className="mi-maestro">{selectorVista}<EsqueletoLista /></div>
-          <div className="mi-detalle mi-esq" role="status" aria-live="polite">
-            <span className="sr-only">{t("seguimiento_cargando")}</span>
-            <div aria-hidden="true">
-              <span className="esqueleto-bloque mi-esq-nombre" />
-              <span className="esqueleto-bloque mi-esq-cifra" />
-              <span className="esqueleto-bloque mi-esq-curva" />
-            </div>
-          </div>
+          <div className="mi-maestro">{selectorVista}</div>
+          <div className="mi-detalle"><SoloEstadoCarga /></div>
         </div>
       );
     }
-    return enMarco(
-      <div role="status" aria-live="polite">
-        <span className="sr-only">{t("seguimiento_cargando")}</span>
-        <div aria-hidden="true" className="mi-card sg-bloque">
-          <span className="esqueleto-bloque sg-esq-linea" />
-          <span className="esqueleto-bloque sg-esq-linea corta" />
-          <span className="esqueleto-bloque sg-esq-linea" />
-          <span className="esqueleto-bloque sg-esq-linea corta" />
-        </div>
-      </div>,
-    );
+    return enMarco(<SoloEstadoCarga />);
   }
 
   if (!resumen) {

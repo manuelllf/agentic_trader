@@ -3,8 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
-import { ErrorLiga } from "../_ui";
-import { EsqueletoRanking } from "../liga/ListaRanking";
+import { ErrorLiga, SoloEstadoCarga } from "../_ui";
 import { PaginadorLigas, PaginaOtraLiga } from "./PaginadorLigas";
 import { LigaIdProvider, usePrivadas } from "./PrivadasContext";
 import PrivadaDetalle from "./[id]/page";
@@ -35,11 +34,7 @@ export default function Privadas() {
   if (cargando) {
     return (
       <div className="pv-detalle">
-        <div className="pv-dos">
-          <div className="pv-principal">
-            <EsqueletoRanking filas={5} />
-          </div>
-        </div>
+        <SoloEstadoCarga />
       </div>
     );
   }

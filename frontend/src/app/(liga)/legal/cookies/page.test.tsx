@@ -40,6 +40,7 @@ const INVENTARIO: [string, string, string][] = [
   ["liga.origen.pila", "legal_cookies_origen_pila_purpose", "legal_cookies_browser_session_duration"],
   ["liga.volver", "legal_cookies_volver_purpose", "legal_cookies_browser_session_duration"],
   ["vennett.idea-portada", "legal_cookies_idea_purpose", "legal_cookies_idea_duration"],
+  ["vennett.caliente:v1", "legal_cookies_caliente_purpose", "legal_cookies_caliente_duration"],
 ];
 
 it("lista en la tabla toda clave del inventario, con propósito y duración en es y en", async () => {
