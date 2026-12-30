@@ -113,11 +113,11 @@ def test_ficha_cartera_abierta_y_serie_de_huecos(monkeypatch):
     monkeypatch.setattr(comun, "hoy_bolsa", lambda: fin)
     ops = [Operacion(1, "AAA", DIA, 100),
            Operacion(2, "BBB", DIA, 100, fin, 110, "objetivo")]
-    monkeypatch.setattr(omega, "operaciones", lambda *args: ops)
+    monkeypatch.setattr(omega, "_operaciones_de", lambda *args: {1: ops})
     monkeypatch.setattr(omega.precios, "series", lambda *args: {
-        "SPY": [Cierre(DIA, 100), Cierre(fin, 101)]})
-    monkeypatch.setattr(omega, "rentabilidad", lambda db, j, dia: (
-        Decimal(0) if dia == DIA else Decimal(4), []))
+        "SPY": [Cierre(DIA, 100), Cierre(fin, 101)],
+        "AAA": [Cierre(DIA, 100), Cierre(fin, 110)],
+        "BBB": [Cierre(DIA, 100), Cierre(fin, 110)]})
     cartera, serie = omega.datos_ficha("00000000-0000-0000-0000-000000000001", False)
     assert cartera == [
         {"numero": 1, "ticker": "AAA", "entrada_dia": DIA, "entrada_precio": 100,

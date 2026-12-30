@@ -121,6 +121,32 @@ def operaciones(db: Session, j: Jornada) -> list[Operacion]:
     return [_operacion(f) for f in _arrastre(db, j) + _propias(db, j.id)]
 
 
+def _operaciones_de(db: Session, jornadas: list[Jornada]) -> dict[int, list[Operacion]]:
+    """`operaciones` de varias jornadas con una sola consulta."""
+    filas = db.execute(text(f"""
+        select {_COLUMNAS_O}, o.jornada_id, p.temporada_id, p.dia_base
+        from liga.omega_operaciones o join liga.jornadas p on p.id = o.jornada_id
+        where p.temporada_id = any(:t)
+        order by o.numero, o.entrada_dia
+    """), {"t": sorted({j.temporada_id for j in jornadas})}).all()
+    return {j.id: [_operacion(f) for f in filas
+                   if f.temporada_id == j.temporada_id and f.dia_base < j.dia_base
+                   and f.entrada_dia <= j.dia_base
+                   and (f.salida_dia is None or f.salida_dia > j.dia_base)]
+            + [_operacion(f) for f in filas if f.jornada_id == j.id]
+            for j in jornadas}
+
+
+def _rentabilidad_con(ops: list[Operacion], cierres: dict[str, list[precios.Cierre]],
+                      dia_base: date, dia: date) -> tuple[Decimal, list[str]]:
+    """La rentabilidad hasta `dia` con lo ya leído, y las abiertas sin cierre."""
+    r = motor.rentabilidad_mes(ops, cierres, dia_base, dia)
+    sin = sorted({o.ticker for o in ops if o.entrada_dia <= dia
+                  and (o.salida_dia is None or o.salida_dia > dia)
+                  and not any(c.dia == dia for c in cierres.get(o.ticker, []))})
+    return r, sin
+
+
 def rentabilidad(db: Session, j: Jornada, dia: date,
                  cotizaciones: dict[str, list[precios.Cierre]] | None = None,
                  forzar_dividendos: dict[tuple[str, date], float] | None = None,
@@ -139,11 +165,7 @@ def rentabilidad(db: Session, j: Jornada, dia: date,
             cierres = superponer(cierres, cotizaciones, desde, dia)
         if forzar_dividendos:
             cierres = con_dividendos(cierres, forzar_dividendos)
-    r = motor.rentabilidad_mes(ops, cierres, j.dia_base, dia)
-    sin = sorted({o.ticker for o in ops if o.entrada_dia <= dia
-                  and (o.salida_dia is None or o.salida_dia > dia)
-                  and not any(c.dia == dia for c in cierres.get(o.ticker, []))})
-    return r, sin
+    return _rentabilidad_con(ops, cierres, j.dia_base, dia)
 
 
 def inicios(db: Session, jornadas: list[Jornada]) -> dict[str, date]:
@@ -254,8 +276,9 @@ def datos_ficha(estrategia_id: str, solo_cerradas: bool) -> tuple[list[dict], di
         hoy = hoy_bolsa()
         ultima = jornadas[-1]
         hasta = ultima.dia_fin if ultima.estado == "cerrada" else min(hoy, ultima.dia_fin)
+        ops_de = _operaciones_de(db, jornadas)
         por_numero = {}
-        for op in operaciones(db, ultima):
+        for op in ops_de[ultima.id]:
             if op.entrada_dia <= hasta and (
                 op.numero not in por_numero
                 or op.entrada_dia > por_numero[op.numero].entrada_dia
@@ -272,14 +295,20 @@ def datos_ficha(estrategia_id: str, solo_cerradas: bool) -> tuple[list[dict], di
                 "salida_precio": op.salida_precio if cerrada else None,
                 "peso": 100 / motor.N_HUECOS,
             })
-        series = precios.series(db, [precios.REFERENCIA], jornadas[0].dia_base, hasta)
+        todas = [op for ops in ops_de.values() for op in ops]
+        cierres = precios.series(
+            db, [precios.REFERENCIA, *{op.ticker for op in todas}],
+            min([jornadas[0].dia_base, *(op.entrada_dia for op in todas)]), hasta)
+        series = {precios.REFERENCIA: [c for c in cierres.get(precios.REFERENCIA, [])
+                                       if c.dia >= jornadas[0].dia_base]}
         rondas = []
         for j in jornadas:
             ticker = f"OMEGA_{j.id}"
             dias = dias_de_bolsa(j.dia_base, min(j.dia_fin, hasta))
             series[ticker] = []
             for dia in dias:
-                r, sin = rentabilidad(db, j, dia)
+                # El motor solo mira los cierres entre la entrada de cada operación y `dia`.
+                r, sin = _rentabilidad_con(ops_de[j.id], cierres, j.dia_base, dia)
                 if not sin:
                     series[ticker].append(precios.Cierre(dia, 1 + float(r) / 100))
             rondas.append((j.dia_base, j.dia_fin, j.estado == "cerrada",
