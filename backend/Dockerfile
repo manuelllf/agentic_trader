@@ -15,7 +15,7 @@ ENV MALLOC_ARENA_MAX=2
 COPY pyproject.toml uv.lock ./
 COPY app ./app
 # Los scripts de mantenimiento también van a la imagen: alguno se ejecuta CONTRA producción por
-# `railway ssh` (re-embeber la memoria tras cambiar de modelo, conciliar el coste con
+# `railway ssh` (por ejemplo, conciliar el coste con
 # OpenRouter). Sin ellos dentro, el contenedor no tiene con qué arreglarse a sí mismo.
 COPY scripts ./scripts
 
@@ -24,7 +24,7 @@ COPY scripts ./scripts
 # Supabase/Postgres es solo cambiar DATABASE_URL, sin tocar el build.
 # --extra analytics: duckdb, para que /analytics/* (motor columnar sobre Postgres) no dependa
 # de instalarlo a mano en el contenedor — sin esto los 3 endpoints devuelven 503 siempre.
-RUN uv sync --frozen --no-dev --extra postgres --extra memory --extra analytics
+RUN uv sync --frozen --no-dev --extra postgres --extra analytics
 
 # Usuario sin privilegios para el PROCESO de la app. Railway monta el volumen /data como
 # root, así que el contenedor entra como root SOLO para chown-earlo y suelta privilegios
