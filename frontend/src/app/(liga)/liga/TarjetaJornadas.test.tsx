@@ -98,11 +98,202 @@ describe("TarjetaJornadas con cabecera", () => {
     expect(cabecera.getAttribute("aria-expanded")).toBe("true");
     act(() => { cabecera.click(); });
     expect(cabecera.getAttribute("aria-expanded")).toBe("false");
-    expect(contenedor.querySelector(".lv-jornadas-cols")).toBeNull();
-    expect(contenedor.querySelector(".lv-jor-sub")).toBeNull();
+    // Plegada: la tira queda como miniatura decorativa, fuera del orden de tabulación y de los lectores.
+    const seccion = contenedor.querySelector(".lv-jornadas")!;
+    expect(seccion.classList.contains("plegada")).toBe(true);
+    const mini = contenedor.querySelector(".lv-jornadas-cols")!;
+    expect(mini).not.toBeNull();
+    expect(mini.getAttribute("aria-hidden")).toBe("true");
+    expect(contenedor.querySelector(".lv-jornada-col")?.getAttribute("tabindex")).toBe("-1");
+    expect(contenedor.querySelector(".lv-jornada-col.elegida")?.getAttribute("aria-label")).toBe("Jornada 9");
     expect(contenedor.querySelector(".lv-jor-cifra")?.textContent).toContain("+1,8");
     expect(contenedor.querySelector(".lv-jor-caption")?.textContent).toContain("le ganaron");
     expect(contenedor.querySelector(".lv-jor-caption")?.textContent).not.toContain("estrategias");
+    // Tocar la miniatura abre la tarjeta como el chevron.
+    act(() => { (mini as HTMLElement).click(); });
+    expect(cabecera.getAttribute("aria-expanded")).toBe("true");
+    expect(seccion.classList.contains("plegada")).toBe(false);
+    expect(contenedor.querySelector(".lv-jornadas-cols")?.getAttribute("aria-hidden")).toBeNull();
+    expect(contenedor.querySelector(".lv-jornada-col")?.getAttribute("tabindex")).toBeNull();
+    act(() => { raiz.unmount(); });
+  });
+
+  it("la memoria del alto solo guarda el expandido, nunca la miniatura", () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.closest?.(".plegada") ? 51 : 123;
+      },
+    });
+    try {
+      window.matchMedia = ((q: string) => ({ matches: q.includes("prefers-reduced-motion"), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null })) as typeof window.matchMedia;
+      localStorage.clear();
+      const contenedor = document.createElement("div");
+      document.body.appendChild(contenedor);
+      const raiz = createRoot(contenedor);
+      act(() => {
+        raiz.render(<TarjetaJornadas jornadas={[jornada({ id: 9, numero: 9, sp: 1.8, ganan: 2 })]} cabecera />);
+      });
+      expect(localStorage.getItem("vennett.jornadas-alto")).toBe("123");
+      const cabecera = contenedor.querySelector<HTMLButtonElement>(".lv-jornadas-cab")!;
+      act(() => { cabecera.click(); });
+      expect(contenedor.querySelector(".lv-jornadas")?.classList.contains("plegada")).toBe(true);
+      expect(localStorage.getItem("vennett.jornadas-alto")).toBe("123");
+      act(() => { raiz.unmount(); });
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, "offsetHeight", original);
+      else delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
+      localStorage.clear();
+    }
+  });
+
+  it("al ensanchar a escritorio la tarjeta se abre y la tira deja de ser decorativa", () => {
+    let escucha: ((e: { matches: boolean }) => void) | null = null;
+    let quitada = false;
+    let esAncha = false;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes("prefers-reduced-motion") ? true : esAncha,
+      media: q,
+      addEventListener: (_tipo: string, cb: (e: { matches: boolean }) => void) => { escucha = cb; },
+      removeEventListener: () => { quitada = true; escucha = null; },
+      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null,
+    })) as unknown as typeof window.matchMedia;
+    const contenedor = document.createElement("div");
+    document.body.appendChild(contenedor);
+    const raiz = createRoot(contenedor);
+    act(() => {
+      raiz.render(<TarjetaJornadas jornadas={[jornada({ id: 9, numero: 9, sp: 1.8, ganan: 2 })]} cabecera />);
+    });
+    const cabecera = contenedor.querySelector<HTMLButtonElement>(".lv-jornadas-cab")!;
+    act(() => { cabecera.click(); });
+    expect(contenedor.querySelector(".lv-jornadas")?.classList.contains("plegada")).toBe(true);
+    expect(contenedor.querySelector(".lv-jornadas-cols")?.getAttribute("aria-hidden")).toBe("true");
+    expect(contenedor.querySelector(".lv-jornada-col")?.getAttribute("tabindex")).toBe("-1");
+    act(() => { esAncha = true; escucha?.({ matches: true }); });
+    expect(cabecera.getAttribute("aria-expanded")).toBe("true");
+    expect(contenedor.querySelector(".lv-jornadas")?.classList.contains("plegada")).toBe(false);
+    expect(contenedor.querySelector(".lv-jornadas-cols")?.getAttribute("aria-hidden")).toBeNull();
+    expect(contenedor.querySelector(".lv-jornada-col")?.getAttribute("tabindex")).toBeNull();
+    act(() => { raiz.unmount(); });
+    expect(quitada).toBe(true);
+  });
+
+  it("dos toques rápidos no dejan los estilos del primer viaje y al desmontar se cancela el temporizador", () => {
+    vi.useFakeTimers();
+    const originalAlto = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.closest?.(".plegada") ? 51 : 123;
+      },
+    });
+    const espiaRect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => ({ x: 0, y: 0, left: 0, top: 0, width: 300, height: 200, right: 300, bottom: 200, toJSON: () => ({}) }) as DOMRect,
+    );
+    window.matchMedia = ((q: string) => ({
+      matches: false, media: q,
+      addEventListener: () => {}, removeEventListener: () => {},
+      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null,
+    })) as typeof window.matchMedia;
+    const idsViaje: unknown[] = [];
+    const setOriginal = globalThis.setTimeout;
+    const espiaSet = vi.spyOn(globalThis, "setTimeout").mockImplementation(
+      ((handler: TimerHandler, timeout?: number, ...resto: unknown[]) => {
+        const id = (setOriginal as (...a: unknown[]) => unknown)(handler, timeout, ...resto);
+        if (timeout === 300) idsViaje.push(id);
+        return id;
+      }) as typeof setTimeout,
+    );
+    const espiaClear = vi.spyOn(globalThis, "clearTimeout");
+    try {
+      const contenedor = document.createElement("div");
+      document.body.appendChild(contenedor);
+      const raiz = createRoot(contenedor);
+      act(() => {
+        raiz.render(<TarjetaJornadas jornadas={[jornada({ id: 9, numero: 9, sp: 1.8, ganan: 2 })]} cabecera />);
+      });
+      const seccion = contenedor.querySelector<HTMLElement>(".lv-jornadas")!;
+      const cabecera = contenedor.querySelector<HTMLButtonElement>(".lv-jornadas-cab")!;
+      act(() => { cabecera.click(); });
+      expect(seccion.style.height).toBe("200px");
+      act(() => { vi.advanceTimersByTime(50); });
+      act(() => { cabecera.click(); });
+      act(() => { vi.advanceTimersByTime(260); });
+      // Ya pasó el plazo del primer viaje: sus estilos no deben barrer el segundo.
+      expect(seccion.style.height).not.toBe("");
+      act(() => { vi.advanceTimersByTime(200); });
+      expect(seccion.style.height).toBe("");
+      act(() => { raiz.unmount(); });
+      expect(idsViaje.length).toBeGreaterThan(0);
+      expect(espiaClear.mock.calls.some(([id]) => idsViaje.includes(id))).toBe(true);
+    } finally {
+      espiaSet.mockRestore();
+      espiaClear.mockRestore();
+      espiaRect.mockRestore();
+      if (originalAlto) Object.defineProperty(HTMLElement.prototype, "offsetHeight", originalAlto);
+      vi.useRealTimers();
+    }
+  });
+
+  it("al desmontar durante el viaje se cancela su temporizador", () => {
+    vi.useFakeTimers();
+    const originalAlto = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.closest?.(".plegada") ? 51 : 123;
+      },
+    });
+    const espiaRect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => ({ x: 0, y: 0, left: 0, top: 0, width: 300, height: 200, right: 300, bottom: 200, toJSON: () => ({}) }) as DOMRect,
+    );
+    window.matchMedia = ((q: string) => ({
+      matches: false, media: q,
+      addEventListener: () => {}, removeEventListener: () => {},
+      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null,
+    })) as typeof window.matchMedia;
+    const idsViaje: unknown[] = [];
+    const setOriginal = globalThis.setTimeout;
+    const espiaSet = vi.spyOn(globalThis, "setTimeout").mockImplementation(
+      ((handler: TimerHandler, timeout?: number, ...resto: unknown[]) => {
+        const id = (setOriginal as (...a: unknown[]) => unknown)(handler, timeout, ...resto);
+        if (timeout === 300) idsViaje.push(id);
+        return id;
+      }) as typeof setTimeout,
+    );
+    const espiaClear = vi.spyOn(globalThis, "clearTimeout");
+    try {
+      const contenedor = document.createElement("div");
+      document.body.appendChild(contenedor);
+      const raiz = createRoot(contenedor);
+      act(() => {
+        raiz.render(<TarjetaJornadas jornadas={[jornada({ id: 9, numero: 9, sp: 1.8, ganan: 2 })]} cabecera />);
+      });
+      act(() => { contenedor.querySelector<HTMLButtonElement>(".lv-jornadas-cab")!.click(); });
+      expect(idsViaje.length).toBe(1);
+      act(() => { raiz.unmount(); });
+      expect(espiaClear.mock.calls.some(([id]) => idsViaje.includes(id))).toBe(true);
+    } finally {
+      espiaSet.mockRestore();
+      espiaClear.mockRestore();
+      espiaRect.mockRestore();
+      if (originalAlto) Object.defineProperty(HTMLElement.prototype, "offsetHeight", originalAlto);
+      vi.useRealTimers();
+    }
+  });
+
+  it("la clásica sin cabecera se pliega como siempre: sin tira al cerrar", () => {
+    const contenedor = document.createElement("div");
+    document.body.appendChild(contenedor);
+    const raiz = createRoot(contenedor);
+    act(() => { raiz.render(<TarjetaJornadas jornadas={[jornada({ enJuego: true, ganan: 4, sp: 0.4 })]} />); });
+    expect(contenedor.querySelector(".lv-jornadas-cols")).not.toBeNull();
+    const cabecera = contenedor.querySelector<HTMLButtonElement>(".lv-jornadas-cab")!;
+    act(() => { cabecera.click(); });
+    expect(cabecera.getAttribute("aria-expanded")).toBe("false");
+    expect(contenedor.querySelector(".lv-jornadas-cols")).toBeNull();
+    expect(contenedor.querySelector(".lv-jornadas")?.classList.contains("plegada")).toBe(false);
     act(() => { raiz.unmount(); });
   });
 });

@@ -314,7 +314,6 @@ export default function PrivadaDetalle() {
     } satisfies FilaRanking;
   });
 
-  const hayProvisionales = miembros.some((m) => m.provisional === true);
   let pie: string | null = null;
   if (detalle) {
     if (panel === "semana") {
@@ -325,8 +324,6 @@ export default function PrivadaDetalle() {
           : detalle.datos_hasta
             ? t("app_liga_privadas_pie_cierre", { fecha: formatDate(detalle.datos_hasta) })
             : null;
-    } else if (detalle.jornada_numero != null && hayProvisionales) {
-      pie = t("liga_clasificacion_provisional_nota", { numero: detalle.jornada_numero, total: detalle.jornada_total! });
     }
   }
 

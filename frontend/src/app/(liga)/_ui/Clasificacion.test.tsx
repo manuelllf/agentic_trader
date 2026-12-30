@@ -20,14 +20,14 @@ it("conserva filas y huecos y oculta la cabecera en m?vil", () => {
   expect(salida).not.toContain("common_ranking_puntos_balance");
 });
 
-it("muestra la nota de la jornada provisional sin etiquetar cada fila", () => {
+it("ya no muestra la nota de la jornada provisional", () => {
   const salida = renderToStaticMarkup(
-    <Clasificacion jornada_provisional={7} temporada={{ n_jornadas: 52 }}>
+    <Clasificacion>
       <FilaEquipo puesto={1} nombre="Equipo"
         escudo={{ forma: "circulo", dibujo: "liso", color1: "#123456", color2: null, iniciales: null }}
         etiqueta="Alias" vsIndice={0} acumulado={null} />
     </Clasificacion>,
   );
-  expect(salida).not.toContain(">Provisional</span>");
-  expect(salida).toContain("La jornada 7 de 52 sigue en curso: los puestos son provisionales.");
+  expect(salida).toContain("Equipo");
+  expect(salida).not.toContain("sigue en curso: los puestos son provisionales");
 });

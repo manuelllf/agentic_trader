@@ -191,7 +191,6 @@ html[data-sin-sesion] .lg .lv-pagina .lv-sp-cif { text-align: right; font-varian
   .lg .lv-fila-saliente { animation: none; opacity: 0; }
 }
 .lg .lv-pie { margin: 14px 0 0; font-size: 13px; line-height: 18px; color: var(--muted); text-align: center; }
-.lg .lv-nota { margin: 16px 0 0; font-size: 13px; line-height: 18px; color: var(--muted); }
 
 /* Actividad (solo admin): filas con la fecha a la derecha, separador que arranca en el texto. */
 .lg .lv-actividad { list-style: none; margin: 16px calc(-1 * var(--page-gutter)) 0; padding: 0; }

@@ -871,8 +871,6 @@ html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-pulgar {
   background: var(--luz-thumb); box-shadow: 0 1px 4px rgba(4, 24, 20, .08);
   transition: transform .3s var(--luz-ease);
 }
-html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-nota { margin-top: 0; }
-
 /* Resumen de jornadas en tarjeta de cristal, igual que la clasificación, con contraste medido. */
 html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas {
   margin-top: 0; padding: var(--esp-tarjeta-x); border-radius: var(--luz-radius); background: var(--luz-card);
@@ -921,6 +919,51 @@ html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas-leye
 @media (min-width: 1024px) {
   html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-cifra { font-size: 56px; line-height: 52px; }
   html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-dec { font-size: 30px; }
+  /* En escritorio la tarjeta no se pliega: sin botón la leyenda manda en su fila y el relleno inferior iguala al superior. */
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas-cab,
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio.lv-ancha .lv-jornadas-cab { display: none; }
+}
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-cifra { transition: font-size 250ms var(--luz-ease), line-height 250ms var(--luz-ease); }
+html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-dec { transition: font-size 250ms var(--luz-ease); }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-cifra,
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jor-dec { transition: none; }
+}
+/* Plegada solo en teléfono: la cifra se encoge al 79 % y la tira ocupa el hueco hasta el chevron, con la línea completa debajo. */
+@media (max-width: 1023px) {
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada {
+    display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) 44px; grid-template-rows: auto auto;
+    column-gap: 14px; row-gap: 10px; padding: 13px var(--esp-tarjeta-x) 14px;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jor-cabecera { display: contents; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jor-cifra {
+    grid-column: 1; grid-row: 1; align-self: end; margin-right: 6px; font-size: 44px; line-height: 30px;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jor-dec { font-size: 24px; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jornadas-cols {
+    grid-column: 2; grid-row: 1; align-self: end; display: flex; gap: 0; min-width: 0; margin-top: 0; margin-right: -27px;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jornada-col {
+    flex: 1 1 0; min-width: 0; min-height: 0; padding: 2px 0 1px; gap: 2px; opacity: .55; pointer-events: none;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jornada-col.elegida { opacity: 1; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jornada-col .num { display: none; }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-col-puntos { gap: var(--jor-punto-gap, 1px); }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-col-puntos i {
+    width: var(--jor-punto, 4px); height: var(--jor-punto, 4px);
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jornada-col .marca {
+    width: min(10px, 46%); height: 2px;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jornadas-cab {
+    position: static; grid-column: 3; grid-row: 1; align-self: center; justify-self: end;
+    width: 44px; height: 44px; min-height: 44px; margin: 0;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jor-caption {
+    grid-column: 1 / -1; grid-row: 2; margin-top: 0;
+  }
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jor-sub,
+  html:not([data-sin-sesion]) .lg main.lv-pagina.liga-escritorio .lv-jornadas.plegada .lv-jornadas-leyenda { display: none; }
 }
 
 /* Ficha: escena completa con fondo de la casa (la de usuario, el petrol de la Liga) y tarjeta de pestañas. */

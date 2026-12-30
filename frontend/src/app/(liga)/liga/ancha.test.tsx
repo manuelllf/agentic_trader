@@ -162,6 +162,15 @@ describe("Liga ancha sin ficha elegida", () => {
     expect(container.querySelector("[data-clave=\"e1\"] svg.lv-grafica")?.getAttribute("viewBox")).toBe("0 0 160 36");
   });
 
+  it("la tabla ya no enseña la nota de la jornada provisional", async () => {
+    api.getClasificacion.mockResolvedValue({ ...clasificacionDos(), jornada_provisional: 10, temporada: { id: 1, n_jornadas: 10 } });
+    await pintar();
+    await esperarFilas();
+    expect(botonFila("e1")).not.toBeNull();
+    expect(container.textContent).not.toContain("sigue en curso: los puestos son provisionales");
+    expect(container.querySelector(".lv-nota")).toBeNull();
+  });
+
   it("elegir una fila empuja ?ficha= y la columna de la ficha aparece", async () => {
     await pintar();
     await esperarFilas();

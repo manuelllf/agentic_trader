@@ -89,9 +89,6 @@ export function ListaClasificacion({ clasificacion, miAlias, onAbrir }: {
   );
   return (
     <>
-      {clasificacion.jornada_provisional != null && <p className="lv-nota">
-        {t("liga_clasificacion_provisional_nota", { numero: clasificacion.jornada_provisional, total: clasificacion.temporada.n_jornadas })}
-      </p>}
       <ListaRanking cabecera={cabeceraDeClasificacion(clasificacion, t, locale)}
         entradas={entradas} />
       <p className="lv-pie">{t("league_pie_orden")}</p>

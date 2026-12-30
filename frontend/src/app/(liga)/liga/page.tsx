@@ -25,7 +25,7 @@ import {
 } from "@/lib/liga/api";
 import { claveSemilla, precargarFichasEnIdle, type SemillaFicha } from "@/lib/liga/ficha";
 import { EsqueletoTarjetaJornadas, TarjetaJornadas, type Signo, type VistaJornadaTarjeta } from "./TarjetaJornadas";
-import { fecha, jornadaEmpezada, porcentaje } from "@vennett/liga-dominio";
+import { fecha, finDePlazo, jornadaEmpezada, porcentaje } from "@vennett/liga-dominio";
 import { useSesion } from "../_sesion/SesionContext";
 import { precargar, useCache, useCacheLectura } from "@/lib/liga/cache";
 import { misEstrategias } from "@/lib/liga/api";
@@ -76,6 +76,8 @@ function SinJornada({ portada }: { portada: Portada }) {
   const locale = normalizeLocale(useLocale()) ?? "es";
   const ahora = useAhora();
   const date = (value: string) => fecha(value, new Date(), locale);
+  // Fecha y hora del cierre en la misma zona, la del navegador: este texto solo se pinta ya con datos en el cliente.
+  const zonaLocal = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const p = portada.proxima;
   if (!p) {
     return (
@@ -84,12 +86,13 @@ function SinJornada({ portada }: { portada: Portada }) {
     );
   }
   const cerrada = new Date(p.cierre_inscripcion).getTime() < ahora;
+  const cierre = finDePlazo(p.cierre_inscripcion, zonaLocal);
   return cerrada ? (
     <Vacio titulo={t("league_jornada_fijada_titulo", { round: p.numero, total: portada.temporada!.n_jornadas })}
            texto={t("league_jornada_fijada_texto")} />
   ) : (
     <Vacio titulo={t("league_jornada_proxima_titulo", { round: p.numero, total: portada.temporada!.n_jornadas, date: date(p.dia_inicio) })}
-           texto={t("league_jornada_proxima_texto", { date: date(p.cierre_inscripcion), time: horaLocal(p.cierre_inscripcion, locale) })} />
+           texto={t("league_jornada_proxima_texto", { date: fecha(cierre, new Date(), locale, zonaLocal), time: horaLocal(cierre, locale) })} />
   );
 }
 
@@ -473,17 +476,11 @@ function LigaContenido() {
     entradas: entradasTabla,
     cabecera: cabeceraDeClasificacion(tablaVisible, traducir, locale),
     pie: t("league_pie_orden"),
-    nota: tablaVisible.jornada_provisional != null ? (
-      <p className="lv-nota">
-        {t("liga_clasificacion_provisional_nota", { numero: tablaVisible.jornada_provisional, total: tablaVisible.temporada.n_jornadas })}
-      </p>
-    ) : null,
   } : entradasSemana && entradasSemana.length > 0 && typeof jornadaMuestra === "object" && jornadaMuestra ? {
     spBar: jornadaMuestra.jornada.sp_rentabilidad,
     entradas: entradasSemana,
     cabecera: cabeceraDeJornada(jornadaMuestra, traducir, locale),
     pie: pieDeJornada(jornadaMuestra, traducir, locale),
-    nota: null,
   } : null;
   const jornadaSubtitulo = (typeof jornadaMuestra === "object" && jornadaMuestra ? jornadaMuestra.jornada : null)
     ?? portada.en_juego ?? portada.ultima_cerrada?.jornada ?? null;
@@ -542,7 +539,6 @@ function LigaContenido() {
                   ) : <Actividad items={actividad.items} />
               ) : rankingDeVista ? (
                 <div className="lv-bloque">
-                  {rankingDeVista.nota}
                   <ListaRanking
                     cabecera={rankingDeVista.cabecera}
                     spBar={rankingDeVista.spBar}
