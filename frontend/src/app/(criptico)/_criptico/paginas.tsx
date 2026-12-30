@@ -61,10 +61,9 @@ export async function paginaArchivo(idioma: Idioma) {
 export async function pagina(idioma: Idioma, numero?: string) {
   if (numero !== undefined && (!/^[1-9]\d*$/.test(numero) || !Number.isSafeInteger(Number(numero)))) notFound();
   // Si falla la entrega principal se propaga (5xx); `hoy` en el archivo solo aporta `ultimo`.
-  const [entrega, hoy] = await Promise.all([
-    leerPublicado(idioma, numero),
-    numero === undefined ? undefined : leerPublicado(idioma).catch(() => undefined),
-  ]);
+  // Va antes: solo sabiendo cuál es el de hoy se sabe si el pedido ya no cambia.
+  const hoy = numero === undefined ? undefined : await leerPublicado(idioma).catch(() => undefined);
+  const entrega = await leerPublicado(idioma, numero, !!hoy && Number(numero) < hoy.acertijo.numero);
   // Un número sin publicar es un 404; hoy sin acertijo es la página vacía, que deja suscribirse.
   if (entrega === null && numero !== undefined) notFound();
   const inicial = entrega ? { entrega, ultimo: hoy?.acertijo.numero ?? entrega.acertijo.numero } : null;
