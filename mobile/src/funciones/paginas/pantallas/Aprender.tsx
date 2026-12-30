@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useLocale, useTranslations } from "use-intl";
+import { finDePlazo } from "@vennett/liga-dominio";
 import { useSesion } from "@/compartido/sesion/SesionProvider";
 import { useTema } from "@/compartido/tema/useTema";
 import { Boton } from "@/compartido/ui/Boton";
@@ -88,8 +89,8 @@ export function PantallaAprender() {
           primera
           fuerte
           titulo={t("learn_proximo")}
-          subtitulo={new Date(ciclo.data.corte).toLocaleDateString(idioma === "en" ? "en-GB" : "es-ES", { weekday: "long", day: "numeric", month: "long" })}
-          final={<Text style={[styles.hora, { color: color.ink }]}>{soloHora(ciclo.data.corte, idioma)}</Text>}
+          subtitulo={new Date(finDePlazo(ciclo.data.corte)).toLocaleDateString(idioma === "en" ? "en-GB" : "es-ES", { weekday: "long", day: "numeric", month: "long" })}
+          final={<Text style={[styles.hora, { color: color.ink }]}>{soloHora(finDePlazo(ciclo.data.corte), idioma)}</Text>}
         />
       ) : ciclo.isPending ? (
         <ActivityIndicator color={color.muted} />

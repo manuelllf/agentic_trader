@@ -3,6 +3,7 @@
 import { Fragment } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { CicloAprender } from "@/lib/aprender";
+import { finDePlazo } from "@vennett/liga-dominio";
 import { useMontado } from "@/lib/montado";
 import { Hora } from "./Hora";
 
@@ -23,16 +24,17 @@ export function RelojCierre({ ciclo, zona }: { ciclo: CicloAprender; zona?: stri
   const horaNY = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/New_York" });
   const grupos = new Map<string, typeof hitos>();
   for (const h of hitos) {
-    const dia = diaLocal.format(new Date(h.iso));
+    // El grupo se forma con el día ya mostrado: la medianoche enseñada como 23:59 no salta al día siguiente.
+    const dia = diaLocal.format(new Date(finDePlazo(h.iso, zona)));
     const grupo = grupos.get(dia) ?? [];
     grupo.push(h);
     grupos.set(dia, grupo);
   }
   return <>{Array.from(grupos, ([dia, grupo]) => <Fragment key={dia}>
-    <p className="cu-cab"><Hora iso={grupo[0].iso} formato="dia" zona={zona} /></p>
+    <p className="cu-cab"><Hora iso={grupo[0].iso} formato="dia" zona={zona} plazo /></p>
     <ul className="cu-grupo reloj">{grupo.map(h => <Fragment key={h.iso}>
       <li><div className={`cu-celda hito${h.clave ? " clave" : ""}`}>
-        <span className="h"><Hora iso={h.iso} formato="hora" zona={zona} /><small>{t("learn_g3_ny", { hora: horaNY.format(new Date(h.iso)) })}</small></span>
+        <span className="h"><Hora iso={h.iso} formato="hora" zona={zona} plazo /><small>{t("learn_g3_ny", { hora: horaNY.format(new Date(h.iso)) })}</small></span>
         <span className="t"><b>{h.titulo}</b><small>{h.texto}</small></span>
       </div></li>
       {h.iso === ciclo.corte && <li><div className="cu-celda ventana">{t("learn_g3_ventana")}</div></li>}

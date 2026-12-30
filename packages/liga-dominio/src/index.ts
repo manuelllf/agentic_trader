@@ -14,6 +14,24 @@ export function horaLiga(valor: Date | string): string {
     .format(d);
 }
 
+/** Un plazo que acaba a medianoche se enseña como las 23:59 del día anterior: «viernes a las 00:00» se lee como la noche del viernes.
+ * Con `zona`, la medianoche se juzga en esa zona; sin ella, en la local. Solo cambia el texto mostrado, nunca el instante. */
+export function finDePlazo(iso: string, zona?: string): string {
+  const d = new Date(iso);
+  if (zona === undefined) {
+    return d.getHours() === 0 && d.getMinutes() === 0 ? new Date(d.getTime() - 60_000).toISOString() : iso;
+  }
+  try {
+    const partes = new Intl.DateTimeFormat("en-GB", { timeZone: zona, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(d);
+    const hora = Number(partes.find((p) => p.type === "hour")?.value);
+    const minuto = Number(partes.find((p) => p.type === "minute")?.value);
+    return hora === 0 && minuto === 0 ? new Date(d.getTime() - 60_000).toISOString() : iso;
+  } catch {
+    return iso;
+  }
+}
+
 /** Día de Nueva York (AAAA-MM-DD) de un instante: el de bolsa, no el del navegador. */
 export function diaNuevaYork(ahora: Date = new Date()): string {
   const partes = new Intl.DateTimeFormat("en-CA", {
@@ -118,11 +136,11 @@ export function nombreMes(indice: number, locale: Locale = "es"): string {
     .format(new Date(Date.UTC(2020, ((indice % 12) + 12) % 12, 1)));
 }
 
-function partesMadrid(valor: Date): { dia: number; mes: number; anio: number } {
+function partesMadrid(valor: Date, zona: string): { dia: number; mes: number; anio: number } {
   // Intl con zona fija: el servidor puede correr en UTC (Railway/Vercel) y el día de cierre
   // de bolsa es el de Madrid, no el del reloj del proceso.
   const formateador = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Madrid",
+    timeZone: zona,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -136,12 +154,12 @@ function partesMadrid(valor: Date): { dia: number; mes: number; anio: number } {
  * Fecha en español, hora de Madrid: «1 de febrero» y solo con año si no es el actual
  * (DESIGN.md §10). `ahora` es inyectable para pruebas deterministas.
  */
-export function fecha(valor: Date | string, ahora: Date = new Date(), locale: Locale = "es"): string {
+export function fecha(valor: Date | string, ahora: Date = new Date(), locale: Locale = "es", zona = "Europe/Madrid"): string {
   const d = typeof valor === "string" ? new Date(valor) : valor;
-  const { dia, mes, anio } = partesMadrid(d);
-  const anioActual = partesMadrid(ahora).anio;
+  const { dia, mes, anio } = partesMadrid(d, zona);
+  const anioActual = partesMadrid(ahora, zona).anio;
   if (locale === "en") return new Intl.DateTimeFormat(localeTag(locale), {
-    timeZone: "Europe/Madrid", day: "numeric", month: "long", ...(anio !== anioActual ? { year: "numeric" } as const : {}),
+    timeZone: zona, day: "numeric", month: "long", ...(anio !== anioActual ? { year: "numeric" } as const : {}),
   }).format(d);
   const base = `${dia} de ${nombreMes(mes, locale)}`;
   return anio === anioActual ? base : `${base} de ${anio}`;

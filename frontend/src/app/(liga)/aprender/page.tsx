@@ -80,8 +80,8 @@ export default async function Aprender() {
         </div>
       </div>
       {ciclo && <ul className="cu-grupo ap-proximo"><li><div className="cu-celda alta">
-        <span className="t"><b>{t("learn_proximo")}</b><small><Hora iso={ciclo.corte} formato="dia" /></small></span>
-        <span className="valor fuerte"><Hora iso={ciclo.corte} formato="hora" /></span>
+        <span className="t"><b>{t("learn_proximo")}</b><small><Hora iso={ciclo.corte} plazo formato="dia" /></small></span>
+        <span className="valor fuerte"><Hora iso={ciclo.corte} plazo formato="hora" /></span>
       </div></li></ul>}
       <p className="pg-pie">{t("help_disclaimer")}</p>
     </div>

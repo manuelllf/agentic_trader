@@ -3,7 +3,7 @@
 import Link from "@/components/Enlace";
 import { Fragment, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { porcentaje, signo } from "@vennett/liga-dominio";
+import { finDePlazo, porcentaje, signo } from "@vennett/liga-dominio";
 import { normalizeLocale } from "@/i18n/locale";
 import {
   getFicha,
@@ -364,12 +364,12 @@ export function PaginaJugando({
 
   let pieTexto = "";
   if (conVentana && ventana?.cierra) {
-    const f = formatearDiaHora(ventana.cierra, locale);
+    const f = formatearDiaHora(finDePlazo(ventana.cierra), locale);
     if (f) pieTexto = t("mias_fija_cartera", { dia: f.diaSemana, hora: f.hora });
   } else if (diaFinJornada) {
     const cierre = cierreMercadoNY(diaFinJornada);
     if (cierre) {
-      const f = formatearDiaHora(cierre, locale);
+      const f = formatearDiaHora(finDePlazo(cierre.toISOString()), locale);
       if (f) pieTexto = t("mias_cierra_jornada", { dia: f.diaSemana, hora: f.hora });
     }
   }
@@ -613,7 +613,7 @@ export function PaginaTexto({
 
   let pieTexto = "";
   if (!esBorrador && !esProx && proximaCierre) {
-    const f = formatearDiaHora(proximaCierre, locale);
+    const f = formatearDiaHora(finDePlazo(proximaCierre), locale);
     if (f) pieTexto = t("mias_hasta_cierre", { dia: f.diaSemana, hora: f.hora });
   }
 

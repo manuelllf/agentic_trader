@@ -8,7 +8,7 @@ import {
   type EmpresaVentana, type Ventana,
 } from "@/lib/liga/api";
 import { fijar } from "@/lib/liga/cache";
-import { fecha } from "@vennett/liga-dominio";
+import { fecha, finDePlazo } from "@vennett/liga-dominio";
 import { Boton } from "./Boton";
 
 const MINUTO = 60_000;
@@ -25,7 +25,7 @@ function useAhora(): number {
 
 /** Hasta cuándo se puede cambiar, en hora de España como el resto de la liga. */
 export function cierreDeCambios(iso: string, locale: "es" | "en") {
-  const t = new Date(iso);
+  const t = new Date(finDePlazo(iso, "Europe/Madrid"));
   return {
     dia: fecha(t, new Date(), locale),
     hora: t.toLocaleTimeString(localeTag(locale), { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }),

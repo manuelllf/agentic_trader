@@ -5,7 +5,7 @@ import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import Svg, { Path } from "react-native-svg";
 import { useLocale, useTranslations } from "use-intl";
-import { signo } from "@vennett/liga-dominio";
+import { finDePlazo, signo } from "@vennett/liga-dominio";
 import { useTema } from "@/compartido/tema/useTema";
 import { useToast } from "@/compartido/toast/ProveedorToast";
 import { Boton } from "@/compartido/ui/Boton";
@@ -101,13 +101,13 @@ export function PaginaJugando({
 
   const pieTexto = useMemo(() => {
     if (conVentana && ventana?.cierra) {
-      const f = formatearDiaHora(ventana.cierra, locale);
+      const f = formatearDiaHora(finDePlazo(ventana.cierra), locale);
       if (f) return t("mias_fija_cartera", { dia: f.diaSemana, hora: f.hora });
     }
     if (diaFinJornada) {
       const cierre = cierreMercadoNY(diaFinJornada);
       if (cierre) {
-        const f = formatearDiaHora(cierre, locale);
+        const f = formatearDiaHora(finDePlazo(cierre.toISOString()), locale);
         if (f) return t("mias_cierra_jornada", { dia: f.diaSemana, hora: f.hora });
       }
     }

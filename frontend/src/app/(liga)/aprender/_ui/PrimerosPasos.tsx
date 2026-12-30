@@ -51,7 +51,7 @@ export function PrimerosPasos({ ciclo }: { ciclo: CicloAprender | null }) {
         <span className="t"><b>{t("learn_paso_estrategia")}</b><small>{t("learn_paso_estrategia_nota")}</small></span>
         {pasos.estrategia ? <span /> : <Link className="pg-mini" href="/crear">{t("learn_crear")}</Link>}<span /></div></li>
       <li><div className="cu-celda req"><Check si={pasos.apuntada} />
-        <span className="t"><b>{t("learn_paso_apuntar")}</b>{ciclo && <small>{t.rich("learn_paso_apuntar_nota", { fecha: () => <Hora iso={ciclo.corte} formato="fecha" />, hora: () => <Hora iso={ciclo.corte} formato="hora" /> })}</small>}</span>
+        <span className="t"><b>{t("learn_paso_apuntar")}</b>{ciclo && <small>{t.rich("learn_paso_apuntar_nota", { fecha: () => <Hora iso={ciclo.corte} formato="fecha" plazo />, hora: () => <Hora iso={ciclo.corte} formato="hora" plazo /> })}</small>}</span>
         <span /><span /></div></li>
       <li><div className="cu-celda req"><Check si={pasos.jornada_cerrada} />
         <span className="t"><b>{t("learn_paso_jornada")}</b>{ciclo && <small>{t.rich("learn_paso_jornada_nota", { fecha: () => <Hora iso={`${ciclo.jornada.dia_fin}T12:00:00Z`} formato="fecha" zona="UTC" /> })}</small>}</span>

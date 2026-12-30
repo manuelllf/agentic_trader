@@ -96,6 +96,12 @@ it("muestra la hora de Madrid y Nueva York", async () => {
   await render(<><Hora iso="2026-11-02T14:00:00Z" formato="hora" zona="Europe/Madrid" /><Hora iso="2026-11-02T14:00:00Z" formato="hora" zona="America/New_York" /></>);
   expect(Array.from(container.querySelectorAll("time"), e => e.textContent)).toEqual(["15:00", "09:00"]);
 });
+it("un plazo a medianoche en la zona pedida se enseña como las 23:59 del día anterior en esa zona", async () => {
+  // 05:00 UTC es medianoche de Nueva York; en Madrid son las 06:00, así que solo la zona pedida puede moverlo.
+  await render(<><Hora iso="2027-01-01T05:00:00Z" formato="dia" zona="America/New_York" plazo /><Hora iso="2027-01-01T05:00:00Z" formato="hora" zona="America/New_York" plazo /></>);
+  expect(Array.from(container.querySelectorAll("time"), e => e.textContent)).toEqual(expect.arrayContaining(["23:59"]));
+  expect(container.querySelector("time")?.textContent).toContain("jueves");
+});
 it("agrupa los hitos por día local, con la hora de Nueva York y la ventana tras el corte", async () => {
   await render(<RelojCierre ciclo={ciclo} zona="Europe/Madrid" />);
   expect(container.querySelectorAll(".cu-cab")).toHaveLength(2);
@@ -106,6 +112,19 @@ it("agrupa los hitos por día local, con la hora de Nueva York y la ventana tras
   expect(container.textContent).toContain("23:00");
   expect(container.textContent).toContain("18:00 NY");
   expect(container.textContent).toContain("Se cierra la jornada de la semana");
+});
+it("el corte a medianoche de Madrid se agrupa y se enseña el viernes a las 23:59", async () => {
+  const invierno: CicloAprender = {
+    ...ciclo,
+    escaneo: "2027-01-01T21:45:00Z", cierre_jornada: "2027-01-01T22:30:00Z", corte: "2027-01-01T23:00:00Z",
+    cierre_cambios: "2027-01-04T14:00:00Z", apertura: "2027-01-04T14:30:00Z",
+  };
+  await render(<RelojCierre ciclo={invierno} zona="Europe/Madrid" />);
+  const horas = Array.from(container.querySelectorAll(".hito .h time"), e => e.textContent);
+  expect(horas).toContain("23:59");
+  expect(horas).not.toContain("00:00");
+  expect(container.querySelectorAll(".cu-cab")).toHaveLength(2);
+  expect(container.querySelectorAll(".cu-cab")[0].textContent).toContain("viernes");
 });
 it("sin sesión no muestra primeros pasos ni los pide", async () => {
   await render(<PrimerosPasos ciclo={ciclo} />);

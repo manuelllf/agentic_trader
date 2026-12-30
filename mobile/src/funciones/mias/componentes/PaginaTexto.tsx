@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useLocale, useTranslations } from "use-intl";
 import { TextoEstrategia } from "@/compartido/estrategia/TextoEstrategia";
 import type { ReglaDeReceta } from "@/compartido/estrategia/frase";
+import { finDePlazo } from "@vennett/liga-dominio";
 import { useTema } from "@/compartido/tema/useTema";
 import { Boton } from "@/compartido/ui/Boton";
 import { usePreviewReceta } from "@/compartido/estrategia/previewReceta";
@@ -86,7 +87,7 @@ export function PaginaTexto({
   const pieTexto = useMemo(() => {
     if (esBorrador || esProx) return " ";
     if (proximaCierre) {
-      const f = formatearDiaHora(proximaCierre, locale);
+      const f = formatearDiaHora(finDePlazo(proximaCierre), locale);
       if (f) return t("mias_hasta_cierre", { dia: f.diaSemana, hora: f.hora });
     }
     return " ";

@@ -43,6 +43,15 @@ describe("ProximaCartera", () => {
     expect(contenedor.textContent).toContain("Microsoft");
   });
 
+  it("el cierre a medianoche de Madrid se enseña como las 23:59 del día anterior", () => {
+    // 23:00 UTC del viernes 1 de enero son las 00:00 del sábado en Madrid.
+    montar({ ...ventana, cierra: "2027-01-01T23:00:00Z" });
+    expect(contenedor.textContent).toContain("1 de enero");
+    expect(contenedor.textContent).toContain("23:59");
+    expect(contenedor.textContent).not.toContain("00:00");
+    expect(contenedor.textContent).not.toContain("2 de enero");
+  });
+
   it("no muestra nada sin cartera próxima", () => {
     montar({ ...ventana, proxima: null });
     expect(contenedor.innerHTML).toBe("");

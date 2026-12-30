@@ -10,6 +10,11 @@ describe("PaginaJugando (móvil): sin huecos ni ceros mentidos", () => {
     expect(codigo).toContain("-");
   });
 
+  it("los plazos mostrados pasan por finDePlazo", () => {
+    expect(codigo).toContain("finDePlazo(ventana.cierra)");
+    expect(codigo).toContain("finDePlazo(cierre.toISOString())");
+  });
+
   it("si la ficha falla enseña error con reintento", () => {
     expect(codigo).toContain("isError");
     expect(codigo).toContain('t("account_reintentar")');
