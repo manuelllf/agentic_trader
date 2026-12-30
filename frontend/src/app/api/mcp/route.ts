@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 const mcp = createMcpHandler(
   (server) => registrarHerramientas(server, HERRAMIENTAS_PUBLICAS, () => undefined),
   {
+    // Las herramientas no cambian en marcha: una suscripción solo dejaría la función abierta hasta su corte.
+    maxSubscriptions: 0,
     serverInfo: { name: "vennett-public", version: "1.0.0" },
     instructions:
       "Public, read-only tools for Vennett (vennett.app), a paper trading league and financial education site. Everything is simulated or educational and none of it is financial advice. Answers include a source_url with the page the data comes from.",

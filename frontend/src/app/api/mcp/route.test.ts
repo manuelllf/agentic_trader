@@ -123,6 +123,55 @@ describe("MCP público", () => {
     expect(faltan).toEqual([]);
   });
 
+  it("rechaza las suscripciones sin dejar la conexión abierta", async () => {
+    const r = await moderna("subscriptions/listen", { notifications: { toolsListChanged: true } });
+    const cuerpo = await Promise.race([r.text(), new Promise<string>((ok) => setTimeout(() => ok("ABIERTA"), 1500))]);
+    expect(cuerpo).not.toBe("ABIERTA");
+    expect(cuerpo).toContain("error");
+  });
+
+  it("un lote que cancela su propia petición termina", async () => {
+    const lote = (mensajes: unknown[]) => POST(new Request("https://vennett.app/api/mcp", { method: "POST", headers: { ...CABECERAS, "mcp-protocol-version": "2025-06-18" }, body: JSON.stringify(mensajes) }));
+    const cancelar = { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 8 } };
+    const lista = { jsonrpc: "2.0", id: 8, method: "tools/list" };
+    const leer = async (r: Response) => Promise.race([r.text(), new Promise<string>((ok) => setTimeout(() => ok("ABIERTA"), 1500))]);
+    const solo = await lote([lista, cancelar]);
+    expect(await leer(solo)).toBe("");
+    expect(solo.status).toBe(202);
+    expect(await leer(await lote([lista, cancelar, { jsonrpc: "2.0", id: 9, method: "ping" }]))).toContain('"id":9');
+  });
+
+  it("un lote normal con tools/list y tools/call responde a todo", async () => {
+    const r = await POST(new Request("https://vennett.app/api/mcp", {
+      method: "POST",
+      headers: { ...CABECERAS, "mcp-protocol-version": "2025-06-18" },
+      body: JSON.stringify([
+        { jsonrpc: "2.0", method: "notifications/initialized" },
+        { jsonrpc: "2.0", id: 1, method: "tools/list" },
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "run_financial_calculator", arguments: { calculator: "compound_interest", monthly_contribution: 200, annual_rate_pct: 7, years: 30 } } },
+      ]),
+    }));
+    const texto = await r.text();
+    expect(r.status, texto).toBe(200);
+    // El lote responde en SSE: cada respuesta va en un evento data:.
+    const cuerpo = texto.split("\n").filter((l) => l.startsWith("data:")).map((l) => JSON.parse(l.slice(5).trim()) as { id: unknown; result?: { tools?: unknown[]; structuredContent?: Record<string, unknown> } });
+    expect(cuerpo.map((m) => m.id)).toEqual([1, 2]);
+    expect((cuerpo[0].result?.tools ?? []).length).toBeGreaterThan(0);
+    expect((cuerpo[1].result?.structuredContent as Record<string, number>)?.total_contributed).toBe(72000);
+  });
+
+  it("un lote vacío no deja la conexión abierta", async () => {
+    const r = await POST(new Request("https://vennett.app/api/mcp", {
+      method: "POST",
+      headers: { ...CABECERAS, "mcp-protocol-version": "2025-06-18" },
+      body: "[]",
+    }));
+    const cuerpo = await Promise.race([r.text(), new Promise<string>((ok) => setTimeout(() => ok("ABIERTA"), 1500))]);
+    expect(cuerpo).not.toBe("ABIERTA");
+    expect(r.status, cuerpo).toBe(400);
+    expect(cuerpo).toContain("error");
+  });
+
   it("rechaza cabeceras de enrutado que no coinciden con el cuerpo", async () => {
     const r = await moderna("tools/list", {}, { "mcp-method": "tools/call" });
     expect(r.status).toBe(400);

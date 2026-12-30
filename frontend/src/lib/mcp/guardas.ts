@@ -62,6 +62,20 @@ export function conLimitePorUsuario(manejador: Manejador, porMinuto: number): Ma
   };
 }
 
+type Mensaje = { id?: unknown; method?: unknown; params?: { requestId?: unknown } } | null;
+
+/** Quita de un lote lo que el propio lote cancela: nunca tendría respuesta y la conexión no se cerraría. */
+export function sinCanceladas(cuerpo: string): string | null {
+  if (!cuerpo.trimStart().startsWith("[")) return cuerpo;
+  let lote: unknown;
+  try { lote = JSON.parse(cuerpo); } catch { return cuerpo; }
+  const mensajes = lote as Mensaje[];
+  const canceladas = new Set(mensajes.filter((m) => m?.method === "notifications/cancelled").map((m) => m?.params?.requestId));
+  if (!canceladas.size) return cuerpo;
+  const quedan = mensajes.filter((m) => m?.method !== "notifications/cancelled" && !(m?.method !== undefined && m?.id !== undefined && canceladas.has(m.id)));
+  return quedan.length ? JSON.stringify(quedan) : null;
+}
+
 export function conGuardas(manejador: Manejador, { habilitado, porMinutoIp }: OpcionesGuardas): Manejador {
   return async (request) => {
     if (!habilitado()) return texto(404, "Not Found\n");
@@ -74,8 +88,15 @@ export function conGuardas(manejador: Manejador, { habilitado, porMinutoIp }: Op
     if (request.method === "POST") {
       const declarado = Number(request.headers.get("content-length") ?? "0");
       if (declarado > MAX_BYTES) return texto(413, "Request too large\n");
-      const copia = request.clone();
-      if ((await copia.text()).length > MAX_BYTES) return texto(413, "Request too large\n");
+      const cuerpo = await request.clone().text();
+      if (cuerpo.length > MAX_BYTES) return texto(413, "Request too large\n");
+      const limpio = sinCanceladas(cuerpo);
+      if (limpio === null) return new Response(null, { status: 202 });
+      if (limpio !== cuerpo) {
+        const cabeceras = new Headers(request.headers);
+        cabeceras.delete("content-length");
+        return manejador(new Request(request.url, { method: "POST", headers: cabeceras, body: limpio, signal: request.signal }));
+      }
     }
     return manejador(request);
   };
