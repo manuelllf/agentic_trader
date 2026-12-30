@@ -28,7 +28,8 @@ vi.mock("@/lib/liga/supabase", () => ({
   destinoSeguro: (next: string | null, porDefecto = "/liga") => (next?.startsWith("/") ? next : porDefecto),
   codificarDestino: (next: string | null) => next,
 }));
-vi.mock("@/lib/liga/api", () => ({ misEstrategias: mocks.misEstrategias }));
+vi.mock("@/lib/liga/api", () => ({ misEstrategias: mocks.misEstrategias, getYo: async () => null }));
+vi.mock("../../_ui/Bienvenida", () => ({ Bienvenida: () => null, esperarBienvenida: async () => {} }));
 vi.mock("@/lib/liga/avisos", () => ({
   destinoConAvisos: (origen: string, destino: string) => mocks.destinoConAvisos(origen, destino),
 }));

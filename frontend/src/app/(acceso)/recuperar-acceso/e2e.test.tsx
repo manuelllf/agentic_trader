@@ -115,6 +115,8 @@ vi.mock("@/lib/liga/api", async (importOriginal) => {
 const nav = vi.hoisted(() => ({ irAPagina: vi.fn() }));
 vi.mock("@/lib/navegar", () => ({ irAPagina: nav.irAPagina }));
 
+vi.mock("@/app/(liga)/_ui/Bienvenida", () => ({ Bienvenida: () => null, esperarBienvenida: async () => {} }));
+
 vi.mock("next-intl", async (importOriginal) => {
   const real = await importOriginal<typeof import("next-intl")>();
   return {

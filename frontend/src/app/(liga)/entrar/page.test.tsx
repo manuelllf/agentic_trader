@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   signInWithPassword: vi.fn(), signInWithOAuth: vi.fn(), getNivel: vi.fn(), entrarConAlias: vi.fn(),
   solicitarCorreo: vi.fn(), misEstrategias: vi.fn(), irAPagina: vi.fn(),
   listFactors: vi.fn(), challengeAndVerify: vi.fn(), solicitarRecuperacion: vi.fn(),
+  getYo: vi.fn(async () => ({ alias: "marta" }) as { alias: string } | null), esperar: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/liga/supabase", () => ({
   useSupabase: () => ({
@@ -32,9 +33,13 @@ vi.mock("@/lib/navegar", () => ({ irAPagina: mocks.irAPagina }));
 vi.mock("@/lib/liga/api", () => ({
   entrarConAlias: mocks.entrarConAlias,
   misEstrategias: mocks.misEstrategias,
+  getYo: async () => mocks.getYo(),
   solicitarRecuperacion: mocks.solicitarRecuperacion,
 }));
 vi.mock("@/lib/liga/registro", () => ({ solicitarCorreo: mocks.solicitarCorreo }));
+vi.mock("../_ui/Bienvenida", async (original) => ({
+  ...(await original<object>()), esperarBienvenida: async () => mocks.esperar(),
+}));
 vi.mock("../_ui/MarcoAcceso", () => ({ MarcoAcceso: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("../_ui/AccesoProveedor", () => ({
   BotonGoogle: ({ texto, onClick, disabled }: { texto: string; onClick: () => void; disabled?: boolean }) =>
@@ -138,6 +143,18 @@ it("un next explicito gana aunque no haya estrategias", async () => {
   await montar("persona@example.com");
   expect(mocks.misEstrategias).not.toHaveBeenCalled();
   expect(mocks.irAPagina).toHaveBeenCalledWith("/mias");
+});
+it("al entrar saluda por el nombre, quita el formulario y no navega hasta acabar el saludo", async () => {
+  loginCorrecto();
+  mocks.getYo.mockResolvedValue({ alias: "marta" });
+  let acabar = () => {};
+  mocks.esperar.mockReturnValue(new Promise<void>((listo) => { acabar = listo; }));
+  await montar("persona@example.com");
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("Hola, marta");
+  expect(host.querySelector("form")).toBeNull();
+  expect(mocks.irAPagina).not.toHaveBeenCalled();
+  await act(async () => acabar());
+  expect(mocks.irAPagina).toHaveBeenCalledTimes(1);
 });
 it("si falla la lectura de estrategias cae al destino de siempre sin bloquear", async () => {
   loginCorrecto();

@@ -1,0 +1,24 @@
+/* Paso del acceso a la app: la marca se dibuja, sus dos velas suben y aparece el saludo. */
+.lg main.bienvenida {
+  position: fixed; inset: 0; z-index: 1000; max-width: none; margin: 0; padding: 24px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  background: var(--bg); color: var(--ink); transition: background-color .3s ease, color .3s ease;
+}
+.lg .bienvenida-marca { width: min(220px, 60vw); height: auto; overflow: visible; }
+.lg .bienvenida-saludo { min-height: 28px; margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: var(--ink2); text-align: center; overflow-wrap: anywhere; }
+.lg .bienvenida-saludo span { display: inline-block; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lg .bienvenida-marca path { transform-box: fill-box; transform-origin: 50% 100%; }
+  .lg .bienvenida-marca path:nth-child(1) { animation: bienvenida-aparece .4s ease-out both; }
+  .lg .bienvenida-marca path:nth-child(2) { animation: bienvenida-vela .5s cubic-bezier(.32, .72, 0, 1) .2s both; }
+  .lg .bienvenida-marca path:nth-child(3) {
+    animation: bienvenida-vela .5s cubic-bezier(.32, .72, 0, 1) .34s both,
+      bienvenida-late 1.2s ease-in-out 1.5s infinite;
+  }
+  .lg .bienvenida-saludo span { animation: bienvenida-sube .4s cubic-bezier(.32, .72, 0, 1) .45s both; }
+}
+@keyframes bienvenida-aparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bienvenida-vela { from { opacity: 0; transform: scaleY(.15); } to { opacity: 1; transform: none; } }
+@keyframes bienvenida-sube { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes bienvenida-late { 50% { opacity: .45; } }

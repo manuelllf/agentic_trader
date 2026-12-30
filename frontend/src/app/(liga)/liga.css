@@ -301,9 +301,45 @@ html[data-theme="dark"] .lg .pwa-install, .salas .pwa-install {
 .lg .empty p { margin-top: 6px; font-size: 16px; line-height: 1.5; color: var(--ink2); }
 .lg .empty .btn { margin-top: 16px; }
 
+/* Esqueletos: un solo tono de hueso por tema, sin destello; aparecen tras 180 ms y el dato entra con fundido. */
+.lg { --esq: color-mix(in srgb, var(--ink) 24%, transparent); }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .lg { --esq: color-mix(in srgb, var(--ink) 30%, transparent); }
+}
+html[data-theme="dark"] .lg { --esq: color-mix(in srgb, var(--ink) 30%, transparent); }
 .lg .esqueleto { display: flex; flex-direction: column; }
 .lg .esqueleto-fila { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
-.lg .esqueleto-bloque { flex: 0 0 auto; border-radius: var(--control-radius); background: var(--surface2); }
+.lg .esqueleto-bloque { flex: 0 0 auto; border-radius: var(--control-radius); background: var(--esq); }
+.lg .esq-lin { display: inline-block; vertical-align: top; background: var(--esq); border-radius: 3px; flex: none; }
+.lg .esq-bloque { display: inline-block; vertical-align: top; background: var(--esq); flex: none; }
+.lg .esq-graf { position: relative; background: transparent; }
+.lg .esq-graf::after {
+  content: ""; position: absolute; left: 2px; right: 2px; top: 50%; height: 2px; margin-top: -1px;
+  border-radius: 2px; background: var(--esq);
+}
+.lg .esqueleto-bloque.fi-graf-esq, .lg .esqueleto-bloque.mi-graf-esq, .lg .esqueleto-bloque.em-graf-esq,
+.lg .esqueleto-bloque.mi-esq-curva {
+  background: transparent; position: relative;
+}
+.lg .esqueleto-bloque.fi-graf-esq::after, .lg .esqueleto-bloque.mi-graf-esq::after,
+.lg .esqueleto-bloque.em-graf-esq::after, .lg .esqueleto-bloque.mi-esq-curva::after {
+  content: ""; position: absolute; left: 2px; right: 2px; top: 50%; height: 2px; margin-top: -1px;
+  border-radius: 2px; background: var(--esq);
+}
+.lg :is(.esqueleto, .lv-esqueleto, .mi-esq, .cu-esq-cards, .fi-esq-bloque, .avisos-esqueletos, .cr .cr-esq) {
+  opacity: 0; animation: esq-aparece .22s ease-out 180ms forwards;
+}
+.lg .lv-esqueleto .crest { width: 34px; height: 34px; }
+html:not([data-sin-sesion]) .lg .lv-esqueleto .lv-fila-abre { position: relative; }
+.lg .esq-funde { animation: esq-funde .22s ease-out; }
+@keyframes esq-aparece { to { opacity: 1; } }
+@keyframes esq-funde { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .lg :is(.esqueleto, .lv-esqueleto, .mi-esq, .cu-esq-cards, .fi-esq-bloque, .avisos-esqueletos, .cr .cr-esq) {
+    animation: none; opacity: 1;
+  }
+  .lg .esq-funde { animation: none; }
+}
 
 /* Cuenta: entrar y verificación en dos pasos. */
 .lg .form { display: flex; flex-direction: column; gap: 22px; margin-top: 28px; }
@@ -461,6 +497,28 @@ html[data-theme="dark"] .lg .pwa-install, .salas .pwa-install {
   ::view-transition-old(barra-pastilla) { animation-name: pastilla-funde-sale; }
   ::view-transition-new(barra-pastilla) { animation-name: pastilla-funde-entra; }
   .lg .tabbar svg, .lg .tabbar a { transition: none; }
+}
+
+/* Cambio de pestaña: lo viejo se retira pronto, el fondo se funde y lo nuevo entra desde el lado al que se va,
+   sin que los dos textos se lean a la vez. La barra es la de verdad y su pastilla viaja bajo los iconos. */
+html[data-cambio] { --cambio-dx: 20px; --cambio-dy: 0px; }
+html[data-cambio="atras"] { --cambio-dx: -20px; }
+html[data-cambio] .lg main.scroll { view-transition-name: cambio-contenido; }
+html[data-cambio] .lg .tabbar { view-transition-name: cambio-barra; }
+html[data-cambio] .lg .tabbar .barra-pastilla { view-transition-name: none; animation: cambio-pastilla .32s cubic-bezier(.32, .72, 0, 1); }
+html[data-cambio]::view-transition-group(cambio-contenido), html[data-cambio]::view-transition-group(cambio-barra) { animation: none; }
+html[data-cambio]::view-transition-old(cambio-barra) { display: none; }
+html[data-cambio]::view-transition-new(cambio-barra) { animation: none; }
+html[data-cambio]::view-transition-old(root), html[data-cambio]::view-transition-new(root) { animation-duration: .3s; }
+html[data-cambio]::view-transition-old(cambio-contenido) { animation: cambio-sale .09s linear both; }
+html[data-cambio]::view-transition-new(cambio-contenido) { animation: cambio-entra .28s cubic-bezier(.2, .7, .2, 1) .06s both; }
+@keyframes cambio-pastilla { from { left: calc(4px + var(--cambio-desde, var(--indice, 0)) * (100% - 8px) / 5); } }
+@keyframes cambio-sale { from { transform: translateY(var(--cambio-y, 0)); } to { opacity: 0; transform: translateY(var(--cambio-y, 0)); } }
+@keyframes cambio-entra { from { opacity: 0; transform: translate(var(--cambio-dx), var(--cambio-dy)); } }
+@media (min-width: 1024px) { html[data-cambio] { --cambio-dx: 0px; --cambio-dy: 10px; } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-cambio] { --cambio-dx: 0px; --cambio-dy: 0px; }
+  html[data-cambio] .lg .tabbar .barra-pastilla { animation: none; }
 }
 
 /* Barra de abajo en móvil y tablet (maqueta v12, DESIGN §6): cápsula flotante con material. El escritorio tiene su riel. */

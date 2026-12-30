@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { indiceDePestana, navegarConTransicion, terminarTransicion } from "./BarraPestanas";
+import { cambiarDePestana } from "./navegacionLiga";
 
 vi.mock("../_avisos/Campana", () => ({ Campana: () => null }));
 vi.mock("@/lib/liga/cache", () => ({ precargar: vi.fn() }));
@@ -21,6 +22,39 @@ describe("indiceDePestana", () => {
 
   it("sin pestaña activa no hay pastilla", () => {
     expect(indiceDePestana(null)).toBeNull();
+  });
+});
+
+describe("cambiarDePestana", () => {
+  const raiz = document.documentElement;
+  it.each([[0, 3, "adelante"], [4, 1, "atras"], [null, 2, "adelante"]])(
+    "de %s a %s va hacia %s y la marca se quita al acabar", async (desde, hasta, sentido) => {
+      let acabar = () => {};
+      const finished = new Promise<void>((listo) => { acabar = listo; });
+      cambiarDePestana(desde, hasta, () => ({ finished }));
+      expect(raiz.dataset.cambio).toBe(sentido);
+      expect(raiz.style.getPropertyValue("--cambio-desde")).toBe(desde === null ? "" : String(desde));
+      acabar();
+      await finished;
+      await Promise.resolve();
+      expect(raiz.dataset.cambio).toBeUndefined();
+      expect(raiz.style.getPropertyValue("--cambio-desde")).toBe("");
+    });
+
+  it("un segundo cambio no pierde su marca cuando acaba el primero", async () => {
+    let acabar = () => {};
+    const finished = new Promise<void>((listo) => { acabar = listo; });
+    cambiarDePestana(0, 3, () => ({ finished }));
+    cambiarDePestana(3, 1, () => ({ finished: new Promise(() => {}) }));
+    acabar();
+    await finished;
+    await Promise.resolve();
+    expect(raiz.dataset.cambio).toBe("atras");
+  });
+
+  it("sin transición de vista no deja marca", () => {
+    cambiarDePestana(0, 1, () => undefined);
+    expect(raiz.dataset.cambio).toBeUndefined();
   });
 });
 

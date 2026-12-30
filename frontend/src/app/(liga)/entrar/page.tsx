@@ -13,7 +13,7 @@ import { irAPagina } from "@/lib/navegar";
 import { GOOGLE_ACTIVO, APPLE_ACTIVO } from "@/lib/liga/proveedores";
 import { Boton, CampoClave } from "../_ui";
 import { BotonGoogle, Separador } from "../_ui/AccesoProveedor";
-import { entrarConAlias, misEstrategias, solicitarRecuperacion } from "@/lib/liga/api";
+import { entrarConAlias, getYo, misEstrategias, solicitarRecuperacion } from "@/lib/liga/api";
 import { OpcionRadio } from "../_ui/OpcionRadio";
 import {
   desdeFactor, etiquetaMetodo, fechaLarga, subMetodo, type MetodoTotp,
@@ -21,6 +21,7 @@ import {
 import { leerEnlaceRecuperacionGuardado } from "@/lib/liga/enlaceRecuperacion";
 import { urlVueltaAuth } from "@/lib/liga/procedencia";
 import { codificarDestino, destinoSeguro, useSupabase } from "@/lib/liga/supabase";
+import { Bienvenida, esperarBienvenida } from "../_ui/Bienvenida";
 import { MarcoAcceso } from "../_ui/MarcoAcceso";
 import { mensajeErrorLogin } from "@/lib/liga/login";
 import { solicitarCorreo } from "@/lib/liga/registro";
@@ -42,6 +43,8 @@ export default function Entrar() {
   const [correoSinConfirmar, setCorreoSinConfirmar] = useState(false);
   const [reenviado, setReenviado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [dentro, setDentro] = useState(false);
+  const [alias, setAlias] = useState<string | null>();
   const [metodos, setMetodos] = useState<MetodoTotp[]>([]);
   const [metodoElegido, setMetodoElegido] = useState(0);
   const [faseRecuperacion, setFaseRecuperacion] = useState<
@@ -111,17 +114,20 @@ export default function Entrar() {
   };
 
   const seguir = async () => {
-    if (next) {
-      irAPagina(destino);
-      return;
+    const saludo = esperarBienvenida();
+    setDentro(true);
+    getYo().then((yo) => setAlias(yo?.alias ?? null), () => setAlias(null));
+    let ruta = destino;
+    if (!next) {
+      try {
+        const estrategias = await misEstrategias();
+        if (Array.isArray(estrategias) && estrategias.length === 0) ruta = "/crear";
+      } catch {
+        // Si no se pueden leer las estrategias, se entra donde siempre.
+      }
     }
-    try {
-      const estrategias = await misEstrategias();
-      irAPagina(Array.isArray(estrategias) && estrategias.length === 0 ? "/crear" : destino);
-    } catch {
-      // Si no se pueden leer las estrategias, se entra donde siempre.
-      irAPagina(destino);
-    }
+    await saludo;
+    irAPagina(ruta);
   };
 
   const entrar = async (e: React.FormEvent) => {
@@ -229,6 +235,8 @@ export default function Entrar() {
   };
 
   const sociales = GOOGLE_ACTIVO || APPLE_ACTIVO;
+
+  if (dentro) return <Bienvenida alias={alias} />;
 
   return (
     <MarcoAcceso

@@ -5,10 +5,11 @@ import { normalizeLocale } from "@/i18n/locale";
 import { quitarIdioma, rutaEnIdioma } from "@/i18n/rutas";
 import Link from "@/components/Enlace";
 import { useEffect, useRef, useState } from "react";
-import { misEstrategias } from "@/lib/liga/api";
+import { getYo, misEstrategias } from "@/lib/liga/api";
 import { destinoConAvisos } from "@/lib/liga/avisos";
 import { decodificarProcedencia, enviarProcedencia } from "@/lib/liga/procedencia";
 import { codificarDestino, destinoSeguro, supabase, useSupabase } from "@/lib/liga/supabase";
+import { Bienvenida, esperarBienvenida } from "../../_ui/Bienvenida";
 import "../../_ui/marco-publico.css";
 
 // Mismo criterio que entrar: sin estrategias y sin destino explícito, la cuenta nueva va a Crear.
@@ -28,6 +29,8 @@ export default function Callback() {
   const sb = useSupabase();
   const iniciado = useRef(false);
   const [fallo, setFallo] = useState(false);
+  const [dentro, setDentro] = useState(false);
+  const [alias, setAlias] = useState<string | null>();
   // Sin cliente de Supabase no hay forma de cambiar el enlace por sesión: se marca durante el render, no en el efecto.
   if (sb === null && !fallo) setFallo(true);
 
@@ -43,6 +46,15 @@ export default function Callback() {
     const destino = rutaEnIdioma(destinoSeguro(codificarDestino(parametros.get("next"))), idioma);
     const procedencia = recuperacion ? null : decodificarProcedencia(parametros.get("de"));
     if (!sb) return;
+    const entrar = async () => {
+      if (recuperacion) { window.location.replace(destino); return; }
+      const saludo = esperarBienvenida();
+      setDentro(true);
+      getYo().then((yo) => setAlias(yo?.alias ?? null), () => setAlias(null));
+      const siguiente = await destinoConAvisos("confirmar", await destinoTrasEntrar(destino));
+      await saludo;
+      window.location.replace(siguiente);
+    };
     void (async () => {
       try {
         const tipoOtp = tipo === "magiclink" || tipo === "recovery" ? tipo : null;
@@ -53,9 +65,7 @@ export default function Callback() {
             : await supabase()!.auth.exchangeCodeForSession(code!);
           if (!resultado.error) {
             if (procedencia) void enviarProcedencia(procedencia, resultado.data?.session?.access_token);
-            const trasEntrar = recuperacion ? destino : await destinoTrasEntrar(destino);
-            const siguiente = recuperacion ? trasEntrar : await destinoConAvisos("confirmar", trasEntrar);
-            window.location.replace(siguiente); return;
+            await entrar(); return;
           }
         }
       } catch { /* el intercambio falló: se comprueba si ya hay sesión abajo */ }
@@ -64,13 +74,13 @@ export default function Callback() {
       const sesion = await supabase()!.auth.getSession().then(r => r.data.session, () => null);
       if (sesion) {
         if (procedencia) void enviarProcedencia(procedencia, sesion.access_token);
-        const trasEntrar = recuperacion ? destino : await destinoTrasEntrar(destino);
-        const siguiente = recuperacion ? trasEntrar : await destinoConAvisos("confirmar", trasEntrar);
-        window.location.replace(siguiente);
+        await entrar();
       }
       else setFallo(true);
     })();
   }, [sb, idioma]);
+
+  if (dentro && !fallo) return <Bienvenida alias={alias} />;
 
   return <main className="sencilla auth-callback">
     {fallo ? <>

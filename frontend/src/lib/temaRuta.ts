@@ -51,8 +51,19 @@ export function haySesionGuardada(): boolean {
   }
 }
 
-export function aplicarTema(ruta: string, conSesion: boolean): void {
+let entrando = false;
+
+/** Mientras se saluda, el acceso ya viste el tema de la app; devuelve cómo dejar de hacerlo. */
+export function vestirDeApp(): () => void {
+  entrando = true;
+  aplicarTema("/liga", true);
+  return () => { entrando = false; };
+}
+
+export function aplicarTema(rutaPedida: string, sesionPedida: boolean): void {
   if (typeof document === "undefined") return;
+  const ruta = entrando ? "/liga" : rutaPedida;
+  const conSesion = entrando || sesionPedida;
   const valor = atributoTema(ruta, conSesion);
   const raiz = document.documentElement;
   if (valor) raiz.setAttribute("data-theme", valor);

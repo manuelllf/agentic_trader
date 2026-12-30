@@ -83,20 +83,21 @@ export function indiceDePestana(clave: string | null): number | null {
   return i >= 0 ? i : null;
 }
 
-type DocumentoConTransicion = Document & { startViewTransition?: (cambio: () => Promise<void>) => unknown };
+type TransicionVista = { finished?: Promise<unknown> } | undefined;
+type DocumentoConTransicion = Document & { startViewTransition?: (cambio: () => Promise<void>) => TransicionVista };
 let terminarCambio: (() => void) | null = null;
 
 /** Cambia de pestaña con transición de vista (maqueta v1): la pastilla viaja y el contenido se funde.
  *  Sin soporte, cambia sin animar. La transición termina cuando la ruta nueva ya está pintada. */
 export function navegarConTransicion(href: string, router: { push: (href: string) => void },
-  doc: DocumentoConTransicion = document, limpiarPendiente?: () => void): void {
+  doc: DocumentoConTransicion = document, limpiarPendiente?: () => void): TransicionVista {
   if (!doc.startViewTransition) {
     router.push(href);
-    return;
+    return undefined;
   }
   // El pendiente se apaga antes de la foto antigua de la transición, no en un efecto posterior.
   limpiarPendiente?.();
-  doc.startViewTransition(() => new Promise<void>((resolver) => {
+  return doc.startViewTransition(() => new Promise<void>((resolver) => {
     terminarCambio = resolver;
     router.push(href);
     // Si la ruta nueva no llega (error, o no hay barra que avise), la pantalla no se queda congelada.
@@ -104,6 +105,28 @@ export function navegarConTransicion(href: string, router: { push: (href: string
       if (terminarCambio === resolver) { terminarCambio = null; resolver(); }
     }, 1200);
   }));
+}
+
+let cambioEnCurso = 0;
+
+/** Cambio entre pestañas: marca en <html> hacia qué lado se va (y desde dónde viaja la pastilla)
+ *  solo mientras dura. Las reglas están en liga.css, bajo `data-cambio`. */
+export function cambiarDePestana(desde: number | null, hasta: number | null,
+  navegar: () => TransicionVista): void {
+  const raiz = document.documentElement;
+  const turno = ++cambioEnCurso;
+  raiz.dataset.cambio = desde !== null && hasta !== null && hasta < desde ? "atras" : "adelante";
+  raiz.style.setProperty("--cambio-y", `${-window.scrollY}px`);
+  if (desde !== null) raiz.style.setProperty("--cambio-desde", String(desde));
+  const limpiar = () => {
+    if (turno !== cambioEnCurso) return;
+    delete raiz.dataset.cambio;
+    raiz.style.removeProperty("--cambio-y");
+    raiz.style.removeProperty("--cambio-desde");
+  };
+  const fin = navegar()?.finished;
+  if (fin) fin.then(limpiar, limpiar);
+  else limpiar();
 }
 
 /** Pone fin a la transición en curso. */
@@ -210,7 +233,10 @@ export function useNavegacionLiga() {
     if (plano) {
       event.preventDefault();
       marcarPendiente(destino);
-      navegarConTransicion(rutaEnIdioma(destino, idioma), router, document, () => marcarPendiente(null));
+      const origen = PESTANAS.find((p) => activaEn(p.clave, ruta, origenFicha))?.clave ?? null;
+      const llegada = PESTANAS.find((p) => hrefDe(p.clave, p.href) === destino)?.clave ?? null;
+      cambiarDePestana(indiceDePestana(origen), indiceDePestana(llegada), () =>
+        navegarConTransicion(rutaEnIdioma(destino, idioma), router, document, () => marcarPendiente(null)));
     }
   };
 
