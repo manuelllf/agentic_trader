@@ -8,6 +8,7 @@ sin copias ni escrituras al cerrar el escaneo. La API pública cachea el resulta
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
 import time
@@ -28,6 +29,8 @@ from app.liga.procesos import datos as procesos_datos
 from app.liga.procesos.componentes import tickers_componentes_sp500
 from app.liga.procesos.comun import TZ_BOLSA, ErrorProceso, ProcesoOcupado
 from app.per import PER_MINIMO_CONOCIDO
+
+logger = logging.getLogger(__name__)
 
 FILAS_PUBLICAS = 25          # filas que sirve la API pública (el snapshot guarda hasta 50)
 TOPE_FILAS = 50
@@ -1115,6 +1118,7 @@ _CACHE_FOTOS: OrderedDict[tuple[int, int], dict[str, Any]] = OrderedDict()
 _CACHE_FOTOS_MAX = 4
 _CACHE_LOCK = threading.RLock()
 _CACHE_TTL = 3600.0
+_CACHE_MARGEN = 900.0  # el trabajo pasa cada 5 min: renueva con holgura
 _CACHE_ESPERA = 10.0  # nadie espera el vuelo sin tope sosteniendo su conexión de la BD
 
 
@@ -1134,8 +1138,9 @@ def _copia_anterior(clave_cache: tuple[int, int]) -> dict[str, Any] | None:
     return None if entrada is None else _copia_resultado(entrada[1])
 
 
-def calcular_pantallas(db: Session) -> dict[str, Any]:
-    """Evalúa las pantallas disponibles sobre el escaneo vigente, con caché en memoria."""
+def calcular_pantallas(db: Session, margen: float = 0.0) -> dict[str, Any]:
+    """Evalúa las pantallas disponibles sobre el escaneo vigente, con caché en memoria.
+    `margen` renueva la copia esos segundos antes de que caduque."""
     vigente = escaneo_vigente(db)
     if vigente is None:
         return {"scan_run_id": None, "scan_at": None, "por_clave": {}}
@@ -1145,9 +1150,14 @@ def calcular_pantallas(db: Session) -> dict[str, Any]:
         return {"scan_run_id": scan_run_id, "scan_at": scan_at, "por_clave": {}}
     previo = _escaneo_anterior(db, scan_at, scan_run_id)
     clave_cache = (scan_run_id, int(previo["id"]) if previo is not None else 0)
+    guardada = _CACHE.get(clave_cache)
+    if guardada is not None and time.monotonic() - guardada[0] < _CACHE_TTL - margen:
+        return _copia_resultado(guardada[1])
+    # Con copia del mismo escaneo nadie espera a quien ya la está renovando.
+    espera = 0.0 if guardada is not None else _CACHE_ESPERA
     # Un solo vuelo con espera acotada: sin el candado, cada petición simultánea recomputaba
     # el escaneo entero; esperándolo sin tope, una consulta colgada agotaría el pool (20).
-    if not _CACHE_LOCK.acquire(timeout=_CACHE_ESPERA):
+    if not _CACHE_LOCK.acquire(timeout=espera):
         anterior = _copia_anterior(clave_cache)
         if anterior is not None:
             return anterior
@@ -1155,7 +1165,7 @@ def calcular_pantallas(db: Session) -> dict[str, Any]:
             "Las pantallas se están calculando ahora mismo; vuelve en un momento.")
     try:
         entrada = _CACHE.get(clave_cache)
-        if entrada is not None and time.monotonic() - entrada[0] < _CACHE_TTL:
+        if entrada is not None and time.monotonic() - entrada[0] < _CACHE_TTL - margen:
             return _copia_resultado(entrada[1])
         filas = _filas_de_escaneo(db, scan_run_id, vigente["foto_id"])
         if not filas:
@@ -1186,6 +1196,18 @@ def calcular_pantallas(db: Session) -> dict[str, Any]:
         return resultado
     finally:
         _CACHE_LOCK.release()
+
+
+def mantener_caliente() -> None:
+    """Renueva la copia antes de que caduque: la llaman el arranque y el trabajo periódico, para
+    que ninguna visita pague el cálculo del escaneo entero."""
+    from app.liga.db import sesion_como
+
+    try:
+        with sesion_como(None) as db:
+            calcular_pantallas(db, margen=_CACHE_MARGEN)
+    except Exception:  # noqa: BLE001
+        logger.exception("No se pudieron calentar las pantallas")
 
 
 def detalle_pantalla(db: Session, clave: str) -> dict[str, Any] | None:

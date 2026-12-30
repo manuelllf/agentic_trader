@@ -972,6 +972,48 @@ def test_la_espera_por_el_vuelo_esta_acotada_y_sirve_la_copia_anterior(
         _limpiar_caches()
 
 
+def test_con_copia_caducada_nadie_espera_a_quien_la_renueva() -> None:
+    db = _DbContador()
+    _limpiar_caches()
+    try:
+        primero = p.calcular_pantallas(db)
+        p._CACHE[(10, 9)] = (time.monotonic() - p._CACHE_TTL - 1, p._CACHE[(10, 9)][1])
+
+        def retener() -> None:
+            with p._CACHE_LOCK:
+                time.sleep(1.0)
+
+        hilo = threading.Thread(target=retener)
+        hilo.start()
+        time.sleep(0.1)
+        inicio = time.monotonic()
+        assert p.calcular_pantallas(db)["por_clave"] == primero["por_clave"]
+        assert time.monotonic() - inicio < 0.5
+        hilo.join(timeout=10)
+    finally:
+        _limpiar_caches()
+
+
+def test_mantener_caliente_renueva_antes_de_que_caduque(monkeypatch: pytest.MonkeyPatch) -> None:
+    from contextlib import nullcontext
+
+    from app.liga import db as liga_db
+
+    monkeypatch.setattr(liga_db, "sesion_como", lambda _ident: nullcontext(_DbContador()))
+    _limpiar_caches()
+    try:
+        p.mantener_caliente()
+        hecha = p._CACHE[(10, 9)][0]
+        p.mantener_caliente()
+        assert p._CACHE[(10, 9)][0] == hecha  # reciente: no se repite el cálculo
+        p._CACHE[(10, 9)] = (time.monotonic() - p._CACHE_TTL + 60, p._CACHE[(10, 9)][1])
+        vieja = p._CACHE[(10, 9)][0]
+        p.mantener_caliente()
+        assert p._CACHE[(10, 9)][0] > vieja
+    finally:
+        _limpiar_caches()
+
+
 # ---- Integración contra Postgres (se salta sin LIGA_TEST_DATABASE_URL) ---------------------------
 
 URL = os.environ.get("LIGA_TEST_DATABASE_URL")

@@ -135,6 +135,9 @@ def _precalentar_mercado() -> None:
             calentar_clasificacion_portada()
         except Exception:
             logging.getLogger(__name__).exception("Calentar portada y clasificación falló")
+        from app.liga.procesos import pantallas
+
+        pantallas.mantener_caliente()
 
     threading.Thread(target=run, daemon=True, name="mercado-precalentado").start()
 

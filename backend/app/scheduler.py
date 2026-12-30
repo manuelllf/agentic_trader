@@ -451,6 +451,10 @@ def _liga_warm_job() -> None:
 
     if _sesion_mercado()[1]:
         calentar_clasificacion_portada()
+    # Las pantallas, a cualquier hora: tras un escaneo nuevo la primera visita las encuentra hechas.
+    from app.liga.procesos import pantallas
+
+    pantallas.mantener_caliente()
 
 
 def start_scheduler() -> None:
