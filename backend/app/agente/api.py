@@ -36,17 +36,18 @@ _CORTE_CHAT = Interruptor(ajustes.interruptor_fallos, ajustes.interruptor_pausa_
 
 
 def admin_agente(authorization: str = Header(default="")) -> Identidad:
-    """Sin token 401; sin 2FA 403; quien no es admin del agente, 404 para no revelar la ruta."""
+    """Sin token 401; token de cliente OAuth 403; quien no es admin del agente, 404 como una
+    ruta inexistente aunque falte el 2FA; admin sin 2FA, 403."""
     token = authorization.removeprefix("Bearer ").strip()
     if not token:
         raise HTTPException(401, "Entra en tu cuenta para seguir.")
     ident = verificar(token)
     rechazar_token_de_cliente(ident)
-    if ident.aal != "aal2":
-        raise HTTPException(403, "Falta el código de verificación en dos pasos.")
     admins = {u.strip() for u in ajustes.admin_ids.split(",") if u.strip()}
     if ident.uid not in admins:
         raise HTTPException(404, "Not Found")
+    if ident.aal != "aal2":
+        raise HTTPException(403, "Falta el código de verificación en dos pasos.")
     return ident
 
 

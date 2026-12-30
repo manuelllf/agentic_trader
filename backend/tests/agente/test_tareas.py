@@ -860,13 +860,7 @@ def test_salud_forma_correcta(base_real: None, monkeypatch: pytest.MonkeyPatch) 
                    Ejecucion(tarea="ejecucion", fecha_ny=D2, estado="fallida")])
     r = TestClient(servicio.app).get("/salud")
     assert r.status_code == 200
-    cuerpo = r.json()
-    assert cuerpo["ok"] is True
-    assert cuerpo["parada"] is False
-    assert cuerpo["ia"] == "cerrado"
-    assert cuerpo["ultimas"] == [
-        {"tarea": "ejecucion", "fecha_ny": "2026-11-18", "estado": "fallida"},
-        {"tarea": "despertar", "fecha_ny": "2026-11-17", "estado": "hecha"}]
+    assert r.json() == {"ok": True}
 
 
 def test_salud_sin_base_da_503(monkeypatch: pytest.MonkeyPatch) -> None:

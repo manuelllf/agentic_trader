@@ -12,14 +12,14 @@ from datetime import UTC, date, datetime, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import select, text
 
-from app.agente import api, base, interruptor, reloj
+from app.agente import api, base, reloj
 from app.agente.config import AgenteSettings, ajustes
-from app.agente.models import Ejecucion, Estado
+from app.agente.models import Ejecucion
 from app.agente.reloj import Tarea
 from app.agente.tareas import correr, liberar_huerfanas
 from app.mercado.calendario import TZ_NUEVA_YORK
@@ -27,7 +27,6 @@ from app.mercado.calendario import TZ_NUEVA_YORK
 logger = logging.getLogger(__name__)
 
 DIAS_RECUPERACION = 12
-ULTIMAS_EN_SALUD = 8
 REINTENTO_PUNTA_MINUTOS = 10
 REINTENTO_PUNTA_MAXIMO = 4 * 60
 _TAREAS_EN_PUNTA = (Tarea.DESPERTAR, Tarea.EXPLORACION, Tarea.CONSOLIDACION)
@@ -122,10 +121,42 @@ async def _vida(_: FastAPI) -> AsyncIterator[None]:
         planificador.shutdown(wait=False)
 
 
-app = FastAPI(lifespan=_vida)
+# Sin docs en ningún entorno: el esquema entero no se regala a quien pase por ahí.
+app = FastAPI(lifespan=_vida, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.middleware("http")
+async def _error_no_controlado(request: Request, call_next):
+    # Dentro de CORS: un 500 que escapara saldría sin CORS y parecería «sin conexión».
+    try:
+        return await call_next(request)
+    except Exception:
+        logger.exception("Error no controlado en el servicio del agente: %s %s",
+                         request.method, request.url.path)
+        return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
+
+
 app.add_middleware(
     CORSMiddleware, allow_origins=[o.strip() for o in ajustes.origenes.split(",") if o.strip()],
     allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+
+_CABECERAS_SEGURIDAD = {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+}
+
+
+@app.middleware("http")
+async def cabeceras_de_seguridad(request: Request, call_next):
+    # Por fuera de CORS, para que las lleven también los errores y los preflight.
+    respuesta = await call_next(request)
+    respuesta.headers.update(_CABECERAS_SEGURIDAD)
+    return respuesta
+
+
 app.include_router(api.router)
 
 
@@ -133,13 +164,8 @@ app.include_router(api.router)
 def salud() -> JSONResponse:
     try:
         with base.sesion() as s:
-            parada = bool(s.execute(select(Estado.parada).where(Estado.id == 1)).scalar())
-            filas = s.execute(
-                select(Ejecucion.tarea, Ejecucion.fecha_ny, Ejecucion.estado)
-                .order_by(Ejecucion.id.desc()).limit(ULTIMAS_EN_SALUD)).all()
+            s.execute(text("select 1"))
     except Exception:
         logger.exception("La base del agente no responde")
         return JSONResponse({"ok": False}, status_code=503)
-    ultimas = [{"tarea": t, "fecha_ny": f.isoformat(), "estado": e} for t, f, e in filas]
-    return JSONResponse({"ok": True, "parada": parada, "ia": interruptor.deepseek.estado.value,
-                         "ultimas": ultimas})
+    return JSONResponse({"ok": True})
