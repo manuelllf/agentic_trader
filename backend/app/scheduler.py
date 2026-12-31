@@ -444,6 +444,13 @@ def _liga_formar_job() -> None:
     formar.job()
 
 
+@recursos.medido("entradas tardías de la jornada")
+def _liga_entradas_tardias_job() -> None:
+    from app.liga import cambios
+
+    cambios.job()
+
+
 def _liga_warm_job() -> None:
     # Con la bolsa abierta las copias caducan a los 60 s: se recalientan aquí cada 5 min,
     # para que la primera visita tras un rato sin tráfico no pague el cálculo frío.
@@ -522,6 +529,10 @@ def start_scheduler() -> None:
     # Cada 5 minutos: si falta algo o el proceso se reinicia, vuelve a intentarlo solo.
     scheduler.add_job(_liga_formar_job, "interval", minutes=5, id="liga_formar",
                       replace_existing=True, coalesce=True)
+    # Liga: entre el corte y las 09:00 NY del día de inicio, recoge a quien se apuntó tras el
+    # corte y aún no tiene inscripción en la jornada formada (red tras la entrada al momento).
+    scheduler.add_job(_liga_entradas_tardias_job, "interval", minutes=5,
+                      id="liga_entradas_tardias", replace_existing=True, coalesce=True)
     scheduler.add_job(_liga_warm_job, "interval", minutes=5, id="liga_warm",
                       replace_existing=True, coalesce=True)
     # Liga: cierres de lo que está en cartera + SPY, 17:15 ET (cierre + margen de la fuente).

@@ -560,7 +560,8 @@ export type EstrategiaPatch = Partial<{
 
 // Ficha y estrategia comparten datos con las pantallas de edición: toda escritura los invalida.
 function invalidarEstrategia(id: string): void {
-  invalidar(`ficha:${id}`, `estrategia:${id}`);
+  // La ventana guarda la cartera ya formada: al editar, apuntar o cambiar la regla también cambia.
+  invalidar(`ficha:${id}`, `estrategia:${id}`, "ventana");
 }
 
 export async function actualizarEstrategia(
@@ -591,13 +592,19 @@ export async function crearReceta(
 
 export async function apuntar(id: string): Promise<Estrategia | string> {
   const r = await llamar<Estrategia>(`/liga/estrategias/${id}/apuntar`, { method: "POST" });
-  if (typeof r !== "string") invalidarEstrategia(id);
+  if (typeof r !== "string") {
+    invalidarEstrategia(id);
+    invalidar("portada", "seguimiento");
+  }
   return r;
 }
 
 export async function desapuntar(id: string): Promise<Estrategia | string> {
   const r = await llamar<Estrategia>(`/liga/estrategias/${id}/desapuntar`, { method: "POST" });
-  if (typeof r !== "string") invalidarEstrategia(id);
+  if (typeof r !== "string") {
+    invalidarEstrategia(id);
+    invalidar("portada", "seguimiento");
+  }
   return r;
 }
 

@@ -516,8 +516,35 @@ def borrar_estrategia(id: uuid.UUID, db: Session = Depends(db_usuario)) -> Respo
 
 @router.post("/estrategias/{id}/receta", response_model=RecetaOut, status_code=201)
 def crear_receta(id: uuid.UUID, body: RecetaIn,
+                 ident: Identidad = Depends(require_usuario),
                  db: Session = Depends(db_usuario)) -> RecetaOut:
-    cambios.exigir_fuera_de_la_ventana(db, id)
+    v = cambios.ventana_de(db, id)
+    if v is not None and v.fase == cambios.FASE_FORMANDO:
+        raise HTTPException(409, translate("liga_changes_forming"))
+    if v is not None and v.fase == cambios.FASE_CAMBIOS:
+        if not _LIMITE_CAMBIOS.permitido(ident.uid):
+            raise HTTPException(429, translate("liga_changes_too_fast"))
+        # Validar sin escribir y soltar la conexión de usuario antes de la IA y la transacción.
+        pregunta_limpia = (body.pregunta or "").strip() or None
+        valida = estrategias.validar_entrada(
+            body.idea, [r.model_dump() for r in body.reglas], body.excluidas, pregunta_limpia,
+            body.pesos, body.n_empresas, body.reparto, body.max_por_sector)
+        if pregunta_limpia:
+            moderacion.evaluar_lista(pregunta_limpia)
+        existe = db.execute(text("select 1 from liga.estrategias where id = :id"),
+                            {"id": id}).first()
+        if existe is None:
+            raise HTTPException(404, "No existe esa estrategia.")
+        nueva_receta = {
+            "idea": body.idea, "reglas": valida.reglas, "excluidas": list(valida.excluidas),
+            "catalogo_version": valida.catalogo_version, "pregunta": pregunta_limpia,
+            "pesos": valida.pesos, "n_empresas": valida.n_empresas,
+            "reparto": valida.reparto, "max_por_sector": valida.max_por_sector,
+        }
+        rs._liberar_conexion(db)
+        salida = cambios.reconstruir(
+            ident.uid, id, None, nueva_receta=nueva_receta, guardar_si_cerrada=True)
+        return RecetaOut(**salida)
     nueva = estrategias.crear_receta_bd(
         db, id, body.idea, [r.model_dump() for r in body.reglas], body.excluidas, body.pregunta,
         body.pesos, body.n_empresas, body.reparto, body.max_por_sector,
@@ -548,7 +575,16 @@ def _cambiar_estado(db: Session, id: uuid.UUID, estado: str) -> EstrategiaOut:  
 
 
 @router.post("/estrategias/{id}/apuntar", response_model=EstrategiaOut)
-def apuntar(id: uuid.UUID, db: Session = Depends(db_usuario)) -> EstrategiaOut:
+def apuntar(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
+            db: Session = Depends(db_usuario)) -> EstrategiaOut:
+    if cambios.hay_formada_en_ventana(db):
+        # Entrar en la jornada ya formada pide recalcular (y quizá IA): no insistir en ráfaga.
+        if not _LIMITE_CAMBIOS.permitido(ident.uid):
+            raise HTTPException(429, translate("liga_changes_too_fast"))
+        rs._liberar_conexion(db)
+        tarde = cambios.apuntar(ident.uid, id)
+        if tarde is not None:
+            return _a_salida(tarde)
     salida = _cambiar_estado(db, id, "apuntada")
     # Apuntada entra en la próxima jornada: clasificación, portada y ficha se olvidan.
     from app.liga.rutas_publicas import marcar_olvido, olvidar_todo
@@ -582,8 +618,26 @@ def optar_al_premio(id: uuid.UUID, db: Session = Depends(db_usuario)) -> list[Es
 
 
 @router.post("/estrategias/{id}/cada-dia-1", response_model=EstrategiaOut)
-def cada_dia_1(id: uuid.UUID, body: CadaDia1In, db: Session = Depends(db_usuario)) -> EstrategiaOut:
-    cambios.exigir_fuera_de_la_ventana(db, id)
+def cada_dia_1(id: uuid.UUID, body: CadaDia1In, ident: Identidad = Depends(require_usuario),
+               db: Session = Depends(db_usuario)) -> EstrategiaOut:
+    v = cambios.ventana_de(db, id)
+    if v is not None and v.fase == cambios.FASE_FORMANDO:
+        raise HTTPException(409, translate("liga_changes_forming"))
+    if v is not None and v.fase == cambios.FASE_CAMBIOS:
+        if not _LIMITE_CAMBIOS.permitido(ident.uid):
+            raise HTTPException(429, translate("liga_changes_too_fast"))
+        # En la ventana esta opción cambia qué cartera sale: se rehace en la misma operación.
+        existe = db.execute(text("select 1 from liga.estrategias where id = :id"),
+                            {"id": id}).first()
+        if existe is None:
+            raise HTTPException(404, "No existe esa estrategia.")
+        rs._liberar_conexion(db)
+        cambios.reconstruir(
+            ident.uid, id, None, cada_dia_1=body.opcion, guardar_si_cerrada=True)
+        fila = db.execute(text(f"select {_CAMPOS_ESTRATEGIA} from liga.estrategias "
+                               "where id = :id"), {"id": id}).one_or_none()
+        return _a_salida(fila)
+    # Sin ventana: cambia la opción y ya se aplicará en la próxima formación.
     try:
         with db.begin_nested():
             fila = db.execute(text(f"""

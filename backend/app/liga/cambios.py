@@ -9,24 +9,37 @@ que la propiedad de la estrategia se comprueba aquí, no con RLS."""
 
 from __future__ import annotations
 
+import logging
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from types import SimpleNamespace
 
 from fastapi import HTTPException
 from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app import precios
 from app.i18n import current_locale, translate
 from app.liga import estrategias
-from app.liga.models import Jornada, Posicion, Receta
+from app.liga.models import FormacionDegradada, Inscripcion, Jornada, Posicion, Receta
 from app.liga.motor.catalogo import RecetaNoValida, preparar, primer_fallo
 from app.liga.motor.mensajes import presentar
 from app.liga.nombres_empresas import corto, nombre_completo, nombres_referencia
 from app.liga.procesos import datos, formar
-from app.liga.procesos.comun import Fabrica, auditar, fabrica_sistema, sesion
+from app.liga.procesos.comun import (
+    TZ_BOLSA,
+    Fabrica,
+    ahora_utc,
+    auditar,
+    fabrica_sistema,
+    jornada_bloqueada,
+    sesion,
+)
+
+logger = logging.getLogger(__name__)
 
 FASE_FORMANDO = "formando"
 FASE_CAMBIOS = "cambios"
@@ -158,13 +171,26 @@ def ventanas_de(db: Session, estrategia_ids, ahora: datetime | None = None) -> d
     return salida
 
 
-def exigir_fuera_de_la_ventana(db: Session, estrategia_id: uuid.UUID | str,
-                               ahora: datetime | None = None) -> None:
-    """Mientras se forma y hasta que abre la semana, la estrategia solo admite
-    Cambiar y Recuperar."""
-    v = ventana_de(db, estrategia_id, ahora)
-    if v is not None and v.fase in (FASE_FORMANDO, FASE_CAMBIOS):
-        raise HTTPException(409, translate("liga_changes_locked"))
+_VENTANA_GLOBAL = text("""
+    select id, estado from liga.jornadas
+    where estado in ('programada', 'formada')
+      and cierre_inscripcion <= :ahora
+      and :ahora < ((dia_inicio + time '09:00') at time zone 'America/New_York')
+    order by dia_inicio
+    limit 1
+""")
+
+
+def hay_formada_en_ventana(db: Session, ahora: datetime | None = None) -> bool:
+    """Si hay una jornada formada y aún no han dado las 09:00 de Nueva York de su día de inicio:
+    lo que se apunte ahora entra en ella al momento, no en la siguiente."""
+    fila = db.execute(_VENTANA_GLOBAL, {"ahora": ahora_utc(ahora)}).one_or_none()
+    return fila is not None and fila.estado == "formada"
+
+
+def _plazo_de(j: Jornada) -> datetime:
+    """Las 09:00 de Nueva York del día en que la jornada empieza a jugar."""
+    return datetime.combine(j.dia_inicio, time(9, 0), tzinfo=TZ_BOLSA)
 
 
 # --- Cambiar y Recuperar ------------------------------------------------------------------------
@@ -190,15 +216,16 @@ def _sin_precio_de_la_formacion(db: Session, jornada_id: int) -> set[str]:
 
 
 def _cartera(db: Session, ctx: formar.Contexto, fila: SimpleNamespace, sin_precio: set[str],
-             sin_pregunta: str | None) -> formar.Entrada:
+             sin_pregunta: str | None, motivo_ia: str | None = None,
+             vaciar_si_cambio: bool = False) -> formar.Entrada:
     """La cartera con esta receta sobre la foto de la jornada. Un valor nuevo sin precio de compra
     se descarta y entra el siguiente, como en la formación."""
     excluir = set(sin_precio)
     for _ in range(_VUELTAS_PRECIOS):
         empresas = [e for e in ctx.empresas if e.ticker not in excluir]
         entrada, _omitida, _aviso = formar.entrada_de(
-            db, ctx, empresas, excluir, fila, forzar_sin_pregunta=sin_pregunta,
-            vaciar_si_cambio=False)
+            db, ctx, empresas, excluir, fila, motivo_ia=motivo_ia,
+            forzar_sin_pregunta=sin_pregunta, vaciar_si_cambio=vaciar_si_cambio)
         if entrada is None:
             raise HTTPException(422, translate("liga_changes_invalid_recipe"))
         tickers = {t for t, _ in entrada.posiciones}
@@ -305,11 +332,456 @@ def receta_de_la_formacion(db: Session, v: Ventana) -> int:
     actual si todavía no hay ninguno."""
     primera = db.execute(text("""
         select (detalle ->> 'receta_antes')::bigint from liga.auditoria
-        where accion in ('cambios.quitar', 'cambios.recuperar', 'cambios.volver')
+        where accion in ('cambios.quitar', 'cambios.recuperar', 'cambios.volver', 'cambios.editar')
           and (detalle ->> 'inscripcion_id')::bigint = :i
         order by id limit 1
     """), {"i": v.inscripcion_id}).scalar()
     return primera if primera is not None else v.receta_inscripcion
+
+
+# --- Entrada tardía y edición completa en la ventana ---------------------------------------------
+# Del corte a las 09:00 NY del día de inicio también entra lo apuntado después: se forma su
+# cartera con la misma foto, notas y precios del día base que la formación. Las inscripciones se
+# escriben como sistema, así que la propiedad y los topes se comprueban aquí (el disparador de la
+# tabla no los aplica a la sesión del sistema).
+
+_CAMPOS_TARDIA = """
+    select id, nombre, dueno_id::text as dueno, tipo, cada_dia_1, receta_id, estado, oculta,
+           opta_premio, forma, dibujo, color1, color2, iniciales, visibilidad,
+           declara_posiciones, destacable, creada, actualizada
+    from liga.estrategias where id = :e
+"""
+
+_SIN_FOTO = "liga_entry_no_photo"
+_ESTADOS_ENTRADA = ("borrador", "apuntada", "jugando")
+_MAX_REINTENTOS_PREGUNTA = 3
+_Reloj = datetime | Callable[[], datetime] | None
+
+
+def _reloj(ahora: _Reloj) -> Callable[[], datetime]:
+    """Convierte un instante fijo, una función o None en un reloj que siempre devuelve UTC."""
+    if ahora is None:
+        return lambda: ahora_utc(None)
+    if callable(ahora):
+        return lambda: ahora_utc(ahora())
+    return lambda: ahora_utc(ahora)
+
+
+def _tiene_anterior(db: Session, estrategia_id: uuid.UUID, ctx: formar.Contexto) -> bool:
+    """Si la estrategia ya cerró la jornada que acabó el día base (puede mantener cartera)."""
+    return db.execute(text("""
+        select 1 from liga.inscripciones i
+        join liga.jornadas j on j.id = i.jornada_id
+        where i.estrategia_id = :e and j.estado = 'cerrada' and j.dia_fin = :d
+    """), {"e": estrategia_id, "d": ctx.dia_base}).first() is not None
+
+
+def _es_jugadora(db: Session, usuario_id: str) -> bool:
+    return db.execute(text(
+        "select 1 from liga.roles_usuario where usuario_id = cast(:u as uuid) "
+        "and rol = 'usuario'"), {"u": usuario_id}).first() is not None
+
+
+def _fila_tardia(db: Session, estrategia_id: uuid.UUID, bloquear: bool = False) -> SimpleNamespace:
+    sql = _CAMPOS_TARDIA + (" for update" if bloquear else "")
+    fila = db.execute(text(sql), {"e": estrategia_id}).one_or_none()
+    if fila is None:
+        raise HTTPException(404, "No existe esa estrategia.")
+    return SimpleNamespace(**fila._mapping)
+
+
+def _suya(fila: SimpleNamespace, usuario_id: str) -> None:
+    if fila.dueno != usuario_id or fila.tipo != "usuario":
+        raise HTTPException(404, "No existe esa estrategia.")
+
+
+def _comprobar_entrada(db: Session, fila: SimpleNamespace) -> Receta:
+    """Lo que el disparador exige al apuntar como usuario y la sesión de sistema no pasa por él:
+    receta con reglas, cuenta que puede jugar y el tope de estrategias en juego."""
+    if fila.oculta:
+        raise HTTPException(403, translate("liga_entry_not_allowed"))
+    if fila.receta_id is None:
+        raise HTTPException(422, translate("api_error_db_para_apuntarla_hace_falta_su_receta"))
+    receta = db.get(Receta, fila.receta_id)
+    if receta is None or not receta.reglas:
+        raise HTTPException(
+            422, translate("api_error_db_para_apuntarla_hace_falta_al_menos_una_regla"))
+    jugadora = db.execute(text(
+        "select 1 from liga.roles_usuario where usuario_id = cast(:u as uuid) "
+        "and rol = 'usuario'"), {"u": fila.dueno}).first()
+    if jugadora is None:
+        raise HTTPException(
+            403, translate("api_error_tu_cuenta_esta_suspendida_si_crees_que_es_un_error_"
+                           "escribenos"))
+    en_juego = db.execute(text(
+        "select count(*) from liga.estrategias where dueno_id = cast(:u as uuid) "
+        "and estado in ('apuntada', 'jugando') and id <> :e"),
+        {"u": fila.dueno, "e": fila.id}).scalar()
+    if en_juego >= 10:
+        raise HTTPException(422, translate("api_error_db_como_mucho_10_en_juego"))
+    return receta
+
+
+def _inscripcion_de(db: Session, jornada_id: int, estrategia_id: uuid.UUID) -> int | None:
+    return db.execute(text(
+        "select id from liga.inscripciones where jornada_id = :j and estrategia_id = :e"),
+        {"j": jornada_id, "e": estrategia_id}).scalar()
+
+
+def _motivo_preguntas(fabrica: Fabrica, ctx: formar.Contexto, fila: SimpleNamespace,
+                      receta: Receta, *, tiene_anterior: bool = False) -> str | None:
+    """Rellena la caché de la pregunta propia como la formación (finalidad «formacion», mismo tope
+    mensual y mismo límite de tiempo), sin conexión de base abierta. Las «mantener» con ronda
+    anterior no preguntan; las «mantener» nuevas heredan el fallo de IA como al formar."""
+    if not ctx.cambio_de_mes or not receta.pregunta:
+        return None
+    if fila.cada_dia_1 == "mantener" and tiene_anterior:
+        return None
+    candidatas = formar.candidatas_pregunta(
+        list(ctx.empresas), datos.receta_motor(receta), ctx.notas)
+    if not candidatas:
+        return None
+    if fila.cada_dia_1 == "mantener":
+        return formar._motivo_ia_no_disponible(fabrica)  # noqa: SLF001
+    with sesion(fabrica) as db:
+        limite = formar.limite_preguntas_s(db)
+    return formar.contestar_preguntas({receta.pregunta: set(candidatas)}, ctx, fabrica, limite)
+
+
+def _entrar_tarde(usuario_id: str, estrategia_id: uuid.UUID, fabrica: Fabrica,
+                  ahora: _Reloj, origen: str) -> SimpleNamespace | None:
+    """Mete la estrategia en la jornada ya formada si queda ventana; None si no la hay (la ruta
+    apunta normal, para la siguiente). Idempotente: si ya está dentro, la devuelve tal cual."""
+    leer_ahora = _reloj(ahora)
+    estados_permitidos = ("apuntada",) if origen == "barrido" else _ESTADOS_ENTRADA
+    jornada_id = None
+    ins_id = None
+    try:
+        for intento in range(_MAX_REINTENTOS_PREGUNTA):
+            ahora_t = leer_ahora()
+            with sesion(fabrica) as db:
+                fila_jornada = db.execute(_VENTANA_GLOBAL, {"ahora": ahora_t}).one_or_none()
+                if fila_jornada is None or fila_jornada.estado != "formada":
+                    return None
+                jornada_id = fila_jornada.id
+                fila = _fila_tardia(db, estrategia_id)
+                _suya(fila, usuario_id)
+                if fila.estado not in estados_permitidos:
+                    return None
+                if origen == "barrido" and fila.oculta:
+                    return None
+                if _inscripcion_de(db, jornada_id, estrategia_id) is not None:
+                    return fila
+                j = db.get(Jornada, jornada_id)
+                if j.foto_id is None or j.scan_run_id is None:
+                    raise HTTPException(422, translate(_SIN_FOTO))
+                receta = _comprobar_entrada(db, fila)
+                ctx = formar.contexto(db, j)
+                tiene_anterior = _tiene_anterior(db, fila.id, ctx)
+            pregunta_prep = receta.pregunta
+            necesitaba = bool(
+                ctx.cambio_de_mes and receta.pregunta
+                and not (fila.cada_dia_1 == "mantener" and tiene_anterior))
+            motivo = _motivo_preguntas(fabrica, ctx, fila, receta, tiene_anterior=tiene_anterior)
+            with sesion(fabrica) as db:
+                # Bloqueada la jornada, releer el reloj y el estado: ni pasada la hora ni si el
+                # dueño la retiró, ocultó o pausó entre medias debe entrar.
+                j = jornada_bloqueada(db, jornada_id)
+                if j.estado != "formada" or leer_ahora() >= _plazo_de(j):
+                    return None
+                fila = _fila_tardia(db, estrategia_id, bloquear=True)
+                _suya(fila, usuario_id)
+                if fila.estado not in estados_permitidos:
+                    return None
+                if origen == "barrido" and fila.oculta:
+                    return None
+                if _inscripcion_de(db, j.id, estrategia_id) is not None:
+                    return fila
+                if origen == "barrido" and not _es_jugadora(db, fila.dueno):
+                    return None
+                receta_actual = _comprobar_entrada(db, fila)
+                if j.foto_id is None or j.scan_run_id is None:
+                    raise HTTPException(422, translate(_SIN_FOTO))
+                ctx = formar.contexto(db, j)
+                tiene_anterior_actual = _tiene_anterior(db, fila.id, ctx)
+                necesita_ahora = bool(
+                    ctx.cambio_de_mes and receta_actual.pregunta
+                    and not (fila.cada_dia_1 == "mantener" and tiene_anterior_actual))
+                if necesita_ahora and (not necesitaba or receta_actual.pregunta != pregunta_prep):
+                    if intento + 1 < _MAX_REINTENTOS_PREGUNTA:
+                        continue
+                    raise HTTPException(409, translate("liga_changes_too_fast"))
+                entrada = _cartera(db, ctx, fila, _sin_precio_de_la_formacion(db, j.id), None,
+                                   motivo_ia=motivo, vaciar_si_cambio=True)
+                db.execute(text("select liga.completar_premio()"))
+                opta = bool(fila.opta_premio) or not db.execute(text(
+                    "select 1 from liga.estrategias where dueno_id = cast(:u as uuid) "
+                    "and opta_premio and id <> :e"),
+                    {"u": fila.dueno, "e": fila.id}).first()
+                ins = Inscripcion(jornada_id=j.id, estrategia_id=fila.id, receta_id=fila.receta_id,
+                                  n_pasan=entrada.n_pasan, estado=entrada.estado,
+                                  optaba_premio=opta)
+                db.add(ins)
+                db.flush()
+                ins_id = ins.id
+                if entrada.quitadas_vaciadas:
+                    vacia = formar.copiar_con_quitadas(db, db.get(Receta, fila.receta_id), [])
+                    ins.receta_id = vacia.id
+                db.add_all(Posicion(inscripcion_id=ins.id, ticker=t, peso=p)
+                           for t, p in entrada.posiciones)
+                if entrada.sin_pregunta:
+                    db.add(FormacionDegradada(inscripcion_id=ins.id, motivo=entrada.sin_pregunta))
+                if entrada.quitadas_vaciadas:
+                    db.add(FormacionDegradada(inscripcion_id=ins.id, motivo="quitadas_vaciadas"))
+                db.execute(text(
+                    "update liga.estrategias set estado = 'jugando', receta_id = :r, "
+                    "opta_premio = :o where id = :e"),
+                    {"r": ins.receta_id, "o": opta, "e": fila.id})
+                auditar(db, "cambios.entrar", f"estrategia:{fila.id}",
+                        {"jornada_id": j.id, "inscripcion_id": ins.id, "receta_id": ins.receta_id,
+                         "origen": origen, "sin_pregunta": entrada.sin_pregunta,
+                         "quitadas_vaciadas": entrada.quitadas_vaciadas}, usuario_id)
+                db.commit()
+                break
+    except DBAPIError as e:
+        # La restricción única (jornada, estrategia) es la segunda barrera tras los bloqueos.
+        if getattr(getattr(e, "orig", None), "sqlstate", None) != "23505":
+            raise
+        with sesion(fabrica) as db:
+            if jornada_id is None or _inscripcion_de(db, jornada_id, estrategia_id) is None:
+                raise
+            return _fila_tardia(db, estrategia_id)
+    if ins_id is not None:
+        from app.liga import avisos
+
+        avisos.avisar_entrada_tardia(ins_id, fabrica)
+    from app.liga.rutas_publicas import olvidar_todo
+
+    olvidar_todo(duro=False)
+    with sesion(fabrica) as db:
+        return _fila_tardia(db, estrategia_id)
+
+
+def apuntar(usuario_id: str, estrategia_id: uuid.UUID, fabrica: Fabrica = fabrica_sistema,
+            ahora: _Reloj = None) -> SimpleNamespace | None:
+    """Apuntar en la ventana de una jornada ya formada: entra en ella al momento, con la receta
+    vigente. Sin ventana devuelve None y la ruta apunta como siempre, para la siguiente."""
+    return _entrar_tarde(usuario_id, estrategia_id, fabrica, ahora, "apuntar")
+
+
+def _nueva_receta_orm(estrategia_id: uuid.UUID, datos_receta: dict) -> Receta:
+    """Instancia ORM de receta sin insertar: se persiste solo en la transacción final."""
+    return Receta(
+        estrategia_id=estrategia_id, idea=datos_receta["idea"], reglas=datos_receta["reglas"],
+        excluidas=list(datos_receta["excluidas"]),
+        catalogo_version=datos_receta["catalogo_version"],
+        pregunta=datos_receta["pregunta"],
+        peso_negocio=datos_receta["pesos"]["negocio"],
+        peso_precio=datos_receta["pesos"]["precio"],
+        peso_deuda=datos_receta["pesos"]["deuda"],
+        peso_pronto=datos_receta["pesos"]["pronto"],
+        peso_pregunta=datos_receta["pesos"]["pregunta"],
+        n_empresas=datos_receta["n_empresas"], reparto=datos_receta["reparto"],
+        max_por_sector=datos_receta["max_por_sector"],
+    )
+
+
+def _guardar_sin_rehacer(db: Session, fila: SimpleNamespace, *,
+                         nueva_receta: dict | None, cada_dia_1: str | None) -> dict:
+    """Pasado el plazo, guarda la receta o `cada_dia_1` para la siguiente jornada sin tocar
+    la cartera formada."""
+    if nueva_receta is not None:
+        if not nueva_receta["reglas"] and fila.estado in ("apuntada", "jugando"):
+            raise HTTPException(
+                422, translate("api_error_db_para_apuntarla_hace_falta_al_menos_una_regla"))
+        receta_obj = _nueva_receta_orm(fila.id, nueva_receta)
+        db.add(receta_obj)
+        db.flush()
+        db.execute(text(
+            "update liga.estrategias set receta_id = :r, cada_dia_1 = coalesce(:c, cada_dia_1) "
+            "where id = :e"), {"r": receta_obj.id, "c": cada_dia_1, "e": fila.id})
+        db.refresh(receta_obj)
+        return estrategias.receta_salida(receta_obj)
+    if cada_dia_1 is not None:
+        db.execute(text("update liga.estrategias set cada_dia_1 = :c where id = :e"),
+                   {"c": cada_dia_1, "e": fila.id})
+    return estrategias.receta_salida(db.get(Receta, fila.receta_id))
+
+
+def reconstruir(usuario_id: str, estrategia_id: uuid.UUID, receta_id: int | None,
+                fabrica: Fabrica = fabrica_sistema, ahora: _Reloj = None,
+                cada_dia_1: str | None = None, *, nueva_receta: dict | None = None,
+                guardar_si_cerrada: bool = False) -> dict:
+    """Edición completa en la ventana: la cartera se rehace con la receta nueva sobre la misma
+    foto y precios del día base. Con `nueva_receta`, receta y cartera se guardan juntas en la
+    misma transacción; con `guardar_si_cerrada`, si se cruza el plazo se guarda para la siguiente
+    jornada sin tocar la cartera. La auditoría guarda la receta de la inscripción anterior, así
+    que «volver a la formación» sigue restaurando la cartera con la que se formó."""
+    leer_ahora = _reloj(ahora)
+    salida = None
+    for intento in range(_MAX_REINTENTOS_PREGUNTA):
+        ahora_t = leer_ahora()
+        with sesion(fabrica) as db:
+            fila = _fila_tardia(db, estrategia_id)
+            _suya(fila, usuario_id)
+            v = ventana_de(db, estrategia_id, ahora_t)
+            if v is None or v.fase != FASE_CAMBIOS:
+                if guardar_si_cerrada and (v is None or v.fase != FASE_FORMANDO):
+                    salida = _guardar_sin_rehacer(
+                        db, fila, nueva_receta=nueva_receta, cada_dia_1=cada_dia_1)
+                    db.commit()
+                    break
+                raise HTTPException(
+                    409, translate("liga_changes_forming" if v and v.fase == FASE_FORMANDO
+                                   else "liga_changes_closed"))
+            jornada_id = v.jornada_id
+            j = db.get(Jornada, jornada_id)
+            if j.foto_id is None or j.scan_run_id is None:
+                raise HTTPException(422, translate(_SIN_FOTO))
+            if nueva_receta is not None:
+                if not nueva_receta["reglas"] and fila.estado in ("apuntada", "jugando"):
+                    raise HTTPException(
+                        422, translate("api_error_db_para_apuntarla_hace_falta_al_menos_una_regla"))
+                receta_prep = _nueva_receta_orm(fila.id, nueva_receta)
+            else:
+                objetivo_prep = receta_id if receta_id is not None else fila.receta_id
+                receta_prep = db.get(Receta, objetivo_prep) if objetivo_prep is not None else None
+                if receta_prep is None or receta_prep.estrategia_id != fila.id:
+                    raise HTTPException(422, translate("liga_changes_invalid_recipe"))
+            ctx = formar.contexto(db, j)
+            tiene_anterior = _tiene_anterior(db, fila.id, ctx)
+            cada_dia_1_prep = cada_dia_1 if cada_dia_1 is not None else fila.cada_dia_1
+        pregunta_prep = receta_prep.pregunta
+        necesitaba = bool(
+            ctx.cambio_de_mes and receta_prep.pregunta
+            and not (cada_dia_1_prep == "mantener" and tiene_anterior))
+        motivo = _motivo_preguntas(
+            fabrica, ctx, SimpleNamespace(cada_dia_1=cada_dia_1_prep), receta_prep,
+            tiene_anterior=tiene_anterior)
+        with sesion(fabrica) as db:
+            j = jornada_bloqueada(db, jornada_id)
+            ahora_t = leer_ahora()
+            fila = _fila_tardia(db, estrategia_id, bloquear=True)
+            _suya(fila, usuario_id)
+            anterior = _inscripcion_de(db, j.id, estrategia_id)
+            if j.estado != "formada" or ahora_t >= _plazo_de(j) or anterior is None:
+                if guardar_si_cerrada:
+                    salida = _guardar_sin_rehacer(
+                        db, fila, nueva_receta=nueva_receta, cada_dia_1=cada_dia_1)
+                    db.commit()
+                    break
+                raise HTTPException(409, translate("liga_changes_closed"))
+            cada_dia_1_final = cada_dia_1 if cada_dia_1 is not None else fila.cada_dia_1
+            if nueva_receta is not None:
+                if not nueva_receta["reglas"] and fila.estado in ("apuntada", "jugando"):
+                    raise HTTPException(
+                        422, translate("api_error_db_para_apuntarla_hace_falta_al_menos_una_regla"))
+                receta_final = _nueva_receta_orm(fila.id, nueva_receta)
+            else:
+                objetivo_final = receta_id if receta_id is not None else fila.receta_id
+                receta_final = (db.get(Receta, objetivo_final)
+                                if objetivo_final is not None else None)
+                if receta_final is None or receta_final.estrategia_id != fila.id:
+                    raise HTTPException(422, translate("liga_changes_invalid_recipe"))
+            ctx = formar.contexto(db, j)
+            tiene_anterior_actual = _tiene_anterior(db, fila.id, ctx)
+            necesita_ahora = bool(
+                ctx.cambio_de_mes and receta_final.pregunta
+                and not (cada_dia_1_final == "mantener" and tiene_anterior_actual))
+            if necesita_ahora and (not necesitaba or receta_final.pregunta != pregunta_prep):
+                if intento + 1 < _MAX_REINTENTOS_PREGUNTA:
+                    continue
+                raise HTTPException(409, translate("liga_changes_too_fast"))
+            if nueva_receta is not None:
+                # Si `_cartera` falla, la transacción entera deshace también esta receta nueva.
+                db.add(receta_final)
+                db.flush()
+                objetivo = receta_final.id
+            else:
+                objetivo = receta_final.id
+            fila.receta_id = objetivo
+            fila.cada_dia_1 = cada_dia_1_final
+            receta_antes = db.execute(text(
+                "select receta_id from liga.inscripciones where id = :i"),
+                {"i": anterior}).scalar()
+            entrada = _cartera(db, ctx, fila, _sin_precio_de_la_formacion(db, j.id), None,
+                               motivo_ia=motivo)
+            db.execute(text("delete from liga.posiciones where inscripcion_id = :i"),
+                       {"i": anterior})
+            db.add_all(Posicion(inscripcion_id=anterior, ticker=t, peso=p)
+                       for t, p in entrada.posiciones)
+            db.execute(text("delete from liga.formaciones_degradadas where inscripcion_id = :i"),
+                       {"i": anterior})
+            if entrada.sin_pregunta:
+                db.add(FormacionDegradada(inscripcion_id=anterior, motivo=entrada.sin_pregunta))
+            db.execute(text(
+                "update liga.inscripciones set receta_id = :r, n_pasan = :n, estado = :s "
+                "where id = :i"),
+                {"r": objetivo, "n": entrada.n_pasan, "s": entrada.estado, "i": anterior})
+            db.execute(text(
+                "update liga.estrategias set receta_id = :r, cada_dia_1 = coalesce(:c, cada_dia_1) "
+                "where id = :e"), {"r": objetivo, "c": cada_dia_1, "e": fila.id})
+            auditar(db, "cambios.editar", f"estrategia:{fila.id}",
+                    {"ticker": None, "jornada_id": j.id, "inscripcion_id": anterior,
+                     "receta_antes": receta_antes, "receta_despues": objetivo}, usuario_id)
+            if nueva_receta is not None:
+                db.refresh(receta_final)
+            salida = estrategias.receta_salida(receta_final)
+            db.commit()
+            break
+    from app.liga.rutas_publicas import olvidar_todo
+
+    olvidar_todo(duro=False)
+    return salida
+
+
+def barrido(fabrica: Fabrica = fabrica_sistema, ahora: _Reloj = None) -> dict | None:
+    """Red de seguridad de la ventana: mete en la jornada formada a toda estrategia apuntada
+    sin inscripción (apuntadas entre el corte y este despliegue, o que queden tras un fallo).
+    Idempotente y con auditoría; pasado el plazo no entra nadie."""
+    leer_ahora = _reloj(ahora)
+    with sesion(fabrica) as db:
+        fila_jornada = db.execute(_VENTANA_GLOBAL, {"ahora": leer_ahora()}).one_or_none()
+        if fila_jornada is None or fila_jornada.estado != "formada":
+            return None
+        jornada_id = fila_jornada.id
+        candidatas = db.execute(text("""
+            select e.id, e.dueno_id::text as dueno from liga.estrategias e
+            where e.tipo = 'usuario' and e.estado = 'apuntada' and e.receta_id is not null
+              and not e.oculta
+              and exists (select 1 from liga.roles_usuario r
+                          where r.usuario_id = e.dueno_id and r.rol = 'usuario')
+              and not exists (select 1 from liga.inscripciones i
+                              where i.jornada_id = :j and i.estrategia_id = e.id)
+            order by e.creada, e.id
+        """), {"j": jornada_id}).all()
+    entradas: list[str] = []
+    fallos: list[str] = []
+    for cand in candidatas:
+        try:
+            # Pasar el reloj original (no el instante congelado) para reevaluar bajo bloqueo.
+            if _entrar_tarde(cand.dueno, cand.id, fabrica, ahora, "barrido") is not None:
+                entradas.append(str(cand.id))
+        except HTTPException as e:
+            fallos.append(f"{cand.id}: {e.detail}")
+        except Exception:  # noqa: BLE001 -- una que falle no frena al resto del barrido
+            logger.exception("Barrido de entrada tardía: falló la estrategia %s", cand.id)
+            fallos.append(f"{cand.id}: error inesperado")
+    if entradas or fallos:
+        with sesion(fabrica) as db:
+            auditar(db, "cambios.barrido", f"jornada:{jornada_id}",
+                    {"entradas": entradas, "fallos": fallos}, None)
+            db.commit()
+    return {"jornada_id": jornada_id, "entradas": entradas, "fallos": fallos}
+
+
+def job(fabrica: Fabrica = fabrica_sistema, ahora: datetime | None = None) -> dict | None:
+    """El del scheduler (cada 5 minutos): nunca tira el scheduler."""
+    try:
+        return barrido(fabrica, ahora)
+    except Exception:  # noqa: BLE001 -- queda en el log y se reintenta en la siguiente pasada
+        logger.exception("No se pudo barrer la entrada tardía")
+        return None
 
 
 def detalle(v: Ventana, fabrica: Fabrica = fabrica_sistema) -> dict:
@@ -365,7 +837,8 @@ def detalles_de(ventanas: list[Ventana], fabrica: Fabrica = fabrica_sistema) -> 
                            ((detalle ->> 'inscripcion_id')::bigint) as inscripcion_id,
                            (detalle ->> 'receta_antes')::bigint as receta_antes
                     from liga.auditoria
-                    where accion in ('cambios.quitar', 'cambios.recuperar', 'cambios.volver')
+                    where accion in ('cambios.quitar', 'cambios.recuperar', 'cambios.volver',
+                                     'cambios.editar')
                       and (detalle ->> 'inscripcion_id')::bigint = any(:ids)
                     order by (detalle ->> 'inscripcion_id')::bigint, id
                 ) primeras_por_inscripcion

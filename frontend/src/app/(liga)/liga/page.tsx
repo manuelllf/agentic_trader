@@ -25,7 +25,7 @@ import {
 } from "@/lib/liga/api";
 import { claveSemilla, precargarFichasEnIdle, type SemillaFicha } from "@/lib/liga/ficha";
 import { EsqueletoTarjetaJornadas, TarjetaJornadas } from "./TarjetaJornadas";
-import { fecha, finDePlazo, porcentaje } from "@vennett/liga-dominio";
+import { fecha, finDePlazo, plazoInscripcion, porcentaje } from "@vennett/liga-dominio";
 import { useSesion } from "../_sesion/SesionContext";
 import { precargar, useCache, useCacheLectura } from "@/lib/liga/cache";
 import { misEstrategias } from "@/lib/liga/api";
@@ -85,8 +85,11 @@ function SinJornada({ portada }: { portada: Portada }) {
              texto={t("league_sin_jornada_texto")} />
     );
   }
-  const cerrada = new Date(p.cierre_inscripcion).getTime() < ahora;
-  const cierre = finDePlazo(p.cierre_inscripcion, zonaLocal);
+  // Se puede apuntar hasta las 09:00 de Nueva York del día de inicio, tambien tras el corte:
+  // el plazo que se enseña es ese, y «cerrada» solo pasa cuando ese momento ya llegó.
+  const plazo = plazoInscripcion(p.dia_inicio);
+  const cerrada = new Date(plazo).getTime() < ahora;
+  const cierre = finDePlazo(plazo, zonaLocal);
   return cerrada ? (
     <Vacio titulo={t("league_jornada_fijada_titulo", { round: p.numero, total: totalDeLaProxima(portada)! })}
            texto={t("league_jornada_fijada_texto")} />

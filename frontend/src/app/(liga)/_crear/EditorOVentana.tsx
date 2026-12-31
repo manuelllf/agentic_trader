@@ -7,8 +7,8 @@ import { useSesionRequerida } from "../_sesion/SesionContext";
 import { BarraPestanas, CabeceraApp, Cargando, ProximaCartera, VentanaCambios } from "../_ui";
 import { EditorEstrategia } from "./EditorEstrategia";
 
-/** Del corte a la apertura de la semana se enseña la cartera formada; el resto de la semana,
- * el editor de siempre con la cartera de la semana que viene cuando ya salió. */
+/** Mientras se forma solo se muestra el aviso; durante la ventana de cambios conviven el editor
+ * completo y los cambios rápidos; fuera de la ventana se muestra el editor con la próxima cartera. */
 export function EditorOVentana({ estrategiaId }: { estrategiaId: string }) {
   const t = useTranslations();
   const { estado } = useSesionRequerida(`/crear/${estrategiaId}`);
@@ -23,17 +23,24 @@ export function EditorOVentana({ estrategiaId }: { estrategiaId: string }) {
   if (estado === "cargando" || (estado === "dentro" && datos === undefined)) {
     return <main className="scroll"><div style={{ marginTop: 20 }}><Cargando filas={3} /></div></main>;
   }
-  if (!ventana || ventana.fase === "siguiente") return (
+  const nombre = typeof estrategia === "object" && estrategia ? estrategia.nombre : "";
+  if (ventana?.fase === "formando") {
+    return (
+      <main className="scroll">
+        <CabeceraApp titulo={nombre || t("builder_metadata_edit")} />
+        <VentanaCambios ventana={ventana} nombre={nombre} alCerrarse={refrescar} />
+        <BarraPestanas />
+      </main>
+    );
+  }
+  if (ventana?.fase === "cambios") {
+    return (
+      <EditorEstrategia estrategiaIdInicial={estrategiaId}
+        antes={<VentanaCambios ventana={ventana} nombre={nombre} alCerrarse={refrescar} />} />
+    );
+  }
+  return (
     <EditorEstrategia estrategiaIdInicial={estrategiaId}
       antes={ventana?.proxima?.length ? <ProximaCartera ventana={ventana} /> : undefined} />
-  );
-
-  const nombre = typeof estrategia === "object" && estrategia ? estrategia.nombre : "";
-  return (
-    <main className="scroll">
-      <CabeceraApp titulo={nombre || t("builder_metadata_edit")} />
-      <VentanaCambios ventana={ventana} nombre={nombre} alCerrarse={refrescar} />
-      <BarraPestanas />
-    </main>
   );
 }

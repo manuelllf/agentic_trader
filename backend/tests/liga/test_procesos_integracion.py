@@ -1523,13 +1523,9 @@ def test_la_ventana_rehace_hasta_la_apertura_y_luego_prepara_el_corte(
     with comun.sesion(fabrica) as db:
         v = cambios.ventana_de(db, eid, VENTANA_ENERO)
         assert v.fase == "cambios" and v.cierra == datetime(2027, 1, 4, 14, 0, tzinfo=UTC)
-        with pytest.raises(HTTPException) as bloqueo:
-            cambios.exigir_fuera_de_la_ventana(db, eid, VENTANA_ENERO)
-        assert bloqueo.value.status_code == 409
     with comun.sesion(fabrica) as db:
         v = cambios.ventana_de(db, eid, JORNADA_ABIERTA)
         assert v.fase == "siguiente" and v.jornada_id == mundo["febrero"]
-        cambios.exigir_fuera_de_la_ventana(db, eid, JORNADA_ABIERTA)
     formada = _cartera_de(fabrica, ene, eid)
     cambios.aplicar(uid, eid, "ZQA", True, fabrica=fabrica, ahora=JORNADA_ABIERTA)
     assert _cartera_de(fabrica, ene, eid) == formada

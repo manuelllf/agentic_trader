@@ -307,6 +307,47 @@ def avisar_formacion(jornada_id: int, fabrica: Fabrica = fabrica_sistema) -> int
     return enviados
 
 
+def avisar_entrada_tardia(inscripcion_id: int, fabrica: Fabrica = fabrica_sistema) -> int:
+    """Tras una entrada tardía, avisa de degradaciones y manda `cartera_lista` solo si la cuenta
+    no la tenía ya para esta jornada. Nunca lanza."""
+    enviados = 0
+    try:
+        with sesion(fabrica) as db:
+            fila = db.execute(text("""
+                select i.jornada_id, j.dia_inicio, e.dueno_id::text as dueno,
+                       e.nombre, e.id::text as eid
+                from liga.inscripciones i
+                join liga.jornadas j on j.id = i.jornada_id
+                join liga.estrategias e on e.id = i.estrategia_id
+                where i.id = :i and e.tipo = 'usuario' and e.dueno_id is not null
+            """), {"i": inscripcion_id}).one_or_none()
+            if fila is None:
+                return 0
+            cierra = _cierre_de_cambios(fila.dia_inicio)
+            degradadas = db.execute(text(
+                "select motivo from liga.formaciones_degradadas where inscripcion_id = :i "
+                "order by motivo"), {"i": inscripcion_id}).scalars().all()
+            for motivo in degradadas:
+                tipo = "quitadas_vaciadas" if motivo == "quitadas_vaciadas" else "sin_pregunta"
+                enviados += avisar(
+                    db, fila.dueno, tipo, name=fila.nombre, caduca=cierra,
+                    datos={"jornada_id": fila.jornada_id, "nombre": fila.nombre,
+                           "estrategia_id": fila.eid})
+            ya_avisada = db.execute(text("""
+                select 1 from liga.avisos
+                where usuario_id = cast(:u as uuid) and tipo = 'cartera_lista'
+                  and datos->>'jornada_id' = :j
+                limit 1
+            """), {"u": fila.dueno, "j": str(fila.jornada_id)}).first() is not None
+            if not ya_avisada:
+                enviados += avisar(
+                    db, fila.dueno, "cartera_lista", cierra=cierra, caduca=cierra,
+                    datos={"jornada_id": fila.jornada_id})
+    except Exception:
+        logger.exception("No se pudieron mandar los avisos de entrada tardía")
+    return enviados
+
+
 ANTELACION_CIERRE = timedelta(hours=1)
 ACCION_CAMBIOS_CIERRAN = "aviso.cambios_cierran"
 

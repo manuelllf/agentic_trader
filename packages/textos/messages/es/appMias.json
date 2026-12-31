@@ -57,7 +57,7 @@
   "mias_menu_mantener": "Mantenerla cada mes",
   "mias_menu_revisar": "Revisarla cada mes",
   "mias_menu_borrar": "Borrar",
-  "mias_toast_entra": "«{nombre}» entra en la próxima jornada",
+  "mias_toast_entra": "«{nombre}» ya está apuntada",
   "mias_toast_sale": "«{nombre}» sale de la jornada",
   "mias_toast_revisar": "Se revisará cada mes",
   "mias_toast_mantener": "Se mantendrá cada mes",

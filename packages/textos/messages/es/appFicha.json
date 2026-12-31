@@ -65,7 +65,7 @@
   "app_ficha_compartir_sub_rent_jornada": "rentabilidad, jornada {round}",
   "app_ficha_compartir_sub_rent_temporada": "rentabilidad, temporada",
   "app_ficha_ventana_h": "Tu cartera para el lunes",
-  "app_ficha_ventana_d": "Hasta el {cierra} puedes cambiar y recuperar empresas. Después queda fijada toda la semana.",
+  "app_ficha_ventana_d": "Hasta el {cierra} puedes editar tu estrategia y cambiar o recuperar empresas. Después queda fijada toda la semana.",
   "app_ficha_ventana_cambiar": "Cambiar",
   "app_ficha_ventana_deshacer": "Deshacer todo",
   "app_ficha_ventana_entra_lugar": "Entra en su lugar",

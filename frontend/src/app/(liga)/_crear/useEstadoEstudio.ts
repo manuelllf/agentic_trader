@@ -225,6 +225,7 @@ export function useEstadoEstudio(opciones: Opciones) {
     if (yApuntar) {
       const ap = await apuntar(creada.id);
       if (typeof ap === "string") return ap;
+      invalidar("portada", "seguimiento");
     }
     invalidar("mis-estrategias");
     return null;

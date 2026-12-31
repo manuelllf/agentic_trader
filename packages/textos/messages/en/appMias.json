@@ -57,7 +57,7 @@
   "mias_menu_mantener": "Keep monthly",
   "mias_menu_revisar": "Review monthly",
   "mias_menu_borrar": "Delete",
-  "mias_toast_entra": "“{nombre}” enters the next round",
+  "mias_toast_entra": "“{nombre}” is now entered",
   "mias_toast_sale": "“{nombre}” removed from the round",
   "mias_toast_revisar": "Will review monthly",
   "mias_toast_mantener": "Will stay unchanged monthly",

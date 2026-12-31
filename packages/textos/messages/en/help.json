@@ -15,7 +15,7 @@
   "help_step_4_title": "Companies are ranked and allocated",
   "help_step_4_text": "Your weights produce a score from 0 to 100 for each company. They are ranked, with market capitalization breaking ties. The top N are included. If you set a per-sector limit, it is respected. Anything that does not fill the N slots stays in cash.",
   "help_step_5_title": "The portfolio is fixed and compared with the S&P 500",
-  "help_step_5_text": "The portfolio is fixed with the close of the last trading day of each week. Until half an hour before the market opens on the first trading day of the week you can swap and restore companies; after that it is locked for the week. At the close, its return is compared with the S&P 500.",
+  "help_step_5_text": "The portfolio is fixed with the close of the last trading day of each week. Until half an hour before the market opens on the first trading day of the week you can sign up, edit your strategy, and swap or restore companies; after that it is locked for the week. At the close, its return is compared with the S&P 500.",
   "help_ai_or_code_heading": "What the system automates and what the code calculates",
   "help_model_title": "A model automates",
   "help_model_item_1": "Turning your phrase into rules",

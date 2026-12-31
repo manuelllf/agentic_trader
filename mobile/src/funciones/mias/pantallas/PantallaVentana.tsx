@@ -171,7 +171,7 @@ export function PantallaVentana({ id }: { id: string }) {
         </View>
       )}
 
-      {!formando && !cambiable && (
+      {!formando && (
         <Boton secundario texto={t("app_mias_menu_editar")} onPress={() => router.push(`/editar/${id}`)} />
       )}
     </PaginaDetalle>

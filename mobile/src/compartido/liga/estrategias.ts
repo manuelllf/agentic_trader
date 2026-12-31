@@ -13,9 +13,18 @@ function useMutacionEstrategia<T, R = void>(ejecutar: (api: ClienteLiga, arg: T)
       if (!response.ok) throw new ErrorApi(response.status);
       return data as R;
     },
-    onSuccess: () => {
-      cliente.invalidateQueries({ queryKey: ["liga", "estrategias"] });
-      cliente.invalidateQueries({ queryKey: ["liga", "ventana"] });
+    onSuccess: (_data, arg) => {
+      const id = typeof arg === "string"
+        ? arg
+        : arg && typeof arg === "object" && "id" in arg && typeof arg.id === "string"
+          ? arg.id
+          : null;
+      void cliente.invalidateQueries({ queryKey: ["liga", "estrategias"] });
+      void cliente.invalidateQueries({ queryKey: ["liga", "ventana"] });
+      // Al editar, apuntar o cambiar empresas dentro de la ventana se rehace la cartera y el estado.
+      void cliente.invalidateQueries({ queryKey: id ? ["liga", "ficha", id] : ["liga", "ficha"] });
+      void cliente.invalidateQueries({ queryKey: ["liga", "portada"] });
+      void cliente.invalidateQueries({ queryKey: ["liga", "yo", "widget"] });
     },
   });
 }

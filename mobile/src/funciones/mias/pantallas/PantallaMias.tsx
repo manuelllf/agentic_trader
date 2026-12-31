@@ -12,6 +12,7 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslations } from "use-intl";
+import { jornadaDeEntrada, plazoInscripcion } from "@vennett/liga-dominio";
 import { useAvisosSinLeer, usePortada, useResultadosYo } from "@/compartido/liga/datos";
 import { usePreferencia } from "@/compartido/preferencias/Preferencias";
 import { useSesion } from "@/compartido/sesion/SesionProvider";
@@ -74,6 +75,17 @@ export function PantallaMias() {
   const sinLeer = useAvisosSinLeer(dentro);
   const resultados = useResultadosYo(dentro);
   const catalogo = useCatalogoAmpliadoMias(dentro);
+
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setAhora(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const jornadaEntrada = useMemo(
+    () => jornadaDeEntrada(portada.data, ahora),
+    [portada.data, ahora],
+  );
+  const plazoEntrada = jornadaEntrada ? plazoInscripcion(jornadaEntrada.dia_inicio) : null;
 
   const todas = useMemo(
     () => clasificarEstrategias(estrategias.data ?? [], borradorNueva.data, t("mias_sin_nombre")),
@@ -265,9 +277,9 @@ export function PantallaMias() {
                       elemento={el}
                       cercana={cercana}
                       catalogo={catalogo.data}
-                      proximaNumero={portada.data?.proxima?.numero ?? null}
-                      proximaDiaInicio={portada.data?.proxima?.dia_inicio ?? null}
-                      proximaCierre={portada.data?.proxima?.cierre_inscripcion ?? null}
+                      proximaNumero={jornadaEntrada?.numero ?? null}
+                      proximaDiaInicio={jornadaEntrada?.dia_inicio ?? null}
+                      proximaCierre={plazoEntrada}
                       densidad={densidad}
                       alApuntarExito={alApuntarExito}
                     />

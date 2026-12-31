@@ -26,11 +26,12 @@ import {
   type Portada,
   type Ventana,
 } from "@/lib/liga/api";
-import { mutar, useCache } from "@/lib/liga/cache";
+import { invalidar, mutar, useCache } from "@/lib/liga/cache";
 import { acabaDeAvisar } from "@/lib/liga/errores";
 import { precargarFicha } from "@/lib/liga/ficha";
 import { getSeguimiento, type SeguimientoEstrategia } from "@/lib/liga/seguimiento";
-import { fecha, porcentaje, signo } from "@vennett/liga-dominio";
+import { useAhora } from "@/lib/reloj";
+import { fecha, jornadaDeEntrada, plazoInscripcion, porcentaje, signo } from "@vennett/liga-dominio";
 import { BarraPestanas, CabeceraApp, cierreDeCambios } from "../_ui";
 import { useLlegada } from "../_ui/Esqueleto";
 import { ErrorLiga } from "../_ui/ErrorLiga";
@@ -202,6 +203,9 @@ function MiasInterna() {
   const borradorObj = typeof borradorNueva === "object" ? borradorNueva : null;
   const catalogoObj = typeof catalogo === "object" && catalogo ? catalogo : null;
   const portadaObj = typeof portada === "object" && portada ? portada : null;
+  const ahora = useAhora();
+  const jornadaEntrada = jornadaDeEntrada(portadaObj, ahora);
+  const plazoEntrada = jornadaEntrada ? plazoInscripcion(jornadaEntrada.dia_inicio) : null;
   const jornadaObj = typeof jornada === "object" && jornada ? jornada : null;
   const clasifObj = typeof clasificacion === "object" && clasificacion ? clasificacion : null;
 
@@ -283,6 +287,7 @@ function MiasInterna() {
       if (typeof r === "string") avisar(r, true);
       else {
         parchearFila(el.id, r);
+        if (r.estado === "jugando" && jornadaId !== null) invalidar(`jornada:${jornadaId}`);
         avisar(t("mias_toast_entra", { nombre: el.nombre }));
         if (filtro === "lista") cambiarFiltro("todas");
       }
@@ -600,9 +605,9 @@ function MiasInterna() {
                 cercana
                 activa
                 catalogo={catalogoObj}
-                proximaNumero={portadaObj?.proxima?.numero ?? null}
-                proximaDiaInicio={portadaObj?.proxima?.dia_inicio ?? null}
-                proximaCierre={portadaObj?.proxima?.cierre_inscripcion ?? null}
+                proximaNumero={jornadaEntrada?.numero ?? null}
+                proximaDiaInicio={jornadaEntrada?.dia_inicio ?? null}
+                proximaCierre={plazoEntrada}
                 ocupada={ocupada === sel.id}
                 acciones={accSel}
                 escritorio
@@ -662,9 +667,9 @@ function MiasInterna() {
                     cercana={cercana}
                     activa={i === paginaSegura}
                     catalogo={catalogoObj}
-                    proximaNumero={portadaObj?.proxima?.numero ?? null}
-                    proximaDiaInicio={portadaObj?.proxima?.dia_inicio ?? null}
-                    proximaCierre={portadaObj?.proxima?.cierre_inscripcion ?? null}
+                    proximaNumero={jornadaEntrada?.numero ?? null}
+                    proximaDiaInicio={jornadaEntrada?.dia_inicio ?? null}
+                    proximaCierre={plazoEntrada}
                     ocupada={ocupada === el.id}
                     acciones={acc}
                   />

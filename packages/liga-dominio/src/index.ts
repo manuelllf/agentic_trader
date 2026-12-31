@@ -41,6 +41,48 @@ export function diaNuevaYork(ahora: Date = new Date()): string {
   return `${obtener("year")}-${obtener("month")}-${obtener("day")}`;
 }
 
+/** Último momento para apuntarse a una jornada: las 09:00 de Nueva York de su día de inicio
+ * (`diaInicio` en AAAA-MM-DD de Nueva York), en ISO. El ajuste por horario de verano se hace
+ * tanteando en UTC y leyendo la hora de Nueva York de ese instante. */
+export function plazoInscripcion(diaInicio: string): string {
+  const [anio = 0, mes = 1, dia = 1] = diaInicio.slice(0, 10).split("-").map(Number);
+  let instante = Date.UTC(anio, mes - 1, dia, 14, 0);
+  const partes = new Intl.DateTimeFormat("en-GB", {
+    timeZone: ZONA_LIGA, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(instante));
+  const hora = Number(partes.find((p) => p.type === "hour")?.value);
+  const minuto = Number(partes.find((p) => p.type === "minute")?.value);
+  instante -= ((hora * 60 + minuto) - 9 * 60) * 60_000;
+  return new Date(instante).toISOString();
+}
+
+type JornadaParaEntrada = {
+  numero: number;
+  dia_inicio: string;
+  cierre_inscripcion: string;
+  estado: string;
+};
+
+/** Jornada en la que entra una estrategia nueva ahora: la formada si sigue antes de las 09:00 NY
+ *  de su día de inicio; si no, la siguiente programada. */
+export function jornadaDeEntrada<J extends JornadaParaEntrada>(
+  portada: { en_juego?: J | null; proxima?: J | null } | null | undefined,
+  ahora: Date | number = Date.now(),
+): J | null {
+  if (!portada) return null;
+  const instante = typeof ahora === "number" ? ahora : ahora.getTime();
+  const viva = portada.en_juego;
+  if (
+    viva
+    && viva.estado === "formada"
+    && new Date(viva.cierre_inscripcion).getTime() <= instante
+    && instante < new Date(plazoInscripcion(viva.dia_inicio)).getTime()
+  ) {
+    return viva;
+  }
+  return portada.proxima ?? null;
+}
+
 /** Una jornada que abre el día `diaInicio` (AAAA-MM-DD de Nueva York) ya empezó a las 9:30 de allí. */
 export function jornadaEmpezada(diaInicio: string, ahora: Date = new Date()): boolean {
   const hoy = diaNuevaYork(ahora);

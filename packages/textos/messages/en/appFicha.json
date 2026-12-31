@@ -65,7 +65,7 @@
   "app_ficha_compartir_sub_rent_jornada": "return, round {round}",
   "app_ficha_compartir_sub_rent_temporada": "return, season",
   "app_ficha_ventana_h": "Your portfolio for Monday",
-  "app_ficha_ventana_d": "Until {cierra} you can change and restore companies. Then it is locked for the week.",
+  "app_ficha_ventana_d": "Until {cierra} you can edit your strategy and change or restore companies. Then it is locked for the week.",
   "app_ficha_ventana_cambiar": "Change",
   "app_ficha_ventana_deshacer": "Undo all",
   "app_ficha_ventana_entra_lugar": "Enters in its place",

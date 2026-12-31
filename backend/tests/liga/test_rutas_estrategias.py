@@ -488,10 +488,11 @@ def test_ventana_de_cambios_por_la_api(api) -> None:  # noqa: ANN001
         assert {e["ticker"] for e in v["cartera"]} == {t for t, *_ in _EMPRESAS}
         assert {e["nombre"] for e in v["cartera"]} == {f"Empresa {t}" for t, *_ in _EMPRESAS}
         assert v["quitadas"] == []
-        # Hasta que abra la jornada solo Cambiar y Recuperar: lo demás se rechaza.
-        assert _receta(cliente, cab, uid, eid).status_code == 409
+        # En la ventana, editar la receta en serio rehace la cartera en vez de rechazarse.
+        assert _receta(cliente, cab, uid, eid).status_code == 201
+        assert posiciones() == {t for t, *_ in _EMPRESAS}
         assert cliente.post(f"/liga/estrategias/{eid}/cada-dia-1", json={"opcion": "mantener"},
-                            headers=cab(uid)).status_code == 409
+                            headers=cab(uid)).status_code == 200
 
         r = cliente.post(f"/liga/estrategias/{eid}/exclusiones/zpa", headers=cab(uid))
         assert r.status_code == 200, r.text
@@ -510,6 +511,120 @@ def test_ventana_de_cambios_por_la_api(api) -> None:  # noqa: ANN001
         otro = usuario()
         assert cliente.post(f"/liga/estrategias/{eid}/formacion/volver",
                             headers=cab(otro)).status_code == 404
+    finally:
+        cx.execute("delete from precio_cierre where dia = %s and fuente = 'prueba'", (hoy,))
+        cx.execute("delete from liga.inscripciones where jornada_id = %s", (jid,))
+        cx.execute("delete from liga.jornadas where id = %s", (jid,))
+        cx.execute("delete from liga.jornadas where id = %s", (siguiente,))
+        cx.execute("delete from liga.temporadas where id = %s", (tid,))
+
+
+def test_editar_receta_y_cada_dia_1_en_ventana_atomicos_y_cruce_plazo(
+        api, monkeypatch) -> None:  # noqa: ANN001
+    """Punto 3 y 8: edición atómica (o ambos o ninguno), cruce de plazo guarda para la siguiente
+    jornada con 201/200 sin tocar cartera, dos ediciones simultáneas cuadran y desapuntar se
+    rechaza igual que una formada."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from fastapi import HTTPException
+
+    from app.liga import cambios
+
+    cliente, cab, usuario, foto_con_escaneo, _jornada, cx = api
+    uid = usuario()
+    eid = _crear(cliente, cab, uid)
+    receta = _receta(cliente, cab, uid, eid, n_empresas=5).json()
+    assert cliente.post(f"/liga/estrategias/{eid}/apuntar", headers=cab(uid)).status_code == 200
+    foto_id, scan_id = foto_con_escaneo(_EMPRESAS)
+    hoy = datetime.now(UTC).date()
+    tid = cx.execute("insert into liga.temporadas (nombre, n_jornadas, cuenta, estado) values "
+                     "('T. atómica', 12, true, 'en_juego') returning id").fetchone()[0]
+    jid = cx.execute(
+        "insert into liga.jornadas (temporada_id, numero, dia_base, dia_inicio, dia_fin, "
+        "cierre_inscripcion, estado, foto_id, scan_run_id) "
+        "values (%s, 1, %s, %s, %s, %s, 'formada', %s, %s) returning id",
+        (tid, hoy, hoy + timedelta(days=1), hoy + timedelta(days=28),
+         datetime.now(UTC) - timedelta(hours=1), foto_id, scan_id)).fetchone()[0]
+    siguiente = cx.execute(
+        "insert into liga.jornadas (temporada_id, numero, dia_base, dia_inicio, dia_fin, "
+        "cierre_inscripcion, estado) values (%s, 2, %s, %s, %s, %s, 'programada') returning id",
+        (tid, hoy + timedelta(days=7), hoy + timedelta(days=8), hoy + timedelta(days=35),
+         datetime.now(UTC) + timedelta(days=7))).fetchone()[0]
+    cx.execute("update liga.estrategias set estado = 'jugando' where id = %s", (eid,))
+    iid = cx.execute("insert into liga.inscripciones (jornada_id, estrategia_id, receta_id, "
+                     "estado) values (%s, %s, %s, 'formada') returning id",
+                     (jid, eid, receta["id"])).fetchone()[0]
+    for t, *_ in _EMPRESAS:
+        cx.execute("insert into liga.posiciones (inscripcion_id, ticker, peso) values (%s, %s, 20)",
+                   (iid, t))
+        cx.execute("insert into precio_cierre (ticker, dia, cierre, fuente) "
+                   "values (%s, %s, 50, 'prueba')", (t, hoy))
+
+    def estado():  # noqa: ANN202
+        er = cx.execute("select receta_id, cada_dia_1 from liga.estrategias where id = %s",
+                        (eid,)).fetchone()
+        ir = cx.execute("select receta_id from liga.inscripciones where id = %s", (iid,)).fetchone()
+        pos = {f[0] for f in cx.execute(
+            "select ticker from liga.posiciones where inscripcion_id = %s", (iid,)).fetchall()}
+        n_rec = cx.execute("select count(*) from liga.recetas where estrategia_id = %s",
+                           (eid,)).fetchone()[0]
+        return er[0], er[1], ir[0], pos, n_rec
+
+    try:
+        antes = estado()
+        # 1) Fallo al reconstruir (503 precios): ni receta nueva ni cambio en cartera ni cada_dia_1.
+        orig_cartera = cambios._cartera
+
+        def falla_precios(*_a, **_kw):  # noqa: ANN002, ANN003, ANN202
+            raise HTTPException(503, "sin precios")
+
+        monkeypatch.setattr(cambios, "_cartera", falla_precios)
+        assert _receta(cliente, cab, uid, eid, n_empresas=3).status_code == 503
+        assert estado() == antes
+        assert cliente.post(f"/liga/estrategias/{eid}/cada-dia-1", json={"opcion": "mantener"},
+                            headers=cab(uid)).status_code == 503
+        assert estado() == antes
+        monkeypatch.setattr(cambios, "_cartera", orig_cartera)
+
+        # 2) Cruce de plazo tras el bloqueo: guarda para la siguiente ronda (201/200),
+        # cartera intacta.
+        orig_plazo = cambios._plazo_de
+        monkeypatch.setattr(cambios, "_plazo_de",
+                            lambda _j: datetime.now(UTC) - timedelta(seconds=1))
+        r_rec = _receta(cliente, cab, uid, eid, n_empresas=3)
+        assert r_rec.status_code == 201, r_rec.text
+        er, c1, ir, pos, n_rec = estado()
+        assert er == r_rec.json()["id"] and er != antes[0]
+        assert ir == antes[2] and pos == antes[3] and n_rec == antes[4] + 1
+        r_c1 = cliente.post(f"/liga/estrategias/{eid}/cada-dia-1", json={"opcion": "mantener"},
+                            headers=cab(uid))
+        assert r_c1.status_code == 200, r_c1.text
+        assert estado()[1] == "mantener" and estado()[2] == antes[2] and estado()[3] == antes[3]
+        monkeypatch.setattr(cambios, "_plazo_de", orig_plazo)
+
+        # Volver a estado consistente antes de probar concurrencia.
+        cx.execute("update liga.estrategias set receta_id = %s, cada_dia_1 = 'revisar' "
+                   "where id = %s", (antes[0], eid))
+
+        # 3) Dos ediciones simultáneas terminan con receta y cartera cuadradas.
+        def editar(n):  # noqa: ANN001, ANN202
+            return _receta(cliente, cab, uid, eid, n_empresas=n)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(editar, 3)
+            f2 = pool.submit(editar, 5)
+            r1, r2 = f1.result(), f2.result()
+        assert r1.status_code == 201 and r2.status_code == 201
+        er_fin, _, ir_fin, pos_fin, _ = estado()
+        assert er_fin == ir_fin
+        n_esperado = cx.execute("select n_empresas from liga.recetas where id = %s",
+                                (er_fin,)).fetchone()[0]
+        assert len(pos_fin) == n_esperado
+
+        # 4) Desapuntar y borrar una en juego siguen rechazados (403 / 409).
+        assert cliente.post(f"/liga/estrategias/{eid}/desapuntar",
+                            headers=cab(uid)).status_code == 403
+        assert cliente.delete(f"/liga/estrategias/{eid}", headers=cab(uid)).status_code == 409
     finally:
         cx.execute("delete from precio_cierre where dia = %s and fuente = 'prueba'", (hoy,))
         cx.execute("delete from liga.inscripciones where jornada_id = %s", (jid,))
@@ -644,17 +759,25 @@ def test_ventana_respuesta_y_consultas(api) -> None:  # noqa: ANN001
         cx.execute("delete from liga.jornadas where id = %s", (jform,))
         jornadas.remove(jform)
 
-        # Cambios con 2 y 5 estrategias compartiendo jornada formada
-        jcamb = jornada(12, "formada", hoy, hoy + timedelta(days=1),
-                        ahora - timedelta(hours=1), foto_id, scan_id)
-        conteos: dict[str, int] = {}
+        # Cambios con 2 y 5 estrategias compartiendo jornada formada. Las estrategias se
+        # apuntan antes de crear la jornada: apuntarlas con ella ya formada las metería al
+        # momento (entrada tardía) y esta prueba escribe las inscripciones a mano.
+        grupos: list[tuple] = []
         for n, etiqueta in ((2, "DOS"), (5, "CINCO")):
             u = usuario()
             ids_cambios: list[str] = []
+            rids: list[str] = []
             for i in range(n):
                 eid, rid = apuntada(u, f"Cambios {etiqueta} {i}",
                                     excluidas=["ZPA"] if i == 0 else [])
                 ids_cambios.append(eid)
+                rids.append(rid)
+            grupos.append((n, etiqueta, u, ids_cambios, rids))
+        jcamb = jornada(12, "formada", hoy, hoy + timedelta(days=1),
+                        ahora - timedelta(hours=1), foto_id, scan_id)
+        conteos: dict[str, int] = {}
+        for _n, etiqueta, u, ids_cambios, rids in grupos:
+            for i, (eid, rid) in enumerate(zip(ids_cambios, rids, strict=True)):
                 todas = [t for t, *_ in _EMPRESAS]
                 tickers = todas[1:] if i == 0 else todas[:3]
                 inscripcion(jcamb, eid, rid, tickers)
