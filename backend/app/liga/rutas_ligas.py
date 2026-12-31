@@ -344,8 +344,8 @@ def ver_liga(id: uuid.UUID, ident: Identidad = Depends(require_usuario),
         m.alias: m.estrategia_id for m in miembros if m.estrategia_id is not None
     }
     ids_estrategias = list(estrategia_por_miembro.values())
-    acumulados = retornos_acumulados(db, ids_estrategias)
-    series = series_acumuladas(db, ids_estrategias)
+    acumulados = retornos_acumulados(db, ids_estrategias, temporada_id=temporada)
+    series = series_acumuladas(db, ids_estrategias, temporada_id=temporada)
     for estrategia_id in ids_estrategias:
         viva = vivas.get(estrategia_id)
         if viva is not None:

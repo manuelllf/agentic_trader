@@ -186,6 +186,7 @@ def _resumen_jornada(periodo: dict) -> ResumenJornadaMcp:
 
 
 def _metricas_de(periodos: list[dict]) -> MetricasAcumuladasMcp:
+    # Historial completo de la estrategia, no acumulado de una temporada.
     acum = comparativa.acumular_periodos(periodos)
     return MetricasAcumuladasMcp(
         jornadas=len(periodos),
@@ -523,7 +524,7 @@ def posicion_propia(
         """), {"ids": nuevas}).all()
         filas.update({f.eid: SimpleNamespace(**f._mapping) for f in equipos})
 
-    acumulados = comparativa.retornos_acumulados(db, list(filas))
+    acumulados = comparativa.retornos_acumulados(db, list(filas), temporada_id=temporada.id)
     for eid, v in vivas.items():
         if eid not in filas:
             continue

@@ -301,7 +301,7 @@ def test_mcp_resultados_limites_y_posicion_solo_devuelve_propias(monkeypatch) ->
     )
     monkeypatch.setattr(
         comparativa, "retornos_acumulados",
-        lambda _db, _ids: {
+        lambda _db, _ids, *_a, **_k: {
             ajena_id: {"rentabilidad": Decimal("10.0000")},
             mia_id: {"rentabilidad": Decimal("6.0000")},
         },

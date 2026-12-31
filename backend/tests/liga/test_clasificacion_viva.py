@@ -242,7 +242,68 @@ def test_acumulado_contiguo_y_jornadas_tienen_sus_ambitos(monkeypatch):
     cerrados["a"].insert(0, _periodo(
         10, base="2026-07-31", fin="2026-08-31", temporada=2))
     fila = cp.clasificacion_viva(db, 1, vivo, jornada)["a"]
-    assert fila.acumulado["rentabilidad"] == Decimal("14.9500")
-    assert fila.acumulado["periodos"] == 3
+    # El acumulado también es de la temporada 1: la ronda de la 2 no compone aunque siga.
+    assert fila.acumulado["rentabilidad"] == Decimal("4.5000")
+    assert fila.acumulado["periodos"] == 2
+    assert fila.serie == [Decimal(0), Decimal("10.0000"), Decimal("4.5000")]
     assert fila.jornadas == 2
     assert fila.dif_sp == Decimal("2.4900")
+
+
+def test_temporada2_sin_cerradas_empieza_a_cero_contra_sp_cero(monkeypatch):
+    # Caso 2027-01-01: pretemporada (temporada 1) cerrada y temporada 2 formada sin cerrar.
+    db, _jornada, _vivo, cerrados = _preparar(monkeypatch)
+    jornada2 = SimpleNamespace(id=9, numero=1, dia_base=date(2026, 9, 30))
+    vivo2 = {
+        "dia": date(2026, 9, 30), "sp": Decimal("0"),
+        "por_inscripcion": {
+            10: {"rentabilidad": Decimal("0")},
+            20: {"rentabilidad": Decimal("0")},
+            40: {"rentabilidad": Decimal("0")},
+        },
+    }
+    cerrados["a"] = [_periodo("5.0345")]
+    cerrados["b"] = [_periodo("-45.4122")]
+    filas = cp.clasificacion_viva(db, 2, vivo2, jornada2)
+    for eid in ("a", "b"):
+        fila = filas[eid]
+        assert fila.jornadas == 1
+        assert fila.dif_sp == Decimal("0.0000")
+        assert fila.acumulado["rentabilidad"] == Decimal("0.0000")
+        assert fila.acumulado["sp500"] == Decimal("0.0000")
+        assert fila.acumulado["diferencia_pp"] == Decimal("0.0000")
+        assert fila.acumulado["periodos"] == 1
+        assert fila.acumulado["desde"] == date(2026, 9, 30)
+        assert fila.serie == [Decimal(0), Decimal("0.0000")]
+
+
+def test_retornos_y_series_por_temporada_y_el_historial_completo_queda():
+    periodos = {"a": [
+        _periodo(10, base="2026-08-31", fin="2026-09-30", temporada=1),
+        _periodo(20, base="2026-09-30", fin="2026-10-09", temporada=2),
+    ]}
+    por_temporada = cp.retornos_acumulados(object(), ["a"], periodos, temporada_id=2)
+    assert por_temporada["a"]["rentabilidad"] == Decimal("20.0000")
+    assert por_temporada["a"]["periodos"] == 1
+    assert por_temporada["a"]["desde"] == date(2026, 9, 30)
+    series = cp.series_acumuladas(object(), ["a"], periodos, temporada_id=2)
+    assert series["a"] == [Decimal(0), Decimal("20.0000")]
+    # Sin temporada es el historial completo, como las fichas y Mías.
+    completo = cp.retornos_acumulados(object(), ["a"], periodos)
+    assert completo["a"]["rentabilidad"] == Decimal("32.0000")
+    assert completo["a"]["periodos"] == 2
+    assert cp.series_acumuladas(object(), ["a"], periodos)["a"] == [
+        Decimal(0), Decimal("10.0000"), Decimal("32.0000")]
+
+
+def test_temporada_con_hueco_reinicia_la_ventana_y_une_al_medio():
+    # Entró a mitad de temporada: solo cuentan sus rondas de la temporada, con su hueco.
+    periodos = {"a": [
+        _periodo(10, base="2026-08-31", fin="2026-09-30", temporada=1),
+        _periodo(10, base="2026-09-30", fin="2026-10-07", temporada=2),
+        _periodo(20, base="2026-10-14", fin="2026-10-21", temporada=2),
+    ]}
+    resumen = cp.retornos_acumulados(object(), ["a"], periodos, temporada_id=2)["a"]
+    assert resumen["rentabilidad"] == Decimal("20.0000")
+    assert resumen["periodos"] == 1 and resumen["incompleta"]
+    assert resumen["desde"] == date(2026, 10, 14)

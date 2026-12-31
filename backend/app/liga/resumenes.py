@@ -112,7 +112,8 @@ def contenido(db, usuario_id, tipo, jornada_id) -> dict:
         where c.temporada_id = :t
     """), {"t": j.temporada_id}).all()
     ranking = {f.eid: SimpleNamespace(**f._mapping) for f in oficiales}
-    acumulados = comparativa.retornos_acumulados(db, list(ranking))
+    acumulados = comparativa.retornos_acumulados(
+        db, list(ranking), temporada_id=j.temporada_id)
     orden = sorted(
         ranking.values(),
         key=lambda f: (

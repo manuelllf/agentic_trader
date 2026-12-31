@@ -209,7 +209,8 @@ def construir(db: Session, ahora: datetime | None = None) -> NovedadesOut | None
                 where v.temporada_id = :t
             """), {"t": jornada.temporada_id}).all()
             acumulados = comparativa.retornos_acumulados(
-                db, [str(f.estrategia_id) for f in filas])
+                db, [str(f.estrategia_id) for f in filas],
+                temporada_id=jornada.temporada_id)
             ordenadas = sorted(
                 filas,
                 key=lambda f: (

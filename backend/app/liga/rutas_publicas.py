@@ -690,8 +690,8 @@ def _canonica_cerrada(db: Session, t: TemporadaOut) -> _DatosClasificacion:
                             "order by c.dif_sp desc, e.creada, e.id"),
                        {"t": t.id}).all()
     periodos = periodos_cerrados(db, [f.eid for f in todas])
-    acumulados = retornos_acumulados(db, [f.eid for f in todas], periodos)
-    series = series_acumuladas(db, [f.eid for f in todas], periodos)
+    acumulados = retornos_acumulados(db, [f.eid for f in todas], periodos, temporada_id=t.id)
+    series = series_acumuladas(db, [f.eid for f in todas], periodos, temporada_id=t.id)
     movimientos = movimientos_rentabilidad(db, t.id, periodos)
     ordenadas = ordenar_por_rentabilidad(todas, acumulados)
     filas = [_fila(i + 1, f, True, acumulados.get(f.eid), movimientos.get(f.eid),
@@ -729,8 +729,8 @@ def _canonica_viva(db: Session, t: TemporadaOut, jornada, vivo: dict) -> _DatosC
             where e.id::text = any(cast(:ids as text[]))
         """), {"ids": nuevas}).all()
         filas.update({f.eid: SimpleNamespace(**f._mapping) for f in equipos})
-    acumulados = retornos_acumulados(db, list(filas), periodos)
-    series = series_acumuladas(db, list(filas), periodos)
+    acumulados = retornos_acumulados(db, list(filas), periodos, temporada_id=t.id)
+    series = series_acumuladas(db, list(filas), periodos, temporada_id=t.id)
     for eid, v in vivas.items():
         if eid not in filas:
             continue

@@ -52,11 +52,11 @@ def escenario(monkeypatch):
     monkeypatch.setattr(rutas_ligas, "_miembros", lambda *_a: miembros)
     monkeypatch.setattr(rutas_ligas.gestion, "_ajuste_booleano", lambda *_a: estado.activo)
     monkeypatch.setattr(rutas_ligas.diario, "vivo", lambda jid: estado.vivo)
-    monkeypatch.setattr(rutas_ligas, "retornos_acumulados", lambda *_a: {
+    monkeypatch.setattr(rutas_ligas, "retornos_acumulados", lambda *_a, **_k: {
         eid: dict(cerrado) for eid in ("a", "b", "c")})
     monkeypatch.setattr(rutas_ligas, "movimientos_grupo", lambda *_a: {"b": 1})
     # La gráfica pequeña de cada fila (Privadas v6) lee su propia consulta; aquí no importa.
-    monkeypatch.setattr(rutas_ligas, "series_acumuladas", lambda *_a: {})
+    monkeypatch.setattr(rutas_ligas, "series_acumuladas", lambda *_a, **_k: {})
     monkeypatch.setattr(rutas_ligas, "_jornadas_temporada", lambda *_a: [])
     monkeypatch.setattr(rutas_ligas, "_resultados_por_jornada", lambda *_a: {})
 

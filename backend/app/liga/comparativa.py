@@ -101,24 +101,35 @@ def periodos_cerrados(db: Session, ids: list[str]) -> dict[str, list[dict]]:
     return dict(grouped)
 
 
+def _de_temporada(periodos: list[dict], temporada_id: int | None) -> list[dict]:
+    # Sin temporada es el historial completo; con ella, solo cuentan sus rondas.
+    if temporada_id is None:
+        return periodos
+    return [p for p in periodos if p["temporada_id"] == temporada_id]
+
+
 def retornos_acumulados(db: Session, estrategia_ids: list[str],
-                        periodos: dict[str, list[dict]] | None = None) -> dict[str, dict]:
+                        periodos: dict[str, list[dict]] | None = None,
+                        temporada_id: int | None = None) -> dict[str, dict]:
     # Con `periodos` ya leídos, ningún SQL más: la clasificación los pide una sola vez.
     if periodos is None:
         periodos = periodos_cerrados(db, estrategia_ids)
     salida: dict[str, dict] = {}
     for estrategia_id in estrategia_ids:
-        resumen = acumular_periodos(periodos.get(estrategia_id, []))
+        resumen = acumular_periodos(_de_temporada(
+            periodos.get(estrategia_id, []), temporada_id))
         if resumen:
             salida[estrategia_id] = resumen
     return salida
 
 
 def series_acumuladas(db: Session, estrategia_ids: list[str],
-                      periodos: dict[str, list[dict]] | None = None) -> dict[str, list[Decimal]]:
+                      periodos: dict[str, list[dict]] | None = None,
+                      temporada_id: int | None = None) -> dict[str, list[Decimal]]:
     if periodos is None:
         periodos = periodos_cerrados(db, estrategia_ids)
-    return {eid: serie_acumulada(periodos[eid]) for eid in estrategia_ids if eid in periodos}
+    return {eid: serie_acumulada(_de_temporada(periodos[eid], temporada_id))
+            for eid in estrategia_ids if eid in periodos}
 
 
 def clasificacion_viva(db: Session, temporada_id: int, vivo: dict,
@@ -139,13 +150,15 @@ def clasificacion_viva(db: Session, temporada_id: int, vivo: dict,
     for i in inscripciones:
         eid = i["eid"]
         f = valores[i["iid"]]
-        periodos = [p for p in cerrados.get(eid, []) if p["temporada_id"] == temporada_id]
+        de_temporada = [p for p in cerrados.get(eid, [])
+                        if p["temporada_id"] == temporada_id]
         provisional = {
             "dia_base": jornada.dia_base, "dia_fin": vivo["dia"],
             "rentabilidad": Decimal(str(f["rentabilidad"])),
             "sp500": Decimal(str(vivo["sp"])),
         }
-        todos = periodos + [provisional]
+        # Provisional de esta temporada: lo anterior no compone ni dibuja.
+        todos = de_temporada + [provisional]
         factor, factor_sp = Decimal(1), Decimal(1)
         with localcontext() as ctx:
             ctx.prec = 32
@@ -155,9 +168,8 @@ def clasificacion_viva(db: Session, temporada_id: int, vivo: dict,
             diferencia = _diferencia_clasificacion(factor, factor_sp)
         salida[eid] = FilaViva(
             estrategia_id=eid, jornadas=len(todos),
-            dif_sp=diferencia, acumulado=acumular_periodos(
-                cerrados.get(eid, []) + [provisional]),
-            serie=serie_acumulada(cerrados.get(eid, []) + [provisional]))
+            dif_sp=diferencia, acumulado=acumular_periodos(todos),
+            serie=serie_acumulada(todos))
     return salida
 
 
