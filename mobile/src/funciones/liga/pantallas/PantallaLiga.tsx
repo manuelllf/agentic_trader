@@ -98,9 +98,11 @@ export function PantallaLiga() {
   const esTuya = (id: string | null | undefined, autor: string | null | undefined) =>
     Boolean((id && idsMias.has(id)) || (aliasPropio && autor && autor === aliasPropio));
 
+  const mismaTemporada = !portada.data?.temporada || enJuego?.temporada_id == null
+    || enJuego.temporada_id === portada.data?.temporada.id;
   const jornadasTarjeta = useMemo<VistaJornada[]>(() => {
     const lista = [...(cerradas.data ?? [])].filter((j) => j.id !== enJuego?.id);
-    if (enJuego && fuenteTarjeta) {
+    if (enJuego && fuenteTarjeta && mismaTemporada) {
       const filas = fuenteTarjeta.filas;
       const signos: Signo[] = filas.map((f) => {
         if (f.dif_sp === null || f.dif_sp === undefined) return "0";
@@ -111,7 +113,7 @@ export function PantallaLiga() {
       lista.push({ id: enJuego.id, numero: enJuego.numero, enJuego: empezada, pendiente: !empezada, diaInicio: enJuego.dia_inicio, signos, ganan: signos.filter((x) => x === "+").length, total: filas.length, sp });
     }
     return lista.slice(-10);
-  }, [cerradas.data, enJuego, fuenteTarjeta, empezada]);
+  }, [cerradas.data, enJuego, fuenteTarjeta, empezada, mismaTemporada]);
 
   const numero = empezada
     ? portada.data?.en_juego?.numero

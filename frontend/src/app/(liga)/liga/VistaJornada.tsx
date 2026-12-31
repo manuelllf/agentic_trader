@@ -4,9 +4,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { escudoCasa } from "../_ui/Escudo";
 import { precargarFicha } from "@/lib/liga/ficha";
-import type { JornadaDetalle, Portada } from "@/lib/liga/api";
+import type { JornadaDetalle, Portada, SignosJornada } from "@/lib/liga/api";
 import { fecha, jornadaEmpezada, signo } from "@vennett/liga-dominio";
 import { ListaRanking, type EntradaRanking } from "./ListaRanking";
+import type { Signo, VistaJornadaTarjeta } from "./TarjetaJornadas";
 
 // «Esta semana» (maqueta v12): las estrategias con cifra, numeradas de mejor a peor, con su gráfica de
 // la semana y la diferencia con el S&P. Sin grupos: el color de la píldora ya dice quién va ganando.
@@ -62,6 +63,41 @@ export function semanaVisible(
   if (jornadaEmpezada(portada.en_juego.dia_inicio, ahora)) return detalleEnJuego;
   // Sin ninguna cerrada aún manda la formada pendiente, no la siguiente programada.
   return portada.ultima_cerrada ?? detalleEnJuego;
+}
+
+/** Total de jornadas junto a la próxima: el de su temporada, aunque la visible sea la anterior. */
+export function totalDeLaProxima(
+  portada: Pick<Portada, "temporada" | "temporada_proxima">,
+): number | undefined {
+  return portada.temporada_proxima?.n_jornadas ?? portada.temporada?.n_jornadas;
+}
+
+/** La tarjeta, sin mezclar temporadas: la en juego solo entra si es de la temporada que se enseña. */
+export function jornadasDeLaTarjeta(
+  recientes: readonly SignosJornada[],
+  portada: Pick<Portada, "temporada" | "en_juego">,
+  detalleEnJuego: JornadaDetalle | string | undefined,
+  ahora: Date,
+): VistaJornadaTarjeta[] {
+  const enJuego = portada.en_juego;
+  const lista: VistaJornadaTarjeta[] = recientes
+    .filter((j) => j.id !== enJuego?.id)
+    .map((j) => ({ ...j, enJuego: false, sp: j.sp == null ? null : Number(j.sp) }));
+  const mismaTemporada = !portada.temporada || enJuego?.temporada_id == null
+    || enJuego.temporada_id === portada.temporada.id;
+  if (enJuego && mismaTemporada && typeof detalleEnJuego === "object" && detalleEnJuego) {
+    const signos: Signo[] = detalleEnJuego.filas.map((f) => {
+      if (f.dif_sp == null) return "0";
+      const dif = Number(f.dif_sp);
+      return dif > 0 ? "+" : dif < 0 ? "-" : "0";
+    });
+    const sp = detalleEnJuego.jornada.sp_rentabilidad;
+    const empezada = jornadaEmpezada(enJuego.dia_inicio, ahora);
+    lista.push({ id: enJuego.id, numero: enJuego.numero, enJuego: empezada, pendiente: !empezada,
+      diaInicio: enJuego.dia_inicio, signos,
+      ganan: signos.filter((s) => s === "+").length, total: signos.length, sp: sp == null ? null : Number(sp) });
+  }
+  return lista.sort((a, b) => a.numero - b.numero).slice(-10);
 }
 
 /** Pie de la lista de la semana: cotizaciones en vivo o cierre, como en la app. */

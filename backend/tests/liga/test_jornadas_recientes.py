@@ -13,6 +13,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from app.liga import db as liga_db
+from app.liga import rutas_publicas as rp
 from app.liga.rutas_publicas import jornadas_recientes
 
 URL = os.environ.get("LIGA_TEST_DATABASE_URL")
@@ -96,3 +97,41 @@ def test_signos_en_orden_de_tabla_solo_de_jornadas_cerradas(mundo) -> None:
     assert salida.jornadas[1].signos == ["-"]
     assert salida.jornadas[1].ganan == 0
     assert [j.sp for j in salida.jornadas] == [1.0, 2.0]
+
+
+def test_tras_cerrar_la_temporada_la_tarjeta_sigue_con_la_anterior(mundo) -> None:
+    # Estado real del 31-dic-2026: la pretemporada cerrada y la temporada 1 programada.
+    rp.olvidar_todo()
+    try:
+        with mundo() as db:
+            db.execute(text("""
+                insert into liga.temporadas (id, nombre, n_jornadas, cuenta, estado)
+                overriding system value values (9001, 'Pretemporada', 10, false, 'cerrada')
+            """))
+            db.execute(text("""
+                insert into liga.temporadas (id, nombre, n_jornadas, cuenta, estado)
+                overriding system value values (9002, 'Temporada 1', 52, true, 'programada')
+            """))
+            a = _estrategia(db, "A", "alpha")
+            for numero in (9, 10):
+                db.execute(text("""
+                    insert into liga.jornadas (id, temporada_id, numero, dia_base, dia_inicio,
+                                               dia_fin, cierre_inscripcion, estado, sp_rentabilidad)
+                    overriding system value
+                    values (:i, 9001, :n, :b, :d, :f, :c, 'cerrada', 1.0)
+                """), {"i": 9200 + numero, "n": numero, "b": date(2026, 12, 24),
+                       "d": date(2026, 12, 28), "f": date(2026, 12, 31),
+                       "c": datetime(2026, 12, 24, tzinfo=UTC)})
+                _inscripcion(db, 9200 + numero, a, 2.0, 3)
+            db.execute(text("""
+                insert into liga.jornadas (id, temporada_id, numero, dia_base, dia_inicio, dia_fin,
+                                           cierre_inscripcion, estado, sp_rentabilidad)
+                overriding system value
+                values (9301, 9002, 1, :b, :d, :f, :c, 'programada', null)
+            """), {"b": date(2026, 12, 31), "d": date(2027, 1, 4), "f": date(2027, 1, 8),
+                    "c": datetime(2026, 12, 31, tzinfo=UTC)})
+            salida = jornadas_recientes(cuantas=10, db=db)
+        assert [j.numero for j in salida.jornadas] == [9, 10]
+        assert salida.jornadas[0].signos == ["+"]
+    finally:
+        rp.olvidar_todo()

@@ -47,6 +47,11 @@ describe("jornada formada que aún no empieza (móvil)", () => {
     expect(codigo).toContain("setInterval");
   });
 
+  it("la tarjeta no mezcla la en juego de otra temporada con las cerradas visibles", () => {
+    expect(codigo).toContain("enJuego.temporada_id === portada.data?.temporada.id");
+    expect(codigo).toContain("mismaTemporada");
+  });
+
   it("el puesto 1 solo va dorado cuando es primero de verdad (prop primero)", () => {
     expect(filaLiga).not.toContain("posicion === 1 ? color.brass");
     expect(filaLiga).toContain("primero");

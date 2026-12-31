@@ -245,6 +245,7 @@ _TOPE_VIVA = 5000     # la tabla viva ordena en memoria: se leen todas las visib
 
 class Portada(BaseModel):
     temporada: TemporadaOut | None
+    temporada_proxima: TemporadaOut | None = None   # la de `proxima`, si es otra que la visible
     proxima: JornadaOut | None       # la siguiente por empezar (inscripción abierta o cerrada)
     en_juego: JornadaOut | None
     ultima_cerrada: JornadaDetalle | None
@@ -311,8 +312,31 @@ _cache_temporada_activa: tuple[float, TemporadaOut | None] | None = None
 _cache_temporada_activa_lock = threading.Lock()
 
 
-def _temporada(db: Session, temporada_id: int | None) -> TemporadaOut | None:
-    """La pedida; si no, la que está en juego; si no, la próxima; si no, la última cerrada.
+def _como_dia(valor) -> date | None:  # noqa: ANN001, ANN202
+    if isinstance(valor, datetime):
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    if isinstance(valor, str):
+        try:
+            return date.fromisoformat(valor[:10])
+        except ValueError:
+            return None
+    return None
+
+
+def _jornada_empezada(dia_inicio, ahora_ny: datetime) -> bool:  # noqa: ANN001
+    """El mismo criterio que `jornadaEmpezada` en web y móvil: 9:30 de Nueva York de su inicio."""
+    dia = _como_dia(dia_inicio)
+    if dia is None:
+        return False
+    hoy = ahora_ny.date()
+    return hoy > dia if hoy != dia else ahora_ny.time() >= HORA_APERTURA
+
+
+def _temporada(db: Session, temporada_id: int | None,
+               ahora: datetime | None = None) -> TemporadaOut | None:
+    """La pedida; si no, la visible: la formada ya empezada y, hasta que empieza, la última cerrada.
     En una misma sesión se lee una sola vez por id: una pantalla la pide en varias partes."""
     global _cache_temporada_activa
     info = db.info if isinstance(getattr(db, "info", None), dict) else None
@@ -326,19 +350,77 @@ def _temporada(db: Session, temporada_id: int | None) -> TemporadaOut | None:
             if cache is not None:
                 cache[None] = hit[1]
             return hit[1]
-    filtro = "where id = :t" if temporada_id else ""
-    f = db.execute(text(f"""
-        select id, nombre, cuenta, estado, n_jornadas from liga.temporadas {filtro}
-        order by case estado when 'en_juego' then 0 when 'programada' then 1 else 2 end,
-                 case when estado = 'cerrada' then -id else id end
-        limit 1"""), {"t": temporada_id}).one_or_none()
-    salida = (TemporadaOut(**f._mapping, clave=temporadas.CLAVES_TEMPORADA.get(f.nombre))
-              if f is not None else None)
+    if temporada_id:
+        f = db.execute(text("""
+            select id, nombre, cuenta, estado, n_jornadas from liga.temporadas where id = :t
+        """), {"t": temporada_id}).one_or_none()
+        salida = (TemporadaOut(**f._mapping, clave=temporadas.CLAVES_TEMPORADA.get(f.nombre))
+                  if f is not None else None)
+        if cache is not None:
+            cache[temporada_id] = salida
+        return salida
+    ahora_ny = (ahora.astimezone(TZ_BOLSA) if ahora and ahora.tzinfo
+                else (ahora.replace(tzinfo=TZ_BOLSA) if ahora
+                      else datetime.now(UTC).astimezone(TZ_BOLSA)))
+    mono = time.monotonic()
+    filas = db.execute(text("""
+        select id, nombre, cuenta, estado, n_jornadas,
+               (select temporada_id from liga.jornadas where estado = 'cerrada'
+                order by dia_fin desc limit 1) as ultima_tid,
+               (select temporada_id from liga.jornadas where estado = 'formada'
+                order by dia_inicio desc limit 1) as formada_tid,
+               (select dia_inicio from liga.jornadas where estado = 'formada'
+                order by dia_inicio desc limit 1) as formada_inicio,
+               (select temporada_id from liga.jornadas where estado = 'programada'
+                order by dia_inicio asc limit 1) as proxima_tid,
+               (select dia_inicio from liga.jornadas where estado = 'programada'
+                order by dia_inicio asc limit 1) as proxima_inicio
+        from liga.temporadas
+    """)).all()
+    salida = None
+    expira = mono + _CACHE_TEMPORADA_ACTIVA_TTL
+    if filas:
+        por_id = {f._mapping["id"]: f for f in filas}
+        extras = filas[0]._mapping
+        ultima_tid = extras.get("ultima_tid")
+        formada_tid = extras.get("formada_tid")
+        formada_dia = _como_dia(extras.get("formada_inicio"))
+        proxima_tid = extras.get("proxima_tid")
+        pendiente: date | None = None
+        if formada_tid is not None and _jornada_empezada(formada_dia, ahora_ny):
+            elegido = formada_tid
+        elif ultima_tid is not None:
+            elegido = ultima_tid
+            if formada_tid is not None:
+                pendiente = formada_dia
+            elif proxima_tid is not None and proxima_tid != elegido:
+                pendiente = _como_dia(extras.get("proxima_inicio"))
+        elif formada_tid is not None:
+            elegido, pendiente = formada_tid, formada_dia
+        else:
+            orden = {"en_juego": 0, "programada": 1}
+            elegido = sorted(filas, key=lambda f: (
+                orden.get(f._mapping["estado"], 2),
+                -f._mapping["id"] if f._mapping["estado"] == "cerrada" else f._mapping["id"],
+            ))[0]._mapping["id"]
+            pendiente = _como_dia(extras.get("proxima_inicio"))
+        fila = por_id.get(elegido)
+        if fila is not None:
+            m = fila._mapping
+            salida = TemporadaOut(id=m["id"], nombre=m["nombre"], cuenta=m["cuenta"],
+                                  estado=m["estado"], n_jornadas=m["n_jornadas"],
+                                  clave=temporadas.CLAVES_TEMPORADA.get(m["nombre"]))
+        if pendiente is not None:
+            # La copia de proceso no puede tapar el arranque: caduca al empezar la jornada.
+            espera = (datetime.combine(pendiente, HORA_APERTURA, tzinfo=TZ_BOLSA)
+                      - ahora_ny).total_seconds()
+            if espera < _CACHE_TEMPORADA_ACTIVA_TTL:
+                expira = mono + max(espera, 0.0)
     if cache is not None:
-        cache[temporada_id] = salida
-    if temporada_id is None and isinstance(db, Session):
+        cache[None] = salida
+    if isinstance(db, Session):
         with _cache_temporada_activa_lock:
-            _cache_temporada_activa = (time.monotonic() + _CACHE_TEMPORADA_ACTIVA_TTL, salida)
+            _cache_temporada_activa = (expira, salida)
     return salida
 
 
@@ -373,6 +455,23 @@ def _filas_vivas(filas: list[FilaJornada], vivo: dict, ids: list) -> list[FilaJo
             "serie": f.get("serie", [])}))
     salida.sort(key=lambda f: (f.rentabilidad is None, -(f.rentabilidad or 0)))
     return salida
+
+
+def _series_cerrada(db: Session, jornada_id: int) -> dict[int, list[Decimal]]:
+    # La sesión pública no lee carteras: el cálculo va en la de sistema, como el vivo.
+    if not isinstance(db, Session):
+        return {}
+    return diario.serie_cerrada(jornada_id)
+
+
+def _con_serie_cerrada(fila: FilaJornada, iid: int,
+                       por_id: dict[int, list[Decimal]]) -> FilaJornada:
+    serie = por_id.get(iid)
+    if not serie or fila.rentabilidad is None:
+        return fila
+    nueva = list(serie)
+    nueva[-1] = fila.rentabilidad
+    return fila.model_copy(update={"serie": nueva})
 
 
 def _detalle(db: Session, j: JornadaOut, con_id: bool,
@@ -411,6 +510,16 @@ def _detalle(db: Session, j: JornadaOut, con_id: bool,
     if vivo:
         salida = _filas_vivas(salida, vivo, [f.iid for f in filas])[:_TOPE_FILAS_JORNADA]
         j = j.model_copy(update={"sp_rentabilidad": vivo["sp"]})
+    elif j.estado == "cerrada" and any(f.rentabilidad is not None for f in salida):
+        try:
+            por_id = _series_cerrada(db, j.id)
+        except Exception as e:  # noqa: BLE001
+            # Sin serie guardada se enseña la fila sin gráfica, como hasta hoy.
+            logger.warning("Sin serie de la jornada cerrada %s: %s", j.id, e)
+            por_id = {}
+        if por_id:
+            salida = [_con_serie_cerrada(f, iid, por_id)
+                      for f, iid in zip(salida, [f.iid for f in filas], strict=True)]
     return JornadaDetalle(jornada=j, total=total, filas=salida, provisional=bool(vivo),
                           hasta=vivo["dia"] if vivo else None,
                           actualizado=vivo.get("actualizado") if vivo else None,
@@ -923,8 +1032,15 @@ def _calcular_portada(db: Session, con_id: bool) -> Portada:
     en_juego = _con_sp_vivo(jornada_viva, vivo) if jornada_viva else None
     inscritas = db.execute(text("select count(*) from liga.inscripciones where jornada_id = :j"),
                            {"j": en_juego.id}).scalar_one() if en_juego else 0
+    visible = _temporada(db, None)
+    de_proxima = None
+    if por_estado["programada"] is not None:
+        de_proxima = _temporada(db, por_estado["programada"].temporada_id)
+    elif en_juego is not None:
+        de_proxima = _temporada(db, en_juego.temporada_id)
     resultado = Portada(
-        temporada=_temporada(db, None),
+        temporada=visible,
+        temporada_proxima=de_proxima,
         proxima=por_estado["programada"],
         en_juego=en_juego,
         ultima_cerrada=_detalle(db, cerrada, con_id, vivo) if cerrada else None,

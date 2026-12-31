@@ -164,9 +164,10 @@ def _estrategia(db: Session, uid: uuid.UUID, nombre: str, *, pregunta: str | Non
     rid = db.execute(text(
         "insert into liga.recetas (estrategia_id, reglas, catalogo_version, pregunta, "
         "peso_negocio, peso_precio, peso_deuda, peso_pronto, peso_pregunta, n_empresas, reparto, "
-        "max_por_sector) values (:e, '[]', 1, :p, 30, 20, 20, 0, :pp, :n, :r, :m) returning id"),
+        "max_por_sector, creada) "
+        "values (:e, '[]', 1, :p, 30, 20, 20, 0, :pp, :n, :r, :m, :creada) returning id"),
         {"e": eid, "p": pregunta, "pp": 30 if pregunta else 0, "n": n, "r": reparto,
-         "m": max_sector}).scalar()
+         "m": max_sector, "creada": HOY_ALTA}).scalar()
     db.execute(text("update liga.estrategias set receta_id = :r, estado = 'apuntada' "
                     "where id = :e"), {"r": rid, "e": eid})
     return eid
@@ -1617,13 +1618,15 @@ def test_entre_semana_con_escaneo_nuevo_se_ve_la_cartera_de_la_semana_que_viene(
 
 def _receta_con(fabrica, estrategia_id, *, quitadas: list[str], n_empresas: int) -> int:  # noqa: ANN001
     """Una versión nueva de la receta vigente con otras quitadas y otro tamaño de cartera."""
+    # Fechada antes del corte de enero: con la hora real quedaba fuera de la jornada.
     with comun.sesion(fabrica) as db:
         nueva = db.execute(text("""
             insert into liga.recetas (estrategia_id, idea, reglas, excluidas, catalogo_version,
               pregunta, peso_negocio, peso_precio, peso_deuda, peso_pronto, peso_pregunta,
-              n_empresas, reparto, max_por_sector)
+              n_empresas, reparto, max_por_sector, creada)
             select estrategia_id, idea, reglas, :q, catalogo_version, pregunta, peso_negocio,
-                   peso_precio, peso_deuda, peso_pronto, peso_pregunta, :n, reparto, max_por_sector
+                   peso_precio, peso_deuda, peso_pronto, peso_pregunta, :n, reparto, max_por_sector,
+                   creada + interval '1 day'
             from liga.recetas where id = (select receta_id from liga.estrategias where id = :e)
             returning id"""), {"q": quitadas, "n": n_empresas, "e": estrategia_id}).scalar()
         db.execute(text("update liga.estrategias set receta_id = :r where id = :e"),

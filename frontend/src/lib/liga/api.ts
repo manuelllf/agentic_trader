@@ -854,7 +854,7 @@ export type FilaJornadaPublica = {
   equipo: EquipoPublico;
   rentabilidad: number | null;
   dif_sp: number | null;
-  /** Rentabilidad en cada sesión de la jornada en juego, desde 0 (vacía si está cerrada). */
+  /** Rentabilidad en cada sesión de la jornada, desde 0 (en juego: provisional; cerrada: la guardada). */
   serie: number[];
 };
 
@@ -867,6 +867,8 @@ export type JornadaDetalle = {
 
 export type Portada = {
   temporada: TemporadaPublica | null;
+  /** La temporada de `proxima`: puede no ser la visible, que es la cerrada hasta que empieza. */
+  temporada_proxima?: TemporadaPublica | null;
   proxima: JornadaPublica | null;
   en_juego: JornadaPublica | null;
   ultima_cerrada: JornadaDetalle | null;

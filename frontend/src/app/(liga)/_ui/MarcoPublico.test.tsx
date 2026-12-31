@@ -25,7 +25,7 @@ vi.mock("@/components/aviso-idioma.css", () => ({}));
 
 import { CabeceraPublica } from "./CabeceraPublica";
 import { CabeceraPublicaLiga } from "./MarcoPublicoLiga";
-import { PiePublico } from "./PiePublico";
+import { PiePublico, textoCopyright } from "./PiePublico";
 
 const MENSAJES = { es: { ...account, ...builder, ...common }, en: { ...accountEn, ...builderEn, ...commonEn } };
 let root: Root;
@@ -156,8 +156,37 @@ describe("PiePublico", () => {
     expect(contenedor.querySelectorAll(".pp .selector-idioma a")).toHaveLength(2);
     const aviso = contenedor.querySelector(".pp-aviso")?.textContent ?? "";
     expect(aviso).toContain("Sin conectar banco ni bróker y sin dinero real. Vennett no es asesoramiento financiero.");
-    expect(aviso).toContain(`© ${new Date().getFullYear()} Vennett`);
+    const anioMadrid = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Madrid", year: "numeric" }).format(new Date()));
+    expect(aviso).toContain(anioMadrid <= 2026 ? "© 2026 Vennett" : `© 2026-${anioMadrid} Vennett`);
     expect(contenedor.textContent).not.toMatch(/Sistema de dise|Iconos/);
+  });
+
+  it.each([
+    ["2026-06-15T10:00:00Z", "2026"],
+    ["2027-06-15T10:00:00Z", "2026-2027"],
+    ["2028-06-15T10:00:00Z", "2026-2028"],
+    ["2026-12-31T22:59:59Z", "2026"],
+    ["2026-12-31T23:00:00Z", "2026-2027"],
+  ])("el año del copyright con reloj fijo %s en Madrid es %s", (instante, esperado) => {
+    expect(textoCopyright(new Date(instante))).toBe(esperado);
+  });
+
+  it("con el reloj en 2027 el pie enseña 2026-2027 y no rompe la hidratación", () => {
+    const instante = Date.UTC(2027, 5, 15, 10, 0, 0);
+    const FechaReal = Date;
+    class FechaFija extends FechaReal {
+      constructor(value?: number | string | Date) {
+        super(value ?? instante);
+      }
+      static now() { return instante; }
+    }
+    vi.stubGlobal("Date", FechaFija);
+    try {
+      pintar("es", "/", <PiePublico />);
+      expect(contenedor.querySelector(".pp-aviso")?.textContent).toContain("© 2026-2027 Vennett");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("en inglés traduce los textos y apunta a /en", () => {

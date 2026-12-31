@@ -953,8 +953,13 @@ def test_temporada_se_lee_una_vez_por_sesion():
             fila = SimpleNamespace(nombre="Liga", _mapping={"id": 7, "nombre": "Liga",
                                                             "cuenta": True,
                                                             "estado": "en_juego",
-                                                            "n_jornadas": 12})
-            return SimpleNamespace(one_or_none=lambda: fila)
+                                                            "n_jornadas": 12,
+                                                            "ultima_tid": None,
+                                                            "formada_tid": None,
+                                                            "formada_inicio": None,
+                                                            "proxima_tid": None,
+                                                            "proxima_inicio": None})
+            return SimpleNamespace(one_or_none=lambda: fila, all=lambda: [fila])
 
     db = Db()
     rp._temporada(db, None)
@@ -1238,6 +1243,8 @@ def test_temporada_activa_se_cachea_en_proceso():
         cx.execute(text("attach database ':memory:' as liga"))
         cx.execute(text("create table liga.temporadas (id integer, nombre text, cuenta integer,"
                         " estado text, n_jornadas integer)"))
+        cx.execute(text("create table liga.jornadas (id integer, temporada_id integer,"
+                        " dia_inicio text, dia_fin text, estado text)"))
         cx.execute(text("insert into liga.temporadas values (7, 'Liga', 1, 'en_juego', 12)"))
     fabrica = sessionmaker(bind=motor)
     conteo["n"] = 0

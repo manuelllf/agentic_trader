@@ -9,6 +9,12 @@ import { ENLACES_LEGALES, gruposPie, hrefPublico, type EnlacePublico } from "./e
 import { PieIdiomaPublico } from "./PieIdiomaPublico";
 import "./marco-publico.css";
 
+/** El año en hora de Madrid, igual en servidor y navegador: 2026 y, desde 2027, 2026-2027. */
+export function textoCopyright(ahora: Date): string {
+  const anio = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric" }).format(ahora));
+  return anio <= 2026 ? "2026" : `2026-${anio}`;
+}
+
 export function PiePublico({ conActivos = true }: { conActivos?: boolean }) {
   const t = useTranslations();
   const idioma = normalizeLocale(useLocale()) ?? "es";
@@ -36,7 +42,8 @@ export function PiePublico({ conActivos = true }: { conActivos?: boolean }) {
       </div>
       <div className="pp-aviso">
         <p>{t("publico_pie_aviso")}</p>
-        <p>{t("publico_pie_copyright", { anio: new Date().getUTCFullYear() })}</p>
+        {/* Una página guardada antes de fin de año puede diferir del navegador justo al cambiar. */}
+        <p suppressHydrationWarning>{t("publico_pie_copyright", { anio: textoCopyright(new Date()) })}</p>
       </div>
     </div>
   </footer>;

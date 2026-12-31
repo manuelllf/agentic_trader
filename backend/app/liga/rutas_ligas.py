@@ -185,13 +185,11 @@ def unirse(body: UnirseIn, ident: Identidad = Depends(require_usuario),
 
 
 def _temporada_actual(db: Session) -> int | None:
-    """La misma prioridad que la portada pública: en juego, si no la próxima, si no la última."""
-    return db.execute(text("""
-        select id from liga.temporadas
-        order by case estado when 'en_juego' then 0 when 'programada' then 1 else 2 end,
-                 case when estado = 'cerrada' then -id else id end
-        limit 1
-    """)).scalar()
+    """La visible de la portada pública: hasta que empieza la nueva, la cerrada anterior."""
+    from app.liga.rutas_publicas import _temporada
+
+    temporada = _temporada(db, None)
+    return temporada.id if temporada is not None else None
 
 
 def _jornada_formada(db: Session, temporada: int | None):  # noqa: ANN202

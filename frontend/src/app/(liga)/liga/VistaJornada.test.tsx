@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { FilaJornadaPublica, JornadaDetalle } from "@/lib/liga/api";
+import type { FilaJornadaPublica, JornadaDetalle, SignosJornada } from "@/lib/liga/api";
 import enAppLiga from "@vennett/textos/messages/en/appLiga.json";
 import esAppLiga from "@vennett/textos/messages/es/appLiga.json";
-import { semanaVisible, VistaJornada } from "./VistaJornada";
+import { jornadasDeLaTarjeta, semanaVisible, totalDeLaProxima, VistaJornada } from "./VistaJornada";
 
 vi.mock("@/lib/liga/ficha", () => ({ precargarFicha: vi.fn() }));
 
@@ -111,6 +111,63 @@ describe("semanaVisible (la jornada formada no parece en curso)", () => {
     } as Parameters<typeof semanaVisible>[0];
     expect(semanaVisible(sinCerrada, formada10, new Date("2026-12-26T01:00:00Z"))).toBe(formada10);
     expect(semanaVisible(sinCerrada, undefined, new Date("2026-12-26T01:00:00Z"))).toBeUndefined();
+  });
+
+  it("la tarjeta no mezcla la pendiente de la temporada nueva con las cerradas de la anterior", () => {
+    const recientes: SignosJornada[] = Array.from({ length: 9 }, (_, i) => ({
+      id: 100 + i, numero: i + 2, signos: ["+"], ganan: 1, total: 1, sp: 1,
+    }));
+    const portada = {
+      temporada: { id: 1, nombre: "Pretemporada", cuenta: false, estado: "cerrada", n_jornadas: 10, clave: null },
+      en_juego: { id: 99, temporada_id: 2, numero: 1, dia_inicio: "2027-01-04", dia_fin: "2027-01-08",
+        cierre_inscripcion: "2026-12-31T23:00:00Z", estado: "formada", sp_rentabilidad: null },
+    } as Parameters<typeof jornadasDeLaTarjeta>[1];
+    const detalleNueva: JornadaDetalle = {
+      jornada: portada.en_juego!, total: 1,
+      filas: [{ equipo: fila("a", 1).equipo, rentabilidad: 0, dif_sp: 0, serie: [0] }],
+    };
+    const tarjeta = jornadasDeLaTarjeta(recientes, portada, detalleNueva, new Date("2027-01-02T12:00:00Z"));
+    expect(tarjeta.map((j) => j.numero)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(tarjeta.some((j) => j.id === 99)).toBe(false);
+  });
+
+  it("al empezar la primera de la nueva temporada la tarjeta cambia entera a la nueva", () => {
+    const portada = {
+      temporada: { id: 2, nombre: "Temporada 1", cuenta: true, estado: "en_juego", n_jornadas: 52, clave: null },
+      en_juego: { id: 99, temporada_id: 2, numero: 1, dia_inicio: "2027-01-04", dia_fin: "2027-01-08",
+        cierre_inscripcion: "2026-12-31T23:00:00Z", estado: "formada", sp_rentabilidad: null },
+    } as Parameters<typeof jornadasDeLaTarjeta>[1];
+    const detalleNueva: JornadaDetalle = {
+      jornada: portada.en_juego!, total: 1,
+      filas: [{ equipo: fila("a", 1).equipo, rentabilidad: 0, dif_sp: 0, serie: [0] }],
+    };
+    const tarjeta = jornadasDeLaTarjeta([], portada, detalleNueva, new Date("2027-01-04T15:00:00Z"));
+    expect(tarjeta).toEqual([expect.objectContaining({ id: 99, numero: 1, enJuego: true, pendiente: false })]);
+  });
+
+  it("la pendiente de la misma temporada sí sale en la tarjeta", () => {
+    const portada = {
+      temporada: { id: 1, nombre: "Pretemporada", cuenta: false, estado: "en_juego", n_jornadas: 52, clave: null },
+      en_juego: { id: 11, temporada_id: 1, numero: 11, dia_inicio: "2026-12-28", dia_fin: "2027-01-02",
+        cierre_inscripcion: "2026-12-25T23:00:00Z", estado: "formada", sp_rentabilidad: null },
+    } as Parameters<typeof jornadasDeLaTarjeta>[1];
+    const detalle: JornadaDetalle = {
+      jornada: portada.en_juego!, total: 1,
+      filas: [{ equipo: fila("a", 1).equipo, rentabilidad: 0, dif_sp: 0, serie: [0] }],
+    };
+    const recientes: SignosJornada[] = [{ id: 10, numero: 10, signos: ["+"], ganan: 1, total: 1, sp: 1 }];
+    const tarjeta = jornadasDeLaTarjeta(recientes, portada, detalle, new Date("2026-12-26T12:00:00Z"));
+    expect(tarjeta.map((j) => j.numero)).toEqual([10, 11]);
+    expect(tarjeta[1]).toEqual(expect.objectContaining({ pendiente: true }));
+  });
+
+  it("el total junto a la próxima sale de la temporada de la próxima, no de la visible", () => {
+    const temp = (id: number, n_jornadas: number) => (
+      { id, nombre: `T${id}`, cuenta: true, estado: "en_juego", n_jornadas, clave: null });
+    expect(totalDeLaProxima({ temporada: temp(1, 10), temporada_proxima: temp(2, 52) })).toBe(52);
+    expect(totalDeLaProxima({ temporada: temp(2, 52), temporada_proxima: null })).toBe(52);
+    expect(totalDeLaProxima({ temporada: temp(1, 10) })).toBe(10);
+    expect(totalDeLaProxima({ temporada: null, temporada_proxima: null })).toBeUndefined();
   });
 
   it("las plantillas del S&P llevan el mismo espacio duro que el resto de cifras, en es y en", () => {

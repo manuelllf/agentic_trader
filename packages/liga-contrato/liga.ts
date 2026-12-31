@@ -6071,6 +6071,7 @@ export interface components {
             /** Registro Abierto */
             registro_abierto: boolean;
             temporada: components["schemas"]["TemporadaOut"] | null;
+            temporada_proxima?: components["schemas"]["TemporadaOut"] | null;
             ultima_cerrada: components["schemas"]["JornadaDetalle"] | null;
         };
         /** PortadaOut */

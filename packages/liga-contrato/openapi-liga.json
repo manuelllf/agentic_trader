@@ -8350,6 +8350,16 @@
               }
             ]
           },
+          "temporada_proxima": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemporadaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ultima_cerrada": {
             "anyOf": [
               {

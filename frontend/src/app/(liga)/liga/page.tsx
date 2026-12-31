@@ -24,8 +24,8 @@ import {
   type Clasificacion, type JornadaDetalle, type Portada, type SignosJornada,
 } from "@/lib/liga/api";
 import { claveSemilla, precargarFichasEnIdle, type SemillaFicha } from "@/lib/liga/ficha";
-import { EsqueletoTarjetaJornadas, TarjetaJornadas, type Signo, type VistaJornadaTarjeta } from "./TarjetaJornadas";
-import { fecha, finDePlazo, jornadaEmpezada, porcentaje } from "@vennett/liga-dominio";
+import { EsqueletoTarjetaJornadas, TarjetaJornadas } from "./TarjetaJornadas";
+import { fecha, finDePlazo, porcentaje } from "@vennett/liga-dominio";
 import { useSesion } from "../_sesion/SesionContext";
 import { precargar, useCache, useCacheLectura } from "@/lib/liga/cache";
 import { misEstrategias } from "@/lib/liga/api";
@@ -38,7 +38,7 @@ import {
   cabeceraDeClasificacion, entradasDeClasificacion, textosHuecosClasificacion,
 } from "./ListaClasificacion";
 import { EsqueletoRanking, ListaRanking } from "./ListaRanking";
-import { cabeceraDeJornada, entradasDeJornada, pieDeJornada, semanaVisible } from "./VistaJornada";
+import { cabeceraDeJornada, entradasDeJornada, jornadasDeLaTarjeta, pieDeJornada, semanaVisible, totalDeLaProxima } from "./VistaJornada";
 import "../_ui/grupos.css";
 import "../_ui/paginas.css";
 
@@ -63,7 +63,7 @@ function resumenJuego(p: Portada, t: (key: string, values?: Record<string, numbe
   if (p.en_juego) return t("league_resumen_jugando", { count: jugando });
   if (apuntadas > 0) {
     return p.proxima
-      ? t("league_resumen_apuntadas_con_jornada", { count: apuntadas, round: p.proxima.numero, total: p.temporada!.n_jornadas })
+      ? t("league_resumen_apuntadas_con_jornada", { count: apuntadas, round: p.proxima.numero, total: totalDeLaProxima(p)! })
       : t("league_resumen_apuntadas", { count: apuntadas });
   }
   return t("league_resumen_sin_apuntadas");
@@ -88,10 +88,10 @@ function SinJornada({ portada }: { portada: Portada }) {
   const cerrada = new Date(p.cierre_inscripcion).getTime() < ahora;
   const cierre = finDePlazo(p.cierre_inscripcion, zonaLocal);
   return cerrada ? (
-    <Vacio titulo={t("league_jornada_fijada_titulo", { round: p.numero, total: portada.temporada!.n_jornadas })}
+    <Vacio titulo={t("league_jornada_fijada_titulo", { round: p.numero, total: totalDeLaProxima(portada)! })}
            texto={t("league_jornada_fijada_texto")} />
   ) : (
-    <Vacio titulo={t("league_jornada_proxima_titulo", { round: p.numero, total: portada.temporada!.n_jornadas, date: date(p.dia_inicio) })}
+    <Vacio titulo={t("league_jornada_proxima_titulo", { round: p.numero, total: totalDeLaProxima(portada)!, date: date(p.dia_inicio) })}
            texto={t("league_jornada_proxima_texto", { date: fecha(cierre, new Date(), locale, zonaLocal), time: horaLocal(cierre, locale) })} />
   );
 }
@@ -245,25 +245,12 @@ function LigaContenido() {
   // «Cómo han ido las jornadas», como la app: las cerradas del servidor más la que está en juego.
   const { datos: recientes } = useCache<{ jornadas: SignosJornada[] } | string>(
     "jornadas-recientes", () => getJornadasRecientes(9), 300000);
-  const jornadasTarjeta: VistaJornadaTarjeta[] = (() => {
-    const lista: VistaJornadaTarjeta[] = (typeof recientes === "object" && recientes ? recientes.jornadas : [])
-      .filter((j) => j.id !== idEnJuego)
-      .map((j) => ({ ...j, enJuego: false, sp: j.sp == null ? null : Number(j.sp) }));
-    const enJuego = typeof portada === "object" && portada ? portada.en_juego : null;
-    if (enJuego && typeof detalleEnJuego === "object" && detalleEnJuego) {
-      const signos: Signo[] = detalleEnJuego.filas.map((f) => {
-        if (f.dif_sp == null) return "0";
-        const dif = Number(f.dif_sp);
-        return dif > 0 ? "+" : dif < 0 ? "-" : "0";
-      });
-      const sp = detalleEnJuego.jornada.sp_rentabilidad;
-      const empezada = jornadaEmpezada(enJuego.dia_inicio, new Date(ahora));
-      lista.push({ id: enJuego.id, numero: enJuego.numero, enJuego: empezada, pendiente: !empezada,
-        diaInicio: enJuego.dia_inicio, signos,
-        ganan: signos.filter((s) => s === "+").length, total: signos.length, sp: sp == null ? null : Number(sp) });
-    }
-    return lista.sort((a, b) => a.numero - b.numero).slice(-10);
-  })();
+  const jornadasTarjeta = jornadasDeLaTarjeta(
+    typeof recientes === "object" && recientes ? recientes.jornadas : [],
+    typeof portada === "object" && portada ? portada : { temporada: null, en_juego: null },
+    detalleEnJuego,
+    new Date(ahora),
+  );
   // Con sesión, la cabecera enseña la cifra compacta de la jornada elegida al subir el resumen; sin sesión, el título de siempre.
   const selCabecera = jornadasTarjeta.find((j) => j.id === jornadaElegida)
     ?? jornadasTarjeta.find((j) => j.enJuego) ?? jornadasTarjeta[jornadasTarjeta.length - 1];
@@ -508,7 +495,7 @@ function LigaContenido() {
                 {t("league_jornada_de", { round: jornadaSubtitulo.numero, total: temporada.n_jornadas })}
               </p>
               <p className="lv-sub lv-sub-escritorio">
-                {t("league_temporada_jornada", { anio, round: jornadaSubtitulo.numero, total: temporada.n_jornadas })}
+                {t("league_temporada_jornada", { anio: Number(jornadaSubtitulo.dia_inicio.slice(0, 4)), round: jornadaSubtitulo.numero, total: temporada.n_jornadas })}
               </p>
             </>
           ) : (

@@ -189,6 +189,7 @@ _ESPERA_VUELO = 15.0   # segundos: tope para esperar la descarga que ya hizo otr
 _vivo_en_vuelo: set[int] = set()
 _tickers_en_vuelo: set[str] = set()
 _vivo_generacion = 0
+_serie_cerrada_cache: dict[int, tuple[float, dict[int, list[Decimal]]]] = {}
 
 
 def cotizaciones_recientes(tickers: list[str]) -> dict[str, list[precios.Cierre]]:
@@ -503,12 +504,32 @@ def vivo(jornada_id: int, fabrica: Fabrica = fabrica_sistema,
         return valor
 
 
+def serie_cerrada(jornada_id: int, fabrica: Fabrica = fabrica_sistema,
+                  reloj=time.monotonic) -> dict[int, list[Decimal]]:
+    """Serie diaria de una jornada cerrada desde los cierres guardados, sin descargar nada."""
+    with _vivo_candado:
+        hit = _serie_cerrada_cache.get(jornada_id)
+        if hit is not None and reloj() - hit[0] < _VIVO_TTL:
+            return {k: list(v) for k, v in hit[1].items()}
+    with sesion(fabrica) as db:
+        j = jornada(db, jornada_id)
+        if j.estado != "cerrada":
+            return {}
+        r = calcular(db, j, j.dia_fin)
+    salida = {f["inscripcion_id"]: list(f.get("serie") or []) for f in r["filas"]
+              if f.get("rentabilidad") is not None and f.get("serie")}
+    with _vivo_candado:
+        _serie_cerrada_cache[jornada_id] = (reloj(), {k: list(v) for k, v in salida.items()})
+    return salida
+
+
 def olvidar_vivo() -> None:
     """Vacía la caché (al cerrar la jornada o en pruebas)."""
     global _vivo_generacion
     with _vivo_candado:
         _vivo_generacion += 1
         _vivo_cache.clear()
+        _serie_cerrada_cache.clear()
         _cache_tickers.clear()
         _tickers_en_vuelo.clear()
     with _intra_candado:
