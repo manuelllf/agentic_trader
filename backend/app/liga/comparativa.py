@@ -23,6 +23,23 @@ class RentabilidadAcumulada(BaseModel):
     incompleta: bool
 
 
+# Como `liga.v_clasificacion`, sin exigir que la temporada cuente: la pretemporada cerrada también
+# se enseña. El que la use filtra por `c.temporada_id`.
+CLASIFICACION_CERRADA = """(
+    select i.estrategia_id, j.temporada_id, count(*)::integer as jornadas,
+           round((exp(sum(ln(greatest(1::numeric + r.rentabilidad / 100, 0.000000001))))
+                - exp(sum(ln(greatest(1::numeric + j.sp_rentabilidad / 100, 0.000000001)))))
+                * 100, 4) as dif_sp
+    from liga.resultados r
+    join liga.inscripciones i on i.id = r.inscripcion_id
+    join liga.jornadas j on j.id = i.jornada_id
+    join liga.estrategias e on e.id = i.estrategia_id
+    where j.estado = 'cerrada'
+      and (e.historial_desde is null or j.dia_base >= e.historial_desde)
+    group by i.estrategia_id, j.temporada_id
+)"""
+
+
 @dataclass(frozen=True)
 class PeriodoOficial:
     estrategia_id: str

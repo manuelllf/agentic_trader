@@ -15,5 +15,9 @@ describe("anioDeLiga", () => {
     expect(anioDeLiga(null, ahora)).toBe(2027);
     expect(anioDeLiga(undefined, ahora)).toBe(2027);
   });
+  it("cambia de año a medianoche en Madrid, sea cual sea la zona del equipo", () => {
+    expect(anioDeLiga(null, new Date("2026-12-31T22:59:59Z"))).toBe(2026);
+    expect(anioDeLiga(null, new Date("2026-12-31T23:00:00Z"))).toBe(2027);
+  });
   it("pasa una fecha mal formada y usa la siguiente fuente", () => expect(anioDeLiga(portada("xxxx-01-01", "2030-01-01"))).toBe(2030));
 });

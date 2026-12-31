@@ -487,10 +487,10 @@ def posicion_propia(
     if not mias_ids:
         return PosicionMcpOut(temporada_id=temporada.id, temporada_nombre=temporada.nombre)
 
-    oficiales = db.execute(text("""
+    oficiales = db.execute(text(f"""
         select e.id::text as eid, e.nombre, e.creada,
                c.jornadas, c.dif_sp
-        from liga.v_clasificacion c
+        from {comparativa.CLASIFICACION_CERRADA} c
         join liga.estrategias e on e.id = c.estrategia_id
         where c.temporada_id = :t
         order by c.dif_sp desc, e.creada, e.id

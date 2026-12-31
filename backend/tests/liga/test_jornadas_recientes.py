@@ -135,3 +135,26 @@ def test_tras_cerrar_la_temporada_la_tarjeta_sigue_con_la_anterior(mundo) -> Non
         assert salida.jornadas[0].signos == ["+"]
     finally:
         rp.olvidar_todo()
+
+
+@pytest.mark.parametrize("cuenta", [False, True])
+def test_la_clasificacion_de_una_temporada_cerrada_no_se_vacia(mundo, cuenta) -> None:
+    # La pretemporada no cuenta para el premio, pero su tabla final se sigue enseñando.
+    with mundo() as db:
+        db.execute(text("""
+            insert into liga.temporadas (id, nombre, n_jornadas, cuenta, estado)
+            overriding system value values (:t, 'Prueba', 2, :c, 'cerrada')
+        """), {"t": TEMPORADA, "c": cuenta})
+        a, b = _estrategia(db, "A", "alpha"), _estrategia(db, "B", "omega")
+        db.execute(text("update liga.estrategias set estado = 'apuntada' "
+                        "where id::text = any(:ids)"), {"ids": [a, b]})
+        _jornada(db, 9101, 1, "cerrada", 1.0)
+        _inscripcion(db, 9101, a, 0.5, 0)
+        _inscripcion(db, 9101, b, 3.0, 3)
+        temporada = rp.TemporadaOut(id=TEMPORADA, nombre="Prueba", cuenta=cuenta,
+                                    estado="cerrada", n_jornadas=2)
+        db.execute(text("set local role anon"))
+        datos = rp._canonica_cerrada(db, temporada)
+    assert [(f.nombre, f.jornadas, float(f.dif_sp)) for f in datos.filas] == [
+        ("B", 1, 2.0), ("A", 1, -0.5)]
+    assert float(datos.sp_temporada) == 1.0

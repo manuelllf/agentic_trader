@@ -7,5 +7,6 @@ export function anioDeLiga(portada: Pick<Portada, "en_juego" | "proxima"> | null
     const anio = Number(jornada.dia_inicio.slice(0, 4));
     if (Number.isFinite(anio)) return anio;
   }
-  return ahora.getFullYear();
+  // En hora de Madrid, igual en servidor y navegador también en la medianoche de fin de año.
+  return Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric" }).format(ahora));
 }

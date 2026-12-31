@@ -26,6 +26,7 @@ from app.liga import estrategias, gestion, rutas_activos
 from app.liga.actividad import ActividadOut, actividad
 from app.liga.auth import Identidad, identidad_opcional
 from app.liga.comparativa import (
+    CLASIFICACION_CERRADA,
     RentabilidadAcumulada,
     clasificacion_viva,
     movimientos_rentabilidad,
@@ -681,7 +682,7 @@ def _canon(filas: list[FilaClasificacion]) -> tuple[_FilaCanon, ...]:
 
 def _canonica_cerrada(db: Session, t: TemporadaOut) -> _DatosClasificacion:
     base = f"""
-        from liga.v_clasificacion c
+        from {CLASIFICACION_CERRADA} c
         {_JOIN_EQUIPO.format(col="c.estrategia_id")}
         where c.temporada_id = :t
     """
@@ -703,7 +704,7 @@ def _canonica_cerrada(db: Session, t: TemporadaOut) -> _DatosClasificacion:
 def _canonica_viva(db: Session, t: TemporadaOut, jornada, vivo: dict) -> _DatosClasificacion:
     oficiales = db.execute(text(f"""
         select {_EQUIPO}, e.creada, c.jornadas, c.dif_sp
-        from liga.v_clasificacion c
+        from {CLASIFICACION_CERRADA} c
         {_JOIN_EQUIPO.format(col="c.estrategia_id")}
         where c.temporada_id = :t
     """), {"t": t.id}).all()

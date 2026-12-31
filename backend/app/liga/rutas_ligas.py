@@ -204,7 +204,7 @@ def _jornada_formada(db: Session, temporada: int | None):  # noqa: ANN202
 def _miembros(db: Session, liga_ids: list, temporada: int | None, jornada_id: int | None):  # noqa: ANN202
     """Miembros de las ligas dadas con la estrategia con la que compiten y su inscripción del mes.
     La fijada al entrar manda aunque aún no tenga resultados; sin ella, la mejor de la temporada."""
-    return db.execute(text("""
+    return db.execute(text(f"""
         select m.liga_id::text as liga_id, p.alias, m.usuario_id::text as usuario_id, m.unido,
                m.estrategia_id is not null as estrategia_fija,
                s.estrategia_id, s.jornadas, s.dif_sp, s.nombre, s.forma, s.dibujo,
@@ -218,7 +218,8 @@ def _miembros(db: Session, liga_ids: list, temporada: int | None, jornada_id: in
                     where i.estrategia_id = e.id and i.jornada_id = :j
                       and i.estado = 'formada' limit 1) as inscripcion_id
             from liga.estrategias e
-            left join liga.v_clasificacion c on c.estrategia_id = e.id and c.temporada_id = :t
+            left join {comparativa.CLASIFICACION_CERRADA} c
+              on c.estrategia_id = e.id and c.temporada_id = :t
             where e.dueno_id = m.usuario_id and e.tipo = 'usuario' and not e.oculta
               and (e.id = m.estrategia_id or (m.estrategia_id is null and (
                 c.estrategia_id is not null or exists (

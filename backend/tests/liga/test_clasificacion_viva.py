@@ -70,7 +70,7 @@ def _preparar(monkeypatch, formada=True, sp=Decimal("1")):
                                   for iid, eid in (("10", "a"), ("20", "b"), ("40", "d"))])
             if "select count(*)" in sql:
                 return Resultado(total=len(oficiales))
-            if "from liga.v_clasificacion c" in sql:
+            if "from liga.resultados r" in sql:
                 return Resultado(oficiales)
             if "from liga.estrategias e" in sql:
                 return Resultado([_equipo("d")])

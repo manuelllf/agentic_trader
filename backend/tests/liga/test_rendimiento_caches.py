@@ -168,7 +168,7 @@ def _montar_clasificacion(monkeypatch):
                 return _Resultado([{"iid": "10", "eid": "a"}, {"iid": "20", "eid": "b"}])
             if "select alias from liga.perfiles" in sql:
                 return _Resultado(una=SimpleNamespace(alias="ana"))
-            if "from liga.v_clasificacion c" in sql:
+            if "from liga.resultados r" in sql:
                 return _Resultado(oficiales)
             if "select sp_rentabilidad from liga.jornadas" in sql:
                 return _Resultado([Decimal("1")])
@@ -294,7 +294,7 @@ def test_clasificacion_propias_con_token_malo_es_publica_y_sin_propias_401(monke
     class Db:
         def execute(self, consulta, params=None):
             sql = str(consulta)
-            if "from liga.v_clasificacion c" in sql:
+            if "from liga.resultados r" in sql:
                 return _Resultado(oficiales)
             raise AssertionError(sql)
 
