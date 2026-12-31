@@ -42,6 +42,7 @@ import esCommon from "@vennett/textos/messages/es/common.json";
 import esCriptico from "@vennett/textos/messages/es/criptico.json";
 import esEstrategias from "@vennett/textos/messages/es/estrategias.json";
 import esLanding from "@vennett/textos/messages/es/landing.json";
+import esPantallas from "@vennett/textos/messages/es/pantallas.json";
 import enAccount from "@vennett/textos/messages/en/account.json";
 import enBlog from "@vennett/textos/messages/en/blog.json";
 import enBuilder from "@vennett/textos/messages/en/builder.json";
@@ -49,14 +50,15 @@ import enCommon from "@vennett/textos/messages/en/common.json";
 import enCriptico from "@vennett/textos/messages/en/criptico.json";
 import enEstrategias from "@vennett/textos/messages/en/estrategias.json";
 import enLanding from "@vennett/textos/messages/en/landing.json";
+import enPantallas from "@vennett/textos/messages/en/pantallas.json";
 import type { EstadoCriptico } from "@/lib/criptico/estado";
 import type { PortadaDemo } from "@/lib/liga/portada";
 import { Portada } from "./Portada";
 import type { ArticuloPortada } from "./Secciones";
 
 const MENSAJES = {
-  es: { ...esAccount, ...esBlog, ...esBuilder, ...esCommon, ...esCriptico, ...esEstrategias, ...esLanding },
-  en: { ...enAccount, ...enBlog, ...enBuilder, ...enCommon, ...enCriptico, ...enEstrategias, ...enLanding },
+  es: { ...esAccount, ...esBlog, ...esBuilder, ...esCommon, ...esCriptico, ...esEstrategias, ...esLanding, ...esPantallas },
+  en: { ...enAccount, ...enBlog, ...enBuilder, ...enCommon, ...enCriptico, ...enEstrategias, ...enLanding, ...enPantallas },
 };
 
 const N = 5692;
@@ -461,6 +463,14 @@ describe("Portada", () => {
     expect(el.querySelectorAll("#faq details")).toHaveLength(6);
     expect(el.querySelector("#confianza")?.classList.contains("sand")).toBe(false);
     expect(el.querySelectorAll("main .ceja")).toHaveLength(0);
+  });
+
+  it.each(["es", "en"] as const)("enlaza tres listas del screener y el índice en %s", (idioma) => {
+    const el = pintarSsr({ idioma });
+    expect([...el.querySelectorAll("#listas a")].map((a) => a.getAttribute("href"))).toEqual(idioma === "en"
+      ? ["/en/screener/cheapest-semiconductor-stocks-vs-sector", "/en/screener/low-pe-us-stocks", "/en/screener/top-rated-sp500-stocks", "/en/screener"]
+      : ["/screener/semiconductores-baratas-sector", "/screener/acciones-per-bajo-eeuu", "/screener/mejores-sp500", "/screener"]);
+    expect(el.querySelector("#listas")?.textContent).not.toContain("pantalla_");
   });
 
   it.each(["es", "en"] as const)("enlaza boletín y crucigrama en %s", (idioma) => {

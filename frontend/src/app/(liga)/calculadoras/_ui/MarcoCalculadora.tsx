@@ -9,6 +9,7 @@ import type { Calculadora } from "../catalogo";
 import { BloqueVennett, type DatosVennett } from "./BloqueVennett";
 import type { TraductorCalc } from "./formato";
 import { IconoCheck, IconoPapel } from "./IconosCalc";
+import { ArticulosCalculadora } from "./ArticulosCalculadora";
 import { Relacionadas } from "./Relacionadas";
 import "./calculadoras.css";
 
@@ -147,6 +148,7 @@ export function MarcoCalculadora({
 
         <p className="calc-nota">{nota}</p>
 
+        <ArticulosCalculadora clave={calculadora.clave} idioma={idioma} t={t} />
         <Relacionadas slugActual={calculadora.slug} t={t} />
       </div>
     </main>

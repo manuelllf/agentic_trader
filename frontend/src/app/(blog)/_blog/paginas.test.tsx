@@ -1,6 +1,8 @@
+import { NextIntlClientProvider } from "next-intl";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { leerPublicado, listarPublicados } from "@/lib/blog/publico";
-import { Leccion, Listado, metadataBlog } from "./paginas";
+import { Herramientas, Leccion, Listado, metadataBlog } from "./paginas";
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
 vi.mock("@/lib/blog/publico", async orig => ({
@@ -42,6 +44,21 @@ describe("metadataBlog", () => {
     await expect(metadataBlog("es", "prueba")).rejects.toThrow("Blog API unavailable");
     await expect(Leccion({ idioma: "es", slug: "prueba" })).rejects.toThrow("Blog API unavailable");
     await expect(Listado({ idioma: "es" })).rejects.toThrow("Blog API unavailable");
+  });
+
+  it.each([
+    ["es", ["/calculadoras/activos", "/screener/mejores-sp500"]],
+    ["en", ["/en/calculators/assets", "/en/screener/top-rated-sp500-stocks"]],
+  ] as const)("el artículo enlaza su calculadora y su lista en %s", async (idioma, enlaces) => {
+    const html = renderToStaticMarkup(
+      <NextIntlClientProvider locale={idioma} messages={{}}>{await Herramientas({ idioma, slug: "activos-vs-sp500" })}</NextIntlClientProvider>,
+    );
+    expect([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(enlaces);
+    expect(html).not.toMatch(/blog_herramienta|calc_|pantalla_/);
+  });
+
+  it("un artículo sin herramienta no pinta el bloque", async () => {
+    expect(await Herramientas({ idioma: "es", slug: "prueba" })).toBeNull();
   });
 
   it("un 404 real sigue llamando a notFound()", async () => {

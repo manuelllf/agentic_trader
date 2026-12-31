@@ -19,6 +19,16 @@ export async function leerPublicado(slug: string, idioma: Locale): Promise<Artic
   return respuesta.json();
 }
 
+/** Los artículos publicados de esa lista, en el orden del boletín. Son secundarios: si la API falla, no salen. */
+export async function articulosPorSlug(slugs: readonly string[], idioma: Locale): Promise<ArticuloResumen[]> {
+  if (!slugs.length) return [];
+  try {
+    return (await listarPublicados(idioma)).filter((a) => slugs.includes(a.slug)).slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+
 export function datosArticulo({ articulo, idioma, url }: {
   articulo: ArticuloResumen; idioma: Locale; url: string;
 }) {

@@ -76,6 +76,7 @@ html:not([data-theme="light"]) .lg :is(.portada, .bloque-pub) .seccion.sand { ba
 .lg .portada .seccion:not(.sand) + .seccion:not(.sand, #boletin) > .contenedor {
   border-top: 1px solid var(--line); padding-top: 71px;
 }
+.lg .portada #listas > .contenedor { padding-bottom: 48px; }
 
 /* Semana de la liga */
 .lg .portada .linea-semana { list-style: none; margin: 0; padding: 0; display: grid; }

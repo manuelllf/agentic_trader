@@ -9,6 +9,8 @@ import { URL_PUBLICA, metadataCompartir, tituloSeo } from "@/lib/sitio";
 import {
   PANTALLAS, claveCorto, claveMetaTitulo, claveTexto, pantallaPorSlug, pantallaPorSlugEs, type PantallaCatalogo,
 } from "../catalogo";
+import { slugsDePantalla } from "@/lib/blog/enlaces";
+import { articulosPorSlug } from "@/lib/blog/publico";
 import { leerDetallePantalla, leerIndicePantallas, type FilaPantalla, type ResumenPantalla } from "../datos";
 import {
   etiquetaSector, formatearDelta, formatearFecha, formatearMesAnio, formatearNumero, formatearPerTxt, metricaNumero,
@@ -221,6 +223,7 @@ export default async function DetallePantalla({ params }: Props) {
   if (!detalle) notFound();
   const t: Traductor = (clave, valores) => tRaw(clave, valores);
   const idioma = normalizeLocale(locale) ?? "es";
+  const articulos = await articulosPorSlug(slugsDePantalla(p.id), idioma);
   const meta = detalle?.pantalla ?? null;
   const snapshot = detalle?.snapshot ?? null;
   const disponible = meta?.disponible ?? p.disponible;
@@ -461,6 +464,26 @@ export default async function DetallePantalla({ params }: Props) {
               </ul>
             </div>
           </section>
+
+          {articulos.length > 0 && (
+            <section className="sg-rel" aria-labelledby="sg-art-tit">
+              <h2 className="sg-h2" id="sg-art-tit">{t("pantalla_articulos_titulo")}</h2>
+              <div className="sg-sheet">
+                <ul className="sg-dir-list">
+                  {articulos.map((a) => (
+                    <li key={a.slug}>
+                      <Link prefetch={false} className="sg-dir-row sg-dir-art" href={`/blog/${a.slug}`}>
+                        <span className="sg-dir-txt">
+                          <span className="sg-dir-tit">{a.titulo}</span>
+                          <span className="sg-dir-desc">{a.resumen}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          )}
 
           <p className="sg-legal">{t("pantalla_pie_aviso")}</p>
         </div>

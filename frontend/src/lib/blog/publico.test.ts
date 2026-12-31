@@ -1,7 +1,16 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { datosArticulo, escaparJsonLd, leerPublicado, listarPublicados } from "./publico";
+import { articulosPorSlug, datosArticulo, escaparJsonLd, leerPublicado, listarPublicados } from "./publico";
 
 afterEach(() => { vi.unstubAllGlobals(); });
+
+it("los relacionados son solo publicados, tres como mucho, y sin API no sale ninguno", async () => {
+  const datos = ["a", "b", "c", "d", "e"].map((slug) => ({ slug }));
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify(datos)))));
+  expect((await articulosPorSlug(["e", "sin-publicar", "b"], "es")).map((a) => a.slug)).toEqual(["b", "e"]);
+  expect(await articulosPorSlug(["a", "b", "c", "d"], "es")).toHaveLength(3);
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  expect(await articulosPorSlug(["a"], "es")).toEqual([]);
+});
 
 it("lista el idioma solicitado con cinco minutos de revalidación", async () => {
   const datos = [{ slug: "leccion", titulo: "Lesson", resumen: "Summary", palabras: 401, publicado_en: "2026-01-01T10:00:00Z" }];

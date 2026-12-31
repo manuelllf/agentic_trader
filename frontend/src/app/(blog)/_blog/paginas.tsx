@@ -8,6 +8,10 @@ import { listarPublicados, leerPublicado, datosArticulo, escaparJsonLd, type Art
 import type { ReactNode } from "react";
 import FirmaAutor, { LineaAutor, enlacesFirma } from "@/components/FirmaAutor";
 import { AUTOR_PUBLICO, LINKEDIN_AUTOR, LINK_X_AUTOR, URL_PUBLICA, tituloSeo } from "@/lib/sitio";
+import { herramientasDe } from "@/lib/blog/enlaces";
+import { calculadoraPorClave } from "@/app/(liga)/calculadoras/catalogo";
+import { PANTALLAS, claveTexto } from "@/app/(liga)/pantallas/catalogo";
+import { hrefPublico } from "@/app/(liga)/_ui/enlacesPublicos";
 import Boletin from "./Boletin";
 import { Cuerpo, Destacado, Fila, VolverALista, rutaBlog, type Textos } from "./componentes";
 
@@ -33,6 +37,18 @@ async function firmaBlog(idioma: Locale) {
     rich: (clave: string, valores: Record<string, unknown>) => ReactNode;
   };
   return t.rich("firma_articulo", { autor: AUTOR_PUBLICO, ...enlacesFirma(idioma) });
+}
+
+export async function Herramientas({ idioma, slug }: { idioma: Locale; slug: string }) {
+  const { calculadora, pantalla } = herramientasDe(slug);
+  const calc = calculadora && calculadoraPorClave(calculadora);
+  const lista = PANTALLAS.find((p) => p.id === pantalla);
+  if (!calc && !lista) return null;
+  const t = await traductor(idioma);
+  return <nav className="blog-vecinos" aria-label={t("blog_herramientas_aria")}>
+    {calc && <Link prefetch={false} href={hrefPublico(calc.ruta, idioma)}><span className="blog-etiqueta">{t("blog_herramienta_calculadora")}</span><span className="blog-vecino-titulo">{t(calc.claveH1)}</span></Link>}
+    {lista && <Link prefetch={false} href={hrefPublico(`/screener/${lista.slug}`, idioma)}><span className="blog-etiqueta">{t("blog_herramienta_lista")}</span><span className="blog-vecino-titulo">{t(claveTexto(lista.id, "titulo"))}</span></Link>}
+  </nav>;
 }
 
 async function Formulario({ idioma, titulo }: { idioma: Locale; titulo: "blog_newsletter_title" | "blog_newsletter_article_title" }) {
@@ -130,6 +146,7 @@ export async function Leccion({ idioma, slug }: { idioma: Locale; slug: string }
         nombre={<a href={LINKEDIN_AUTOR} target="_blank" rel="me noopener noreferrer">{prefijo && <span className="firma-prefijo">{`${prefijo} `}</span>}<strong>{prefijo ? AUTOR_PUBLICO : textos.por_autor}</strong></a>}
         enlaces={<a href={LINK_X_AUTOR} target="_blank" rel="me noopener noreferrer">{textos.x}</a>} etiquetaEnlaces={textos.perfiles} />
       <p className="blog-entradilla">{articulo.resumen}</p><Cuerpo cuerpo={articulo.cuerpo} idioma={idioma} />
+      {await Herramientas({ idioma, slug })}
       <FirmaAutor>{await firmaBlog(idioma)}</FirmaAutor>
       <Formulario idioma={idioma} titulo="blog_newsletter_article_title" />
       {articulos === null && <p role="alert">{textos.error}</p>}

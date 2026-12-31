@@ -10,7 +10,8 @@ const pedir = (ruta: string, cabeceras: Record<string, string> = {}) =>
 const EN = { "accept-language": "en-US,en;q=0.9" };
 
 describe("proxy: páginas retiradas", () => {
-  it.each(["/planes", "/en/planes", "/premio", "/premios", "/premio-anual", "/en/premio"])("%s responde 410 y noindex", (ruta) => {
+  it.each(["/planes", "/en/planes", "/premio", "/premios", "/premio-anual", "/en/premio",
+    "/aprender/el-premio", "/en/aprender/el-premio", "/en/learn/el-premio", "/legal/bases-premio", "/en/legal/bases-premio"])("%s responde 410 y noindex", (ruta) => {
     const r = pedir(ruta);
     expect(r.status).toBe(410);
     expect(r.headers.get("x-robots-tag")).toContain("noindex");

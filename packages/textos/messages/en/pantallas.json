@@ -272,6 +272,7 @@
   "pantalla_no_disponible_titulo": "Screen pending",
   "pantalla_no_disponible": "This screen is defined but not published yet.",
   "pantalla_sin_conexion": "This screen could not be loaded right now. Try again in a few minutes.",
+  "pantalla_articulos_titulo": "Related articles",
   "pantalla_relacionadas_titulo": "Other related lists",
   "pantalla_cta_estrategia": "Create a strategy",
   "pantalla_pie_aviso": "Quantitative data to learn and analyse on paper. Vennett is not financial advice.",

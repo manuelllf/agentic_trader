@@ -409,6 +409,7 @@
     grid-template-columns: minmax(0, 1fr) 120px 148px 190px;
     gap: 16px; padding: 14px 20px; min-height: 60px;
   }
+  .lg .sg-main .sg-dir-row.sg-dir-art { grid-template-columns: minmax(0, 1fr); }
   .lg .sg-main .sg-dir-list > li:first-child .sg-dir-row { border-radius: 0; }
   .lg .sg-main .sg-dir-mob { display: none; }
   .lg .sg-main .sg-dir-c1,

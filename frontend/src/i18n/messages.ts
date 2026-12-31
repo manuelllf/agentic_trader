@@ -53,6 +53,7 @@ export const MESSAGE_SCOPES = {
     },
     patterns: {
       estrategias: [/^estr_regla_titulo_/, /^estr_peso_/],
+      pantallas: [/^pantalla_(?:semi|per_bajo|top500)_(?:titulo|regla_corta)$/],
     },
   },
   estilo: {
@@ -66,7 +67,10 @@ export const MESSAGE_SCOPES = {
     },
   },
   // Blog y críptico leen en servidor solo su dominio: el catálogo entero es coste por render.
-  blog: { domains: ["blog"], keys: { common: ["firma_articulo"] } },
+  blog: {
+    domains: ["blog"], keys: { common: ["firma_articulo"] },
+    patterns: { calculadoras: [/^calc_[a-z]+_h1$/], pantallas: [/^pantalla_(?!meta)[a-z0-9_]+_titulo$/] },
+  },
   criptico: { domains: ["criptico"] },
   aprender: { domains: ["learn"] },
   calculadoras: { domains: ["calculadoras"] },

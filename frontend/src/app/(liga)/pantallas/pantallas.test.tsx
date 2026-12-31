@@ -43,6 +43,10 @@ vi.mock("./datos", () => ({
   leerIndicePantallas: vi.fn(async () => mocks.indice),
   leerDetallePantalla: vi.fn(async () => mocks.detalle),
 }));
+vi.mock("@/lib/blog/publico", async (original) => ({
+  ...(await original<typeof import("@/lib/blog/publico")>()),
+  articulosPorSlug: async (slugs: string[]) => slugs.map((slug) => ({ slug, titulo: `Título ${slug}`, resumen: "Resumen" })),
+}));
 
 function meta(p: PantallaCatalogo): PantallaMeta {
   return {
@@ -322,6 +326,15 @@ describe("render de servidor", () => {
     expect(html).toContain("42 % por debajo");
     expect(html).toContain(pantEs.pantalla_tag_nueva);
     expect(html).toContain(pantEs.pantalla_regla_fuente_sector.trim());
+  });
+
+  it("enlaza los artículos de su tema, y sin ninguno no pinta la sección", async () => {
+    mocks.detalle = detalleConSnapshot(pTop);
+    const con = renderToStaticMarkup(await DetallePantalla({ params: Promise.resolve({ slug: pTop.slug }) }));
+    expect(con).toContain('href="/blog/activos-vs-sp500"');
+    mocks.detalle = detalleConSnapshot(pSalud);
+    const sin = renderToStaticMarkup(await DetallePantalla({ params: Promise.resolve({ slug: pSalud.slug }) }));
+    expect(sin).not.toContain(pantEs.pantalla_articulos_titulo);
   });
 
   it("más usadas enseña el empate del corte y su aviso, sin cambios del mes", async () => {

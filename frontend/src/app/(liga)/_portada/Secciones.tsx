@@ -311,6 +311,36 @@ export function PreguntasFrecuentes() {
   );
 }
 
+export function ListasAcciones({ idioma }: { idioma: Idioma }) {
+  const t = useTranslations();
+  // Tres puertas al screener de familias distintas: un sector, un criterio y un índice.
+  const listas = [
+    { slug: "semiconductores-baratas-sector", titulo: t("pantalla_semi_titulo"), regla: t("pantalla_semi_regla_corta") },
+    { slug: "acciones-per-bajo-eeuu", titulo: t("pantalla_per_bajo_titulo"), regla: t("pantalla_per_bajo_regla_corta") },
+    { slug: "mejores-sp500", titulo: t("pantalla_top500_titulo"), regla: t("pantalla_top500_regla_corta") },
+  ];
+  return (
+    <section className="seccion" id="listas" aria-labelledby="listas-t">
+      <div className="contenedor">
+        <div className="cab-seccion">
+          <h2 id="listas-t">{t("portada_listas_titulo")}<span className="punto">.</span></h2>
+        </div>
+        <div className="grid-tarjetas t3">
+          {listas.map((l) => (
+            <Link key={l.slug} prefetch={false} className="tarjeta enlace-tarjeta" href={hrefPublico(`/screener/${l.slug}`, idioma)}>
+              <h3>{l.titulo}</h3>
+              <p>{l.regla}</p>
+            </Link>
+          ))}
+        </div>
+        <p className="blog-ver-todo">
+          <Link prefetch={false} className="btn" href={hrefPublico("/screener", idioma)}>{t("portada_listas_ver_todas")}</Link>
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export function BoletinPortadaSeccion({ articulos, idioma }: { articulos: ArticuloPortada[]; idioma: Idioma }) {
   const t = useTranslations();
   const prefijo = idioma === "en" ? "/en" : "";

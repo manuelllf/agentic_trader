@@ -42,7 +42,7 @@ function comoWebSocket(httpsUrl: string): string | null {
 }
 
 // Páginas que existieron y ya no están: se contestan 410 para que los buscadores las saquen del índice.
-const RETIRADAS = /^(?:\/en)?\/(?:planes|premios?|premio-anual)(?:\/.*)?$/;
+const RETIRADAS = /^(?:\/en)?\/(?:planes|premios?|premio-anual|(?:aprender|learn)\/el-premio|legal\/bases-premio)(?:\.md|\/.*)?$/;
 
 // Rutas renombradas: 308 permanente para conservar el posicionamiento y no romper enlaces.
 const REDIRECCIONES: Record<string, string> = {

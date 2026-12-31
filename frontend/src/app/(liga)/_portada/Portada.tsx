@@ -12,7 +12,7 @@ import { CabeceraPublica } from "../_ui/CabeceraPublica";
 import { PiePublico } from "../_ui/PiePublico";
 import { Demo } from "./Demo";
 import {
-  BoletinPortadaSeccion, Confianza, Crucigrama, Dolor, Hero, LigaSemana, PreguntasFrecuentes, ReferenciasCasa,
+  BoletinPortadaSeccion, Confianza, Crucigrama, Dolor, Hero, LigaSemana, ListasAcciones, PreguntasFrecuentes, ReferenciasCasa,
   SuscripcionBoletin, type ArticuloPortada,
 } from "./Secciones";
 import type { Idioma } from "./formato";
@@ -59,6 +59,7 @@ export function Portada({ demo, criptico, articulos = [], conActivos = true }: P
           idioma={idioma}
         />
         <PreguntasFrecuentes />
+        <ListasAcciones idioma={idioma} />
         {articulos.length > 0 && <BoletinPortadaSeccion articulos={articulos} idioma={idioma} />}
         <SuscripcionBoletin idioma={idioma} />
         {criptico && <Crucigrama criptico={criptico} idioma={idioma} />}

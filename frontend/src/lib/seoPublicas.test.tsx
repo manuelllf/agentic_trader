@@ -58,8 +58,9 @@ vi.mock("@/lib/liga/activos", async orig => ({
   ...(await orig<typeof import("@/lib/liga/activos")>()),
   activosDisponibles: async () => false,
 }));
-// Componente de servidor asíncrono: renderToStaticMarkup no lo resuelve y no aporta h1.
+// Componentes de servidor asíncronos: renderToStaticMarkup no los resuelve y no aportan h1.
 vi.mock("@/app/(liga)/calculadoras/_ui/Relacionadas", () => ({ Relacionadas: () => null }));
+vi.mock("@/app/(liga)/calculadoras/_ui/ArticulosCalculadora", () => ({ ArticulosCalculadora: () => null }));
 vi.mock("@/lib/aprender", async orig => ({
   ...(await orig<typeof import("@/lib/aprender")>()),
   leerCiclo: async () => null,

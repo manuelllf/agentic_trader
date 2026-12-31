@@ -44,6 +44,10 @@ vi.mock("@/lib/liga/portada", async (original) => ({
   ...(await original<typeof import("@/lib/liga/portada")>()),
   leerPortadaDemo: async () => portada.valor,
 }));
+vi.mock("@/lib/blog/publico", async (original) => ({
+  ...(await original<typeof import("@/lib/blog/publico")>()),
+  articulosPorSlug: async (slugs: string[]) => slugs.map((slug) => ({ slug, titulo: `Título ${slug}`, resumen: "Resumen" })),
+}));
 
 vi.mock("@/components/Enlace", () => ({
   default: (p: { href: string; className?: string; children: ReactNode }) => (
@@ -286,6 +290,7 @@ describe("render de servidor (sin JavaScript)", () => {
     expect(html).toContain(`<h1>${calcEs.calc_fire_h1}</h1>`);
     expect(html).toContain(crearFormateadores("es").eur.format(objetivo));
     expect(html).toContain(calcEs.calc_fire_nota);
+    expect(html).toContain('href="/blog/regla-4-fire"');
     expect(html).toContain('"@type":"WebApplication"');
     expect(html).not.toMatch(/calc_[a-z_]+/);
   });
