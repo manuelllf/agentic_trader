@@ -10,6 +10,7 @@ import {
   observaciones,
   puntosDia,
   recorteCalendario,
+  serieDeJornadas,
   ticksLimpios,
   ventana,
   type PuntoSerie,
@@ -25,6 +26,35 @@ function serie(estrategia: number[], sp500: number[], jornadas?: (number | null)
     ...(jornadas ? { jornada: jornadas[i] } : {}),
   }));
 }
+
+const jornada = (numero: number, base: string, fin: string, rentabilidad: number | null, sp500: number | null) =>
+  ({ numero, jornada_total: 10, dia_base: base, dia_fin: fin, rentabilidad, sp500 });
+
+describe("serieDeJornadas", () => {
+  const cerradas = [
+    jornada(2, "2026-12-11", "2026-12-18", 10, -10), jornada(1, "2026-12-04", "2026-12-11", 50, 100),
+  ];
+  const mercado = { desde: "2026-12-18", dia: "2026-12-22", consultado: null, en_vivo: true,
+    rentabilidad: -20, sp500: 0, diferencia: -20, empresas: {} };
+
+  it("parte de 0 y encadena los resultados por fecha", () => {
+    const puntos = serieDeJornadas({ jornadas: cerradas, mercado: null });
+    expect(puntos.map((p) => p.dia)).toEqual(["2026-12-04", "2026-12-11", "2026-12-18"]);
+    expect(puntos.map((p) => Math.round(p.estrategia))).toEqual([0, 50, 65]);
+    expect(puntos.map((p) => Math.round(p.sp500))).toEqual([0, 100, 80]);
+  });
+
+  it("añade la jornada en curso como provisional", () => {
+    const ultimo = serieDeJornadas({ jornadas: [...cerradas, jornada(3, "2026-12-18", "2026-12-24", null, null)], mercado }).at(-1)!;
+    expect(ultimo).toMatchObject({ dia: "2026-12-22", provisional: true });
+    expect(Math.round(ultimo.estrategia)).toBe(32);
+  });
+
+  it("sin fechas o sin resultados no dibuja nada", () => {
+    expect(serieDeJornadas({ jornadas: [{ numero: 1, jornada_total: 10, rentabilidad: 1, sp500: 1 }], mercado: null })).toEqual([]);
+    expect(serieDeJornadas({ jornadas: [], mercado })).toEqual([]);
+  });
+});
 
 const dias = (n: number) => Array.from({ length: n }, (_, i) => i * 0.5);
 

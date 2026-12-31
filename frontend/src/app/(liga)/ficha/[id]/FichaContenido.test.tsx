@@ -71,6 +71,22 @@ const conSerie = (): Ficha => ({
   },
 });
 
+it("con la curva privada no dice que faltan sesiones; con pocas sesiones sí", () => {
+  const falta = "Aún no hay sesiones suficientes para dibujar la curva.";
+  const con = (tipo: "privado" | "sin_datos"): Ficha =>
+    ({ ...base, rendimiento: { ...conSerie().rendimiento!, estado: tipo, serie: [] } });
+  estado.ficha = con("privado");
+  expect(renderToStaticMarkup(<FichaContenido id="estrategia-1" />)).not.toContain(falta);
+  estado.ficha = { ...con("privado"), jornadas: [
+    { numero: 1, jornada_total: 10, rentabilidad: 2, sp500: 1, dia_base: "2026-12-04", dia_fin: "2026-12-11" },
+  ] };
+  const porJornadas = renderToStaticMarkup(<FichaContenido id="estrategia-1" />);
+  expect(porJornadas).toContain("fi-graf-bloque");
+  expect(porJornadas).not.toContain("fi-periodos");
+  estado.ficha = con("sin_datos");
+  expect(renderToStaticMarkup(<FichaContenido id="estrategia-1" />)).toContain(falta);
+});
+
 it("en español e inglés pinta los seis periodos iguales y su aria completo", () => {
   estado.ficha = conSerie();
   const salidaEs = renderToStaticMarkup(<FichaContenido id="estrategia-1" />);

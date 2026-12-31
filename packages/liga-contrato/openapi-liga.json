@@ -5695,6 +5695,30 @@
       },
       "JornadaFichaOut": {
         "properties": {
+          "dia_base": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia Base"
+          },
+          "dia_fin": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dia Fin"
+          },
           "jornada_total": {
             "title": "Jornada Total",
             "type": "integer"

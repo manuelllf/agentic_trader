@@ -34,7 +34,7 @@ import { BloqueJornadasFicha, BloqueMetricasFicha, ResultadosFicha } from "./Res
 import { GraficaEsqueleto, HuesoLin, useLlegada } from "../../_ui/Esqueleto";
 import { GraficaRendimiento, SelectorPeriodos } from "../../_ui/GraficaRendimiento";
 import { useDiaFicha } from "../../_ui/useDiaFicha";
-import { ventana, type Periodo, type PuntoSerie } from "@/lib/liga/grafica";
+import { serieDeJornadas, ventana, type Periodo, type PuntoSerie } from "@/lib/liga/grafica";
 import { HojaCompartir } from "./HojaCompartir";
 import { PorQueFicha } from "./PorQueFicha";
 import { puedeCompartirFicha } from "./tarjetaDatos";
@@ -236,9 +236,16 @@ export function FichaContenido({ id, variante = "pagina", alCerrar }: { id: stri
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; error: boolean } | null>(null);
   const locale = normalizeLocale(useLocale()) ?? "es";
-  const [periodo, setPeriodo] = useState<Periodo>("total");
-  const serie = useMemo<PuntoSerie[]>(() => lista?.rendimiento?.serie ?? [], [lista]);
+  const [periodoElegido, setPeriodo] = useState<Periodo>("total");
+  // La curva diaria de una cartera privada no llega: se dibuja con sus resultados por jornada.
+  const porJornadas = lista?.rendimiento?.estado === "privado";
+  const periodo = porJornadas ? "total" : periodoElegido;
+  const serie = useMemo<PuntoSerie[]>(
+    () => (lista && porJornadas ? serieDeJornadas(lista) : lista?.rendimiento?.serie ?? []),
+    [lista, porJornadas],
+  );
   const hayHistorial = serie.length >= 2;
+  const sinCurva = porJornadas && !hayHistorial;
   const diaHook = useDiaFicha(id, hayHistorial && periodo === "dia");
   const puntosBase = useMemo(
     () => (periodo === "dia" ? (diaHook.serie ?? []) : ventana(serie, periodo)),
@@ -362,18 +369,21 @@ export function FichaContenido({ id, variante = "pagina", alCerrar }: { id: stri
             <aside className="fi-desk-izq">
               <div className="fi-desk-izq-contenido">
                 <CabezaFicha ficha={lista} cifra={cifraPeriodo} />
-                <GraficaRendimiento
-                  serie={serie}
-                  serieDia={periodo === "dia" ? puntosMostrados : undefined}
-                  locale={locale}
-                  periodo={periodo}
-                  onPeriodo={setPeriodo}
-                  alto={264}
-                  puntosFinales
-                  cargando={periodo === "dia" && cargandoGrafica}
-                  error={periodo === "dia" ? diaHook.error : null}
-                  onReintentar={diaHook.reintentar}
-                />
+                {!sinCurva && (
+                  <GraficaRendimiento
+                    serie={serie}
+                    serieDia={periodo === "dia" ? puntosMostrados : undefined}
+                    locale={locale}
+                    periodo={periodo}
+                    onPeriodo={setPeriodo}
+                    sinSelector={porJornadas}
+                    alto={264}
+                    puntosFinales
+                    cargando={periodo === "dia" && cargandoGrafica}
+                    error={periodo === "dia" ? diaHook.error : null}
+                    onReintentar={diaHook.reintentar}
+                  />
+                )}
               </div>
             </aside>
 
@@ -423,20 +433,23 @@ export function FichaContenido({ id, variante = "pagina", alCerrar }: { id: stri
         ) : (
           <div className="fi-llega fi-movil">
             <CabezaFicha ficha={lista} cifra={cifraPeriodo} />
-            <div className="fi-graf-zona">
-              <GraficaRendimiento
-                serie={serie}
-                serieDia={periodo === "dia" ? puntosMostrados : undefined}
-                locale={locale}
-                periodo={periodo}
-                onPeriodo={setPeriodo}
-                alto={escritorioVista ? 264 : 176}
-                puntosFinales={escritorioVista}
-                cargando={periodo === "dia" && cargandoGrafica}
-                error={periodo === "dia" ? diaHook.error : null}
-                onReintentar={diaHook.reintentar}
-              />
-            </div>
+            {!sinCurva && (
+              <div className="fi-graf-zona">
+                <GraficaRendimiento
+                  serie={serie}
+                  serieDia={periodo === "dia" ? puntosMostrados : undefined}
+                  locale={locale}
+                  periodo={periodo}
+                  onPeriodo={setPeriodo}
+                  sinSelector={porJornadas}
+                  alto={escritorioVista ? 264 : 176}
+                  puntosFinales={escritorioVista}
+                  cargando={periodo === "dia" && cargandoGrafica}
+                  error={periodo === "dia" ? diaHook.error : null}
+                  onReintentar={diaHook.reintentar}
+                />
+              </div>
+            )}
             <div className="fi-tarjeta">
             <SegmentoLiga
               className="fi-seg-app"

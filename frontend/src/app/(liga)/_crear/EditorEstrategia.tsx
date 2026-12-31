@@ -16,6 +16,7 @@ import {
   type Mercado,
 } from "@/lib/liga/api";
 import { obtener, useCache } from "@/lib/liga/cache";
+import { subirAlPrincipio } from "@/lib/liga/capas";
 import { tomarIdeaPortada } from "@/lib/liga/ideaPortada";
 import { useSesionRequerida } from "../_sesion/SesionContext";
 import { BarraPestanas, CabeceraApp, ErrorLiga } from "../_ui";
@@ -113,7 +114,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
 
     async function cargarTodo() {
       // El mercado es lo más lento (el servidor lo calcula): la pantalla sale sin él y lo recibe después.
-      const mercadoPendiente = getMercadoAmpliado().catch(() => null);
+      const mercadoPendiente = obtener("mercado-ampliado", getMercadoAmpliado).catch(() => null);
       const borradorPendiente = estrategiaIdInicial ? null : leerBorrador("nueva");
       const cat = await obtener("catalogo-ampliado", getCatalogoAmpliado);
       if (!vivo) return;
@@ -122,7 +123,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
         return;
       }
       void mercadoPendiente.then((merc) => {
-        if (vivo && merc && typeof merc !== "string") setMercado(merc);
+        if (vivo && merc) setMercado(merc);
       });
 
       if (estrategiaIdInicial) {
@@ -255,7 +256,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
         setEntradaEstudio(entrada);
         setClaveEstudio((n) => n + 1);
         setEnEstudio(true);
-        window.scrollTo({ top: 0, behavior: "instant" });
+        subirAlPrincipio();
       }}
     />
   );

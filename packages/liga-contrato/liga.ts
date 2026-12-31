@@ -5248,6 +5248,10 @@ export interface components {
         };
         /** JornadaFichaOut */
         JornadaFichaOut: {
+            /** Dia Base */
+            dia_base?: string | null;
+            /** Dia Fin */
+            dia_fin?: string | null;
             /** Jornada Total */
             jornada_total: number;
             /** Numero */

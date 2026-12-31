@@ -4,15 +4,25 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   EVENTO_FALTA_AAL2, clasificacionConPropias, crearReceta, getClasificacion, getYo, guardarIdioma, llamar,
-  previsualizarSeleccion,
+  getMercadoAmpliado, previsualizarSeleccion,
 } from "./api";
 import { exportarMisDatos } from "./cuenta";
-import { fijar, obtener } from "./cache";
+import { fijar, obtener, precargar } from "./cache";
 import { sesionCaducada, tokenSesion } from "./supabase";
 
 vi.mock("./supabase", () => ({ tokenSesion: vi.fn(), sesionCaducada: vi.fn() }));
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("el mercado precargado desde otra pantalla llega a Crear", async () => {
+  vi.mocked(tokenSesion).mockResolvedValue({ uid: "u", token: "local", aal: "aal1" });
+  const fetch = vi.fn().mockResolvedValue(new Response('{"n":5692}', { status: 200 }));
+  vi.stubGlobal("fetch", fetch);
+  precargar("mercado-ampliado", getMercadoAmpliado);
+  const plazo = new Promise((r) => { setTimeout(() => r("sin respuesta"), 200); });
+  expect(await Promise.race([obtener("mercado-ampliado", getMercadoAmpliado), plazo])).toEqual({ n: 5692 });
+  expect(fetch).toHaveBeenCalledOnce();
+});
 
 describe("guardado ligado a la cuenta del borrador", () => {
   it("no envía el contenido si la sesión pasó a otra cuenta", async () => {

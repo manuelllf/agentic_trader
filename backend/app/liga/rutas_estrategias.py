@@ -277,6 +277,8 @@ class JornadaFichaOut(BaseModel):
     jornada_total: int
     rentabilidad: Decimal | None
     sp500: Decimal | None = None
+    dia_base: date | None = None
+    dia_fin: date | None = None
 
 
 class PosicionOut(BaseModel):
@@ -947,7 +949,8 @@ def _ficha_interna(id: uuid.UUID, ident: Identidad, db: Session):  # noqa: ANN00
     # cuyo corte cae tras su última ronda sigue enseñando sus posiciones, como siempre.
     historial_desde = filas_ficha[0].get("historial_desde")
     jornadas = [SimpleNamespace(numero=r["numero"], jornada_total=r["jornada_total"],
-                                rentabilidad=r["rentabilidad"], sp500=r["sp500"])
+                                rentabilidad=r["rentabilidad"], sp500=r["sp500"],
+                                dia_base=r["dia_base"], dia_fin=r["dia_fin"])
                 for r in filas_ficha if r["numero"] is not None
                 and (historial_desde is None or r["dia_base"] >= historial_desde)]
     jornadas.sort(key=lambda j: j.numero)
@@ -1077,7 +1080,7 @@ def _ficha_interna(id: uuid.UUID, ident: Identidad, db: Session):  # noqa: ANN00
         es_dueno=(f.dueno == ident.uid),
         jornadas=[JornadaFichaOut(numero=j.numero, jornada_total=j.jornada_total,
                                   rentabilidad=j.rentabilidad,
-                                  sp500=j.sp500)
+                                  sp500=j.sp500, dia_base=j.dia_base, dia_fin=j.dia_fin)
                  for j in jornadas],
         receta=receta_out,
         posiciones=(posiciones if f.casa_clave == "omega" else [

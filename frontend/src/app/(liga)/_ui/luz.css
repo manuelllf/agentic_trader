@@ -1116,7 +1116,7 @@ html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi
 html[data-theme="dark"]:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio, main.mi) .fi-periodo-pill { background: rgba(255, 255, 255, .16); }
 @media (min-width: 1024px) {
   html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-graf-zona { margin-inline: 0; }
-  html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) :is(.fi-graf-fechas, .fi-periodos) { padding-inline: 0; }
+  html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) :is(.fi-graf-fechas, .fi-periodos, .fi-graf-vacia) { padding-inline: 0; }
   html:not([data-sin-sesion]) .lg :is(main.fi, main.lv-pagina.liga-escritorio) .fi-capsula {
     background: transparent; box-shadow: none; backdrop-filter: none; gap: 8px;
   }

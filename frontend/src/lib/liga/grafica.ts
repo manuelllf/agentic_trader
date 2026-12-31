@@ -1,12 +1,36 @@
 // Lógica pura de la gráfica de rendimiento: periodos, normalización a 0 % y ejes.
 // Sin React ni formato: todo se prueba en `grafica.test.ts`.
 
-import type { RendimientoFicha } from "./api";
+import type { Ficha, RendimientoFicha } from "./api";
 
 export type Periodo = "dia" | "semana" | "mes" | "ano" | "lustro" | "total";
 export const PERIODOS: readonly Periodo[] = ["dia", "semana", "mes", "ano", "lustro", "total"];
 
 export type PuntoSerie = RendimientoFicha["serie"][number] & { hora?: string | null };
+
+/** Curva con un punto por jornada, para carteras privadas: solo usa los resultados que ya son públicos. */
+export function serieDeJornadas(ficha: Pick<Ficha, "jornadas" | "mercado">): PuntoSerie[] {
+  const orden = ficha.jornadas
+    .filter((j) => j.dia_base && j.dia_fin)
+    .sort((a, b) => (a.dia_base! < b.dia_base! ? -1 : 1));
+  const puntos: PuntoSerie[] = [];
+  let propio = 1;
+  let indice = 1;
+  for (const [i, j] of orden.entries()) {
+    const viva = i === orden.length - 1 && j.rentabilidad == null ? ficha.mercado : null;
+    const rentabilidad = viva ? viva.rentabilidad : j.rentabilidad;
+    const sp500 = viva ? viva.sp500 : j.sp500;
+    if (rentabilidad == null || sp500 == null) continue;
+    if (puntos.length === 0) puntos.push({ dia: j.dia_base!, estrategia: 0, sp500: 0, provisional: false });
+    propio *= 1 + Number(rentabilidad) / 100;
+    indice *= 1 + Number(sp500) / 100;
+    puntos.push({
+      dia: viva ? viva.dia : j.dia_fin!, estrategia: (propio - 1) * 100, sp500: (indice - 1) * 100,
+      provisional: viva !== null, jornada: j.numero,
+    });
+  }
+  return puntos;
+}
 
 /** Retornos diarios que exige la volatilidad anual (el mismo mínimo que el backend). */
 export const OBSERVACIONES_MINIMAS = 60;

@@ -12,6 +12,7 @@ import {
   limpiarHojasHuerfanas,
   prepararNavegacionDesdeHoja,
   reiniciarCapasParaTest,
+  subirAlPrincipio,
   suscribirCapas,
   tieneCapa,
 } from "./capas";
@@ -24,6 +25,34 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   reiniciarCapasParaTest();
+});
+
+describe("subir al principio", () => {
+  const preparar = () => {
+    const subir = vi.fn();
+    vi.stubGlobal("scrollTo", subir);
+    vi.stubGlobal("requestAnimationFrame", (fn: () => void) => { fn(); return 0; });
+    return subir;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("con una hoja cerrándose repite tras el retroceso, y solo una vez", () => {
+    const subir = preparar();
+    abrirHoja("hoja:estilo");
+    subirAlPrincipio();
+    expect(subir).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
+    expect(subir).toHaveBeenCalledTimes(2);
+    window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
+    expect(subir).toHaveBeenCalledTimes(2);
+  });
+
+  it("sin hoja abierta no toca los retrocesos posteriores", () => {
+    const subir = preparar();
+    subirAlPrincipio();
+    window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
+    expect(subir).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("pila autodescriptiva de capas", () => {

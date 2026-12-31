@@ -370,7 +370,10 @@ export type PreviewSeleccion = {
 export type PorQue = components["schemas"]["PorQueOut"];
 export type EmpresaBusqueda = { ticker: string; nombre: string | null; corto?: string | null; sector: string | null };
 
-export type JornadaFicha = { numero: number; jornada_total: number; rentabilidad: number | null; sp500: number | null };
+export type JornadaFicha = {
+  numero: number; jornada_total: number; rentabilidad: number | null; sp500: number | null;
+  dia_base?: string | null; dia_fin?: string | null;
+};
 // Omega: sus cinco huecos pesan igual y llevan precio y rentabilidad desde la entrada.
 export type Posicion = {
   ticker: string; nombre?: string | null; peso: number | null; entrada_dia?: string | null;
@@ -520,21 +523,11 @@ export async function getCatalogoAmpliado(senal?: AbortSignal): Promise<Catalogo
   return llamar<Catalogo>("/liga/catalogo?ampliado=true&estilos_nuevos=true", { signal: senal }, false);
 }
 
-export function getMercado(): Promise<Mercado | null | string> {
-  return obtener("mercado", async () => {
-    // La ruta exige jugador: sin la sesión devuelve 401 y el constructor se queda sin recuentos.
-    const resultado = await llamar<Mercado | null>("/liga/catalogo/mercado");
-    if (typeof resultado === "string") throw new Error(resultado);
-    return resultado;
-  }).catch((error: Error) => error.message);
-}
-
-export function getMercadoAmpliado(): Promise<Mercado | null | string> {
-  return obtener("mercado-ampliado", async () => {
-    const resultado = await llamar<Mercado | null>("/liga/catalogo/mercado?ampliado=true");
-    if (typeof resultado === "string") throw new Error(resultado);
-    return resultado;
-  }).catch((error: Error) => error.message);
+/** Lectura directa para `obtener` y `precargar`: si guardara en la caché por su cuenta, se esperaría a sí misma. */
+export async function getMercadoAmpliado(senal?: AbortSignal): Promise<Mercado | null> {
+  const resultado = await llamar<Mercado | null>("/liga/catalogo/mercado?ampliado=true", { signal: senal });
+  if (typeof resultado === "string") throw new Error(resultado);
+  return resultado;
 }
 
 export async function misEstrategias(senal?: AbortSignal): Promise<Estrategia[] | string> {

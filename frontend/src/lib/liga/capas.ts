@@ -281,6 +281,16 @@ export function cerrarHojaDiferida(id: string): void {
   });
 }
 
+/** Sube al principio; si hay una hoja cerrándose, repite tras su retroceso. */
+export function subirAlPrincipio(): void {
+  const subir = () => window.scrollTo({ top: 0, behavior: "instant" });
+  subir();
+  // Al retroceder, el navegador recupera la altura que tenía la página al abrir la hoja.
+  if (buscarCapa(PREFIJO_HOJA)) {
+    window.addEventListener("popstate", () => requestAnimationFrame(subir), { once: true });
+  }
+}
+
 /** Quita la hoja en la cima para que una navegación con replace ocupe su lugar sin duplicar. */
 export function prepararNavegacionDesdeHoja(id?: string): void {
   if (id) hojasActivas.delete(id);

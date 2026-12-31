@@ -37,6 +37,7 @@
   display: flex; justify-content: space-between; min-height: 16px; margin-top: 6px; padding-inline: 16px;
   font-size: 13px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums;
 }
+.lg .fi-graf-vacia { padding-inline: 16px; }
 /* Selector único de periodos: seis columnas iguales dentro de los márgenes de la gráfica. */
 .lg .fi-periodos { padding-inline: var(--fi-periodos-pad, 16px); margin-top: 20px; }
 .lg .fi-periodos-pista {

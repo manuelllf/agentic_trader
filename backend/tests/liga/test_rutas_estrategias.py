@@ -860,6 +860,9 @@ def test_la_ficha_trae_el_sp500_de_cada_jornada_y_cada_dia_1_si_hay_receta(api) 
     assert cliente.post(f"/liga/estrategias/{eid}/apuntar", headers=cab(duena)).status_code == 200
     ajena = cliente.get(f"/liga/fichas/{eid}", headers=cab(usuario())).json()
     assert ajena["receta"] is None and ajena["cada_dia_1"] is None
+    # Con la curva diaria privada, las fechas permiten dibujar los resultados por jornada.
+    assert ajena["rendimiento"]["serie"] == []
+    assert all(j["dia_base"] < j["dia_fin"] for j in ajena["jornadas"])
 
 
 def test_las_notas_de_una_empresa_solo_las_da_una_cartera_visible(api) -> None:  # noqa: ANN001

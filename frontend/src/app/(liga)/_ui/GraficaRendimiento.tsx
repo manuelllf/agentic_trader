@@ -134,7 +134,7 @@ export function GraficaRendimiento({
     : null;
 
   if (!hayHistorial) {
-    return <p className="fi-pie">{t("strategies_chart_insufficient_data")}</p>;
+    return <p className="fi-pie fi-graf-vacia">{t("strategies_chart_insufficient_data")}</p>;
   }
 
   if (error !== null) {
