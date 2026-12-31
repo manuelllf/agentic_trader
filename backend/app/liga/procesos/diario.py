@@ -387,13 +387,16 @@ def _actualizar_cotizaciones(jornada_id: int, fabrica: Fabrica, generacion: int)
         dias_sp = [c.dia for c in cotizaciones.get(SPY, []) if c.dia <= min(hoy, dia_fin)]
         if not dias_sp:
             return
-        dia = max(dias_sp)
         with sesion(fabrica) as db:
             j = jornada(db, jornada_id)
+            # Yahoo retira a ratos la última barra: nunca se retrocede del cierre ya guardado.
+            guardado = ultimo_dia(db, j, hoy)
+            dia = max([*dias_sp, guardado] if guardado else dias_sp)
             if j.estado != "formada" or dia < j.dia_base:
                 return
             r = calcular(db, j, dia, cotizaciones=cotizaciones)
-        pendientes =sum(not any(c.dia == dia for c in cotizaciones.get(t, [])) for t in tickers)
+        pendientes = sum(not any(c.dia == dia for c in cotizaciones.get(t, []))
+                         and not r["por_ticker"].get(t, {}).get("dia") for t in tickers)
         valor = {"dia": dia, "sp": r["sp_rentabilidad"], "actualizado": datetime.now(UTC),
                  "en_vivo": dia == hoy, "precios_pendientes": pendientes,
                  "por_inscripcion": {f["inscripcion_id"]: f for f in r["filas"]},

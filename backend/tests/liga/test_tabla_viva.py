@@ -112,6 +112,7 @@ def test_una_actualizacion_olvidada_no_reaparece_en_la_cache(monkeypatch) -> Non
 
     monkeypatch.setattr(diario, "sesion", sesion)
     monkeypatch.setattr(diario, "jornada", lambda *_a: j)
+    monkeypatch.setattr(diario, "ultimo_dia", lambda *_a: hoy)
     monkeypatch.setattr(diario.omega, "operaciones", lambda *_a: [])
     monkeypatch.setattr(precios, "descargar", lambda *_a: {"SPY": [precios.Cierre(hoy, 100)]})
     monkeypatch.setattr(diario, "calcular", lambda *_a, **_kw: {
@@ -123,6 +124,42 @@ def test_una_actualizacion_olvidada_no_reaparece_en_la_cache(monkeypatch) -> Non
     diario._vivo_cache[1] = (0, nuevo)
     diario._actualizar_cotizaciones(1, None, generacion)
     assert diario._vivo_cache[1][1] is nuevo
+    diario.olvidar_vivo()
+
+
+def test_si_yahoo_se_queda_atras_la_tabla_no_retrocede_del_cierre_guardado(monkeypatch) -> None:
+    ayer, hoy = date(2026, 10, 1), date(2026, 10, 2)
+    j = SimpleNamespace(estado="formada", dia_base=date(2026, 9, 30), dia_fin=hoy)
+
+    class Db:
+        def execute(self, *_args, **_kwargs):
+            return SimpleNamespace(scalars=lambda: ["NVDA"])
+
+    @contextmanager
+    def sesion(_fabrica):
+        yield Db()
+
+    dias = []
+
+    def calcular(_db, _j, dia, cotizaciones=None):
+        dias.append(dia)
+        return {"sp_rentabilidad": Decimal("0"), "filas": [],
+                "por_ticker": {"SPY": {"dia": dia}, "NVDA": {"dia": None}}}
+
+    monkeypatch.setattr(diario, "sesion", sesion)
+    monkeypatch.setattr(diario, "jornada", lambda *_a: j)
+    monkeypatch.setattr(diario, "ultimo_dia", lambda *_a: hoy)
+    monkeypatch.setattr(diario.omega, "operaciones", lambda *_a: [])
+    monkeypatch.setattr(precios, "descargar", lambda *_a: {
+        "SPY": [precios.Cierre(ayer, 100)], "NVDA": [precios.Cierre(ayer, 10)]})
+    monkeypatch.setattr(diario, "calcular", calcular)
+    diario.olvidar_vivo()
+    diario._vivo_cache[1] = (0, {"dia": hoy})
+    diario._actualizar_cotizaciones(1, None, diario._vivo_generacion)
+    valor = diario._vivo_cache[1][1]
+    assert dias == [hoy] and valor["dia"] == hoy
+    # SPY tiene su cierre guardado; NVDA no lo tiene en ningún sitio.
+    assert valor["precios_pendientes"] == 1
     diario.olvidar_vivo()
 
 
