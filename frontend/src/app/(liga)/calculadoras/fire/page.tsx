@@ -6,6 +6,7 @@ import { calculadoraPorClave } from "../catalogo";
 import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { crearFormateadores, formatearDuracion } from "../_ui/formato";
 import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
+import { PreguntasFrecuentes, preguntasDeCalculadora } from "../_ui/FaqCalculadora";
 import { metadataCalculadora } from "../_ui/metadatos";
 import { CalculadoraFire } from "./CalculadoraFire";
 import { INICIO_FIRE } from "../inicios";
@@ -53,6 +54,7 @@ export default async function PaginaFire() {
     t("calc_fire_como_3"),
     t("calc_fire_como_4"),
   ];
+  const faq = preguntasDeCalculadora(CALC.clave, traductor);
 
   return (
     <MarcoCalculadora
@@ -62,13 +64,17 @@ export default async function PaginaFire() {
       ejemploResuelto={ejemploResuelto}
       nota={t("calc_fire_nota")}
       demo={demo}
+      faq={faq}
       comoSeCalcula={
-        <ComoSeCalcula
-          titulo={t("calc_como_titulo")}
-          textoVer={t("calc_ver")}
-          textoOcultar={t("calc_ocultar")}
-          parrafos={parrafosComo}
-        />
+        <>
+          <ComoSeCalcula
+            titulo={t("calc_como_titulo")}
+            textoVer={t("calc_ver")}
+            textoOcultar={t("calc_ocultar")}
+            parrafos={parrafosComo}
+          />
+          <PreguntasFrecuentes titulo={t("calc_faq_titulo")} faq={faq} />
+        </>
       }
     >
       <CalculadoraFire anioBase={hoy.getUTCFullYear()} mesBase={hoy.getUTCMonth()} />

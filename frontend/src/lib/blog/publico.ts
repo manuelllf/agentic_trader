@@ -19,11 +19,12 @@ export async function leerPublicado(slug: string, idioma: Locale): Promise<Artic
   return respuesta.json();
 }
 
-/** Los artículos publicados de esa lista, en el orden del boletín. Son secundarios: si la API falla, no salen. */
+/** Los artículos publicados de esa lista, en el orden pedido y como mucho tres. Son secundarios: si la API falla, no salen. */
 export async function articulosPorSlug(slugs: readonly string[], idioma: Locale): Promise<ArticuloResumen[]> {
   if (!slugs.length) return [];
   try {
-    return (await listarPublicados(idioma)).filter((a) => slugs.includes(a.slug)).slice(0, 3);
+    const publicados = new Map((await listarPublicados(idioma)).map((a) => [a.slug, a]));
+    return slugs.flatMap((slug) => publicados.get(slug) ?? []).slice(0, 3);
   } catch {
     return [];
   }

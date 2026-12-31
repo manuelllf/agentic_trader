@@ -5,6 +5,7 @@ import type { ResultadoActivos } from "@/lib/liga/activos";
 import { rutaEnIngles } from "@/i18n/rutas";
 import { todasLasGuias } from "@/app/(liga)/aprender/guias";
 import { CALCULADORAS } from "@/app/(liga)/calculadoras/catalogo";
+import { PREGUNTAS_POR_CALCULADORA } from "@/app/(liga)/calculadoras/_ui/FaqCalculadora";
 import { markdownArticulo } from "./blog";
 import { markdownCalculadora, markdownIndiceCalculadoras } from "./calculadoras";
 import { markdownGuia } from "./guias";
@@ -123,6 +124,17 @@ describe("markdownCalculadora", () => {
       const texto = md as string;
       expect(texto).toContain(`## ${t.t("calc_como_titulo")}`);
       expect(texto).toContain(`## ${t.t("calc_relacionadas_titulo")}`);
+      const calc = CALCULADORAS.find((c) => c.slug === slug)!;
+      expect(texto).toContain(`## ${t.t("calc_faq_titulo")}`);
+      for (const [q, d] of PREGUNTAS_POR_CALCULADORA[calc.clave]) {
+        expect(texto).toContain(`### ${t.t(q)}`);
+        expect(texto).toContain(t.t(d));
+      }
+      const iComo = texto.indexOf(`## ${t.t("calc_como_titulo")}`);
+      const iFaq = texto.indexOf(`## ${t.t("calc_faq_titulo")}`);
+      const iRel = texto.indexOf(`## ${t.t("calc_relacionadas_titulo")}`);
+      expect(iFaq).toBeGreaterThan(iComo);
+      expect(iFaq).toBeLessThan(iRel);
       expect(texto).not.toContain("<sup>");
       const ruta = `/calculadoras/${slug}`;
       expect(texto).toContain(`https://vennett.app${idioma === "en" ? rutaEnIngles(ruta) : ruta}`);
@@ -158,6 +170,11 @@ describe("markdownCalculadora", () => {
     expect(md).toContain("Apple Inc. (AAPL)");
     expect(md).toContain("SPY");
     expect(md).toContain("/aprender/comparar-cartera-con-el-sp-500.md");
+    expect(md).toContain(`## ${t.t("calc_faq_titulo")}`);
+    for (const [q, d] of PREGUNTAS_POR_CALCULADORA.activos) {
+      expect(md).toContain(`### ${t.t(q)}`);
+      expect(md).toContain(t.t(d));
+    }
   });
 
   it("devuelve null para un slug inexistente", async () => {

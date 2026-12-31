@@ -6,6 +6,7 @@ import { calculadoraPorClave } from "../catalogo";
 import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { crearFormateadores } from "../_ui/formato";
 import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
+import { PreguntasFrecuentes, preguntasDeCalculadora } from "../_ui/FaqCalculadora";
 import { metadataCalculadora } from "../_ui/metadatos";
 import { CalculadoraRentabilidad } from "./CalculadoraRentabilidad";
 import { INICIO_RENTABILIDAD } from "../inicios";
@@ -46,6 +47,7 @@ export default async function PaginaRentabilidadAnualizada() {
     t("calc_rentabilidad_como_2"),
     t("calc_rentabilidad_como_3"),
   ];
+  const faq = preguntasDeCalculadora(CALC.clave, (c, v) => t(c, v));
 
   return (
     <MarcoCalculadora
@@ -56,13 +58,17 @@ export default async function PaginaRentabilidadAnualizada() {
       ejemploResuelto={ejemploResuelto}
       nota={t("calc_rentabilidad_nota")}
       demo={demo}
+      faq={faq}
       comoSeCalcula={
-        <ComoSeCalcula
-          titulo={t("calc_como_titulo")}
-          textoVer={t("calc_ver")}
-          textoOcultar={t("calc_ocultar")}
-          parrafos={parrafosComo}
-        />
+        <>
+          <ComoSeCalcula
+            titulo={t("calc_como_titulo")}
+            textoVer={t("calc_ver")}
+            textoOcultar={t("calc_ocultar")}
+            parrafos={parrafosComo}
+          />
+          <PreguntasFrecuentes titulo={t("calc_faq_titulo")} faq={faq} />
+        </>
       }
     >
       <CalculadoraRentabilidad />

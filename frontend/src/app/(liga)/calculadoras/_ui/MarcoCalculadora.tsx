@@ -10,13 +10,9 @@ import { BloqueVennett, type DatosVennett } from "./BloqueVennett";
 import type { TraductorCalc } from "./formato";
 import { IconoCheck, IconoPapel } from "./IconosCalc";
 import { ArticulosCalculadora } from "./ArticulosCalculadora";
+import type { PreguntaFaq } from "./FaqCalculadora";
 import { Relacionadas } from "./Relacionadas";
 import "./calculadoras.css";
-
-export interface PreguntaFaq {
-  titulo: string;
-  texto: string;
-}
 
 export interface MarcoCalculadoraProps {
   calculadora: Calculadora;

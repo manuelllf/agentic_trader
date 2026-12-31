@@ -57,6 +57,18 @@ describe("metadataBlog", () => {
     expect(html).not.toMatch(/blog_herramienta|calc_|pantalla_/);
   });
 
+  it.each([
+    ["interes-compuesto-duplicar-dinero", "es", ["/calculadoras/interes-compuesto", "/calculadoras/comisiones-fondos"]],
+    ["interes-compuesto-duplicar-dinero", "en", ["/en/calculators/compound-interest", "/en/calculators/fund-fees"]],
+    ["rentabilidad-anual-buena", "es", ["/calculadoras/rentabilidad-anualizada", "/calculadoras/comisiones-fondos"]],
+    ["rentabilidad-anual-buena", "en", ["/en/calculators/annualized-return", "/en/calculators/fund-fees"]],
+  ] as const)("el artículo %s enlaza las dos calculadoras en %s, la suya primero", async (slug, idioma, enlaces) => {
+    const html = renderToStaticMarkup(
+      <NextIntlClientProvider locale={idioma} messages={{}}>{await Herramientas({ idioma, slug })}</NextIntlClientProvider>,
+    );
+    expect([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(enlaces);
+  });
+
   it("un artículo sin herramienta no pinta el bloque", async () => {
     expect(await Herramientas({ idioma: "es", slug: "prueba" })).toBeNull();
   });

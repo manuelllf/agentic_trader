@@ -8,14 +8,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import calcEs from "@vennett/textos/messages/es/calculadoras.json";
 import calcEn from "@vennett/textos/messages/en/calculadoras.json";
+import activosEs from "@vennett/textos/messages/es/activos.json";
+import activosEn from "@vennett/textos/messages/en/activos.json";
 import builderEs from "@vennett/textos/messages/es/builder.json";
 import builderEn from "@vennett/textos/messages/en/builder.json";
 import type { PortadaDemo } from "@/lib/liga/portada";
 import { ORDEN_ESTILOS } from "@/lib/liga/portada";
-import { aporteNecesario, comisionesFondos, interesCompuesto, objetivoFire, rentabilidadAnualizada, tasaReal } from "@/lib/calculos";
+import { aporteNecesario, comisionesFondos, interesCompuesto, objetivoFire, rentabilidadAnualizada, tasaReal, valorPresente } from "@/lib/calculos";
 import { CALCULADORAS, calculadoraPorSlug, calculadorasPublicadas, otrasCalculadoras } from "./catalogo";
 import { BloqueVennett } from "./_ui/BloqueVennett";
-import { crearFormateadores } from "./_ui/formato";
+import { crearFormateadores, validarCampo } from "./_ui/formato";
+import { PREGUNTAS_POR_CALCULADORA } from "./_ui/FaqCalculadora";
 import IndiceCalculadoras, { generateMetadata as metaIndice } from "./page";
 import PaginaInteresCompuesto, { generateMetadata as metaInteres } from "./interes-compuesto/page";
 import { CalculadoraInteres } from "./interes-compuesto/CalculadoraInteres";
@@ -26,19 +29,24 @@ import { CalculadoraFire } from "./fire/CalculadoraFire";
 import PaginaComisionesFondos, { generateMetadata as metaComisiones } from "./comisiones-fondos/page";
 import { CalculadoraComisiones } from "./comisiones-fondos/CalculadoraComisiones";
 import PaginaRentabilidadAnualizada, { generateMetadata as metaRentabilidad } from "./rentabilidad-anualizada/page";
+import PaginaActivos from "./activos/page";
 import { CalculadoraRentabilidad } from "./rentabilidad-anualizada/CalculadoraRentabilidad";
 import { INICIO_INTERES, INICIO_OBJETIVO, INICIO_FIRE, INICIO_COMISIONES, INICIO_RENTABILIDAD } from "./inicios";
 
 const idioma = vi.hoisted(() => ({ valor: "es" as "es" | "en" }));
 const disponibles = vi.hoisted(() => ({ valor: true }));
 const portada = vi.hoisted(() => ({ valor: null as unknown }));
+const ejemploActivosWeb = vi.hoisted(() => ({ valor: null as unknown }));
+const catalogoActivosWeb = vi.hoisted(() => ({ valor: null as unknown }));
 const catalogos = vi.hoisted(() => ({ es: {} as Record<string, string>, en: {} as Record<string, string> }));
-Object.assign(catalogos.es, calcEs, builderEs);
-Object.assign(catalogos.en, calcEn, builderEn);
+Object.assign(catalogos.es, calcEs, builderEs, activosEs);
+Object.assign(catalogos.en, calcEn, builderEn, activosEn);
 
 vi.mock("@/lib/liga/activos", async (original) => ({
   ...(await original<typeof import("@/lib/liga/activos")>()),
   activosDisponibles: vi.fn(async () => disponibles.valor),
+  leerEjemploActivos: async () => ejemploActivosWeb.valor,
+  leerCatalogoActivos: async () => catalogoActivosWeb.valor,
 }));
 vi.mock("@/lib/liga/portada", async (original) => ({
   ...(await original<typeof import("@/lib/liga/portada")>()),
@@ -155,6 +163,8 @@ describe("render de servidor (sin JavaScript)", () => {
   beforeEach(() => {
     disponibles.valor = true;
     portada.valor = null;
+    ejemploActivosWeb.valor = null;
+    catalogoActivosWeb.valor = null;
   });
 
   it("el índice lista las seis calculadoras con sus enlaces y JSON-LD", async () => {
@@ -217,7 +227,7 @@ describe("render de servidor (sin JavaScript)", () => {
         [cat.calc_interes_faq2_q, cat.calc_interes_faq2_d],
         [cat.calc_interes_faq3_q, cat.calc_interes_faq3_d],
       ];
-      expect(html).toContain(cat.calc_interes_faq_titulo);
+      expect(html).toContain(cat.calc_faq_titulo);
       for (const [q, d] of faq) {
         expect(html).toContain(q);
         expect(html).toContain(d);
@@ -405,6 +415,166 @@ describe("render de servidor (sin JavaScript)", () => {
     expect(htmlEn).toContain("+6.11 %");
     expect(htmlEn).toContain("<sup>1/years</sup>");
     expect(htmlEn).not.toMatch(/calc_[a-z_]+/);
+  });
+});
+
+describe("preguntas frecuentes en las seis calculadoras", () => {
+  const EJEMPLO_ACTIVOS_WEB = {
+    moneda: "EUR",
+    importe: 1000,
+    ultimo_dato: "2026-12-14",
+    activo: {
+      ticker: "AAPL",
+      nombre: "Apple Inc.",
+      primer_dia: "2016-12-15",
+      ultimo_dato: "2026-12-14",
+      compra: { dia: "2020-01-02", fecha_pedida: "2020-01-02", precio: 75 },
+      venta: { dia: "2025-01-02", fecha_pedida: "2025-01-02", precio: 243.85 },
+      importe_final: 3420.5,
+      ganancia: 2420.5,
+      rentabilidad: 2.4205,
+      rentabilidad_sin_dividendos: 2.31,
+      dividendos_importe: 110.5,
+      rentabilidad_usd: 2.25,
+    },
+    referencia: {
+      ticker: "SPY",
+      nombre: "SPDR S&P 500 ETF Trust",
+      primer_dia: "2016-12-15",
+      ultimo_dato: "2026-12-14",
+      compra: { dia: "2020-01-02", fecha_pedida: "2020-01-02", precio: 324.87 },
+      venta: { dia: "2025-01-02", fecha_pedida: "2025-01-02", precio: 584.64 },
+      importe_final: 1980.2,
+      ganancia: 980.2,
+      rentabilidad: 0.9802,
+      rentabilidad_sin_dividendos: 0.85,
+      dividendos_importe: 130.2,
+      rentabilidad_usd: 0.9,
+    },
+    diferencia: 1.4403,
+    cambio: {
+      ticker: "EURUSD=X",
+      compra: { dia: "2020-01-02", tasa: 1.1193 },
+      venta: { dia: "2025-01-02", tasa: 1.0321 },
+      variacion: -0.0779,
+    },
+  };
+
+  const pares = (prefijo: string, n: number): Array<[string, string]> =>
+    Array.from({ length: n }, (_, i) => [`${prefijo}_faq${i + 1}_q`, `${prefijo}_faq${i + 1}_d`] as [string, string]);
+
+  const CASOS = [
+    { clave: "interes", pagina: PaginaInteresCompuesto, claves: pares("calc_interes", 3), conComo: false },
+    { clave: "objetivo", pagina: PaginaAhorroObjetivo, claves: pares("calc_objetivo", 4), conComo: true },
+    { clave: "fire", pagina: PaginaFire, claves: pares("calc_fire", 4), conComo: true },
+    { clave: "comisiones", pagina: PaginaComisionesFondos, claves: pares("calc_comisiones", 4), conComo: true },
+    { clave: "rentabilidad", pagina: PaginaRentabilidadAnualizada, claves: pares("calc_rentabilidad", 4), conComo: true },
+    { clave: "activos", pagina: PaginaActivos, claves: pares("activos", 4), conComo: true },
+  ] as const;
+
+  function faqDelHtml(html: string) {
+    const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => {
+      const parsed = JSON.parse(m[1]) as Record<string, unknown> | Record<string, unknown>[];
+      return Array.isArray(parsed) ? parsed : [parsed];
+    });
+    return scripts.find((s) => s["@type"] === "FAQPage") as
+      | { mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }> }
+      | undefined;
+  }
+
+  beforeEach(() => {
+    disponibles.valor = true;
+    portada.valor = null;
+    ejemploActivosWeb.valor = { estado: "ok", resultado: EJEMPLO_ACTIVOS_WEB };
+    catalogoActivosWeb.valor = {
+      activos: [{ ticker: "AAPL", nombre: "Apple Inc.", tipo: "empresa", primer_dia: "2016-12-15" }],
+      ultimo_dato: "2026-12-14",
+    };
+  });
+
+  it("el mapa único reparte tres preguntas al interés y cuatro al resto", () => {
+    expect(PREGUNTAS_POR_CALCULADORA).toEqual({
+      interes: pares("calc_interes", 3),
+      objetivo: pares("calc_objetivo", 4),
+      fire: pares("calc_fire", 4),
+      comisiones: pares("calc_comisiones", 4),
+      rentabilidad: pares("calc_rentabilidad", 4),
+      activos: pares("activos", 4),
+    });
+  });
+
+  it.each(CASOS)("$clave pinta el FAQ tras «Cómo se calcula» y el JSON-LD espejo en es y en", async (caso) => {
+    for (const lang of ["es", "en"] as const) {
+      idioma.valor = lang;
+      const cat = catalogos[lang] as Record<string, string>;
+      const html = await renderServidor(await caso.pagina(), lang);
+      const faq = caso.claves.map(([q, d]) => [cat[q], cat[d]] as const);
+      expect(html).toContain(cat.calc_faq_titulo);
+      for (const [q, d] of faq) {
+        expect(q, caso.claves.join()).toBeTruthy();
+        expect(html).toContain(q);
+        expect(html).toContain(d);
+      }
+      expect(faqDelHtml(html)?.mainEntity).toEqual(
+        faq.map(([q, d]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: d } })),
+      );
+      const iFaq = html.indexOf('class="calc-faq"');
+      const iNota = html.indexOf('class="calc-nota"');
+      expect(iFaq).toBeGreaterThan(-1);
+      expect(iNota).toBeGreaterThan(iFaq);
+      if (caso.conComo) expect(iFaq).toBeGreaterThan(html.indexOf(cat.calc_como_titulo));
+      expect(html).not.toMatch(/calc_[a-z_]+/);
+      if (caso.clave === "activos") expect(html).not.toMatch(/activos_[a-z_]+/);
+    }
+  });
+
+  it("cada cifra de las respuestas sale de calculos.ts, sin copiarla a mano", () => {
+    const compacto = (s: string) => s.replace(/[\s.,]/g, "");
+    const redondeo1 = (x: number) => Math.round(x * 10) / 10;
+    for (const lang of ["es", "en"] as const) {
+      const cat = catalogos[lang] as Record<string, string>;
+      const fmt = crearFormateadores(lang);
+      const eur = (x: number) => compacto(fmt.eur.format(x));
+      const pct = (x: number) => compacto(fmt.pct(x));
+      const contiene = (clave: string, ...esperados: string[]) => {
+        const texto = compacto(cat[clave]);
+        for (const e of esperados) expect(texto, `${lang} ${clave}`).toContain(e);
+      };
+
+      // Comisiones: 10.000 € al 7 % antes de comisiones durante 30 años, 0 % frente a 1 %.
+      const com = comisionesFondos({ capital: 10000, aporte: 0, tasaAnual: 0.07, anios: 30, comisionA: 0.01, comisionB: 0 });
+      contiene(
+        "calc_comisiones_faq1_d",
+        eur(Math.round(com.fondoB.final)),
+        eur(Math.round(com.fondoA.final)),
+        eur(Math.round(com.coste)),
+        pct(redondeo1((com.coste / com.fondoB.final) * 100)),
+      );
+      const bajada = comisionesFondos({ capital: 1000, aporte: 0, tasaAnual: -0.05, anios: 1, comisionA: 0.01, comisionB: 0 });
+      expect(Math.round(bajada.fondoA.final)).toBe(940);
+      contiene("calc_comisiones_faq3_d", pct(5), pct(1), pct(6));
+
+      // Rentabilidad: valores de arranque y casos de las respuestas.
+      const anualInicio = rentabilidadAnualizada(INICIO_RENTABILIDAD);
+      contiene("calc_rentabilidad_faq1_d", eur(INICIO_RENTABILIDAD.inicial), eur(INICIO_RENTABILIDAD.final), pct((INICIO_RENTABILIDAD.final / INICIO_RENTABILIDAD.inicial - 1) * 100), pct(anualInicio * 100));
+      const anualB = rentabilidadAnualizada({ inicial: 10000, final: 7500, anios: 2 });
+      contiene("calc_rentabilidad_faq2_d", pct(50), eur(7500), pct(redondeo1(anualB * 100)));
+      const anualC = rentabilidadAnualizada({ inicial: 100, final: 105, anios: 0.25 });
+      contiene("calc_rentabilidad_faq3_d", pct(5), pct(redondeo1(anualC * 100)));
+      expect(validarCampo(lang === "es" ? "0,25" : "0.25", { min: 0.1, max: 100 }, fmt, (c) => c).valor).toBe(0.25);
+
+      // Objetivo: 100.000 € desde cero al 6 % y al 0 %, y su valor de hoy al 2,5 %.
+      const a15 = Math.ceil(aporteNecesario({ capital: 0, tasaAnual: 0.06, anios: 15, objetivo: 100000 }));
+      const a10 = Math.ceil(aporteNecesario({ capital: 0, tasaAnual: 0.06, anios: 10, objetivo: 100000 }));
+      contiene("calc_objetivo_faq1_d", eur(100000), pct(6), eur(a15), eur(a10));
+      const a0 = Math.ceil(aporteNecesario({ capital: 0, tasaAnual: 0, anios: 15, objetivo: 100000 }));
+      contiene("calc_objetivo_faq2_d", pct(0), eur(100000), eur(a0));
+      contiene("calc_objetivo_faq3_d", eur(100000), pct(2.5), eur(Math.round(valorPresente(100000, 0.025, 15))));
+
+      // FIRE: 2.000 € al mes al 4 % y al 3 %.
+      contiene("calc_fire_faq1_d", eur(2000), pct(4), eur(objetivoFire({ gastoMensual: 2000, retirada: 0.04 })), eur(24000));
+      contiene("calc_fire_faq3_d", eur(objetivoFire({ gastoMensual: 2000, retirada: 0.04 })), eur(objetivoFire({ gastoMensual: 2000, retirada: 0.03 })), eur(2000), pct(3));
+    }
   });
 });
 

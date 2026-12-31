@@ -18,6 +18,7 @@ import {
   type Calculadora,
 } from "@/app/(liga)/calculadoras/catalogo";
 import { crearFormateadores, formatearDuracion } from "@/app/(liga)/calculadoras/_ui/formato";
+import { PREGUNTAS_POR_CALCULADORA } from "@/app/(liga)/calculadoras/_ui/FaqCalculadora";
 import {
   INICIO_COMISIONES,
   INICIO_FIRE,
@@ -268,6 +269,9 @@ export function markdownCalculadora({
     ...cuerpo.como.flatMap((p) => [p, ""]),
     cuerpo.nota,
     "",
+    `## ${t.t("calc_faq_titulo")}`,
+    "",
+    ...PREGUNTAS_POR_CALCULADORA[calc.clave].flatMap(([q, d]) => [`### ${t.t(q)}`, "", t.t(d), ""]),
     `## ${t.t("calc_relacionadas_titulo")}`,
     "",
     ...otras,

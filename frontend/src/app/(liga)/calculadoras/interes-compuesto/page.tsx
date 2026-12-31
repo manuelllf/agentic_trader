@@ -7,17 +7,12 @@ import { calculadoraPorClave } from "../catalogo";
 import { crearFormateadores } from "../_ui/formato";
 import { IconoLibro } from "../_ui/IconosCalc";
 import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
+import { PreguntasFrecuentes, preguntasDeCalculadora } from "../_ui/FaqCalculadora";
 import { metadataCalculadora } from "../_ui/metadatos";
 import { CalculadoraInteres } from "./CalculadoraInteres";
 import { INICIO_INTERES } from "../inicios";
 
 const CALC = calculadoraPorClave("interes");
-
-const FAQ_CLAVES = [
-  ["calc_interes_faq1_q", "calc_interes_faq1_d"],
-  ["calc_interes_faq2_q", "calc_interes_faq2_d"],
-  ["calc_interes_faq3_q", "calc_interes_faq3_d"],
-] as const;
 
 const FEATURE_CLAVES = [
   "calc_interes_feature_1",
@@ -52,7 +47,7 @@ export default async function PaginaInteresCompuesto() {
     final: fmt.eur.format(inicial.final),
   });
 
-  const faq = FAQ_CLAVES.map(([q, d]) => ({ titulo: t(q), texto: t(d) }));
+  const faq = preguntasDeCalculadora(CALC.clave, (c, v) => t(c, v));
   const featureList = FEATURE_CLAVES.map((c) => t(c));
 
   return (
@@ -67,15 +62,7 @@ export default async function PaginaInteresCompuesto() {
       featureList={featureList}
       comoSeCalcula={
         <>
-          <section className="calc-faq" aria-label={t("calc_interes_faq_titulo")}>
-            <h2>{t("calc_interes_faq_titulo")}</h2>
-            {faq.map((p) => (
-              <div key={p.titulo} className="calc-faq-item">
-                <h3>{p.titulo}</h3>
-                <p>{p.texto}</p>
-              </div>
-            ))}
-          </section>
+          <PreguntasFrecuentes titulo={t("calc_faq_titulo")} faq={faq} />
           <div className="calc-guia">
             <Link className="calc-tarjeta" href="/aprender/que-es-el-interes-compuesto">
               <span className="calc-tile">

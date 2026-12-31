@@ -56,5 +56,13 @@
   "activos_err_demasiadas": "Has hecho demasiados cálculos seguidos. Espera un momento y vuelve a intentarlo.",
   "activos_err_demasiadas_con_espera": "Has hecho demasiados cálculos seguidos. Espera {segundos} segundos y vuelve a intentarlo.",
   "activos_err_apagada": "La calculadora de activos no está disponible en este momento.",
-  "activos_err_red": "No se pudo conectar para calcular. Vuelve a intentarlo en unos segundos."
+  "activos_err_red": "No se pudo conectar para calcular. Vuelve a intentarlo en unos segundos.",
+  "activos_faq1_q": "¿Incluye los dividendos?",
+  "activos_faq1_d": "Sí, con dividendos brutos reinvertidos. Cada día de bolsa el valor se ajusta con el dividendo de ese día, junto al cierre y al split si lo hay. El resultado enseña por separado lo que aportan los dividendos y la rentabilidad que saldría sin ellos.",
+  "activos_faq2_q": "¿Por qué el resultado en euros puede diferir del de dólares?",
+  "activos_faq2_d": "Porque en euros el importe se cambia a dólares con el tipo del día de compra y el resultado vuelve a euros con el tipo del día de venta. Si el euro se mueve entre ambas fechas, esa variación entra en tu rentabilidad en euros. Si calculas en euros, la página muestra también la rentabilidad en dólares y la variación EUR/USD por separado. En dólares no hay cambio de divisa.",
+  "activos_faq3_q": "¿Qué precios y fechas se usan?",
+  "activos_faq3_d": "Se usan cierres de bolsa, nunca precios durante la sesión. La compra y la venta se hacen al cierre del último día de bolsa con dato, en la fecha que eliges o antes. Si eliges un día sin bolsa, el resultado usa el cierre anterior y te avisa de que ese día no hubo bolsa.",
+  "activos_faq4_q": "¿Qué deja fuera esta calculadora?",
+  "activos_faq4_d": "Deja fuera las comisiones y los impuestos sobre las ganancias. Los dividendos van en bruto, sin retención. La referencia es SPY, un fondo que sigue al S&P 500 en vez del índice directamente."
 }

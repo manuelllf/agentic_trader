@@ -40,13 +40,13 @@ async function firmaBlog(idioma: Locale) {
 }
 
 export async function Herramientas({ idioma, slug }: { idioma: Locale; slug: string }) {
-  const { calculadora, pantalla } = herramientasDe(slug);
-  const calc = calculadora && calculadoraPorClave(calculadora);
+  const { calculadoras, pantalla } = herramientasDe(slug);
+  const calcs = (calculadoras ?? []).map((clave) => calculadoraPorClave(clave));
   const lista = PANTALLAS.find((p) => p.id === pantalla);
-  if (!calc && !lista) return null;
+  if (!calcs.length && !lista) return null;
   const t = await traductor(idioma);
   return <nav className="blog-vecinos" aria-label={t("blog_herramientas_aria")}>
-    {calc && <Link prefetch={false} href={hrefPublico(calc.ruta, idioma)}><span className="blog-etiqueta">{t("blog_herramienta_calculadora")}</span><span className="blog-vecino-titulo">{t(calc.claveH1)}</span></Link>}
+    {calcs.map((calc) => <Link key={calc.clave} prefetch={false} href={hrefPublico(calc.ruta, idioma)}><span className="blog-etiqueta">{t("blog_herramienta_calculadora")}</span><span className="blog-vecino-titulo">{t(calc.claveH1)}</span></Link>)}
     {lista && <Link prefetch={false} href={hrefPublico(`/screener/${lista.slug}`, idioma)}><span className="blog-etiqueta">{t("blog_herramienta_lista")}</span><span className="blog-vecino-titulo">{t(claveTexto(lista.id, "titulo"))}</span></Link>}
   </nav>;
 }

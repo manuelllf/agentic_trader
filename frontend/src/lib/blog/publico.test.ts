@@ -1,15 +1,29 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { articulosPorSlug, datosArticulo, escaparJsonLd, leerPublicado, listarPublicados } from "./publico";
+import { slugsDeCalculadora } from "./enlaces";
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
 it("los relacionados son solo publicados, tres como mucho, y sin API no sale ninguno", async () => {
   const datos = ["a", "b", "c", "d", "e"].map((slug) => ({ slug }));
   vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify(datos)))));
-  expect((await articulosPorSlug(["e", "sin-publicar", "b"], "es")).map((a) => a.slug)).toEqual(["b", "e"]);
+  expect((await articulosPorSlug(["e", "sin-publicar", "b"], "es")).map((a) => a.slug)).toEqual(["e", "b"]);
   expect(await articulosPorSlug(["a", "b", "c", "d"], "es")).toHaveLength(3);
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
   expect(await articulosPorSlug(["a"], "es")).toEqual([]);
+});
+
+it("la página de comisiones muestra como mucho tres artículos y primero los suyos", async () => {
+  const datos = ["interes-compuesto-duplicar-dinero", "rentabilidad-anual-buena", "gestion-activa-aritmetica-sharpe", "comisiones-fondos-importan"].map(
+    (slug) => ({ slug }),
+  );
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify(datos)))));
+  const relacionados = await articulosPorSlug(slugsDeCalculadora("comisiones"), "es");
+  expect(relacionados.map((a) => a.slug)).toEqual([
+    "comisiones-fondos-importan",
+    "gestion-activa-aritmetica-sharpe",
+    "rentabilidad-anual-buena",
+  ]);
 });
 
 it("lista el idioma solicitado con cinco minutos de revalidación", async () => {

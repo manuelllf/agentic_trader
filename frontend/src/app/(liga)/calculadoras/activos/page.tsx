@@ -10,6 +10,7 @@ import { leerPortadaDemo } from "@/lib/liga/portada";
 import { calculadoraPorClave } from "../catalogo";
 import { ComoSeCalcula } from "../_ui/ComoSeCalcula";
 import { MarcoCalculadora } from "../_ui/MarcoCalculadora";
+import { PreguntasFrecuentes, preguntasDeCalculadora } from "../_ui/FaqCalculadora";
 import { metadataCalculadora } from "../_ui/metadatos";
 import { CalculadoraActivos } from "./CalculadoraActivos";
 
@@ -69,6 +70,7 @@ export default async function PaginaActivos() {
     t("activos_como_3"),
     t("activos_como_4"),
   ];
+  const faq = preguntasDeCalculadora(CALC.clave, traductor);
 
   return (
     <MarcoCalculadora
@@ -79,13 +81,17 @@ export default async function PaginaActivos() {
       ejemploResuelto={ejemploResuelto}
       nota={t("activos_nota", { ultimoDato })}
       demo={demo}
+      faq={faq}
       comoSeCalcula={
-        <ComoSeCalcula
-          titulo={t("calc_como_titulo")}
-          textoVer={t("calc_ver")}
-          textoOcultar={t("calc_ocultar")}
-          parrafos={parrafosComo}
-        />
+        <>
+          <ComoSeCalcula
+            titulo={t("calc_como_titulo")}
+            textoVer={t("calc_ver")}
+            textoOcultar={t("calc_ocultar")}
+            parrafos={parrafosComo}
+          />
+          <PreguntasFrecuentes titulo={t("calc_faq_titulo")} faq={faq} />
+        </>
       }
     >
       <CalculadoraActivos ejemploInicial={res} catalogo={catalogo} />

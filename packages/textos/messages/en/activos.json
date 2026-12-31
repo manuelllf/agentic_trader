@@ -56,5 +56,13 @@
   "activos_err_demasiadas": "Too many calculations in a row. Wait a moment and try again.",
   "activos_err_demasiadas_con_espera": "Too many calculations in a row. Wait {segundos} seconds and try again.",
   "activos_err_apagada": "The stock calculator is not available right now.",
-  "activos_err_red": "Could not connect to calculate. Try again in a few seconds."
+  "activos_err_red": "Could not connect to calculate. Try again in a few seconds.",
+  "activos_faq1_q": "Are dividends included?",
+  "activos_faq1_d": "Yes, with gross dividends reinvested. Each trading day the value is adjusted for that day's dividend, alongside the close and any split. The result shows the dividend contribution and the return without dividends separately.",
+  "activos_faq2_q": "Why can the result in euros differ from the one in dollars?",
+  "activos_faq2_d": "Because in euros the amount is converted to US dollars at the buy-date rate and the result is converted back at the sell-date rate. If the euro moves between those dates, that change feeds into your euro return. If you calculate in euros, the page also shows the USD return and the EUR/USD change separately. In US dollars there is no currency conversion.",
+  "activos_faq3_q": "Which prices and dates are used?",
+  "activos_faq3_d": "Closing prices, never prices during the trading day. Buying and selling use the close of the latest trading day with data on or before the date you choose. If you pick a non-trading day, the result uses the previous close and tells you the market was closed that day.",
+  "activos_faq4_q": "What does this calculator leave out?",
+  "activos_faq4_d": "Fees and capital gains taxes are left out. Dividends are counted gross, before any withholding. The benchmark used is SPY, a fund that tracks the S&P 500 rather than the index directly."
 }
