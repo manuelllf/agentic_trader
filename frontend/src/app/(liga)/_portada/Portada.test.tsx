@@ -280,7 +280,7 @@ describe("Portada", () => {
     expect(label?.textContent?.trim()).toBeTruthy();
 
     const priv = el.querySelector(".pi-privacidad");
-    expect(priv?.textContent).toContain("DeepSeek (China)");
+    expect(priv?.textContent).toBe(idioma === "en" ? "By testing it you accept the privacy policy." : "Al probarla aceptas la política de privacidad.");
     expect(priv?.querySelector("a")?.getAttribute("href")).toBe(
       idioma === "en" ? "/en/legal/privacy" : "/legal/privacidad",
     );

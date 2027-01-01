@@ -894,7 +894,6 @@ export function Demo({ datos, idioma }: Props) {
                 <div className="pi-globo-lienzo" ref={cajaRef}>
                   <canvas ref={lienzoRef} role="img" aria-label={ariaGlobo} />
                 </div>
-                <p className="pi-globo-ayuda">{t("portada_globo_ayuda")}</p>
               </div>
             )}
 

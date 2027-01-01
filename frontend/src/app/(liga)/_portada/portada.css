@@ -993,13 +993,6 @@ html[data-theme="dark"] .lg :is(.portada, .bloque-pub) .migas a { color: var(--p
   display: block;
   touch-action: none;
 }
-.lg .portada .pi-globo-ayuda {
-  margin: 0;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--muted);
-  text-align: center;
-}
 
 .lg .portada .pi-res-pie {
   order: 4;
