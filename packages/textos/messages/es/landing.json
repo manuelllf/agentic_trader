@@ -31,6 +31,7 @@
   "portada_idea_leyendo": "Leyendo tu idea",
   "portada_idea_privacidad": "Al probarla, tu frase se envía a DeepSeek (China). No pongas datos personales. <enlace>Privacidad</enlace>",
   "portada_idea_msg_vacio": "Escribe al menos 3 caracteres para probar tu idea.",
+  "portada_idea_msg_casilla": "Marca la casilla y probamos tu idea.",
   "portada_idea_msg_nada": "No hemos sacado ninguna regla. Prueba con algo como rentabilidad, deuda o dividendo.",
   "portada_idea_msg_sin_cupo": "Ahora no se pueden probar más ideas escritas. Los estilos siguen funcionando.",
   "portada_idea_msg_crear_cuenta": "Crear cuenta",

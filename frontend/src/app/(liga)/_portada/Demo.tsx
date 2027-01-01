@@ -29,7 +29,7 @@ const N_VALIDOS = new Set<number>(OPCIONES_N);
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-type Aviso = null | "vacio" | "nada" | "sin_cupo" | "error";
+type Aviso = null | "vacio" | "nada" | "sin_cupo" | "error" | "casilla";
 
 type PanelEstilo = { tipo: "estilo"; clave: string };
 type PanelPropia = {
@@ -266,6 +266,7 @@ export function Demo({ datos, idioma }: Props) {
   const ultimaClaveGloboRef = useRef<string>("");
 
   const tokenRef = useRef("");
+  const casillaRef = useRef(false);
   const pendienteRef = useRef<{ frase: string } | null>(null);
   const esperaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -471,8 +472,20 @@ export function Demo({ datos, idioma }: Props) {
     setAviso("error");
   }, [idioma, sitekey, scrollAlResultadoMovil]);
 
+  // Con la casilla a la vista no hay límite de tiempo: la idea queda en espera y sale al marcarla.
+  const esperarCasilla = useCallback(() => {
+    casillaRef.current = true;
+    if (!pendienteRef.current) return;
+    if (esperaTimerRef.current) clearTimeout(esperaTimerRef.current);
+    esperaTimerRef.current = null;
+    enVueloRef.current = false;
+    setLeyendo(false);
+    setAviso("casilla");
+  }, []);
+
   const alRecibirToken = useCallback((tok: string) => {
     tokenRef.current = tok;
+    casillaRef.current = false;
     if (!tok || !pendienteRef.current) return;
     const { frase } = pendienteRef.current;
     limpiarEsperaToken();
@@ -489,6 +502,11 @@ export function Demo({ datos, idioma }: Props) {
     }
     ultimaFraseRef.current = frase;
     setTurnstileActivo(true);
+    if (sitekey && !tokenRef.current && casillaRef.current) {
+      pendienteRef.current = { frase };
+      esperarCasilla();
+      return;
+    }
     if (sitekey && !tokenRef.current) {
       enVueloRef.current = true;
       setLeyendo(true);
@@ -506,7 +524,7 @@ export function Demo({ datos, idioma }: Props) {
       return;
     }
     void enviarPeticion(frase, tokenRef.current || "");
-  }, [sitekey, enviarPeticion, limpiarEsperaToken]);
+  }, [sitekey, enviarPeticion, limpiarEsperaToken, esperarCasilla]);
 
   const onSubmit = (ev: FormEvent) => {
     ev.preventDefault();
@@ -673,6 +691,7 @@ export function Demo({ datos, idioma }: Props) {
                 resetKey={resetKey}
                 action="idea_portada"
                 enabled={turnstileActivo}
+                onInteractive={esperarCasilla}
               />
             </div>
             <p
@@ -683,6 +702,7 @@ export function Demo({ datos, idioma }: Props) {
               hidden={!aviso}
             >
               {aviso === "vacio" && t("portada_idea_msg_vacio")}
+              {aviso === "casilla" && t("portada_idea_msg_casilla")}
               {aviso === "nada" && t("portada_idea_msg_nada")}
               {aviso === "sin_cupo" && (
                 <>

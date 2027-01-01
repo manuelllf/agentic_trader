@@ -15,6 +15,7 @@ const navegacion = vi.hoisted(() => ({ push: vi.fn() }));
 const guardarRecetaMock = vi.hoisted(() => vi.fn());
 const turnstileMock = vi.hoisted(() => ({
   onToken: null as null | ((tok: string) => void),
+  onInteractive: undefined as undefined | (() => void),
   props: [] as { action?: string; enabled?: boolean; resetKey?: number }[],
 }));
 
@@ -24,8 +25,9 @@ vi.mock("@/lib/liga/ideaPortada", () => ({ guardarRecetaPortada: guardarRecetaMo
 vi.mock("@/components/TurnstileWidget", async () => {
   const React = await import("react");
   return {
-    default: (props: { onToken: (tok: string) => void; action?: string; enabled?: boolean; resetKey?: number }) => {
+    default: (props: { onToken: (tok: string) => void; onInteractive?: () => void; action?: string; enabled?: boolean; resetKey?: number }) => {
       turnstileMock.onToken = props.onToken;
+      turnstileMock.onInteractive = props.onInteractive;
       turnstileMock.props.push({ action: props.action, enabled: props.enabled, resetKey: props.resetKey });
       return React.createElement("div", {
         "data-turnstile-mock": "",
@@ -523,6 +525,23 @@ describe("Portada", () => {
     expect(contenedor.querySelector('.criba-n [aria-pressed="true"]')?.textContent).toBe(String(n));
     act(() => contenedor.querySelector<HTMLAnchorElement>(".pi-res-acciones a.btn.pri")!.click());
     expect(guardarRecetaMock).toHaveBeenCalledWith(expect.objectContaining({ n_empresas: n }));
+  });
+
+  it.each(["antes", "después"])("si Cloudflare pide la casilla %s de enviar, espera sin error y envía al marcarla", async (cuando) => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "clave");
+    vi.useFakeTimers();
+    const pedir = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(IDEA_PROPIA_OK));
+    montar();
+    escribirIdea(contenedor, IDEA_PROPIA_OK.frase);
+    if (cuando === "antes") act(() => turnstileMock.onInteractive!());
+    await enviarForm(contenedor);
+    if (cuando === "después") act(() => turnstileMock.onInteractive!());
+    await act(async () => { vi.advanceTimersByTime(60_000); });
+
+    expect(contenedor.querySelector(".pi-form-msg")?.textContent).toBe("Marca la casilla y probamos tu idea.");
+    expect(pedir).not.toHaveBeenCalled();
+    await act(async () => turnstileMock.onToken!("marcada"));
+    expect(pedir).toHaveBeenCalledTimes(1);
   });
 
   it("elegir un estilo con una idea en curso descarta su token y el siguiente envío espera otro", async () => {

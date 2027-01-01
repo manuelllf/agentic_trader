@@ -11,6 +11,7 @@ type Turnstile = {
     callback: (token: string) => void;
     "expired-callback": () => void;
     "error-callback": () => void;
+    "before-interactive-callback"?: () => void;
   }) => string;
   remove?: (id: string) => void;
   reset?: (id: string) => void;
@@ -20,17 +21,20 @@ declare global {
   interface Window { turnstile?: Turnstile }
 }
 
-export default function TurnstileWidget({ onToken, resetKey = 0, action, enabled = true }: {
+export default function TurnstileWidget({ onToken, resetKey = 0, action, enabled = true, onInteractive }: {
   onToken: (token: string) => void;
   resetKey?: number;
   action?: string;
   enabled?: boolean;
+  /** Cloudflare va a pedir a la persona que marque la casilla. */
+  onInteractive?: () => void;
 }) {
   const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<string | undefined>(undefined);
   const callback = useRef(onToken);
-  useLayoutEffect(() => { callback.current = onToken; });
+  const interactivo = useRef(onInteractive);
+  useLayoutEffect(() => { callback.current = onToken; interactivo.current = onInteractive; });
 
   useEffect(() => {
     if (!sitekey || !enabled || typeof window === "undefined") return;
@@ -43,6 +47,7 @@ export default function TurnstileWidget({ onToken, resetKey = 0, action, enabled
         callback: token => { if (active) callback.current(token); },
         "expired-callback": () => { if (active) callback.current(""); },
         "error-callback": () => { if (active) callback.current(""); },
+        "before-interactive-callback": () => { if (active) interactivo.current?.(); },
       });
     };
     callback.current("");
