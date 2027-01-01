@@ -30,7 +30,14 @@ def a_decimal(valor: Numero | None) -> Decimal | None:
     ve al leer el dato, y así los umbrales se comparan con lo que enseñamos."""
     if valor is None:
         return None
-    if isinstance(valor, bool):
+    tipo = type(valor)
+    if tipo is Decimal:
+        return valor if valor.is_finite() else None
+    if tipo is float:
+        return Decimal(repr(valor)) if math.isfinite(valor) else None
+    if tipo is int:
+        return Decimal(valor)
+    if tipo is bool or isinstance(valor, bool):
         raise TypeError("un booleano no es una cifra")
     if isinstance(valor, Decimal):
         return valor if valor.is_finite() else None
@@ -47,6 +54,8 @@ def a_decimal(valor: Numero | None) -> Decimal | None:
 
 def redondear(valor: Numero, decimales: int = 1) -> Decimal:
     """Redondeo comercial, la mitad hacia fuera: 0,55 → 0,6 y −0,55 → −0,6."""
+    if type(valor) is Decimal and valor.is_finite():
+        return valor.quantize(Decimal(1).scaleb(-decimales), rounding=ROUND_HALF_UP)
     d = a_decimal(valor)
     if d is None:
         raise ValueError("no se puede redondear un dato que falta")

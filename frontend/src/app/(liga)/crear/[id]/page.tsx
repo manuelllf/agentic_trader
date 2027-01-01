@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { EditorOVentana } from "../../_crear/EditorOVentana";
 
@@ -14,5 +13,5 @@ export default async function EditarEstrategia({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <Suspense><EditorOVentana estrategiaId={id} /></Suspense>;
+  return <EditorOVentana estrategiaId={id} />;
 }

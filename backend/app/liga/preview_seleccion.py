@@ -17,15 +17,14 @@ from app.i18n import current_locale, present_error_detail, translate
 from app.liga import acceso, estrategias
 from app.liga.auth import Identidad, require_jugador
 from app.liga.db import db_usuario
-from app.liga.mercado_stats import perfil_y_avisos, por_regla
+from app.liga.mercado_stats import olvidar_cache_stats, perfil_y_avisos, por_regla
 from app.liga.motor.catalogo import CATALOGO_VERSION
 from app.liga.motor.mensajes import presentar
 from app.liga.motor.seleccion import (
-    SIN_NOTAS,
-    SIN_RESPUESTA,
     Seleccion,
     explicar,
     notas_en_cien,
+    olvidar_cache_seleccion,
     seleccionar,
 )
 from app.liga.nombres_empresas import CONOCIDAS, corto
@@ -48,6 +47,8 @@ def olvidar_preview() -> None:
     with _cache_preview_lock:
         _cache_preview.clear()
         _cache_preview_version += 1
+    olvidar_cache_seleccion()
+    olvidar_cache_stats()
 
 
 def _digest_respuestas(respuestas) -> str:  # noqa: ANN001
@@ -148,7 +149,7 @@ def conocidas(resultado: Seleccion, con_reglas: bool) -> list[ConocidaOut]:
         fila = resultado.fila(t)
         if fila is None:
             continue
-        cumple = not fila.excluida and fila.fallo in (None, SIN_NOTAS, SIN_RESPUESTA)
+        cumple = not fila.excluida and fila._estado_fallo != 1
         salida.append(ConocidaOut(
             ticker=t, nombre=corto(t, fila.empresa.nombre),
             estado="entra" if t in entran else "cumple" if cumple else "no"))
@@ -212,13 +213,22 @@ def previsualizar(body: PreviewSeleccionIn,
                 return hit[1].model_copy(deep=True)
             if hit is not None:
                 del _cache_preview[clave]
-    resultado = seleccionar(list(contexto.empresas), receta, notas, respuestas)
-    sin_notas = sum(f.fallo == SIN_NOTAS for f in resultado.filas)
-    sin_respuesta = sum(f.fallo == SIN_RESPUESTA for f in resultado.filas)
-    reglas_ok = sum(
-        not f.excluida and f.fallo in (None, SIN_NOTAS, SIN_RESPUESTA)
-        for f in resultado.filas
-    )
+    resultado = seleccionar(contexto.empresas, receta, notas, respuestas)
+    sin_notas = 0
+    sin_respuesta = 0
+    reglas_ok = 0
+    for f in resultado.filas:
+        est = f._estado_fallo
+        if est == 2:
+            sin_notas += 1
+            if not f.excluida:
+                reglas_ok += 1
+        elif est == 3:
+            sin_respuesta += 1
+            if not f.excluida:
+                reglas_ok += 1
+        elif est == 0 and not f.excluida:
+            reglas_ok += 1
     estado = "incompleto" if sin_notas or sin_respuesta else "disponible"
     if estado == "incompleto":
         mensaje = translate("liga_preview_parcial", sin_notas=sin_notas)

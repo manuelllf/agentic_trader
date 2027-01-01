@@ -44,7 +44,7 @@ from app.liga.db import turno_bd
 from app.liga.preview_seleccion import PreviewSeleccionIn, PreviewSeleccionOut, ReglaPreviewIn
 from app.liga.rutas import PrimerosPasos, Yo
 from app.liga.rutas_avisos import ListaAvisosOut
-from app.liga.rutas_estrategias import DiaFichaOut, EstrategiaOut, FichaOut, VentanaOut
+from app.liga.rutas_estrategias import DiaFichaOut, EstrategiaOut, FichaOut, RecetaOut, VentanaOut
 from app.liga.rutas_ligas import CreditosOut, LigaDetalleOut, LigaListaOut
 from app.liga.rutas_publicas import (
     Clasificacion,
@@ -85,7 +85,10 @@ def pantalla_db_usuario(ident: Identidad | None = Depends(identidad_opcional),
         db.connection()
         puerta = False
         yield db
-        db.commit()
+        # Sin transacción abierta (una parte ya soltó la conexión y nada volvió a pedirla)
+        # no hay nada que confirmar: evita un BEGIN+COMMIT vacíos al cerrar la pantalla.
+        if db.in_transaction():
+            db.commit()
     except HTTPException:
         db.rollback()
         raise
@@ -232,13 +235,27 @@ def _preview_de_la_ficha(ficha, ident: Identidad, db: Session):  # noqa: ANN001,
 def pantalla_mias(ident: Identidad = Depends(identidad_opcional),
                   db: Session = Depends(pantalla_db_usuario)) -> PantallaMias:
     """Mías en una petición: cuenta, estrategias, seguimiento, portada y tabla, y de la primera
-    estrategia visible su ficha y su previa de elegidas (antes, dos oleadas más esperando)."""
+    estrategia visible su ficha y su previa de elegidas (antes, dos oleadas más esperando).
+    Todas las lecturas de usuario van primero, en una sola transacción; la ficha y la previa
+    sueltan la conexión antes de su trabajo de sistema y CPU, y el detalle de la ventana
+    (también de sistema) se cierra el último, sin que nada vuelva a pedir la sesión."""
     from app.liga.rutas import yo as funcion_yo
 
     yo = _parte(db, ident, funcion_yo, db=db)
     estrategias = _parte(db, ident, re_.mis_estrategias, db=db)
-    portada = _parte(db, ident, rp.portada, db=db, ident=ident)
     alias = yo.alias if isinstance(yo, Yo) else None
+    ids_ventana = None
+    ventana_usuario: Any = None
+    if isinstance(estrategias, list):
+        # Los ids ya vienen de la parte de estrategias: la ventana no los vuelve a pedir.
+        ids_ventana = [uuid.UUID(e.id) for e in sorted(
+            (e for e in estrategias if e.estado in ("apuntada", "jugando")),
+            key=lambda e: e.creada)]
+        ventana_usuario = _parte(db, ident, re_._ventanas_de, db, ids_ventana)
+    seguimiento = _parte(db, ident, seg.mis_seguimientos, db=db)
+    portada = _parte(db, ident, rp.portada, db=db, ident=ident)
+    clasificacion = _parte(db, ident, rp.clasificacion, temporada=None, desde=0, cuantos=50,
+                           alias=alias, propias=False, db=db, ident=ident)
     ficha_primera: Any = None
     preview_primera: Any = None
     if isinstance(estrategias, list):
@@ -261,23 +278,19 @@ def pantalla_mias(ident: Identidad = Depends(identidad_opcional),
                     if isinstance(preview_primera, PreviewSeleccionOut):
                         _guardar_en_cache_primera(clave_preview, preview_primera)
     if isinstance(estrategias, list):
-        # Los ids ya vienen de la parte de estrategias: la ventana no los vuelve a pedir.
-        ids_ventana = [uuid.UUID(e.id) for e in sorted(
-            (e for e in estrategias if e.estado in ("apuntada", "jugando")),
-            key=lambda e: e.creada)]
-        ventana = _parte(db, ident, re_._mi_ventana, db, ids_ventana)
+        ventana = (ventana_usuario if isinstance(ventana_usuario, ParteError)
+                   else _parte(db, ident, re_._cerrar_ventana, db, ids_ventana, ventana_usuario))
     else:
         ventana = _parte(db, ident, re_.mi_ventana, db=db)
     return PantallaMias(
         yo=yo,
         estrategias=estrategias,
         ventana=ventana,
-        seguimiento=_parte(db, ident, seg.mis_seguimientos, db=db),
+        seguimiento=seguimiento,
         borrador_nueva=_parte(db, ident, borradores.leer, "nueva", db=db),
         catalogo=_parte(db, ident, re_.catalogo, ampliado=True, estilos_nuevos=True),
         portada=portada,
-        clasificacion=_parte(db, ident, rp.clasificacion, temporada=None, desde=0, cuantos=50,
-                             alias=alias, propias=False, db=db, ident=ident),
+        clasificacion=clasificacion,
         jornada=(portada.jornada_en_juego if isinstance(portada, Portada) else portada),
         ficha_primera=ficha_primera,
         preview_primera=preview_primera)
@@ -370,3 +383,48 @@ def pantalla_ficha(id: uuid.UUID, ident: Identidad = Depends(identidad_opcional)
         if isinstance(dia, DiaFichaOut):
             _guardar_en_cache_primera(clave_dia, dia)
     return PantallaFicha(ficha=ficha, dia=dia)
+
+
+class PantallaEditar(BaseModel):
+    """El editor de una estrategia en una petición: la suya con su receta, su ventana
+    (salvo que el cliente ya la traiga fresca) y la previa de la receta guardada."""
+
+    estrategia: EstrategiaOut
+    receta: RecetaOut | None
+    ventana: list[VentanaOut] | ParteError | None
+    preview: PreviewSeleccionOut | None | ParteError
+
+
+def _preview_editar(receta: RecetaOut, ident: Identidad, db: Session):  # noqa: ANN202
+    """La previa de la receta guardada tal cual la calcula el editor web: sin idea (no cambia
+    el resultado) y con muro, sobre la imagen global de referencia."""
+    prev.require_jugador(ident=ident, db=db)
+    cuerpo = PreviewSeleccionIn(
+        idea=None,
+        reglas=[ReglaPreviewIn(clave=r["clave"], params=r.get("params") or {})
+                for r in receta.reglas],
+        excluidas=list(receta.excluidas or ()), pregunta=receta.pregunta,
+        pesos=receta.pesos, n_empresas=receta.n_empresas, reparto=receta.reparto,
+        max_por_sector=receta.max_por_sector, muro=True)
+    return prev.previsualizar(cuerpo, ident=ident, db=db)
+
+
+@router.get("/editar/{id}", response_model=PantallaEditar)
+def pantalla_editar(id: uuid.UUID, sin_ventana: bool = False,
+                    ident: Identidad = Depends(identidad_opcional),
+                    db: Session = Depends(pantalla_db_usuario)) -> PantallaEditar:
+    """El editor de una estrategia propia: estrategia y receta en una lectura, su ventana
+    y la previa de la receta guardada. Ajenas (aunque publicadas) e inexistentes: 404."""
+    estrategia, receta = re_._con_receta(db, id)
+    ventana: Any = None
+    ventana_usuario: Any = None
+    if not sin_ventana:
+        ventana_usuario = _parte(db, ident, re_._ventana_usuario, db)
+        if isinstance(ventana_usuario, ParteError):
+            ventana = ventana_usuario
+    preview = (_parte(db, ident, _preview_editar, receta, ident, db)
+               if receta is not None else None)
+    if not sin_ventana and not isinstance(ventana, ParteError):
+        ventana = _parte(db, ident, re_._cerrar_ventana, db,
+                         ventana_usuario[0], ventana_usuario[1])
+    return PantallaEditar(estrategia=estrategia, receta=receta, ventana=ventana, preview=preview)

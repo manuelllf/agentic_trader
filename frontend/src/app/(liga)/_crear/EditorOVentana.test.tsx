@@ -12,7 +12,9 @@ vi.mock("next-intl", async (importOriginal) => {
   return { ...real, useTranslations: () => (k: string) => k };
 });
 vi.mock("../_sesion/SesionContext", () => ({ useSesionRequerida: () => ({ estado: "dentro" }) }));
+vi.mock("./EsqueletoEdicion", () => ({ EsqueletoEdicion: () => <div data-testid="esqueleto-edicion" /> }));
 vi.mock("@/lib/liga/cache", () => ({
+  useCacheLectura: () => undefined,
   useCache: (clave: string | null) => {
     if (clave === "ventana") return { datos: mockVentana.datos, refrescar: vi.fn() };
     if (clave?.startsWith("estrategia:")) return { datos: { id: "e1", nombre: "Calidad" }, refrescar: vi.fn() };
@@ -27,7 +29,6 @@ vi.mock("./EditorEstrategia", () => ({
 vi.mock("../_ui", () => ({
   BarraPestanas: () => null,
   CabeceraApp: ({ titulo }: { titulo: string }) => <h1>{titulo}</h1>,
-  Cargando: () => <div data-testid="cargando" />,
   ProximaCartera: () => <div data-testid="proxima" />,
   VentanaCambios: () => <div data-testid="ventana" />,
 }));
@@ -81,5 +82,22 @@ describe("EditorOVentana", () => {
     expect(dom.querySelector('[data-testid="editor"]')).not.toBeNull();
     expect(dom.querySelector('[data-testid="proxima"]')).not.toBeNull();
     expect(dom.querySelector('[data-testid="ventana"]')).toBeNull();
+  });
+
+  it("en espera enseña el esqueleto de editar, no el de crear", () => {
+    montar("cambios");
+    act(() => root!.unmount());
+    mockVentana.datos = undefined;
+    root = createRoot(contenedor!);
+    act(() => { root!.render(<EditorOVentana estrategiaId="e1" />); });
+    expect(contenedor!.querySelector('[data-testid="esqueleto-edicion"]')).not.toBeNull();
+  });
+
+  it("al volver a pedir la ventana tras un cambio, el editor sigue montado", () => {
+    montar("cambios");
+    const editor = contenedor!.querySelector('[data-testid="editor"]');
+    mockVentana.datos = undefined;
+    act(() => { root!.render(<EditorOVentana estrategiaId="e1" />); });
+    expect(contenedor!.querySelector('[data-testid="editor"]')).toBe(editor);
   });
 });

@@ -7,7 +7,7 @@ import {
   excluirEmpresa, miVentana, quitarExclusion, volverALaFormacion,
   type EmpresaVentana, type Ventana,
 } from "@/lib/liga/api";
-import { fijar } from "@/lib/liga/cache";
+import { obtener } from "@/lib/liga/cache";
 import { fecha, finDePlazo } from "@vennett/liga-dominio";
 import { Boton } from "./Boton";
 
@@ -35,9 +35,9 @@ export function cierreDeCambios(iso: string, locale: "es" | "en") {
 async function aplicarCambio(estrategiaId: string, accion: () => Promise<unknown>): Promise<Ventana | string | null> {
   const resultado = await accion();
   if (typeof resultado === "string") return resultado;
-  const lista = await miVentana();
+  // El cambio ya invalidó la ventana: esta lectura es la misma que revalida la pantalla.
+  const lista = await obtener<Ventana[] | string>("ventana", miVentana);
   if (typeof lista === "string") return lista;
-  fijar("ventana", lista);
   return lista.find((v) => v.estrategia_id === estrategiaId) ?? null;
 }
 

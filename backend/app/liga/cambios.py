@@ -14,6 +14,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, time
+from decimal import Decimal
 from types import SimpleNamespace
 
 from fastapi import HTTPException
@@ -27,6 +28,7 @@ from app.liga import estrategias
 from app.liga.models import FormacionDegradada, Inscripcion, Jornada, Posicion, Receta
 from app.liga.motor.catalogo import RecetaNoValida, preparar, primer_fallo
 from app.liga.motor.mensajes import presentar
+from app.liga.motor.seleccion import Respuesta
 from app.liga.nombres_empresas import corto, nombre_completo, nombres_referencia
 from app.liga.procesos import datos, formar
 from app.liga.procesos.comun import (
@@ -46,36 +48,47 @@ FASE_CAMBIOS = "cambios"
 FASE_SIGUIENTE = "siguiente"
 _VUELTAS_PRECIOS = 4
 
-_VENTANA = text("""
-    select j.id as jornada_id, j.estado, j.dia_inicio,
-           ((j.dia_inicio + time '09:00') at time zone 'America/New_York') as cierra,
-           i.id as inscripcion_id, i.receta_id as receta_inscripcion,
-           e.estado as estado_estrategia
-    from liga.jornadas j
-    join liga.estrategias e on e.id = cast(:e as uuid)
-    left join liga.inscripciones i on i.jornada_id = j.id and i.estrategia_id = e.id
-    where j.estado in ('programada', 'formada')
-      and j.cierre_inscripcion <= :ahora
-      and :ahora < ((j.dia_inicio + time '09:00') at time zone 'America/New_York')
-    order by j.dia_inicio
-    limit 1
-""")
-
-
-_SIGUIENTE = text("""
-    select j.id as jornada_id, j.cierre_inscripcion as cierra,
-           actual.id as inscripcion_id, actual.receta_id as receta_inscripcion
-    from liga.jornadas j
-    join liga.estrategias e on e.id = cast(:e as uuid)
-    left join lateral (
-        select i.id, i.receta_id from liga.inscripciones i
-        join liga.jornadas formada on formada.id = i.jornada_id
-        where i.estrategia_id = e.id and formada.estado = 'formada'
-        order by formada.dia_base desc limit 1
-    ) actual on true
-    where j.estado = 'programada' and e.estado in ('apuntada', 'jugando')
-      and j.cierre_inscripcion > :ahora
-    order by j.dia_base limit 1
+# La jornada que cierra manda sobre la siguiente: prioridad 0 gana a 1 por estrategia.
+_VENTANAS = text("""
+    with ventana as (
+        select distinct on (e.id) e.id as estrategia_id, j.id as jornada_id, j.estado,
+               ((j.dia_inicio + time '09:00') at time zone 'America/New_York') as cierra,
+               i.id as inscripcion_id, i.receta_id as receta_inscripcion,
+               e.estado as estado_estrategia, 0 as prioridad
+        from liga.estrategias e
+        join liga.jornadas j
+          on j.estado in ('programada', 'formada')
+         and j.cierre_inscripcion <= :ahora
+         and :ahora < ((j.dia_inicio + time '09:00') at time zone 'America/New_York')
+        left join liga.inscripciones i on i.jornada_id = j.id and i.estrategia_id = e.id
+        where e.id = any(:ids)
+        order by e.id, j.dia_inicio
+    ), siguiente as (
+        select distinct on (e.id) e.id as estrategia_id, j.id as jornada_id,
+               null::text as estado, j.cierre_inscripcion as cierra,
+               actual.id as inscripcion_id, actual.receta_id as receta_inscripcion,
+               null::text as estado_estrategia, 1 as prioridad
+        from liga.estrategias e
+        join liga.jornadas j
+          on j.estado = 'programada' and j.cierre_inscripcion > :ahora
+        left join lateral (
+            select i.id, i.receta_id from liga.inscripciones i
+            join liga.jornadas formada on formada.id = i.jornada_id
+            where i.estrategia_id = e.id and formada.estado = 'formada'
+            order by formada.dia_base desc limit 1
+        ) actual on true
+        where e.id = any(:ids) and e.estado in ('apuntada', 'jugando')
+        order by e.id, j.dia_base
+    ), unidas as (
+        select * from ventana
+        where (estado = 'formada' and inscripcion_id is not null)
+           or (estado = 'programada' and estado_estrategia in ('apuntada', 'jugando'))
+        union all
+        select * from siguiente
+    )
+    select distinct on (estrategia_id) estrategia_id, jornada_id, cierra, inscripcion_id,
+           receta_inscripcion, estado, estado_estrategia, prioridad
+    from unidas order by estrategia_id, prioridad
 """)
 
 
@@ -89,86 +102,39 @@ class Ventana:
     estrategia_id: uuid.UUID | str | None = None
 
 
-def ventana_de(db: Session, estrategia_id: uuid.UUID | str,
-               ahora: datetime | None = None) -> Ventana | None:
-    """Formando bloquea; cambios rehace la cartera hasta la apertura;
-    siguiente prepara la receta del próximo corte."""
-    ahora = ahora or datetime.now(UTC)
-    parametros = {"e": estrategia_id, "ahora": ahora}
-    fila = db.execute(_VENTANA, parametros).one_or_none()
-    if fila is not None:
-        base = {"jornada_id": fila.jornada_id, "cierra": fila.cierra,
-                "estrategia_id": estrategia_id}
-        if fila.estado == "formada" and fila.inscripcion_id is not None:
-            return Ventana(FASE_CAMBIOS, inscripcion_id=fila.inscripcion_id,
-                           receta_inscripcion=fila.receta_inscripcion, **base)
-        if fila.estado == "programada" and fila.estado_estrategia in ("apuntada", "jugando"):
-            return Ventana(FASE_FORMANDO, **base)
-    fila = db.execute(_SIGUIENTE, parametros).one_or_none()
-    if fila is None:
-        return None
-    return Ventana(FASE_SIGUIENTE, fila.jornada_id, fila.cierra, fila.inscripcion_id,
-                   fila.receta_inscripcion, estrategia_id)
-
-
-_VENTANA_LOTE = text("""
-    select distinct on (e.id) e.id as estrategia_id, j.id as jornada_id, j.estado,
-           ((j.dia_inicio + time '09:00') at time zone 'America/New_York') as cierra,
-           i.id as inscripcion_id, i.receta_id as receta_inscripcion,
-           e.estado as estado_estrategia
-    from liga.estrategias e
-    join liga.jornadas j
-      on j.estado in ('programada', 'formada')
-     and j.cierre_inscripcion <= :ahora
-     and :ahora < ((j.dia_inicio + time '09:00') at time zone 'America/New_York')
-    left join liga.inscripciones i on i.jornada_id = j.id and i.estrategia_id = e.id
-    where e.id = any(:ids)
-    order by e.id, j.dia_inicio
-""")
-
-_SIGUIENTE_LOTE = text("""
-    select distinct on (e.id) e.id as estrategia_id, j.id as jornada_id,
-           j.cierre_inscripcion as cierra,
-           actual.id as inscripcion_id, actual.receta_id as receta_inscripcion
-    from liga.estrategias e
-    join liga.jornadas j
-      on j.estado = 'programada' and j.cierre_inscripcion > :ahora
-    left join lateral (
-        select i.id, i.receta_id from liga.inscripciones i
-        join liga.jornadas formada on formada.id = i.jornada_id
-        where i.estrategia_id = e.id and formada.estado = 'formada'
-        order by formada.dia_base desc limit 1
-    ) actual on true
-    where e.id = any(:ids) and e.estado in ('apuntada', 'jugando')
-    order by e.id, j.dia_base
-""")
-
-
 def ventanas_de(db: Session, estrategia_ids, ahora: datetime | None = None) -> dict[str, Ventana]:  # noqa: ANN001
-    """Las ventanas de varias estrategias con dos consultas, sin repetir la búsqueda por una.
-    Misma lógica que `ventana_de`: primero la jornada que cierra; si no da fase, la siguiente."""
+    """Las ventanas de varias estrategias en una consulta: la que cierra manda."""
     ids = list(estrategia_ids)
     if not ids:
         return {}
     ahora = ahora or datetime.now(UTC)
     salida: dict[str, Ventana] = {}
-    for fila in db.execute(_VENTANA_LOTE, {"ids": ids, "ahora": ahora}):
-        clave = str(fila.estrategia_id)
+    for fila in db.execute(_VENTANAS, {"ids": ids, "ahora": ahora}):
         base = {"jornada_id": fila.jornada_id, "cierra": fila.cierra,
                 "estrategia_id": fila.estrategia_id}
-        if fila.estado == "formada" and fila.inscripcion_id is not None:
-            salida[clave] = Ventana(FASE_CAMBIOS, inscripcion_id=fila.inscripcion_id,
-                                    receta_inscripcion=fila.receta_inscripcion, **base)
-        elif fila.estado == "programada" and fila.estado_estrategia in ("apuntada", "jugando"):
-            salida[clave] = Ventana(FASE_FORMANDO, **base)
-    # Sin fase en la primera consulta (o sin fila) toca buscar la siguiente, como en `ventana_de`.
-    buscar = [i for i in ids if str(i) not in salida]
-    if buscar:
-        for fila in db.execute(_SIGUIENTE_LOTE, {"ids": buscar, "ahora": ahora}):
+        if fila.prioridad == 0:
+            if fila.estado == "formada" and fila.inscripcion_id is not None:
+                salida[str(fila.estrategia_id)] = Ventana(
+                    FASE_CAMBIOS, inscripcion_id=fila.inscripcion_id,
+                    receta_inscripcion=fila.receta_inscripcion, **base)
+            elif fila.estado == "programada" and fila.estado_estrategia in ("apuntada", "jugando"):
+                salida[str(fila.estrategia_id)] = Ventana(FASE_FORMANDO, **base)
+        else:
             salida[str(fila.estrategia_id)] = Ventana(
                 FASE_SIGUIENTE, fila.jornada_id, fila.cierra, fila.inscripcion_id,
                 fila.receta_inscripcion, fila.estrategia_id)
     return salida
+
+
+def ventana_de(db: Session, estrategia_id: uuid.UUID | str,
+               ahora: datetime | None = None) -> Ventana | None:
+    """Formando bloquea; cambios rehace la cartera hasta la apertura;
+    siguiente prepara la receta del próximo corte."""
+    v = ventanas_de(db, [estrategia_id], ahora).get(str(estrategia_id))
+    if v is None:
+        return None
+    return Ventana(v.fase, v.jornada_id, v.cierra, v.inscripcion_id,
+                   v.receta_inscripcion, estrategia_id)
 
 
 _VENTANA_GLOBAL = text("""
@@ -221,6 +187,17 @@ def _cartera(db: Session, ctx: formar.Contexto, fila: SimpleNamespace, sin_preci
     """La cartera con esta receta sobre la foto de la jornada. Un valor nuevo sin precio de compra
     se descarta y entra el siguiente, como en la formación."""
     excluir = set(sin_precio)
+    # Lo ya preguntado no se vuelve a preguntar: solo se pide lo que entra nuevo.
+    con_cierre: dict[str, bool] = {}
+
+    def sin_cierre(tickers: set[str]) -> set[str]:
+        pedido = {t for t in tickers if t not in con_cierre}
+        if pedido:
+            hay = datos.con_cierre(db, pedido, ctx.dia_base)
+            for t in pedido:
+                con_cierre[t] = t in hay
+        return {t for t in tickers if not con_cierre[t]}
+
     for _ in range(_VUELTAS_PRECIOS):
         empresas = [e for e in ctx.empresas if e.ticker not in excluir]
         entrada, _omitida, _aviso = formar.entrada_de(
@@ -229,26 +206,33 @@ def _cartera(db: Session, ctx: formar.Contexto, fila: SimpleNamespace, sin_preci
         if entrada is None:
             raise HTTPException(422, translate("liga_changes_invalid_recipe"))
         tickers = {t for t, _ in entrada.posiciones}
-        faltan = tickers - datos.con_cierre(db, tickers, ctx.dia_base) - excluir
+        faltan = sin_cierre(tickers) - excluir
         if not faltan:
             return entrada
         precios.al_dia(db, dict.fromkeys(sorted(faltan), ctx.dia_base))
-        nuevos = tickers - datos.con_cierre(db, tickers, ctx.dia_base) - excluir
+        for t in faltan:
+            con_cierre.pop(t, None)
+        nuevos = sin_cierre(faltan) - excluir
         if not nuevos:
             return entrada
         excluir |= nuevos
     raise HTTPException(503, translate("liga_changes_prices"))
 
 
-def _fijar_cartera(db: Session, v: Ventana, fila: SimpleNamespace, receta_id: int) -> None:
+def _fijar_cartera(db: Session, v: Ventana, fila: SimpleNamespace, receta_id: int,
+                   *, actualizar_estrategia: bool = True) -> None:
     """Deja la inscripción con esa receta y la cartera que sale de ella."""
-    ctx = formar.contexto(db, db.get(Jornada, v.jornada_id))
-    sin_pregunta = db.execute(text("""
-        select motivo from liga.formaciones_degradadas
-        where inscripcion_id = :i and motivo <> 'quitadas_vaciadas'
-    """), {"i": v.inscripcion_id}).scalar()
+    ctx = formar.contexto(db, db.get(Jornada, v.jornada_id), en_memoria=True)
+    # Motivo sin pregunta y precios que faltaron al formar, en una sola lectura.
+    fila_motivo = db.execute(text("""
+        select (select motivo from liga.formaciones_degradadas
+                where inscripcion_id = :i and motivo <> 'quitadas_vaciadas') as sin_pregunta,
+               (select detalle -> 'sin_precio' from liga.auditoria
+                where accion = 'proceso.formar' and objeto = :o
+                order by id desc limit 1) as sin_precio
+    """), {"i": v.inscripcion_id, "o": f"jornada:{v.jornada_id}"}).one()
     fila.receta_id = receta_id
-    entrada = _cartera(db, ctx, fila, _sin_precio_de_la_formacion(db, v.jornada_id), sin_pregunta)
+    entrada = _cartera(db, ctx, fila, set(fila_motivo.sin_precio or []), fila_motivo.sin_pregunta)
     db.execute(text("delete from liga.posiciones where inscripcion_id = :i"),
                {"i": v.inscripcion_id})
     db.add_all(Posicion(inscripcion_id=v.inscripcion_id, ticker=t, peso=p)
@@ -256,8 +240,9 @@ def _fijar_cartera(db: Session, v: Ventana, fila: SimpleNamespace, receta_id: in
     db.execute(text("""
         update liga.inscripciones set receta_id = :r, n_pasan = :n, estado = :s where id = :i
     """), {"r": receta_id, "n": entrada.n_pasan, "s": entrada.estado, "i": v.inscripcion_id})
-    db.execute(text("update liga.estrategias set receta_id = :r where id = :e"),
-               {"r": receta_id, "e": fila.id})
+    if actualizar_estrategia:
+        db.execute(text("update liga.estrategias set receta_id = :r where id = :e"),
+                   {"r": receta_id, "e": fila.id})
 
 
 def _ventana_de_cambios(db: Session, estrategia_id: uuid.UUID, ahora: datetime | None) -> Ventana:
@@ -281,11 +266,9 @@ def aplicar(usuario_id: str, estrategia_id: uuid.UUID, ticker: str, quitar: bool
         # Allí `quitar` es quitarla de la lista de quitadas, o sea recuperarla.
         nueva = estrategias.nueva_version_excluidas(db, estrategia_id, ticker, quitar=not quitar)
         if nueva.id != fila.receta_id:
+            # La version nueva ya dejo puesta la receta en la estrategia.
             if v.fase == FASE_CAMBIOS:
-                _fijar_cartera(db, v, fila, nueva.id)
-            else:
-                db.execute(text("update liga.estrategias set receta_id = :r where id = :e"),
-                           {"r": nueva.id, "e": estrategia_id})
+                _fijar_cartera(db, v, fila, nueva.id, actualizar_estrategia=False)
             _apuntar(db, "cambios.quitar" if quitar else "cambios.recuperar", usuario_id,
                      estrategia_id, v,
                      v.receta_inscripcion if v.fase == FASE_CAMBIOS else fila.receta_id,
@@ -406,18 +389,18 @@ def _comprobar_entrada(db: Session, fila: SimpleNamespace) -> Receta:
     if receta is None or not receta.reglas:
         raise HTTPException(
             422, translate("api_error_db_para_apuntarla_hace_falta_al_menos_una_regla"))
-    jugadora = db.execute(text(
-        "select 1 from liga.roles_usuario where usuario_id = cast(:u as uuid) "
-        "and rol = 'usuario'"), {"u": fila.dueno}).first()
-    if jugadora is None:
+    # Cuenta jugadora y tope en juego en una sola lectura.
+    topes = db.execute(text("""
+        select exists (select 1 from liga.roles_usuario
+                       where usuario_id = cast(:u as uuid) and rol = 'usuario') as jugadora,
+               (select count(*) from liga.estrategias where dueno_id = cast(:u as uuid)
+                and estado in ('apuntada', 'jugando') and id <> :e) as en_juego
+    """), {"u": fila.dueno, "e": fila.id}).one()
+    if not topes.jugadora:
         raise HTTPException(
             403, translate("api_error_tu_cuenta_esta_suspendida_si_crees_que_es_un_error_"
                            "escribenos"))
-    en_juego = db.execute(text(
-        "select count(*) from liga.estrategias where dueno_id = cast(:u as uuid) "
-        "and estado in ('apuntada', 'jugando') and id <> :e"),
-        {"u": fila.dueno, "e": fila.id}).scalar()
-    if en_juego >= 10:
+    if topes.en_juego >= 10:
         raise HTTPException(422, translate("api_error_db_como_mucho_10_en_juego"))
     return receta
 
@@ -448,6 +431,46 @@ def _motivo_preguntas(fabrica: Fabrica, ctx: formar.Contexto, fila: SimpleNamesp
     return formar.contestar_preguntas({receta.pregunta: set(candidatas)}, ctx, fabrica, limite)
 
 
+def _ctx_sigue(ctx: formar.Contexto | None, j: Jornada) -> bool:
+    """Si el contexto ya leido vale para esta jornada bloqueada (misma foto y escaneo)."""
+    return ctx is not None and (ctx.foto_id, ctx.scan_run_id, ctx.dia_base, ctx.corte) == (
+        j.foto_id, j.scan_run_id, j.dia_base, j.cierre_inscripcion)
+
+
+def _escribir_entrada(db: Session, j: Jornada, fila: SimpleNamespace, ctx: formar.Contexto,
+                      motivo: str | None, origen: str, usuario_id: str) -> int:
+    """Escribe la inscripcion tardia en la transaccion abierta; devuelve su id."""
+    entrada = _cartera(db, ctx, fila, _sin_precio_de_la_formacion(db, j.id), None,
+                       motivo_ia=motivo, vaciar_si_cambio=True)
+    db.execute(text("select liga.completar_premio()"))
+    opta = bool(fila.opta_premio) or not db.execute(text(
+        "select 1 from liga.estrategias where dueno_id = cast(:u as uuid) "
+        "and opta_premio and id <> :e"),
+        {"u": fila.dueno, "e": fila.id}).first()
+    ins = Inscripcion(jornada_id=j.id, estrategia_id=fila.id, receta_id=fila.receta_id,
+                      n_pasan=entrada.n_pasan, estado=entrada.estado, optaba_premio=opta)
+    db.add(ins)
+    db.flush()
+    if entrada.quitadas_vaciadas:
+        vacia = formar.copiar_con_quitadas(db, db.get(Receta, fila.receta_id), [])
+        ins.receta_id = vacia.id
+    db.add_all(Posicion(inscripcion_id=ins.id, ticker=t, peso=p)
+               for t, p in entrada.posiciones)
+    if entrada.sin_pregunta:
+        db.add(FormacionDegradada(inscripcion_id=ins.id, motivo=entrada.sin_pregunta))
+    if entrada.quitadas_vaciadas:
+        db.add(FormacionDegradada(inscripcion_id=ins.id, motivo="quitadas_vaciadas"))
+    db.execute(text(
+        "update liga.estrategias set estado = 'jugando', receta_id = :r, "
+        "opta_premio = :o where id = :e"),
+        {"r": ins.receta_id, "o": opta, "e": fila.id})
+    auditar(db, "cambios.entrar", f"estrategia:{fila.id}",
+            {"jornada_id": j.id, "inscripcion_id": ins.id, "receta_id": ins.receta_id,
+             "origen": origen, "sin_pregunta": entrada.sin_pregunta,
+             "quitadas_vaciadas": entrada.quitadas_vaciadas}, usuario_id)
+    return ins.id
+
+
 def _entrar_tarde(usuario_id: str, estrategia_id: uuid.UUID, fabrica: Fabrica,
                   ahora: _Reloj, origen: str) -> SimpleNamespace | None:
     """Mete la estrategia en la jornada ya formada si queda ventana; None si no la hay (la ruta
@@ -459,30 +482,43 @@ def _entrar_tarde(usuario_id: str, estrategia_id: uuid.UUID, fabrica: Fabrica,
     ins_id = None
     try:
         for intento in range(_MAX_REINTENTOS_PREGUNTA):
-            ahora_t = leer_ahora()
+            # Intento bloqueado: si la pregunta no necesita IA se entra en esta transaccion.
+            prep = None
             with sesion(fabrica) as db:
-                fila_jornada = db.execute(_VENTANA_GLOBAL, {"ahora": ahora_t}).one_or_none()
+                fila_jornada = db.execute(
+                    _VENTANA_GLOBAL, {"ahora": leer_ahora()}).one_or_none()
                 if fila_jornada is None or fila_jornada.estado != "formada":
                     return None
                 jornada_id = fila_jornada.id
-                fila = _fila_tardia(db, estrategia_id)
+            with sesion(fabrica) as db:
+                j = jornada_bloqueada(db, jornada_id)
+                if j.estado != "formada" or leer_ahora() >= _plazo_de(j):
+                    return None
+                fila = _fila_tardia(db, estrategia_id, bloquear=True)
                 _suya(fila, usuario_id)
                 if fila.estado not in estados_permitidos:
                     return None
                 if origen == "barrido" and fila.oculta:
                     return None
-                if _inscripcion_de(db, jornada_id, estrategia_id) is not None:
+                if _inscripcion_de(db, j.id, estrategia_id) is not None:
                     return fila if fila.estado != "borrador" else None
-                j = db.get(Jornada, jornada_id)
+                if origen == "barrido" and not _es_jugadora(db, fila.dueno):
+                    return None
                 if j.foto_id is None or j.scan_run_id is None:
                     raise HTTPException(422, translate(_SIN_FOTO))
                 receta = _comprobar_entrada(db, fila)
-                ctx = formar.contexto(db, j)
+                ctx = formar.contexto(db, j, en_memoria=True)
                 tiene_anterior = _tiene_anterior(db, fila.id, ctx)
+                if ctx.cambio_de_mes and receta.pregunta and not (
+                        fila.cada_dia_1 == "mantener" and tiene_anterior):
+                    prep = (ctx, fila, receta, tiene_anterior)
+                else:
+                    ins_id = _escribir_entrada(db, j, fila, ctx, None, origen, usuario_id)
+                    db.commit()
+            if ins_id is not None:
+                break
+            ctx, fila, receta, tiene_anterior = prep
             pregunta_prep = receta.pregunta
-            necesitaba = bool(
-                ctx.cambio_de_mes and receta.pregunta
-                and not (fila.cada_dia_1 == "mantener" and tiene_anterior))
             motivo = _motivo_preguntas(fabrica, ctx, fila, receta, tiene_anterior=tiene_anterior)
             with sesion(fabrica) as db:
                 # Bloqueada la jornada, releer el reloj y el estado: ni pasada la hora ni si el
@@ -503,45 +539,17 @@ def _entrar_tarde(usuario_id: str, estrategia_id: uuid.UUID, fabrica: Fabrica,
                 receta_actual = _comprobar_entrada(db, fila)
                 if j.foto_id is None or j.scan_run_id is None:
                     raise HTTPException(422, translate(_SIN_FOTO))
-                ctx = formar.contexto(db, j)
+                if not _ctx_sigue(ctx, j):
+                    ctx = formar.contexto(db, j, en_memoria=True)
                 tiene_anterior_actual = _tiene_anterior(db, fila.id, ctx)
                 necesita_ahora = bool(
                     ctx.cambio_de_mes and receta_actual.pregunta
                     and not (fila.cada_dia_1 == "mantener" and tiene_anterior_actual))
-                if necesita_ahora and (not necesitaba or receta_actual.pregunta != pregunta_prep):
+                if necesita_ahora and receta_actual.pregunta != pregunta_prep:
                     if intento + 1 < _MAX_REINTENTOS_PREGUNTA:
                         continue
                     raise HTTPException(409, translate("liga_changes_too_fast"))
-                entrada = _cartera(db, ctx, fila, _sin_precio_de_la_formacion(db, j.id), None,
-                                   motivo_ia=motivo, vaciar_si_cambio=True)
-                db.execute(text("select liga.completar_premio()"))
-                opta = bool(fila.opta_premio) or not db.execute(text(
-                    "select 1 from liga.estrategias where dueno_id = cast(:u as uuid) "
-                    "and opta_premio and id <> :e"),
-                    {"u": fila.dueno, "e": fila.id}).first()
-                ins = Inscripcion(jornada_id=j.id, estrategia_id=fila.id, receta_id=fila.receta_id,
-                                  n_pasan=entrada.n_pasan, estado=entrada.estado,
-                                  optaba_premio=opta)
-                db.add(ins)
-                db.flush()
-                ins_id = ins.id
-                if entrada.quitadas_vaciadas:
-                    vacia = formar.copiar_con_quitadas(db, db.get(Receta, fila.receta_id), [])
-                    ins.receta_id = vacia.id
-                db.add_all(Posicion(inscripcion_id=ins.id, ticker=t, peso=p)
-                           for t, p in entrada.posiciones)
-                if entrada.sin_pregunta:
-                    db.add(FormacionDegradada(inscripcion_id=ins.id, motivo=entrada.sin_pregunta))
-                if entrada.quitadas_vaciadas:
-                    db.add(FormacionDegradada(inscripcion_id=ins.id, motivo="quitadas_vaciadas"))
-                db.execute(text(
-                    "update liga.estrategias set estado = 'jugando', receta_id = :r, "
-                    "opta_premio = :o where id = :e"),
-                    {"r": ins.receta_id, "o": opta, "e": fila.id})
-                auditar(db, "cambios.entrar", f"estrategia:{fila.id}",
-                        {"jornada_id": j.id, "inscripcion_id": ins.id, "receta_id": ins.receta_id,
-                         "origen": origen, "sin_pregunta": entrada.sin_pregunta,
-                         "quitadas_vaciadas": entrada.quitadas_vaciadas}, usuario_id)
+                ins_id = _escribir_entrada(db, j, fila, ctx, motivo, origen, usuario_id)
                 db.commit()
                 break
     except DBAPIError as e:
@@ -609,6 +617,41 @@ def _guardar_sin_rehacer(db: Session, fila: SimpleNamespace, *,
     return estrategias.receta_salida(db.get(Receta, fila.receta_id))
 
 
+def _escribir_reconstruccion(db: Session, j: Jornada, fila: SimpleNamespace, anterior: int,
+                             receta_antes: int | None, ctx: formar.Contexto, receta_final: Receta,
+                             cada_final: str, motivo: str | None, usuario_id: str,
+                             nueva_receta: dict | None) -> dict:
+    """Rehace la cartera de la inscripcion en la transaccion abierta y devuelve la receta."""
+    if nueva_receta is not None:
+        # Si `_cartera` falla, la transaccion entera deshace tambien esta receta nueva.
+        db.add(receta_final)
+        db.flush()
+    objetivo = receta_final.id
+    fila.receta_id = objetivo
+    fila.cada_dia_1 = cada_final
+    entrada = _cartera(db, ctx, fila, _sin_precio_de_la_formacion(db, j.id), None,
+                       motivo_ia=motivo)
+    db.execute(text("delete from liga.posiciones where inscripcion_id = :i"), {"i": anterior})
+    db.add_all(Posicion(inscripcion_id=anterior, ticker=t, peso=p)
+               for t, p in entrada.posiciones)
+    db.execute(text("delete from liga.formaciones_degradadas where inscripcion_id = :i"),
+               {"i": anterior})
+    if entrada.sin_pregunta:
+        db.add(FormacionDegradada(inscripcion_id=anterior, motivo=entrada.sin_pregunta))
+    db.execute(text(
+        "update liga.inscripciones set receta_id = :r, n_pasan = :n, estado = :s where id = :i"),
+        {"r": objetivo, "n": entrada.n_pasan, "s": entrada.estado, "i": anterior})
+    db.execute(text(
+        "update liga.estrategias set receta_id = :r, cada_dia_1 = coalesce(:c, cada_dia_1) "
+        "where id = :e"), {"r": objetivo, "c": cada_final, "e": fila.id})
+    auditar(db, "cambios.editar", f"estrategia:{fila.id}",
+            {"ticker": None, "jornada_id": j.id, "inscripcion_id": anterior,
+             "receta_antes": receta_antes, "receta_despues": objetivo}, usuario_id)
+    if nueva_receta is not None:
+        db.refresh(receta_final)
+    return estrategias.receta_salida(receta_final)
+
+
 def reconstruir(usuario_id: str, estrategia_id: uuid.UUID, receta_id: int | None,
                 fabrica: Fabrica = fabrica_sistema, ahora: _Reloj = None,
                 cada_dia_1: str | None = None, *, nueva_receta: dict | None = None,
@@ -621,115 +664,125 @@ def reconstruir(usuario_id: str, estrategia_id: uuid.UUID, receta_id: int | None
     leer_ahora = _reloj(ahora)
     salida = None
     for intento in range(_MAX_REINTENTOS_PREGUNTA):
-        ahora_t = leer_ahora()
+        # Intento bloqueado: si la pregunta no necesita IA se guarda en esta transaccion.
+        hecho = False
+        prep = None
         with sesion(fabrica) as db:
             fila = _fila_tardia(db, estrategia_id)
             _suya(fila, usuario_id)
-            v = ventana_de(db, estrategia_id, ahora_t)
+            v = ventana_de(db, estrategia_id, leer_ahora())
             if v is None or v.fase != FASE_CAMBIOS:
                 if guardar_si_cerrada and (v is None or v.fase != FASE_FORMANDO):
                     salida = _guardar_sin_rehacer(
                         db, fila, nueva_receta=nueva_receta, cada_dia_1=cada_dia_1)
                     db.commit()
-                    break
-                raise HTTPException(
-                    409, translate("liga_changes_forming" if v and v.fase == FASE_FORMANDO
-                                   else "liga_changes_closed"))
-            jornada_id = v.jornada_id
-            j = db.get(Jornada, jornada_id)
-            if j.foto_id is None or j.scan_run_id is None:
-                raise HTTPException(422, translate(_SIN_FOTO))
-            if nueva_receta is not None:
-                if not nueva_receta["reglas"] and fila.estado in ("apuntada", "jugando"):
+                    hecho = True
+                else:
                     raise HTTPException(
-                        422, translate("api_error_db_para_apuntarla_hace_falta_al_menos_una_regla"))
-                receta_prep = _nueva_receta_orm(fila.id, nueva_receta)
-            else:
-                objetivo_prep = receta_id if receta_id is not None else fila.receta_id
-                receta_prep = db.get(Receta, objetivo_prep) if objetivo_prep is not None else None
-                if receta_prep is None or receta_prep.estrategia_id != fila.id:
-                    raise HTTPException(422, translate("liga_changes_invalid_recipe"))
-            ctx = formar.contexto(db, j)
-            tiene_anterior = _tiene_anterior(db, fila.id, ctx)
-            cada_dia_1_prep = cada_dia_1 if cada_dia_1 is not None else fila.cada_dia_1
+                        409, translate("liga_changes_forming" if v and v.fase == FASE_FORMANDO
+                                       else "liga_changes_closed"))
+            if not hecho:
+                jornada_id = v.jornada_id
+        with sesion(fabrica) as db:
+            if not hecho:
+                j = jornada_bloqueada(db, jornada_id)
+                ahora_t = leer_ahora()
+                fila = _fila_tardia(db, estrategia_id, bloquear=True)
+                _suya(fila, usuario_id)
+                insc = db.execute(text(
+                    "select id, receta_id from liga.inscripciones "
+                    "where jornada_id = :j and estrategia_id = :e"),
+                    {"j": j.id, "e": estrategia_id}).one_or_none()
+                if j.estado != "formada" or ahora_t >= _plazo_de(j) or insc is None:
+                    if guardar_si_cerrada:
+                        salida = _guardar_sin_rehacer(
+                            db, fila, nueva_receta=nueva_receta, cada_dia_1=cada_dia_1)
+                        db.commit()
+                        hecho = True
+                    else:
+                        raise HTTPException(409, translate("liga_changes_closed"))
+                if not hecho:
+                    if j.foto_id is None or j.scan_run_id is None:
+                        raise HTTPException(422, translate(_SIN_FOTO))
+                    cada_final = cada_dia_1 if cada_dia_1 is not None else fila.cada_dia_1
+                    if nueva_receta is not None:
+                        if not nueva_receta["reglas"] and fila.estado in ("apuntada", "jugando"):
+                            raise HTTPException(
+                                422, translate("api_error_db_para_apuntarla_hace_falta_"
+                                "al_menos_una_regla"))
+                        receta_final = _nueva_receta_orm(fila.id, nueva_receta)
+                    else:
+                        objetivo = receta_id if receta_id is not None else fila.receta_id
+                        receta_final = db.get(Receta, objetivo) if objetivo is not None else None
+                        if receta_final is None or receta_final.estrategia_id != fila.id:
+                            raise HTTPException(422, translate("liga_changes_invalid_recipe"))
+                    ctx = formar.contexto(db, j, en_memoria=True)
+                    tiene_anterior = _tiene_anterior(db, fila.id, ctx)
+                    if ctx.cambio_de_mes and receta_final.pregunta and not (
+                            cada_final == "mantener" and tiene_anterior):
+                        prep = (ctx, receta_final, tiene_anterior, cada_final, jornada_id)
+                    else:
+                        salida = _escribir_reconstruccion(
+                            db, j, fila, insc.id, insc.receta_id, ctx, receta_final,
+                            cada_final, None, usuario_id, nueva_receta)
+                        db.commit()
+                        hecho = True
+        if hecho:
+            break
+        ctx, receta_prep, tiene_anterior, cada_prep, jornada_id = prep
         pregunta_prep = receta_prep.pregunta
-        necesitaba = bool(
-            ctx.cambio_de_mes and receta_prep.pregunta
-            and not (cada_dia_1_prep == "mantener" and tiene_anterior))
         motivo = _motivo_preguntas(
-            fabrica, ctx, SimpleNamespace(cada_dia_1=cada_dia_1_prep), receta_prep,
+            fabrica, ctx, SimpleNamespace(cada_dia_1=cada_prep), receta_prep,
             tiene_anterior=tiene_anterior)
         with sesion(fabrica) as db:
             j = jornada_bloqueada(db, jornada_id)
             ahora_t = leer_ahora()
             fila = _fila_tardia(db, estrategia_id, bloquear=True)
             _suya(fila, usuario_id)
-            anterior = _inscripcion_de(db, j.id, estrategia_id)
-            if j.estado != "formada" or ahora_t >= _plazo_de(j) or anterior is None:
+            insc = db.execute(text(
+                "select id, receta_id from liga.inscripciones "
+                "where jornada_id = :j and estrategia_id = :e"),
+                {"j": j.id, "e": estrategia_id}).one_or_none()
+            if j.estado != "formada" or ahora_t >= _plazo_de(j) or insc is None:
                 if guardar_si_cerrada:
                     salida = _guardar_sin_rehacer(
                         db, fila, nueva_receta=nueva_receta, cada_dia_1=cada_dia_1)
                     db.commit()
-                    break
-                raise HTTPException(409, translate("liga_changes_closed"))
-            cada_dia_1_final = cada_dia_1 if cada_dia_1 is not None else fila.cada_dia_1
-            if nueva_receta is not None:
-                if not nueva_receta["reglas"] and fila.estado in ("apuntada", "jugando"):
-                    raise HTTPException(
-                        422, translate("api_error_db_para_apuntarla_hace_falta_al_menos_una_regla"))
-                receta_final = _nueva_receta_orm(fila.id, nueva_receta)
-            else:
-                objetivo_final = receta_id if receta_id is not None else fila.receta_id
-                receta_final = (db.get(Receta, objetivo_final)
-                                if objetivo_final is not None else None)
-                if receta_final is None or receta_final.estrategia_id != fila.id:
-                    raise HTTPException(422, translate("liga_changes_invalid_recipe"))
-            ctx = formar.contexto(db, j)
-            tiene_anterior_actual = _tiene_anterior(db, fila.id, ctx)
-            necesita_ahora = bool(
-                ctx.cambio_de_mes and receta_final.pregunta
-                and not (cada_dia_1_final == "mantener" and tiene_anterior_actual))
-            if necesita_ahora and (not necesitaba or receta_final.pregunta != pregunta_prep):
-                if intento + 1 < _MAX_REINTENTOS_PREGUNTA:
-                    continue
-                raise HTTPException(409, translate("liga_changes_too_fast"))
-            if nueva_receta is not None:
-                # Si `_cartera` falla, la transacción entera deshace también esta receta nueva.
-                db.add(receta_final)
-                db.flush()
-                objetivo = receta_final.id
-            else:
-                objetivo = receta_final.id
-            fila.receta_id = objetivo
-            fila.cada_dia_1 = cada_dia_1_final
-            receta_antes = db.execute(text(
-                "select receta_id from liga.inscripciones where id = :i"),
-                {"i": anterior}).scalar()
-            entrada = _cartera(db, ctx, fila, _sin_precio_de_la_formacion(db, j.id), None,
-                               motivo_ia=motivo)
-            db.execute(text("delete from liga.posiciones where inscripcion_id = :i"),
-                       {"i": anterior})
-            db.add_all(Posicion(inscripcion_id=anterior, ticker=t, peso=p)
-                       for t, p in entrada.posiciones)
-            db.execute(text("delete from liga.formaciones_degradadas where inscripcion_id = :i"),
-                       {"i": anterior})
-            if entrada.sin_pregunta:
-                db.add(FormacionDegradada(inscripcion_id=anterior, motivo=entrada.sin_pregunta))
-            db.execute(text(
-                "update liga.inscripciones set receta_id = :r, n_pasan = :n, estado = :s "
-                "where id = :i"),
-                {"r": objetivo, "n": entrada.n_pasan, "s": entrada.estado, "i": anterior})
-            db.execute(text(
-                "update liga.estrategias set receta_id = :r, cada_dia_1 = coalesce(:c, cada_dia_1) "
-                "where id = :e"), {"r": objetivo, "c": cada_dia_1, "e": fila.id})
-            auditar(db, "cambios.editar", f"estrategia:{fila.id}",
-                    {"ticker": None, "jornada_id": j.id, "inscripcion_id": anterior,
-                     "receta_antes": receta_antes, "receta_despues": objetivo}, usuario_id)
-            if nueva_receta is not None:
-                db.refresh(receta_final)
-            salida = estrategias.receta_salida(receta_final)
-            db.commit()
+                    hecho = True
+                else:
+                    raise HTTPException(409, translate("liga_changes_closed"))
+            if not hecho:
+                cada_final = cada_dia_1 if cada_dia_1 is not None else fila.cada_dia_1
+                if nueva_receta is not None:
+                    if not nueva_receta["reglas"] and fila.estado in ("apuntada", "jugando"):
+                        raise HTTPException(
+                            422, translate("api_error_db_para_apuntarla_hace_falta_"
+                            "al_menos_una_regla"))
+                    receta_final = _nueva_receta_orm(fila.id, nueva_receta)
+                else:
+                    objetivo = receta_id if receta_id is not None else fila.receta_id
+                    receta_final = (db.get(Receta, objetivo)
+                                    if objetivo is not None else None)
+                    if receta_final is None or receta_final.estrategia_id != fila.id:
+                        raise HTTPException(422, translate("liga_changes_invalid_recipe"))
+                if not _ctx_sigue(ctx, j):
+                    ctx = formar.contexto(db, j, en_memoria=True)
+                tiene_actual = _tiene_anterior(db, fila.id, ctx)
+                necesita_ahora = bool(
+                    ctx.cambio_de_mes and receta_final.pregunta
+                    and not (cada_final == "mantener" and tiene_actual))
+                if necesita_ahora and receta_final.pregunta != pregunta_prep:
+                    if intento + 1 < _MAX_REINTENTOS_PREGUNTA:
+                        continue
+                    raise HTTPException(409, translate("liga_changes_too_fast"))
+                salida = _escribir_reconstruccion(
+                    db, j, fila, insc.id, insc.receta_id, ctx, receta_final,
+                    cada_final, motivo, usuario_id, nueva_receta)
+                db.commit()
+                hecho = True
+        if hecho:
             break
+
     from app.liga.rutas_publicas import olvidar_todo
 
     olvidar_todo(duro=False)
@@ -796,187 +849,213 @@ def detalles_de(ventanas: list[Ventana], fabrica: Fabrica = fabrica_sistema) -> 
     if not ventanas:
         return {}
     with sesion(fabrica) as db:
-        insc_ids = sorted({v.inscripcion_id for v in ventanas if v.inscripcion_id is not None})
-        foto_insc: dict[int, int | None] = {}
-        carteras: dict[int, list[dict]] = {i: [] for i in insc_ids}
-        if insc_ids:
-            for f in db.execute(text("""
-                select i.id as inscripcion_id, j.foto_id from liga.inscripciones i
-                join liga.jornadas j on j.id = i.jornada_id where i.id = any(:ids)
-            """), {"ids": insc_ids}):
-                foto_insc[f.inscripcion_id] = f.foto_id
-            for f in db.execute(text("""
-                select p.inscripcion_id, p.ticker, p.peso, s.name as nombre, s.sector
-                from liga.posiciones p
-                join liga.inscripciones i on i.id = p.inscripcion_id
-                join liga.jornadas j on j.id = i.jornada_id
-                left join lateral (
-                  select fn.name, fn.sector from fundamentals_snapshot fn
-                  where fn.foto_id = j.foto_id and fn.ticker = p.ticker
-                  order by fn.id desc limit 1) s on true
-                where p.inscripcion_id = any(:ids)
-                order by p.inscripcion_id, p.peso desc, p.ticker
-            """), {"ids": insc_ids}):
-                carteras[f.inscripcion_id].append(
-                    {"ticker": f.ticker, "peso": f.peso, "nombre": f.nombre, "sector": f.sector})
-        est_ids = sorted({uuid.UUID(str(v.estrategia_id)) for v in ventanas
-                          if v.estrategia_id is not None})
-        filas_est: dict[str, SimpleNamespace] = {}
-        if est_ids:
-            for f in db.execute(text("""
-                select id, nombre, cada_dia_1, receta_id from liga.estrategias where id = any(:ids)
-            """), {"ids": est_ids}):
-                filas_est[str(f.id)] = SimpleNamespace(
-                    id=f.id, nombre=f.nombre, cada_dia_1=f.cada_dia_1, receta_id=f.receta_id)
-        primeras: dict[int, int] = {}
-        insc_cambios = sorted({v.inscripcion_id for v in ventanas
-                               if v.fase == FASE_CAMBIOS and v.inscripcion_id is not None})
-        if insc_cambios:
-            for f in db.execute(text("""
-                select inscripcion_id, receta_antes from (
-                    select distinct on ((detalle ->> 'inscripcion_id')::bigint)
-                           ((detalle ->> 'inscripcion_id')::bigint) as inscripcion_id,
-                           (detalle ->> 'receta_antes')::bigint as receta_antes
-                    from liga.auditoria
-                    where accion in ('cambios.quitar', 'cambios.recuperar', 'cambios.volver',
-                                     'cambios.editar')
-                      and (detalle ->> 'inscripcion_id')::bigint = any(:ids)
-                    order by (detalle ->> 'inscripcion_id')::bigint, id
-                ) primeras_por_inscripcion
-            """), {"ids": insc_cambios}):
-                if f.receta_antes is not None:
-                    primeras[f.inscripcion_id] = f.receta_antes
+        # Una fila por ventana pedida, en el mismo orden: estrategia, foto, primera
+        # receta de la auditoria, cartera y excluidas de la vigente y de la formacion.
+        valores: list[str] = []
+        parametros: dict[str, object] = {}
+        for idx, v in enumerate(ventanas):
+            valores.append(
+                f"(cast(:e{idx} as uuid), cast(:i{idx} as bigint), "
+                f"cast(:r{idx} as bigint), :f{idx}, {idx})")
+            parametros[f"e{idx}"] = str(v.estrategia_id) if v.estrategia_id is not None else None
+            parametros[f"i{idx}"] = v.inscripcion_id
+            parametros[f"r{idx}"] = v.receta_inscripcion
+            parametros[f"f{idx}"] = v.fase
+        filas = db.execute(text(f"""
+            with entradas as (
+                select * from (values {", ".join(valores)}) as t(
+                    estrategia_id, inscripcion_id, receta_inscripcion, fase, orden)
+            ), primera as (
+                select distinct on ((detalle ->> 'inscripcion_id')::bigint)
+                       ((detalle ->> 'inscripcion_id')::bigint) as inscripcion_id,
+                       (detalle ->> 'receta_antes')::bigint as receta_antes
+                from liga.auditoria
+                where accion in ('cambios.quitar', 'cambios.recuperar', 'cambios.volver',
+                                 'cambios.editar')
+                  and (detalle ->> 'inscripcion_id')::bigint in (
+                      select inscripcion_id from entradas where inscripcion_id is not null)
+                order by (detalle ->> 'inscripcion_id')::bigint, id
+            ), cartera as (
+                select inscripcion_id,
+                       jsonb_agg(jsonb_build_object('ticker', ticker, 'peso', peso::text)
+                                 order by peso desc, ticker) as posiciones
+                from liga.posiciones
+                where inscripcion_id in (
+                    select inscripcion_id from entradas where inscripcion_id is not null)
+                group by inscripcion_id
+            ), base as (
+                select en.orden, en.estrategia_id, en.fase, e.id as hay_estrategia,
+                       e.nombre, e.cada_dia_1, e.receta_id as receta_estrategia,
+                       j.foto_id, ca.posiciones,
+                       case when en.fase = 'cambios' then en.receta_inscripcion
+                            else e.receta_id end as vigente_id,
+                       case when en.fase = 'cambios'
+                            then coalesce(pr.receta_antes, en.receta_inscripcion)
+                            else en.receta_inscripcion end as formacion_id
+                from entradas en
+                left join liga.estrategias e on e.id = en.estrategia_id
+                left join liga.inscripciones i on i.id = en.inscripcion_id
+                left join liga.jornadas j on j.id = i.jornada_id
+                left join primera pr on pr.inscripcion_id = en.inscripcion_id
+                left join cartera ca on ca.inscripcion_id = en.inscripcion_id
+            )
+            select b.orden, b.estrategia_id, b.fase, b.hay_estrategia, b.nombre,
+                   b.cada_dia_1, b.receta_estrategia, b.foto_id, b.posiciones,
+                   b.vigente_id, b.formacion_id,
+                   rv.excluidas as excluidas_vigente, rf.excluidas as excluidas_formacion
+            from base b
+            left join liga.recetas rv on rv.id = b.vigente_id
+            left join liga.recetas rf on rf.id = b.formacion_id
+            order by b.orden
+        """), parametros).all()
 
-        def receta_de(v: Ventana) -> int | None:
-            if v.fase == FASE_CAMBIOS:
-                return primeras.get(v.inscripcion_id, v.receta_inscripcion)  # type: ignore[arg-type]
-            return v.receta_inscripcion
+        def posiciones_de(fila) -> list[dict]:  # noqa: ANN001, ANN202
+            return list(fila.posiciones or [])
 
-        def vigente_de(v: Ventana) -> int | None:
-            if v.fase == FASE_CAMBIOS:
-                return v.receta_inscripcion
-            fila = filas_est.get(str(v.estrategia_id))
-            return fila.receta_id if fila else None
+        posiciones_por_insc: dict[int, list[dict]] = {}
+        for fila in filas:
+            if fila.orden is not None and ventanas[fila.orden].inscripcion_id is not None:
+                posiciones_por_insc.setdefault(
+                    ventanas[fila.orden].inscripcion_id, posiciones_de(fila))
 
-        receta_ids = sorted({r for v in ventanas
-                             for r in (vigente_de(v), receta_de(v)) if r is not None})
-        recetas: dict[int, Receta] = {}
-        if receta_ids:
-            # Precargarlas deja cada `db.get(Receta, ...)` posterior sin ir a la base.
-            recetas = {r.id: r for r in db.scalars(
-                select(Receta).where(Receta.id.in_(receta_ids))).all()}
+        # La semana que viene, si hay escaneo nuevo: contextos y respuestas en lote.
+        crudas: dict[int, list] = {}
+        jornadas: dict[int, Jornada] = {}
+        contextos: dict[int, formar.Contexto] = {}
+        recetas_sig: dict[int, Receta] = {}
+        sig_indices = [i for i, v in enumerate(ventanas) if v.fase == FASE_SIGUIENTE]
+        if sig_indices:
+            jornadas = {j.id: j for j in db.scalars(select(Jornada).where(
+                Jornada.id.in_(sorted({ventanas[i].jornada_id for i in sig_indices})))).all()}
+            for jid, j in jornadas.items():
+                if j.foto_id is None or j.scan_run_id is None:
+                    continue
+                ctx = formar.contexto(db, j, en_memoria=True)
+                if ctx.cambio_de_mes:
+                    contextos[jid] = ctx
+            ids_sig = sorted({filas[i].receta_estrategia for i in sig_indices
+                              if filas[i].hay_estrategia is not None
+                              and filas[i].receta_estrategia is not None})
+            if ids_sig:
+                recetas_sig = {r.id: r for r in db.scalars(
+                    select(Receta).where(Receta.id.in_(ids_sig))).all()}
+            claves_resp: dict[tuple[int, str], dict[str, Respuesta]] = {}
+            combos = {(datos.hash_pregunta(recetas_sig[rid].pregunta),
+                       jornadas[ventanas[i].jornada_id].foto_id)
+                      for i in sig_indices
+                      for rid in [filas[i].receta_estrategia]
+                      if rid in recetas_sig and recetas_sig[rid].pregunta
+                      and ventanas[i].jornada_id in contextos}
+            if combos:
+                for fila_resp in db.execute(text("""
+                    select pregunta_hash, ticker, foto_id, si, seguridad
+                    from liga.respuestas_ia
+                    where pregunta_hash = any(:hashes) and foto_id = any(:fotos)
+                """), {"hashes": sorted({h for h, _ in combos}),
+                       "fotos": sorted({f for _, f in combos})}):
+                    if (fila_resp.pregunta_hash, fila_resp.foto_id) in combos:
+                        claves_resp.setdefault(
+                            (fila_resp.pregunta_hash, fila_resp.foto_id), {})[fila_resp.ticker] = (
+                                Respuesta(fila_resp.si, fila_resp.seguridad))
+            for idx in sig_indices:
+                v, fila = ventanas[idx], filas[idx]
+                j = jornadas.get(v.jornada_id)
+                ctx = contextos.get(v.jornada_id) if j else None
+                if j is None or ctx is None or fila.hay_estrategia is None \
+                        or fila.receta_estrategia is None:
+                    continue
+                fila_ns = SimpleNamespace(
+                    id=fila.estrategia_id, nombre=fila.nombre,
+                    cada_dia_1=fila.cada_dia_1, receta_id=fila.receta_estrategia)
+                if fila.cada_dia_1 == "mantener":
+                    if v.inscripcion_id is None:
+                        continue
+                    crudas[idx] = [(p["ticker"], Decimal(p["peso"]))
+                                    for p in posiciones_por_insc.get(v.inscripcion_id, [])]
+                else:
+                    receta_orm = recetas_sig.get(fila.receta_estrategia)
+                    precargadas: dict[str, Respuesta] = {}
+                    if receta_orm is not None and receta_orm.pregunta:
+                        precargadas = claves_resp.get(
+                            (datos.hash_pregunta(receta_orm.pregunta), j.foto_id), {})
+                    entrada, _o, _a = formar.entrada_de(
+                        db, ctx, list(ctx.empresas), set(), fila_ns, vaciar_si_cambio=False,
+                        respuestas_precargadas=precargadas)
+                    if entrada is not None:
+                        crudas[idx] = list(entrada.posiciones)
 
-        def excluidas(receta_id: int | None) -> list[str]:
-            receta = recetas.get(receta_id) if receta_id is not None else None
-            return list(receta.excluidas or []) if receta else []
-
-        quitadas_por_v: dict[str, list[str]] = {
-            str(v.estrategia_id): excluidas(vigente_de(v)) for v in ventanas}
-        pares = {(foto_insc.get(v.inscripcion_id), t) for v in ventanas
-                 for t in quitadas_por_v[str(v.estrategia_id)]
-                 if foto_insc.get(v.inscripcion_id) is not None}
-        nombres_q: dict[tuple[int, str], str] = {}
+        # Nombres y sectores de cartera, quitadas y proxima, en una sola lectura.
+        pares: set[tuple[int, str]] = set()
+        tickers_refs: set[str] = set()
+        for idx, fila in enumerate(filas):
+            v = ventanas[idx]
+            foto = fila.foto_id if v.inscripcion_id is not None else None
+            for p in posiciones_de(fila):
+                tickers_refs.add(p["ticker"])
+                if foto is not None:
+                    pares.add((foto, p["ticker"]))
+            for t in (fila.excluidas_vigente or []):
+                tickers_refs.add(t)
+                if foto is not None:
+                    pares.add((foto, t))
+        for idx, posiciones in crudas.items():
+            foto_p = jornadas[ventanas[idx].jornada_id].foto_id
+            for t, _p in posiciones:
+                tickers_refs.add(t)
+                if foto_p is not None:
+                    pares.add((foto_p, t))
+        fund: dict[tuple[int, str], tuple[str | None, str | None]] = {}
         if pares:
             for f in db.execute(text("""
-                select distinct on (foto_id, ticker) foto_id, ticker, name
+                select distinct on (foto_id, ticker) foto_id, ticker, name, sector
                 from fundamentals_snapshot
                 where foto_id = any(:fotos) and ticker = any(:tickers)
                 order by foto_id, ticker, id desc
             """), {"fotos": sorted({f for f, _ in pares}),
                    "tickers": sorted({t for _, t in pares})}):
-                nombres_q[(f.foto_id, f.ticker)] = f.name
-        todos = [p["ticker"] for lista in carteras.values() for p in lista]
-        todos += [t for lista in quitadas_por_v.values() for t in lista]
-        refs = nombres_referencia(db, todos) if todos else {}
-        for lista in carteras.values():
-            for p in lista:
-                p["nombre"] = nombre_completo(p["ticker"], p["nombre"], refs)
-        nombres_q = {clave: nombre_completo(clave[1], n, refs) for clave, n in nombres_q.items()}
+                fund[(f.foto_id, f.ticker)] = (f.name, f.sector)
+        refs = nombres_referencia(db, sorted(tickers_refs)) if tickers_refs else {}
 
-        proximas: dict[str, tuple[list[dict] | None, dict[str, str]]] = {}
-        sigs = [v for v in ventanas if v.fase == FASE_SIGUIENTE]
-        if sigs:
-            jornadas = {j.id: j for j in db.scalars(select(Jornada).where(
-                Jornada.id.in_(sorted({v.jornada_id for v in sigs})))).all()}
-            contextos: dict[int, formar.Contexto] = {}
-            for jid, j in jornadas.items():
-                if j.foto_id is None or j.scan_run_id is None:
-                    continue
-                ctx = formar.contexto(db, j)
-                if ctx.cambio_de_mes:
-                    contextos[jid] = ctx
-            crudas: dict[str, list] = {}
-            for v in sigs:
-                clave, j = str(v.estrategia_id), jornadas.get(v.jornada_id)
-                fila = filas_est.get(clave)
-                ctx = contextos.get(v.jornada_id) if j else None
-                if j is None or ctx is None or fila is None or fila.receta_id is None:
-                    continue
-                if fila.cada_dia_1 == "mantener":
-                    if v.inscripcion_id is None:
-                        continue
-                    crudas[clave] = [(p["ticker"], p["peso"])
-                                     for p in carteras.get(v.inscripcion_id, [])]
-                else:
-                    entrada, _o, _a = formar.entrada_de(
-                        db, ctx, list(ctx.empresas), set(), fila, vaciar_si_cambio=False)
-                    if entrada is not None:
-                        crudas[clave] = list(entrada.posiciones)
-            nombres_p: dict[tuple[int, str], tuple[str | None, str | None]] = {}
-            if crudas:
-                fotos_p = sorted({jornadas[v.jornada_id].foto_id for v in sigs
-                                  if str(v.estrategia_id) in crudas})
-                tickers_p = sorted({t for lista in crudas.values() for t, _ in lista})
-                filas_p = db.execute(text("""
-                    select distinct on (foto_id, ticker) foto_id, ticker, name, sector
-                    from fundamentals_snapshot
-                    where foto_id = any(:fotos) and ticker = any(:tickers)
-                    order by foto_id, ticker, id desc
-                """), {"fotos": fotos_p, "tickers": tickers_p}).all() if tickers_p else []
-                refs_p = nombres_referencia(db, [f.ticker for f in filas_p]) if filas_p else {}
-                nombres_p = {(f.foto_id, f.ticker): (nombre_completo(f.ticker, f.name, refs_p),
-                                                     f.sector) for f in filas_p}
-            for v in sigs:
-                clave = str(v.estrategia_id)
-                if clave not in crudas:
-                    proximas[clave] = (None, {})
-                    continue
-                j = jornadas[v.jornada_id]
-                posiciones = crudas[clave]
-                salen = ({p["ticker"] for p in carteras.get(v.inscripcion_id, [])}
-                         - {t for t, _ in posiciones})
-                fila = filas_est[clave]
-                motivos = (_por_que_salen(recetas[fila.receta_id], contextos[v.jornada_id], salen)
-                           if salen else {})
-                proximas[clave] = ([{"ticker": t, "peso": p,
-                                     "nombre": nombres_p.get((j.foto_id, t), (None, None))[0],
-                                     "sector": nombres_p.get((j.foto_id, t), (None, None))[1]}
-                                    for t, p in sorted(posiciones,
-                                                       key=lambda posicion: (-posicion[1],
-                                                                             posicion[0]))],
-                                   motivos)
         salida: dict[str, dict] = {}
-        for v in ventanas:
+        for idx, v in enumerate(ventanas):
+            fila = filas[idx]
             clave = str(v.estrategia_id)
-            cartera = carteras.get(v.inscripcion_id, []) if v.inscripcion_id is not None else []
-            foto = foto_insc.get(v.inscripcion_id) if v.inscripcion_id is not None else None
-            quitadas = quitadas_por_v[clave]
-            proxima, motivos = proximas.get(clave, (None, {}))
+            foto = fila.foto_id if v.inscripcion_id is not None else None
+            cartera = []
+            for p in posiciones_de(fila):
+                nombre_crudo, sector = fund.get((foto, p["ticker"]), (None, None)) \
+                    if foto is not None else (None, None)
+                cartera.append({"ticker": p["ticker"], "peso": Decimal(p["peso"]),
+                                "nombre": nombre_completo(p["ticker"], nombre_crudo, refs),
+                                "sector": sector})
+            quitadas = []
+            for t in (fila.excluidas_vigente or []):
+                nombre_q = nombre_completo(
+                    t, fund.get((foto, t), (None, None))[0], refs) if foto is not None else None
+                quitadas.append({"ticker": t, "nombre": nombre_q, "corto": corto(t, nombre_q)})
+            proxima, motivos = None, {}
+            if idx in crudas:
+                j = jornadas[v.jornada_id]
+                posiciones = crudas[idx]
+                salen = ({p["ticker"] for p in posiciones_por_insc.get(v.inscripcion_id, [])}
+                         - {t for t, _ in posiciones}) if v.inscripcion_id is not None else set()
+                if salen:
+                    motivos = _por_que_salen(
+                        recetas_sig[fila.receta_estrategia], contextos[v.jornada_id], salen)
+                proxima = [{"ticker": t, "peso": peso,
+                            "nombre": nombre_completo(
+                                t, fund.get((j.foto_id, t), (None, None))[0], refs),
+                            "sector": fund.get((j.foto_id, t), (None, None))[1]}
+                           for t, peso in sorted(posiciones, key=lambda x: (-x[1], x[0]))]
             salida[clave] = {
                 "cartera": cartera,
-                "quitadas": [{"ticker": t,
-                              "nombre": nombres_q.get((foto, t)) if foto is not None else None,
-                              "corto": corto(t, nombres_q.get((foto, t))
-                                             if foto is not None else None)}
-                             for t in quitadas],
-                "quitadas_formacion": excluidas(receta_de(v)),
+                "quitadas": quitadas,
+                "quitadas_formacion": list(fila.excluidas_formacion or []),
                 "proxima": proxima, "motivos": motivos}
     for detalle_v in salida.values():
         for p in (*detalle_v["cartera"], *(detalle_v["proxima"] or ())):
             p["corto"] = corto(p["ticker"], p["nombre"])
     return salida
-
-
 def _por_que_salen(receta: Receta, ctx: formar.Contexto, salen: set[str]) -> dict[str, str]:
     """La primera regla que deja de cumplir cada una; las que aún cumplen no llevan motivo."""
     try:

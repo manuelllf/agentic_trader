@@ -561,7 +561,7 @@ export type EstrategiaPatch = Partial<{
 // Ficha y estrategia comparten datos con las pantallas de edición: toda escritura los invalida.
 function invalidarEstrategia(id: string): void {
   // La ventana guarda la cartera ya formada: al editar, apuntar o cambiar la regla también cambia.
-  invalidar(`ficha:${id}`, `estrategia:${id}`, "ventana");
+  invalidar(`ficha:${id}`, `estrategia:${id}`, `edicion:${id}`, "ventana");
 }
 
 export async function actualizarEstrategia(
@@ -707,6 +707,18 @@ export async function buscarUniverso(
 
 export async function getFicha(id: string, senal?: AbortSignal): Promise<Ficha | string> {
   return llamar<Ficha>(`/liga/fichas/${id}`, { signal: senal });
+}
+
+/** Una parte que falló llega como `{ error: true }`; `ventana` es null si se pidió sin ella. */
+export type PantallaEditar = {
+  estrategia: Estrategia;
+  receta: Receta | null;
+  ventana: Ventana[] | { error: true } | null;
+  preview: PreviewSeleccion | { error: true } | null;
+};
+
+export async function getPantallaEditar(id: string, sinVentana: boolean, senal?: AbortSignal): Promise<PantallaEditar | string> {
+  return llamar<PantallaEditar>(`/liga/pantalla/editar/${id}${sinVentana ? "?sin_ventana=true" : ""}`, { signal: senal });
 }
 
 export async function getFichaDia(id: string, senal?: AbortSignal): Promise<SerieDiaFicha | string> {

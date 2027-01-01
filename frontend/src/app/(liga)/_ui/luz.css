@@ -93,8 +93,8 @@ html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, mai
   --cab-fondo: #ACCFCA;
   --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 24%, var(--luz-page));
 }
-/* Mías > Estrategias tiñe la misma luz de FondoLuz con el color del escudo activo. */
-html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+/* Mías > Estrategias y el editor tiñen la misma luz de FondoLuz con el color del escudo. */
+html:not([data-sin-sesion]) .lg:has(main[data-luz-escudo="1"]) {
   --luz-cfbase: var(--mi-luz-color, #0B6E68);
   --luz-cf2: #4F9792;
   --luz-cf2: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 72%, white);
@@ -106,7 +106,7 @@ html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
   --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 24%, white);
 }
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+  html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main[data-luz-escudo="1"]) {
     --luz-cfbase: var(--mi-luz-color, #0B6E68);
     --luz-cf2: #3D8B86;
     --luz-cf2: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 76%, #DCE8E6);
@@ -118,7 +118,7 @@ html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
     --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 25%, #050909);
   }
 }
-html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main[data-luz-escudo="1"]) {
   --luz-cfbase: var(--mi-luz-color, #0B6E68);
   --luz-cf2: #3D8B86;
   --luz-cf2: color-mix(in srgb, var(--mi-luz-color, #0B6E68) 76%, #DCE8E6);
@@ -130,16 +130,16 @@ html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="
   --cab-fondo: color-mix(in srgb, var(--luz-cfbase) 25%, #050909);
 }
 @media (min-width: 1024px) {
-  html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+  html:not([data-sin-sesion]) .lg:has(main[data-luz-escudo="1"]) {
     transition: --mi-luz-color .3s ease, --luz-cfbase .3s ease, --luz-cf2 .3s ease, --luz-page .3s ease, --luz-deep .3s ease;
   }
-  html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) .luz-fondo-base {
+  html:not([data-sin-sesion]) .lg:has(main[data-luz-escudo="1"]) .luz-fondo-base {
     transition: --luz-cfbase .3s ease, --luz-cf2 .3s ease, --luz-page .3s ease;
   }
 }
 @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
-  html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]),
-  html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) .luz-fondo-base { transition: none; }
+  html:not([data-sin-sesion]) .lg:has(main[data-luz-escudo="1"]),
+  html:not([data-sin-sesion]) .lg:has(main[data-luz-escudo="1"]) .luz-fondo-base { transition: none; }
 }
 html:not([data-sin-sesion]) .lg:has(main.lv-pagina.liga-escritorio, main.mi, main.cu-pagina, main.pv, main.cr, main.fi) .luz-fondo-base {
   top: -180px; left: 0; right: 0; bottom: auto; height: 520px;
@@ -1348,21 +1348,21 @@ html:not([data-sin-sesion]) .lg :is(main.lv-pagina.liga-escritorio, main.pv) .lv
     --luz-sep: rgba(243, 244, 244, .09);
     --cab-fondo: #072221;
   }
-  html:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+  html:not([data-sin-sesion]) .lg:has(main[data-luz-escudo="1"]) {
     --luz-cf2: #4F9792;
     --luz-page: #D7E5E3;
     --luz-deep: #C5D8D6;
     --cab-fondo: #C4DCDB;
   }
   @media (prefers-color-scheme: dark) {
-    html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+    html:not([data-theme="light"]):not([data-sin-sesion]) .lg:has(main[data-luz-escudo="1"]) {
       --luz-cf2: #3D8B86;
       --luz-page: #081C1B;
       --luz-deep: #061716;
       --cab-fondo: #072221;
     }
   }
-  html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main.mi[data-luz-escudo="1"]) {
+  html[data-theme="dark"]:not([data-sin-sesion]) .lg:has(main[data-luz-escudo="1"]) {
     --luz-cf2: #3D8B86;
     --luz-page: #081C1B;
     --luz-deep: #061716;

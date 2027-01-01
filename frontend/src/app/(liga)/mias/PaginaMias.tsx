@@ -36,6 +36,8 @@ import { ventana as ventanaPeriodo, type Periodo, type PuntoSerie } from "@/lib/
 
 export type AccionesElemento = {
   alEditar: () => void;
+  /** Se ve la intención de editar: adelanta el editor. */
+  alAcercarEdicion: () => void;
   alApuntar: () => void;
   alCadaMes: (opcion: "revisar" | "mantener") => void;
   alQuitar: () => void;
@@ -95,7 +97,8 @@ export function BotonHojaAcciones({
         className={className}
         aria-haspopup="dialog"
         aria-label={t("app_mias_menu_abrir", { nombre: elemento.nombre })}
-        onClick={() => setAbierta(true)}
+        onPointerDown={acciones.alAcercarEdicion}
+        onClick={() => { acciones.alAcercarEdicion(); setAbierta(true); }}
       >
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <circle cx="5" cy="12" r="1.8" />
@@ -250,7 +253,8 @@ function CabeceraPagina({
       {escritorio ? (
         <div className="mi-cab-acc">
           {elemento.estado !== "borr" && (
-            <button type="button" className="mi-dbtn" onClick={acciones.alEditar}>{t("mias_menu_editar")}</button>
+            <button type="button" className="mi-dbtn" onPointerEnter={acciones.alAcercarEdicion} onPointerDown={acciones.alAcercarEdicion}
+              onClick={acciones.alEditar}>{t("mias_menu_editar")}</button>
           )}
           {compartir && <Compartir id={elemento.id} className="mi-mas" semilla={semillaDe(elemento)} />}
           <BotonHojaAcciones elemento={elemento} ocupada={ocupada} tieneVentana={tieneVentana} acciones={acciones} />
@@ -376,7 +380,8 @@ export function PaginaJugando({
 
   const pct = locale === "en" ? "%" : "\u00A0%";
   const botonCambiar = (
-    <button type="button" className={revision ? "mi-boton-neu" : "mi-boton-pri"} onClick={acciones.alAbrirVentana}>
+    <button type="button" className={revision ? "mi-boton-neu" : "mi-boton-pri"}
+      onPointerEnter={acciones.alAcercarEdicion} onPointerDown={acciones.alAcercarEdicion} onClick={acciones.alAbrirVentana}>
       {t("mias_cambiar_cartera")}
     </button>
   );

@@ -238,7 +238,7 @@ export function limpiarPrivado(): void {
   const claves = new Set([...cache.keys(), ...enVuelo.keys(), ...suscriptores.keys(), ...fallidas]);
   for (const clave of claves) {
     if (["yo", "creditos", "avisos", "avisos-estado", "oauth-grants", "mcp-permisos", "mis-estrategias", "mis-ligas", "seguimiento", "premio-yo", "ventana", "portada"].includes(clave)
-      || /^(ficha:|liga:|lecturas:|seguimiento:|preview-hoy:|borrador:|estrategia:|clasificacion:|jornada:|semilla:ficha:)/.test(clave)) {
+      || /^(ficha:|liga:|lecturas:|seguimiento:|preview-hoy:|preview-estudio:|edicion:|borrador:|estrategia:|clasificacion:|jornada:|semilla:ficha:)/.test(clave)) {
       versiones.set(clave, (versiones.get(clave) ?? 0) + 1);
       descartarVuelo(clave);
       cache.delete(clave);
@@ -275,6 +275,12 @@ export async function obtener<T>(clave: string, fetcher: Lector<T>, frescuraMs =
   } finally {
     soltar(clave);
   }
+}
+
+/** Dato de `clave` si sigue fresco, sin pedir nada. */
+export function leerFresco<T>(clave: string, frescuraMs = 0): T | undefined {
+  asegurarCalientePublico();
+  return estaVencida(clave, frescuraMs) ? undefined : (cache.get(clave) as Entrada<T>).datos;
 }
 
 // La foto del servidor es la caché de módulo, vacía al servir: coincide con el HTML.

@@ -33,6 +33,7 @@ import { precargarFicha } from "@/lib/liga/ficha";
 import { getSeguimiento, type SeguimientoEstrategia } from "@/lib/liga/seguimiento";
 import { useAhora } from "@/lib/reloj";
 import { fecha, jornadaDeEntrada, plazoInscripcion, porcentaje, signo } from "@vennett/liga-dominio";
+import { prepararEdicion } from "../_crear/cargaEdicion";
 import { BarraPestanas, CabeceraApp, cierreDeCambios } from "../_ui";
 import { useLlegada } from "../_ui/Esqueleto";
 import { ErrorLiga } from "../_ui/ErrorLiga";
@@ -281,6 +282,11 @@ function MiasInterna() {
 
   const accionesDe = (el: ElementoMias): AccionesElemento => ({
     alEditar: () => navegarDesdeAccion(router, el.esNueva ? "/crear" : `/crear/${el.id}`),
+    alAcercarEdicion: () => {
+      if (el.esNueva) return;
+      router.prefetch(`/crear/${el.id}`, { kind: "full" });
+      prepararEdicion(el.id);
+    },
     alAbrirVentana: () => navegarDesdeAccion(router, `/crear/${el.id}`),
     alAceptarRevision: (nombre) => avisar(t("mias_entra_lunes_ok", { nombre })),
     alApuntar: () => void conOcupada(el.id, async () => {

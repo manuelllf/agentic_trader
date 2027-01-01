@@ -3,7 +3,7 @@
 import math
 import threading
 import time
-from collections import Counter
+from collections import Counter, OrderedDict
 from copy import deepcopy
 from statistics import median
 
@@ -14,7 +14,7 @@ from app.liga.motor.catalogo import CATALOGO, preparar, regla_de, reglas_de_dato
 from app.liga.motor.estilos import ESTILOS
 from app.liga.motor.formato import a_decimal
 from app.liga.motor.mensajes import presentar
-from app.liga.motor.seleccion import seleccionar
+from app.liga.motor.seleccion import mascaras_reglas, seleccionar
 from app.liga.procesos.comun import fabrica_sistema
 from app.per import per_desconocido
 
@@ -34,9 +34,24 @@ _CAMPOS = {
 }
 _cache = {}
 _candado = threading.Lock()
+_CACHE_BASE_MAX = 2
+_cache_base: OrderedDict[int, tuple[tuple, Counter, dict]] = OrderedDict()
+
+
+def olvidar_cache_stats() -> None:
+    """Vacía la caché de métricas base del mercado por foto."""
+    with _candado:
+        _cache_base.clear()
 
 
 def numero(valor):
+    if valor is None:
+        return None
+    tipo = type(valor)
+    if tipo is float:
+        return valor if math.isfinite(valor) else None
+    if tipo is int:
+        return float(valor)
     dato = a_decimal(valor)
     return float(dato) if dato is not None else None
 
@@ -114,9 +129,28 @@ def metricas(empresas):
     return salida
 
 
+def _base_mercado(empresas):
+    if type(empresas) is not tuple:
+        return Counter(e.sector for e in empresas if e.sector), metricas(empresas)
+    emp_id = id(empresas)
+    with _candado:
+        hit = _cache_base.get(emp_id)
+        if hit is not None and hit[0] is empresas:
+            _cache_base.move_to_end(emp_id)
+            return hit[1], dict(hit[2])
+    mercado_cnt = Counter(e.sector for e in empresas if e.sector)
+    metricas_base = metricas(empresas)
+    with _candado:
+        _cache_base[emp_id] = (empresas, mercado_cnt, metricas_base)
+        _cache_base.move_to_end(emp_id)
+        while len(_cache_base) > _CACHE_BASE_MAX:
+            _cache_base.popitem(last=False)
+    return mercado_cnt, dict(metricas_base)
+
+
 def perfil_y_avisos(empresas, resultado, receta, pasan):
     elegidas = [e.fila.empresa for e in resultado.elegidas]
-    mercado = Counter(e.sector for e in empresas if e.sector)
+    mercado, metricas_mercado = _base_mercado(empresas)
     pesos = Counter()
     for e in resultado.elegidas:
         pesos[e.fila.empresa.sector] += float(e.peso)
@@ -138,18 +172,53 @@ def perfil_y_avisos(empresas, resultado, receta, pasan):
                 break
     if pasan < 15:
         avisos.append({"codigo": "pocas", "n": pasan})
-    return {"cartera": metricas(elegidas), "mercado": metricas(empresas),
+    return {"cartera": metricas(elegidas), "mercado": metricas_mercado,
             "tamanos": tamanos(elegidas), "sectores": sectores}, avisos
 
 
 def por_regla(empresas, receta, locale):
     reglas = preparar(receta.reglas)
-    vectores = [[r.evaluar(e) is None for e in empresas] for r in reglas]
-    sin_ella = _sin_ella_todas(reglas, vectores, len(empresas))
-    return [{"clave": r.regla.clave, "sola": sum(vector),
+    if not reglas:
+        return []
+    mascaras = mascaras_reglas(empresas, reglas)
+    sin_ella = _sin_ella_mascaras(reglas, mascaras, len(empresas))
+    return [{"clave": r.regla.clave, "sola": m.bit_count(),
              "sin_ella": sin_ella[k],
              "detalle": presentar(r.regla.detalle(r.params), locale)}
-            for k, (r, vector) in enumerate(zip(reglas, vectores, strict=True))]
+            for k, (r, m) in enumerate(zip(reglas, mascaras, strict=True))]
+
+
+def _sin_ella_mascaras(reglas, mascaras, n):
+    """Cuántas pasarían sin cada regla usando operaciones de bits en O(R)."""
+    total = len(reglas)
+    todos = (1 << n) - 1
+    idx_exigidas = [k for k, r in enumerate(reglas) if not r.regla.suma]
+    idx_suman = [k for k, r in enumerate(reglas) if r.regla.suma]
+
+    pref_ex = [todos] * (len(idx_exigidas) + 1)
+    for j, k in enumerate(idx_exigidas):
+        pref_ex[j + 1] = pref_ex[j] & mascaras[k]
+    suf_ex = [todos] * (len(idx_exigidas) + 1)
+    for j in range(len(idx_exigidas) - 1, -1, -1):
+        suf_ex[j] = suf_ex[j + 1] & mascaras[idx_exigidas[j]]
+    todas_exigidas = pref_ex[len(idx_exigidas)]
+
+    pref_su = [0] * (len(idx_suman) + 1)
+    for j, k in enumerate(idx_suman):
+        pref_su[j + 1] = pref_su[j] | mascaras[k]
+    suf_su = [0] * (len(idx_suman) + 1)
+    for j in range(len(idx_suman) - 1, -1, -1):
+        suf_su[j] = suf_su[j + 1] | mascaras[idx_suman[j]]
+    todas_suman = pref_su[len(idx_suman)] if idx_suman else todos
+
+    salida = [0] * total
+    for j, k in enumerate(idx_exigidas):
+        sin_k = pref_ex[j] & suf_ex[j + 1]
+        salida[k] = (sin_k & todas_suman).bit_count()
+    for j, k in enumerate(idx_suman):
+        sin_k = todos if len(idx_suman) == 1 else (pref_su[j] | suf_su[j + 1])
+        salida[k] = (todas_exigidas & sin_k).bit_count()
+    return salida
 
 
 def _sin_ella_todas(reglas, vectores, n):

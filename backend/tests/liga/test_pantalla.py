@@ -90,7 +90,8 @@ def test_pantalla_mias_incluye_ficha_y_preview_de_la_primera(monkeypatch):
                                     roles=[], admin=False, aal2=True)
     monkeypatch.setattr(rutas_mod, "yo", lambda db=None: yo)
     monkeypatch.setattr(rpant.re_, "mis_estrategias", lambda db=None: [estrategia])
-    monkeypatch.setattr(rpant.re_, "_mi_ventana", lambda db=None, ids=None: [])
+    monkeypatch.setattr(rpant.re_, "_ventanas_de", lambda db=None, ids=None: {})
+    monkeypatch.setattr(rpant.re_, "_cerrar_ventana", lambda db=None, ids=None, ventanas=None: [])
     monkeypatch.setattr(rpant.seg, "mis_seguimientos", lambda db=None: [])
     monkeypatch.setattr(rpant.borradores, "leer", lambda clave, db: None)
     monkeypatch.setattr(

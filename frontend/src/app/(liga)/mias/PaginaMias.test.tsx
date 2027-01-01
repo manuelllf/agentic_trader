@@ -29,7 +29,7 @@ vi.mock("@/lib/liga/ficha", () => ({ precargarFicha: vi.fn(), useTrasIdle: () =>
 const messages = { ...commonEs, ...appMiasEs, ...strategiesEs, ...appFichaEs };
 const messagesEn = { ...commonEn, ...appMiasEn, ...strategiesEn, ...appFichaEn };
 const acciones: AccionesElemento = {
-  alEditar: vi.fn(), alApuntar: vi.fn(), alCadaMes: vi.fn(),
+  alEditar: vi.fn(), alAcercarEdicion: vi.fn(), alApuntar: vi.fn(), alCadaMes: vi.fn(),
   alQuitar: vi.fn(), alBorrar: vi.fn(), alAbrirVentana: vi.fn(), alAceptarRevision: vi.fn(),
 };
 const elemento = (id: string): ElementoMias => ({

@@ -11,6 +11,7 @@ import type {
   Mercado,
 } from "@/lib/liga/api";
 import { BarraPestanas, CabeceraApp } from "../_ui";
+import { useLuzEscudo } from "../_ui/useLuzEscudo";
 import { BarraInferior } from "./BarraInferior";
 import { BloqueBuscaEmpresa } from "./BloqueBuscaEmpresa";
 import { BloqueElige } from "./BloqueElige";
@@ -26,7 +27,7 @@ import { HojaPalabras } from "./HojaPalabras";
 import { HojaPrioridad } from "./HojaPrioridad";
 import { HojaRegla } from "./HojaRegla";
 import { ManifiestoEditable } from "./ManifiestoEditable";
-import { MuroEmpresas } from "./MuroEmpresas";
+import { HuecosMuro, MuroEmpresas } from "./MuroEmpresas";
 import { PESO_PREGUNTA, tinteEscudo, vistaPreviaEstudio } from "./cartera";
 import type { EntradaEstudio, EstadoEstudio } from "./estado";
 import {
@@ -49,6 +50,8 @@ type Props = {
   entrada?: EntradaEstudio | null;
   edicion?: { id: string; estado: EstadoEstudio };
   antes?: ReactNode;
+  /** Empresas quitadas desde la cartera de la semana, fuera del estudio. */
+  quitadasFuera?: string[];
   alRefrescarCatalogo: (fresco: Catalogo) => void;
   alVolverInicio?: (avisoTexto?: string) => void;
 };
@@ -61,6 +64,7 @@ export function EstudioEstrategia({
   entrada,
   edicion,
   antes,
+  quitadasFuera,
   alRefrescarCatalogo,
   alVolverInicio,
 }: Props) {
@@ -68,7 +72,7 @@ export function EstudioEstrategia({
   const locale = normalizeLocale(useLocale()) ?? "es";
   const nombreRef = useRef<HTMLInputElement>(null);
 
-  const est = useEstadoEstudio({ catalogo, inicial, entrada, edicion, alVolverInicio });
+  const est = useEstadoEstudio({ catalogo, inicial, entrada, edicion, quitadasFuera, alVolverInicio });
   const propMas = usePropuesta(catalogo, edicion?.id, alRefrescarCatalogo);
 
   const [masTexto, setMasTexto] = useState("");
@@ -196,14 +200,15 @@ export function EstudioEstrategia({
       : t("builder_new_title");
   const mostrarCerrar = est.fase === "texto" && est.editando;
   const textoBotonPrincipal = est.fase === "texto"
-    ? t(puedeContinuar ? "app_crear_continuar" : "app_crear_anade_una_regla")
+    ? t(puedeContinuar || (est.cargandoPrevia && est.estado.reglas.length > 0) ? "app_crear_continuar" : "app_crear_anade_una_regla")
     : est.ocupado
       ? t("builder_saving")
       : t(est.editando ? "app_crear_guardar" : "app_crear_apuntarla");
-  const colorHalo = est.fase === "firmar" ? tinteEscudo(est.estado.escudo) : undefined;
+  const colorHalo = est.editando || est.fase === "firmar" ? tinteEscudo(est.estado.escudo) : undefined;
+  useLuzEscudo(est.editando ? tinteEscudo(est.estado.escudo) : null);
 
   return (
-    <main className="scroll lv-pagina cr cr-en-estudio">
+    <main className="scroll lv-pagina cr cr-en-estudio" data-luz-escudo={est.editando ? "1" : undefined}>
       <div
         className={`cr-halo${est.fase === "firmar" ? " intenso" : ""}`}
         style={colorHalo ? ({ "--cr-halo": colorHalo } as CSSProperties) : undefined}
@@ -270,7 +275,9 @@ export function EstudioEstrategia({
               </button>
             </div>
             <section className="cr-muro-card">
-              <MuroEmpresas conocidas={est.previa?.conocidas} elegidas={elegidas} alTocar={alTocarMuro} />
+              {est.cargandoPrevia && !est.previa
+                ? <HuecosMuro entran={est.estado.n_empresas} />
+                : <MuroEmpresas conocidas={est.previa?.conocidas} elegidas={elegidas} alTocar={alTocarMuro} />}
             </section>
           </div>
 

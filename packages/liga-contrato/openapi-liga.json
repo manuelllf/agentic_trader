@@ -7434,6 +7434,63 @@
         "title": "PantallaDetalleOut",
         "type": "object"
       },
+      "PantallaEditar": {
+        "description": "El editor de una estrategia en una petición: la suya con su receta, su ventana\n(salvo que el cliente ya la traiga fresca) y la previa de la receta guardada.",
+        "properties": {
+          "estrategia": {
+            "$ref": "#/components/schemas/EstrategiaOut"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewSeleccionOut"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview"
+          },
+          "receta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecetaOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ventana": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/VentanaOut"
+                },
+                "type": "array"
+              },
+              {
+                "$ref": "#/components/schemas/ParteError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ventana"
+          }
+        },
+        "required": [
+          "estrategia",
+          "receta",
+          "ventana",
+          "preview"
+        ],
+        "title": "PantallaEditar",
+        "type": "object"
+      },
       "PantallaFicha": {
         "properties": {
           "dia": {
@@ -20632,6 +20689,70 @@
         ]
       }
     },
+    "/liga/pantalla/editar/{id}": {
+      "get": {
+        "description": "El editor de una estrategia propia: estrategia y receta en una lectura, su ventana\ny la previa de la receta guardada. Ajenas (aunque publicadas) e inexistentes: 404.",
+        "operationId": "pantalla_editar_liga_pantalla_editar__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sin_ventana",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Sin Ventana",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantallaEditar"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pantalla Editar",
+        "tags": [
+          "liga-pantalla"
+        ]
+      }
+    },
     "/liga/pantalla/ficha/{id}": {
       "get": {
         "description": "La ficha de una estrategia con su intradía, en una sesión y una transacción.\nLa ficha va primero: su fila y su base son las mismas que el dia vuelve a pedir.",
@@ -20732,7 +20853,7 @@
     },
     "/liga/pantalla/mias": {
       "get": {
-        "description": "Mías en una petición: cuenta, estrategias, seguimiento, portada y tabla, y de la primera\nestrategia visible su ficha y su previa de elegidas (antes, dos oleadas más esperando).",
+        "description": "Mías en una petición: cuenta, estrategias, seguimiento, portada y tabla, y de la primera\nestrategia visible su ficha y su previa de elegidas (antes, dos oleadas más esperando).\nTodas las lecturas de usuario van primero, en una sola transacción; la ficha y la previa\nsueltan la conexión antes de su trabajo de sistema y CPU, y el detalle de la ventana\n(también de sistema) se cierra el último, sin que nada vuelva a pedir la sesión.",
         "operationId": "pantalla_mias_liga_pantalla_mias_get",
         "parameters": [
           {

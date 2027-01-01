@@ -138,6 +138,7 @@
   "GET /liga/novedades",
   "GET /liga/pagos/lemon/suscripcion",
   "GET /liga/pantalla/cuenta",
+  "GET /liga/pantalla/editar/{id}",
   "GET /liga/pantalla/ficha/{id}",
   "GET /liga/pantalla/liga",
   "GET /liga/pantalla/mias",

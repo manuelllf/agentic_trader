@@ -218,14 +218,14 @@ export function Editor({ catalogo, mercado, inicial, entrada, edicion, guiaActiv
         </>
       ) : null}
       <HaloAmbiental
-        colorHex={est.fase === "firmar" ? tinteEscudo(est.estado.escudo) : undefined}
+        colorHex={est.editando || est.fase === "firmar" ? tinteEscudo(est.estado.escudo) : undefined}
         intenso={est.fase === "firmar"}
       />
 
       {est.fase === "texto" ? (
         <View style={styles.cuerpoFlex}>
           <View style={[styles.fijo, { paddingTop: alturaCabecera + 4, backgroundColor: color.bg }]}>
-            <HaloAmbiental />
+            <HaloAmbiental colorHex={est.editando ? tinteEscudo(est.estado.escudo) : undefined} />
             <View style={styles.cifraFila}>
               {cumplen !== null ? (
                 <>

@@ -43,7 +43,11 @@ def codigo_de_detalle(detail: str) -> str | None:
     return codigo if sep and codigo in CODIGOS_DE_PUERTA else None
 
 
-def _exigir_segundo_paso(db: Session, ident: Identidad) -> None:
+_SIN_COMPROBAR = object()
+
+
+def _exigir_segundo_paso(db: Session, ident: Identidad, *,
+                         falta: object = _SIN_COMPROBAR) -> None:
     """La puerta aal2, dentro de la sesión que la ruta ya abre (`db_usuario`):
     - sesión aal2: ni una consulta;
     - sin factor verificado: nada cambia (tampoco al token de un asistente);
@@ -53,8 +57,13 @@ def _exigir_segundo_paso(db: Session, ident: Identidad) -> None:
     El estado del factor y la marca se leen siempre frescos en la BD, nunca del token."""
     if ident.aal == "aal2":
         return
-    if not db.execute(text("select liga.falta_aal2()")).scalar():
+    if falta is _SIN_COMPROBAR:
+        falta = db.execute(text("select liga.falta_aal2()")).scalar()
+    # Falla cerrado: solo False explícito deja pasar sin comprobar permiso MCP.
+    if falta is False:
         return
+    if falta is not True:
+        raise RuntimeError("No se pudo comprobar el segundo paso: respuesta no booleana")
     cliente = ident.claims.get("client_id")
     if cliente is not None:
         confirmado = db.execute(text("""

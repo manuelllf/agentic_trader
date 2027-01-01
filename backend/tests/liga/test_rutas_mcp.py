@@ -84,6 +84,8 @@ class _ResultadoFalso:
     def one_or_none(self):  # noqa: ANN201
         return self._filas[0] if self._filas else None
 
+    scalar_one = one
+
     def scalar_one_or_none(self):  # noqa: ANN201
         return self._filas[0] if self._filas else None
 
@@ -453,7 +455,7 @@ def test_mcp_borradores_sin_postgres_guardas_validacion_y_limite(monkeypatch) ->
         fila_est = SimpleNamespace(
             id=eid, nombre="Calidad Global", estado="borrador", visibilidad="privada",
         )
-        sesion_ok = _SesionFalsa([[True], [fila_est], []])
+        sesion_ok = _SesionFalsa([[True], [fila_est], [SimpleNamespace(id=101)], []])
         app.dependency_overrides[db_usuario] = lambda s=sesion_ok: s
         r_ok = cliente.post("/liga/mcp/borradores", json=BORRADOR_VALIDO, headers=cab_oauth)
         assert r_ok.status_code == 201
@@ -470,7 +472,8 @@ def test_mcp_borradores_sin_postgres_guardas_validacion_y_limite(monkeypatch) ->
     fila_otro = SimpleNamespace(
         id=uuid.uuid4(), nombre="Calidad Global", estado="borrador", visibilidad="privada",
     )
-    app.dependency_overrides[db_usuario] = lambda: _SesionFalsa([[True], [fila_otro], []])
+    app.dependency_overrides[db_usuario] = lambda: _SesionFalsa(
+        [[True], [fila_otro], [SimpleNamespace(id=101)], []])
     r_otro = cliente.post(
         "/liga/mcp/borradores",
         json=BORRADOR_VALIDO,

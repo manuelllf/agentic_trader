@@ -10,7 +10,9 @@ Es código versionado: si una regla cambia de significado, sube `CATALOGO_VERSIO
 
 from __future__ import annotations
 
+import math
 import re
+import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -184,9 +186,291 @@ class ReglaPreparada:
 
     regla: ReglaCatalogo
     params: Mapping[str, Any]
+    _pasa: Callable[[EmpresaFoto], bool] | None = field(default=None, init=False,
+                                                        repr=False, compare=False)
 
     def evaluar(self, empresa: EmpresaFoto) -> str | None:
         return self.regla.fn_evaluar(empresa, self.params)
+
+    def compilar_pasa(self) -> Callable[[EmpresaFoto], bool]:
+        fn = self._pasa
+        if fn is None:
+            fn = _compilar_pasa(self.regla, self.params)
+            object.__setattr__(self, "_pasa", fn)
+        return fn
+
+    def pasa(self, empresa: EmpresaFoto) -> bool:
+        return self.compilar_pasa()(empresa)
+
+
+# Tope de enteros exactos en float64 y margen muy por encima del error de redondeo.
+_MAX_INT_EXACT = 1 << 53
+_TOL_FLOAT = 1e-11
+_MIN_NORMAL = 1e-290
+
+
+def _como_float_seguro(valor: Any) -> float | None:
+    tipo = type(valor)
+    if tipo is float:
+        if math.isfinite(valor) and (valor == 0.0 or abs(valor) >= _MIN_NORMAL):
+            return valor
+        return None
+    if tipo is int and -_MAX_INT_EXACT <= valor <= _MAX_INT_EXACT:
+        return float(valor)
+    return None
+
+
+def _umbral_float(valor: Any) -> tuple[float, float] | None:
+    dec = a_decimal(valor)
+    if dec is None:
+        return None
+    f = float(dec)
+    if not math.isfinite(f) or (f != 0.0 and abs(f) < _MIN_NORMAL) or abs(f) > 1e100:
+        return None
+    return f, _TOL_FLOAT * max(1.0, abs(f))
+
+
+_REGLAS_COMPARAR: dict[str, tuple[str, bool, int]] = {
+    "pb": ("pb", False, 1),
+    "ev_ebitda": ("ev_ebitda", False, 1),
+    "fcf": ("fcf_pct", True, 1),
+    "roa": ("roa", True, 100),
+    "margen_neto": ("margen_neto", True, 100),
+    "deuda_pn": ("deuda_pn_pct", False, 1),
+    "liquidez_corriente": ("liquidez_corriente", True, 1),
+    "payout": ("payout_pct", False, 1),
+    "beta": ("beta", False, 1),
+    "fuerza_sp": ("vs_sp_52s", True, 1),
+    "liquidez": ("volumen_usd_dia", True, 1),
+    "directivos": ("directivos_pct", True, 1),
+    "cortos": ("cortos_pct", False, 1),
+}
+
+
+def _compilar_pasa(regla: ReglaCatalogo,
+                   params: Mapping[str, Any]) -> Callable[[EmpresaFoto], bool]:
+    """Evalúa solo si cumple sin redactar mensajes; cae al exacto con Decimal cerca del borde."""
+    clave = regla.clave
+    fallback = regla.fn_evaluar
+
+    def exacto(e: EmpresaFoto) -> bool:
+        return fallback(e, params) is None
+
+    if regla.de_datos:
+        return exacto
+    if clave in ("grandes", "medianas"):
+        umbral_f = 10_000.0 if clave == "grandes" else 2_000.0
+        tol = _TOL_FLOAT * umbral_f
+
+        def pasa_cap_mayor(e: EmpresaFoto) -> bool:
+            raw = e.market_cap_usd
+            if raw is None:
+                return False
+            f = _como_float_seguro(raw)
+            if f is not None:
+                if f <= 0.0:
+                    return False
+                cap_m = f / 1_000_000.0
+                if abs(cap_m - umbral_f) > tol:
+                    return cap_m > umbral_f
+            return exacto(e)
+
+        return pasa_cap_mayor
+    if clave == "pequenas":
+        def pasa_pequenas(e: EmpresaFoto) -> bool:
+            raw = e.market_cap_usd
+            if raw is None:
+                return False
+            f = _como_float_seguro(raw)
+            if f is not None:
+                if f <= 0.0:
+                    return False
+                cap_m = f / 1_000_000.0
+                if abs(cap_m - 300.0) > 1e-8 and abs(cap_m - 2_000.0) > 1e-8:
+                    return 300.0 <= cap_m <= 2_000.0
+            return exacto(e)
+
+        return pasa_pequenas
+    if clave == "tamano":
+        desde_par = _umbral_float(params["desde"])
+        hasta_dec = a_decimal(params["hasta"])
+        hasta_par = _umbral_float(hasta_dec) if hasta_dec is not None else None
+        if desde_par is None or hasta_par is None:
+            return exacto
+        desde_f, desde_tol = desde_par
+        hasta_f, hasta_tol = hasta_par
+        abierto = hasta_dec == 5_000_000
+
+        def pasa_tamano(e: EmpresaFoto) -> bool:
+            raw = e.market_cap_usd
+            if raw is None:
+                return False
+            f = _como_float_seguro(raw)
+            if f is not None:
+                if f <= 0.0:
+                    return False
+                cap_m = f / 1_000_000.0
+                if abs(cap_m - desde_f) > desde_tol:
+                    if cap_m < desde_f:
+                        return False
+                    if abierto:
+                        return True
+                    if abs(cap_m - hasta_f) > hasta_tol:
+                        return cap_m < hasta_f
+            return exacto(e)
+
+        return pasa_tamano
+    if clave == "deuda":
+        maximo_par = _umbral_float(params["anios"])
+        if maximo_par is None:
+            return exacto
+        maximo_f, _ = maximo_par
+
+        def pasa_deuda(e: EmpresaFoto) -> bool:
+            deuda_raw, caja_raw = e.deuda_total, e.caja_total
+            if deuda_raw is None or caja_raw is None:
+                return False
+            deuda = _como_float_seguro(deuda_raw)
+            caja = _como_float_seguro(caja_raw)
+            if deuda is not None and caja is not None:
+                escala_dc = abs(deuda) + abs(caja)
+                if escala_dc == 0.0:
+                    return True
+                neta = deuda - caja
+                if abs(neta) > _TOL_FLOAT * escala_dc:
+                    if neta < 0.0:
+                        return True
+                    ebitda_raw = e.ebitda
+                    if ebitda_raw is None:
+                        return False
+                    ebitda = _como_float_seguro(ebitda_raw)
+                    if ebitda is not None:
+                        if ebitda <= 0.0:
+                            return False
+                        limite = maximo_f * ebitda
+                        if (math.isfinite(limite)
+                                and abs(neta - limite) > _TOL_FLOAT * (escala_dc + abs(limite))):
+                            return neta < limite
+            return exacto(e)
+
+        return pasa_deuda
+    if clave == "caja_neta":
+        def pasa_caja_neta(e: EmpresaFoto) -> bool:
+            deuda_raw, caja_raw = e.deuda_total, e.caja_total
+            if deuda_raw is None or caja_raw is None:
+                return False
+            deuda = _como_float_seguro(deuda_raw)
+            caja = _como_float_seguro(caja_raw)
+            if deuda is not None and caja is not None:
+                escala_dc = abs(deuda) + abs(caja)
+                if escala_dc == 0.0:
+                    return False
+                diff = caja - deuda
+                if abs(diff) > _TOL_FLOAT * escala_dc:
+                    return diff > 0.0
+            return exacto(e)
+
+        return pasa_caja_neta
+    if clave == "barata":
+        maximo_par = _umbral_float(params["per"])
+        if maximo_par is None:
+            return exacto
+        maximo_f, tol = maximo_par
+
+        def pasa_barata(e: EmpresaFoto) -> bool:
+            raw = e.per
+            if raw is None:
+                return False
+            f = _como_float_seguro(raw)
+            if f is not None:
+                if f < 1.0:
+                    return False
+                if abs(f - maximo_f) > tol:
+                    return f < maximo_f
+            return exacto(e)
+
+        return pasa_barata
+    if clave == "dividendo":
+        par = _umbral_float(params["dividendo_pct"])
+        return _compilar_campo("dividend_yield_pct", True, 1, par, False, exacto)
+    if clave == "crecen":
+        par = _umbral_float(params["crecimiento_pct"])
+        return _compilar_campo("crecimiento_ventas", True, 100, par, False, exacto)
+    if clave == "margen":
+        par = _umbral_float(params["margen_pct"])
+        return _compilar_campo("margen_operativo", True, 100, par, False, exacto)
+    if clave == "rentables":
+        par = _umbral_float(params["roe_pct"])
+        return _compilar_campo("roe", True, 100, par, False, exacto)
+    if clave in ("castigadas", "castigadas_pct"):
+        umbral_raw = _CAIDA if clave == "castigadas" else params["p"]
+        par = _umbral_float(umbral_raw)
+        if par is None:
+            return exacto
+        umbral_f, _ = par
+
+        def pasa_castigada(e: EmpresaFoto) -> bool:
+            p_raw, m_raw = e.precio, e.max_52s
+            if p_raw is None or m_raw is None:
+                return False
+            precio = _como_float_seguro(p_raw)
+            maximo = _como_float_seguro(m_raw)
+            if precio is not None and maximo is not None:
+                if precio <= 0.0 or maximo <= 0.0:
+                    return False
+                caida = (1.0 - precio / maximo) * 100.0
+                if math.isfinite(caida):
+                    tol = _TOL_FLOAT * max(100.0, abs(caida), abs(umbral_f))
+                    if abs(caida - umbral_f) > tol:
+                        return caida >= umbral_f
+            return exacto(e)
+
+        return pasa_castigada
+    if clave == "sin_energia":
+        return lambda e: (s := texto_limpio(e.sector)) is not None and s != "Energy"
+    if clave == "sin_bancos":
+        return lambda e: (i := texto_limpio(e.industria)) is not None and not i.startswith("Banks")
+    if clave == "sin_tabaco":
+        return lambda e: (i := texto_limpio(e.industria)) is not None and i != "Tobacco"
+    if clave == "solo_chips":
+        return lambda e: texto_limpio(e.industria) in _CHIPS
+    if clave == "solo_sectores":
+        sectores = frozenset(params["sectores"])
+        return lambda e: texto_limpio(e.sector) in sectores
+    if clave == "sin_sectores":
+        sectores = frozenset(params["sectores"])
+        return lambda e: (s := texto_limpio(e.sector)) is not None and s not in sectores
+    spec = _REGLAS_COMPARAR.get(clave)
+    if spec is not None:
+        campo, mayor, escala = spec
+        par = _umbral_float(params["p"])
+        return _compilar_campo(campo, mayor, escala, par, clave == "ev_ebitda", exacto)
+    return exacto
+
+
+def _compilar_campo(campo: str, mayor: bool, escala: int, par: tuple[float, float] | None,
+                    exigir_positivo: bool,
+                    exacto: Callable[[EmpresaFoto], bool]) -> Callable[[EmpresaFoto], bool]:
+    if par is None:
+        return exacto
+    umbral_f, base_tol = par
+
+    def pasa(e: EmpresaFoto) -> bool:
+        raw = getattr(e, campo)
+        if raw is None:
+            return False
+        f = _como_float_seguro(raw)
+        if f is not None:
+            val = f * 100.0 if escala == 100 else f
+            if math.isfinite(val):
+                if exigir_positivo and val <= 0.0:
+                    return False
+                tol = base_tol if escala == 1 else _TOL_FLOAT * max(1.0, abs(umbral_f), abs(val))
+                if abs(val - umbral_f) > tol:
+                    return val > umbral_f if mayor else val < umbral_f
+        return exacto(e)
+
+    return pasa
 
 
 def sector_es(sector: str) -> str:
@@ -596,12 +880,21 @@ CATALOGO: dict[str, ReglaCatalogo] = {r.clave: r for r in (
 
 # Las reglas que son datos llegan de fuera (`catalogo_bd`): el motor no abre la BD.
 _DE_DATOS: dict[str, ReglaCatalogo] = {}
+_version_de_datos = 0
+_lock_de_datos = threading.Lock()
 _cargador: Callable[[], None] | None = None
 
 
 def registrar_de_datos(reglas: Mapping[str, ReglaCatalogo]) -> None:
-    global _DE_DATOS
-    _DE_DATOS = {k: r for k, r in reglas.items() if k not in CATALOGO}
+    global _DE_DATOS, _version_de_datos
+    with _lock_de_datos:
+        _DE_DATOS = {k: r for k, r in reglas.items() if k not in CATALOGO}
+        _version_de_datos += 1
+
+
+def version_de_datos() -> int:
+    with _lock_de_datos:
+        return _version_de_datos
 
 
 def usar_cargador(cargador: Callable[[], None] | None) -> None:
@@ -772,10 +1065,11 @@ def preparar(reglas: list[dict[str, Any]]) -> tuple[ReglaPreparada, ...]:
         raise RecetaNoValida(errores)
     preparadas = []
     for regla in reglas:
+        definicion = regla_de(regla["clave"])
         params = {k: tuple(v) if isinstance(v, list) else v
-                  for k, v in regla_de(regla["clave"])._con_defectos(
+                  for k, v in definicion._con_defectos(
                       regla.get("params") or {}).items()}
-        preparadas.append(ReglaPreparada(regla_de(regla["clave"]), params))
+        preparadas.append(ReglaPreparada(definicion, params))
     return tuple(preparadas)
 
 

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from fastapi import HTTPException
-from sqlalchemy import text
+from sqlalchemy import insert, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -259,26 +259,25 @@ def crear_receta_bd(
     )
     if pregunta_limpia:
         moderacion.evaluar_lista(pregunta_limpia)
-    nueva = RecetaModelo(
-        estrategia_id=estrategia_id, idea=idea, reglas=receta_valida.reglas,
-        excluidas=list(receta_valida.excluidas), catalogo_version=receta_valida.catalogo_version,
-        pregunta=pregunta_limpia, peso_negocio=receta_valida.pesos["negocio"],
-        peso_precio=receta_valida.pesos["precio"], peso_deuda=receta_valida.pesos["deuda"],
-        peso_pronto=receta_valida.pesos["pronto"], peso_pregunta=receta_valida.pesos["pregunta"],
-        n_empresas=receta_valida.n_empresas, reparto=receta_valida.reparto,
-        max_por_sector=receta_valida.max_por_sector,
-    )
+    # RETURNING trae lo del servidor de una vez: sin releer la fila recien creada.
     try:
         with db.begin_nested():
-            db.add(nueva)
-            db.flush()
+            nueva = db.execute(insert(RecetaModelo).values(
+                estrategia_id=estrategia_id, idea=idea, reglas=receta_valida.reglas,
+                excluidas=list(receta_valida.excluidas),
+                catalogo_version=receta_valida.catalogo_version, pregunta=pregunta_limpia,
+                peso_negocio=receta_valida.pesos["negocio"],
+                peso_precio=receta_valida.pesos["precio"], peso_deuda=receta_valida.pesos["deuda"],
+                peso_pronto=receta_valida.pesos["pronto"],
+                peso_pregunta=receta_valida.pesos["pregunta"], n_empresas=receta_valida.n_empresas,
+                reparto=receta_valida.reparto, max_por_sector=receta_valida.max_por_sector,
+            ).returning(RecetaModelo)).scalar_one()
             db.execute(
                 text("update liga.estrategias set receta_id = :r where id = :e"),
                 {"r": nueva.id, "e": estrategia_id},
             )
     except DBAPIError as e:
         raise mapear_error(e) from e
-    db.refresh(nueva)
     return nueva
 
 
@@ -327,30 +326,43 @@ def nueva_version_excluidas(db: Session, estrategia_id: uuid.UUID, ticker: str,
                             quitar: bool) -> RecetaModelo:
     """La receta vigente, igual salvo por un ticker más o menos en `excluidas`. Si el ticker ya
     estaba (o ya no estaba), no hace falta versión nueva: se devuelve la vigente tal cual."""
-    fila = db.execute(text("select receta_id from liga.estrategias where id = :e"),
-                      {"e": estrategia_id}).one_or_none()
+    # Estrategia y receta en una sola lectura; el RETURNING evita releer la creada.
+    fila = db.execute(text("""
+        select e.receta_id as receta_id, r.id as id, r.idea, r.reglas,
+               r.excluidas, r.catalogo_version, r.pregunta, r.peso_negocio, r.peso_precio,
+               r.peso_deuda, r.peso_pronto, r.peso_pregunta, r.n_empresas, r.reparto,
+               r.max_por_sector, r.creada
+        from liga.estrategias e
+        left join liga.recetas r on r.id = e.receta_id
+        where e.id = :e
+    """), {"e": estrategia_id}).one_or_none()
     if fila is None:
         raise HTTPException(404, "No existe esa estrategia.")
     if fila.receta_id is None:
         raise HTTPException(409, "Todavía no has guardado ninguna receta.")
-    r = db.get(RecetaModelo, fila.receta_id)
-    if r is None:
+    if fila.id is None:
         raise HTTPException(404, "No existe esa receta.")
-    excluidas = set(r.excluidas or [])
+    excluidas = set(fila.excluidas or [])
     si_esta = ticker in excluidas
     if quitar == (not si_esta):
-        return r
+        return RecetaModelo(
+            id=fila.id, estrategia_id=estrategia_id, idea=fila.idea, reglas=fila.reglas,
+            excluidas=list(fila.excluidas or []), catalogo_version=fila.catalogo_version,
+            pregunta=fila.pregunta, peso_negocio=fila.peso_negocio,
+            peso_precio=fila.peso_precio, peso_deuda=fila.peso_deuda,
+            peso_pronto=fila.peso_pronto, peso_pregunta=fila.peso_pregunta,
+            n_empresas=fila.n_empresas, reparto=fila.reparto,
+            max_por_sector=fila.max_por_sector, creada=fila.creada)
     if not quitar and len(excluidas) >= MAX_EXCLUIDAS:
         raise HTTPException(422, translate('liga_excluded_limit', count=MAX_EXCLUIDAS))
     excluidas.discard(ticker) if quitar else excluidas.add(ticker)
-    nueva = RecetaModelo(
-        estrategia_id=estrategia_id, idea=r.idea, reglas=r.reglas, excluidas=sorted(excluidas),
-        catalogo_version=r.catalogo_version, pregunta=r.pregunta, peso_negocio=r.peso_negocio,
-        peso_precio=r.peso_precio, peso_deuda=r.peso_deuda, peso_pronto=r.peso_pronto,
-        peso_pregunta=r.peso_pregunta, n_empresas=r.n_empresas, reparto=r.reparto,
-        max_por_sector=r.max_por_sector)
-    db.add(nueva)
-    db.flush()
+    nueva = db.execute(insert(RecetaModelo).values(
+        estrategia_id=estrategia_id, idea=fila.idea, reglas=fila.reglas,
+        excluidas=sorted(excluidas), catalogo_version=fila.catalogo_version,
+        pregunta=fila.pregunta, peso_negocio=fila.peso_negocio, peso_precio=fila.peso_precio,
+        peso_deuda=fila.peso_deuda, peso_pronto=fila.peso_pronto,
+        peso_pregunta=fila.peso_pregunta, n_empresas=fila.n_empresas, reparto=fila.reparto,
+        max_por_sector=fila.max_por_sector).returning(RecetaModelo)).scalar_one()
     db.execute(text("update liga.estrategias set receta_id = :r where id = :e"),
               {"r": nueva.id, "e": estrategia_id})
     return nueva
@@ -378,12 +390,8 @@ def _sin_foto(e: ErrorProceso) -> HTTPException:
         "mensual, la tarde del último día de bolsa.")
 
 
-# Caché en memoria de proceso de lo pesado de una foto (universo + notas: ~14 500 filas +
-# ~41 000 de notas en el volumen real, plan §6): una foto completa NUNCA cambia una vez
-# publicada, así que basta con un LRU minúsculo -- hoy solo hay una foto "actual" a la vez, pero
-# `foto_y_notas_de` recalcula pruebas pasadas de fotos anteriores (hallazgo de rendimiento:
-# `probar`/`coste_prueba`/`por_que` repetían este escaneo entero en cada petición de cada
-# usuario, sin ninguna caché).
+# Lo pesado de una foto (universo y notas), en memoria del proceso. Dos entradas: la foto
+# actual y una anterior, que `foto_y_notas_de` usa al recalcular pruebas pasadas.
 _CACHE_CTX_MAX = 2
 _cache_ctx_lock = threading.Lock()
 _cache_ctx_cond = threading.Condition(_cache_ctx_lock)
@@ -422,6 +430,16 @@ def _guardar_referencia(referencia: tuple[int, int] | None) -> None:
         _cache_ref = (time.monotonic() + _CACHE_REF_TTL, referencia)
 
 
+def _guardar_empresas_y_notas(foto_id: int, scan_run_id: int,
+                              empresas: tuple[EmpresaFoto, ...],
+                              notas: dict[str, NotasJev]) -> None:
+    with _cache_ctx_lock:
+        _cache_ctx[(foto_id, scan_run_id)] = (empresas, notas)
+        _cache_ctx.move_to_end((foto_id, scan_run_id))
+        while len(_cache_ctx) > _CACHE_CTX_MAX:
+            _cache_ctx.popitem(last=False)
+
+
 def _empresas_y_notas(db: Session, foto_id: int,
                       scan_run_id: int) -> tuple[tuple[EmpresaFoto, ...], dict[str, NotasJev]]:
     clave = (foto_id, scan_run_id)
@@ -446,11 +464,8 @@ def _empresas_y_notas(db: Session, foto_id: int,
             _cargando_ctx.discard(clave)
             _cache_ctx_cond.notify_all()
         raise
+    _guardar_empresas_y_notas(foto_id, scan_run_id, empresas, notas)
     with _cache_ctx_cond:
-        _cache_ctx[clave] = (empresas, notas)
-        _cache_ctx.move_to_end(clave)
-        while len(_cache_ctx) > _CACHE_CTX_MAX:
-            _cache_ctx.popitem(last=False)
         _cargando_ctx.discard(clave)
         _cache_ctx_cond.notify_all()
     return empresas, notas

@@ -9,6 +9,17 @@ type Props = {
   alTocar: (empresa: EmpresaMuro) => void;
 };
 
+/** Las conocidas de siempre más las que entran: el muro en espera ocupa lo mismo que lleno. */
+const CONOCIDAS_MURO = 18;
+
+export function HuecosMuro({ entran = 5 }: { entran?: number }) {
+  return (
+    <div className="cr-muro-tiles" aria-hidden="true">
+      {Array.from({ length: CONOCIDAS_MURO + entran }, (_, i) => <span key={i} className="cr-muro-tile no" />)}
+    </div>
+  );
+}
+
 /** Baldosas del muro de empresas conocidas: entran en petróleo, cumplen claras y el resto apagadas. */
 export function MuroEmpresas({ conocidas, elegidas, alTocar }: Props) {
   const t = useTranslations();

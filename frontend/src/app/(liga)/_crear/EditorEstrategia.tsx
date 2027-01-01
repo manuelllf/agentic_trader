@@ -1,15 +1,13 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   getCatalogoAmpliado,
-  getFicha,
   getMercadoAmpliado,
   leerBorrador,
   misEstrategias,
-  verEstrategia,
   type Catalogo,
   type ContenidoBorrador,
   type Estrategia,
@@ -18,12 +16,14 @@ import {
 import { obtener, useCache } from "@/lib/liga/cache";
 import { subirAlPrincipio } from "@/lib/liga/capas";
 import { tomarIdeaPortada } from "@/lib/liga/ideaPortada";
+import { cargarEdicion, edicionEnCache } from "./cargaEdicion";
+import { EsqueletoEdicion } from "./EsqueletoEdicion";
 import { useSesionRequerida } from "../_sesion/SesionContext";
 import { BarraPestanas, CabeceraApp, ErrorLiga } from "../_ui";
 import { CajaPalabras } from "./CajaPalabras";
 import { EstudioEstrategia } from "./EstudioEstrategia";
 import { PantallaInicioCrear } from "./PantallaInicioCrear";
-import { estadoDeEdicion, type EntradaEstudio, type EstadoEstudio } from "./estado";
+import { type EntradaEstudio, type EstadoEstudio } from "./estado";
 import "../liga/ranking.css";
 import "./constructor.css";
 
@@ -82,7 +82,9 @@ function EsqueletoCrear() {
 }
 
 /** Punto de entrada de /crear y /crear/[id]: pantalla inicial o Estudio a pantalla completa. */
-export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdInicial?: string; antes?: ReactNode }) {
+export function EditorEstrategia({ estrategiaIdInicial, antes, quitadasFuera, colorConocido = false }: {
+  estrategiaIdInicial?: string; antes?: ReactNode; quitadasFuera?: string[]; colorConocido?: boolean;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -99,7 +101,11 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
   );
   const tieneEstrategias = Boolean(estrategiaIdInicial) || (Array.isArray(misLista) && misLista.length > 0);
 
-  const [carga, setCarga] = useState<Carga | null>(null);
+  const [carga, setCarga] = useState<Carga | null>(() => {
+    const lista = estrategiaIdInicial ? edicionEnCache(estrategiaIdInicial) : null;
+    return lista && { ...lista, mercado: null, borrador: null, ideaPortada: "" };
+  });
+  const yaCargada = useRef(carga !== null);
   const [errorCatalogo, setErrorCatalogo] = useState<string | null>(null);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [enEstudio, setEnEstudio] = useState<boolean>(Boolean(estrategiaIdInicial));
@@ -115,38 +121,28 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
     async function cargarTodo() {
       // El mercado es lo más lento (el servidor lo calcula): la pantalla sale sin él y lo recibe después.
       const mercadoPendiente = obtener("mercado-ampliado", getMercadoAmpliado).catch(() => null);
-      const borradorPendiente = estrategiaIdInicial ? null : leerBorrador("nueva");
+      void mercadoPendiente.then((merc) => {
+        if (vivo && merc) setMercado(merc);
+      });
+      if (estrategiaIdInicial) {
+        if (yaCargada.current) return;
+        const r = await cargarEdicion(estrategiaIdInicial);
+        if (!vivo) return;
+        if (typeof r === "string") {
+          setErrorCarga(r);
+          return;
+        }
+        yaCargada.current = true;
+        setCarga({ ...r, mercado: null, borrador: null, ideaPortada: "" });
+        return;
+      }
+      const borradorPendiente = leerBorrador("nueva");
       const cat = await obtener("catalogo-ampliado", getCatalogoAmpliado);
       if (!vivo) return;
       if (typeof cat === "string") {
         setErrorCatalogo(cat);
         return;
       }
-      void mercadoPendiente.then((merc) => {
-        if (vivo && merc) setMercado(merc);
-      });
-
-      if (estrategiaIdInicial) {
-        const [est, ficha] = await Promise.all([
-          verEstrategia(estrategiaIdInicial),
-          getFicha(estrategiaIdInicial),
-        ]);
-        if (!vivo) return;
-        if (typeof est === "string") {
-          setErrorCarga(est);
-          return;
-        }
-        const receta = typeof ficha === "string" ? null : ficha.receta;
-        setCarga({
-          catalogo: cat,
-          mercado: null,
-          borrador: null,
-          edicion: { id: estrategiaIdInicial, estado: estadoDeEdicion(cat, est, receta) },
-          ideaPortada: "",
-        });
-        return;
-      }
-
       const borradorRes = await borradorPendiente;
       if (!vivo) return;
       if (typeof borradorRes === "string") {
@@ -199,6 +195,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
   }
 
   if (!sesionLista || estado !== "dentro" || !carga) {
+    if (estrategiaIdInicial) return <EsqueletoEdicion conColor={colorConocido} />;
     return (
       <main className="scroll lv-pagina cr cr-inicio" aria-busy="true">
         <CabeceraApp titulo={titulo} comoTitulo="p" />
@@ -222,6 +219,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes }: { estrategiaIdI
         entrada={entradaEstudio}
         edicion={carga.edicion}
         antes={antes}
+        quitadasFuera={quitadasFuera}
         alRefrescarCatalogo={refrescarCatalogo}
         alVolverInicio={(textoAviso) => {
           setEnEstudio(false);

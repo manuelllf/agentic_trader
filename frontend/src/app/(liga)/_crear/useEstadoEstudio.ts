@@ -18,7 +18,8 @@ import {
   type RecetaEntrada,
 } from "@/lib/liga/api";
 import { destinoConAvisos } from "@/lib/liga/avisos";
-import { invalidar } from "@/lib/liga/cache";
+import { invalidar, leerFresco, obtener } from "@/lib/liga/cache";
+import { clavePreviaEstudio } from "./cargaEdicion";
 import { ajustarNEmpresas, escudoParaApi } from "./cartera";
 import {
   accionAlCerrarEstudio,
@@ -41,6 +42,7 @@ type Opciones = {
   inicial: { revision: number; contenido: ContenidoBorrador } | null;
   entrada?: EntradaEstudio | null;
   edicion?: { id: string; estado: EstadoEstudio };
+  quitadasFuera?: string[];
   alVolverInicio?: (avisoTexto?: string) => void;
 };
 
@@ -54,7 +56,7 @@ function anadirCache(mapa: Map<string, PreviewSeleccion>, clave: string, valor: 
 
 /** Estado del estudio: autoguardado en serie, deshacer, previa con muro, cierre como lista y alta. */
 export function useEstadoEstudio(opciones: Opciones) {
-  const { catalogo, inicial, entrada, edicion, alVolverInicio } = opciones;
+  const { catalogo, inicial, entrada, edicion, quitadasFuera, alVolverInicio } = opciones;
   const editando = edicion !== undefined;
   const t = useTranslations();
   const router = useRouter();
@@ -68,8 +70,14 @@ export function useEstadoEstudio(opciones: Opciones) {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<AvisoEstudio | null>(null);
 
-  const [previewCache, setPreviewCache] = useState(() => new Map<string, PreviewSeleccion>());
-  const [previewMostrado, setPreviewMostrado] = useState<PreviewSeleccion | null>(null);
+  // La primera vista previa de una edición se comparte con la que se adelantó al abrir el menú.
+  const [clavePrimera] = useState(() => (edicion ? clavePreviaEstudio(recetaDe(edicion.estado)) : null));
+  const [previewCache, setPreviewCache] = useState(() => {
+    const lista = clavePrimera ? leerFresco<PreviewSeleccion | string>(`preview-estudio:${clavePrimera}`) : undefined;
+    return new Map<string, PreviewSeleccion>(clavePrimera && lista && typeof lista !== "string" ? [[clavePrimera, lista]] : []);
+  });
+  const [previewMostrado, setPreviewMostrado] = useState<PreviewSeleccion | null>(
+    () => [...previewCache.values()][0] ?? null);
   const [previewError, setPreviewError] = useState<{ clave: string; mensaje: string } | null>(null);
 
   const original = useRef(edicion?.estado ?? null);
@@ -145,12 +153,27 @@ export function useEstadoEstudio(opciones: Opciones) {
     });
   }
 
+  // Lo quitado o recuperado en la cartera de la semana ya está guardado: se suma al estudio para que
+  // guardar la edición no lo deshaga, sin tocar lo demás que se esté editando.
+  const claveFuera = quitadasFuera ? quitadasFuera.join(",") : null;
+  const fueraPrevia = useRef(claveFuera);
+  useEffect(() => {
+    const antes = fueraPrevia.current;
+    fueraPrevia.current = claveFuera;
+    if (antes === null || claveFuera === null || antes === claveFuera) return;
+    const previas = antes.split(",").filter(Boolean);
+    const nuevas = claveFuera.split(",").filter(Boolean);
+    const quedan = ultimo.current.excluidas.filter((x) => !previas.includes(x) || nuevas.includes(x));
+    actualizar({ excluidas: [...new Set([...quedan, ...nuevas.filter((x) => !previas.includes(x))])] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveFuera]);
+
   function recuperarEmpresa(ticker: string) {
     actualizar({ excluidas: ultimo.current.excluidas.filter((x) => x !== ticker) });
   }
 
   const recetaActual = recetaDe(estado);
-  const clavePrevia = JSON.stringify({ ...recetaActual, idea: null, muro: true });
+  const clavePrevia = clavePreviaEstudio(recetaActual);
   const cacheada = previewCache.get(clavePrevia) ?? null;
 
   useEffect(() => {
@@ -158,10 +181,15 @@ export function useEstadoEstudio(opciones: Opciones) {
     const body = JSON.parse(clavePrevia) as RecetaEntrada & { muro: boolean };
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
-      void previsualizarSeleccion(body, ctrl.signal)
+      const clave = `preview-estudio:${clavePrevia}`;
+      const pedida = clavePrevia === clavePrimera
+        ? obtener<PreviewSeleccion | string>(clave, (senal) => previsualizarSeleccion(body, senal))
+        : previsualizarSeleccion(body, ctrl.signal);
+      void pedida
         .then((r) => {
           if (ctrl.signal.aborted) return;
           if (typeof r === "string") {
+            invalidar(clave);
             setPreviewError({ clave: clavePrevia, mensaje: r });
             return;
           }
@@ -175,12 +203,12 @@ export function useEstadoEstudio(opciones: Opciones) {
             mensaje: err instanceof Error ? err.message : t("builder_preview_refresh_error"),
           });
         });
-    }, ESPERA_PREVIA);
+    }, clavePrevia === clavePrimera ? 0 : ESPERA_PREVIA);
     return () => {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [clavePrevia, cacheada, t]);
+  }, [clavePrevia, clavePrimera, cacheada, t]);
 
   const datos = cacheada ?? previewMostrado;
   const errorPrevia = !cacheada && previewError?.clave === clavePrevia ? previewError.mensaje : null;

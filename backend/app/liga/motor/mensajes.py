@@ -184,7 +184,7 @@ class Lista:
 
 
 def _valor(v: Any, locale: str) -> Any:
-    if isinstance(v, Texto):
+    if isinstance(v, (Texto, TextoPerezoso)):
         return v.en(locale)
     if hasattr(v, "redactar"):
         return v.redactar(locale)
@@ -219,13 +219,104 @@ class Texto(str):
         return self.codigo.startswith("motor_sin_dato")
 
 
+class TextoPerezoso:
+    """Retrasa el redactado de un fallo de regla hasta que alguien lee o compara su texto."""
+
+    __slots__ = ("_fn", "_no_es_codigos", "_no_es_textos", "_resuelto")
+
+    def __init__(self, fn: Any, no_es: tuple[Texto, ...] = ()) -> None:
+        self._fn = fn
+        self._no_es_codigos = frozenset(t.codigo for t in no_es)
+        self._no_es_textos = frozenset(str(t) for t in no_es)
+        self._resuelto: Texto | None = None
+
+    def _materializar(self) -> Texto:
+        resuelto = self._resuelto
+        if resuelto is None:
+            resuelto = self._fn()
+            self._resuelto = resuelto
+        return resuelto
+
+    def en(self, locale: str) -> str:
+        return self._materializar().en(locale)
+
+    def redactar(self, locale: str) -> str:
+        return self._materializar().en(locale)
+
+    @property
+    def sin_dato(self) -> bool:
+        return self._materializar().sin_dato
+
+    @property
+    def codigo(self) -> str:
+        return self._materializar().codigo
+
+    @property
+    def params(self) -> Mapping[str, Any]:
+        return self._materializar().params
+
+    def __eq__(self, other: object) -> bool:
+        if other is None:
+            return False
+        if self._resuelto is None:
+            if other is self:
+                return True
+            if isinstance(other, Texto) and other.codigo in self._no_es_codigos:
+                return False
+            if type(other) is str and other in self._no_es_textos:
+                return False
+            if type(other) is TextoPerezoso:
+                return self._materializar() == other._materializar()
+        return self._materializar() == other
+
+    def __ne__(self, other: object) -> bool:
+        return not self.__eq__(other)
+
+    def __hash__(self) -> int:
+        return hash(self._materializar())
+
+    def __str__(self) -> str:
+        return str(self._materializar())
+
+    def __repr__(self) -> str:
+        return repr(self._materializar())
+
+    def __bool__(self) -> bool:
+        return bool(self._materializar())
+
+    def __len__(self) -> int:
+        return len(self._materializar())
+
+    def __iter__(self) -> Any:
+        return iter(self._materializar())
+
+    def __getitem__(self, item: Any) -> Any:
+        return self._materializar()[item]
+
+    def __contains__(self, item: object) -> bool:
+        return item in self._materializar()
+
+    def __add__(self, other: str) -> str:
+        return self._materializar() + other
+
+    def __radd__(self, other: str) -> str:
+        return other + self._materializar()
+
+    def __reduce__(self) -> tuple:
+        t = self._materializar()
+        return (_reconstruir, (t.codigo, dict(t.params)))
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._materializar(), name)
+
+
 def _reconstruir(codigo: str, params: dict) -> Texto:
     return Texto(codigo, **params)
 
 
 def presentar(valor: Any, locale: str) -> Any:
     """El texto en el idioma pedido; lo que no es un `Texto` pasa tal cual."""
-    return valor.en(locale) if isinstance(valor, Texto) else valor
+    return valor.en(locale) if isinstance(valor, (Texto, TextoPerezoso)) else valor
 
 
 def presentar_lista(valores: Iterable[Any], locale: str) -> str:

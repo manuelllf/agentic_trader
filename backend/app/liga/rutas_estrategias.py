@@ -409,24 +409,32 @@ def mis_estrategias(db: Session = Depends(db_usuario)) -> list[EstrategiaOut]:
     return [_a_salida(f) for f in filas]
 
 
-@router.get("/estrategias/ventana", response_model=list[VentanaOut])
-def mi_ventana(db: Session = Depends(db_usuario)) -> list[VentanaOut]:
-    """Las estrategias mías con su ventana: formándose, cambiables hasta que abre la semana
-    o preparando el siguiente corte."""
-    ids = db.execute(text("""
+def _ids_mi_ventana(db: Session):  # noqa: ANN001, ANN202
+    """Las estrategias propias en juego o apuntadas, que son las que pueden tener ventana."""
+    return db.execute(text("""
         select id from liga.estrategias
         where dueno_id = (select auth.uid()) and tipo = 'usuario'
           and estado in ('apuntada', 'jugando')
         order by creada
     """)).scalars().all()
-    return _mi_ventana(db, ids)
 
 
-def _mi_ventana(db: Session, ids) -> list[VentanaOut]:  # noqa: ANN001
-    """La ventana de unas estrategias ya conocidas: la pantalla de Mías ya las leyó arriba."""
-    ventanas = cambios.ventanas_de(db, ids)
+def _ventanas_de(db: Session, ids):  # noqa: ANN001, ANN202
+    """La parte de usuario de la ventana, sin soltar la conexión: la pantalla la llama junto a
+    sus demás lecturas y cierra el detalle cuando ya no necesita la sesión."""
+    return cambios.ventanas_de(db, ids)
+
+
+def _ventana_usuario(db: Session):  # noqa: ANN001, ANN202
+    """Los ids propios en juego y sus ventanas ya leídas con la sesión de usuario."""
+    ids = _ids_mi_ventana(db)
+    return ids, _ventanas_de(db, ids)
+
+
+def _cerrar_ventana(db: Session, ids, ventanas) -> list[VentanaOut]:  # noqa: ANN001
+    """El detalle de unas ventanas ya leídas: suelta la conexión de usuario si sigue abierta
+    (tras el rollback es un no-op) y lee foto y posiciones como sistema."""
     con_ventana = [ventanas[str(i)] for i in ids if str(i) in ventanas]
-    # El detalle lee foto y posiciones como sistema: la conexión de usuario vuelve al pool.
     rs._liberar_conexion(db)
     detalles = cambios.detalles_de(
         [v for v in con_ventana if v.fase != cambios.FASE_FORMANDO])
@@ -439,6 +447,18 @@ def _mi_ventana(db: Session, ids) -> list[VentanaOut]:  # noqa: ANN001
         salida.append(VentanaOut(estrategia_id=estrategia_id, fase=v.fase, jornada_id=v.jornada_id,
                                  cierra=v.cierra, **extra))
     return salida
+
+
+def _mi_ventana(db: Session, ids) -> list[VentanaOut]:  # noqa: ANN001
+    """La ventana de unas estrategias ya conocidas: la pantalla de Mías ya las leyó arriba."""
+    return _cerrar_ventana(db, ids, _ventanas_de(db, ids))
+
+
+@router.get("/estrategias/ventana", response_model=list[VentanaOut])
+def mi_ventana(db: Session = Depends(db_usuario)) -> list[VentanaOut]:
+    """Las estrategias mías con su ventana: formándose, cambiables hasta que abre la semana
+    o preparando el siguiente corte."""
+    return _mi_ventana(db, _ids_mi_ventana(db))
 
 
 @router.post("/estrategias", response_model=EstrategiaOut, status_code=201)
@@ -458,6 +478,35 @@ def ver_estrategia(id: uuid.UUID, db: Session = Depends(db_usuario)) -> Estrateg
     if fila is None:
         raise HTTPException(404, "No existe esa estrategia.")
     return _a_salida(fila)
+
+
+def _con_receta(db: Session, id: uuid.UUID):  # noqa: ANN001, ANN202
+    """La estrategia del dueño con su receta vigente en una sola lectura, para el editor.
+    RLS manda como en `ver_estrategia`, y el filtro de dueño deja fuera hasta lo publicado
+    ajeno: sin fila no hay editor (404)."""
+    fila = db.execute(text("""
+        select e.id, e.nombre, e.forma, e.dibujo, e.color1, e.color2, e.iniciales,
+               e.visibilidad, e.declara_posiciones, e.destacable, e.estado, e.cada_dia_1,
+               e.oculta, e.receta_id, e.opta_premio, e.creada, e.actualizada,
+               r.id as r_id, r.idea as r_idea, r.reglas as r_reglas,
+               r.excluidas as r_excluidas, r.catalogo_version as r_catalogo_version,
+               r.pregunta as r_pregunta, r.peso_negocio as r_peso_negocio,
+               r.peso_precio as r_peso_precio, r.peso_deuda as r_peso_deuda,
+               r.peso_pronto as r_peso_pronto, r.peso_pregunta as r_peso_pregunta,
+               r.n_empresas as r_n_empresas, r.reparto as r_reparto,
+               r.max_por_sector as r_max_por_sector, r.creada as r_creada
+        from liga.estrategias e
+        left join liga.recetas r on r.id = e.receta_id
+        where e.id = :i and e.dueno_id = (select auth.uid())
+    """), {"i": id}).mappings().one_or_none()
+    if fila is None:
+        raise HTTPException(404, "No existe esa estrategia.")
+    f = SimpleNamespace(**{k: fila[k] for k in fila.keys() if not k.startswith("r_")})
+    receta = None
+    if fila["r_id"] is not None:
+        rf = SimpleNamespace(**{k[2:]: fila[k] for k in fila.keys() if k.startswith("r_")})
+        receta = _receta_out(rf)
+    return _a_salida(f), receta
 
 
 @router.patch("/estrategias/{id}", response_model=EstrategiaOut)
@@ -729,7 +778,7 @@ def _receta_de(db: Session, estrategia_id: uuid.UUID, dueno: str | None = None) 
 
 
 def _exigir_calculo_disponible(uid: str) -> None:
-    """Cada una de estas rutas recorre unas 14.500 empresas: acotadas por usuario."""
+    """Cada una de estas rutas recorre la foto entera (miles de empresas): acotadas por usuario."""
     if not _LIMITE_CALCULOS.permitido(uid):
         raise HTTPException(429, "Demasiadas consultas seguidas. Espera un poco.")
 

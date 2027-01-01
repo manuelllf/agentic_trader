@@ -35,6 +35,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app import precios
+from app.liga import catalogo_bd
 from app.liga.ia import comun as ia_comun
 from app.liga.ia import pregunta as ia_pregunta
 from app.liga.models import FormacionDegradada, Inscripcion, Jornada, Posicion, Receta
@@ -42,6 +43,7 @@ from app.liga.motor.catalogo import EmpresaFoto, RecetaNoValida
 from app.liga.motor.rentabilidad import pesos_mantenidos
 from app.liga.motor.seleccion import (
     NotasJev,
+    Respuesta,
     candidatas_pregunta,
     seleccionar,
     seleccionar_o_sin_pregunta,
@@ -49,7 +51,6 @@ from app.liga.motor.seleccion import (
 )
 from app.liga.procesos import casa, datos
 from app.liga.procesos.comun import (
-    TZ_BOLSA,
     ErrorProceso,
     Fabrica,
     ahora_utc,
@@ -64,7 +65,6 @@ from app.liga.procesos.comun import (
     para_json,
     sesion,
 )
-from app.liga.procesos.foto import es_plan_b
 
 logger = logging.getLogger(__name__)
 
@@ -152,25 +152,40 @@ def _anterior_sin_cerrar(db: Session, j: Jornada) -> bool:
         {"d": j.dia_base, "j": j.id}).first() is not None
 
 
-def _cambio_de_mes(db: Session, j: Jornada) -> bool:
-    """La jornada estrena escaneo si la anterior no existe o jugó con otro.
-    Sin escaneo nuevo, la cartera se mantiene."""
-    anterior = db.execute(text(
-        "select scan_run_id from liga.jornadas where dia_fin = :d and id <> :j "
-        "order by id desc limit 1"), {"d": j.dia_base, "j": j.id}).one_or_none()
-    return anterior is None or anterior.scan_run_id != j.scan_run_id
+def contexto(db: Session, j: Jornada, *, en_memoria: bool = False) -> Contexto:
+    """Con `en_memoria` vale la copia ya cargada de foto y notas (la ventana de cambios).
+    La formación oficial lee siempre de la base y deja esa lectura como copia."""
+    # Los tres datos pequenos de la jornada salen en una sola consulta.
+    fila = db.execute(text("""
+        select (case when :scan is null then false
+                     else (sr.foto_id is not distinct from :foto) is false end) as plan_b,
+               (case when prev.id is null then true
+                     else (prev.scan_run_id is not distinct from :scan) is false end) as cambio,
+               ((f.fin at time zone 'America/New_York')::date) as dia_foto
+        from (select 1 as uno) base
+        left join scan_runs sr on sr.id = :scan
+        left join lateral (
+            select id, scan_run_id from liga.jornadas
+            where dia_fin = :dia_base and id <> :jid order by id desc limit 1
+        ) prev on true
+        left join foto f on f.id = :foto
+    """), {"scan": j.scan_run_id, "foto": j.foto_id, "dia_base": j.dia_base,
+           "jid": j.id}).one()
+    if j.foto_id is None or j.scan_run_id is None:
+        empresas = tuple(datos.cargar_empresas(db, j.foto_id))  # type: ignore[arg-type]
+        notas = datos.cargar_notas(db, j.scan_run_id)  # type: ignore[arg-type]
+    else:
+        catalogo_bd.refrescar(db)
+        from app.liga.estrategias import _empresas_y_notas, _guardar_empresas_y_notas
 
-
-def _dia_de_la_foto(db: Session, foto_id: int) -> date | None:
-    fin = db.execute(text("select fin from foto where id = :f"), {"f": foto_id}).scalar()
-    return None if fin is None else fin.astimezone(TZ_BOLSA).date()
-
-
-def contexto(db: Session, j: Jornada) -> Contexto:
-    return Contexto(j.id, j.foto_id, j.scan_run_id, bool(es_plan_b(db, j)), j.cierre_inscripcion,
-                    j.dia_base, tuple(datos.cargar_empresas(db, j.foto_id)),
-                    datos.cargar_notas(db, j.scan_run_id), _cambio_de_mes(db, j),
-                    _dia_de_la_foto(db, j.foto_id))
+        if en_memoria:
+            empresas, notas = _empresas_y_notas(db, j.foto_id, j.scan_run_id)
+        else:
+            empresas = tuple(datos.cargar_empresas(db, j.foto_id))
+            notas = datos.cargar_notas(db, j.scan_run_id)
+            _guardar_empresas_y_notas(j.foto_id, j.scan_run_id, empresas, notas)
+    return Contexto(j.id, j.foto_id, j.scan_run_id, bool(fila.plan_b), j.cierre_inscripcion,
+                    j.dia_base, empresas, notas, bool(fila.cambio), fila.dia_foto)
 
 
 _ESTRATEGIAS = text("""
@@ -390,7 +405,9 @@ def _con_cambios(base: list[tuple[str, Decimal]], empresas: list[EmpresaFoto],
 def entrada_de(db: Session, ctx: Contexto, empresas: list[EmpresaFoto], excluir: set[str],
                fila, motivo_ia: str | None = None,  # noqa: ANN001 — fila de SQL: id, nombre, ...
                forzar_sin_pregunta: str | None = None,
-               vaciar_si_cambio: bool = True) -> tuple[Entrada | None, dict | None, str | None]:
+               vaciar_si_cambio: bool = True,
+               respuestas_precargadas: dict[str, Respuesta] | None = None,
+               ) -> tuple[Entrada | None, dict | None, str | None]:
     """La cartera de una estrategia: (entrada, omitida, aviso). `fila`: id, nombre, cada_dia_1 y
     receta_id. `forzar_sin_pregunta`: el motivo con el que ya jugó sin su pregunta, para
     recalcularla igual. `vaciar_si_cambio`: si la configuración cambió desde la jornada anterior,
@@ -402,7 +419,8 @@ def entrada_de(db: Session, ctx: Contexto, empresas: list[EmpresaFoto], excluir:
         anterior = _receta_anterior(db, fila.id, ctx)
         if anterior is not None and _configuracion(anterior) != _configuracion(receta):
             motor, vaciar = replace(motor, excluidas=()), True
-    respuestas = datos.cargar_respuestas(db, receta.pregunta, ctx.foto_id)
+    respuestas = (respuestas_precargadas if respuestas_precargadas is not None
+                  else datos.cargar_respuestas(db, receta.pregunta, ctx.foto_id))
     aviso = None
     # Sin escaneo nuevo la cartera se mantiene; solo la semana que estrena escaneo
     # vuelve a seleccionar.

@@ -754,13 +754,24 @@ def _canonica_viva(db: Session, t: TemporadaOut, jornada, vivo: dict) -> _DatosC
         jornada_provisional=jornada.numero, es_viva=True)
 
 
+def _formada_de_la_sesion(db: Session, t: TemporadaOut):  # noqa: ANN001, ANN202
+    """La jornada formada de esta temporada si la portada de la misma sesión ya la leyó."""
+    info = db.info if isinstance(getattr(db, "info", None), dict) else None
+    crudas = info.get("_jornadas_por_estado") if info else None
+    if crudas:
+        d = crudas.get("formada")
+        if d is not None and d.get("temporada_id") == t.id and d.get("dia_base") is not None:
+            return SimpleNamespace(id=d["id"], numero=d["numero"], dia_base=d["dia_base"])
+    return db.execute(text("""
+        select id, numero, dia_base from liga.jornadas
+        where temporada_id = :t and estado = 'formada'
+        order by dia_base desc limit 1
+    """), {"t": t.id}).one_or_none()
+
+
 def _calcular_clasificacion(db: Session, t: TemporadaOut, viva_activa: bool) -> _DatosClasificacion:
     if viva_activa:
-        en_juego = db.execute(text("""
-            select id, numero, dia_base from liga.jornadas
-            where temporada_id = :t and estado = 'formada'
-            order by dia_base desc limit 1
-        """), {"t": t.id}).one_or_none()
+        en_juego = _formada_de_la_sesion(db, t)
         if en_juego is not None:
             vivo = diario.vivo(en_juego.id)
             if vivo and vivo.get("sp") is not None:
@@ -1003,7 +1014,7 @@ def _jornadas_por_estado(db: Session) -> dict[str, JornadaOut | None]:
     """La última cerrada, la formada y la próxima en una sola consulta (antes, tres)."""
     filas = db.execute(text("""
         select id, temporada_id, numero, dia_inicio, dia_fin, cierre_inscripcion, estado,
-               sp_rentabilidad
+               sp_rentabilidad, dia_base
         from (
             select *, row_number() over (partition by estado order by
                 case when estado = 'cerrada' then dia_fin end desc,
@@ -1015,10 +1026,16 @@ def _jornadas_por_estado(db: Session) -> dict[str, JornadaOut | None]:
         where rn = 1
     """)).all()
     por_estado = {}
+    crudas = {}
     for f in filas:
         datos = (dict(f._mapping) if getattr(f, "_mapping", None) is not None
                  else {k: v for k, v in vars(f).items() if not k.startswith("_")})
+        crudas[datos["estado"]] = datos
         por_estado[datos["estado"]] = JornadaOut(**datos)
+    # La clasificación de la misma pantalla reutiliza la formada ya leída (con su dia_base,
+    # que `JornadaOut` no trae) en vez de volver a pedirla por la sesión compartida.
+    if isinstance(getattr(db, "info", None), dict):
+        db.info["_jornadas_por_estado"] = crudas
     return {e: por_estado.get(e) for e in ("cerrada", "formada", "programada")}
 
 
