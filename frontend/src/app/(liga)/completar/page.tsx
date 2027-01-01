@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { rutaEnIdioma } from "@/i18n/rutas";
 import Link from "@/components/Enlace";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBusquedaUrl } from "@/lib/navegador";
 import { destinoConAvisos } from "@/lib/liga/avisos";
 import { aceptarTerminos, cambiarAlias, declararEdad } from "@/lib/liga/api";
@@ -24,17 +24,21 @@ export default function Completar() {
   const destino = rutaEnIdioma(destinoSeguro(codificarDestino(siguiente)), idioma);
   const [alias, setAlias] = useState("");
   const [edad, setEdad] = useState("");
-  const pideEdad = yo?.edad_declarada === false;
+  // Lo que se pedía al enviar: al aceptar cambia la cuenta y el formulario no debe cambiar con ella.
+  const [enviado, setEnviado] = useState<{ edad: boolean; alias: boolean } | null>(null);
+  const ocupado = enviado !== null;
+  const pideEdad = enviado?.edad ?? yo?.edad_declarada === false;
   const [acepta, setAcepta] = useState(false);
-  const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
+  // Aceptar ya elige a dónde ir; el efecto solo atiende a quien llega con la cuenta completa.
+  const aceptada = useRef(false);
 
   useEffect(() => {
-    if (estado === "dentro" && yo?.pendiente === false && destino) window.location.assign(destino);
+    if (estado === "dentro" && yo?.pendiente === false && destino && !aceptada.current) window.location.replace(destino);
   }, [estado, yo?.pendiente, destino]);
 
   // Solo las cuentas nuevas tienen el alias automático; a las demás solo les falta aceptar.
-  const pideAlias = yo?.alias.startsWith("jugador_") ?? false;
+  const pideAlias = enviado?.alias ?? yo?.alias.startsWith("jugador_") ?? false;
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +47,7 @@ export default function Completar() {
       setError(t("auth_alias_no_valido"));
       return;
     }
-    setOcupado(true);
+    setEnviado({ edad: pideEdad, alias: pideAlias });
     setError("");
     try {
       if (pideEdad) {
@@ -69,20 +73,23 @@ export default function Completar() {
           return;
         }
       }
+      aceptada.current = true;
       const aceptacion = await aceptarTerminos();
       if (typeof aceptacion === "string") {
+        aceptada.current = false;
         setError(aceptacion);
         return;
       }
       // Una cuenta nueva sin destino propio empieza por los primeros pasos.
       const final = pideAlias && !conDestino ? rutaEnIdioma("/aprender", idioma) : destino;
-      window.location.assign(await destinoConAvisos("resto", final));
+      // `replace`: volver atrás no debe traer de nuevo esta pantalla.
+      window.location.replace(await destinoConAvisos("resto", final));
     } finally {
-      setOcupado(false);
+      if (!aceptada.current) setEnviado(null);
     }
   };
 
-  if (estado !== "dentro" || !yo?.pendiente || !destino) return null;
+  if (estado !== "dentro" || !(yo?.pendiente || ocupado) || !destino) return null;
   return (
     <MarcoAcceso modo="tramite" titular={t(pideAlias ? "auth_completa_titulo" : "auth_cambio_titulo")}>
       <div className="v3-estado">

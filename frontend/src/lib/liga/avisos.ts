@@ -62,6 +62,15 @@ export function claveAServidor(clave: string): BufferSource {
   return Uint8Array.from(crudo, (c) => c.charCodeAt(0)) as BufferSource;
 }
 
+/** `serviceWorker.ready` no falla nunca, solo espera: con un límite, nadie se queda colgado. */
+function registroAvisos(limiteMs: number): Promise<ServiceWorkerRegistration> {
+  let temporizador: ReturnType<typeof setTimeout>;
+  const limite = new Promise<never>((_, rechazar) => {
+    temporizador = setTimeout(() => rechazar(new Error("sin service worker")), limiteMs);
+  });
+  return Promise.race([navigator.serviceWorker.ready, limite]).finally(() => clearTimeout(temporizador));
+}
+
 /** `null` si quedó activado; «bloqueado» si el navegador lo niega; «cancelado» si se cierra el
  *  permiso sin responder; «error» en cualquier otro caso. */
 export async function activarAvisos(): Promise<"bloqueado" | "cancelado" | "error" | null> {
@@ -69,7 +78,7 @@ export async function activarAvisos(): Promise<"bloqueado" | "cancelado" | "erro
     const permiso = await Notification.requestPermission();
     if (permiso === "denied") return "bloqueado";
     if (permiso !== "granted") return "cancelado";
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await registroAvisos(10_000);
     const clave = await claveAvisos();
     if (typeof clave === "string") return "error";
     const sub = await reg.pushManager.subscribe({
@@ -144,7 +153,7 @@ export async function avisosAltaPara(
   let suscrito = false;
   try {
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await registroAvisos(2_000);
       suscrito = Boolean(await reg.pushManager.getSubscription());
     }
   } catch { /* Si no se puede consultar, se permite preguntar. */ }

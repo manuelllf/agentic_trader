@@ -1,4 +1,4 @@
-import { invalidar, obtener, promesaPrecarga } from "./cache";
+import { fijar, invalidar, obtener, promesaPrecarga } from "./cache";
 import { browserText } from "../../i18n/browser";
 // Cliente de la API de la liga (`/liga/*`). Manda el token de Supabase; las salas usan lib/api.ts.
 import type { OAuthGrant, SupabaseClient } from "@supabase/supabase-js";
@@ -98,7 +98,12 @@ export async function aceptarTerminos(): Promise<Yo | string> {
       headers: { Authorization: `Bearer ${sesion.token}` },
       cache: "no-store",
     });
-    if (res.ok) return (await res.json()) as Yo;
+    if (res.ok) {
+      const yo = (await res.json()) as Yo;
+      // La copia guardada aún dice «pendiente»: sin cambiarla, la pantalla siguiente vuelve a pedir lo mismo.
+      fijar("yo", yo);
+      return yo;
+    }
     const cuerpo = (await res.json().catch(() => ({}))) as { detail?: unknown };
     return typeof cuerpo.detail === "string" ? cuerpo.detail : browserText("system_save_failed");
   } catch {

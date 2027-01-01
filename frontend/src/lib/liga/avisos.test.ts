@@ -94,6 +94,33 @@ describe("destinoConAvisos", () => {
     expect(await avisos.destinoConAvisos("resto", "/liga")).toBe("/avisos-alta?next=%2Fliga");
   });
 
+  it("no se queda esperando si el navegador nunca termina de preparar los avisos", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("Notification", { permission: "default" });
+    vi.stubGlobal("PushManager", class {});
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true, value: { ready: new Promise(() => {}) },
+    });
+    let url = "";
+    void avisos.destinoConAvisos("resto", "/liga").then((r) => { url = r; });
+    await vi.advanceTimersByTimeAsync(3000);
+    vi.useRealTimers();
+    expect(url).toBe("/avisos-alta?next=%2Fliga");
+  });
+
+  it("activar termina con error si el navegador nunca termina de prepararlos", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("Notification", { requestPermission: async () => "granted" });
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true, value: { ready: new Promise(() => {}) },
+    });
+    let fin: unknown = "esperando";
+    void avisos.activarAvisos().then((r) => { fin = r; });
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.useRealTimers();
+    expect(fin).toBe("error");
+  });
+
   it("marca de dónde viene cuando la pantalla se ofrece tras la primera estrategia", async () => {
     vi.stubGlobal("Notification", { permission: "default" });
     vi.stubGlobal("PushManager", class {});

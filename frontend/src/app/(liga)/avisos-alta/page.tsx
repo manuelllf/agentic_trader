@@ -8,6 +8,8 @@ import {
   activarAvisos, avisosAltaPara, correoInicial, guardarAvisosCorreo, marcarAvisosPreguntados, posponerAvisos,
   type PantallaAvisos,
 } from "@/lib/liga/avisos";
+import { mutar } from "@/lib/liga/cache";
+import type { Yo } from "@/lib/liga/api";
 import { codificarDestino, destinoSeguro, useSupabase } from "@/lib/liga/supabase";
 import { useSesionRequerida } from "../_sesion/SesionContext";
 import { AvisosAltaVista } from "./AvisosAltaVista";
@@ -47,7 +49,10 @@ export default function AvisosAlta() {
   // El correo se guarda con cualquier salida de la pantalla; sin tocar la dirección que ya eligiera.
   async function guardarCorreo() {
     if (correo === (yo?.avisos_correo ?? false)) return;
-    await guardarAvisosCorreo(correo, yo?.correo_avisos ?? null);
+    const guardado = await guardarAvisosCorreo(correo, yo?.correo_avisos ?? null);
+    if (yo && typeof guardado !== "string") {
+      mutar<Yo>("yo", (previo) => ({ ...(previo ?? yo), avisos_correo: guardado.activo, correo_avisos: guardado.correo }));
+    }
   }
 
   async function salir(marcar: () => void) {
