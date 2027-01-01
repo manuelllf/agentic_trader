@@ -2262,6 +2262,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/pantalla/editar/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pantalla Editar
+         * @description El editor de una estrategia propia: estrategia y receta en una lectura, su ventana
+         *     y la previa de la receta guardada. Ajenas (aunque publicadas) e inexistentes: 404.
+         */
+        get: operations["pantalla_editar_liga_pantalla_editar__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/pantalla/ficha/{id}": {
         parameters: {
             query?: never;
@@ -2314,6 +2335,9 @@ export interface paths {
          * Pantalla Mias
          * @description Mías en una petición: cuenta, estrategias, seguimiento, portada y tabla, y de la primera
          *     estrategia visible su ficha y su previa de elegidas (antes, dos oleadas más esperando).
+         *     Todas las lecturas de usuario van primero, en una sola transacción; la ficha y la previa
+         *     sueltan la conexión antes de su trabajo de sistema y CPU, y el detalle de la ventana
+         *     (también de sistema) se cierra el último, sin que nada vuelva a pedir la sesión.
          */
         get: operations["pantalla_mias_liga_pantalla_mias_get"];
         put?: never;
@@ -5805,6 +5829,19 @@ export interface components {
         PantallaDetalleOut: {
             pantalla: components["schemas"]["PantallaMetaOut"];
             snapshot: components["schemas"]["PantallaSnapshotOut"] | null;
+        };
+        /**
+         * PantallaEditar
+         * @description El editor de una estrategia en una petición: la suya con su receta, su ventana
+         *     (salvo que el cliente ya la traiga fresca) y la previa de la receta guardada.
+         */
+        PantallaEditar: {
+            estrategia: components["schemas"]["EstrategiaOut"];
+            /** Preview */
+            preview: components["schemas"]["PreviewSeleccionOut"] | components["schemas"]["ParteError"] | null;
+            receta: components["schemas"]["RecetaOut"] | null;
+            /** Ventana */
+            ventana: components["schemas"]["VentanaOut"][] | components["schemas"]["ParteError"] | null;
         };
         /** PantallaFicha */
         PantallaFicha: {
@@ -12323,6 +12360,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PantallaCuenta"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pantalla_editar_liga_pantalla_editar__id__get: {
+        parameters: {
+            query?: {
+                sin_ventana?: boolean;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantallaEditar"];
                 };
             };
             /** @description Validation Error */
