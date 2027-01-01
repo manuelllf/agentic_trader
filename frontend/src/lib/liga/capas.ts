@@ -301,6 +301,19 @@ export function prepararNavegacionDesdeHoja(id?: string): void {
   reemplazarCima(null);
 }
 
+/** Navega desde una acción que puede estar en una hoja: la ruta ocupa la entrada de la hoja,
+ * porque el retroceso con que se cierra anularía un push. */
+export function navegarDesdeAccion(
+  router: { push: (ruta: string) => void; replace: (ruta: string) => void }, ruta: string,
+): void {
+  if (!leerPila().at(-1)?.startsWith(PREFIJO_HOJA)) {
+    router.push(ruta);
+    return;
+  }
+  prepararNavegacionDesdeHoja();
+  router.replace(ruta);
+}
+
 /**
  * Si tras recarga o adelante quedó arriba una hoja que no está abierta en memoria,
  * retrocede a su entrada padre (o limpia la pila si no hay entrada previa).

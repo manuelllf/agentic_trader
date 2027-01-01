@@ -10,6 +10,7 @@ import {
   empujarCapa,
   leerPila,
   limpiarHojasHuerfanas,
+  navegarDesdeAccion,
   prepararNavegacionDesdeHoja,
   reiniciarCapasParaTest,
   subirAlPrincipio,
@@ -171,6 +172,25 @@ describe("pila autodescriptiva de capas", () => {
     expect(window.history.state.__vnPila).toBeUndefined();
     expect(window.history.state.__NA).toBe(true);
     expect(back).not.toHaveBeenCalled();
+  });
+
+  it("al navegar desde el menú de una hoja, su cierre no retrocede y anula la ruta", async () => {
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    const router = { push: vi.fn(), replace: vi.fn() };
+    abrirHoja("hoja:menu");
+    navegarDesdeAccion(router, "/crear/e1");
+    cerrarHojaDiferida("hoja:menu");
+    await Promise.resolve();
+    expect(router.replace).toHaveBeenCalledWith("/crear/e1");
+    expect(router.push).not.toHaveBeenCalled();
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it("sin hoja abierta navega con push, para poder volver", () => {
+    const router = { push: vi.fn(), replace: vi.fn() };
+    navegarDesdeAccion(router, "/crear/e1");
+    expect(router.push).toHaveBeenCalledWith("/crear/e1");
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("notifica suscriptores en popstate y cerrarCapa multi-nivel usa history.go", () => {

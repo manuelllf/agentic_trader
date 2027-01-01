@@ -27,6 +27,7 @@ import {
   type Ventana,
 } from "@/lib/liga/api";
 import { invalidar, mutar, useCache } from "@/lib/liga/cache";
+import { navegarDesdeAccion } from "@/lib/liga/capas";
 import { acabaDeAvisar } from "@/lib/liga/errores";
 import { precargarFicha } from "@/lib/liga/ficha";
 import { getSeguimiento, type SeguimientoEstrategia } from "@/lib/liga/seguimiento";
@@ -279,8 +280,8 @@ function MiasInterna() {
   };
 
   const accionesDe = (el: ElementoMias): AccionesElemento => ({
-    alEditar: () => router.push(el.esNueva ? "/crear" : `/crear/${el.id}`),
-    alAbrirVentana: () => router.push(`/crear/${el.id}`),
+    alEditar: () => navegarDesdeAccion(router, el.esNueva ? "/crear" : `/crear/${el.id}`),
+    alAbrirVentana: () => navegarDesdeAccion(router, `/crear/${el.id}`),
     alAceptarRevision: (nombre) => avisar(t("mias_entra_lunes_ok", { nombre })),
     alApuntar: () => void conOcupada(el.id, async () => {
       const r = await apuntarApi(el.id);
