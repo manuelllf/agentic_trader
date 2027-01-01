@@ -139,34 +139,38 @@ def _anillos(ordenadas) -> list[Anillo]:
             for musd in ANILLOS_MUSD]
 
 
+def evaluar_receta(ordenadas, contexto, receta) -> tuple[int, str, list[Cinco], list]:
+    """Evalúa una receta con el mismo orden, tope por sector y mapa hexadecimal de la portada."""
+    rango = {e.ticker: i for i, e in enumerate(ordenadas)}
+    preparadas = preparar(receta.reglas)
+    pasan: list[FilaSeleccion] = []
+    for e in ordenadas:
+        if primer_fallo(e, preparadas) is not None:
+            continue
+        notas = contexto.notas.get(e.ticker)
+        if notas is None:
+            continue
+        exacta = _nota_exacta(notas, receta.pesos, None)
+        pasan.append(FilaSeleccion(e, None, None, False, None, None, exacta))
+    pasan.sort(key=_orden)
+    # Una sola selección con 10: con reparto igual, las 5 primeras coinciden con la de 5.
+    entran, _saltadas = _entran(pasan, replace(receta, n_empresas=MAX_ELEGIDAS))
+    elegidas = [Cinco(ticker=f.empresa.ticker,
+                      nombre=f.empresa.nombre or f.empresa.ticker,
+                      rango=rango[f.ticker],
+                      nota=round(float(redondear(f.nota_exacta, 4) * 10), 1))
+                for f in entran]
+    return len(pasan), codificar_mapa(ordenadas, {f.ticker for f in pasan}), elegidas, preparadas
+
+
 def _estilos_base(ordenadas, contexto) -> dict:
     """Lo que la portada enseña por estilo, sin idioma: cuántas pasan, el mapa y las elegidas.
     La nota exacta solo se calcula para las que pasan, que ordenan la elección."""
-    rango = {e.ticker: i for i, e in enumerate(ordenadas)}
     salida = {}
     for clave, estilo in ESTILOS.items():
         receta = estilo.receta()
-        preparadas = preparar(receta.reglas)
-        pasan: list[FilaSeleccion] = []
-        for e in ordenadas:
-            if primer_fallo(e, preparadas) is not None:
-                continue
-            notas = contexto.notas.get(e.ticker)
-            if notas is None:
-                continue
-            exacta = _nota_exacta(notas, receta.pesos, None)
-            pasan.append(FilaSeleccion(e, None, None, False, None, None, exacta))
-        pasan.sort(key=_orden)
-        # Una sola selección con 10: con reparto igual, las 5 primeras coinciden con la de 5.
-        entran, _saltadas = _entran(pasan, replace(receta, n_empresas=MAX_ELEGIDAS))
-        elegidas = [Cinco(ticker=f.empresa.ticker,
-                          nombre=f.empresa.nombre or f.empresa.ticker,
-                          rango=rango[f.ticker],
-                          nota=round(float(redondear(f.nota_exacta, 4) * 10), 1))
-                    for f in entran]
-        salida[clave] = (len(pasan),
-                         codificar_mapa(ordenadas, {f.ticker for f in pasan}),
-                         elegidas[:receta.n_empresas], elegidas, preparadas)
+        n_pasan, mapa, elegidas, preparadas = evaluar_receta(ordenadas, contexto, receta)
+        salida[clave] = (n_pasan, mapa, elegidas[:receta.n_empresas], elegidas, preparadas)
     return salida
 
 
@@ -266,6 +270,11 @@ def _ordenadas(contexto) -> list:
         ordenadas = ordenar(contexto.empresas)
         _guardar(clave, ordenadas)
     return ordenadas
+
+
+def ordenadas_de(contexto) -> list:
+    with _candado:
+        return _ordenadas(contexto)
 
 
 def _previa(contexto):

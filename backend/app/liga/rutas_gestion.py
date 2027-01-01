@@ -420,7 +420,7 @@ def restablecer_ajuste(clave: str, ident: Identidad = Depends(require_admin)) ->
 
 
 class FinalidadEstadoOut(BaseModel):
-    finalidad: Literal["conversor", "pregunta", "lectura", "formacion"]
+    finalidad: Literal["conversor", "pregunta", "lectura", "formacion", "portada"]
     funciona: bool
     razon: str | None
 
@@ -433,6 +433,8 @@ class EstadoIAOut(BaseModel):
     tope_mensual_usd: Decimal | None
     gasto_formacion_usd: Decimal
     tope_formacion_usd: Decimal | None
+    gasto_portada_usd: Decimal
+    tope_portada_usd: Decimal | None
     finalidades: list[FinalidadEstadoOut]
 
 
@@ -456,7 +458,7 @@ class FilaCosteIA(BaseModel):
 
 
 class ParteCosteIA(BaseModel):
-    parte: Literal["pregunta_pruebas", "pregunta_formacion", "escaneo"]
+    parte: Literal["pregunta_pruebas", "pregunta_formacion", "portada", "escaneo"]
     detalle: str | None
     pagado_usd: Decimal
     llamadas: int

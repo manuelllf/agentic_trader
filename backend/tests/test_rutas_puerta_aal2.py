@@ -124,6 +124,9 @@ SIN_PUERTA_AAL2: dict[tuple[str, str], str] = {
     ("GET", "/liga/aprender/portada/empresa/{rango}"): (
         "lectura pública con sesión anon; no lee datos de cuenta"
     ),
+    ("POST", "/liga/aprender/portada/idea"): (
+        "prueba pública de la portada, sin sesión; no lee ni guarda datos de cuenta"
+    ),
     ("GET", "/liga/catalogo"): (
         "lectura pública con sesión anon; no lee datos de cuenta"
     ),

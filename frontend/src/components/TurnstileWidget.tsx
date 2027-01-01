@@ -7,6 +7,7 @@ type Turnstile = {
     sitekey: string;
     size: "flexible";
     appearance: "interaction-only";
+    action?: string;
     callback: (token: string) => void;
     "expired-callback": () => void;
     "error-callback": () => void;
@@ -19,9 +20,11 @@ declare global {
   interface Window { turnstile?: Turnstile }
 }
 
-export default function TurnstileWidget({ onToken, resetKey = 0 }: {
+export default function TurnstileWidget({ onToken, resetKey = 0, action, enabled = true }: {
   onToken: (token: string) => void;
   resetKey?: number;
+  action?: string;
+  enabled?: boolean;
 }) {
   const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
   const container = useRef<HTMLDivElement>(null);
@@ -30,12 +33,13 @@ export default function TurnstileWidget({ onToken, resetKey = 0 }: {
   useLayoutEffect(() => { callback.current = onToken; });
 
   useEffect(() => {
-    if (!sitekey || typeof window === "undefined") return;
+    if (!sitekey || !enabled || typeof window === "undefined") return;
     let active = true;
     const render = () => {
       if (!active || typeof window === "undefined" || !window.turnstile || !container.current || widget.current !== undefined) return;
       widget.current = window.turnstile.render(container.current, {
         sitekey, size: "flexible", appearance: "interaction-only",
+        ...(action ? { action } : {}),
         callback: token => { if (active) callback.current(token); },
         "expired-callback": () => { if (active) callback.current(""); },
         "error-callback": () => { if (active) callback.current(""); },
@@ -63,14 +67,14 @@ export default function TurnstileWidget({ onToken, resetKey = 0 }: {
       }
       widget.current = undefined;
     };
-  }, [sitekey]);
+  }, [sitekey, action, enabled]);
 
   useEffect(() => {
-    if (!sitekey || typeof window === "undefined" || !resetKey) return;
+    if (!sitekey || !enabled || typeof window === "undefined" || !resetKey) return;
     callback.current("");
     if (widget.current !== undefined) window.turnstile?.reset?.(widget.current);
-  }, [resetKey, sitekey]);
+  }, [resetKey, sitekey, enabled]);
 
-  if (!sitekey) return null;
+  if (!sitekey || !enabled) return null;
   return <div ref={container} data-turnstile-widget="" style={{ width: "100%", minWidth: 0 }} />;
 }

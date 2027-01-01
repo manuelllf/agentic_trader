@@ -41,6 +41,7 @@ const INVENTARIO: [string, string, string][] = [
   ["liga.origen.pila", "legal_cookies_origen_pila_purpose", "legal_cookies_browser_session_duration"],
   ["liga.volver", "legal_cookies_volver_purpose", "legal_cookies_browser_session_duration"],
   ["vennett.idea-portada", "legal_cookies_idea_purpose", "legal_cookies_idea_duration"],
+  ["vennett.portada-resultado", "legal_cookies_portada_resultado_purpose", "legal_cookies_browser_session_duration"],
   ["vennett.caliente:v1", "legal_cookies_caliente_purpose", "legal_cookies_caliente_duration"],
 ];
 
@@ -55,6 +56,8 @@ it("lista en la tabla toda clave del inventario, con propósito y duración en e
     expect(es[duracion as keyof typeof es], duracion).toBeTruthy();
     expect(en[duracion as keyof typeof en], duracion).toBeTruthy();
   }
+  const idea = inventario.find((fila) => fila.nombre === "vennett.idea-portada");
+  expect(idea?.tipo).toBe("legal_cookies_local_storage");
   for (const tipo of new Set(inventario.flatMap((fila) => fila.tipo ?? []))) {
     expect(es[tipo as keyof typeof es], tipo).toBeTruthy();
     expect(en[tipo as keyof typeof en], tipo).toBeTruthy();

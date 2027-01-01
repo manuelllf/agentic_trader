@@ -45,6 +45,20 @@ html[data-theme="light"] .lg main.acc.acc-v3 { background-color: transparent; ba
 .lg main.acc.acc-v3 .acc-centro:has(> #acc-titular.v3-titulo) { gap: 12px; }
 .lg main.acc.acc-v3 .acc-formulario { display: flex; flex-direction: column; gap: 14px; width: 100%; }
 
+/* Receta guardada desde la portada: se enseña antes del formulario sin consumirla. */
+.lg main.acc.acc-v3 .pi-idea-guardada {
+  display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px;
+  background: var(--accent-bg); color: var(--ink);
+}
+.lg main.acc.acc-v3 .pi-idea-guardada b { font-size: 15px; line-height: 20px; font-weight: 600; }
+.lg main.acc.acc-v3 .pi-idea-guardada p { font-size: 14px; line-height: 20px; color: var(--ink2); }
+.lg main.acc.acc-v3 .pi-volver {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px 0 4px;
+  border: 0; background: transparent; color: var(--accent); font: inherit;
+  font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.lg main.acc.acc-v3 .pi-volver svg { width: 18px; height: 18px; }
+
 /* Segmentado Entrar | Crear cuenta (Segmento.tsx): cápsula de 44 px y radio 22. */
 .lg main.acc.acc-v3 .v3-seg {
   position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 44px; padding: 3px;

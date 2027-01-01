@@ -15,7 +15,7 @@ type FilaCoste = {
   pagado_usd: string; llamadas: number; cache_hits: number;
 };
 type ParteCoste = {
-  parte: "pregunta_pruebas" | "pregunta_formacion" | "escaneo";
+  parte: "pregunta_pruebas" | "pregunta_formacion" | "portada" | "escaneo";
   detalle: string | null; pagado_usd: string; llamadas: number;
 };
 type CosteIA = {
@@ -38,6 +38,7 @@ function CosteIAPanel() {
   const partes: Record<ParteCoste["parte"], string> = {
     pregunta_pruebas: t("admin_cost_part_question_tests"),
     pregunta_formacion: t("admin_cost_part_question_formation"),
+    portada: t("admin_cost_part_home"),
     escaneo: t("admin_cost_part_scan"),
   };
   const [mes, setMes] = useState(mesActual());
@@ -120,7 +121,7 @@ function CosteIAPanel() {
 
           <Grupo cabecera={t("admin_cost_breakdown_title")}>
             {datos.desglose.map(p => (
-              <Celda key={`${p.parte}-${p.detalle}`} titulo={[partes[p.parte], ...(p.detalle?.split(" / ") ?? [])].join(" · ")}
+              <Celda key={`${p.parte}-${p.detalle}`} titulo={[partes[p.parte] ?? p.parte, ...(p.detalle?.split(" / ") ?? [])].join(" · ")}
                 valor={currency(p.pagado_usd)} subtitulo={t("pnl_sistema_coste_solo_llamadas", { llamadas: numero(p.llamadas, locale) })} />
             ))}
           </Grupo>

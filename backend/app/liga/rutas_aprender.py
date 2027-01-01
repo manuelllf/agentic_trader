@@ -7,13 +7,13 @@ import threading
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.liga import estrategias, portada_demo
+from app.liga import estrategias, portada_demo, portada_idea
 from app.liga.db import db_anon
 from app.liga.mercado_stats import numero
 from app.liga.motor.calendario import (
@@ -171,3 +171,11 @@ def portada_empresa(response: Response, rango: int = Path(ge=0)) -> portada_demo
         raise HTTPException(404, "No hay empresa con ese rango.")
     response.headers["Cache-Control"] = "public, max-age=600"
     return empresa
+
+
+@router.post("/portada/idea", response_model=portada_idea.IdeaOut)
+def portada_idea_ruta(
+    body: portada_idea.IdeaIn, request: Request, response: Response,
+) -> portada_idea.IdeaOut:
+    # Sin `db_anon`: no se retiene ninguna conexión de BD durante la llamada al proveedor.
+    return portada_idea.responder_idea(body, request, response)

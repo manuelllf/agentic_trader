@@ -15,7 +15,7 @@ import {
 } from "@/lib/liga/api";
 import { obtener, useCache } from "@/lib/liga/cache";
 import { subirAlPrincipio } from "@/lib/liga/capas";
-import { tomarIdeaPortada } from "@/lib/liga/ideaPortada";
+import { tomarRecetaPortada, type RecetaPortada } from "@/lib/liga/ideaPortada";
 import { cargarEdicion, edicionEnCache } from "./cargaEdicion";
 import { EsqueletoEdicion } from "./EsqueletoEdicion";
 import { useSesionRequerida } from "../_sesion/SesionContext";
@@ -34,7 +34,7 @@ type Carga = {
   mercado: Mercado | null;
   borrador: { revision: number; contenido: ContenidoBorrador } | null;
   edicion?: { id: string; estado: EstadoEstudio };
-  ideaPortada: string;
+  recetaPortada: RecetaPortada | null;
 };
 
 /** Crear en espera, solo en aspecto: pregunta y caja reales; estilos, de hueso en tarjetas reales. */
@@ -91,6 +91,8 @@ export function EditorEstrategia({ estrategiaIdInicial, antes, quitadasFuera, co
   const ideaParam = searchParams.get("idea") ?? "";
   const estiloParam = searchParams.get("estilo") ?? "";
   const [estiloUsado, setEstiloUsado] = useState(false);
+  const [recetaUsada, setRecetaUsada] = useState(false);
+  const recetaLeida = useRef<RecetaPortada | null | undefined>(undefined);
   const { estado } = useSesionRequerida(RUTA_ACTUAL(estrategiaIdInicial));
   const sesionLista = estado !== "cargando";
 
@@ -103,7 +105,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes, quitadasFuera, co
 
   const [carga, setCarga] = useState<Carga | null>(() => {
     const lista = estrategiaIdInicial ? edicionEnCache(estrategiaIdInicial) : null;
-    return lista && { ...lista, mercado: null, borrador: null, ideaPortada: "" };
+    return lista && { ...lista, mercado: null, borrador: null, recetaPortada: null };
   });
   const yaCargada = useRef(carga !== null);
   const [errorCatalogo, setErrorCatalogo] = useState<string | null>(null);
@@ -133,7 +135,7 @@ export function EditorEstrategia({ estrategiaIdInicial, antes, quitadasFuera, co
           return;
         }
         yaCargada.current = true;
-        setCarga({ ...r, mercado: null, borrador: null, ideaPortada: "" });
+        setCarga({ ...r, mercado: null, borrador: null, recetaPortada: null });
         return;
       }
       const borradorPendiente = leerBorrador("nueva");
@@ -149,12 +151,14 @@ export function EditorEstrategia({ estrategiaIdInicial, antes, quitadasFuera, co
         setErrorCarga(borradorRes);
         return;
       }
-      const ideaPortada = tomarIdeaPortada() ?? "";
+      if (recetaLeida.current === undefined) {
+        recetaLeida.current = tomarRecetaPortada();
+      }
       setCarga({
         catalogo: cat,
         mercado: null,
         borrador: borradorRes,
-        ideaPortada: ideaPortada.slice(0, 300),
+        recetaPortada: recetaLeida.current,
       });
     }
 
@@ -243,14 +247,16 @@ export function EditorEstrategia({ estrategiaIdInicial, antes, quitadasFuera, co
       catalogo={carga.catalogo}
       mercado={mercado}
       borrador={carga.borrador}
-      ideaInicial={ideaParam || carga.ideaPortada}
+      ideaInicial={ideaParam || carga.recetaPortada?.idea || ""}
       estiloInicial={estiloUsado ? "" : estiloParam}
+      recetaInicial={recetaUsada ? null : carga.recetaPortada}
       tieneEstrategias={tieneEstrategias}
       avisoExterno={avisoInicio}
       alLimpiarAviso={() => setAvisoInicio(null)}
       alRefrescarCatalogo={refrescarCatalogo}
       alAbrirEstudio={(entrada) => {
         setEstiloUsado(true);
+        setRecetaUsada(true);
         setEntradaEstudio(entrada);
         setClaveEstudio((n) => n + 1);
         setEnEstudio(true);

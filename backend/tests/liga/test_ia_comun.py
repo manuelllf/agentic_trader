@@ -354,7 +354,7 @@ def test_el_estado_separa_el_gasto_y_el_tope_de_la_formacion(entorno, jev) -> No
     assert (estado["gasto_formacion_usd"], estado["tope_formacion_usd"]) == \
         (Decimal("0.5"), Decimal(2))
     assert {f["finalidad"] for f in estado["finalidades"]} == \
-        {"conversor", "pregunta", "lectura", "formacion"}
+        {"conversor", "pregunta", "lectura", "formacion", "portada"}
 
 
 def test_razon_ninguna_cuando_funciona(entorno) -> None:  # noqa: ANN001

@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { empresaPorRango, idRegla, leerPortadaDemo, normalizarPortada, estilosDePortada, ORDEN_ESTILOS, type CincoDemo, type PortadaDemo } from "./portada";
-import { guardarIdeaPortada, tomarIdeaPortada } from "./ideaPortada";
+import {
+  CLAVE_RECETA_PORTADA,
+  VIGENCIA_RECETA_PORTADA_MS,
+  guardarRecetaPortada,
+  tomarRecetaPortada,
+  verRecetaPortada,
+  type RecetaPortada,
+} from "./ideaPortada";
 
 function almacen(): Storage {
   const datos = new Map<string, string>();
@@ -93,16 +100,142 @@ describe("estilos que el servidor aún no conoce", () => {
   });
 });
 
-describe("idea de la portada", () => {
-  it("viaja a Crear una sola vez", () => {
+describe("receta de la portada", () => {
+  const recetaBase: RecetaPortada = {
+    idea: "  Empresas rentables y con poca deuda  ",
+    reglas: [
+      { clave: "rentables", params: { roe_pct: 15 } },
+      { clave: "deuda", params: { anios: 2 } },
+    ],
+    pesos: { negocio: 25, precio: 25, deuda: 25, pronto: 25, pregunta: 0 },
+    n_empresas: 7,
+    reparto: "igual",
+    max_por_sector: 2,
+    resumen: { reglas: 2, empresas: 7 },
+  };
+
+  it("ida y vuelta: guardar, ver sin consumir, tomar una vez y ya no está", () => {
     const s = almacen();
-    guardarIdeaPortada("  Empresas rentables y baratas  ", s);
-    expect(tomarIdeaPortada(s)).toBe("Empresas rentables y baratas");
-    expect(tomarIdeaPortada(s)).toBeNull();
+    const ahora = 1_700_000_000_000;
+    guardarRecetaPortada(recetaBase, s, ahora);
+    const vista = verRecetaPortada(s, ahora);
+    expect(vista).toEqual({
+      ...recetaBase,
+      idea: "Empresas rentables y con poca deuda",
+    });
+    expect(verRecetaPortada(s, ahora)).toEqual(vista);
+    expect(tomarRecetaPortada(s, ahora)).toEqual(vista);
+    expect(verRecetaPortada(s, ahora)).toBeNull();
+    expect(tomarRecetaPortada(s, ahora)).toBeNull();
   });
 
-  it("sin almacenamiento no rompe nada", () => {
-    expect(() => guardarIdeaPortada("x", null)).not.toThrow();
-    expect(tomarIdeaPortada(null)).toBeNull();
+  it("admite params de lista de sectores (string[]) y estilo opcional", () => {
+    const s = almacen();
+    const ahora = 1_700_000_000_000;
+    const receta: RecetaPortada = {
+      idea: "",
+      estilo: "defensivas",
+      reglas: [{ clave: "solo_sectores", params: { sectores: ["Healthcare", "Utilities"] } }],
+      pesos: { negocio: 35, precio: 20, deuda: 35, pronto: 10, pregunta: 0 },
+      n_empresas: 5,
+      reparto: "igual",
+      max_por_sector: 2,
+      resumen: { reglas: 1, empresas: 5 },
+    };
+    guardarRecetaPortada(receta, s, ahora);
+    expect(verRecetaPortada(s, ahora)).toEqual(receta);
+  });
+
+  it("caduca a las 24 h: 24 h menos 1 min vale, 24 h más 1 min se descarta", () => {
+    const s = almacen();
+    const inicio = 1_700_000_000_000;
+    guardarRecetaPortada(recetaBase, s, inicio);
+    expect(verRecetaPortada(s, inicio + VIGENCIA_RECETA_PORTADA_MS - 60_000)).not.toBeNull();
+    expect(verRecetaPortada(s, inicio + VIGENCIA_RECETA_PORTADA_MS + 60_000)).toBeNull();
+    expect(s.getItem(CLAVE_RECETA_PORTADA)).toBeNull();
+  });
+
+  it("descarta JSON corrupto, tipos erróneos o tamaños fuera del catálogo sin romper", () => {
+    const s = almacen();
+    const ahora = 1_700_000_000_000;
+
+    s.setItem(CLAVE_RECETA_PORTADA, "{no es json");
+    expect(verRecetaPortada(s, ahora)).toBeNull();
+    expect(s.getItem(CLAVE_RECETA_PORTADA)).toBeNull();
+
+    s.setItem(CLAVE_RECETA_PORTADA, JSON.stringify({
+      guardadaEn: ahora,
+      receta: { ...recetaBase, n_empresas: 99 },
+    }));
+    expect(verRecetaPortada(s, ahora)).toBeNull();
+
+    s.setItem(CLAVE_RECETA_PORTADA, JSON.stringify({
+      guardadaEn: ahora,
+      receta: { ...recetaBase, reparto: "aleatorio" },
+    }));
+    expect(verRecetaPortada(s, ahora)).toBeNull();
+
+    s.setItem(CLAVE_RECETA_PORTADA, JSON.stringify({
+      guardadaEn: ahora,
+      receta: { ...recetaBase, max_por_sector: 15 },
+    }));
+    expect(verRecetaPortada(s, ahora)).toBeNull();
+
+    s.setItem(CLAVE_RECETA_PORTADA, JSON.stringify({
+      guardadaEn: ahora,
+      receta: { ...recetaBase, pesos: { negocio: 23, precio: 25, deuda: 25, pronto: 25, pregunta: 0 } },
+    }));
+    expect(verRecetaPortada(s, ahora)).toBeNull();
+
+    s.setItem(CLAVE_RECETA_PORTADA, JSON.stringify({
+      guardadaEn: ahora,
+      receta: { ...recetaBase, pesos: { negocio: 25 } },
+    }));
+    expect(verRecetaPortada(s, ahora)).toBeNull();
+  });
+
+  it("descarta claves de regla desconocidas cuando se pasa el catálogo válido", () => {
+    const s = almacen();
+    const ahora = 1_700_000_000_000;
+    const receta: RecetaPortada = {
+      ...recetaBase,
+      reglas: [
+        { clave: "rentables", params: { roe_pct: 15 } },
+        { clave: "inventada", params: {} },
+      ],
+    };
+    guardarRecetaPortada(receta, s, ahora);
+    const filtrada = verRecetaPortada(s, ahora, new Set(["rentables", "deuda"]));
+    expect(filtrada?.reglas).toEqual([{ clave: "rentables", params: { roe_pct: 15 } }]);
+    const ninguna = verRecetaPortada(s, ahora, new Set(["otra"]));
+    expect(ninguna?.reglas).toEqual([]);
+  });
+
+  it("descarta reglas con forma inválida o clave con caracteres no válidos", () => {
+    const s = almacen();
+    const ahora = 1_700_000_000_000;
+    s.setItem(CLAVE_RECETA_PORTADA, JSON.stringify({
+      guardadaEn: ahora,
+      receta: { ...recetaBase, reglas: [{ clave: "DROP TABLE", params: {} }] },
+    }));
+    expect(verRecetaPortada(s, ahora)).toBeNull();
+  });
+
+  it("sin almacenamiento o si falla no rompe nada", () => {
+    expect(() => guardarRecetaPortada(recetaBase, null)).not.toThrow();
+    expect(verRecetaPortada(null)).toBeNull();
+    expect(tomarRecetaPortada(null)).toBeNull();
+
+    const roto: Storage = {
+      get length() { return 0; },
+      clear: () => { throw new Error("quota"); },
+      key: () => null,
+      getItem: () => { throw new Error("blocked"); },
+      setItem: () => { throw new Error("quota"); },
+      removeItem: () => { throw new Error("blocked"); },
+    };
+    expect(() => guardarRecetaPortada(recetaBase, roto)).not.toThrow();
+    expect(verRecetaPortada(roto)).toBeNull();
+    expect(tomarRecetaPortada(roto)).toBeNull();
   });
 });

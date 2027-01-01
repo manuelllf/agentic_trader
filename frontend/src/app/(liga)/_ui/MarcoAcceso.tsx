@@ -19,6 +19,7 @@ export function MarcoAcceso({
   modo = "completo",
   titular,
   sinCambio = false,
+  volver,
 }: {
   pestana?: "entrar" | "crear";
   children: ReactNode;
@@ -26,6 +27,7 @@ export function MarcoAcceso({
   titular?: string;
   // La persona aún no puede entrar hasta confirmar el correo.
   sinCambio?: boolean;
+  volver?: { href: string; texto: string };
 }) {
   const t = useTranslations();
   const { locale, changing, selectLocale } = useLanguage();
@@ -40,6 +42,14 @@ export function MarcoAcceso({
         <Link href="/" className="wordmark">
           <Marca />
         </Link>
+        {volver && (
+          <Link href={volver.href} className="pi-volver" aria-label={volver.texto}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            <span>{volver.texto}</span>
+          </Link>
+        )}
       </header>
       <div className="acc-centro">
         <h1 id="acc-titular" className={claseTitulo}>

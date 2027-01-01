@@ -119,6 +119,7 @@ class DeepSeekProvider:
         stage: str = "",
         recorder=None,  # noqa: ANN001  (app.llm.trace.LLMTrace; None = no se traza)
         timeout: float = _HARD_TIMEOUT,
+        max_tokens: int | None = None,
     ) -> None:
         self._model = model
         self._base_url = base_url.rstrip("/")
@@ -127,6 +128,7 @@ class DeepSeekProvider:
         # tardar minutos, y colgada 15 (visto en producción 14-sep-2026) bloqueaba a Manuel sin
         # avisar. Ver `news_gate.py`.
         self._timeout = timeout
+        self._max_tokens = max_tokens
         # La etapa la fija quien crea el proveedor: el escaneo ya monta una instancia por etapa
         # (macro/prescore/mid/deep/constructor), así que no hace falta pasarla en cada llamada.
         self._stage = stage
@@ -196,6 +198,8 @@ class DeepSeekProvider:
         }
         if top_p is not None:
             payload["top_p"] = top_p
+        if self._max_tokens is not None:
+            payload["max_tokens"] = self._max_tokens
         if self._reasoning_effort:
             payload["reasoning_effort"] = self._reasoning_effort
         if self._logprobs_soportado:

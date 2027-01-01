@@ -1,7 +1,6 @@
 "use client";
 
-// Secciones de la portada (maqueta v31): hero con garantías, problema, globo de la demo, tres referencias
-// de la casa, confianza con tarjeta oscura simulada, boletín, suscripción y crucigrama críptico.
+// Secciones de la portada: problema, referencias de la casa, confianza, boletín, suscripción y crucigrama.
 
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "@/components/Enlace";
@@ -39,53 +38,6 @@ function Icono({ nombre }: { nombre: NombreIcono }) {
         {TRAZOS_ICONO[nombre]}
       </svg>
     </span>
-  );
-}
-
-export function Hero({ total, pasanCalidad, elegidasCalidad, idioma }: {
-  total: number | null; pasanCalidad: number | null; elegidasCalidad: number | null; idioma: Idioma;
-}) {
-  const t = useTranslations();
-  return (
-    <section className="hero-portada">
-      <div className="contenedor hero-grid">
-        <div className="hero-texto">
-          <h1>{t("portada_promesa")}<span className="punto">.</span></h1>
-          <p className="bajada">
-            {total ? t("portada_promesa_sub") : t("portada_promesa_sub_sin_datos")}
-          </p>
-          <div className="acciones">
-            <a className="btn pri" href="#tu-idea">{t("portada_cta_probar")}</a>
-            <Link prefetch={false} className="btn" href={hrefPublico("/estrategias", idioma)}>{t("portada_cta_estrategias")}</Link>
-          </div>
-          <ul className="garantias" aria-label={t("portada_garantias_aria")}>
-            <li><Icono nombre="check" />{t("portada_garantia_banco")}</li>
-            <li><Icono nombre="check" />{t("portada_garantia_tarjeta")}</li>
-            <li><Icono nombre="check" />{t("portada_garantia_dinero")}</li>
-          </ul>
-        </div>
-
-        <div className="hero-visual" aria-hidden="true">
-          <div className="mock">
-            <div className="mock-cab">
-              <span className="tile"><Icono nombre="idea" /></span>
-              <div>
-                <b>{t("builder_style_calidad_titulo")}</b>
-              </div>
-            </div>
-            {total !== null && pasanCalidad !== null && elegidasCalidad !== null ? (
-              <div className="cuadro-resultado-cifras">
-                <div><small>{t("portada_mock_analizadas")}</small><b className="cifra">{miles(total, idioma)}</b></div>
-                <div><small>{t("portada_mock_pasan_calidad")}</small><b className="cifra">{miles(pasanCalidad, idioma)}</b></div>
-                <div><small>{t("portada_mock_elegidas")}</small><b className="cifra">{miles(elegidasCalidad, idioma)}</b></div>
-              </div>
-            ) : (
-              <p className="nota">{t("portada_criba_nota_sin_datos")}</p>
-            )}
-          </div>
-        </div>
-      </div>
-    </section>
   );
 }
 

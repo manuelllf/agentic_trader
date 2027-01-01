@@ -3798,6 +3798,11 @@
             "title": "Gasto Mes Usd",
             "type": "string"
           },
+          "gasto_portada_usd": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Gasto Portada Usd",
+            "type": "string"
+          },
           "tope_formacion_usd": {
             "anyOf": [
               {
@@ -3822,6 +3827,18 @@
             ],
             "title": "Tope Mensual Usd"
           },
+          "tope_portada_usd": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tope Portada Usd"
+          },
           "typesafe_key_presente": {
             "title": "Typesafe Key Presente",
             "type": "boolean"
@@ -3835,6 +3852,8 @@
           "tope_mensual_usd",
           "gasto_formacion_usd",
           "tope_formacion_usd",
+          "gasto_portada_usd",
+          "tope_portada_usd",
           "finalidades"
         ],
         "title": "EstadoIAOut",
@@ -5131,7 +5150,8 @@
               "conversor",
               "pregunta",
               "lectura",
-              "formacion"
+              "formacion",
+              "portada"
             ],
             "title": "Finalidad",
             "type": "string"
@@ -5343,6 +5363,85 @@
           "historico_usd"
         ],
         "title": "IAPanel",
+        "type": "object"
+      },
+      "IdeaIn": {
+        "additionalProperties": false,
+        "properties": {
+          "frase": {
+            "maxLength": 300,
+            "title": "Frase",
+            "type": "string"
+          },
+          "turnstile": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile"
+          }
+        },
+        "required": [
+          "frase"
+        ],
+        "title": "IdeaIn",
+        "type": "object"
+      },
+      "IdeaOut": {
+        "properties": {
+          "elegidas": {
+            "items": {
+              "$ref": "#/components/schemas/Cinco"
+            },
+            "title": "Elegidas",
+            "type": "array"
+          },
+          "frase": {
+            "title": "Frase",
+            "type": "string"
+          },
+          "mapa": {
+            "title": "Mapa",
+            "type": "string"
+          },
+          "pasan": {
+            "title": "Pasan",
+            "type": "integer"
+          },
+          "reglas": {
+            "items": {
+              "$ref": "#/components/schemas/ReglaIdeaOut"
+            },
+            "title": "Reglas",
+            "type": "array"
+          },
+          "sin_aplicar": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sin Aplicar",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "frase",
+          "reglas",
+          "sin_aplicar",
+          "total",
+          "pasan",
+          "elegidas",
+          "mapa"
+        ],
+        "title": "IdeaOut",
         "type": "object"
       },
       "ImportarIn": {
@@ -8146,6 +8245,7 @@
             "enum": [
               "pregunta_pruebas",
               "pregunta_formacion",
+              "portada",
               "escaneo"
             ],
             "title": "Parte",
@@ -10235,6 +10335,45 @@
           "detalle"
         ],
         "title": "ReglaDemo",
+        "type": "object"
+      },
+      "ReglaIdeaOut": {
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "detalle": {
+            "title": "Detalle",
+            "type": "string"
+          },
+          "fragmento": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fragmento"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "titulo",
+          "detalle"
+        ],
+        "title": "ReglaIdeaOut",
         "type": "object"
       },
       "ReglaIn": {
@@ -16722,6 +16861,48 @@
           }
         },
         "summary": "Portada Empresa",
+        "tags": [
+          "liga",
+          "liga-aprender"
+        ]
+      }
+    },
+    "/liga/aprender/portada/idea": {
+      "post": {
+        "operationId": "portada_idea_ruta_liga_aprender_portada_idea_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdeaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Portada Idea Ruta",
         "tags": [
           "liga",
           "liga-aprender"

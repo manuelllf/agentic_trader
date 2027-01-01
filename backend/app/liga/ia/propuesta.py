@@ -6,7 +6,7 @@ respuesta trae algo que no vale, se le pide que lo repase una vez; cuenta como u
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any
@@ -320,11 +320,13 @@ def _detalle(regla: ReglaCatalogo, params: dict[str, Any], foto: Mapping[str, st
 # --- Uso -----------------------------------------------------------------------------------------
 
 
-def _pedir(usuario_id: str, frase: str, errores: list[str] | None = None,
-           ) -> tuple[object, comun.LlamadaIA]:
+def _pedir(usuario_id: str | None, frase: str, errores: list[str] | None = None,
+           *, finalidad: str = "conversor", verificar: bool = True,
+           max_tokens: int | None = None) -> tuple[object, comun.LlamadaIA]:
     contenido, llamada = comun.llamar_ia(
-        finalidad="conversor", usuario_id=usuario_id, modelo=_MODELO, system=system_prompt(),
-        user=_user_prompt(frase, errores), timeout=30)
+        finalidad=finalidad, usuario_id=usuario_id, modelo=_MODELO, system=system_prompt(),
+        user=_user_prompt(frase, errores), timeout=30, verificar=verificar,
+        max_tokens=max_tokens)
     if contenido is None:
         return None, llamada
     try:
@@ -336,7 +338,38 @@ def _pedir(usuario_id: str, frase: str, errores: list[str] | None = None,
 def _sumar(a: comun.LlamadaIA, b: comun.LlamadaIA) -> comun.LlamadaIA:
     return replace(a, tokens_entrada=a.tokens_entrada + b.tokens_entrada,
                    tokens_salida=a.tokens_salida + b.tokens_salida,
-                   coste_usd=a.coste_usd + b.coste_usd, latencia_ms=a.latencia_ms + b.latencia_ms)
+                   coste_usd=a.coste_usd + b.coste_usd, latencia_ms=a.latencia_ms + b.latencia_ms,
+                   ok=a.ok and b.ok, error=a.error or b.error)
+
+
+def _interpretar(
+    *,
+    finalidad: str,
+    usuario_id: str | None,
+    frase: str,
+    foto: Mapping[str, str],
+    verificar: bool = True,
+    max_tokens: int | None = None,
+    permitir_repaso: Callable[[], bool] | None = None,
+) -> tuple[Propuesta, comun.LlamadaIA, bool, bool]:
+    bruto, llamada = _pedir(
+        usuario_id, frase, finalidad=finalidad, verificar=verificar, max_tokens=max_tokens)
+    if bruto is None:
+        return Propuesta(), llamada, True, False
+    propuesta = comprobar(bruto, frase, foto)
+    fallo_repaso = False
+    if propuesta.errores and (permitir_repaso is None or permitir_repaso()):
+        segundo, repaso = _pedir(
+            usuario_id, frase, propuesta.errores,
+            finalidad=finalidad, verificar=verificar, max_tokens=max_tokens)
+        llamada = _sumar(llamada, repaso)
+        if segundo is None:
+            fallo_repaso = True
+        else:
+            repasada = comprobar(segundo, frase, foto)
+            if len(repasada.errores) < len(propuesta.errores):
+                propuesta = repasada
+    return propuesta, llamada, False, fallo_repaso
 
 
 def _cuantas_cumplen(propuesta: Propuesta) -> int | None:
@@ -353,23 +386,31 @@ def _cuantas_cumplen(propuesta: Propuesta) -> int | None:
     return sum(f.fallo is None or f.fallo == estrategias.SIN_NOTAS for f in filas)
 
 
+def interpretar_portada(
+    frase: str,
+    foto: Mapping[str, str],
+    *,
+    permitir_repaso: Callable[[], bool] | None = None,
+) -> tuple[Propuesta, comun.LlamadaIA, bool]:
+    """Núcleo compartido para la portada anónima: ni activa reglas ni guarda intenciones."""
+    propuesta, llamada, fallo_inicial, fallo_repaso = _interpretar(
+        finalidad="portada", usuario_id=None, frase=frase, foto=foto,
+        verificar=False, max_tokens=comun.MAX_TOKENS_SALIDA_PORTADA,
+        permitir_repaso=permitir_repaso)
+    return propuesta, llamada, fallo_inicial or fallo_repaso
+
+
 def proponer(usuario_id: str, frase: str,
              estrategia_id: str | None = None) -> tuple[Propuesta, limites.UsosConversor]:
     usos, propia = limites.exigir_conversor_disponible(usuario_id, estrategia_id)
     frase = frase.strip()[:LARGO_FRASE]
     catalogo_bd.refrescar()
     foto = estrategias.nombres_de_la_foto()
-    bruto, llamada = _pedir(usuario_id, frase)
-    propuesta = comprobar(bruto, frase, foto) if bruto is not None else Propuesta()
-    if propuesta.errores:
-        segundo, repaso = _pedir(usuario_id, frase, propuesta.errores)
-        llamada = _sumar(llamada, repaso)
-        repasada = comprobar(segundo, frase, foto)
-        if len(repasada.errores) < len(propuesta.errores):
-            propuesta = repasada
+    propuesta, llamada, fallo_inicial, _fallo_repaso = _interpretar(
+        finalidad="conversor", usuario_id=usuario_id, frase=frase, foto=foto)
     comun.registrar_llamada(finalidad="conversor", usuario_id=usuario_id, llamada=llamada,
                             detalle={"estrategia_id": propia} if propia else None)
-    if bruto is None:
+    if fallo_inicial:
         raise HTTPException(503, "No se pudo generar la sugerencia ahora. Prueba en un momento.")
 
     catalogo_bd.activar([r.clave for r in propuesta.reglas if not regla_de(r.clave).ofrecida

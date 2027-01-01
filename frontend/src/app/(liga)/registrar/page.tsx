@@ -5,7 +5,7 @@ import { normalizeLocale } from "@/i18n/locale";
 import { rutaEnIdioma } from "@/i18n/rutas";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import Link from "@/components/Enlace";
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Boton, CampoClave } from "../_ui";
 import { BotonGoogle, Separador } from "../_ui/AccesoProveedor";
 import { GOOGLE_ACTIVO, APPLE_ACTIVO } from "@/lib/liga/proveedores";
@@ -14,7 +14,13 @@ import { leerProcedencia, urlVueltaAuth } from "@/lib/liga/procedencia";
 import { claveValida, requisitosClave, solicitarCorreo, useAccesoCorreo } from "@/lib/liga/registro";
 import { irAPagina } from "@/lib/navegar";
 import { useBusquedaUrl } from "@/lib/navegador";
+import { leerRecetaPortadaCruda, parsearRecetaPortada, suscribirRecetaPortada } from "@/lib/liga/ideaPortada";
 import { MarcoAcceso } from "../_ui/MarcoAcceso";
+
+const ESTILOS_RECETA = new Set([
+  "calidad", "maduros", "dividendo", "crecimiento",
+  "balance", "castigadas", "pequenas", "defensivas",
+]);
 
 export default function Registrar() {
   const t = useTranslations();
@@ -38,6 +44,20 @@ export default function Registrar() {
   const destino = rutaEnIdioma(seguro, idioma);
   // Solo se conserva un next que destinoSeguro ha aceptado; sin next o con uno externo, no se pasa nada.
   const siguiente = crudo && (seguro !== "/liga" || crudo === "/liga") ? seguro : null;
+  const esCrear = seguro === "/crear" || seguro.startsWith("/crear?") || seguro.startsWith("/crear/");
+  const recetaCruda = useSyncExternalStore(suscribirRecetaPortada, leerRecetaPortadaCruda, () => null);
+  const receta = useMemo(
+    () => (esCrear ? parsearRecetaPortada(recetaCruda) : null),
+    [esCrear, recetaCruda],
+  );
+  const textoReceta = receta
+    ? (receta.idea.trim() || (receta.estilo && ESTILOS_RECETA.has(receta.estilo) ? t(`auth_estilo_${receta.estilo}`) : ""))
+    : "";
+  const resumenReceta = receta
+    ? (textoReceta
+      ? t("auth_receta_detalle", { texto: textoReceta, reglas: receta.resumen.reglas, empresas: receta.resumen.empresas })
+      : t("auth_receta_resumen", { reglas: receta.resumen.reglas, empresas: receta.resumen.empresas }))
+    : "";
 
   const entrarProveedor = async (provider: "google" | "apple") => {
     if (!sb || ocupado) return;
@@ -119,7 +139,17 @@ export default function Registrar() {
   const sociales = GOOGLE_ACTIVO || APPLE_ACTIVO;
 
   return (
-    <MarcoAcceso pestana="crear" sinCambio={enviado}>
+    <MarcoAcceso
+      pestana="crear"
+      sinCambio={enviado}
+      volver={receta ? { href: "/", texto: t("auth_volver_resultado") } : undefined}
+    >
+      {receta && !enviado && !cerrado && (
+        <div className="pi-idea-guardada" role="status">
+          <b>{t("auth_receta_titulo")}</b>
+          <p>{resumenReceta}</p>
+        </div>
+      )}
       {enviado ? (
         <div className="v3-estado">
           <h2 className="v3-enviada">{t("auth_cuenta_creada")}</h2>

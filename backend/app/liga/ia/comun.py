@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
@@ -21,21 +22,42 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.liga.procesos.comun import Fabrica, auditar, fabrica_sistema
+from app.llm.deepseek import _PRICING_PEAK
 
 logger = logging.getLogger("app.liga.ia")
 
 TZ_MADRID = ZoneInfo("Europe/Madrid")
 
 # `stage` es lo que se guarda en `llm_call.stage` (`String(16)`) y en la acción de auditoría.
-FINALIDADES = ("conversor", "pregunta", "lectura", "formacion")
+FINALIDADES = ("conversor", "pregunta", "lectura", "formacion", "portada")
 _STAGE = {"conversor": "liga_conversor", "pregunta": "liga_pregunta", "lectura": "liga_lectura",
-          "formacion": "liga_formacion"}
+          "formacion": "liga_formacion", "portada": "liga_portada"}
+_FINALIDADES_APARTE = frozenset({"formacion", "portada"})
 
-# La formación de la jornada (la pregunta propia contestada por el sistema) tiene interruptor y
-# tope propios: lo que gastan los usuarios en pruebas no la apaga, ni al revés.
+# Formación y portada tienen interruptor y tope propios: no se cruzan con el de usuarios.
 _CLAVE_TOPE = "ia.tope_mensual_usd"
 _CLAVE_TOPE_FORMACION = "ia.tope_formacion_usd"
+_CLAVE_TOPE_PORTADA = "ia.tope_portada_usd"
 RAZON_TOPE = "Tope del mes alcanzado"
+RAZON_TOPE_DIA = "Tope del día alcanzado"
+RAZON_SIN_TOPE = "Sin tope mensual configurado"
+
+# Peor caso de 1 uso de portada (inicial + repaso) a tarifa pico sin caché.
+MODELO_PORTADA = "deepseek-flash"
+MAX_TOKENS_ENTRADA_PORTADA = 16_000
+MAX_TOKENS_SALIDA_PORTADA = 2_048
+_precio_in_peak, _, _precio_out_peak = _PRICING_PEAK[MODELO_PORTADA]
+RESERVA_PORTADA_USD = (
+    Decimal(2)
+    * (
+        Decimal(MAX_TOKENS_ENTRADA_PORTADA) * Decimal(str(_precio_in_peak))
+        + Decimal(MAX_TOKENS_SALIDA_PORTADA) * Decimal(str(_precio_out_peak))
+    )
+    / Decimal(1_000_000)
+).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
+
+_reserva_lock = threading.Lock()
+_reservado: dict[str, Decimal] = {}
 
 
 def tope_mensual(valor: object) -> Decimal | None:
@@ -81,6 +103,75 @@ def _clave_presente(finalidad: str) -> bool:
     return settings.llm_api_key_present
 
 
+def _clave_tope(finalidad: str) -> str:
+    if finalidad == "formacion":
+        return _CLAVE_TOPE_FORMACION
+    if finalidad == "portada":
+        return _CLAVE_TOPE_PORTADA
+    return _CLAVE_TOPE
+
+
+def _etapas_tope(finalidad: str) -> list[str]:
+    if finalidad in _FINALIDADES_APARTE:
+        return [_STAGE[finalidad]]
+    return [s for f, s in _STAGE.items() if f not in _FINALIDADES_APARTE]
+
+
+def _inicio_dia_madrid() -> datetime:
+    hoy = datetime.now(TZ_MADRID).date()
+    return datetime(hoy.year, hoy.month, hoy.day, tzinfo=TZ_MADRID)
+
+
+def reservado_actual(finalidad: str) -> Decimal:
+    with _reserva_lock:
+        return _reservado.get(finalidad, Decimal(0))
+
+
+def reiniciar_reservas_para_pruebas() -> None:
+    with _reserva_lock:
+        _reservado.clear()
+
+
+def _evaluar_disponibilidad(finalidad: str, db: Session, reserva_nueva: Decimal = Decimal(0),
+                            en_vuelo: Decimal = Decimal(0)) -> str | None:
+    """Comprueba interruptor, tope mensual y cuota diaria (portada) con la sesión ya abierta."""
+    clave_tope = _clave_tope(finalidad)
+    etapas = _etapas_tope(finalidad)
+    activo = db.execute(text("select valor from liga.ajustes where clave = :c"),
+                        {"c": _clave_interruptor(finalidad)}).scalar()
+    if not activo:
+        return "Apagado aquí"
+    try:
+        tope = tope_mensual(db.execute(text("select valor from liga.ajustes where clave = :c"),
+                                       {"c": clave_tope}).scalar())
+    except ValueError:
+        logger.error("El ajuste %s no es un importe: IA parada hasta corregirlo", clave_tope)
+        return "Tope mensual mal configurado"
+    if tope is None:
+        return RAZON_SIN_TOPE if finalidad == "portada" else None
+    gastado = Decimal(str(db.execute(text("""
+        select coalesce(sum(cost_usd), 0) from llm_call
+        where stage = any(:etapas) and at >= date_trunc('month', now())
+    """), {"etapas": etapas}).scalar_one()))
+    if reserva_nueva > 0:
+        if gastado + en_vuelo + reserva_nueva > tope:
+            return RAZON_TOPE
+    elif gastado + en_vuelo >= tope:
+        return RAZON_TOPE
+    if finalidad == "portada":
+        tope_dia = tope / Decimal(10)
+        gastado_dia = Decimal(str(db.execute(text("""
+            select coalesce(sum(cost_usd), 0) from llm_call
+            where stage = any(:etapas) and at >= :inicio
+        """), {"etapas": etapas, "inicio": _inicio_dia_madrid()}).scalar_one()))
+        if reserva_nueva > 0:
+            if gastado_dia + en_vuelo + reserva_nueva > tope_dia:
+                return RAZON_TOPE_DIA
+        elif gastado_dia + en_vuelo >= tope_dia:
+            return RAZON_TOPE_DIA
+    return None
+
+
 def razon_no_disponible(finalidad: str, fabrica: Fabrica | None = None,
                         db: Session | None = None) -> str | None:
     """`None` si la finalidad funciona ahora mismo; si no, el motivo en español (el mismo texto
@@ -99,37 +190,48 @@ def razon_no_disponible(finalidad: str, fabrica: Fabrica | None = None,
     if not _clave_presente(finalidad):
         return ("Sin clave de Jev" if finalidad in ("pregunta", "formacion")
                 else "Sin clave de DeepSeek")
-    clave_tope = _CLAVE_TOPE_FORMACION if finalidad == "formacion" else _CLAVE_TOPE
-    etapas = ([_STAGE["formacion"]] if finalidad == "formacion"
-              else [s for f, s in _STAGE.items() if f != "formacion"])
+    en_vuelo = reservado_actual(finalidad)
     propia = db is None
     if propia:
         db = (fabrica or fabrica_sistema)()
     try:
-        activo = db.execute(text("select valor from liga.ajustes where clave = :c"),
-                            {"c": _clave_interruptor(finalidad)}).scalar()
-        if not activo:
-            return "Apagado aquí"
-        try:
-            tope = tope_mensual(db.execute(text("select valor from liga.ajustes where clave = :c"),
-                                           {"c": clave_tope}).scalar())
-        except ValueError:
-            # Con el gasto en juego no se adivina: sin tope válido, la IA queda parada y el panel
-            # de ajustes lo dice.
-            logger.error("El ajuste %s no es un importe: IA parada hasta corregirlo", clave_tope)
-            return "Tope mensual mal configurado"
-        if tope is None:
-            return None
-        gastado = db.execute(text("""
-            select coalesce(sum(cost_usd), 0) from llm_call
-            where stage = any(:etapas) and at >= date_trunc('month', now())
-        """), {"etapas": etapas}).scalar_one()
-        if Decimal(str(gastado)) >= tope:
-            return RAZON_TOPE
-        return None
+        return _evaluar_disponibilidad(finalidad, db, en_vuelo=en_vuelo)
     finally:
         if propia:
             db.close()
+
+
+def reservar_presupuesto(finalidad: str, importe: Decimal,
+                         fabrica: Fabrica | None = None) -> str | None:
+    """Reserva en memoria el peor coste antes de llamar al proveedor, sin retener la BD."""
+    from app.config import settings
+
+    if not settings.enable_llm:
+        return "Falta ENABLE_LLM en Railway"
+    if not _clave_presente(finalidad):
+        return ("Sin clave de Jev" if finalidad in ("pregunta", "formacion")
+                else "Sin clave de DeepSeek")
+    with _reserva_lock:
+        en_vuelo = _reservado.get(finalidad, Decimal(0))
+        db = (fabrica or fabrica_sistema)()
+        try:
+            razon = _evaluar_disponibilidad(finalidad, db, reserva_nueva=importe,
+                                            en_vuelo=en_vuelo)
+        finally:
+            db.close()
+        if razon is not None:
+            return razon
+        _reservado[finalidad] = en_vuelo + importe
+        return None
+
+
+def liberar_reserva(finalidad: str, importe: Decimal) -> None:
+    with _reserva_lock:
+        actual = _reservado.get(finalidad, Decimal(0)) - importe
+        if actual <= 0:
+            _reservado.pop(finalidad, None)
+        else:
+            _reservado[finalidad] = actual
 
 
 def verificar_disponible(finalidad: str, fabrica: Fabrica | None = None) -> None:
@@ -142,11 +244,13 @@ def verificar_disponible(finalidad: str, fabrica: Fabrica | None = None) -> None
 
 
 def llamar_ia(*, finalidad: str, usuario_id: str | None, modelo: str, system: str, user: str,
-             temperature: float = 0.0, timeout: float = 20) -> tuple[str | None, LlamadaIA]:
+             temperature: float = 0.0, timeout: float = 20, verificar: bool = True,
+             max_tokens: int | None = None) -> tuple[str | None, LlamadaIA]:
     """Una llamada real y barata al proveedor configurado, con su propia traza (nunca la de un
     escaneo). Nunca lanza por un fallo del proveedor: `contenido` sale `None` y `llamada.ok` en
     falso, para que el llamador registre el intento igualmente y decida el mensaje al usuario."""
-    verificar_disponible(finalidad)
+    if verificar:
+        verificar_disponible(finalidad)
     from app.llm import get_llm
     from app.llm.trace import CallRecord
 
@@ -159,8 +263,9 @@ def llamar_ia(*, finalidad: str, usuario_id: str | None, modelo: str, system: st
 
     recorder = _Recorder()
     # Corto por defecto: la moderación corre dentro de la petición, con su transacción abierta.
+    kwargs = {"max_tokens": max_tokens} if max_tokens is not None else {}
     llm = get_llm(model=modelo, reasoning_effort="none", stage=_STAGE[finalidad],
-                 recorder=recorder, timeout=timeout)
+                 recorder=recorder, timeout=timeout, **kwargs)
     contenido: str | None = None
     fallo: str | None = None
     try:
@@ -255,7 +360,7 @@ def registrar_llamada(*, finalidad: str, usuario_id: str | None, llamada: Llamad
             **(detalle or {}),
         }, usuario_id)
         db.commit()
-        if not cache and finalidad != "formacion":
+        if not cache and finalidad not in _FINALIDADES_APARTE:
             try:
                 _avisar_tope_80(db)
             except Exception:
@@ -287,7 +392,7 @@ def _avisar_tope_80(db: Session) -> None:
     gasto = Decimal(str(db.execute(text("""
         select coalesce(sum(cost_usd), 0) from llm_call
         where stage = any(:etapas) and at >= :inicio and at < :fin
-    """), {"etapas": [s for f, s in _STAGE.items() if f != "formacion"],
+    """), {"etapas": [s for f, s in _STAGE.items() if f not in _FINALIDADES_APARTE],
            "inicio": inicio, "fin": fin}).scalar_one()))
     if gasto < tope * Decimal("0.8"):
         return

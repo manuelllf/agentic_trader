@@ -468,7 +468,8 @@ def test_completo_queda_registrado_y_se_salta(fabrica, monkeypatch) -> None:  # 
                llamadas)
     informe1 = pc.cargar(fabrica, tickers=["OLD", "IPO"], dormir=lambda s: None)
     assert informe1.ya_cargados == 1
-    assert _memoria_ajustes(fabrica, "precios.completos").get("IPO", "").startswith("2021")
+    desde = pc.hace_anios(pc.hoy_bolsa(), pc.ANIOS).isoformat()
+    assert _memoria_ajustes(fabrica, "precios.completos").get("IPO") == desde
     llamadas.clear()
     informe2 = pc.cargar(fabrica, tickers=["OLD", "IPO"], dormir=lambda s: None)
     assert informe2.ya_cargados == 2

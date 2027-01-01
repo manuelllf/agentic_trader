@@ -34,6 +34,8 @@ SIN_PUERTA = {
     "/liga/catalogo",
     # Validación pública de borradores contra el catálogo en memoria: sin sesión y limitada por IP.
     "/liga/catalogo/validar",
+    # Idea pública de portada: sin sesión de BD, con Turnstile fail-closed, tope propio y límites.
+    "/liga/aprender/portada/idea",
     # Cancelar una recuperación 2FA: con token de un solo uso o con sesión aal2 propia. La
     # respuesta es siempre la misma, exista el token o no; sin token no toca nada.
     "/liga/recuperacion/cancelar",

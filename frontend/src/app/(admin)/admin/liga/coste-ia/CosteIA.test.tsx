@@ -44,6 +44,20 @@ describe("Coste de IA", () => {
     simular("1.00", null); await montar(<CosteIA />);
     expect(contenedor.textContent).toContain("sin tope"); expect(contenedor.querySelector(".ps-uso")).toBeNull();
   });
+  it("muestra la parte portada cuando llega y tolera su ausencia", async () => {
+    vi.mocked(get).mockImplementation(async ruta => ruta === "/liga/admin/ajustes" ? [] : {
+      ...datos("1.00", "5.00"),
+      desglose: [
+        { parte: "portada", detalle: null, llamadas: 7, pagado_usd: "0.18" },
+        { parte: "escaneo", detalle: "deep / deepseek-v4-flash", llamadas: 1, pagado_usd: "1.20" },
+      ],
+    });
+    await montar(<CosteIA />);
+    expect(contenedor.textContent).toContain("Ideas en la portada");
+    expect(contenedor.textContent).toContain("0,18");
+    expect(contenedor.textContent).toContain("7 llamadas");
+  });
+
   it("cambia de mes con los botones y no pasa del mes actual", async () => {
     simular(); await montar(<CosteIA />);
     const siguiente = contenedor.querySelector<HTMLButtonElement>('button[aria-label="Mes siguiente"]')!;

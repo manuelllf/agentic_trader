@@ -106,6 +106,16 @@ CATALOGO: dict[str, AjusteMeta] = {
               "estrategias juegan sin pregunta hasta el mes siguiente. Aparte del tope de los "
               "usuarios. Sin valor: no hay tope.",
         tipo="dolares", unidad="$/mes", minimo=Decimal(0), maximo=None, defecto=None),
+    "ia.portada.activo": AjusteMeta(
+        grupo="IA", titulo="Ideas en la portada",
+        ayuda="Deja escribir una idea en la portada sin cuenta para ver qué reglas y empresas "
+              "encajan. Apagado: esa prueba no está disponible.",
+        tipo="interruptor", unidad=None, minimo=None, maximo=None, defecto=False),
+    "ia.tope_portada_usd": AjusteMeta(
+        grupo="IA", titulo="Tope de gasto mensual de la portada",
+        ayuda="Si el gasto del mes en ideas de la portada llega a este importe (o al 10 % en un "
+              "día), se apaga hasta el siguiente mes o día. Sin valor: apagada.",
+        tipo="dolares", unidad="$/mes", minimo=Decimal(0), maximo=None, defecto=None),
     "procesos.formar.limite_preguntas_s": AjusteMeta(
         grupo="IA", titulo="Tiempo máximo para las preguntas al formar",
         ayuda="Segundos que espera la formación a que la IA conteste las preguntas propias. Al "
@@ -547,6 +557,7 @@ _FINALIDADES_COSTE = {
 _ETAPAS_ESCANEO = ("prescore", "mid", "deep", "constructor", "macro")
 CLAVE_TOPE_MENSUAL = "ia.tope_mensual_usd"
 CLAVE_TOPE_FORMACION = "ia.tope_formacion_usd"
+CLAVE_TOPE_PORTADA = "ia.tope_portada_usd"
 CLAVE_MARGEN_OBJETIVO = "ia.margen_objetivo"
 _MARGEN_OBJETIVO_DEFECTO = Decimal(3)
 _USD_POR_CREDITO = Decimal("0.01")
@@ -637,7 +648,8 @@ def _desglose_coste(db: Session, desde: date, hasta: date) -> list[dict]:
     y el escaneo mensual por etapa y modelo."""
     filas = []
     for parte, etapa in (("pregunta_pruebas", "liga_pregunta"),
-                         ("pregunta_formacion", "liga_formacion")):
+                         ("pregunta_formacion", "liga_formacion"),
+                         ("portada", "liga_portada")):
         pagado, llamadas = db.execute(text("""
             select coalesce(sum(cost_usd), 0)::numeric, count(*) from llm_call
             where stage = :etapa and at >= :desde and at < :hasta
@@ -679,10 +691,16 @@ def estado_ia() -> dict:
         """)).scalar_one()
         tope_formacion = db.execute(text("select valor from liga.ajustes where clave = :c"),
                                     {"c": CLAVE_TOPE_FORMACION}).scalar()
+        gastado_portada = db.execute(text("""
+            select coalesce(sum(cost_usd), 0) from llm_call
+            where stage = 'liga_portada' and at >= date_trunc('month', now())
+        """)).scalar_one()
+        tope_portada = db.execute(text("select valor from liga.ajustes where clave = :c"),
+                                  {"c": CLAVE_TOPE_PORTADA}).scalar()
         finalidades = [
             {"finalidad": f, "funciona": (razon := ia_comun.razon_no_disponible(f, db=db)) is None,
              "razon": razon}
-            for f in (*_FINALIDADES_COSTE, "formacion")
+            for f in (*_FINALIDADES_COSTE, "formacion", "portada")
         ]
         return {
             "enable_llm": settings.enable_llm,
@@ -692,6 +710,8 @@ def estado_ia() -> dict:
             "tope_mensual_usd": _tope_para_panel(tope),
             "gasto_formacion_usd": Decimal(str(gastado_formacion)),
             "tope_formacion_usd": _tope_para_panel(tope_formacion),
+            "gasto_portada_usd": Decimal(str(gastado_portada)),
+            "tope_portada_usd": _tope_para_panel(tope_portada),
             "finalidades": finalidades,
         }
     finally:

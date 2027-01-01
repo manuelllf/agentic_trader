@@ -376,6 +376,7 @@ def test_ajustes_trae_metadato_y_efectivo_por_defecto(api) -> None:  # noqa: ANN
         "creditos.bienvenida", "procesos.foto.auto", "procesos.formar.auto",
         "procesos.cerrar.auto", "procesos.precios.auto", "procesos.indexnow.auto",
         "ia.formacion.activo", "ia.tope_formacion_usd",
+        "ia.portada.activo", "ia.tope_portada_usd",
         "procesos.formar.limite_preguntas_s", "premio.visible", "premio.umbral_basico",
         "premio.umbral_completo", "liga.clasificacion_viva",
         "panel.dias_sin_estrategia", "panel.dias_inactiva", "panel.aviso_tope_ia_pct",

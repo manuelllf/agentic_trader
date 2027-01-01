@@ -12,6 +12,7 @@ import {
   type PreviewSeleccion,
   type RecetaEntrada,
 } from "@/lib/liga/api";
+import type { RecetaPortada } from "@/lib/liga/ideaPortada";
 import { BarraPestanas, CabeceraApp } from "../_ui";
 import { CajaPalabras } from "./CajaPalabras";
 import { FraseMarcada } from "./FraseMarcada";
@@ -33,6 +34,8 @@ type Props = {
   ideaInicial: string;
   // Estilo que llega por enlace (?estilo=clave): abre su estudio sin pasar por el carril.
   estiloInicial?: string;
+  // Receta que llega desde la portada: tiene prioridad sobre ?estilo= y se consume una sola vez.
+  recetaInicial?: RecetaPortada | null;
   tieneEstrategias: boolean;
   avisoExterno: string | null;
   alLimpiarAviso: () => void;
@@ -47,6 +50,7 @@ export function PantallaInicioCrear({
   borrador,
   ideaInicial,
   estiloInicial,
+  recetaInicial,
   tieneEstrategias,
   avisoExterno,
   alLimpiarAviso,
@@ -169,15 +173,45 @@ export function PantallaInicioCrear({
   }
 
   useEffect(() => {
-    const pedido = catalogo.estilos.find((e) => e.clave === estiloInicial);
-    if (!pedido) return;
-    if (!tieneEstrategias) {
+    const marcarEjemplo = () => {
+      if (tieneEstrategias) return;
       const actual = leerGuia();
       if (!actual.omitida) {
         const siguiente = marcarPaso(actual, "paso_ejemplo");
         if (siguiente !== actual) guardarGuia(siguiente);
       }
+    };
+    if (recetaInicial) {
+      const clavesCatalogo = new Set(catalogo.reglas.map((r) => r.clave));
+      const reglasValidas = recetaInicial.reglas.filter((r) => clavesCatalogo.has(r.clave));
+      if (reglasValidas.length > 0) {
+        marcarEjemplo();
+        const pesos = { ...pesosIniciales(catalogo) };
+        for (const k of catalogo.pesos.claves) {
+          const v = recetaInicial.pesos[k];
+          if (typeof v === "number" && Number.isFinite(v)) pesos[k] = v;
+        }
+        const nEmpresas = catalogo.n_empresas.includes(recetaInicial.n_empresas)
+          ? recetaInicial.n_empresas
+          : (catalogo.n_empresas.includes(5) ? 5 : (catalogo.n_empresas[0] ?? 5));
+        const reparto = catalogo.repartos.includes(recetaInicial.reparto)
+          ? recetaInicial.reparto
+          : (catalogo.repartos[0] ?? "igual");
+        const maxPorSector = Math.max(0, Math.min(catalogo.max_por_sector, recetaInicial.max_por_sector));
+        alAbrirEstudio({
+          idea: recetaInicial.idea,
+          reglas: reglasValidas,
+          pesos,
+          n_empresas: nEmpresas,
+          reparto,
+          max_por_sector: maxPorSector,
+        });
+      }
+      return;
     }
+    const pedido = catalogo.estilos.find((e) => e.clave === estiloInicial);
+    if (!pedido) return;
+    marcarEjemplo();
     alAbrirEstudio(entradaDeEstilo(pedido));
     // Solo al montar: volver desde el estudio no debe reabrirlo.
     // eslint-disable-next-line react-hooks/exhaustive-deps

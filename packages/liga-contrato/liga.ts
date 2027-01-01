@@ -1094,6 +1094,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/liga/aprender/portada/idea": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Portada Idea Ruta */
+        post: operations["portada_idea_ruta_liga_aprender_portada_idea_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/liga/avisos": {
         parameters: {
             query?: never;
@@ -4683,10 +4700,14 @@ export interface components {
             gasto_formacion_usd: string;
             /** Gasto Mes Usd */
             gasto_mes_usd: string;
+            /** Gasto Portada Usd */
+            gasto_portada_usd: string;
             /** Tope Formacion Usd */
             tope_formacion_usd: string | null;
             /** Tope Mensual Usd */
             tope_mensual_usd: string | null;
+            /** Tope Portada Usd */
+            tope_portada_usd: string | null;
             /** Typesafe Key Presente */
             typesafe_key_presente: boolean;
         };
@@ -5066,7 +5087,7 @@ export interface components {
              * Finalidad
              * @enum {string}
              */
-            finalidad: "conversor" | "pregunta" | "lectura" | "formacion";
+            finalidad: "conversor" | "pregunta" | "lectura" | "formacion" | "portada";
             /** Funciona */
             funciona: boolean;
             /** Razon */
@@ -5134,6 +5155,30 @@ export interface components {
             /** Historico Usd */
             historico_usd: string;
             mes: components["schemas"]["IAMesPanel"];
+        };
+        /** IdeaIn */
+        IdeaIn: {
+            /** Frase */
+            frase: string;
+            /** Turnstile */
+            turnstile?: string | null;
+        };
+        /** IdeaOut */
+        IdeaOut: {
+            /** Elegidas */
+            elegidas: components["schemas"]["Cinco"][];
+            /** Frase */
+            frase: string;
+            /** Mapa */
+            mapa: string;
+            /** Pasan */
+            pasan: number;
+            /** Reglas */
+            reglas: components["schemas"]["ReglaIdeaOut"][];
+            /** Sin Aplicar */
+            sin_aplicar: string[];
+            /** Total */
+            total: number;
         };
         /** ImportarIn */
         ImportarIn: {
@@ -6019,7 +6064,7 @@ export interface components {
              * Parte
              * @enum {string}
              */
-            parte: "pregunta_pruebas" | "pregunta_formacion" | "escaneo";
+            parte: "pregunta_pruebas" | "pregunta_formacion" | "portada" | "escaneo";
         };
         /**
          * ParteError
@@ -6664,6 +6709,21 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+        };
+        /** ReglaIdeaOut */
+        ReglaIdeaOut: {
+            /** Clave */
+            clave: string;
+            /** Detalle */
+            detalle: string;
+            /** Fragmento */
+            fragmento?: string | null;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** Titulo */
+            titulo: string;
         };
         /** ReglaIn */
         ReglaIn: {
@@ -9925,6 +9985,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmpresaRango"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portada_idea_ruta_liga_aprender_portada_idea_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdeaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaOut"];
                 };
             };
             /** @description Validation Error */

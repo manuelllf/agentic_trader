@@ -17,7 +17,8 @@ from app.llm.qwen import QwenProvider
 
 def get_llm(model: str | None = None, reasoning_effort: str | None = "none",
             stage: str = "", recorder=None, provider: str | None = None,
-            enable_thinking: bool = False, timeout: float | None = None) -> LLMProvider:  # noqa: ANN001
+            enable_thinking: bool = False, timeout: float | None = None,
+            max_tokens: int | None = None) -> LLMProvider:  # noqa: ANN001
     """Proveedor LLM. Lanza si falta la key del proveedor configurado.
 
     `reasoning_effort` por defecto es `"none"` — sin mandarlo, el proveedor cae a su default
@@ -83,6 +84,8 @@ def get_llm(model: str | None = None, reasoning_effort: str | None = "none",
             "el LLM."
         )
     kwargs = {"timeout": timeout} if timeout is not None else {}
+    if max_tokens is not None:
+        kwargs["max_tokens"] = max_tokens
     return DeepSeekProvider(
         api_key=settings.deepseek_api_key,
         model=model or settings.llm_model,

@@ -256,6 +256,7 @@
   "POST /liga/admin/usuarios/{id}/plan/quitar",
   "POST /liga/admin/usuarios/{id}/rol",
   "POST /liga/admin/usuarios/{id}/suspender",
+  "POST /liga/aprender/portada/idea",
   "POST /liga/avisos/baja",
   "POST /liga/avisos/leidos",
   "POST /liga/avisos/probar",

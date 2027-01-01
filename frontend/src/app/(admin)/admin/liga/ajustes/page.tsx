@@ -27,11 +27,12 @@ type Ajuste = {
   actualizado: string | null; actualizado_por: string | null;
 };
 
-type Finalidad = "conversor" | "pregunta" | "lectura" | "formacion";
+type Finalidad = "conversor" | "pregunta" | "lectura" | "formacion" | "portada";
 type EstadoIA = {
   enable_llm: boolean; deepseek_key_presente: boolean; typesafe_key_presente: boolean;
   gasto_mes_usd: string; tope_mensual_usd: string | null;
   gasto_formacion_usd: string; tope_formacion_usd: string | null;
+  gasto_portada_usd?: string; tope_portada_usd?: string | null;
   finalidades: { finalidad: Finalidad; funciona: boolean; razon: string | null }[];
 };
 
@@ -39,6 +40,7 @@ type EstadoIA = {
 const FINALIDAD_POR_CLAVE: Record<string, Finalidad> = {
   "ia.conversor.activo": "conversor", "ia.pregunta.activo": "pregunta",
   "ia.lectura.activo": "lectura", "ia.formacion.activo": "formacion",
+  "ia.portada.activo": "portada",
 };
 const ORDEN_GRUPOS: GrupoAjuste[] = ["Emergencia", "IA", "Créditos", "Procesos", "Premio", "Liga", "Panel"];
 
@@ -64,7 +66,16 @@ function Ajustes() {
     return `${new Intl.NumberFormat(locale).format(Number(v))}${unidad(a) ? ` ${unidad(a)}` : ""}`;
   };
   const reasonLabel = (reason: string) => {
-    const keys: Record<string, string> = { "Falta ENABLE_LLM en Railway": "admin_settings_reason_llm_disabled", "Sin clave de Jev": "admin_settings_reason_no_jev_key", "Sin clave de DeepSeek": "admin_settings_reason_no_deepseek_key", "Apagado aquí": "admin_settings_reason_disabled_here", "Tope mensual mal configurado": "admin_settings_reason_bad_cap", "Tope del mes alcanzado": "admin_settings_reason_cap_reached" };
+    const keys: Record<string, string> = {
+      "Falta ENABLE_LLM en Railway": "admin_settings_reason_llm_disabled",
+      "Sin clave de Jev": "admin_settings_reason_no_jev_key",
+      "Sin clave de DeepSeek": "admin_settings_reason_no_deepseek_key",
+      "Apagado aquí": "admin_settings_reason_disabled_here",
+      "Tope mensual mal configurado": "admin_settings_reason_bad_cap",
+      "Tope del mes alcanzado": "admin_settings_reason_cap_reached",
+      "Tope del día alcanzado": "admin_settings_reason_day_cap_reached",
+      "Sin tope mensual configurado": "admin_settings_reason_no_cap",
+    };
     return keys[reason] ? t(keys[reason]) : reason;
   };
   const errorText = useCallback((e: unknown) => error(e, t("admin_generic_error")), [t]);
@@ -203,6 +214,10 @@ function Ajustes() {
         const pie = grupo === "IA" ? (
           <>
             {t("admin_settings_spending", { gasto: dolares(estadoIA.gasto_mes_usd), tope: estadoIA.tope_mensual_usd == null ? t("admin_settings_no_cap") : dolares(estadoIA.tope_mensual_usd), formacion: dolares(estadoIA.gasto_formacion_usd) })}
+            {estadoIA.gasto_portada_usd != null && t("admin_settings_spending_portada", {
+              portada: dolares(estadoIA.gasto_portada_usd),
+              topePortada: estadoIA.tope_portada_usd == null ? t("admin_settings_no_cap") : dolares(estadoIA.tope_portada_usd),
+            })}
             {compartidas.map(r => <span key={r} className="ps-razon">{reasonLabel(r)}</span>)}
           </>
         ) : undefined;

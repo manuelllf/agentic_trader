@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import mensajes from "@vennett/textos/messages/es/auth.json";
 import { capturarProcedencia, decodificarProcedencia, reiniciarProcedencia } from "@/lib/liga/procedencia";
+import { guardarRecetaPortada, verRecetaPortada, type RecetaPortada } from "@/lib/liga/ideaPortada";
 
 const mocks = vi.hoisted(() => ({
   acceso: null as null | { registro_abierto: boolean; correo_disponible: boolean },
@@ -30,7 +31,15 @@ vi.mock("@/lib/liga/registro", () => ({
   solicitarCorreo: mocks.solicitarCorreo,
 }));
 vi.mock("@/components/TurnstileWidget", () => ({ default: () => null }));
-vi.mock("../_ui/MarcoAcceso", () => ({ MarcoAcceso: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock("../_ui/MarcoAcceso", () => ({
+  MarcoAcceso: ({ children, volver }: { children: React.ReactNode; volver?: { href: string; texto: string } }) =>
+    createElement(
+      "div",
+      null,
+      volver ? createElement("a", { href: volver.href, className: "pi-volver" }, volver.texto) : null,
+      children,
+    ),
+}));
 vi.mock("../_ui/AccesoProveedor", () => ({
   BotonGoogle: ({ texto, onClick, disabled }: { texto: string; onClick: () => void; disabled?: boolean }) =>
     createElement("button", { type: "button", onClick, disabled }, texto),
@@ -58,6 +67,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root?.unmount());
   host?.remove();
+  window.localStorage.clear();
   window.history.replaceState(null, "", "/registrar");
   reiniciarProcedencia();
   vi.resetAllMocks();
@@ -270,4 +280,46 @@ it("pendiente de confirmar, un next externo no se conserva en Volver a entrar", 
   await rellenarYEnviar();
   const enlace = [...host.querySelectorAll("a")].find(a => a.textContent === mensajes.auth_volver_entrar);
   expect(enlace?.getAttribute("href")).toBe("/entrar");
+});
+
+const RECETA_ALTA: RecetaPortada = {
+  idea: "Empresas rentables y con dividendo",
+  reglas: [
+    { clave: "rentables", params: { roe_pct: 15 } },
+    { clave: "dividendo", params: { dividendo_pct: 3 } },
+  ],
+  pesos: { negocio: 25, precio: 25, deuda: 25, pronto: 25, pregunta: 0 },
+  n_empresas: 5,
+  reparto: "igual",
+  max_por_sector: 2,
+  resumen: { reglas: 2, empresas: 5 },
+};
+
+it("muestra el aviso de idea guardada y Volver al resultado solo con receta y next a /crear, sin consumirla", async () => {
+  mocks.acceso = { registro_abierto: true, correo_disponible: true };
+  // Sin receta: no sale el aviso.
+  window.history.replaceState(null, "", "/registrar?next=%2Fcrear");
+  await montar();
+  expect(host.querySelector(".pi-idea-guardada")).toBeNull();
+  expect(host.querySelector(".pi-volver")).toBeNull();
+  act(() => root.unmount());
+  host.remove();
+
+  // Con receta pero next fuera de /crear: tampoco sale.
+  guardarRecetaPortada(RECETA_ALTA);
+  window.history.replaceState(null, "", "/registrar?next=%2Fmias");
+  await montar();
+  expect(host.querySelector(".pi-idea-guardada")).toBeNull();
+  expect(host.querySelector(".pi-volver")).toBeNull();
+  act(() => root.unmount());
+  host.remove();
+
+  // Con receta y next=/crear: sale la caja y el enlace a la portada, y la receta sigue guardada.
+  window.history.replaceState(null, "", "/registrar?next=%2Fcrear");
+  await montar();
+  const caja = host.querySelector(".pi-idea-guardada");
+  expect(caja).not.toBeNull();
+  expect(caja?.textContent).toContain("Tu idea se guarda al crear la cuenta.");
+  expect(host.querySelector(".pi-volver")?.getAttribute("href")).toBe("/");
+  expect(verRecetaPortada()).not.toBeNull();
 });

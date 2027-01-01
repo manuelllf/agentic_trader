@@ -61,6 +61,27 @@ describe("Ajustes", () => {
     expect(put).toHaveBeenCalledWith("/liga/admin/ajustes/procesos.formar.limite_preguntas_s", { valor: 601 });
   });
 
+  it("muestra gasto y tope de portada cuando llegan y tolera su ausencia", async () => {
+    vi.mocked(get).mockImplementation(async ruta => ruta === "/liga/admin/ajustes" ? [
+      { ...fila, clave: "ia.conversor.activo" },
+      { ...fila, clave: "ia.portada.activo" },
+      { ...fila, clave: "ia.tope_portada_usd", tipo: "dolares", unidad: "$/mes", defecto: null, efectivo: 2 },
+    ] : {
+      ...estado,
+      gasto_portada_usd: "0.42",
+      tope_portada_usd: "2.00",
+      finalidades: [
+        { finalidad: "conversor", funciona: true, razon: null },
+        { finalidad: "portada", funciona: false, razon: "Tope del día alcanzado" },
+      ],
+    });
+    await montar(<Ajustes />);
+    expect(contenedor.textContent).toContain("0,42");
+    expect(contenedor.textContent).toContain("2,00");
+    expect(contenedor.textContent).toContain("Tope del día alcanzado");
+    expect(contenedor.textContent).toContain("Ideas en la portada");
+  });
+
   it("encender una IA pide confirmación y sin ella no guarda", async () => {
     simular(); confirmar.mockResolvedValue(false);
     vi.mocked(put).mockResolvedValue({ ...fila, clave: "ia.conversor.activo", valor: true, efectivo: true });
