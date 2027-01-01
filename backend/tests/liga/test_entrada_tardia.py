@@ -604,3 +604,18 @@ def test_p6_etapas_posteriores_diario_liga_premio_y_avisos(
                             "where i.jornada_id = :j and i.estrategia_id = :e",
                    j=ene, e=tarde1) == 1
 
+
+
+def test_apuntar_un_borrador_ya_inscrito_sigue_la_via_normal(
+        fabrica, mercado, mundo) -> None:  # noqa: ANN001, F811
+    """Ya dentro de la jornada pero en borrador: None, para que la ruta la deje apuntada."""
+    uid = _dueno(fabrica, mundo["reglas"])
+    tarde = _tarde(fabrica, uid, "Borrador inscrito")
+    ene = _formada(fabrica, mercado, mundo)
+    assert cambios.apuntar(uid, tarde, fabrica=fabrica, ahora=VENTANA).estado == "jugando"
+    with comun.sesion(fabrica) as db:
+        db.execute(text("update liga.estrategias set estado = 'borrador' where id = :e"),
+                   {"e": tarde})
+        db.commit()
+    assert cambios.apuntar(uid, tarde, fabrica=fabrica, ahora=VENTANA) is None
+    assert _n_inscripciones(fabrica, ene, tarde) == 1

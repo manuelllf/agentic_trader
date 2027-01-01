@@ -451,7 +451,8 @@ def _motivo_preguntas(fabrica: Fabrica, ctx: formar.Contexto, fila: SimpleNamesp
 def _entrar_tarde(usuario_id: str, estrategia_id: uuid.UUID, fabrica: Fabrica,
                   ahora: _Reloj, origen: str) -> SimpleNamespace | None:
     """Mete la estrategia en la jornada ya formada si queda ventana; None si no la hay (la ruta
-    apunta normal, para la siguiente). Idempotente: si ya está dentro, la devuelve tal cual."""
+    apunta normal, para la siguiente). Si ya está dentro la devuelve tal cual, salvo un
+    borrador, que sigue la vía normal para quedar apuntado."""
     leer_ahora = _reloj(ahora)
     estados_permitidos = ("apuntada",) if origen == "barrido" else _ESTADOS_ENTRADA
     jornada_id = None
@@ -471,7 +472,7 @@ def _entrar_tarde(usuario_id: str, estrategia_id: uuid.UUID, fabrica: Fabrica,
                 if origen == "barrido" and fila.oculta:
                     return None
                 if _inscripcion_de(db, jornada_id, estrategia_id) is not None:
-                    return fila
+                    return fila if fila.estado != "borrador" else None
                 j = db.get(Jornada, jornada_id)
                 if j.foto_id is None or j.scan_run_id is None:
                     raise HTTPException(422, translate(_SIN_FOTO))
@@ -496,7 +497,7 @@ def _entrar_tarde(usuario_id: str, estrategia_id: uuid.UUID, fabrica: Fabrica,
                 if origen == "barrido" and fila.oculta:
                     return None
                 if _inscripcion_de(db, j.id, estrategia_id) is not None:
-                    return fila
+                    return fila if fila.estado != "borrador" else None
                 if origen == "barrido" and not _es_jugadora(db, fila.dueno):
                     return None
                 receta_actual = _comprobar_entrada(db, fila)
